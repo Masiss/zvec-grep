@@ -114,7 +114,7 @@ use super::{
         IndexedFragment, StorageSearchFilter, StorageSearchHit, StoredEntity, StoredFileAttributes,
         StoredSearchData, WorkspaceIndexStorageOptions,
     },
-    zvec::{corrupt, initialize},
+    zvec::{WAL_RECOVERY_REQUIRED, corrupt, initialize, recover_collection},
 };
 use crate::domain::FileGraphResult;
 use crate::domain::model::EmbeddingModelInfo;
@@ -272,14 +272,19 @@ impl IndexStore {
                 "workspace storage is already open",
             ));
         }
-        let (lock, schema) = prepare_storage(&path, options)?;
+        let (mut lock, mut schema) = prepare_storage(&path, options.clone())?;
         let manifest = ManifestStore::open(&path, read_only)?;
         let optimize_marker = path.join("optimize.pending");
         let needs_optimize = file_exists(&optimize_marker)?;
-        let files = Files::open(&path, read_only)?;
-        let directories = Directories::open(&path, read_only)?;
-        let entities = Entities::open(&path, read_only)?;
-        let fragments = Arc::new(Fragments::open(&path, &schema, read_only)?);
+        let tables = open_tables(&path, &schema, read_only);
+        let (files, directories, entities, fragments) = match tables {
+            Err(error) if read_only && error.code() == WAL_RECOVERY_REQUIRED => {
+                // open_tables drops every partial native reader before recovery.
+                (lock, schema) = recover_wal(&path, options.clone(), lock)?;
+                open_tables(&path, &schema, true)?
+            }
+            result => result?,
+        };
         // Ordinary readers do not depend on the graph's availability.
         let graph = if read_only || !graph_enabled {
             None
@@ -869,6 +874,38 @@ fn optimize_dirty(
     })
 }
 
+fn open_tables(
+    path: &Path,
+    schema: &[EmbeddingModelInfo],
+    read_only: bool,
+) -> EngineResult<(Files, Directories, Entities, Arc<Fragments>)> {
+    Ok((
+        Files::open(path, read_only)?,
+        Directories::open(path, read_only)?,
+        Entities::open(path, read_only)?,
+        Arc::new(Fragments::open(path, schema, read_only)?),
+    ))
+}
+
+fn recover_wal(
+    path: &Path,
+    options: WorkspaceIndexStorageOptions,
+    shared_lock: File,
+) -> EngineResult<(File, Vec<EmbeddingModelInfo>)> {
+    // Keep the caller's workspace read lock to prevent publication, but release
+    // shared storage access before acquiring the exclusive recovery lock.
+    drop(shared_lock);
+    let recovery_lock = acquire_storage_lock(path, false)?;
+    let schema = load_schema(path, options.clone())?;
+    for collection in collection_names(&schema) {
+        recover_collection(&path.join(collection))?;
+    }
+    drop(recovery_lock);
+
+    // Read sessions must retain a shared, not exclusive, lock after recovery.
+    prepare_storage(path, options)
+}
+
 #[cfg(test)]
 fn optimize_collections(
     operations: [&(dyn Fn() -> EngineResult<()> + Sync); 4],
@@ -1071,6 +1108,16 @@ fn validate_vector(vector: &[f32], schema: &EmbeddingModelInfo) -> EngineResult<
     Ok(())
 }
 
+fn collection_names(schema: &[EmbeddingModelInfo]) -> impl Iterator<Item = String> + '_ {
+    [
+        "files".to_owned(),
+        "directories".to_owned(),
+        "entities".to_owned(),
+    ]
+    .into_iter()
+    .chain(schema.iter().map(fragments::fragment_collection_name))
+}
+
 fn load_schema(
     path: &Path,
     options: WorkspaceIndexStorageOptions,
@@ -1102,14 +1149,7 @@ fn load_schema(
                 })?;
             }
         }
-        for collection in [
-            "files".to_owned(),
-            "directories".to_owned(),
-            "entities".to_owned(),
-        ]
-        .into_iter()
-        .chain(schema.iter().map(fragments::fragment_collection_name))
-        {
+        for collection in collection_names(&schema) {
             let collection_path = path.join(&collection);
             if !directory_exists(&collection_path)? {
                 return Err(EngineError::storage_failure(format!(

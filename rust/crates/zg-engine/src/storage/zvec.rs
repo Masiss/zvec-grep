@@ -13,6 +13,7 @@ use zvec_rust::{
 use crate::{EngineError, EngineResult, utils::directory_exists};
 
 pub(super) const WRITE_BATCH: usize = 1024;
+pub(super) const WAL_RECOVERY_REQUIRED: &str = "ZG.ENGINE.WAL_RECOVERY_REQUIRED";
 static INITIALIZED: OnceLock<Result<(), String>> = OnceLock::new();
 
 pub(super) fn initialize() -> EngineResult<()> {
@@ -201,31 +202,60 @@ pub(super) fn open_fragment_collection(path: &Path, read_only: bool) -> EngineRe
         }
         Some(_) => {}
     }
-    let text = native_path(path)?;
     let mut options = native(CollectionOptions::new(), "configure collection")?;
     native(
         options.set_read_only(read_only),
         "set collection access mode",
     )?;
-    native(
-        Collection::open(text, Some(&options)),
-        &format!("open collection {}", path.display()),
-    )
-    .map_err(actionable_storage_error)
+    open_native_collection(path, &options, read_only)
 }
 
 pub(super) fn open_existing_collection(path: &Path, read_only: bool) -> EngineResult<Collection> {
-    let text = native_path(path)?;
     let mut options = native(CollectionOptions::new(), "configure collection")?;
     native(
         options.set_read_only(read_only),
         "set collection access mode",
     )?;
-    native(
-        Collection::open(text, Some(&options)),
-        &format!("open collection {}", path.display()),
-    )
-    .map_err(actionable_storage_error)
+    open_native_collection(path, &options, read_only)
+}
+
+fn open_native_collection(
+    path: &Path,
+    options: &CollectionOptions,
+    read_only: bool,
+) -> EngineResult<Collection> {
+    let result = Collection::open(native_path(path)?, Some(options));
+    if let Err(error) = &result
+        && read_only
+        && error.code == zvec_rust::ErrorCode::FailedPrecondition
+        && error
+            .message
+            .starts_with("Collection requires WAL recovery;")
+    {
+        return Err(EngineError::new(
+            WAL_RECOVERY_REQUIRED,
+            format!("zvec open collection {}: {error}", path.display()),
+        ));
+    }
+    native(result, &format!("open collection {}", path.display())).map_err(actionable_storage_error)
+}
+
+/// Replays an existing collection's WAL while the caller holds the exclusive
+/// storage lock and all readers for the collection have been dropped.
+pub(super) fn recover_collection(path: &Path) -> EngineResult<()> {
+    if !directory_exists(path)? {
+        return Err(corrupt(format!(
+            "index collection {} is missing",
+            path.display()
+        )));
+    }
+    let collection = native(
+        Collection::open(native_path(path)?, None),
+        &format!("recover collection {}", path.display()),
+    )?;
+    let flushed = native(collection.flush(), "flush recovered collection");
+    let closed = native(collection.try_close(), "close recovered collection");
+    flushed.and(closed)
 }
 
 /// Opens an existing collection or creates it from `schema` when absent.
