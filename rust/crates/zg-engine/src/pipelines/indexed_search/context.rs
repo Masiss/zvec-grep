@@ -1,6 +1,11 @@
 use super::storage::SearchStorage;
 
-use std::{collections::HashSet, env, fs, io::Read, path::Path};
+use std::{
+    collections::HashSet,
+    env, fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
 
 use crate::{
     EngineError,
@@ -176,13 +181,29 @@ pub(crate) async fn context_from_index(
         );
     }
 
-    build_context_result(root, workspace, request, &groups, searches)
+    let direct_file_paths = if super::direct_file::enabled() {
+        storage
+            .list_file_paths()
+            .ok()
+            .map(|paths| paths.into_iter().map(|(_, path)| path).collect::<Vec<_>>())
+    } else {
+        None
+    };
+    build_context_result(
+        root,
+        workspace,
+        request,
+        direct_file_paths.as_deref(),
+        &groups,
+        searches,
+    )
 }
 
 fn build_context_result(
     root: &Path,
     workspace: &Workspace,
     request: &NormalizedContextRequest,
+    direct_file_paths: Option<&[PathBuf]>,
     groups: &[NormalizedContextGroup],
     searches: Vec<SearchPlanResult>,
 ) -> Result<ContextResult, EngineError> {
@@ -217,7 +238,7 @@ fn build_context_result(
         .map(|group| group.id.clone())
         .collect::<Vec<_>>();
     let flat_items = || group_items.iter().flatten().cloned().collect::<Vec<_>>();
-    let items = if env::var_os("ZVEC_RAG_QUERY_COVERAGE_SELECT").is_some() {
+    let mut items = if env::var_os("ZVEC_RAG_QUERY_COVERAGE_SELECT").is_some() {
         let (item_budget, byte_budget) = fragment_budgets();
         let byte_cap = env::var("ZVEC_RAG_SELECT_BYTE_CAP")
             .ok()
@@ -237,8 +258,40 @@ fn build_context_result(
             &coverage_groups,
         )
     };
+    let mut direct_changed = false;
+    let mut direct_deduplicated = 0usize;
+    if super::direct_file::enabled()
+        && let Some(paths) = direct_file_paths
+    {
+        let direct_group = groups
+            .iter()
+            .find(|group| group.role == ContextQueryGroupRole::Primary)
+            .map(|group| ContextQueryGroupMatch {
+                id: group.id.clone(),
+                query: group.query.clone(),
+                role: group.role,
+                rank: 1,
+                matched_by: MatchedBy::Lexical,
+            });
+        let (transformed, changed, deduplicated) = super::direct_file::apply_direct_file_items(
+            root,
+            &request.display_query,
+            paths,
+            &items,
+            direct_group.as_ref(),
+        );
+        items = transformed;
+        direct_changed = changed;
+        direct_deduplicated = deduplicated;
+    }
     if let Ok(pack_path) = env::var("ZVEC_RAG_EVIDENCE_PACK_FILE") {
-        write_verified_pack(root, &items, &pack_path);
+        write_verified_pack(
+            root,
+            &items,
+            &pack_path,
+            direct_changed,
+            direct_deduplicated,
+        );
     }
     super::pipeline::dump_stage(
         "context_selected",
@@ -741,7 +794,13 @@ fn range_overlap_ratio(left: &ContentRange, right: &ContentRange) -> f64 {
     }
 }
 
-fn write_verified_pack(root: &Path, items: &[ContextItem], path: &str) {
+fn write_verified_pack(
+    root: &Path,
+    items: &[ContextItem],
+    path: &str,
+    direct_changed: bool,
+    direct_deduplicated: usize,
+) {
     let requests = items
         .iter()
         .filter_map(|item| {
@@ -773,26 +832,39 @@ fn write_verified_pack(root: &Path, items: &[ContextItem], path: &str) {
         .collect::<Vec<_>>();
     let no_prune = env::var_os("ZVEC_RAG_FRAGMENT_RELEVANCE").is_some()
         || env::var_os("ZVEC_RAG_FRAGMENT_SELECT_V2").is_some();
-    let budget = EvidenceBudget {
-        max_bytes: if no_prune {
-            usize::MAX
-        } else {
-            env::var("ZVEC_RAG_BYTE_BUDGET")
-                .ok()
-                .and_then(|value| value.parse::<usize>().ok())
-                .unwrap_or(24 * 1024)
-        },
-        max_items: if no_prune {
-            items.len().max(1)
-        } else {
-            env::var("ZVEC_RAG_ITEM_BUDGET")
-                .ok()
-                .and_then(|value| value.parse::<usize>().ok())
-                .unwrap_or(10)
-        },
+    let budget = if direct_changed {
+        EvidenceBudget {
+            max_bytes: usize::MAX,
+            max_items: items.len().max(1),
+        }
+    } else {
+        EvidenceBudget {
+            max_bytes: if no_prune {
+                usize::MAX
+            } else {
+                env::var("ZVEC_RAG_BYTE_BUDGET")
+                    .ok()
+                    .and_then(|value| value.parse::<usize>().ok())
+                    .unwrap_or(24 * 1024)
+            },
+            max_items: if no_prune {
+                items.len().max(1)
+            } else {
+                env::var("ZVEC_RAG_ITEM_BUDGET")
+                    .ok()
+                    .and_then(|value| value.parse::<usize>().ok())
+                    .unwrap_or(10)
+            },
+        }
     };
-    if let Ok(pack) = assemble_evidence(root, &requests, budget) {
-        if let Ok(text) = serde_json::to_string_pretty(&pack) {
+    if let Ok(mut pack) = assemble_evidence(root, &requests, budget) {
+        if direct_changed {
+            pack.deduplicated = direct_deduplicated;
+        }
+        if let Ok(mut text) = serde_json::to_string_pretty(&pack) {
+            if direct_changed {
+                text.push('\n');
+            }
             let _ = fs::write(path, text);
         }
     }
@@ -1470,6 +1542,7 @@ mod tests {
                 &requested_root,
                 &workspace,
                 &request,
+                None,
                 &request.groups,
                 vec![search.clone()],
             )

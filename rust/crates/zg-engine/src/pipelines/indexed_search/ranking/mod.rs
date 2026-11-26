@@ -13,6 +13,7 @@ use crate::{
 };
 use paths::Roles;
 use query::QueryFeatures;
+pub(in crate::pipelines::indexed_search) use query::explicit_identifiers;
 
 const FILE_DECAY: f64 = 0.50;
 

@@ -356,6 +356,14 @@ struct CachedSource {
     text: Option<String>,
 }
 
+/// Reads one source through the same root/symlink checks used by evidence assembly.
+pub(crate) fn read_source_snapshot(root: &Path, relative: &Path) -> Option<(String, String)> {
+    let root_canonical = root.canonicalize().ok()?;
+    let path = resolve_path(root, &root_canonical, relative).ok()?;
+    let source = CachedSource::read(&path).ok()?;
+    Some((source.sha256, source.text?))
+}
+
 impl CachedSource {
     fn read(path: &Path) -> Result<Self, EvidenceGapCode> {
         let bytes = std::fs::read(path).map_err(|error| {

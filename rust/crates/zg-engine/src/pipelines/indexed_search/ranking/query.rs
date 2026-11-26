@@ -19,6 +19,10 @@ pub(super) struct QueryFeatures {
     implementations: bool,
 }
 
+pub(in crate::pipelines::indexed_search) fn explicit_identifiers(query: &str) -> Vec<String> {
+    QueryFeatures::new(query).explicit_names
+}
+
 impl QueryFeatures {
     pub(super) fn new(query: &str) -> Self {
         let identifiers = identifiers(query);

@@ -6,13 +6,14 @@ runtime described in [`continuation-20261125-rc3-promotion.md`](continuation-202
 
 ## Bottom line
 
-- **Implementation**: `DONE` for the corrected fragment-centric flow and all
-  four contract fixes.
-- **Qualification**: `NO-GO` for promotion. No corrected arm beats both the
-  entity-flow baseline and the previous fragment candidate on Rust and C# at
-  the same time.
-- **Production**: unchanged. No binary promotion, daemon/index/config change,
-  model change, held-out access, or new architecture.
+- **Implementation**: `DONE` for the corrected fragment-centric flow, all four
+  contract fixes, and the opt-in direct exact-file/header evidence prefix.
+- **Qualification**: the direct-file route passes Phase 1/2, C# v3 and held-out
+  non-regression gates. Held-out gains are neutral (C# precision/tokens improve
+  slightly without an exact/all-gold gain; Rust is identical), so this is not a
+  both-split quality-improvement claim.
+- **Production**: the new flag remains off by default. Promotion/deployment is a
+  separate Phase 6 action conditional on clean release and rollback gates.
 
 ## Branch and artifacts
 
@@ -130,6 +131,33 @@ rejected. Rust G1K4 exact coverage rose from `0.125` to `0.208`, but C# exact
 `0.083` remains below K1 `0.167`; promotion verdict remains **NO-GO**. No
 production binary, daemon, index, model, default or held-out data changed.
 
+## Direct-file/header checkpoint (2026-11-27)
+
+The staged plan in `docs/rag/rag-implementation-plan-20261126.md` was executed
+through Phase 5. The engine change is opt-in via
+`ZVEC_RAG_DIRECT_FILE_HEADERS=1`; it transforms the actual `ContextResult.items`,
+not only the research evidence-pack file. Flag-off behavior remains unchanged.
+
+- Phase 1: 24/24 flag-off parity; C# v2 only D10 changes, reaching 3/12 all-gold
+  and 5/25 exact. Real indexed-context tests cover returned items with and
+  without a pack-file env.
+- Phase 2: Rust R10 3/3 and R09 preserved, exact 7/30 unchanged, no Rust gain.
+- Phase 3: benchmark v3 adds source-grounded query context for D07/D12 without
+  changing gold. C0 reaches 5/25 exact; direct-file reaches 7/25 and 3/12
+  all-gold, gaining D10 with no C0 loss.
+- Phase 4: one targeted R11 late-overlap pair arm keeps R11 3/3, R10 3/3 and
+  D11 byte-identical; one minimal D04 exact-symbol prefix arm gains D04. Both
+  are development-only KEEP results and are not ported by this checkpoint.
+- Phase 5: 16 frozen held-out cases (8 Rust, 8 C#/SQL), 352 invocations. All
+  quality/integrity/mutation/latency gates pass. C# changes only HC05 with no
+  exact/all-gold gain; Rust packs are identical. p95 ON/C0 is 1.0 for both
+  splits. No both-split improvement claim is made.
+
+Held-out v1.1 corrects HC02's AppSettings direction before evaluation: the SQL
+uses `NOT EXISTS (...) OR o.Type IN (SplitString(...))`, an inclusion list, not
+an exclusion list. v1 is preserved. Detailed parent receipts live under
+`~/.cache/zvec-grep/rag-plan-execution-20261127/` and the phase artifact roots.
+
 ## Local engine/binary audit (2026-11-26)
 
 The read-only audit is recorded in
@@ -143,16 +171,10 @@ No binary, wrapper, daemon, index or service was changed.
 
 ## Remaining bottleneck and next authorized action
 
-Discovery, fusion and fragment identity preservation are no longer the limiting
-stages. The oracle probe confirms substantial upside from entity-anchor
-scheduling under the fixed source budget, but its gold-aware ordering is not
-deployable. The first gold-blind RRF/path scheduler failed mandatory regression
-and paired precision gates. The stored-metadata hybrid reranker passed the
-single offline replay gate and is the first gold-blind candidate to preserve
-R10/D11 while adding D04, but it has not been ported or measured on a real
-binary. The clarified multi-route entity-slate replay was subsequently run and
-returned NO-GO under the stronger both-language gates. No further variant is
-authorized by this status note. Any opt-in port requires a new owner-authorized
-task with ranker/selector regression tests and paired runtime/p95 validation.
-Production promotion requires a candidate that passes both-language
-coverage/precision/latency gates and task correctness.
+No further ranking variant is authorized by this checkpoint. The direct-file
+route is qualified as an opt-in, default-off capability; it does not resolve the
+remaining Rust/R11 representation and recall limits, and the separate D04/R11
+development arms are not integrated. The next action is Phase 6 only: one clean
+release build from the committed checkpoint, packaging/loader/parity checks,
+rollback rehearsal and controlled local deployment. If any gate fails, stop at
+NO-GO and leave the current runtime unchanged.

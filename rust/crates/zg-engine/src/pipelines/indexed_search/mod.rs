@@ -1,6 +1,7 @@
 //! Search over an existing workspace index using FTS and vectors.
 
 pub(crate) mod context;
+mod direct_file;
 pub(super) mod format_filter;
 mod path_filter;
 mod pipeline;
