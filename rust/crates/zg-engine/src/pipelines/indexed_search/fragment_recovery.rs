@@ -18,6 +18,8 @@ use super::context::{
     source_overlap_ratio,
 };
 
+mod targeted;
+
 const FACET_ROUTE_PREFIX: &str = "facet-";
 const FACET_SOURCE_ITEM_CAP: usize = 8;
 const FACET_SOURCE_BYTE_CAP: usize = 8 * 1024;
@@ -103,10 +105,12 @@ const GENERIC_COMPONENT: &[&str] = &[
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(clippy::struct_excessive_bools)]
 pub(super) struct RecoveryOptions {
     pub entity_continuation: bool,
     pub path_facet_reserve: bool,
     pub facet_source_completion: bool,
+    pub targeted_evidence: bool,
 }
 
 #[derive(Clone)]
@@ -122,6 +126,7 @@ enum Role {
     EntityContinuation,
     PathFacetReserve { tier: u8, kind: &'static str },
     FacetSource,
+    Targeted { tier: u8, kind: &'static str },
 }
 
 struct Planned {
@@ -145,8 +150,10 @@ pub(super) fn select(
     options: RecoveryOptions,
 ) -> Vec<ContextItem> {
     let facet_enabled = options.facet_source_completion && fragment_flow;
-    let recovery_enabled =
-        options.entity_continuation || options.path_facet_reserve || facet_enabled;
+    let recovery_enabled = options.entity_continuation
+        || options.path_facet_reserve
+        || facet_enabled
+        || options.targeted_evidence;
     let candidates = candidates(items, query, rank_only, fragment_flow, recovery_enabled);
     let baseline = baseline_select(
         &candidates,
@@ -157,6 +164,14 @@ pub(super) fn select(
     );
     if !recovery_enabled {
         return finish(baseline);
+    }
+    // TES is an exclusive opt-in research policy. When enabled it reserves
+    // before the rank-only baseline instead of composing with A1/C1/facet;
+    // this keeps the qualification surface single-policy and deterministic.
+    if options.targeted_evidence {
+        let mut actions = targeted::reserve_actions(query, &candidates, &baseline);
+        actions.extend(baseline);
+        return finish(accept_actions(actions, item_budget, byte_budget));
     }
     if facet_enabled {
         return select_with_facet_source(
@@ -657,6 +672,9 @@ fn finish(selected: Vec<Planned>) -> Vec<ContextItem> {
                         format!("path-facet:tier{tier}:{kind}")
                     }
                     Role::FacetSource => "facet-source".to_owned(),
+                    Role::Targeted { tier, kind } => {
+                        format!("targeted:tier{tier}:{kind}")
+                    }
                     Role::GlobalFill => unreachable!("global fill handled above"),
                 });
             }
@@ -1109,26 +1127,31 @@ mod tests {
         entity_continuation: true,
         path_facet_reserve: false,
         facet_source_completion: false,
+        targeted_evidence: false,
     };
     const C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
         path_facet_reserve: true,
         facet_source_completion: false,
+        targeted_evidence: false,
     };
     const FACET: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
         path_facet_reserve: false,
         facet_source_completion: true,
+        targeted_evidence: false,
     };
     const FACET_C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
         path_facet_reserve: true,
         facet_source_completion: true,
+        targeted_evidence: false,
     };
     const FACET_A1: RecoveryOptions = RecoveryOptions {
         entity_continuation: true,
         path_facet_reserve: false,
         facet_source_completion: true,
+        targeted_evidence: false,
     };
 
     #[test]
@@ -1427,6 +1450,7 @@ mod tests {
                 entity_continuation: false,
                 path_facet_reserve: false,
                 facet_source_completion: false,
+                targeted_evidence: false,
             },
         );
         assert_eq!(ids(&legacy), ["parent", "split", "split"]);
@@ -1478,6 +1502,7 @@ mod tests {
                     entity_continuation: false,
                     path_facet_reserve: false,
                     facet_source_completion: false,
+                    targeted_evidence: false,
                 },
             );
             assert_eq!(
@@ -1495,6 +1520,7 @@ mod tests {
                     entity_continuation: false,
                     path_facet_reserve: false,
                     facet_source_completion: false,
+                    targeted_evidence: false,
                 },
             );
             assert_eq!(ids(&selected), ["second"]);
@@ -1769,6 +1795,7 @@ mod tests {
                 entity_continuation: true,
                 path_facet_reserve: false,
                 facet_source_completion: false,
+                targeted_evidence: false,
             },
         );
         assert_eq!(ids(&selected), ["parent", "companion", "winner", "chained"]);
@@ -1911,6 +1938,7 @@ mod tests {
                 entity_continuation: false,
                 path_facet_reserve: true,
                 facet_source_completion: false,
+                targeted_evidence: false,
             },
         );
         assert_eq!(ids(&selected), ["eligible"]);
@@ -2116,6 +2144,7 @@ mod tests {
                 entity_continuation: false,
                 path_facet_reserve: false,
                 facet_source_completion: false,
+                targeted_evidence: false,
             },
         );
         assert_eq!(ids(&selected), ["first", "overlap", "last"]);
@@ -2163,6 +2192,7 @@ mod tests {
                                 entity_continuation: false,
                                 path_facet_reserve: false,
                                 facet_source_completion: false,
+                                targeted_evidence: false,
                             },
                         );
                         assert_eq!(
@@ -2214,6 +2244,7 @@ mod tests {
                 entity_continuation: true,
                 path_facet_reserve: true,
                 facet_source_completion: false,
+                targeted_evidence: false,
             },
         );
         assert_eq!(

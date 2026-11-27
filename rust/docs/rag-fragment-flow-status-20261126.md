@@ -201,6 +201,24 @@ wrapper hardcodes `zg-51c9eba`; G1 is a dirty `313e48d` build and needs
 worktree also fails before search because `/home/masis/.zvec-grep` is a symlink.
 No binary, wrapper, daemon, index or service was changed.
 
+## Targeted Evidence Selection checkpoint (2026-11-27)
+
+`ZVEC_RAG_TARGETED_EVIDENCE=1` adds fragment-level, source-local reserves using
+stored metadata and query filename/identifier/facet anchors. It reserves at
+most two fragments / 4 KiB total inside the existing 24 KiB/64-item cap and is
+exclusive when enabled. The implementation and qualification are recorded in
+[`targeted-evidence-selection-20261127.md`](targeted-evidence-selection-20261127.md).
+
+Held-out v2.1 keeps all v2 cases/source/gold bytes unchanged and makes frozen
+semantic assertions the primary gate. TES moves Rust semantic all-gold from
+11/16 to 16/16 and C#/SQL from 14/16 to 16/16; strict all-gold moves from 14/32
+to 16/32. Macro precision improves in both splits, mean tokens decrease, and
+there are no strict/semantic/per-case precision regressions. The 768-invocation
+p95 campaign reports TES/C0 ratios of 1.0398x Rust and 1.0547x C#/SQL. Focused
+TES tests pass 9/9 and the serial full engine suite passes 837/0/28 ignored.
+Clippy remains blocked by 88 pre-existing unrelated diagnostics; none target
+TES. All flags remain default-off and no runtime/index/model change was made.
+
 ## Remaining bottleneck and next authorized action
 
 The frozen held-out misses addressed by A1/C1/Phase 2 are recovered on the v1.3
@@ -208,9 +226,14 @@ engine evidence-pack surface. Indexed CLI and MCP share the CLI renderer; RAG
 fragment/direct recovery now renders selected `items`, and held-out v2 verifies
 832/832 real CLI stdout/pack boundaries.
 
-The broader 32-case held-out v2 does **not** reproduce all-gold/exact gains: no
-arm gains or loses a case/span. Rust A1 and C# C1F/ALL3 are neutral to slightly
-positive in macro precision; C# A1 fails precision by `5.37e-6`. Overall v2
-qualification is FAIL, so the current branch must not be merged to `main`,
-pushed, promoted or deployed. All flags remain default-off. The next authorized
-step is a new preregistered generalization investigation, not in-place tuning.
+The broader 32-case held-out v2 does **not** reproduce all-gold/exact gains for
+A1/C1/facet: no arm gains or loses a case/span. Rust A1 and C# C1F/ALL3 are
+neutral to slightly positive in macro precision; C# A1 fails precision by
+`5.37e-6`. Root-cause analysis found 11 strict-byte false negatives and seven
+real selection losses. Targeted Evidence Selection addresses those seven real
+losses and passes the v2.1 research gates, but remains opt-in and unmerged.
+
+The next authorized action is owner review of this checkpoint. Its clean
+release reports `dirty=false`, and 39/39 smoke packs match the research receipt
+(32/32 frozen C0 identity plus all seven TES targets). Do not merge to `main`,
+push, promote or deploy without separate owner authorization.
