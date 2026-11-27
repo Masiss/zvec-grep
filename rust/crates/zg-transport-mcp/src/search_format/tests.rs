@@ -156,6 +156,35 @@ fn grouped_cases() -> Vec<McpSearchPresentationCase> {
     vec![case]
 }
 
+fn fragment_flow_grouped_case() -> McpSearchPresentationCase {
+    let mut case = grouped_cases().remove(0);
+    case.id = "fragment-flow-selected-items".into();
+    case.result["items"][0]["fragment_id"] = serde_json::json!("fragment-selected");
+    case.result["items"][0]["selection_reason"] = serde_json::json!("global_fill");
+    case
+}
+
+#[test]
+fn fragment_flow_search_uses_the_same_selected_surface_as_cli() {
+    let case = fragment_flow_grouped_case();
+    let result: ContextResult = serde_json::from_value(case.result).expect("fragment flow");
+    for preview in [SearchPreview::Short, SearchPreview::Full] {
+        let text = format_search_result(&result, preview);
+        assert_eq!(
+            text,
+            cli_output(
+                &result,
+                match preview {
+                    SearchPreview::Short => PreviewMode::Short,
+                    SearchPreview::Full => PreviewMode::Full,
+                }
+            )
+        );
+        assert!(text.contains("#1"), "{preview:?}: {text}");
+        assert!(!text.contains("#2"), "{preview:?}: {text}");
+    }
+}
+
 fn global_staleness_cases() -> Vec<McpSearchPresentationCase> {
     [true, false]
         .into_iter()
@@ -253,6 +282,7 @@ fn supported_previews_match_cli_without_extra_fields() {
     for fixture in fixtures()
         .into_iter()
         .chain(grouped_cases())
+        .chain(std::iter::once(fragment_flow_grouped_case()))
         .chain(global_staleness_cases())
     {
         let result: ContextResult =

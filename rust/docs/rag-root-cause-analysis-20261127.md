@@ -1,8 +1,8 @@
 # RAG and benchmark root-cause analysis — 2026-11-27
 
-Status: **DONE for source/frozen-evidence audit, Phase 1 selector-hardened
-runtime qualification, and Phase 2 HC04 recovery. CLI/MCP evidence-surface
-parity remains open.**
+Status: **DONE for source/frozen-evidence audit, Phase 1/2 runtime qualification,
+RAG selected-surface normalization, and held-out v2 review. Overall held-out v2
+qualification FAIL; no merge/promotion.**
 The implementation is part of the project checkpoint; no gold, index, model,
 benchmark, daemon, or deployment state was changed.
 
@@ -47,10 +47,12 @@ into two different problems:
    source snapshot: 40/40 engine packs match offline, held-out Rust reaches
    8/8 all-gold and 10/10 exact, and held-out C# reaches 7/8 on both metrics.
 
-The remaining P1 work is not another ranking arm: keep CLI/MCP evidence-surface
-parity open. The four selector edge cases are fixed and requalified, and Phase 2
-recovers HC04 without reindexing. The full engine suite passes 889 tests with
-0 failures and 28 ignored. No push or deployment exists yet.
+The remaining work is generalization research, not promotion. Held-out v2 is a
+valid 32-case benchmark and all 832 CLI/pack surface checks pass, but no arm gains
+an all-gold case or exact span. C# A1 fails macro precision by `5.37e-6`; Rust A1
+and C# C1F/ALL3 are neutral-to-slightly-positive. The full engine suite passes
+889 tests with 0 failures and 28 ignored. No merge, push or deployment is
+supported by this result.
 
 The engine/offline parity result applies to the engine evidence-pack surface;
 it does not establish that CLI stdout equals the scored pack. In particular, a
@@ -77,7 +79,8 @@ ContextOptions
   -> build_context_result
        group_items -> selector/direct-file transform -> ContextResult.items
        -> optional Verified Evidence Pack assembled from content_range bytes
-  -> MCP formatting (items) OR CLI formatting (group_results; see finding 3)
+  -> MCP/CLI formatting (selected `items` for RAG fragment/direct recovery;
+     legacy grouped output for ordinary indexed/rg searches)
 ```
 
 Key source: [context.rs](/home/masis/src/zvec-grep-rust-rag-20261126/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs),
@@ -172,6 +175,27 @@ Receipts: `phase2-qualification/GATES.json`, `phase2-latency/RESULT.json`,
 `flagoff-parity/GATES.json`, and `PHASE2-PARENT-REVIEW.md` under
 `/home/masis/.cache/zvec-grep/rag-engine-port-20261127/`.
 
+## Held-out v2 result
+
+The frozen 32-case set (16 Rust, 16 C#/SQL) was validated before execution and
+reused existing indexes without reindex. Exact-tuple and semantic-target overlap
+with development/v1.3 is zero; nested SQL spans reuse five existing SQL paths and
+this reduced independence is explicitly recorded.
+
+- No arm gains or loses an all-gold case or exact span.
+- Rust A1: 4/16 -> 4/16 all-gold, precision `.0795174250 -> .0795210079`.
+- C# C1F: 10/16 -> 10/16, precision `.0178139921 -> .0178226233`.
+- C# ALL3: 10/16 -> 10/16, precision `.0178139921 -> .0179751327`.
+- C# A1 fails the frozen macro-precision gate by `5.367989e-6` because delivered
+  union rises by 57 bytes while intersected gold bytes stay fixed.
+- CLI/pack surface: 832/832 runs have exactly one `#N` header per selected item.
+- Exploratory latency receipts: Rust A1/C0 p95 1.0696x; C# C1F/C0 1.0172x. These
+  are not an official qualification pass because the quality prerequisite failed
+  and the workflow latency lane order was deviated.
+
+Parent verdict: valid evidence, overall **FAIL**, no merge/promotion. Full review:
+`/home/masis/.cache/zvec-grep/rag-engine-port-20261127/HELDOUT-V2-PARENT-REVIEW.md`.
+
 ## Findings, ordered by decision impact
 
 ### 1. HC04 needed query decomposition/source completion; Phase 2 fixes it
@@ -236,32 +260,30 @@ Receipts: `phase2-qualification/GATES.json`, `phase2-latency/RESULT.json`,
   held-out scoring, and 24-case flag-off parity before relying on the revised
   flags or considering a default change.
 
-### 3. CLI and MCP deliver different result sets after selection
+### 3. RAG grouped output differed from the selected pack; indexed CLI/MCP already shared a renderer
 
 - **Location/root cause:** `build_context_result()` selects `items`, then stores
-  the pre-selection `group_items` separately in `group_results`
-  (`context.rs:210-260, 324-345`). MCP output formats `reply.items`
-  (`zg-transport-mcp/src/rg_format.rs:37-73`). CLI output instead renders
-  `group.items` whenever `group_results` is non-empty
-  (`zg-cli/src/render/context.rs:34-55`); detailed mode also flattens those raw
-  groups (`:182-191`). Direct reads in this audit confirm the non-detail MCP and
-  CLI paths.
-- **Reproduction condition:** any grouped context request whose selector changes
-  membership, ordering, or content ranges. A single `--fuse` query still creates
-  one `group_result`; it does not make that group post-selection.
-- **Impact:** CLI callers can receive raw top-k results rather than the selected
-  budgeted evidence. The in-tree benchmark runners invoke the CLI, while the
-  pack scorer and task-agent scripts consume the separately assembled pack.
-  Consequently those measurements do not establish that CLI stdout equals the
-  scored pack. MCP does use `items`, so this is a transport/rendering contract
-  divergence, not proof that MCP currently ignores selection. Phase 1's 40/40
-  engine/offline pack parity does not close this CLI/MCP divergence.
+  pre-selection `group_items` in `group_results`. Indexed MCP
+  `zvec_grep_search` calls `search_format::format_search_result()`, which in
+  turn calls the CLI `write_context_with_options()` renderer. The separate
+  `rg_format::format()` path belongs only to `zvec_grep_rg`. The real drift was
+  therefore not CLI versus MCP: both indexed transports rendered raw groups,
+  while the benchmark scorer consumed the selected evidence pack.
+- **Reproduction condition:** any grouped RAG request whose selector changes
+  membership, ordering, or content ranges. A single `--fuse` query still has
+  one pre-selection `group_result`.
+- **Impact:** CLI and MCP callers could see raw top-k candidates rather than the
+  budgeted selected evidence, so stdout was not the same surface as the scored
+  pack. This did not mean MCP ignored selection; it used the same CLI renderer.
 - **Classification/confidence:** cross-layer contract drift; **Direct** from
   renderer and caller source.
-- **Direction / priority:** **P1, still open.** Make the intended surface
-  explicit: render the selected items in CLI mode, or label and separately score
-  raw grouped results. Then ensure benchmark task prompts use the same surface
-  as the product being qualified.
+- **Direction / priority:** P1 implementation complete. The CLI renderer now
+  uses selected `ContextResult.items` for indexed fragment/direct recovery and
+  keeps legacy grouped output for ordinary indexed/rg searches. Because MCP
+  indexed search shares that renderer, both transports now expose the same RAG
+  selected surface. CLI 6/6 and MCP 8/8 focused tests pass, including a grouped
+  fragment-flow fixture where an unselected supplemental item must not render.
+  Held-out v2 subsequently passed 832/832 real CLI stdout/pack surface checks.
 
 ### 4. Legacy RAG budget selection uses entity ranges as snippet overlap
 
@@ -401,9 +423,10 @@ reviewed the diff, reran focused tests, built a new bundle, and requalified all
 
 ## Recommended implementation order
 
-1. **P1 — evidence-surface parity:** make CLI and MCP consume the same selected
-   `items` surface, then align benchmark capture and scoring with that surface.
-   This remains open; Phase 1 qualifies the engine pack, not CLI/MCP parity.
+1. **P1 — evidence-surface normalization: IMPLEMENTED.** Indexed CLI and MCP
+   share the CLI renderer; RAG fragment/direct recovery now renders selected
+   `items`, while ordinary searches retain grouped output. Focused parity tests
+   pass. Held-out v2 CLI stdout/pack revalidation remains open.
 2. **P1 — scorer integrity:** disable legacy trace fallback for fragment runs;
    require pack/hash validation and union-byte coverage.
 3. **P1 — query planning for HC04: COMPLETE.** Gold-blind multi-facet SQL
@@ -422,10 +445,10 @@ reviewed the diff, reran focused tests, built a new bundle, and requalified all
 
 - **A1/C1 runtime parity:** established for the hardened Phase 1 source snapshot
   (40/40 engine/offline and 24/24 flag-off), with source and bundle hashes sealed.
-- **CLI selection behavior:** confirmed renderer divergence remains an open P1.
-  Whether raw grouped output is an intentional public CLI contract is not
-  documented in the inspected API. The benchmark must still state which surface
-  it scores, and engine pack parity is not CLI parity.
+- **CLI selection behavior:** indexed CLI and MCP share the same renderer. RAG
+  fragment/direct recovery uses selected `items`; ordinary searches retain the
+  legacy grouped surface. The `rg` tool intentionally keeps rg-style output.
+  Held-out v2 verified 832/832 real CLI stdout/pack item-count boundaries.
 - **Exact-utility tie behavior:** the hardened opt-in selector prefers lower rank
   and then input order; legacy flag-off behavior remains unchanged. Focused and
   full 40/24 requalification pass.
@@ -436,5 +459,6 @@ reviewed the diff, reran focused tests, built a new bundle, and requalified all
   HC04 p95 is 3.01s for both C1 and C1+facet (ratio 1.0). All-three-flags runtime
   behavior remains unqualified.
 - **Performance and release state:** the full engine suite passes 889 tests with
-  0 failures and 28 ignored. No push or deployment exists yet. The targeted HC04
-  campaign is single-host evidence, not a production p95 claim.
+  0 failures and 28 ignored. Held-out v2 overall qualification fails; no merge,
+  push or deployment is supported. Exploratory p95 data is single-host evidence,
+  not a production guarantee.

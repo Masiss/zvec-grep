@@ -203,9 +203,14 @@ No binary, wrapper, daemon, index or service was changed.
 
 ## Remaining bottleneck and next authorized action
 
-The frozen held-out misses addressed by A1/C1/Phase 2 are now recovered on the
-engine evidence-pack surface. CLI and MCP still serialize different surfaces
-(CLI grouped results versus MCP selected items), so evidence-surface parity is
-the next P1. All-three-flags runtime behavior is not yet qualified. The next
-checkpoint action is one full-suite/clean-release review and a single project
-commit; deployment remains a separate controlled action with new flags off.
+The frozen held-out misses addressed by A1/C1/Phase 2 are recovered on the v1.3
+engine evidence-pack surface. Indexed CLI and MCP share the CLI renderer; RAG
+fragment/direct recovery now renders selected `items`, and held-out v2 verifies
+832/832 real CLI stdout/pack boundaries.
+
+The broader 32-case held-out v2 does **not** reproduce all-gold/exact gains: no
+arm gains or loses a case/span. Rust A1 and C# C1F/ALL3 are neutral to slightly
+positive in macro precision; C# A1 fails precision by `5.37e-6`. Overall v2
+qualification is FAIL, so the current branch must not be merged to `main`,
+pushed, promoted or deployed. All flags remain default-off. The next authorized
+step is a new preregistered generalization investigation, not in-place tuning.

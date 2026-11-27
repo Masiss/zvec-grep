@@ -9,7 +9,7 @@ use zg_engine::api::context::{
     ContextResult,
     result::{
         ContentRange, ContextCoverage, ContextItem, ContextItemKind, ContextItemStatus,
-        EmptyReason, EntityMetadata,
+        ContextSource, EmptyReason, EntityMetadata,
     },
 };
 
@@ -31,7 +31,7 @@ pub(super) fn write(
     if options.preview == PreviewMode::Detail {
         return write_detail(writer, result, options, theme);
     }
-    if result.group_results.is_empty() {
+    if selected_evidence_surface(result) || result.group_results.is_empty() {
         if result.items.is_empty()
             && result.diagnostics.empty_reason == Some(EmptyReason::NoSearchableFiles)
         {
@@ -54,6 +54,16 @@ pub(super) fn write(
         write_items(writer, &group.items, &group.query, options, theme)?;
     }
     Ok(())
+}
+
+fn selected_evidence_surface(result: &ContextResult) -> bool {
+    // Indexed fragment/direct recovery is scored and delivered through `items`.
+    // Keep the legacy grouped presentation for ordinary indexed/rg searches.
+    result.source == ContextSource::Index
+        && result.items.iter().any(|item| {
+            item.fragment_id.is_some()
+                || (item.kind == ContextItemKind::LexicalMatch && item.coverage_group.is_some())
+        })
 }
 
 fn write_items(
@@ -179,7 +189,8 @@ fn write_detail(
     options: OutputOptions,
     theme: StatusTheme,
 ) -> io::Result<()> {
-    let grouped = !result.group_results.is_empty();
+    let selected = selected_evidence_surface(result);
+    let grouped = !selected && !result.group_results.is_empty();
     let items: Vec<_> = if grouped {
         result
             .group_results

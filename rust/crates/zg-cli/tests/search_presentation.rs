@@ -110,6 +110,39 @@ fn every_preview_preserves_hits_and_local_ranks_without_search_metadata() {
 }
 
 #[test]
+fn rag_fragment_flow_renders_the_selected_items_surface() {
+    let mut result = grouped_result();
+    result.items[0].fragment_id = Some("fragment-selected".into());
+    let original = result.clone();
+    for preview in [
+        PreviewMode::None,
+        PreviewMode::Short,
+        PreviewMode::Full,
+        PreviewMode::Detail,
+    ] {
+        let mut bytes = Vec::new();
+        write_context_with_options(
+            &mut bytes,
+            &result,
+            OutputOptions {
+                preview,
+                color: ColorMode::Never,
+                ..OutputOptions::default()
+            },
+            false,
+        )
+        .expect("selected evidence render");
+        let output = String::from_utf8(bytes).expect("UTF-8");
+        assert!(output.contains("primary-source"), "{preview:?}: {output}");
+        assert!(
+            !output.contains("supplemental-source"),
+            "{preview:?}: {output}"
+        );
+        assert_eq!(result, original, "rendering must not mutate retrieval");
+    }
+}
+
+#[test]
 fn compact_previews_highlight_the_query_of_each_group() {
     let result = grouped_result();
     for preview in [PreviewMode::Short, PreviewMode::Full] {
