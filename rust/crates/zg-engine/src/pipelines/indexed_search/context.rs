@@ -193,6 +193,7 @@ pub(crate) async fn context_from_index(
         root,
         workspace,
         request,
+        options.trace,
         direct_file_paths.as_deref(),
         &groups,
         searches,
@@ -203,11 +204,12 @@ fn build_context_result(
     root: &Path,
     workspace: &Workspace,
     request: &NormalizedContextRequest,
+    trace_requested: bool,
     direct_file_paths: Option<&[PathBuf]>,
     groups: &[NormalizedContextGroup],
     searches: Vec<SearchPlanResult>,
 ) -> Result<ContextResult, EngineError> {
-    let group_items = searches
+    let mut group_items = searches
         .iter()
         .zip(groups)
         .map(|(search, group)| search_plan_to_context_items(search, workspace.source_root(), group))
@@ -292,6 +294,11 @@ fn build_context_result(
             direct_changed,
             direct_deduplicated,
         );
+    }
+    if !trace_requested {
+        for item in items.iter_mut().chain(group_items.iter_mut().flatten()) {
+            item.trace = None;
+        }
     }
     super::pipeline::dump_stage(
         "context_selected",
@@ -436,18 +443,18 @@ fn search_plan_to_context_items(
         .collect()
 }
 
-fn same_source(left: &ContextItem, right: &ContextItem) -> bool {
+pub(super) fn same_source(left: &ContextItem, right: &ContextItem) -> bool {
     left.relative_path == right.relative_path && left.file_sha256 == right.file_sha256
 }
 
-fn source_overlap_ratio(item: &ContextItem, other: &ContextItem) -> f64 {
+pub(super) fn source_overlap_ratio(item: &ContextItem, other: &ContextItem) -> f64 {
     if !same_source(item, other) {
         return 0.0;
     }
     range_overlap_ratio(&item.content_range, &other.content_range)
 }
 
-fn context_byte_offsets(range: &ContentRange) -> Option<(usize, usize)> {
+pub(super) fn context_byte_offsets(range: &ContentRange) -> Option<(usize, usize)> {
     match range {
         ContentRange::Text {
             start_byte_offset,
@@ -509,7 +516,10 @@ fn text_range_for_slice(
 /// Each remainder keeps its own verified half-open source coordinates, and
 /// fully duplicated fragments produce no item. Non-text or inconsistent
 /// coordinates are returned unchanged so the verifier can fail closed.
-fn clip_fragment_overlap(item: ContextItem, selected: &[ContextItem]) -> Vec<ContextItem> {
+pub(super) fn clip_fragment_overlap(
+    item: ContextItem,
+    selected: &[ContextItem],
+) -> Vec<ContextItem> {
     let Some((start, end)) = context_byte_offsets(&item.content_range) else {
         return vec![item];
     };
@@ -597,76 +607,22 @@ fn fragment_budgets() -> (usize, usize) {
 
 fn fragment_budget_select(items: Vec<ContextItem>, query: &str) -> Vec<ContextItem> {
     let (item_budget, byte_budget) = fragment_budgets();
-    let terms = {
-        let mut terms = query
-            .split(|c: char| !c.is_alphanumeric() && c != '_')
-            .filter(|word| word.len() >= 3)
-            .map(|word| word.to_lowercase())
-            .collect::<Vec<_>>();
-        terms.sort_unstable();
-        terms.dedup();
-        terms.truncate(24);
-        terms
-    };
     let rank_only = env::var_os("ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY").is_some();
-    let mut candidates = Vec::new();
-    let mut seen = HashSet::new();
-    for item in items {
-        if !seen.insert(context_item_dedupe_key(&item)) {
-            continue;
-        }
-        if rank_only {
-            candidates.push((item, 0.0));
-            continue;
-        }
-        let lower = item.content.to_lowercase();
-        let coverage = if terms.is_empty() {
-            0.0
-        } else {
-            terms
-                .iter()
-                .filter(|term| lower.contains(term.as_str()))
-                .count() as f64
-                / terms.len() as f64
-        };
-        candidates.push((item, coverage));
-    }
-    let mut selected: Vec<ContextItem> = Vec::new();
-    let mut used = 0usize;
-    while selected.len() < item_budget && !candidates.is_empty() {
-        let utility = |index: usize| -> f64 {
-            let (item, coverage) = &candidates[index];
-            if rank_only {
-                return -(item.rank as f64);
-            }
-            let overlap = selected
-                .iter()
-                .map(|other| source_overlap_ratio(item, other))
-                .fold(0.0_f64, f64::max);
-            item.score.unwrap_or(0.0).max(0.0) + 0.25 * coverage
-                - 0.35 * overlap
-                - 0.05 * (item.content.len() as f64 / byte_budget.max(1) as f64)
-        };
-        let best = (0..candidates.len())
-            .max_by(|&a, &b| {
-                utility(a)
-                    .total_cmp(&utility(b))
-                    .then_with(|| candidates[a].0.rank.cmp(&candidates[b].0.rank))
-            })
-            .unwrap_or(0);
-        let (item, _) = candidates.swap_remove(best);
-        for mut item in clip_fragment_overlap(item, &selected) {
-            let cost = item.content.len();
-            if used.saturating_add(cost) > byte_budget {
-                continue;
-            }
-            used += cost;
-            item.rank = selected.len() + 1;
-            item.selection_reason = Some(ContextSelectionReason::GlobalFill);
-            selected.push(item);
-        }
-    }
-    selected
+    let fragment_flow = env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some();
+    let enabled = |name: &str| env::var(name).is_ok_and(|value| value == "1");
+    super::fragment_recovery::select(
+        items,
+        query,
+        item_budget,
+        byte_budget,
+        rank_only,
+        fragment_flow,
+        super::fragment_recovery::RecoveryOptions {
+            entity_continuation: enabled("ZVEC_RAG_ENTITY_CONTINUATION"),
+            path_facet_reserve: enabled("ZVEC_RAG_PATH_FACET_RESERVE"),
+            facet_source_completion: enabled("ZVEC_RAG_FACET_SOURCE_COMPLETION"),
+        },
+    )
 }
 
 /// Select full fragments by query-term coverage, with rank as a tie-break.
@@ -1018,7 +974,7 @@ fn context_group_number(id: &str) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-fn context_item_dedupe_key(item: &ContextItem) -> String {
+pub(super) fn context_item_dedupe_key(item: &ContextItem) -> String {
     if std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some() {
         if let Some(fragment_id) = &item.fragment_id {
             return format!("fragment:{fragment_id}");
@@ -1542,6 +1498,7 @@ mod tests {
                 &requested_root,
                 &workspace,
                 &request,
+                false,
                 None,
                 &request.groups,
                 vec![search.clone()],

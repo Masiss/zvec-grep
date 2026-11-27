@@ -6,18 +6,20 @@ runtime described in [`continuation-20261125-rc3-promotion.md`](continuation-202
 
 ## Bottom line
 
-- **Implementation**: `DONE` for the corrected fragment-centric flow, all four
-  contract fixes, and the opt-in direct exact-file/header evidence prefix.
-- **Qualification**: the direct-file route passes Phase 1/2, C# v3 and held-out
-  non-regression gates. Held-out gains are neutral (C# precision/tokens improve
-  slightly without an exact/all-gold gain; Rust is identical), so this is not a
-  both-split quality-improvement claim.
-- **Production**: the new flag remains off by default. Promotion/deployment is a
-  separate Phase 6 action conditional on clean release and rollback gates.
+- **Implementation**: `DONE` for the corrected fragment-centric flow, the
+  opt-in direct-file/header prefix, selector hardening, Rust A1 continuation,
+  C# C1 path-facet reserve, and C# Phase 2 multi-facet SQL source completion.
+- **Qualification**: A1/C1 pass 40/40 engine/offline parity and 24/24 flag-off
+  parity. Phase 2 changes only HC04 and raises held-out C# to 8/8 all-gold and
+  8/8 exact; Rust remains 8/8 and 10/10 exact. HC04 p95 is neutral at 3.01s vs
+  3.01s on one 20-sample-per-arm host campaign.
+- **Production**: all new flags remain off by default. Deployment is a separate
+  controlled action; this checkpoint does not change the running daemon.
 
 ## Branch and artifacts
 
-- Active branch: `work/recover-rag-evidence-20261126` @ `bef0252`
+- Active branch: `work/recover-rag-evidence-20261126` @ `2c93560` plus the
+  selection-recovery checkpoint recorded below
 - Base for this research line: `main` @ `51c9eba`
 - Worktree: `/home/masis/src/zvec-grep-rust-rag-20261126`
 - Installed runtime binary remains SHA-256
@@ -62,7 +64,8 @@ Env gating keeps normal search unchanged:
 `ZVEC_RAG_BUDGET_SELECT`, `ZVEC_RAG_RANK_RRF_ONLY`,
 `ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY`,
 `ZVEC_RAG_BYTE_BUDGET`, `ZVEC_RAG_ITEM_BUDGET`,
-`ZVEC_RAG_EVIDENCE_PACK_FILE`.
+`ZVEC_RAG_EVIDENCE_PACK_FILE`, `ZVEC_RAG_ENTITY_CONTINUATION`,
+`ZVEC_RAG_PATH_FACET_RESERVE`, `ZVEC_RAG_FACET_SOURCE_COMPLETION`.
 
 ## Verification
 
@@ -158,6 +161,35 @@ uses `NOT EXISTS (...) OR o.Type IN (SplitString(...))`, an inclusion list, not
 an exclusion list. v1 is preserved. Detailed parent receipts live under
 `~/.cache/zvec-grep/rag-plan-execution-20261127/` and the phase artifact roots.
 
+## Selection recovery engine checkpoint (2026-11-27)
+
+Three opt-in policies were ported from frozen offline arms and reviewed against
+the real engine evidence-pack surface:
+
+- `ZVEC_RAG_ENTITY_CONTINUATION=1` (Rust A1): one overlap/adjacent same-entity
+  companion, <=1 KiB incremental. Held-out Rust moves 7/8 to 8/8 all-gold and
+  9/10 to 10/10 exact; R10 3/3 and R09 are preserved.
+- `ZVEC_RAG_PATH_FACET_RESERVE=1` (C# C1): one absent-source filename/stem/path
+  component candidate <=2 KiB with real byte reservation. HC03 and HC06 are
+  recovered.
+- `ZVEC_RAG_FACET_SOURCE_COMPLETION=1` (C# Phase 2): 3–6 enumerated facets drive
+  SQL-only vector lookup; a source needs support from at least two facet routes.
+  The <=8 item / <=8 KiB source union is reserved before C1/C0. Only HC04
+  changes, and C# held-out reaches 8/8 all-gold and 8/8 exact.
+
+Selector hardening fixed duplicate-route provenance loss, post-clipping item-cap
+overflow, worse-rank tie preference in opt-in mode, and reserve-tier starvation.
+Legacy flag-off behavior is unchanged.
+
+Verification: 40/40 A1/C1 engine packs match frozen offline packs; Phase 2 has
+39/39 non-HC04 packs unchanged and HC04 all-gold/exact; both bundles pass 24/24
+flag-off parity. Parent focused tests are 27 fragment-recovery, 6 facet-recovery
+and 16 indexed-context; the full `zg-engine` suite passes **889/0/28 ignored**.
+A bounded HC04 campaign reports p95 3.01s for C1 and 3.01s for C1+facet (20
+measured samples each, ratio 1.0). No index, model, corpus or gold payload
+changed. Full receipts are under
+`~/.cache/zvec-grep/rag-engine-port-20261127/`.
+
 ## Local engine/binary audit (2026-11-26)
 
 The read-only audit is recorded in
@@ -171,10 +203,9 @@ No binary, wrapper, daemon, index or service was changed.
 
 ## Remaining bottleneck and next authorized action
 
-No further ranking variant is authorized by this checkpoint. The direct-file
-route is qualified as an opt-in, default-off capability; it does not resolve the
-remaining Rust/R11 representation and recall limits, and the separate D04/R11
-development arms are not integrated. The next action is Phase 6 only: one clean
-release build from the committed checkpoint, packaging/loader/parity checks,
-rollback rehearsal and controlled local deployment. If any gate fails, stop at
-NO-GO and leave the current runtime unchanged.
+The frozen held-out misses addressed by A1/C1/Phase 2 are now recovered on the
+engine evidence-pack surface. CLI and MCP still serialize different surfaces
+(CLI grouped results versus MCP selected items), so evidence-surface parity is
+the next P1. All-three-flags runtime behavior is not yet qualified. The next
+checkpoint action is one full-suite/clean-release review and a single project
+commit; deployment remains a separate controlled action with new flags off.

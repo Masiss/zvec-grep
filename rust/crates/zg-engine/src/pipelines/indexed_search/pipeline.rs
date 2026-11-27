@@ -32,6 +32,7 @@ use crate::{
 };
 
 use super::{
+    facet_recovery::{self, FacetCompletion},
     format_filter::{compile_format_filter, matches_file_name},
     path_filter::{all, compile_path_filter},
 };
@@ -234,6 +235,30 @@ pub(crate) async fn search_workspace_index(
     let filter = search_plan_to_storage_filter(workspace_root, &plan, storage)?;
     let filter_duration = filter_started.elapsed();
     let has_searchable_files = !filter_matches_no_files(filter.as_ref());
+    let fragment_flow = std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some();
+
+    let facet_completion =
+        if fragment_flow && facet_recovery::enabled() && has_searchable_files && limit > 0 {
+            let query = plan
+                .routes
+                .iter()
+                .map(|route| route.query.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            let facets = facet_recovery::parse_facets(&query);
+            if facets.is_empty() {
+                FacetCompletion::default()
+            } else {
+                let model = embedding_models.first().ok_or_else(|| {
+                    EngineError::unsupported(
+                        "facet source completion requires a configured embedding model",
+                    )
+                })?;
+                facet_recovery::recover_source(&facets, *model, storage, filter.as_ref()).await?
+            }
+        } else {
+            FacetCompletion::default()
+        };
 
     let embedding_started = Instant::now();
     let vectors = if has_searchable_files
@@ -290,7 +315,6 @@ pub(crate) async fn search_workspace_index(
     );
 
     let fusion_started = Instant::now();
-    let fragment_flow = std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some();
     let (hits, fusion_duration, load_duration) = if fragment_flow {
         let fused_fragments = fuse_fragment_candidates(&candidates);
         dump_stage(
@@ -311,7 +335,12 @@ pub(crate) async fn search_workspace_index(
         );
         let fusion_duration = fusion_started.elapsed();
         let load_started = Instant::now();
-        let loaded = load_fragment_candidates(fused_fragments, rank_limit, plan.trace, storage)?;
+        // Facet provenance is retained internally for source selection even when
+        // the public request did not ask for traces; context strips it afterward.
+        let internal_trace = plan.trace || facet_completion.source.is_some();
+        let mut loaded =
+            load_fragment_candidates(fused_fragments, rank_limit, internal_trace, storage)?;
+        facet_recovery::merge_source(&mut loaded, &facet_completion, internal_trace);
         dump_stage("loaded", loaded.iter().map(|hit| serde_json::json!({
             "entity_id": hit.entity.id().as_str(),
             "fragment_id": hit.evidence.first().map(|e| e.fragment.id.as_str()),
