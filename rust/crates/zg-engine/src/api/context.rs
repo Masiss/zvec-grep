@@ -539,6 +539,17 @@ pub mod result {
         StaleSource,
     }
 
+    /// Byte-level verification of the delivered surface against the current source files.
+    #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+    pub struct DeliveryVerification {
+        /// Items whose delivered bytes equal the bytes currently on disk at their range.
+        pub verified: usize,
+        /// Items with no byte range to check (whole-file or non-text deliveries).
+        pub index_only: usize,
+        /// Items whose bytes do not match the source, or whose source cannot be read.
+        pub stale: usize,
+    }
+
     /// What the selector was allowed to do and what it received, for `--trace` and JSON consumers.
     #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
     pub struct SelectionDiagnostics {
@@ -662,6 +673,9 @@ pub mod result {
         /// Which selector ran and how much it was offered; absent for non-indexed sources.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub selection: Option<SelectionDiagnostics>,
+        /// How many delivered items were re-verified against the source bytes.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub delivery: Option<DeliveryVerification>,
         pub timings: Vec<TimingEntry>,
     }
 

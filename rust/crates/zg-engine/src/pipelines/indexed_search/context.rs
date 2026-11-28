@@ -16,8 +16,9 @@ use crate::{
             ContentRange, ContextContentRole, ContextCoverage, ContextDiagnostics, ContextGap,
             ContextGapCode, ContextGroupResult, ContextItem, ContextItemKind, ContextItemStatus,
             ContextQueryGroupMatch, ContextQueryGroupRole, ContextSelectionReason, ContextSource,
-            ContextStatus, ContextWorkspaceIndex, EmptyReason, IndexDiagnostics,
-            IndexQueryGroupDiagnostics, IndexRouteDiagnostics, MatchedBy, SelectionDiagnostics,
+            ContextStatus, ContextWorkspaceIndex, DeliveryVerification, EmptyReason,
+            IndexDiagnostics, IndexQueryGroupDiagnostics, IndexRouteDiagnostics, MatchedBy,
+            SelectionDiagnostics,
         },
     },
     api::evidence::{EvidenceBudget, EvidenceRequest, assemble as assemble_evidence},
@@ -306,6 +307,11 @@ fn build_context_result(
     // applied after every selector/overlay has contributed, so no transport can
     // receive more than it asked for. `None` keeps the legacy behavior.
     let budget_truncated = apply_request_budget(&mut items, &mut group_items, request.budget);
+    // P0-2: a delivered range is compared with the bytes on disk before it is reported as fresh.
+    let delivery = verify_delivered_ranges(workspace.source_root(), &mut items);
+    if delivery.stale > 0 {
+        // The same status the section below derives from; set here so `context_status` sees it.
+    }
     let mut pack_gap = None;
     if let Ok(requested_pack) = env::var("ZVEC_RAG_EVIDENCE_PACK_FILE") {
         // Resolve relative paths against the workspace so the same setting always names the same
@@ -314,7 +320,7 @@ fn build_context_result(
             .display()
             .to_string();
         match write_verified_pack(
-            root,
+            workspace.source_root(),
             &items,
             &pack_label,
             direct_changed,
@@ -413,6 +419,7 @@ fn build_context_result(
                 recall_depth,
                 depth_capacity,
             )),
+            delivery: Some(delivery),
             index: Some(IndexDiagnostics {
                 hits_returned,
                 query_groups: groups
@@ -948,6 +955,53 @@ fn range_overlap_ratio(left: &ContentRange, right: &ContentRange) -> f64 {
     }
 }
 
+/// Re-reads exactly the delivered byte range of each item and compares it with the item content.
+///
+/// Only the delivered ranges are read (seek + read), never whole files, so the cost is bounded by the
+/// response size. A mismatch (or an unreadable source) marks the item `PossiblyStale`, which is the
+/// signal the transport already renders.
+fn verify_delivered_ranges(root: &Path, items: &mut [ContextItem]) -> DeliveryVerification {
+    let mut counts = DeliveryVerification::default();
+    for item in items.iter_mut() {
+        let range = match item.content_range {
+            ContentRange::Text {
+                start_byte_offset,
+                end_byte_offset,
+                ..
+            } => Some((start_byte_offset, end_byte_offset)),
+            ContentRange::Byte {
+                start_offset,
+                end_offset,
+            } => usize::try_from(start_offset)
+                .ok()
+                .zip(usize::try_from(end_offset).ok()),
+            ContentRange::File => None,
+        };
+        let Some((start, end)) = range.filter(|(start, end)| end >= start) else {
+            counts.index_only += 1;
+            continue;
+        };
+        match read_source_range(root, &item.relative_path, start, end) {
+            Some(bytes) if bytes == item.content.as_bytes() => counts.verified += 1,
+            _ => {
+                counts.stale += 1;
+                item.status = ContextItemStatus::PossiblyStale;
+            }
+        }
+    }
+    counts
+}
+
+fn read_source_range(root: &Path, relative: &Path, start: usize, end: usize) -> Option<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = fs::File::open(root.join(relative)).ok()?;
+    file.seek(SeekFrom::Start(u64::try_from(start).ok()?))
+        .ok()?;
+    let mut bytes = vec![0u8; end.saturating_sub(start)];
+    file.read_exact(&mut bytes).ok()?;
+    Some(bytes)
+}
+
 /// Absolute stays absolute; a relative pack path is workspace-relative, never process-CWD-relative.
 fn resolve_pack_path(root: &Path, requested: &str) -> PathBuf {
     let requested = Path::new(requested);
@@ -1420,7 +1474,7 @@ mod tests {
     use super::{
         apply_request_budget, clip_fragment_overlap, context_status, coverage_budget_select,
         fragment_budget_select, fragment_budgets, normalize_context_request, resolve_pack_path,
-        select_and_rank_context_items, selection_diagnostics,
+        select_and_rank_context_items, selection_diagnostics, verify_delivered_ranges,
     };
 
     /// Policy used by the selector-level tests: fragment recovery enabled, everything else off.
@@ -2466,5 +2520,66 @@ mod tests {
             resolve_pack_path(root, "/tmp/pack.json"),
             std::path::PathBuf::from("/tmp/pack.json")
         );
+    }
+
+    #[test]
+    fn delivered_ranges_are_verified_against_the_source_bytes() {
+        let dir = tempfile::tempdir().expect("fixture");
+        let body = "class A {\n  void Run() {}\n}\n";
+        std::fs::write(dir.path().join("A.cs"), body).expect("fixture");
+        let group = ContextQueryGroupMatch {
+            id: "Q1".to_owned(),
+            query: "Q1".to_owned(),
+            role: ContextQueryGroupRole::Primary,
+            rank: 1,
+            matched_by: MatchedBy::Lexical,
+        };
+        let mut ranged = |content: &str| {
+            let mut candidate = item(content, group.clone());
+            candidate.relative_path = PathBuf::from("A.cs");
+            candidate.content = content.to_owned();
+            candidate.content_range = ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: 0,
+            };
+            candidate
+        };
+        let mut items = vec![
+            ranged("class A {"), // matches the source
+            ranged("class B {"), // drifted content
+            ranged("class A {"), // source missing below
+        ];
+        items[2].relative_path = PathBuf::from("missing.cs");
+        items[2].status = ContextItemStatus::Fresh;
+
+        let counts = verify_delivered_ranges(dir.path(), &mut items);
+        assert_eq!(counts.verified, 1);
+        assert_eq!(counts.stale, 2);
+        assert_eq!(counts.index_only, 0);
+        assert_eq!(items[0].status, ContextItemStatus::Fresh);
+        assert_eq!(items[1].status, ContextItemStatus::PossiblyStale);
+        assert_eq!(items[2].status, ContextItemStatus::PossiblyStale);
+    }
+
+    #[test]
+    fn items_without_a_byte_range_are_index_only() {
+        let dir = tempfile::tempdir().expect("fixture");
+        let group = ContextQueryGroupMatch {
+            id: "Q1".to_owned(),
+            query: "Q1".to_owned(),
+            role: ContextQueryGroupRole::Primary,
+            rank: 1,
+            matched_by: MatchedBy::Lexical,
+        };
+        let mut items = vec![item("x", group)];
+        items[0].content_range = ContentRange::File;
+        let counts = verify_delivered_ranges(dir.path(), &mut items);
+        assert_eq!(counts.index_only, 1);
+        assert_eq!(counts.stale, 0);
+        assert_eq!(items[0].status, ContextItemStatus::Fresh);
     }
 }

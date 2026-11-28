@@ -239,6 +239,7 @@ fn context_from_lexical(
         diagnostics: ContextDiagnostics {
             empty_reason,
             selection: None,
+            delivery: None,
             index: None,
             rg: Some(RgDiagnostics {
                 backend: reply.diagnostics.backend,
