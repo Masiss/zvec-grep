@@ -17,6 +17,7 @@ use super::ranking::explicit_identifiers;
 
 const MAX_FILES: usize = 2;
 const MAX_WINDOW_BYTES: usize = 1024;
+const MAX_WINDOW_BYTES_LIMIT: usize = 12 * 1024;
 const MAX_PACK_BYTES: usize = 24 * 1024;
 const MAX_PACK_ITEMS: usize = 64;
 
@@ -377,6 +378,15 @@ fn common_prefix(left: &str, right: &str) -> usize {
         .count()
 }
 
+/// Window size for one anchored file; the 1 KiB default is unchanged unless the research switch is set.
+fn window_bytes() -> usize {
+    std::env::var("ZVEC_RAG_DIRECT_WINDOW_BYTES")
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(MAX_WINDOW_BYTES)
+        .clamp(256, MAX_WINDOW_BYTES_LIMIT)
+}
+
 fn window_for(root: &Path, path: &Path, identifier: &str) -> Option<DirectWindow> {
     let (sha256, text) = read_source_snapshot(root, path)?;
     let bytes = text.as_bytes();
@@ -408,7 +418,7 @@ fn window_for(root: &Path, path: &Path, identifier: &str) -> Option<DirectWindow
                                 .is_some_and(|(_, name)| is_qualified_identifier(name)))
                         .then_some((*offset, *token))
                     })
-                && start.saturating_sub(namespace_offset) <= MAX_WINDOW_BYTES
+                && start.saturating_sub(namespace_offset) <= window_bytes()
             {
                 start = line_start(bytes, namespace_offset);
             }
@@ -417,7 +427,7 @@ fn window_for(root: &Path, path: &Path, identifier: &str) -> Option<DirectWindow
         None if bytes.starts_with(b"\xef\xbb\xbf") => 3,
         None => 0,
     };
-    let mut end = bytes.len().min(start.saturating_add(MAX_WINDOW_BYTES));
+    let mut end = bytes.len().min(start.saturating_add(window_bytes()));
     while end > start && !text.is_char_boundary(end) {
         end -= 1;
     }
