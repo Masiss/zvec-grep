@@ -760,6 +760,7 @@ fn coverage_budget_select(
     item_budget: usize,
     byte_budget: usize,
 ) -> Vec<ContextItem> {
+    let fragment_flow = super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW");
     let terms = {
         let mut terms = query
             .split(|c: char| !c.is_alphanumeric() && c != '_')
@@ -774,7 +775,7 @@ fn coverage_budget_select(
     let mut candidates = Vec::new();
     let mut seen = HashSet::new();
     for item in items {
-        if !seen.insert(context_item_dedupe_key(&item)) {
+        if !seen.insert(context_item_dedupe_key(&item, fragment_flow)) {
             continue;
         }
         let lower = item.content.to_lowercase();
@@ -794,7 +795,10 @@ fn coverage_budget_select(
             .1
             .total_cmp(&left.1)
             .then_with(|| left.0.rank.cmp(&right.0.rank))
-            .then_with(|| context_item_dedupe_key(&left.0).cmp(&context_item_dedupe_key(&right.0)))
+            .then_with(|| {
+                context_item_dedupe_key(&left.0, fragment_flow)
+                    .cmp(&context_item_dedupe_key(&right.0, fragment_flow))
+            })
     });
     let mut selected: Vec<ContextItem> = Vec::new();
     let mut used = 0usize;
@@ -829,8 +833,9 @@ fn rag_budget_select(items: Vec<ContextItem>) -> Vec<ContextItem> {
         .ok()
         .and_then(|value| value.parse::<usize>().ok())
         .unwrap_or(24 * 1024);
+    let fragment_flow = super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW");
     let mut ranked = items;
-    ranked.sort_by(compare_global_rank);
+    ranked.sort_by(|left, right| compare_global_rank(left, right, fragment_flow));
     let mut selected: Vec<ContextItem> = Vec::new();
     let mut used = 0usize;
     for mut item in ranked {
@@ -957,12 +962,13 @@ fn select_and_rank_context_items(
     items: Vec<ContextItem>,
     coverage_group_ids: &[String],
 ) -> Vec<ContextItem> {
+    let fragment_flow = super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW");
     let mut deduped: Vec<ContextItem> = Vec::new();
     for item in items {
-        let key = context_item_dedupe_key(&item);
+        let key = context_item_dedupe_key(&item, fragment_flow);
         if let Some(existing) = deduped
             .iter_mut()
-            .find(|candidate| context_item_dedupe_key(candidate) == key)
+            .find(|candidate| context_item_dedupe_key(candidate, fragment_flow) == key)
         {
             merge_query_group_matches(&mut existing.query_groups, &item.query_groups);
             existing.matched_by = merged_matched_by(&existing.query_groups);
@@ -971,7 +977,7 @@ fn select_and_rank_context_items(
         }
     }
     let mut globally_ranked = deduped.clone();
-    globally_ranked.sort_by(compare_global_rank);
+    globally_ranked.sort_by(|left, right| compare_global_rank(left, right, fragment_flow));
     let mut selected = HashSet::<String>::new();
     let mut prioritized = Vec::new();
 
@@ -981,13 +987,13 @@ fn select_and_rank_context_items(
         }
         let mut candidates = deduped
             .iter()
-            .filter(|item| !selected.contains(&context_item_dedupe_key(item)))
+            .filter(|item| !selected.contains(&context_item_dedupe_key(item, fragment_flow)))
             .filter(|item| query_group_match(item, group_id).is_some())
             .cloned()
             .collect::<Vec<_>>();
-        candidates.sort_by(|left, right| compare_group_rank(left, right, group_id));
+        candidates.sort_by(|left, right| compare_group_rank(left, right, group_id, fragment_flow));
         if let Some(mut candidate) = candidates.into_iter().next() {
-            selected.insert(context_item_dedupe_key(&candidate));
+            selected.insert(context_item_dedupe_key(&candidate, fragment_flow));
             candidate.selection_reason = Some(ContextSelectionReason::Coverage);
             candidate.coverage_group = Some(group_id.clone());
             prioritized.push(candidate);
@@ -997,7 +1003,7 @@ fn select_and_rank_context_items(
         if prioritized.len() >= DEFAULT_CONTEXT_PRIORITY_LIMIT {
             break;
         }
-        let key = context_item_dedupe_key(&candidate);
+        let key = context_item_dedupe_key(&candidate, fragment_flow);
         if selected.insert(key) {
             candidate.selection_reason = Some(ContextSelectionReason::GlobalFill);
             candidate.coverage_group = None;
@@ -1007,7 +1013,7 @@ fn select_and_rank_context_items(
     prioritized.extend(
         globally_ranked
             .into_iter()
-            .filter(|item| !selected.contains(&context_item_dedupe_key(item))),
+            .filter(|item| !selected.contains(&context_item_dedupe_key(item, fragment_flow))),
     );
     for (index, item) in prioritized.iter_mut().enumerate() {
         item.rank = index + 1;
@@ -1045,12 +1051,19 @@ fn merged_matched_by(matches: &[ContextQueryGroupMatch]) -> MatchedBy {
     }
 }
 
-fn compare_global_rank(left: &ContextItem, right: &ContextItem) -> std::cmp::Ordering {
+fn compare_global_rank(
+    left: &ContextItem,
+    right: &ContextItem,
+    fragment_flow: bool,
+) -> std::cmp::Ordering {
     global_rrf_score(right)
         .total_cmp(&global_rrf_score(left))
         .then_with(|| best_group_rank(left).cmp(&best_group_rank(right)))
         .then_with(|| first_group_number(left).cmp(&first_group_number(right)))
-        .then_with(|| context_item_dedupe_key(left).cmp(&context_item_dedupe_key(right)))
+        .then_with(|| {
+            context_item_dedupe_key(left, fragment_flow)
+                .cmp(&context_item_dedupe_key(right, fragment_flow))
+        })
 }
 
 fn global_rrf_score(item: &ContextItem) -> f64 {
@@ -1064,12 +1077,13 @@ fn compare_group_rank(
     left: &ContextItem,
     right: &ContextItem,
     group_id: &str,
+    fragment_flow: bool,
 ) -> std::cmp::Ordering {
     let left_rank = query_group_match(left, group_id).map_or(usize::MAX, |group| group.rank);
     let right_rank = query_group_match(right, group_id).map_or(usize::MAX, |group| group.rank);
     left_rank
         .cmp(&right_rank)
-        .then_with(|| compare_global_rank(left, right))
+        .then_with(|| compare_global_rank(left, right, fragment_flow))
 }
 
 fn query_group_match<'item>(
@@ -1101,8 +1115,8 @@ fn context_group_number(id: &str) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-pub(super) fn context_item_dedupe_key(item: &ContextItem) -> String {
-    if super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW") {
+pub(super) fn context_item_dedupe_key(item: &ContextItem, fragment_flow: bool) -> String {
+    if fragment_flow {
         if let Some(fragment_id) = &item.fragment_id {
             return format!("fragment:{fragment_id}");
         }

@@ -375,14 +375,7 @@ fn candidates(
     let mut candidates = Vec::new();
     let mut seen = HashMap::new();
     for item in items {
-        let key = if fragment_flow {
-            item.fragment_id.as_ref().map_or_else(
-                || context_item_dedupe_key(&item),
-                |fragment_id| format!("fragment:{fragment_id}"),
-            )
-        } else {
-            context_item_dedupe_key(&item)
-        };
+        let key = context_item_dedupe_key(&item, fragment_flow);
         if let Some(&index) = seen.get(&key) {
             if merge_provenance {
                 merge_candidate_provenance(&mut candidates[index], item);

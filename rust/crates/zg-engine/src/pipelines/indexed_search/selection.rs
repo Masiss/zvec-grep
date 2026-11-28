@@ -39,13 +39,19 @@ pub(crate) fn parse_flag(value: Option<&str>) -> Option<bool> {
 
 /// Reads one switch strictly; an unreadable value is disabled.
 pub(crate) fn flag(name: &str) -> bool {
-    let raw = env::var(name).ok();
-    match parse_flag(raw.as_deref()) {
-        Some(value) => value,
-        None => {
-            tracing::warn!(variable = name, value = ?raw, "ignoring unrecognised boolean switch");
-            false
-        }
+    match env::var(name) {
+        Err(_) => false,
+        Ok(raw) => match parse_flag(Some(raw.as_str())) {
+            Some(value) => value,
+            None => {
+                tracing::warn!(
+                    variable = name,
+                    value = raw,
+                    "ignoring unrecognised boolean switch"
+                );
+                false
+            }
+        },
     }
 }
 
@@ -75,10 +81,17 @@ impl SelectionPolicy {
     /// Pure builder used by tests: `lookup` returns the raw value for a name.
     pub(crate) fn from_lookup(mut lookup: impl FnMut(&str) -> Option<String>) -> Self {
         let read = |lookup: &mut dyn FnMut(&str) -> Option<String>, name: &str| -> bool {
-            match parse_flag(lookup(name).as_deref()) {
+            let Some(raw) = lookup(name) else {
+                return false;
+            };
+            match parse_flag(Some(raw.as_str())) {
                 Some(value) => value,
                 None => {
-                    tracing::warn!(variable = name, "ignoring unrecognised boolean switch");
+                    tracing::warn!(
+                        variable = name,
+                        value = raw,
+                        "ignoring unrecognised boolean switch"
+                    );
                     false
                 }
             }
