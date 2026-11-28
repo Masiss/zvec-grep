@@ -238,6 +238,7 @@ fn context_from_lexical(
         group_results: Vec::new(),
         diagnostics: ContextDiagnostics {
             empty_reason,
+            selection: None,
             index: None,
             rg: Some(RgDiagnostics {
                 backend: reply.diagnostics.backend,

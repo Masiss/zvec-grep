@@ -539,6 +539,27 @@ pub mod result {
         StaleSource,
     }
 
+    /// What the selector was allowed to do and what it received, for `--trace` and JSON consumers.
+    #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    pub struct SelectionDiagnostics {
+        /// `legacy`, `budget_select`, `coverage` or `fragment`.
+        pub mode: String,
+        pub item_budget: usize,
+        pub byte_budget: usize,
+        /// Candidates offered to the selector before dedupe and budget cuts.
+        pub candidates: usize,
+        /// Items the selector returned, before the transport budget.
+        pub selected: usize,
+        /// Recall depth applied per query group.
+        pub recall_depth: usize,
+        /// True when the candidate pool filled the recall depth, so more evidence may exist.
+        pub depth_truncated: bool,
+        /// Enabled selection layers, in stable order.
+        pub layers: Vec<String>,
+        /// Policy warnings (inert or mutually exclusive switches).
+        pub warnings: Vec<String>,
+    }
+
     #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
     pub struct ContextWorkspaceIndex {
         pub root: PathBuf,
@@ -638,6 +659,9 @@ pub mod result {
         pub index: Option<IndexDiagnostics>,
         pub rg: Option<RgDiagnostics>,
         pub structure: Option<StructureEnrichmentDiagnostics>,
+        /// Which selector ran and how much it was offered; absent for non-indexed sources.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub selection: Option<SelectionDiagnostics>,
         pub timings: Vec<TimingEntry>,
     }
 

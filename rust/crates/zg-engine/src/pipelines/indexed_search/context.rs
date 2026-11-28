@@ -17,7 +17,7 @@ use crate::{
             ContextGapCode, ContextGroupResult, ContextItem, ContextItemKind, ContextItemStatus,
             ContextQueryGroupMatch, ContextQueryGroupRole, ContextSelectionReason, ContextSource,
             ContextStatus, ContextWorkspaceIndex, EmptyReason, IndexDiagnostics,
-            IndexQueryGroupDiagnostics, IndexRouteDiagnostics, MatchedBy,
+            IndexQueryGroupDiagnostics, IndexRouteDiagnostics, MatchedBy, SelectionDiagnostics,
         },
     },
     api::evidence::{EvidenceBudget, EvidenceRequest, assemble as assemble_evidence},
@@ -41,6 +41,8 @@ pub(crate) struct NormalizedContextRequest {
     pub routes: Vec<ContextRoute>,
     pub groups: Vec<NormalizedContextGroup>,
     pub budget: Option<ContextBudget>,
+    /// Raw `ContextOptions.limit`; the per-group depth is derived where the groups are known.
+    pub recall_limit: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -142,6 +144,7 @@ pub(crate) fn normalize_context_request(
         routes: all_routes,
         groups,
         budget: options.budget,
+        recall_limit: options.limit,
     })
 }
 
@@ -254,6 +257,7 @@ fn build_context_result(
     // here instead of by an if/else ladder reading process state at several depths.
     let policy = SelectionPolicy::from_env();
     policy.log_warnings();
+    let candidates_offered = group_items.iter().map(Vec::len).sum::<usize>();
     let mut items = match policy.mode {
         SelectionMode::Coverage => coverage_budget_select(
             flat_items(),
@@ -363,6 +367,15 @@ fn build_context_result(
     let hits_returned = items.len();
 
     let (status, gaps) = context_status(&items, budget_truncated, pack_gap.as_ref());
+    let selected_count = items.len();
+    let recall_depth = context_group_limit(request.recall_limit, groups.len());
+    let depth_capacity = recall_depth.saturating_mul(
+        searches
+            .iter()
+            .map(|search| search.routes.len().max(1))
+            .sum::<usize>()
+            .max(1),
+    );
     Ok(ContextResult {
         freshness: None,
         background_refresh: None,
@@ -388,6 +401,13 @@ fn build_context_result(
             .collect(),
         diagnostics: ContextDiagnostics {
             empty_reason: (hits_returned == 0).then_some(EmptyReason::NoMatches),
+            selection: Some(selection_diagnostics(
+                &policy,
+                candidates_offered,
+                selected_count,
+                recall_depth,
+                depth_capacity,
+            )),
             index: Some(IndexDiagnostics {
                 hits_returned,
                 query_groups: groups
@@ -750,6 +770,47 @@ fn fragment_budget_select(
         policy.fragment_flow,
         recovery,
     )
+}
+
+/// Describes the selector that ran, how much it was offered and whether the recall depth clipped the pool.
+fn selection_diagnostics(
+    policy: &SelectionPolicy,
+    candidates: usize,
+    selected: usize,
+    recall_depth: usize,
+    depth_capacity: usize,
+) -> SelectionDiagnostics {
+    let mode = match policy.mode {
+        SelectionMode::Legacy => "legacy",
+        SelectionMode::BudgetSelect => "budget_select",
+        SelectionMode::Coverage => "coverage",
+        SelectionMode::Fragment => "fragment",
+    };
+    let mut layers = Vec::new();
+    for (enabled, name) in [
+        (policy.fragment_flow, "fragment_flow"),
+        (policy.rank_only, "rank_only"),
+        (policy.entity_continuation, "entity_continuation"),
+        (policy.path_facet_reserve, "path_facet_reserve"),
+        (policy.facet_source_completion, "facet_source_completion"),
+        (policy.targeted_evidence, "targeted_evidence"),
+        (policy.answerability_reserve, "answerability_reserve"),
+    ] {
+        if enabled {
+            layers.push(name.to_owned());
+        }
+    }
+    SelectionDiagnostics {
+        mode: mode.to_owned(),
+        item_budget: policy.item_budget,
+        byte_budget: policy.byte_budget,
+        candidates,
+        selected,
+        recall_depth,
+        depth_truncated: depth_capacity > 0 && candidates >= depth_capacity,
+        layers,
+        warnings: policy.warnings.iter().map(|w| (*w).to_owned()).collect(),
+    }
 }
 
 /// Select full fragments by query-term coverage, with rank as a tie-break.
@@ -1344,7 +1405,7 @@ mod tests {
     use super::{
         apply_request_budget, clip_fragment_overlap, context_status, coverage_budget_select,
         fragment_budget_select, fragment_budgets, normalize_context_request,
-        select_and_rank_context_items,
+        select_and_rank_context_items, selection_diagnostics,
     };
 
     /// Policy used by the selector-level tests: fragment recovery enabled, everything else off.
@@ -2348,5 +2409,34 @@ mod tests {
         let (status, gaps) = context_status(&items, false, None);
         assert_eq!(status, ContextStatus::Partial);
         assert_eq!(gaps[0].code, ContextGapCode::StaleSource);
+    }
+
+    #[test]
+    fn selection_diagnostics_describe_the_policy_and_the_pool() {
+        let policy = SelectionPolicy::from_lookup(|name| match name {
+            "ZVEC_RAG_FRAGMENT_RELEVANCE" => Some("1".to_owned()),
+            "ZVEC_RAG_TARGETED_EVIDENCE" => Some("1".to_owned()),
+            "ZVEC_RAG_ITEM_BUDGET" => Some("12".to_owned()),
+            "ZVEC_RAG_ANSWERABILITY_RESERVE" => Some("1".to_owned()),
+            _ => None,
+        });
+        let diagnostics = selection_diagnostics(&policy, 50, 35, 50, 50);
+        assert_eq!(diagnostics.mode, "fragment");
+        assert_eq!(diagnostics.item_budget, 12);
+        assert_eq!(diagnostics.byte_budget, 24 * 1024);
+        assert_eq!(diagnostics.candidates, 50);
+        assert_eq!(diagnostics.selected, 35);
+        assert!(diagnostics.depth_truncated);
+        assert_eq!(
+            diagnostics.layers,
+            vec![
+                "targeted_evidence".to_owned(),
+                "answerability_reserve".to_owned()
+            ]
+        );
+        assert!(diagnostics.warnings.is_empty());
+
+        let shallow = selection_diagnostics(&policy, 7, 7, 50, 100);
+        assert!(!shallow.depth_truncated);
     }
 }

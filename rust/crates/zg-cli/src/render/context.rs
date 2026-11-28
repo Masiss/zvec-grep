@@ -37,7 +37,14 @@ pub(super) fn write(
         {
             return writeln!(writer, "No searchable files.");
         }
-        return write_items(writer, &result.items, &result.query, options, theme);
+        return write_items(
+            writer,
+            &result.items,
+            &result.query,
+            options,
+            theme,
+            selection_footer(result, options, theme),
+        );
     }
     let groups = result
         .group_results
@@ -51,7 +58,7 @@ pub(super) fn write(
         if index > 0 {
             writeln!(writer)?;
         }
-        write_items(writer, &group.items, &group.query, options, theme)?;
+        write_items(writer, &group.items, &group.query, options, theme, None)?;
     }
     Ok(())
 }
@@ -72,9 +79,11 @@ fn write_items(
     query: &str,
     options: OutputOptions,
     theme: StatusTheme,
+    footer: Option<String>,
 ) -> io::Result<()> {
     if matches!(options.preview, PreviewMode::Short | PreviewMode::Full) {
-        return super::compact::write_items(writer, items, query, options, theme);
+        super::compact::write_items(writer, items, query, options, theme)?;
+        return write_footer(writer, footer.as_deref());
     }
     if items.is_empty() {
         return writeln!(writer, "No matches.");
@@ -109,7 +118,48 @@ fn write_items(
             writeln!(writer, "{} {trace}", theme.metadata_label("trace:"))?;
         }
     }
-    Ok(())
+    write_footer(writer, footer.as_deref())
+}
+
+/// One trace-only line that says which selector ran and how much it was offered.
+fn selection_footer(
+    result: &ContextResult,
+    options: OutputOptions,
+    theme: StatusTheme,
+) -> Option<String> {
+    if !options.trace {
+        return None;
+    }
+    let selection = result.diagnostics.selection.as_ref()?;
+    let mut parts = vec![
+        format!("mode={}", selection.mode),
+        format!("candidates={}", selection.candidates),
+        format!("selected={}", selection.selected),
+        format!("depth={}", selection.recall_depth),
+        format!("truncated={}", selection.depth_truncated),
+        format!(
+            "budget={}B/{}i",
+            selection.byte_budget, selection.item_budget
+        ),
+    ];
+    if !selection.layers.is_empty() {
+        parts.push(format!("layers={}", selection.layers.join(",")));
+    }
+    if !selection.warnings.is_empty() {
+        parts.push(format!("warnings={}", selection.warnings.join("; ")));
+    }
+    Some(format!(
+        "{} {}",
+        theme.metadata_label("selection:"),
+        parts.join(" ")
+    ))
+}
+
+fn write_footer(writer: &mut impl Write, footer: Option<&str>) -> io::Result<()> {
+    match footer {
+        Some(line) => writeln!(writer, "\n{line}"),
+        None => Ok(()),
+    }
 }
 
 pub(super) fn write_item_preview(
