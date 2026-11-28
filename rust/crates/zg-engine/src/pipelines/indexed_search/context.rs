@@ -307,11 +307,16 @@ fn build_context_result(
     // receive more than it asked for. `None` keeps the legacy behavior.
     let budget_truncated = apply_request_budget(&mut items, &mut group_items, request.budget);
     let mut pack_gap = None;
-    if let Ok(pack_path) = env::var("ZVEC_RAG_EVIDENCE_PACK_FILE") {
+    if let Ok(requested_pack) = env::var("ZVEC_RAG_EVIDENCE_PACK_FILE") {
+        // Resolve relative paths against the workspace so the same setting always names the same
+        // file, whether the caller is the CLI, the daemon or MCP.
+        let pack_label = resolve_pack_path(root, &requested_pack)
+            .display()
+            .to_string();
         match write_verified_pack(
             root,
             &items,
-            &pack_path,
+            &pack_label,
             direct_changed,
             direct_deduplicated,
         ) {
@@ -319,7 +324,7 @@ fn build_context_result(
                 pack_gap = Some(ContextGap {
                     code: ContextGapCode::EvidencePackIncomplete,
                     detail: format!(
-                        "evidence pack {pack_path} holds {written} of {} delivered items",
+                        "evidence pack {pack_label} holds {written} of {} delivered items",
                         items.len()
                     ),
                 })
@@ -328,7 +333,7 @@ fn build_context_result(
             Err(error) => {
                 pack_gap = Some(ContextGap {
                     code: ContextGapCode::EvidencePackWriteFailed,
-                    detail: format!("evidence pack {pack_path}: {error}"),
+                    detail: format!("evidence pack {pack_label}: {error}"),
                 });
             }
         }
@@ -943,6 +948,16 @@ fn range_overlap_ratio(left: &ContentRange, right: &ContentRange) -> f64 {
     }
 }
 
+/// Absolute stays absolute; a relative pack path is workspace-relative, never process-CWD-relative.
+fn resolve_pack_path(root: &Path, requested: &str) -> PathBuf {
+    let requested = Path::new(requested);
+    if requested.is_absolute() {
+        requested.to_path_buf()
+    } else {
+        root.join(requested)
+    }
+}
+
 fn write_verified_pack(
     root: &Path,
     items: &[ContextItem],
@@ -1404,7 +1419,7 @@ mod tests {
     use super::SelectionPolicy;
     use super::{
         apply_request_budget, clip_fragment_overlap, context_status, coverage_budget_select,
-        fragment_budget_select, fragment_budgets, normalize_context_request,
+        fragment_budget_select, fragment_budgets, normalize_context_request, resolve_pack_path,
         select_and_rank_context_items, selection_diagnostics,
     };
 
@@ -2438,5 +2453,18 @@ mod tests {
 
         let shallow = selection_diagnostics(&policy, 7, 7, 50, 100);
         assert!(!shallow.depth_truncated);
+    }
+
+    #[test]
+    fn relative_pack_paths_resolve_against_the_workspace_not_the_process_cwd() {
+        let root = std::path::Path::new("/work/space");
+        assert_eq!(
+            resolve_pack_path(root, "out/pack.json"),
+            std::path::PathBuf::from("/work/space/out/pack.json")
+        );
+        assert_eq!(
+            resolve_pack_path(root, "/tmp/pack.json"),
+            std::path::PathBuf::from("/tmp/pack.json")
+        );
     }
 }

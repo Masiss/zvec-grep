@@ -638,9 +638,10 @@ fn select_with_companions(
             .map(|planned| planned.item.content.len())
             .sum::<usize>();
         if accepted_bytes < incremental {
-            eprintln!(
-                "zvec_rag_a1_companion_skip fragment_id={} reason=budget_or_item_cap",
-                companion.item.fragment_id.as_deref().unwrap_or("<none>")
+            tracing::debug!(
+                fragment_id = companion.item.fragment_id.as_deref().unwrap_or("<none>"),
+                reason = "budget_or_item_cap",
+                "companion piece skipped"
             );
         }
     }
