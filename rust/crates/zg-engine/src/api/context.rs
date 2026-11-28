@@ -24,6 +24,20 @@ pub mod options {
         Vector,
     }
 
+    /// Hard bound on one delivered context pack.
+    ///
+    /// `None` on the request preserves the legacy per-group behavior. When set,
+    /// the bound is applied once to the surface a transport renders, so one
+    /// request can no longer deliver an unbounded pack.
+    #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct ContextBudget {
+        /// Delivered source bytes, measured after overlap clipping.
+        pub max_bytes: usize,
+        /// Delivered items.
+        pub max_items: usize,
+    }
+
     /// Temporary restrictions on indexed files and entities for one query.
     #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
     #[serde(default, deny_unknown_fields)]
@@ -73,6 +87,9 @@ pub mod options {
         pub refresh: Option<RefreshPolicy>,
         pub trace: bool,
         pub prefer_symbol: bool,
+        /// Request-scoped pack bound. `None` keeps the legacy group limits.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub budget: Option<ContextBudget>,
         /// Temporary filter over indexed files; does not alter workspace selection.
         #[serde(default)]
         pub filter: QueryFilter,
@@ -163,6 +180,7 @@ pub mod options {
                 refresh: None,
                 trace: false,
                 prefer_symbol: false,
+                budget: None,
                 filter: QueryFilter::default(),
                 globs: Vec::new(),
                 insensitive_globs: Vec::new(),
@@ -422,6 +440,12 @@ pub mod result {
         pub items: Vec<ContextItem>,
         pub group_results: Vec<ContextGroupResult>,
         pub diagnostics: ContextDiagnostics,
+        /// Execution and integrity status; not a completeness claim.
+        #[serde(default)]
+        pub status: ContextStatus,
+        /// Reasons the status is [`ContextStatus::Partial`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub gaps: Vec<ContextGap>,
     }
 
     impl ContextResult {
@@ -479,6 +503,40 @@ pub mod result {
         RankedSample,
         RgExhaustive,
         RgTruncated,
+    }
+
+    /// Execution and integrity status of one context result.
+    ///
+    /// It never claims completeness: `Partial` means a bound or a discovered gap
+    /// cut the delivery. `Error` is reserved for a payload that reports a failed
+    /// request; engine failures are returned as `Err` instead.
+    #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum ContextStatus {
+        #[default]
+        Ok,
+        Partial,
+        Error,
+    }
+
+    /// A typed reason a result is [`ContextStatus::Partial`].
+    #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    pub struct ContextGap {
+        pub code: ContextGapCode,
+        pub detail: String,
+    }
+
+    #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum ContextGapCode {
+        /// The request budget cut the delivered surface.
+        BudgetTruncated,
+        /// `ZVEC_RAG_EVIDENCE_PACK_FILE` was requested but not written.
+        EvidencePackWriteFailed,
+        /// The evidence pack omitted items this result still delivers.
+        EvidencePackIncomplete,
+        /// At least one delivered item is marked possibly stale.
+        StaleSource,
     }
 
     #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

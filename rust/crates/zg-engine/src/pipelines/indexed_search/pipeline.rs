@@ -235,7 +235,7 @@ pub(crate) async fn search_workspace_index(
     let filter = search_plan_to_storage_filter(workspace_root, &plan, storage)?;
     let filter_duration = filter_started.elapsed();
     let has_searchable_files = !filter_matches_no_files(filter.as_ref());
-    let fragment_flow = std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some();
+    let fragment_flow = super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW");
 
     let facet_completion =
         if fragment_flow && facet_recovery::enabled() && has_searchable_files && limit > 0 {

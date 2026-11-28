@@ -68,7 +68,7 @@ struct ModelQueryVector {
 }
 
 pub(super) fn enabled() -> bool {
-    std::env::var("ZVEC_RAG_FACET_SOURCE_COMPLETION").is_ok_and(|value| value == "1")
+    super::selection::flag("ZVEC_RAG_FACET_SOURCE_COMPLETION")
 }
 
 pub(super) fn parse_facets(query: &str) -> Vec<String> {

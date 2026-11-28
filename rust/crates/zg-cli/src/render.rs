@@ -7,7 +7,7 @@ use crate::highlight::QueryHighlighter;
 use compact::write_item_preview;
 #[cfg(test)]
 use zg_engine::api::context::result::{
-    CodeMetadata, ContextItemStatus, EntityMetadata, MarkdownMetadata,
+    CodeMetadata, ContextItemStatus, ContextStatus, EntityMetadata, MarkdownMetadata,
 };
 
 use std::{
@@ -1039,6 +1039,8 @@ mod output_tests {
             group_results: vec![],
             diagnostics: ContextDiagnostics::default(),
             items: vec![indexed_item()],
+            status: ContextStatus::Ok,
+            gaps: Vec::new(),
         }
     }
 

@@ -115,7 +115,7 @@ pub(super) fn rank_fragments(
             };
             let coverage = term_coverage(&terms, fragment_text(&hit));
             let (symbol_match, symbol_bonus, definition_bonus) =
-                if std::env::var_os("ZVEC_RAG_RANK_RRF_ONLY").is_some() {
+                if crate::pipelines::indexed_search::selection::flag("ZVEC_RAG_RANK_RRF_ONLY") {
                     ("none", 0.0, 0.0)
                 } else {
                     match hit.entity.metadata() {
@@ -126,11 +126,12 @@ pub(super) fn rank_fragments(
                     }
                 };
             let metadata_bonus = (symbol_bonus + definition_bonus).min(0.08);
-            let relevance = if std::env::var_os("ZVEC_RAG_RANK_RRF_ONLY").is_some() {
-                rrf + 0.02 * coverage + metadata_bonus
-            } else {
-                0.45 * rrf + 0.25 * fts + 0.20 * vector + 0.10 * coverage + metadata_bonus
-            };
+            let relevance =
+                if crate::pipelines::indexed_search::selection::flag("ZVEC_RAG_RANK_RRF_ONLY") {
+                    rrf + 0.02 * coverage + metadata_bonus
+                } else {
+                    0.45 * rrf + 0.25 * fts + 0.20 * vector + 0.10 * coverage + metadata_bonus
+                };
             (
                 hit,
                 relevance,
@@ -315,8 +316,8 @@ fn select(
     limit: usize,
     policy: Policy,
 ) -> Vec<SearchHit> {
-    let file_decay = if std::env::var_os("ZVEC_RAG_NO_DIVERSITY").is_some()
-        || std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some()
+    let file_decay = if crate::pipelines::indexed_search::selection::flag("ZVEC_RAG_NO_DIVERSITY")
+        || crate::pipelines::indexed_search::selection::flag("ZVEC_RAG_FRAGMENT_FLOW")
     {
         0.0
     } else {

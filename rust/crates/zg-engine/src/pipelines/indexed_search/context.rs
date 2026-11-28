@@ -11,13 +11,13 @@ use crate::{
     EngineError,
     api::context::{
         ContextOptions, ContextResult,
-        options::{ContextRoute, ContextRouteMode},
+        options::{ContextBudget, ContextRoute, ContextRouteMode},
         result::{
-            ContentRange, ContextContentRole, ContextCoverage, ContextDiagnostics,
-            ContextGroupResult, ContextItem, ContextItemKind, ContextItemStatus,
+            ContentRange, ContextContentRole, ContextCoverage, ContextDiagnostics, ContextGap,
+            ContextGapCode, ContextGroupResult, ContextItem, ContextItemKind, ContextItemStatus,
             ContextQueryGroupMatch, ContextQueryGroupRole, ContextSelectionReason, ContextSource,
-            ContextWorkspaceIndex, EmptyReason, IndexDiagnostics, IndexQueryGroupDiagnostics,
-            IndexRouteDiagnostics, MatchedBy,
+            ContextStatus, ContextWorkspaceIndex, EmptyReason, IndexDiagnostics,
+            IndexQueryGroupDiagnostics, IndexRouteDiagnostics, MatchedBy,
         },
     },
     api::evidence::{EvidenceBudget, EvidenceRequest, assemble as assemble_evidence},
@@ -28,6 +28,7 @@ use crate::{
 use super::pipeline::{
     SearchEmbeddingRuntime, SearchHit, SearchPlan, SearchPlanResult, search_workspace_index,
 };
+use super::selection::{SelectionMode, SelectionPolicy};
 
 const DEFAULT_CONTEXT_LIMIT: usize = 10;
 const DEFAULT_CONTEXT_TOTAL_LIMIT: usize = 30;
@@ -39,6 +40,7 @@ pub(crate) struct NormalizedContextRequest {
     pub display_query: String,
     pub routes: Vec<ContextRoute>,
     pub groups: Vec<NormalizedContextGroup>,
+    pub budget: Option<ContextBudget>,
 }
 
 #[derive(Clone, Debug)]
@@ -81,6 +83,13 @@ pub(crate) fn normalize_context_request(
     if primary_queries.is_empty() && routes.is_empty() {
         return Err(EngineError::invalid_argument(
             "context requires a non-empty query or route",
+        ));
+    }
+    if let Some(budget) = options.budget
+        && (budget.max_bytes == 0 || budget.max_items == 0)
+    {
+        return Err(EngineError::invalid_argument(
+            "context budget requires non-zero max_bytes and max_items",
         ));
     }
 
@@ -132,6 +141,7 @@ pub(crate) fn normalize_context_request(
         display_query,
         routes: all_routes,
         groups,
+        budget: options.budget,
     })
 }
 
@@ -240,25 +250,27 @@ fn build_context_result(
         .map(|group| group.id.clone())
         .collect::<Vec<_>>();
     let flat_items = || group_items.iter().flatten().cloned().collect::<Vec<_>>();
-    let mut items = if env::var_os("ZVEC_RAG_QUERY_COVERAGE_SELECT").is_some() {
-        let (item_budget, byte_budget) = fragment_budgets();
-        let byte_cap = env::var("ZVEC_RAG_SELECT_BYTE_CAP")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .unwrap_or(byte_budget)
-            .min(byte_budget);
-        coverage_budget_select(flat_items(), &request.display_query, item_budget, byte_cap)
-    } else if env::var_os("ZVEC_RAG_FRAGMENT_RELEVANCE").is_some()
-        || env::var_os("ZVEC_RAG_FRAGMENT_SELECT_V2").is_some()
-    {
-        fragment_budget_select(flat_items(), &request.display_query)
-    } else if env::var_os("ZVEC_RAG_BUDGET_SELECT").is_some() {
-        rag_budget_select(group_items.iter().flatten().cloned().collect())
-    } else {
-        select_and_rank_context_items(
+    // One resolved policy per request: the selector family, its layers and its caps are decided
+    // here instead of by an if/else ladder reading process state at several depths.
+    let policy = SelectionPolicy::from_env();
+    policy.log_warnings();
+    let mut items = match policy.mode {
+        SelectionMode::Coverage => coverage_budget_select(
+            flat_items(),
+            &request.display_query,
+            policy.item_budget,
+            policy.coverage_byte_cap(),
+        ),
+        SelectionMode::Fragment => {
+            fragment_budget_select(flat_items(), &request.display_query, &policy)
+        }
+        SelectionMode::BudgetSelect => {
+            rag_budget_select(group_items.iter().flatten().cloned().collect())
+        }
+        SelectionMode::Legacy => select_and_rank_context_items(
             group_items.iter().flatten().cloned().collect(),
             &coverage_groups,
-        )
+        ),
     };
     let mut direct_changed = false;
     let mut direct_deduplicated = 0usize;
@@ -286,14 +298,36 @@ fn build_context_result(
         direct_changed = changed;
         direct_deduplicated = deduplicated;
     }
+    // One budget owner for the delivered surface: the request-scoped bound is
+    // applied after every selector/overlay has contributed, so no transport can
+    // receive more than it asked for. `None` keeps the legacy behavior.
+    let budget_truncated = apply_request_budget(&mut items, &mut group_items, request.budget);
+    let mut pack_gap = None;
     if let Ok(pack_path) = env::var("ZVEC_RAG_EVIDENCE_PACK_FILE") {
-        write_verified_pack(
+        match write_verified_pack(
             root,
             &items,
             &pack_path,
             direct_changed,
             direct_deduplicated,
-        );
+        ) {
+            Ok(written) if written < items.len() => {
+                pack_gap = Some(ContextGap {
+                    code: ContextGapCode::EvidencePackIncomplete,
+                    detail: format!(
+                        "evidence pack {pack_path} holds {written} of {} delivered items",
+                        items.len()
+                    ),
+                })
+            }
+            Ok(_) => {}
+            Err(error) => {
+                pack_gap = Some(ContextGap {
+                    code: ContextGapCode::EvidencePackWriteFailed,
+                    detail: format!("evidence pack {pack_path}: {error}"),
+                });
+            }
+        }
     }
     if !trace_requested {
         for item in items.iter_mut().chain(group_items.iter_mut().flatten()) {
@@ -328,6 +362,7 @@ fn build_context_result(
         .collect();
     let hits_returned = items.len();
 
+    let (status, gaps) = context_status(&items, budget_truncated, pack_gap.as_ref());
     Ok(ContextResult {
         freshness: None,
         background_refresh: None,
@@ -377,7 +412,106 @@ fn build_context_result(
             structure: None,
             timings,
         },
+        status,
+        gaps,
     })
+}
+
+/// A bounded delivery cursor: items are taken in rank order and the tail is
+/// dropped once either cap would be exceeded.
+struct BudgetCursor {
+    items: usize,
+    bytes: usize,
+    budget: ContextBudget,
+    truncated: bool,
+}
+
+impl BudgetCursor {
+    const fn new(budget: ContextBudget) -> Self {
+        Self {
+            items: 0,
+            bytes: 0,
+            budget,
+            truncated: false,
+        }
+    }
+
+    fn take(&mut self, items: Vec<ContextItem>) -> Vec<ContextItem> {
+        let mut kept = Vec::new();
+        for item in items {
+            let bytes = item.content.len();
+            if self.items + 1 > self.budget.max_items
+                || self.bytes.saturating_add(bytes) > self.budget.max_bytes
+            {
+                self.truncated = true;
+                break;
+            }
+            self.items += 1;
+            self.bytes += bytes;
+            kept.push(item);
+        }
+        kept
+    }
+}
+
+/// Applies the request budget to the surface a transport will render.
+///
+/// Mirrors the CLI/MCP presentation rule: ordinary indexed search renders the
+/// per-group lists, while fragment/direct recovery renders `items`. Only the
+/// rendered surface consumes the budget, so the delivered bytes are bounded,
+/// and `items` stays available for callers that read it.
+fn apply_request_budget(
+    items: &mut Vec<ContextItem>,
+    group_items: &mut [Vec<ContextItem>],
+    budget: Option<ContextBudget>,
+) -> bool {
+    let Some(budget) = budget else {
+        return false;
+    };
+    let grouped = !group_items.is_empty()
+        && !items
+            .iter()
+            .any(|item| item.fragment_id.is_some() || item.coverage_group.is_some());
+    let mut cursor = BudgetCursor::new(budget);
+    if grouped {
+        for group in group_items.iter_mut() {
+            *group = cursor.take(std::mem::take(group));
+        }
+    }
+    *items = cursor.take(std::mem::take(items));
+    cursor.truncated
+}
+
+fn context_status(
+    items: &[ContextItem],
+    truncated: bool,
+    pack_gap: Option<&ContextGap>,
+) -> (ContextStatus, Vec<ContextGap>) {
+    let mut gaps = Vec::new();
+    if truncated {
+        gaps.push(ContextGap {
+            code: ContextGapCode::BudgetTruncated,
+            detail: "the request budget dropped evidence".to_owned(),
+        });
+    }
+    if let Some(gap) = pack_gap {
+        gaps.push(gap.clone());
+    }
+    if items
+        .iter()
+        .any(|item| item.status == ContextItemStatus::PossiblyStale)
+    {
+        gaps.push(ContextGap {
+            code: ContextGapCode::StaleSource,
+            detail: "at least one delivered item may not match its source file".to_owned(),
+        });
+    }
+    let status = if gaps.is_empty() {
+        ContextStatus::Ok
+    } else {
+        ContextStatus::Partial
+    };
+    (status, gaps)
 }
 
 fn context_group_limit(limit: Option<usize>, group_count: usize) -> usize {
@@ -593,37 +727,28 @@ pub(super) fn clip_fragment_overlap(
     clipped
 }
 
+#[cfg(test)]
 fn fragment_budgets() -> (usize, usize) {
-    let item_budget = env::var("ZVEC_RAG_ITEM_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(64);
-    let byte_budget = env::var("ZVEC_RAG_BYTE_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(24 * 1024);
-    (item_budget, byte_budget)
+    let policy = SelectionPolicy::from_env();
+    (policy.item_budget, policy.byte_budget)
 }
 
-fn fragment_budget_select(items: Vec<ContextItem>, query: &str) -> Vec<ContextItem> {
-    let (item_budget, byte_budget) = fragment_budgets();
-    let rank_only = env::var_os("ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY").is_some();
-    let fragment_flow = env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some();
-    let enabled = |name: &str| env::var(name).is_ok_and(|value| value == "1");
+fn fragment_budget_select(
+    items: Vec<ContextItem>,
+    query: &str,
+    policy: &SelectionPolicy,
+) -> Vec<ContextItem> {
+    let Some(recovery) = policy.recovery() else {
+        return items;
+    };
     super::fragment_recovery::select(
         items,
         query,
-        item_budget,
-        byte_budget,
-        rank_only,
-        fragment_flow,
-        super::fragment_recovery::RecoveryOptions {
-            entity_continuation: enabled("ZVEC_RAG_ENTITY_CONTINUATION"),
-            path_facet_reserve: enabled("ZVEC_RAG_PATH_FACET_RESERVE"),
-            facet_source_completion: enabled("ZVEC_RAG_FACET_SOURCE_COMPLETION"),
-            targeted_evidence: enabled("ZVEC_RAG_TARGETED_EVIDENCE"),
-            answerability_reserve: enabled("ZVEC_RAG_ANSWERABILITY_RESERVE"),
-        },
+        policy.item_budget,
+        policy.byte_budget,
+        policy.rank_only,
+        policy.fragment_flow,
+        recovery,
     )
 }
 
@@ -758,7 +883,7 @@ fn write_verified_pack(
     path: &str,
     direct_changed: bool,
     direct_deduplicated: usize,
-) {
+) -> Result<usize, String> {
     let requests = items
         .iter()
         .filter_map(|item| {
@@ -788,8 +913,8 @@ fn write_verified_pack(
             })
         })
         .collect::<Vec<_>>();
-    let no_prune = env::var_os("ZVEC_RAG_FRAGMENT_RELEVANCE").is_some()
-        || env::var_os("ZVEC_RAG_FRAGMENT_SELECT_V2").is_some();
+    let no_prune = super::selection::flag("ZVEC_RAG_FRAGMENT_RELEVANCE")
+        || super::selection::flag("ZVEC_RAG_FRAGMENT_SELECT_V2");
     let budget = if direct_changed {
         EvidenceBudget {
             max_bytes: usize::MAX,
@@ -815,17 +940,17 @@ fn write_verified_pack(
             },
         }
     };
-    if let Ok(mut pack) = assemble_evidence(root, &requests, budget) {
-        if direct_changed {
-            pack.deduplicated = direct_deduplicated;
-        }
-        if let Ok(mut text) = serde_json::to_string_pretty(&pack) {
-            if direct_changed {
-                text.push('\n');
-            }
-            let _ = fs::write(path, text);
-        }
+    let mut pack = assemble_evidence(root, &requests, budget).map_err(|error| error.to_string())?;
+    if direct_changed {
+        pack.deduplicated = direct_deduplicated;
     }
+    let mut text = serde_json::to_string_pretty(&pack)
+        .map_err(|error| format!("cannot serialize evidence pack: {error}"))?;
+    if direct_changed {
+        text.push('\n');
+    }
+    fs::write(path, text).map_err(|error| format!("cannot write evidence pack: {error}"))?;
+    Ok(pack.items.len())
 }
 
 fn select_and_rank_context_items(
@@ -977,7 +1102,7 @@ fn context_group_number(id: &str) -> usize {
 }
 
 pub(super) fn context_item_dedupe_key(item: &ContextItem) -> String {
-    if std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some() {
+    if super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW") {
         if let Some(fragment_id) = &item.fragment_id {
             return format!("fragment:{fragment_id}");
         }
@@ -1193,17 +1318,27 @@ mod tests {
 
     use crate::api::context::{
         ContextOptions,
-        options::{ContextRoute, ContextRouteMode},
+        options::{ContextBudget, ContextRoute, ContextRouteMode},
         result::{
-            ContentRange, ContextContentRole, ContextItem, ContextItemKind, ContextItemStatus,
-            ContextQueryGroupMatch, ContextQueryGroupRole, ContextSelectionReason, MatchedBy,
+            ContentRange, ContextContentRole, ContextGapCode, ContextItem, ContextItemKind,
+            ContextItemStatus, ContextQueryGroupMatch, ContextQueryGroupRole,
+            ContextSelectionReason, ContextStatus, MatchedBy,
         },
     };
 
+    use super::SelectionPolicy;
     use super::{
-        clip_fragment_overlap, coverage_budget_select, fragment_budget_select, fragment_budgets,
-        normalize_context_request, select_and_rank_context_items,
+        apply_request_budget, clip_fragment_overlap, context_status, coverage_budget_select,
+        fragment_budget_select, fragment_budgets, normalize_context_request,
+        select_and_rank_context_items,
     };
+
+    /// Policy used by the selector-level tests: fragment recovery enabled, everything else off.
+    fn fragment_policy() -> SelectionPolicy {
+        SelectionPolicy::from_lookup(|name| {
+            (name == "ZVEC_RAG_FRAGMENT_RELEVANCE").then(|| "1".to_owned())
+        })
+    }
 
     #[test]
     fn best_fragment_preserves_original_content_and_source_range() {
@@ -1745,7 +1880,8 @@ mod tests {
             end_byte_column: 0,
         };
         second.score = Some(0.9);
-        let selected = fragment_budget_select(vec![first, second], "bravo charlie");
+        let selected =
+            fragment_budget_select(vec![first, second], "bravo charlie", &fragment_policy());
         assert_eq!(selected.len(), 2);
         let kept = selected
             .iter()
@@ -1784,7 +1920,7 @@ mod tests {
         second.fragment_id = Some("frag-b".to_owned());
         second.content = "alpha\n".to_owned();
         second.content_range = first.content_range.clone();
-        let selected = fragment_budget_select(vec![first, second], "alpha");
+        let selected = fragment_budget_select(vec![first, second], "alpha", &fragment_policy());
         assert_eq!(selected.len(), 2);
         assert!(
             selected
@@ -2082,5 +2218,121 @@ mod tests {
             "item count must be a safeguard, not a delivery cutoff"
         );
         assert_eq!(bytes, 24 * 1024);
+    }
+
+    fn budget_item(rank: usize, content: &str) -> ContextItem {
+        use crate::api::context::result::ContextQueryGroupRole;
+        let mut item = item(
+            content,
+            ContextQueryGroupMatch {
+                id: "Q1".to_owned(),
+                query: "q".to_owned(),
+                role: ContextQueryGroupRole::Primary,
+                rank,
+                matched_by: MatchedBy::Fts,
+            },
+        );
+        item.rank = rank;
+        item.content = content.to_owned();
+        item.fragment_id = Some(format!("f{rank}"));
+        item
+    }
+
+    #[test]
+    fn absent_budget_keeps_every_delivered_item() {
+        let mut items = vec![budget_item(1, "alpha"), budget_item(2, "beta")];
+        let mut groups: Vec<Vec<ContextItem>> = Vec::new();
+        assert!(!apply_request_budget(&mut items, &mut groups, None));
+        assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn budget_truncates_the_tail_and_reports_a_gap() {
+        let mut items = vec![
+            budget_item(1, "aaaa"),
+            budget_item(2, "bbbb"),
+            budget_item(3, "cccc"),
+        ];
+        let mut groups: Vec<Vec<ContextItem>> = Vec::new();
+        let truncated = apply_request_budget(
+            &mut items,
+            &mut groups,
+            Some(ContextBudget {
+                max_bytes: 8,
+                max_items: 64,
+            }),
+        );
+        assert!(truncated);
+        assert_eq!(items.len(), 2);
+        let (status, gaps) = context_status(&items, truncated, None);
+        assert_eq!(status, ContextStatus::Partial);
+        assert_eq!(gaps[0].code, ContextGapCode::BudgetTruncated);
+    }
+
+    #[test]
+    fn budget_caps_item_count_and_keeps_status_ok_without_truncation() {
+        let mut items = vec![
+            budget_item(1, "a"),
+            budget_item(2, "b"),
+            budget_item(3, "c"),
+        ];
+        let mut groups: Vec<Vec<ContextItem>> = Vec::new();
+        let truncated = apply_request_budget(
+            &mut items,
+            &mut groups,
+            Some(ContextBudget {
+                max_bytes: 1024,
+                max_items: 2,
+            }),
+        );
+        assert!(truncated);
+        assert_eq!(items.len(), 2);
+
+        let mut kept = vec![budget_item(1, "a")];
+        let not_truncated = apply_request_budget(
+            &mut kept,
+            &mut groups,
+            Some(ContextBudget {
+                max_bytes: 1024,
+                max_items: 2,
+            }),
+        );
+        assert!(!not_truncated);
+        let (status, gaps) = context_status(&kept, not_truncated, None);
+        assert_eq!(status, ContextStatus::Ok);
+        assert!(gaps.is_empty());
+    }
+
+    #[test]
+    fn grouped_surface_consumes_the_same_budget() {
+        // Ordinary indexed search renders group lists, so they are the surface a
+        // request budget must bound; `items` must not be silently unbounded either.
+        let mut items = vec![budget_item(1, "item")];
+        items[0].fragment_id = None;
+        let mut group_first = budget_item(1, "gggg");
+        group_first.fragment_id = None;
+        let mut group_second = budget_item(2, "hhhh");
+        group_second.fragment_id = None;
+        let mut groups = vec![vec![group_first, group_second]];
+        let truncated = apply_request_budget(
+            &mut items,
+            &mut groups,
+            Some(ContextBudget {
+                max_bytes: 4,
+                max_items: 64,
+            }),
+        );
+        assert!(truncated);
+        assert_eq!(groups[0].len(), 1);
+        assert!(items.is_empty(), "items share the same budget cursor");
+    }
+
+    #[test]
+    fn stale_item_makes_the_result_partial() {
+        let mut items = vec![budget_item(1, "alpha")];
+        items[0].status = ContextItemStatus::PossiblyStale;
+        let (status, gaps) = context_status(&items, false, None);
+        assert_eq!(status, ContextStatus::Partial);
+        assert_eq!(gaps[0].code, ContextGapCode::StaleSource);
     }
 }

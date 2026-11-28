@@ -13,8 +13,8 @@ use crate::{
         ContextOptions, ContextResult,
         result::{
             ContextContainer, ContextContentRole, ContextCoverage, ContextDiagnostics, ContextItem,
-            ContextItemKind, ContextItemStatus, ContextSource, EmptyReason, MatchedBy,
-            RgDiagnostics, TimingEntry,
+            ContextItemKind, ContextItemStatus, ContextSource, ContextStatus, EmptyReason,
+            MatchedBy, RgDiagnostics, TimingEntry,
         },
     },
     lexical::{
@@ -252,6 +252,8 @@ fn context_from_lexical(
             structure,
             timings: Vec::new(),
         },
+        status: ContextStatus::Ok,
+        gaps: Vec::new(),
     }
 }
 

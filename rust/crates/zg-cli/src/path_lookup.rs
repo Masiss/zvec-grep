@@ -411,7 +411,9 @@ mod tests {
     use super::*;
     use crate::ColorMode;
     use zg_engine::api::{
-        context::result::{ContextContentRole, ContextDiagnostics, ContextSource, MatchedBy},
+        context::result::{
+            ContextContentRole, ContextDiagnostics, ContextSource, ContextStatus, MatchedBy,
+        },
         paths::PathsResult,
     };
 
@@ -469,6 +471,8 @@ mod tests {
             }],
             group_results: vec![],
             diagnostics: ContextDiagnostics::default(),
+            status: ContextStatus::Ok,
+            gaps: Vec::new(),
         }
     }
 
