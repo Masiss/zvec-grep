@@ -136,6 +136,57 @@ async fn filename_formats_intersect_globs_and_preserve_scan_boundaries() {
 }
 
 #[tokio::test]
+async fn env_default_ignore_is_root_anchored_and_keeps_nested_source_modules() {
+    let temporary = tempfile::tempdir().expect("workspace");
+    let root = temporary.path();
+    write(root, "env/local.rs", "fn root_env() {}");
+    write(root, "clap_complete/src/env/mod.rs", "fn nested_env() {}");
+    write(
+        root,
+        "clap_complete/src/env/shells.rs",
+        "fn nested_shells() {}",
+    );
+    write(root, "src/keep.rs", "fn keep() {}");
+
+    assert_eq!(
+        scan(root, &[], &ScanRules::default(), vec![]).await,
+        [
+            PathBuf::from("clap_complete/src/env/mod.rs"),
+            PathBuf::from("clap_complete/src/env/shells.rs"),
+            PathBuf::from("src/keep.rs"),
+        ]
+    );
+
+    let no_defaults = ScanRulesUpdate {
+        use_default_ignores: Some(false),
+        ..ScanRulesUpdate::default()
+    }
+    .apply(&ScanRules::default())
+    .expect("scan rules");
+    assert_eq!(
+        scan(root, &[], &no_defaults, vec![]).await,
+        [
+            PathBuf::from("clap_complete/src/env/mod.rs"),
+            PathBuf::from("clap_complete/src/env/shells.rs"),
+            PathBuf::from("env/local.rs"),
+            PathBuf::from("src/keep.rs"),
+        ]
+    );
+
+    let policy = make_policy(root, &[], &ScanRules::default()).expect("policy");
+    assert!(
+        !policy
+            .includes_file(&root.join("env/local.rs"))
+            .expect("root env")
+    );
+    assert!(
+        policy
+            .includes_file(&root.join("clap_complete/src/env/mod.rs"))
+            .expect("nested env module")
+    );
+}
+
+#[tokio::test]
 async fn results_directories_are_ignored_by_default_scan_policy() {
     let temporary = tempfile::tempdir().expect("workspace");
     let root = temporary.path();

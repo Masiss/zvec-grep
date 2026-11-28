@@ -69,8 +69,17 @@ impl ScanPolicy {
         let mut defaults = GitignoreBuilder::new(root);
         if exclude_defaults {
             for name in DEFAULT_IGNORED_DIRECTORY_NAMES {
+                // `env` is a common source-module directory (for example clap's
+                // `src/env/`). Anchor it to the workspace root so root-level
+                // environment folders stay ignored without discarding nested
+                // source directories.
+                let pattern = if ROOT_ANCHORED_IGNORED_DIRECTORY_NAMES.contains(&name) {
+                    format!("/{name}/")
+                } else {
+                    format!("{name}/")
+                };
                 defaults
-                    .add_line(None, &format!("{name}/"))
+                    .add_line(None, &pattern)
                     .map_err(|error| ignore_error(&error))?;
             }
             for pattern in DEFAULT_IGNORED_FILE_PATTERNS {
@@ -563,6 +572,9 @@ const DEFAULT_IGNORED_DIRECTORY_NAMES: [&str; 37] = [
     "translations",
     "results",
 ];
+
+/// Default directory names whose ignore rule applies only at the workspace root.
+const ROOT_ANCHORED_IGNORED_DIRECTORY_NAMES: [&str; 1] = ["env"];
 
 const DEFAULT_IGNORED_FILE_PATTERNS: [&str; 23] = [
     "*.lock",
