@@ -455,15 +455,7 @@ fn query_group_number(id: &str) -> usize {
 }
 
 fn query_terms(query: &str) -> Vec<String> {
-    let mut terms = query
-        .split(|c: char| !c.is_alphanumeric() && c != '_')
-        .filter(|word| word.len() >= 3)
-        .map(str::to_lowercase)
-        .collect::<Vec<_>>();
-    terms.sort_unstable();
-    terms.dedup();
-    terms.truncate(24);
-    terms
+    super::text::query_terms(query)
 }
 
 fn baseline_select(

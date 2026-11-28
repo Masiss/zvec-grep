@@ -458,30 +458,15 @@ fn window_for(root: &Path, path: &Path, identifier: &str) -> Option<DirectWindow
 }
 
 fn ascii_identifiers(text: &str) -> Vec<(usize, &str)> {
-    let bytes = text.as_bytes();
-    let mut result = Vec::new();
-    let mut index = 0usize;
-    while index < bytes.len() {
-        if !is_identifier_start(bytes[index]) {
-            index += 1;
-            continue;
-        }
-        let start = index;
-        index += 1;
-        while index < bytes.len() && is_identifier_continue(bytes[index]) {
-            index += 1;
-        }
-        result.push((start, &text[start..index]));
-    }
-    result
+    super::text::ascii_identifiers(text)
 }
 
 fn is_identifier_start(byte: u8) -> bool {
-    byte.is_ascii_alphabetic() || byte == b'_'
+    super::text::is_identifier_start(byte)
 }
 
 fn is_identifier_continue(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_'
+    super::text::is_identifier_continue(byte)
 }
 
 fn is_qualified_identifier(token: &str) -> bool {

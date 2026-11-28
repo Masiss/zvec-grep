@@ -347,66 +347,17 @@ fn related(a: &str, b: &str) -> bool {
 }
 
 fn identifiers(query: &str) -> Vec<String> {
-    let mut result = identifiers_in(query).collect::<Vec<_>>();
-    result.sort();
-    result.dedup();
-    result
+    super::super::text::identifiers(query)
 }
 
 fn identifiers_in(query: &str) -> impl Iterator<Item = String> + '_ {
-    query
-        .split(|c: char| !c.is_alphanumeric() && !matches!(c, '_' | '$' | ':' | '.'))
-        .map(|s| s.trim_matches([':', '.']))
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    super::super::text::identifiers_in(query)
 }
 
 fn informative(s: &str) -> bool {
-    s.chars().count() >= 3
-        && !matches!(
-            s.to_lowercase().as_str(),
-            "get"
-                | "set"
-                | "new"
-                | "the"
-                | "and"
-                | "for"
-                | "how"
-                | "does"
-                | "are"
-                | "with"
-                | "from"
-                | "this"
-                | "that"
-                | "class"
-                | "function"
-                | "interface"
-        )
+    super::super::text::informative(s)
 }
 
 fn tokens(s: &str) -> Vec<String> {
-    let chars = s.chars().collect::<Vec<_>>();
-    let mut result = Vec::new();
-    let mut word = String::new();
-    for (i, &c) in chars.iter().enumerate() {
-        if !c.is_alphanumeric() {
-            if !word.is_empty() {
-                result.push(std::mem::take(&mut word).to_lowercase());
-            }
-            continue;
-        }
-        let boundary = c.is_uppercase()
-            && i > 0
-            && (chars[i - 1].is_lowercase()
-                || (chars[i - 1].is_uppercase()
-                    && chars.get(i + 1).is_some_and(|next| next.is_lowercase())));
-        if boundary && !word.is_empty() {
-            result.push(std::mem::take(&mut word).to_lowercase());
-        }
-        word.push(c);
-    }
-    if !word.is_empty() {
-        result.push(word.to_lowercase());
-    }
-    result
+    super::super::text::split_words(s)
 }

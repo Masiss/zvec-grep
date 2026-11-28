@@ -11,5 +11,6 @@ mod ranking;
 pub(crate) mod selection;
 pub(crate) mod service;
 pub(crate) mod storage;
+mod text;
 
 pub(crate) mod writer;

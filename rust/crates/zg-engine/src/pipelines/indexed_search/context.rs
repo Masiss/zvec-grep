@@ -834,17 +834,7 @@ fn coverage_budget_select(
     byte_budget: usize,
 ) -> Vec<ContextItem> {
     let fragment_flow = super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW");
-    let terms = {
-        let mut terms = query
-            .split(|c: char| !c.is_alphanumeric() && c != '_')
-            .filter(|word| word.len() >= 3)
-            .map(|word| word.to_lowercase())
-            .collect::<Vec<_>>();
-        terms.sort_unstable();
-        terms.dedup();
-        terms.truncate(24);
-        terms
-    };
+    let terms = super::text::query_terms(query);
     let mut candidates = Vec::new();
     let mut seen = HashSet::new();
     for item in items {
