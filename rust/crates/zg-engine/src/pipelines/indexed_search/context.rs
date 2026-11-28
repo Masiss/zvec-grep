@@ -2534,7 +2534,7 @@ mod tests {
             rank: 1,
             matched_by: MatchedBy::Lexical,
         };
-        let mut ranged = |content: &str| {
+        let ranged = |content: &str| {
             let mut candidate = item(content, group.clone());
             candidate.relative_path = PathBuf::from("A.cs");
             candidate.content = content.to_owned();

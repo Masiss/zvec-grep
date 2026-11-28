@@ -302,10 +302,23 @@ fn file_anchor_stem(identifier: &str) -> &str {
 fn direct_windows(root: &Path, query: &str, file_paths: &[PathBuf]) -> Option<Vec<DirectWindow>> {
     let mut paths = file_paths.to_vec();
     paths.sort();
-    let mut stems = BTreeMap::new();
+    // A stem that names more than one file is not an anchor: guessing a directory would replace
+    // evidence with an unrelated header (`pipeline.rs` exists in several directories).
+    let mut stems: BTreeMap<String, Option<PathBuf>> = BTreeMap::new();
     for path in paths {
-        let stem = path.file_stem()?.to_str()?.to_lowercase();
-        stems.entry(stem).or_insert(path);
+        let Some(stem) = path.file_stem()?.to_str().map(str::to_lowercase) else {
+            continue;
+        };
+        match stems.get_mut(&stem) {
+            None => {
+                stems.insert(stem, Some(path));
+            }
+            Some(slot) => {
+                if slot.as_ref() != Some(&path) {
+                    *slot = None;
+                }
+            }
+        }
     }
     let mut windows = Vec::new();
     let mut selected = HashSet::new();
@@ -317,10 +330,11 @@ fn direct_windows(root: &Path, query: &str, file_paths: &[PathBuf]) -> Option<Ve
         if stem.is_empty() || selected.contains(&stem) {
             continue;
         }
-        let Some(path) = stems.get(&stem) else {
+        let Some(Some(path)) = stems.get(&stem) else {
             continue;
         };
-        if let Some(window) = window_for(root, path, &stem) {
+        let path = path.clone();
+        if let Some(window) = window_for(root, &path, &stem) {
             selected.insert(stem);
             windows.push(window);
             if windows.len() == MAX_FILES {
@@ -339,7 +353,7 @@ fn direct_windows(root: &Path, query: &str, file_paths: &[PathBuf]) -> Option<Ve
 
 fn referenced_window(
     root: &Path,
-    stems: &BTreeMap<String, PathBuf>,
+    stems: &BTreeMap<String, Option<PathBuf>>,
     selected: &HashSet<String>,
     primary: &DirectWindow,
 ) -> Option<DirectWindow> {
@@ -351,7 +365,7 @@ fn referenced_window(
         if selected.contains(&identifier) {
             continue;
         }
-        let Some(path) = stems.get(&identifier) else {
+        let Some(Some(path)) = stems.get(&identifier) else {
             continue;
         };
         references.push((
@@ -819,5 +833,22 @@ mod tests {
                 "query {query} must add the anchored file"
             );
         }
+    }
+
+    #[test]
+    fn ambiguous_file_stems_are_not_anchored() {
+        let body = b"fn a() {}\n";
+        let (dir, paths) = fixture(&[
+            ("src/one/pipeline.rs", body),
+            ("src/two/pipeline.rs", body),
+            ("src/unique.rs", body),
+        ]);
+        let base = base_pack(dir.path(), &[]);
+        let (_, changed) =
+            apply_direct_file_headers(dir.path(), "In pipeline.rs, what runs?", &paths, &base);
+        assert!(!changed, "an ambiguous stem must not pick a directory");
+        let (_, changed) =
+            apply_direct_file_headers(dir.path(), "In unique.rs, what runs?", &paths, &base);
+        assert!(changed, "a unique stem still anchors");
     }
 }
