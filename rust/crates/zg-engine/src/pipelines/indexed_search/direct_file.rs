@@ -2,7 +2,6 @@
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    env,
     path::{Path, PathBuf},
 };
 
@@ -22,7 +21,7 @@ const MAX_PACK_BYTES: usize = 24 * 1024;
 const MAX_PACK_ITEMS: usize = 64;
 
 pub(super) fn enabled() -> bool {
-    env::var("ZVEC_RAG_DIRECT_FILE_HEADERS").as_deref() == Ok("1")
+    super::selection::flag("ZVEC_RAG_DIRECT_FILE_HEADERS")
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -279,6 +278,26 @@ fn request(window: &DirectWindow, start: usize, end: usize) -> EvidenceRequest {
     }
 }
 
+/// Source extensions accepted when a question names a file (`X.cs`, `dir/X.rs`).
+const FILE_ANCHOR_EXTENSIONS: &[&str] = &[
+    "rs", "cs", "ts", "tsx", "js", "jsx", "py", "java", "go", "c", "cc", "cpp", "h", "hpp", "kt",
+    "rb", "php", "swift", "scala", "sql", "toml", "yaml", "yml", "json", "md",
+];
+
+/// Strips a directory prefix and a known source extension so `X.cs` and `X` anchor to the same file.
+fn file_anchor_stem(identifier: &str) -> &str {
+    let file = identifier.rsplit(['/', '\\']).next().unwrap_or(identifier);
+    match file.rsplit_once('.') {
+        Some((stem, extension))
+            if !stem.is_empty()
+                && FILE_ANCHOR_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str()) =>
+        {
+            stem
+        }
+        _ => file,
+    }
+}
+
 fn direct_windows(root: &Path, query: &str, file_paths: &[PathBuf]) -> Option<Vec<DirectWindow>> {
     let mut paths = file_paths.to_vec();
     paths.sort();
@@ -291,14 +310,17 @@ fn direct_windows(root: &Path, query: &str, file_paths: &[PathBuf]) -> Option<Ve
     let mut selected = HashSet::new();
     for identifier in explicit_identifiers(query) {
         let identifier = identifier.to_lowercase();
-        if selected.contains(&identifier) {
+        // Questions name the file as `name` or `name.ext` (and sometimes with a path). The map is
+        // keyed by the bare stem, so normalise before matching; otherwise `X.cs` never anchors.
+        let stem = file_anchor_stem(&identifier).to_owned();
+        if stem.is_empty() || selected.contains(&stem) {
             continue;
         }
-        let Some(path) = stems.get(&identifier) else {
+        let Some(path) = stems.get(&stem) else {
             continue;
         };
-        if let Some(window) = window_for(root, path, &identifier) {
-            selected.insert(identifier);
+        if let Some(window) = window_for(root, path, &stem) {
+            selected.insert(stem);
             windows.push(window);
             if windows.len() == MAX_FILES {
                 return Some(windows);
@@ -766,5 +788,26 @@ mod tests {
         );
         assert_eq!(pack.items[0].relative_path, PathBuf::from("Primary.cs"));
         assert!(pack.gaps.is_empty());
+    }
+
+    #[test]
+    fn file_extension_in_the_question_anchors_the_same_file_as_the_bare_stem() {
+        let content = b"class Primary {\n  void Run() { Secondary.Helper(); }\n}\n";
+        let secondary = b"class Secondary {\n  static void Helper() {}\n}\n";
+        let (dir, paths) = fixture(&[("Primary.cs", content), ("Secondary.cs", secondary)]);
+        let base = base_pack(
+            dir.path(),
+            &[(PathBuf::from("Secondary.cs"), 0, secondary.len())],
+        );
+        for query in ["Primary", "Primary.cs", "src/Primary.cs"] {
+            let (pack, changed) = apply_direct_file_headers(dir.path(), query, &paths, &base);
+            assert!(changed, "query {query} must anchor the named file");
+            assert!(
+                pack.items
+                    .iter()
+                    .any(|item| item.relative_path == PathBuf::from("Primary.cs")),
+                "query {query} must add the anchored file"
+            );
+        }
     }
 }
