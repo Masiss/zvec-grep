@@ -622,6 +622,7 @@ fn fragment_budget_select(items: Vec<ContextItem>, query: &str) -> Vec<ContextIt
             path_facet_reserve: enabled("ZVEC_RAG_PATH_FACET_RESERVE"),
             facet_source_completion: enabled("ZVEC_RAG_FACET_SOURCE_COMPLETION"),
             targeted_evidence: enabled("ZVEC_RAG_TARGETED_EVIDENCE"),
+            answerability_reserve: enabled("ZVEC_RAG_ANSWERABILITY_RESERVE"),
         },
     )
 }

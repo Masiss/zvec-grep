@@ -18,6 +18,7 @@ use super::context::{
     source_overlap_ratio,
 };
 
+mod answerability;
 mod targeted;
 
 const FACET_ROUTE_PREFIX: &str = "facet-";
@@ -111,6 +112,7 @@ pub(super) struct RecoveryOptions {
     pub path_facet_reserve: bool,
     pub facet_source_completion: bool,
     pub targeted_evidence: bool,
+    pub answerability_reserve: bool,
 }
 
 #[derive(Clone)]
@@ -127,6 +129,7 @@ enum Role {
     PathFacetReserve { tier: u8, kind: &'static str },
     FacetSource,
     Targeted { tier: u8, kind: &'static str },
+    Answerability { tier: u8, kind: &'static str },
 }
 
 struct Planned {
@@ -153,7 +156,8 @@ pub(super) fn select(
     let recovery_enabled = options.entity_continuation
         || options.path_facet_reserve
         || facet_enabled
-        || options.targeted_evidence;
+        || options.targeted_evidence
+        || options.answerability_reserve;
     let candidates = candidates(items, query, rank_only, fragment_flow, recovery_enabled);
     let baseline = baseline_select(
         &candidates,
@@ -165,12 +169,26 @@ pub(super) fn select(
     if !recovery_enabled {
         return finish(baseline);
     }
-    // TES is an exclusive opt-in research policy. When enabled it reserves
-    // before the rank-only baseline instead of composing with A1/C1/facet;
-    // this keeps the qualification surface single-policy and deterministic.
-    if options.targeted_evidence {
-        let mut actions = targeted::reserve_actions(query, &candidates, &baseline);
-        actions.extend(baseline);
+    // TES and the answerability reserve are opt-in research policies. TES stays
+    // exclusive with A1/C1/facet; the answerability reserve rides on top of the
+    // pack TES (or the rank-only baseline) actually delivers, so the measured
+    // surface stays single-policy and deterministic.
+    if options.targeted_evidence || options.answerability_reserve {
+        let mut a0_actions = if options.targeted_evidence {
+            targeted::reserve_actions(query, &candidates, &baseline)
+        } else {
+            Vec::new()
+        };
+        a0_actions.extend(baseline);
+        let a0 = accept_actions(a0_actions, item_budget, byte_budget);
+        if !options.answerability_reserve {
+            return finish(a0);
+        }
+        // The reserve is measured against the pack that the baseline actually
+        // delivers, then offered ahead of it; both stages share the caps.
+        let mut actions =
+            answerability::reserve_actions(query, &candidates, &a0, item_budget, byte_budget);
+        actions.extend(a0);
         return finish(accept_actions(actions, item_budget, byte_budget));
     }
     if facet_enabled {
@@ -675,6 +693,9 @@ fn finish(selected: Vec<Planned>) -> Vec<ContextItem> {
                     Role::Targeted { tier, kind } => {
                         format!("targeted:tier{tier}:{kind}")
                     }
+                    Role::Answerability { tier, kind } => {
+                        format!("answerability:tier{tier}:{kind}")
+                    }
                     Role::GlobalFill => unreachable!("global fill handled above"),
                 });
             }
@@ -1128,30 +1149,35 @@ mod tests {
         path_facet_reserve: false,
         facet_source_completion: false,
         targeted_evidence: false,
+        answerability_reserve: false,
     };
     const C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
         path_facet_reserve: true,
         facet_source_completion: false,
         targeted_evidence: false,
+        answerability_reserve: false,
     };
     const FACET: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
         path_facet_reserve: false,
         facet_source_completion: true,
         targeted_evidence: false,
+        answerability_reserve: false,
     };
     const FACET_C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
         path_facet_reserve: true,
         facet_source_completion: true,
         targeted_evidence: false,
+        answerability_reserve: false,
     };
     const FACET_A1: RecoveryOptions = RecoveryOptions {
         entity_continuation: true,
         path_facet_reserve: false,
         facet_source_completion: true,
         targeted_evidence: false,
+        answerability_reserve: false,
     };
 
     #[test]
@@ -1451,6 +1477,7 @@ mod tests {
                 path_facet_reserve: false,
                 facet_source_completion: false,
                 targeted_evidence: false,
+                answerability_reserve: false,
             },
         );
         assert_eq!(ids(&legacy), ["parent", "split", "split"]);
@@ -1503,6 +1530,7 @@ mod tests {
                     path_facet_reserve: false,
                     facet_source_completion: false,
                     targeted_evidence: false,
+                    answerability_reserve: false,
                 },
             );
             assert_eq!(
@@ -1521,6 +1549,7 @@ mod tests {
                     path_facet_reserve: false,
                     facet_source_completion: false,
                     targeted_evidence: false,
+                    answerability_reserve: false,
                 },
             );
             assert_eq!(ids(&selected), ["second"]);
@@ -1796,6 +1825,7 @@ mod tests {
                 path_facet_reserve: false,
                 facet_source_completion: false,
                 targeted_evidence: false,
+                answerability_reserve: false,
             },
         );
         assert_eq!(ids(&selected), ["parent", "companion", "winner", "chained"]);
@@ -1939,6 +1969,7 @@ mod tests {
                 path_facet_reserve: true,
                 facet_source_completion: false,
                 targeted_evidence: false,
+                answerability_reserve: false,
             },
         );
         assert_eq!(ids(&selected), ["eligible"]);
@@ -2145,6 +2176,7 @@ mod tests {
                 path_facet_reserve: false,
                 facet_source_completion: false,
                 targeted_evidence: false,
+                answerability_reserve: false,
             },
         );
         assert_eq!(ids(&selected), ["first", "overlap", "last"]);
@@ -2193,6 +2225,7 @@ mod tests {
                                 path_facet_reserve: false,
                                 facet_source_completion: false,
                                 targeted_evidence: false,
+                                answerability_reserve: false,
                             },
                         );
                         assert_eq!(
@@ -2245,6 +2278,7 @@ mod tests {
                 path_facet_reserve: true,
                 facet_source_completion: false,
                 targeted_evidence: false,
+                answerability_reserve: false,
             },
         );
         assert_eq!(
