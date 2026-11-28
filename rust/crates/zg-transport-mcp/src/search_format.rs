@@ -3,7 +3,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use zg_cli::{
-    ColorMode, OutputOptions, PreviewMode, write_context_status, write_context_with_options,
+    ColorMode, OutputOptions, PreviewMode, delivered_source_is_stale, write_context_status,
+    write_context_with_options,
 };
 use zg_engine::api::context::ContextResult;
 
@@ -21,10 +22,12 @@ pub(crate) fn format_search_result(reply: &ContextResult, preview: SearchPreview
     let mut diagnostics = Vec::new();
     write_context_status(&mut diagnostics, reply)
         .expect("writing search diagnostics to a byte buffer cannot fail");
-    let freshness = if diagnostics.is_empty() {
-        "fresh"
-    } else {
+    // Freshness describes the delivered evidence only; index activity is reported separately in
+    // the diagnostics as `background_refresh:`.
+    let freshness = if delivered_source_is_stale(reply) {
         "possibly_stale"
+    } else {
+        "fresh"
     };
     let mut bytes = format!("freshness: {freshness}\n").into_bytes();
     if !diagnostics.is_empty() {

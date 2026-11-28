@@ -9,7 +9,8 @@ use rmcp::{
     model::{CallToolRequestParams, ContentBlock},
 };
 use zg_cli::{
-    ColorMode, OutputOptions, PreviewMode, write_context_status, write_context_with_options,
+    ColorMode, OutputOptions, PreviewMode, delivered_source_is_stale, write_context_status,
+    write_context_with_options,
 };
 use zg_engine::{
     EngineError, ZvecGrep,
@@ -47,11 +48,16 @@ fn cli_output(result: &ContextResult, preview: PreviewMode) -> String {
     let mut diagnostics = Vec::new();
     write_context_status(&mut diagnostics, result).expect("CLI search diagnostics");
     let body = String::from_utf8(bytes).expect("UTF-8");
+    let freshness = if delivered_source_is_stale(result) {
+        "possibly_stale"
+    } else {
+        "fresh"
+    };
     if diagnostics.is_empty() {
-        format!("freshness: fresh\n{body}")
+        format!("freshness: {freshness}\n{body}")
     } else {
         let diagnostics = String::from_utf8(diagnostics).expect("UTF-8");
-        format!("freshness: possibly_stale\n{diagnostics}\n{body}")
+        format!("freshness: {freshness}\n{diagnostics}\n{body}")
     }
 }
 
@@ -185,53 +191,85 @@ fn fragment_flow_search_uses_the_same_selected_surface_as_cli() {
     }
 }
 
-fn global_staleness_cases() -> Vec<McpSearchPresentationCase> {
+fn indexing_activity_cases() -> Vec<McpSearchPresentationCase> {
     [true, false]
         .into_iter()
-        .flat_map(|empty| {
-            [false, true].into_iter().map(move |indexing| {
-                let mut case = fixtures().remove(0);
-                case.id = format!("global-staleness-empty-{empty}-indexing-{indexing}");
-                case.result["freshness"] = if indexing { "fresh" } else { "possibly_stale" }.into();
-                case.result["background_refresh"] = serde_json::Value::Null;
-                case.result["indexing"] = if indexing {
-                    serde_json::json!({"state": "running", "completed": 2, "total": 3})
-                } else {
-                    serde_json::Value::Null
-                };
-                if empty {
-                    case.result["items"].as_array_mut().expect("items").clear();
-                }
-                case
-            })
+        .map(|empty| {
+            let mut case = fixtures().remove(0);
+            case.id = format!("fresh-sources-indexing-running-empty-{empty}");
+            case.result["freshness"] = "fresh".into();
+            case.result["background_refresh"] = serde_json::Value::Null;
+            case.result["indexing"] =
+                serde_json::json!({"state": "running", "completed": 2, "total": 3});
+            if empty {
+                case.result["items"].as_array_mut().expect("items").clear();
+            }
+            case
         })
         .collect()
 }
 
 #[test]
-fn global_staleness_is_visible_without_stale_hits() {
-    for case in global_staleness_cases() {
+fn indexing_activity_is_reported_without_claiming_stale_sources() {
+    for case in indexing_activity_cases() {
         let result: ContextResult = serde_json::from_value(case.result).expect("context");
         assert!(!result.has_stale_items());
-        let diagnostics = if result.indexing.is_some() {
-            "status: possibly_stale\nresults: served_from_current_index\nbackground_refresh: running (2/3)\n"
-        } else {
-            "status: possibly_stale\n"
-        };
         for preview in [SearchPreview::Short, SearchPreview::Full] {
             let text = format_search_result(&result, preview);
             assert!(
-                text.starts_with(&format!("freshness: possibly_stale\n{diagnostics}\n")),
+                text.starts_with(
+                    "freshness: fresh\nresults: served_from_current_index\nbackground_refresh: running (2/3)\n\n"
+                ),
+                "{} {preview:?}: {text}",
+                case.id
+            );
+            assert!(
+                !text.contains("status: possibly_stale"),
                 "{} {preview:?}: {text}",
                 case.id
             );
             if result.items.is_empty() {
-                assert_eq!(
-                    text,
-                    format!("freshness: possibly_stale\n{diagnostics}\nNo matches.\n")
-                );
+                assert!(text.ends_with("\n\nNo matches.\n"), "{}: {text}", case.id);
             }
         }
+    }
+}
+
+#[test]
+fn a_stale_delivered_item_reports_possibly_stale() {
+    let mut case = fixtures().remove(0);
+    case.id = "one-stale-delivered-item".into();
+    case.result["freshness"] = "fresh".into();
+    case.result["items"][1]["status"] = "possibly_stale".into();
+    let result: ContextResult = serde_json::from_value(case.result).expect("context");
+    assert!(result.has_stale_items());
+    for preview in [SearchPreview::Short, SearchPreview::Full] {
+        let text = format_search_result(&result, preview);
+        assert!(
+            text.starts_with("freshness: possibly_stale\nstatus: possibly_stale\n\n"),
+            "{preview:?}: {text}"
+        );
+        assert!(!text.contains("background_refresh:"), "{preview:?}: {text}");
+    }
+}
+
+#[test]
+fn absent_delivery_falls_back_to_the_legacy_drift_signal() {
+    let mut case = fixtures().remove(0);
+    case.id = "legacy-freshness-marker".into();
+    case.result["freshness"] = "possibly_stale".into();
+    case.result["background_refresh"] = serde_json::Value::Null;
+    case.result["indexing"] = serde_json::Value::Null;
+    let result: ContextResult = serde_json::from_value(case.result).expect("context");
+    assert!(result.diagnostics.delivery.is_none());
+    assert!(!result.has_stale_items());
+    for preview in [SearchPreview::Short, SearchPreview::Full] {
+        let text = format_search_result(&result, preview);
+        assert!(
+            text.starts_with("freshness: possibly_stale\nstatus: possibly_stale\n\n"),
+            "{preview:?}: {text}"
+        );
+        assert!(!text.contains("background_refresh:"), "{preview:?}: {text}");
     }
 }
 
@@ -283,7 +321,7 @@ fn supported_previews_match_cli_without_extra_fields() {
         .into_iter()
         .chain(grouped_cases())
         .chain(std::iter::once(fragment_flow_grouped_case()))
-        .chain(global_staleness_cases())
+        .chain(indexing_activity_cases())
     {
         let result: ContextResult =
             serde_json::from_value(fixture.result).expect("context fixture");
@@ -308,36 +346,52 @@ fn supported_previews_match_cli_without_extra_fields() {
 }
 
 #[test]
-fn search_metadata_does_not_add_output_fields() {
+fn search_metadata_adds_only_the_indexing_line() {
     let mut result: ContextResult =
         serde_json::from_value(fixtures().remove(0).result).expect("fixture");
-    let expected = cli_output(&result, PreviewMode::Short);
-    for refresh in ["off", "idle", "scheduled", "failed"] {
-        result.freshness = Some("served_from_current_index".to_owned());
+    let body = cli_output(&result, PreviewMode::Short)
+        .strip_prefix("freshness: fresh\n")
+        .expect("fresh header")
+        .to_owned();
+    for (refresh, state) in [
+        ("off", "idle"),
+        ("idle", "idle"),
+        ("scheduled", "scheduled"),
+        ("failed", "failed"),
+    ] {
         result.background_refresh = Some(refresh.to_owned());
         let text = format_search_result(&result, SearchPreview::Short);
-        assert_eq!(text, expected, "{refresh}");
+        assert_eq!(
+            text,
+            format!(
+                "freshness: fresh\nresults: served_from_current_index\nbackground_refresh: {state}\n\n{body}"
+            ),
+            "{refresh}"
+        );
+        assert!(
+            !text.contains("status: possibly_stale"),
+            "{refresh}: {text}"
+        );
     }
-    result.freshness = Some("fresh".to_owned());
-    result.background_refresh = Some("idle".to_owned());
-    let text = format_search_result(&result, SearchPreview::Short);
-    assert_eq!(text, expected);
+    result.background_refresh = None;
+    result.freshness = Some("served_from_current_index".to_owned());
+    assert_eq!(
+        format_search_result(&result, SearchPreview::Short),
+        format!("freshness: fresh\n{body}")
+    );
     result.freshness = Some("possibly_stale".to_owned());
     assert_eq!(
         format_search_result(&result, SearchPreview::Short),
-        format!(
-            "freshness: possibly_stale\nstatus: possibly_stale\nresults: served_from_current_index\nbackground_refresh: idle\n\n{}",
-            expected
-                .strip_prefix("freshness: fresh\n")
-                .expect("fresh header")
-        )
+        format!("freshness: possibly_stale\nstatus: possibly_stale\n\n{body}")
     );
     result.freshness = None;
-    result.background_refresh = None;
     result.items[0].status = zg_engine::api::context::result::ContextItemStatus::PossiblyStale;
     let text = format_search_result(&result, SearchPreview::Short);
     assert_eq!(text, cli_output(&result, PreviewMode::Short));
-    assert!(text.contains("status: possibly_stale"), "{text}");
+    assert!(
+        text.starts_with("freshness: possibly_stale\nstatus: possibly_stale\n\n"),
+        "{text}"
+    );
 }
 
 struct FixedSearch {
@@ -375,7 +429,7 @@ impl IndexOperationProvider for FixedSearch {
 #[tokio::test]
 async fn public_tool_preview_matches_cli_without_changing_retrieval() {
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
-        let cases = fixtures().into_iter().chain(source_range_cases()).chain(generated_outline_cases()).chain(grouped_cases()).chain(global_staleness_cases()).collect::<Vec<_>>();
+        let cases = fixtures().into_iter().chain(source_range_cases()).chain(generated_outline_cases()).chain(grouped_cases()).chain(indexing_activity_cases()).collect::<Vec<_>>();
         for toolset in [McpToolset::Agent, McpToolset::Full] {
             let backend = Arc::new(FixedSearch {
                 result: Mutex::new(serde_json::from_value(cases[0].result.clone()).expect("fixture")),

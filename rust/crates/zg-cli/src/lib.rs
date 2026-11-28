@@ -77,9 +77,9 @@ pub use managed_rg::{
 };
 pub use path_lookup::{write_path_lookup_result, write_path_lookup_with_terminals};
 pub use render::{
-    HelpTopicError, help_text, print_help, write_context_result, write_context_status,
-    write_context_status_with_options, write_context_with_options, write_file_paths,
-    write_index_incompatible_error, write_warning,
+    HelpTopicError, delivered_source_is_stale, help_text, print_help, write_context_result,
+    write_context_status, write_context_status_with_options, write_context_with_options,
+    write_file_paths, write_index_incompatible_error, write_warning,
 };
 
 #[derive(Debug, Parser)]

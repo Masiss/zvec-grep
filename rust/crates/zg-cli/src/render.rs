@@ -199,7 +199,43 @@ fn lexical_content_ranges(item: &ContextItem) -> impl Iterator<Item = (usize, us
     })
 }
 
-/// Writes Node-compatible indexed-search status to the caller's diagnostic stream.
+/// Returns whether the delivered evidence is known to differ from its source on disk.
+///
+/// Index activity is not evidence here: a queued or running job says nothing about whether the
+/// bytes this result delivers still match their source, so it must never raise this flag.
+/// `freshness` stays honoured as the engine-level marker for payloads produced before per-item
+/// verification existed; the current engine leaves it unset.
+#[must_use]
+pub fn delivered_source_is_stale(result: &ContextResult) -> bool {
+    result.freshness.as_deref() == Some("possibly_stale")
+        || result.has_stale_items()
+        || result
+            .diagnostics
+            .delivery
+            .is_some_and(|delivery| delivery.stale > 0)
+}
+
+/// Observed index activity: the job state plus `(completed/total)` progress when known.
+///
+/// It never says anything about the delivered evidence; only [`delivered_source_is_stale`] does.
+fn indexing_activity(result: &ContextResult) -> Option<(&str, Option<(usize, usize)>)> {
+    let state = result
+        .indexing
+        .as_ref()
+        .map(|indexing| indexing.state.as_str())
+        .or(result.background_refresh.as_deref())?;
+    let state = if state == "off" { "idle" } else { state };
+    let progress = result
+        .indexing
+        .as_ref()
+        .and_then(|indexing| indexing.completed.zip(indexing.total));
+    Some((state, progress))
+}
+
+/// Writes indexed-search diagnostics to the caller's diagnostic stream.
+///
+/// `status: possibly_stale` reports delivered evidence that no longer matches its source;
+/// `background_refresh:` reports index activity and is emitted on its own when nothing is stale.
 /// # Errors
 /// Returns the underlying writer error.
 pub fn write_context_status(mut writer: impl Write, result: &ContextResult) -> io::Result<()> {
@@ -207,31 +243,20 @@ pub fn write_context_status(mut writer: impl Write, result: &ContextResult) -> i
     if result.source != ContextSource::Index {
         return Ok(());
     }
-    let has_drift =
-        result.freshness.as_deref() == Some("possibly_stale") || result.has_stale_items();
-    if !has_drift && result.indexing.is_none() {
+    let drifted = delivered_source_is_stale(result);
+    let activity = indexing_activity(result);
+    if !drifted && activity.is_none() {
         return Ok(());
     }
-    writeln!(writer, "status: possibly_stale")?;
-    let Some(state) = result
-        .indexing
-        .as_ref()
-        .map(|indexing| indexing.state.as_str())
-        .or(result.background_refresh.as_deref())
-    else {
+    if drifted {
+        writeln!(writer, "status: possibly_stale")?;
+    }
+    let Some((state, progress)) = activity else {
         return Ok(());
     };
     writeln!(writer, "results: served_from_current_index")?;
-    write!(
-        writer,
-        "background_refresh: {}",
-        if state == "off" { "idle" } else { state }
-    )?;
-    if let Some((completed, total)) = result
-        .indexing
-        .as_ref()
-        .and_then(|indexing| indexing.completed.zip(indexing.total))
-    {
+    write!(writer, "background_refresh: {state}")?;
+    if let Some((completed, total)) = progress {
         write!(writer, " ({completed}/{total})")?;
     }
     writeln!(writer)?;
@@ -255,31 +280,23 @@ pub fn write_context_status_with_options(
     if result.source != ContextSource::Index {
         return Ok(());
     }
-    let has_drift =
-        result.freshness.as_deref() == Some("possibly_stale") || result.has_stale_items();
-    if !has_drift && result.indexing.is_none() {
+    let drifted = delivered_source_is_stale(result);
+    let activity = indexing_activity(result);
+    if !drifted && activity.is_none() {
         return Ok(());
     }
     let theme = StatusTheme::new(options.color, terminal);
-    writeln!(
-        writer,
-        "{} Index may be out of date",
-        theme.warning("Warning:")
-    )?;
-    writeln!(writer, "  Results use the current index")?;
-    if let Some(state) = result
-        .indexing
-        .as_ref()
-        .map(|indexing| indexing.state.as_str())
-        .or(result.background_refresh.as_deref())
-    {
-        let state = if state == "off" { "idle" } else { state };
+    if drifted {
+        writeln!(
+            writer,
+            "{} Index may be out of date",
+            theme.warning("Warning:")
+        )?;
+        writeln!(writer, "  Results use the current index")?;
+    }
+    if let Some((state, progress)) = activity {
         write!(writer, "  Refresh: {state}")?;
-        if let Some((completed, total)) = result
-            .indexing
-            .as_ref()
-            .and_then(|indexing| indexing.completed.zip(indexing.total))
-        {
+        if let Some((completed, total)) = progress {
             write!(writer, " · {completed}/{total} files")?;
         }
         writeln!(writer)?;
@@ -1276,27 +1293,96 @@ mod output_tests {
         }
     }
 
+    fn context_status(result: &ContextResult) -> String {
+        let mut output = Vec::new();
+        super::write_context_status(&mut output, result).expect("status");
+        String::from_utf8(output).expect("UTF-8")
+    }
+
     #[test]
-    fn context_status_is_independent_of_results_and_reports_index_progress() {
-        use zg_engine::api::context::result::ContextIndexingStatus;
+    fn index_activity_is_reported_without_claiming_stale_sources() {
+        use zg_engine::api::context::result::{ContextIndexingStatus, DeliveryVerification};
         let mut result = indexed_result();
         result.freshness = Some("fresh".into());
         result.background_refresh = Some("idle".into());
-        result.items.clear();
-        let render = |result: &ContextResult| {
-            let mut output = Vec::new();
-            super::write_context_status(&mut output, result).expect("status");
-            String::from_utf8(output).expect("UTF-8")
-        };
-        assert_eq!(render(&result), "");
+        result.diagnostics.delivery = Some(DeliveryVerification {
+            verified: 1,
+            index_only: 0,
+            stale: 0,
+        });
+        result.indexing = Some(ContextIndexingStatus {
+            state: "running".into(),
+            completed: Some(2),
+            total: Some(3),
+        });
+        assert!(!result.has_stale_items());
+        assert_eq!(
+            context_status(&result),
+            "results: served_from_current_index\nbackground_refresh: running (2/3)\n"
+        );
+    }
+
+    #[test]
+    fn stale_delivered_item_reports_possibly_stale() {
+        use zg_engine::api::context::result::{ContextIndexingStatus, DeliveryVerification};
+        let mut result = indexed_result();
+        result.freshness = Some("fresh".into());
+        result.diagnostics.delivery = Some(DeliveryVerification {
+            verified: 0,
+            index_only: 0,
+            stale: 1,
+        });
+        result.items[0].status = ContextItemStatus::PossiblyStale;
+        assert_eq!(context_status(&result), "status: possibly_stale\n");
+        // The delivery counts alone already carry the same evidence.
+        result.items[0].status = ContextItemStatus::Fresh;
+        assert_eq!(context_status(&result), "status: possibly_stale\n");
         result.indexing = Some(ContextIndexingStatus {
             state: "idle".into(),
             completed: Some(2),
             total: Some(3),
         });
         assert_eq!(
-            render(&result),
+            context_status(&result),
             "status: possibly_stale\nresults: served_from_current_index\nbackground_refresh: idle (2/3)\n"
+        );
+    }
+
+    #[test]
+    fn absent_delivery_falls_back_to_the_legacy_drift_signal() {
+        use zg_engine::api::context::result::ContextIndexingStatus;
+        let mut result = indexed_result();
+        result.diagnostics.delivery = None;
+        result.freshness = Some("possibly_stale".into());
+        // Older payloads carry no per-item verification, so the engine marker alone decides.
+        assert!(!result.has_stale_items());
+        assert_eq!(context_status(&result), "status: possibly_stale\n");
+        result.indexing = Some(ContextIndexingStatus {
+            state: "idle".into(),
+            completed: Some(2),
+            total: Some(3),
+        });
+        assert_eq!(
+            context_status(&result),
+            "status: possibly_stale\nresults: served_from_current_index\nbackground_refresh: idle (2/3)\n"
+        );
+    }
+
+    #[test]
+    fn context_status_reports_index_progress_independently_of_results() {
+        use zg_engine::api::context::result::ContextIndexingStatus;
+        let mut result = indexed_result();
+        result.freshness = Some("fresh".into());
+        result.items.clear();
+        assert_eq!(context_status(&result), "");
+        result.indexing = Some(ContextIndexingStatus {
+            state: "idle".into(),
+            completed: Some(2),
+            total: Some(3),
+        });
+        assert_eq!(
+            context_status(&result),
+            "results: served_from_current_index\nbackground_refresh: idle (2/3)\n"
         );
         for state in ["queued", "running", "failed", "cancelled", "succeeded"] {
             result.indexing = Some(ContextIndexingStatus {
@@ -1305,27 +1391,37 @@ mod output_tests {
                 total: Some(3),
             });
             assert_eq!(
-                render(&result),
-                format!(
-                    "status: possibly_stale\nresults: served_from_current_index\nbackground_refresh: {state}\n"
-                )
+                context_status(&result),
+                format!("results: served_from_current_index\nbackground_refresh: {state}\n")
             );
         }
+        result.indexing = Some(ContextIndexingStatus {
+            state: "off".into(),
+            completed: None,
+            total: None,
+        });
+        assert_eq!(
+            context_status(&result),
+            "results: served_from_current_index\nbackground_refresh: idle\n"
+        );
         result.indexing = None;
+        // Older payloads report the job through `background_refresh` only.
+        result.background_refresh = Some("queued".into());
+        assert_eq!(
+            context_status(&result),
+            "results: served_from_current_index\nbackground_refresh: queued\n"
+        );
         result.freshness = Some("served_from_current_index".into());
-        assert_eq!(render(&result), "");
-        result.freshness = Some("possibly_stale".into());
         result.background_refresh = None;
-        assert_eq!(render(&result), "status: possibly_stale\n");
+        assert_eq!(context_status(&result), "");
         result.source = ContextSource::Rg;
-        assert_eq!(render(&result), "");
+        assert_eq!(context_status(&result), "");
     }
 
     #[test]
-    fn terminal_freshness_keeps_refresh_counts_and_redirected_contract() {
+    fn terminal_status_separates_drift_from_index_activity() {
         use zg_engine::api::context::result::ContextIndexingStatus;
         let mut result = indexed_result();
-        result.freshness = Some("possibly_stale".into());
         result.indexing = Some(ContextIndexingStatus {
             state: "running".into(),
             completed: Some(2),
@@ -1335,6 +1431,14 @@ mod output_tests {
             color: crate::ColorMode::Never,
             ..OutputOptions::default()
         };
+        let mut terminal = Vec::new();
+        super::write_context_status_with_options(&mut terminal, &result, options, true)
+            .expect("terminal status");
+        assert_eq!(
+            String::from_utf8(terminal).expect("UTF-8"),
+            "  Refresh: running · 2/3 files\n"
+        );
+        result.freshness = Some("possibly_stale".into());
         let mut terminal = Vec::new();
         super::write_context_status_with_options(&mut terminal, &result, options, true)
             .expect("terminal status");
