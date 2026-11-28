@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::super::record::{decode, encode, invalid_record};
 use crate::{
     EngineResult,
-    domain::{FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath},
+    domain::{FileFormat, FileId, FileIndexStatus, FileRecord, FileSnapshot, Language, SourcePath},
 };
 
 pub(super) fn encode_file(file: &FileRecord) -> EngineResult<String> {
@@ -25,6 +25,11 @@ struct FilePayload<'a> {
     relative_path: Cow<'a, SourcePath>,
     snapshot: SnapshotRecord<'a>,
     index_status: IndexStatusRecord<'a>,
+    /// Absent on rows written before the record carried format metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    format: Option<FileFormat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    language: Option<Language>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -97,11 +102,13 @@ impl<'a> FilePayload<'a> {
                 modified_epoch_ms: file.snapshot().modified_epoch_ms,
                 content_hash: file.snapshot().content_hash.as_deref().map(Cow::Borrowed),
             },
+            format: file.format(),
+            language: file.language(),
         }
     }
 
     fn into_file(self) -> EngineResult<FileRecord> {
-        FileRecord::new(
+        let mut file = FileRecord::new(
             FileId::new(self.id),
             self.relative_path.into_owned(),
             FileSnapshot {
@@ -110,7 +117,9 @@ impl<'a> FilePayload<'a> {
                 content_hash: self.snapshot.content_hash.map(Cow::into_owned),
             },
             self.index_status.into(),
-        )
+        )?;
+        file.set_format_and_language(self.format, self.language);
+        Ok(file)
     }
 }
 
@@ -178,6 +187,42 @@ mod tests {
                 .expect("decode native path"),
             source
         );
+    }
+
+    #[test]
+    fn source_records_persist_detected_format_and_language() {
+        let mut source = file();
+        source.set_detected_formats(&[FileFormat::Rust]);
+        let encoded = encode_file(&source).expect("encode source");
+        let record: Value = serde_json::from_str(&encoded).expect("JSON record");
+        assert_eq!(record["format"], json!("rust"));
+        assert_eq!(record["language"], json!("rust"));
+        assert_eq!(decode_file(&encoded).expect("decode source"), source);
+
+        let mut document = file();
+        document.set_detected_formats(&[FileFormat::Markdown]);
+        let encoded = encode_file(&document).expect("encode document");
+        let record: Value = serde_json::from_str(&encoded).expect("JSON record");
+        assert_eq!(record["format"], json!("markdown"));
+        assert_eq!(record.get("language"), None);
+    }
+
+    #[test]
+    fn source_records_without_format_metadata_still_decode() {
+        let mut legacy: Value =
+            serde_json::from_str(&encode_file(&file()).expect("source")).expect("JSON record");
+        assert_eq!(legacy.get("format"), None);
+        assert_eq!(legacy.get("language"), None);
+
+        let decoded = decode_file(&legacy.to_string()).expect("decode legacy source");
+        assert_eq!(decoded, file());
+        assert_eq!(decoded.format(), None);
+        assert_eq!(decoded.language(), None);
+
+        legacy["format"] = json!("rust");
+        let decoded = decode_file(&legacy.to_string()).expect("decode format without language");
+        assert_eq!(decoded.format(), Some(FileFormat::Rust));
+        assert_eq!(decoded.language(), None);
     }
 
     #[test]

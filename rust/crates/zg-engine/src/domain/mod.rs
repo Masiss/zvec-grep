@@ -1,5 +1,6 @@
 //! Shared domain types for source content, indexing, and search.
 
+mod admission;
 mod content;
 mod entity;
 mod glob;
@@ -9,6 +10,12 @@ mod metadata;
 pub(crate) mod model;
 mod source;
 mod workspace;
+
+// Admissions.
+pub(crate) use admission::AdmissionReason;
+pub(crate) use admission::AdmissionReport;
+pub(crate) use admission::AdmissionSummary;
+pub(crate) use admission::read_admission_summary;
 
 // Content.
 pub use content::Content;

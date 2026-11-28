@@ -24,7 +24,7 @@ use crate::{
         },
     },
     domain::{
-        IndexDescriptor, IndexState, Workspace, WorkspaceLayout,
+        IndexDescriptor, IndexState, Workspace, WorkspaceLayout, read_admission_summary,
         model::{Device, EncryptedApiKey, ModelConfig},
     },
     models::{
@@ -599,6 +599,11 @@ fn publish_index_state(
     options: &IndexOptions,
     source_before_pipeline: Option<&str>,
 ) -> Result<(), EngineError> {
+    // The ledger is written by the indexing pass that just finished. Its header
+    // carries the per-reason totals that status reads from the manifest.
+    workspace.set_admission(read_admission_summary(
+        workspace.layout().admission_ledger_path(),
+    ));
     if rebuilding {
         publish_build(workspace, now)?;
     } else {

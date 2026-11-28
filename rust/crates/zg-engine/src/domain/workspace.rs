@@ -7,8 +7,7 @@ use crate::{
     utils::{current_username, directory_exists, file_exists, resolve_directory},
 };
 
-use super::{FileFormat, GlobRule, IndexState, SourcePath};
-
+use super::{AdmissionSummary, FileFormat, GlobRule, IndexState, SourcePath, admission};
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Workspace {
@@ -20,6 +19,9 @@ pub(crate) struct Workspace {
     index_version: Option<u32>,
     /// Identifies an index build for publication, recovery, and caching.
     storage_generation: Option<String>,
+    /// Per-reason summary of the last indexing pass, published for status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    admission: Option<AdmissionSummary>,
     #[serde(rename = "createdTime")]
     created_epoch_ms: u64,
     #[serde(rename = "updatedTime")]
@@ -46,6 +48,7 @@ impl Workspace {
             scan,
             index_version,
             storage_generation,
+            admission: None,
             created_epoch_ms,
             updated_epoch_ms,
             index,
@@ -72,6 +75,7 @@ impl Workspace {
             scan,
             index_version,
             storage_generation,
+            admission: None,
             created_epoch_ms,
             updated_epoch_ms,
             index,
@@ -136,6 +140,10 @@ impl Workspace {
 
     pub(crate) fn storage_generation(&self) -> Option<&str> {
         self.storage_generation.as_deref()
+    }
+
+    pub(crate) fn set_admission(&mut self, admission: Option<AdmissionSummary>) {
+        self.admission = admission;
     }
 
     pub(crate) fn created_epoch_ms(&self) -> u64 {
@@ -212,6 +220,8 @@ pub(crate) struct WorkspaceLayout {
     storage_dir: PathBuf,
     /// Saved workspace settings and index metadata.
     manifest_path: PathBuf,
+    /// Per-run record of paths the scan refused.
+    admission_ledger_path: PathBuf,
     /// Currently published index.
     index_dir: PathBuf,
     /// Staging and recovery data for index builds.
@@ -253,6 +263,7 @@ impl WorkspaceLayout {
         let locks_dir = storage_dir.join("locks");
         Ok(Self {
             manifest_path: storage_dir.join("manifest.json"),
+            admission_ledger_path: storage_dir.join(admission::ADMISSION_LEDGER_FILE_NAME),
             index_dir: storage_dir.join("index"),
             build_record_path: temp_dir.join("build.json"),
             staged_manifest_path: temp_dir.join("manifest.json"),
@@ -276,6 +287,10 @@ impl WorkspaceLayout {
 
     pub(crate) fn manifest_path(&self) -> &Path {
         &self.manifest_path
+    }
+
+    pub(crate) fn admission_ledger_path(&self) -> &Path {
+        &self.admission_ledger_path
     }
 
     pub(crate) fn index_dir(&self) -> &Path {

@@ -2,7 +2,9 @@ use std::fmt;
 
 use crate::{EngineError, EngineResult};
 
+use super::format::FileFormat;
 use super::path::SourcePath;
+use crate::domain::Language;
 
 /// A file relative to the workspace root.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -11,6 +13,12 @@ pub(crate) struct FileRecord {
     relative_path: SourcePath,
     snapshot: FileSnapshot,
     index_status: FileIndexStatus,
+    /// Catalog format chosen at scan time; `None` for rows stored before the
+    /// record carried format metadata.
+    format: Option<FileFormat>,
+    /// Code language the format extracts as; `None` when the format is not a
+    /// supported code language or the row predates this metadata.
+    language: Option<Language>,
 }
 
 impl FileRecord {
@@ -27,6 +35,8 @@ impl FileRecord {
             relative_path,
             snapshot,
             index_status,
+            format: None,
+            language: None,
         })
     }
 
@@ -44,6 +54,32 @@ impl FileRecord {
 
     pub(crate) fn index_status(&self) -> &FileIndexStatus {
         &self.index_status
+    }
+
+    pub(crate) fn format(&self) -> Option<FileFormat> {
+        self.format
+    }
+
+    pub(crate) fn language(&self) -> Option<Language> {
+        self.language
+    }
+
+    /// Records the scan-time catalog detection. The first format is the one the
+    /// extractor sees, because detection drops `text`/`unknown` aliases once a
+    /// specific format matches.
+    pub(crate) fn set_detected_formats(&mut self, formats: &[FileFormat]) {
+        self.format = formats.first().copied();
+        self.language = self.format.and_then(code_language);
+    }
+
+    /// Restores persisted metadata without re-deriving the language.
+    pub(crate) fn set_format_and_language(
+        &mut self,
+        format: Option<FileFormat>,
+        language: Option<Language>,
+    ) {
+        self.format = format;
+        self.language = language;
     }
 
     pub(crate) fn set_snapshot(&mut self, snapshot: FileSnapshot) -> EngineResult<()> {
@@ -77,6 +113,24 @@ impl FileRecord {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) struct FileId(u32);
+
+/// The code languages this engine extracts. Mirrors `resolve_adapter` in
+/// `crate::extraction::code`, which stays the authority for parsing support;
+/// this mapping only labels a stored file record.
+const fn code_language(format: FileFormat) -> Option<Language> {
+    match format {
+        FileFormat::C => Some(Language::C),
+        FileFormat::Cpp => Some(Language::Cpp),
+        FileFormat::CSharp => Some(Language::CSharp),
+        FileFormat::Go => Some(Language::Go),
+        FileFormat::Java => Some(Language::Java),
+        FileFormat::JavaScript => Some(Language::JavaScript),
+        FileFormat::Python => Some(Language::Python),
+        FileFormat::Rust => Some(Language::Rust),
+        FileFormat::TypeScript => Some(Language::TypeScript),
+        _ => None,
+    }
+}
 
 impl FileId {
     pub(crate) const fn new(value: u32) -> Self {

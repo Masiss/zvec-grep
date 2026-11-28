@@ -34,9 +34,9 @@ use crate::{
         info::result::IndexStats,
     },
     domain::{
-        Content, ContentKind, Entity, EntityFragment, EntityId, EntityMetadata, FileCategory,
-        FileFormat, FileGraphResult, FileId, FileIndexStatus, FileRecord, FileSnapshot, FragmentId,
-        Language, Range, SourcePath, Workspace,
+        AdmissionReason, AdmissionReport, Content, ContentKind, Entity, EntityFragment, EntityId,
+        EntityMetadata, FileCategory, FileFormat, FileGraphResult, FileId, FileIndexStatus,
+        FileRecord, FileSnapshot, FragmentId, Language, Range, SourcePath, Workspace,
         model::{EmbeddingModelInfo, EmbeddingPurpose, EmbeddingResult},
     },
     extraction::{
@@ -52,7 +52,9 @@ use crate::{
     utils::{collapse_whitespace, decode_index_text, sha256_hex},
 };
 
-use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
+use super::{
+    admission::AdmissionProbe, input_budget::index_chunk_options, model_progress, storage::IndexStorage,
+};
 
 const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
 // All default file-size limits are at least this large.
@@ -187,14 +189,21 @@ pub(crate) async fn index_workspace(
     }
 
     throw_if_cancelled(context.signal.as_ref())?;
-    let final_pass = passes.last().expect("an index pass is always present");
+    let (final_pending, final_indexed, final_failed) = {
+        let final_pass = passes.last().expect("an index pass is always present");
+        (
+            final_pass.diff.pending_count(),
+            final_pass.stats.files_indexed,
+            final_pass.stats.files_failed,
+        )
+    };
     report(
         context,
         IndexProgress {
             phase: IndexProgressPhase::Finalizing,
-            files_total: Some(final_pass.diff.pending_count()),
-            files_indexed: Some(final_pass.stats.files_indexed + final_pass.stats.files_failed),
-            files_failed: Some(final_pass.stats.files_failed),
+            files_total: Some(final_pending),
+            files_indexed: Some(final_indexed + final_failed),
+            files_failed: Some(final_failed),
             detail: Some(DETAIL_FINALIZING_INDEX.to_owned()),
             embedding: None,
         },
@@ -214,14 +223,31 @@ pub(crate) async fn index_workspace(
         timings.record(&name, duration, 1);
     }
 
+    // The ledger explains refusals from the pass that scanned the workspace
+    // scope; retry passes only revisit failed files. Read failures that the
+    // retry resolved are not refusals of a file the index now holds. A failed
+    // ledger write must not fail an index that is otherwise durable.
+    let mut admission = std::mem::take(&mut passes[0].admission);
+    let unresolved_read_failures = passes
+        .last()
+        .expect("an index pass is always present")
+        .stats
+        .failed_files
+        .clone();
+    admission.retain_unresolved_read_failures(&unresolved_read_failures);
+    if let Err(error) = admission.write(context.workspace.layout().admission_ledger_path()) {
+        tracing::warn!(%error, "cannot write the admission ledger");
+    }
+    passes[0].skipped_counts = admission.skipped_counts();
+
     let result = build_index_result(&passes, started.elapsed(), timings);
     if result.files_failed > 0 {
         report(
             context,
             IndexProgress {
                 phase: IndexProgressPhase::Done,
-                files_total: Some(final_pass.diff.pending_count()),
-                files_indexed: Some(final_pass.stats.files_indexed),
+                files_total: Some(final_pending),
+                files_indexed: Some(final_indexed),
                 files_failed: Some(result.files_failed),
                 detail: Some("indexing completed with failed files".to_owned()),
                 embedding: None,
@@ -234,8 +260,8 @@ pub(crate) async fn index_workspace(
         context,
         IndexProgress {
             phase: IndexProgressPhase::Done,
-            files_total: Some(final_pass.diff.pending_count()),
-            files_indexed: Some(final_pass.stats.files_indexed),
+            files_total: Some(final_pending),
+            files_indexed: Some(final_indexed),
             files_failed: Some(0),
             detail: Some(DETAIL_INDEXING_COMPLETE.to_owned()),
             embedding: None,
@@ -256,7 +282,7 @@ pub(crate) async fn get_workspace_index_status(
     let snapshot = scanner
         .discover(
             &ScanRequest {
-                roots: vec![host_root(workspace)?],
+                roots: vec![host_root(workspace, None)?],
                 scope_paths: Vec::new(),
             },
             &control,
@@ -326,6 +352,7 @@ struct IndexPassResult {
     stats: IndexWriteStats,
     skipped: Vec<SkippedFile>,
     skipped_counts: std::collections::BTreeMap<String, usize>,
+    admission: AdmissionReport,
 }
 
 #[derive(Default)]
@@ -392,7 +419,7 @@ struct ScannedFile {
 
 impl ScannedFile {
     fn to_record(&self) -> Result<FileRecord, EngineError> {
-        FileRecord::new(
+        let mut record = FileRecord::new(
             self.id
                 .ok_or_else(|| EngineError::internal("file must be registered before indexing"))?,
             self.relative_path.clone(),
@@ -402,7 +429,11 @@ impl ScannedFile {
                 content_hash: None,
             },
             FileIndexStatus::NotIndexed,
-        )
+        )?;
+        if let Some(formats) = &self.formats {
+            record.set_detected_formats(formats);
+        }
+        Ok(record)
     }
 }
 
@@ -413,6 +444,7 @@ pub(crate) struct PlannedPass {
     diff: DiffPlan,
     pub(crate) skipped: Vec<SkippedFile>,
     pub(crate) skipped_counts: std::collections::BTreeMap<String, usize>,
+    pub(crate) admission: AdmissionReport,
     pub(crate) scanned_len: usize,
     pub(crate) scan_elapsed: Duration,
     pub(crate) diff_elapsed: Duration,
@@ -475,10 +507,11 @@ pub(crate) async fn plan_pass(
     let existing = scope.filter_stored(root, &all_stored);
     let scan_started = Instant::now();
     let control = task_control(signal.clone());
+    let probe = AdmissionProbe::new(root, workspace.scan());
     let snapshot = scanner
         .discover(
             &ScanRequest {
-                roots: vec![host_root(workspace)?],
+                roots: vec![host_root(workspace, Some(&probe))?],
                 scope_paths: scope.scan_paths(),
             },
             &control,
@@ -487,7 +520,16 @@ pub(crate) async fn plan_pass(
         .map_err(map_host_error)?;
     let (scan_result, classification_skips) =
         classify_files(workspace, snapshot.files, &all_stored, &control).await?;
-    let (skipped, skipped_counts) = collect_skips(&snapshot.diagnostics, classification_skips);
+    let generation = workspace
+        .storage_generation()
+        .ok_or_else(|| EngineError::internal("an indexing pass requires a storage generation"))?;
+    let (skipped, skipped_counts, admission) = collect_skips(
+        root,
+        generation,
+        &snapshot.diagnostics,
+        classification_skips,
+        &probe,
+    );
     let mut scan_result = scope.filter_scanned(root, scan_result);
     if resolve_ids {
         resolve_scanned_identities(storage, &mut scan_result)?;
@@ -501,6 +543,7 @@ pub(crate) async fn plan_pass(
         diff,
         skipped,
         skipped_counts,
+        admission,
         scanned_len,
         scan_elapsed,
         diff_elapsed,
@@ -551,7 +594,7 @@ async fn run_index_pass(
     let mut diff = planned.diff;
     timings.record("index_diff", planned.diff_elapsed, diff.files_scanned);
     let skipped = planned.skipped;
-    let skipped_counts = planned.skipped_counts;
+    let mut admission = planned.admission;
     report(
         context,
         IndexProgress {
@@ -585,14 +628,19 @@ async fn run_index_pass(
         timings,
         progress_base,
         model_prepared,
+        &mut admission,
     )
     .await?;
+    // Report the same per-reason totals the ledger header persists, so source
+    // read failures discovered while indexing are visible here too.
+    let skipped_counts = admission.skipped_counts();
     Ok(IndexPassResult {
         files_scanned: diff.files_scanned,
         diff,
         stats,
         skipped,
         skipped_counts,
+        admission,
     })
 }
 
@@ -787,6 +835,7 @@ async fn index_candidates(
     timings: &mut TimingCollector,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
+    admission: &mut AdmissionReport,
 ) -> Result<IndexWriteStats, EngineError> {
     let mut running = FuturesUnordered::new();
     let result = index_candidates_inner(
@@ -796,6 +845,7 @@ async fn index_candidates(
         timings,
         progress_base,
         model_prepared,
+        admission,
         &mut running,
     )
     .await;
@@ -807,6 +857,7 @@ async fn index_candidates(
 
 #[expect(
     clippy::too_many_lines,
+    clippy::too_many_arguments,
     reason = "the bounded prepare/schedule/drain loop is clearest as one linear orchestration"
 )]
 async fn index_candidates_inner<'context>(
@@ -816,6 +867,7 @@ async fn index_candidates_inner<'context>(
     timings: &mut TimingCollector,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
+    admission: &mut AdmissionReport,
     running: &mut FuturesUnordered<EmbeddingFuture<'context>>,
 ) -> Result<IndexWriteStats, EngineError> {
     let policy =
@@ -853,7 +905,7 @@ async fn index_candidates_inner<'context>(
         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
             Err(error)
         } else {
-            prepare_candidate(context, control, &candidate).await
+            prepare_candidate(context, control, &candidate, admission).await
         };
         timings.record("index_prepare", prepare_started.elapsed(), 1);
         throw_if_cancelled(context.signal.as_ref())?;
@@ -1286,8 +1338,18 @@ async fn prepare_candidate(
     context: &IndexingContext<'_>,
     control: &TaskControl,
     candidate: &IndexCandidate,
+    admission: &mut AdmissionReport,
 ) -> Result<PreparedCandidate, EngineError> {
-    let source = read_source(context.scanner, control, &candidate.scanned.discovered).await?;
+    let source = match read_source(context.scanner, control, &candidate.scanned.discovered).await {
+        Ok(source) => source,
+        Err(error) => {
+            admission.record(
+                candidate.scanned.relative_path.as_path(),
+                AdmissionReason::ReadError,
+            );
+            return Err(error);
+        }
+    };
     let file = match prepare_candidate_file(candidate, &source.bytes)? {
         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
         CandidateFileState::Changed(file) => file,
@@ -2525,8 +2587,54 @@ fn validate_context(context: &IndexingContext<'_>) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn host_root(workspace: &Workspace) -> Result<RootSpec, EngineError> {
-    ScanPolicy::root_spec(workspace.source_root(), workspace.scan())
+fn host_root(
+    workspace: &Workspace,
+    probe: Option<&Arc<AdmissionProbe>>,
+) -> Result<RootSpec, EngineError> {
+    let mut root = ScanPolicy::root_spec(workspace.source_root(), workspace.scan())?;
+    if let Some(probe) = probe {
+        root.policy = probe.wrap(root.policy);
+    }
+    Ok(root)
+}
+
+/// Classification skips: bounded API samples plus every refused path, so the
+/// admission ledger stays complete even where the API samples are capped.
+#[derive(Default)]
+struct SkipReport {
+    samples: Vec<SkippedFile>,
+    admission: Vec<(SourcePath, AdmissionReason)>,
+}
+
+impl SkipReport {
+    fn record(
+        &mut self,
+        path: PathBuf,
+        relative_path: &SourcePath,
+        reason: SkippedFileReason,
+        size_bytes: u64,
+        limit_bytes: Option<u64>,
+    ) {
+        self.admission
+            .push((relative_path.clone(), admission_reason(reason)));
+        if self.samples.len() < MAX_SKIPPED_FILE_SAMPLES {
+            self.samples.push(SkippedFile {
+                path,
+                reason,
+                size_bytes: Some(size_bytes),
+                limit_bytes,
+            });
+        }
+    }
+}
+
+const fn admission_reason(reason: SkippedFileReason) -> AdmissionReason {
+    match reason {
+        SkippedFileReason::Empty => AdmissionReason::Empty,
+        SkippedFileReason::TooLarge => AdmissionReason::TooLarge,
+        SkippedFileReason::Unsupported => AdmissionReason::Unsupported,
+        SkippedFileReason::Binary => AdmissionReason::Binary,
+    }
 }
 
 async fn classify_files(
@@ -2534,12 +2642,12 @@ async fn classify_files(
     files: Vec<DiscoveredFile>,
     stored: &[FileRecord],
     control: &TaskControl,
-) -> Result<(Vec<ScannedFile>, Vec<SkippedFile>), EngineError> {
+) -> Result<(Vec<ScannedFile>, SkipReport), EngineError> {
     let workspace = workspace.clone();
     let stored = stored.to_vec();
     let signal = control.cancellation.clone();
     tokio::task::spawn_blocking(move || {
-        let mut skipped = Vec::new();
+        let mut skipped = SkipReport::default();
         let files = scanned_files(&workspace, files, &stored, &mut skipped, &signal)?;
         Ok((files, skipped))
     })
@@ -2551,7 +2659,7 @@ fn scanned_files(
     workspace: &Workspace,
     files: Vec<DiscoveredFile>,
     stored: &[FileRecord],
-    skipped: &mut Vec<SkippedFile>,
+    skipped: &mut SkipReport,
     signal: &CancellationToken,
 ) -> Result<Vec<ScannedFile>, EngineError> {
     let existing = stored
@@ -2621,14 +2729,13 @@ fn scanned_files(
             Some(_) => None,
         };
         if let Some(reason) = reason {
-            if skipped.len() < MAX_SKIPPED_FILE_SAMPLES {
-                skipped.push(SkippedFile {
-                    path: absolute_path,
-                    reason,
-                    size_bytes: Some(discovered.size_bytes),
-                    limit_bytes: (reason == SkippedFileReason::TooLarge).then_some(maximum),
-                });
-            }
+            skipped.record(
+                absolute_path,
+                &relative_path,
+                reason,
+                discovered.size_bytes,
+                (reason == SkippedFileReason::TooLarge).then_some(maximum),
+            );
             continue;
         }
         scanned.push(ScannedFile {
@@ -2696,37 +2803,45 @@ async fn read_source(
     Ok(source)
 }
 
-fn count_skips(
-    native: &zg_host_native::SkippedByReason,
-    classified: &[SkippedFile],
-) -> std::collections::BTreeMap<String, usize> {
-    let mut counts = std::collections::BTreeMap::from([
-        ("empty".to_owned(), native.empty),
-        ("too_large".to_owned(), native.too_large),
-        ("unsupported".to_owned(), native.unsupported),
-        ("binary".to_owned(), native.binary),
-    ]);
-    for file in classified {
-        let reason = match file.reason {
-            SkippedFileReason::Empty => "empty",
-            SkippedFileReason::TooLarge => "too_large",
-            SkippedFileReason::Unsupported => "unsupported",
-            SkippedFileReason::Binary => "binary",
-        };
-        *counts.entry(reason.to_owned()).or_default() += 1;
-    }
-    counts
-}
-
 fn collect_skips(
+    root: &Path,
+    generation: &str,
     diagnostics: &zg_host_native::ScanDiagnostics,
-    classified: Vec<SkippedFile>,
-) -> (Vec<SkippedFile>, std::collections::BTreeMap<String, usize>) {
-    let counts = count_skips(&diagnostics.skipped_by_reason, &classified);
-    let mut skipped = skipped_files(diagnostics);
-    skipped.extend(classified);
+    classification: SkipReport,
+    probe: &AdmissionProbe,
+) -> (
+    Vec<SkippedFile>,
+    std::collections::BTreeMap<String, usize>,
+    AdmissionReport,
+) {
+    let mut admission = AdmissionReport::new(generation);
+    for (path, reason) in probe.take() {
+        admission.record(&path, reason);
+    }
+    let native_samples = skipped_files(diagnostics);
+    for sample in &native_samples {
+        admission.record_entry(
+            sample.path.strip_prefix(root).unwrap_or(&sample.path),
+            admission_reason(sample.reason),
+        );
+    }
+    let native = &diagnostics.skipped_by_reason;
+    for (reason, count) in [
+        (AdmissionReason::Empty, native.empty),
+        (AdmissionReason::TooLarge, native.too_large),
+        (AdmissionReason::Unsupported, native.unsupported),
+        (AdmissionReason::Binary, native.binary),
+    ] {
+        admission.account(reason, count);
+    }
+    for (path, reason) in &classification.admission {
+        admission.record(path.as_path(), *reason);
+    }
+    let skipped_counts = admission.skipped_counts();
+    let mut skipped = native_samples;
+    skipped.extend(classification.samples);
     skipped.truncate(MAX_SKIPPED_FILE_SAMPLES);
-    (skipped, counts)
+    (skipped, skipped_counts, admission)
 }
 
 fn skipped_files(diagnostics: &zg_host_native::ScanDiagnostics) -> Vec<SkippedFile> {
@@ -5677,6 +5792,214 @@ mod tests {
         assert_eq!(result.skipped.len(), 5);
     }
 
+    struct FailingReadScanner {
+        inner: NativeScanner,
+        relative_path: PathBuf,
+        failures_left: AtomicUsize,
+    }
+
+    impl FailingReadScanner {
+        fn new(relative_path: &str, failures: usize) -> Self {
+            Self {
+                inner: NativeScanner::default(),
+                relative_path: PathBuf::from(relative_path),
+                failures_left: AtomicUsize::new(failures),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl WorkspaceScannerPort for FailingReadScanner {
+        async fn discover(
+            &self,
+            request: &ScanRequest,
+            control: &TaskControl,
+        ) -> Result<ScanSnapshot, HostError> {
+            self.inner.discover(request, control).await
+        }
+
+        async fn read_batch(
+            &self,
+            request: &ReadBatchRequest,
+            control: &TaskControl,
+        ) -> Result<Vec<HostSource>, HostError> {
+            if request
+                .files
+                .iter()
+                .any(|file| file.relative_path == self.relative_path)
+                && self
+                    .failures_left
+                    .fetch_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+                        left.checked_sub(1)
+                    })
+                    .is_ok()
+            {
+                return Err(HostError::storage_failure(
+                    "fixture",
+                    "cannot read source".to_owned(),
+                ));
+            }
+            self.inner.read_batch(request, control).await
+        }
+    }
+
+    #[tokio::test]
+    async fn admission_ledger_records_every_refusal_reason_and_stores_file_formats() {
+        let directory = tempdir().expect("workspace");
+        let root = directory.path();
+        std::fs::create_dir_all(root.join("src")).expect("source directory");
+        std::fs::create_dir_all(root.join("target")).expect("ignored directory");
+        std::fs::create_dir_all(root.join(".zvec-grep")).expect("storage directory");
+        std::fs::write(root.join("src/main.rs"), "fn main() {}\n").expect("source");
+        std::fs::write(root.join("notes.md"), "# notes\n").expect("document");
+        std::fs::write(root.join("target/generated.rs"), "fn generated() {}\n")
+            .expect("ignored source");
+        std::fs::write(root.join("blob.bin"), [0_u8, 1, 2, 3]).expect("binary");
+        std::fs::write(root.join("large.rs"), "x".repeat(64)).expect("oversized source");
+        std::fs::write(root.join("unreadable.rs"), "fn unreadable() {}\n").expect("unreadable");
+        let workspace = with_scan_rules(
+            &workspace(root),
+            &crate::api::index::options::ScanRulesUpdate {
+                max_file_size_bytes: Some(Some(48_u64)),
+                ..Default::default()
+            },
+        );
+        let scanner = FailingReadScanner::new("unreadable.rs", usize::MAX);
+        let storage = MemoryStorage::default();
+        let model = ConcurrentModel::new();
+        let result = index_workspace(&IndexingContext {
+            workspace: &workspace,
+            storage: &storage,
+            scanner: &scanner,
+            embedding_models: &[&model],
+            embedding_concurrency: Some(1),
+            on_progress: None,
+            signal: None,
+            changes: &[],
+        })
+        .await
+        .expect("index admitted sources");
+        assert_eq!(result.files_failed, 1);
+
+        let mut indexed = storage
+            .list_files()
+            .expect("stored files")
+            .into_iter()
+            .filter(|file| file.index_status().is_indexed())
+            .map(|file| {
+                (
+                    file.relative_path().display().to_string(),
+                    file.format(),
+                    file.language(),
+                )
+            })
+            .collect::<Vec<_>>();
+        indexed.sort_by(|left, right| left.0.cmp(&right.0));
+        assert_eq!(
+            indexed,
+            vec![
+                ("notes.md".to_owned(), Some(FileFormat::Markdown), None),
+                (
+                    "src/main.rs".to_owned(),
+                    Some(FileFormat::Rust),
+                    Some(Language::Rust)
+                ),
+            ]
+        );
+
+        let generation = workspace.storage_generation().expect("generation").to_owned();
+        let ledger = std::fs::read_to_string(workspace.layout().admission_ledger_path())
+            .expect("admission ledger");
+        let mut lines = ledger.lines();
+        let header: serde_json::Value =
+            serde_json::from_str(lines.next().expect("ledger header")).expect("header JSON");
+        assert_eq!(
+            header,
+            serde_json::json!({
+                "version": 1,
+                "generation": generation,
+                "cap": 5_000,
+                "entries": 5,
+                "truncated": false,
+                "counts": {
+                    "binary": 1,
+                    "default_ignored": 2,
+                    "empty": 0,
+                    "read_error": 1,
+                    "too_large": 1,
+                    "unsupported": 0,
+                },
+            })
+        );
+        let entries = lines
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).expect("entry JSON"))
+            .map(|entry| {
+                (
+                    entry["path"].as_str().expect("entry path").to_owned(),
+                    entry["reason"].as_str().expect("entry reason").to_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            entries,
+            vec![
+                (".zvec-grep".to_owned(), "default_ignored".to_owned()),
+                ("blob.bin".to_owned(), "binary".to_owned()),
+                ("large.rs".to_owned(), "too_large".to_owned()),
+                ("target".to_owned(), "default_ignored".to_owned()),
+                ("unreadable.rs".to_owned(), "read_error".to_owned()),
+            ]
+        );
+        assert!(
+            ledger
+                .lines()
+                .skip(1)
+                .all(|line| line.contains(&format!("\"generation\":\"{generation}\"")))
+        );
+    }
+
+    #[tokio::test]
+    async fn read_failures_resolved_by_the_retry_pass_are_not_ledger_refusals() {
+        let directory = tempdir().expect("workspace");
+        let root = directory.path();
+        std::fs::create_dir_all(root.join("src")).expect("source directory");
+        std::fs::create_dir_all(root.join(".zvec-grep")).expect("storage directory");
+        std::fs::write(root.join("src/main.rs"), "fn main() {}\n").expect("source");
+        std::fs::write(root.join("src/flaky.rs"), "fn flaky() {}\n").expect("flaky source");
+        let workspace = workspace(root);
+        let scanner = FailingReadScanner::new("src/flaky.rs", 1);
+        let storage = MemoryStorage::default();
+        let model = ConcurrentModel::new();
+        let result = index_workspace(&IndexingContext {
+            workspace: &workspace,
+            storage: &storage,
+            scanner: &scanner,
+            embedding_models: &[&model],
+            embedding_concurrency: Some(1),
+            on_progress: None,
+            signal: None,
+            changes: &[],
+        })
+        .await
+        .expect("retry resolves the read failure");
+        assert_eq!(result.files_failed, 0);
+        assert!(
+            storage
+                .list_files()
+                .expect("stored files")
+                .iter()
+                .all(|file| file.index_status().is_indexed())
+        );
+
+        let ledger = std::fs::read_to_string(workspace.layout().admission_ledger_path())
+            .expect("admission ledger");
+        let mut lines = ledger.lines();
+        let header: serde_json::Value =
+            serde_json::from_str(lines.next().expect("ledger header")).expect("header JSON");
+        assert_eq!(header["counts"].get("read_error"), None);
+        assert!(!ledger.contains("src/flaky.rs"));
+    }
+
     #[tokio::test]
     async fn classification_errors_stay_with_files_and_missing_timestamps_are_not_cached() {
         let directory = tempdir().expect("temporary directory");
@@ -5775,7 +6098,8 @@ mod tests {
         )
         .await
         .expect("unchanged classification");
-        assert!(skipped.is_empty());
+        assert!(skipped.samples.is_empty());
+        assert!(skipped.admission.is_empty());
         assert!(scanned[0].detection_error.is_none());
         assert_eq!(
             compute_diff(scanned, std::slice::from_ref(&stored)).unchanged,
@@ -5877,9 +6201,9 @@ mod tests {
             .await
             .expect("tighter size limit");
             assert!(scanned.is_empty());
-            assert_eq!(skipped[0].reason, SkippedFileReason::TooLarge);
+            assert_eq!(skipped.samples[0].reason, SkippedFileReason::TooLarge);
             assert_eq!(
-                skipped[0].limit_bytes,
+                skipped.samples[0].limit_bytes,
                 Some(maximum.unwrap_or(MIN_DEFAULT_FILE_SIZE_BYTES))
             );
             assert_eq!(
@@ -5929,7 +6253,7 @@ mod tests {
         .await
         .expect("text classification");
         assert!(scanned.is_empty());
-        assert_eq!(skipped[0].reason, SkippedFileReason::Unsupported);
+        assert_eq!(skipped.samples[0].reason, SkippedFileReason::Unsupported);
         assert_eq!(compute_diff(scanned, &[stored]).deleted.len(), 1);
     }
 

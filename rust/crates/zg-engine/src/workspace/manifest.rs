@@ -6,7 +6,7 @@ use std::{
 
 use crate::{
     EngineError,
-    domain::{IndexState, ScanRules, SourceRoot, Workspace, WorkspaceLayout},
+    domain::{AdmissionSummary, IndexState, ScanRules, SourceRoot, Workspace, WorkspaceLayout},
     utils::{atomic_write, directory_exists, ensure_directory, reject_symlink, sync_directory},
 };
 
@@ -17,6 +17,9 @@ struct ManifestFields {
     scan: ScanRules,
     index_version: Option<u32>,
     storage_generation: Option<String>,
+    /// Absent for manifests written before the admission ledger existed.
+    #[serde(default)]
+    admission: Option<AdmissionSummary>,
     created_time: u64,
     updated_time: u64,
     index: IndexState,
@@ -29,7 +32,7 @@ impl ManifestFields {
         layout: &WorkspaceLayout,
     ) -> Result<Workspace, EngineError> {
         self.source_root.set_current_path(source_root)?;
-        Workspace::from_manifest(
+        let mut workspace = Workspace::from_manifest(
             self.source_root,
             layout.clone(),
             self.scan,
@@ -38,7 +41,9 @@ impl ManifestFields {
             self.created_time,
             self.updated_time,
             self.index,
-        )
+        )?;
+        workspace.set_admission(self.admission);
+        Ok(workspace)
     }
 }
 
@@ -396,6 +401,36 @@ mod tests {
         value["index"]["state"] = serde_json::json!("uninitialized");
         value["indexVersion"] = serde_json::Value::Null;
         value["storageGeneration"] = serde_json::Value::Null;
+        assert!(decode_manifest(&value, &layout).is_err());
+    }
+
+    #[test]
+    fn admission_summary_round_trips_and_older_manifests_still_open() {
+        let directory = tempdir().expect("workspace");
+        let layout = WorkspaceLayout::new(directory.path().join(".zvec-grep")).expect("layout");
+        fs::create_dir(layout.storage_dir()).expect("storage directory");
+        let workspace = fixture_manifest(&layout);
+
+        let mut value = serde_json::to_value(&workspace).expect("manifest");
+        assert_eq!(value.get("admission"), None);
+        let reopened = decode_manifest(&value, &layout).expect("manifest without admission");
+        assert_eq!(reopened.index_version(), workspace.index_version());
+
+        value["admission"] = serde_json::json!({
+            "version": 1,
+            "generation": "generation",
+            "cap": 5_000,
+            "entries": 3,
+            "truncated": false,
+            "counts": {"binary": 1, "default_ignored": 2},
+        });
+        let reopened = decode_manifest(&value, &layout).expect("manifest with admission");
+        assert_eq!(
+            serde_json::to_value(&reopened).expect("re-encoded manifest")["admission"],
+            value["admission"]
+        );
+
+        value["admission"] = serde_json::json!({"version": 1});
         assert!(decode_manifest(&value, &layout).is_err());
     }
 
