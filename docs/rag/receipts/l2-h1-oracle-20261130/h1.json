@@ -1,0 +1,24 @@
+{
+ "verdict": "ARM_INVALID",
+ "reason": "registered dose gate failed (15/16 = 93.75% < 95%); the byte numbers below are exploratory and cannot decide h1",
+ "control": {"packs_byte_identical": 240, "hits": 770, "assertions": 927, "errors": 0},
+ "dose": {"cases_differing": 15, "cases_total": 16, "pct": 93.75},
+ "exploratory": {
+   "recovered_bytes": 11066,
+   "residue_off_bytes": 17092,
+   "residue_on_bytes": 6026,
+   "material_spans_recovered": 12,
+   "material_spans_total": 17,
+   "spans_improved": 15,
+   "spans_worsened": 0,
+   "hits_off": 770,
+   "hits_on": 835,
+   "p5_off": 188,
+   "p5_on": 196,
+   "p5_gradable": 218,
+   "p5_caveat": "kappa 0.55 < 0.70 gate; provisional, cannot accept an arm"
+ },
+ "binaries": {"product": "5acec01629c756d112e7ab2094c0a921226d27801360385fc8e1b09d25571133",
+              "arm": "545b11b107ee08292966017d"},
+ "finding": "fate classifier used entity ranges; selection acts on content_range; H3-TC22 (472 B) and v31-H3C16 are chunking artifacts, not orderable residue"
+}
