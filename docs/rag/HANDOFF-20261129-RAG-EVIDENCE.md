@@ -183,3 +183,22 @@ Two consequences that override parts of §4:
    agent; both need an owner decision. Budget stays 24 KiB (ADR 0001).
 3. Ledger rule 5 is new: a verdict ladder may not rest on a net alone (`loss <= 3` and
    `gains >= losses` and `total >= 0`). E10 is the case that motivated it.
+
+### Addendum 3 — E9b measured, 2026-11-29: re-allocation inside 24 KiB is exhausted
+
+E9b was run as the narrow version the E10 result forced: **2:1 intra-entity exchange** (two signal-free
+windows of one entity out, one declaration-bearing window of the same entity in, byte-non-increasing,
+≤2 per request). Prereg `88adce8a…`, receipt `docs/rag/receipts/e9b-entity-exchange-20261129/RECEIPT.md`,
+arm `cdb407d5`, reverted `adb91bed`.
+
+**Result: `net(19) = 0`, 5 other cases down by 12 hits, 0 up, total 770 → 758.** 57 exchanges landed in
+51/240 cases, which is 21.25 % — just under the frozen 60-case dose floor, so the prereg's class is
+`DOSE_NULL`; the direction is nevertheless negative and the parent records it as **NO-GO in practice**.
+A threshold miss does not launder a negative.
+
+**The three arms together settle a question the handoff left open.** All three tried to re-allocate the
+same 24 KiB: E11 (1:1 density swap) 0 hits, E10 (per-file cap + refill) −242, E9b (2:1 exchange) −12;
+`net(19)` 0, +4, 0. Ranking-side and packing-side are both exhausted at this budget. What remains is
+**the list the choice is made from** (recall depth — measured today: `--limit 200` changes 17/18 packs,
+still ≤ 24,576 B delivered, +82 % CPU) and **the metric the choice is optimised for** (P5). Do not open
+another packing-rule arm without a new metric to judge it.
