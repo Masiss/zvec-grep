@@ -2,7 +2,6 @@
 
 pub(crate) mod context;
 mod direct_file;
-mod entity_alloc;
 mod facet_recovery;
 pub(super) mod format_filter;
 mod fragment_recovery;
