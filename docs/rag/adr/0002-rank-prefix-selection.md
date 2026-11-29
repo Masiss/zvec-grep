@@ -24,6 +24,18 @@ share the same caps.
   never reached, and an item that does not fit is skipped even at rank 5.
 - Turning `RANK_ONLY` off is an experiment, not a config change.
 
+## Amendment 2026-11-29 — E9c: the utility selector was re-tested on the current stack
+
+Env-only arm with `ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY=0`, same binary, 240 cases: **769 vs 770** (net −1,
++10/−11), **T19 +2/−0**. Inconclusive by the gate, and no reason to switch. Two things follow:
+
+- The *switch* is not the problem, so "turn selection on" is not a fix.
+- The *objective* is the problem: `score` duplicates the ranker's own position, `coverage` is counted over a
+  fragment window rather than a body, and the `overlap`/`size` penalties are hand-tuned constants. A
+  selection objective worth testing must be evidence-shaped (coverage of the entity body, definition/aspect
+  signal) and expressed per byte, with the ability to displace a weaker item — that is E9b, and it is a
+  different hypothesis from E9c, not a re-run of it.
+
 ## Evidence
 
 `fragment_recovery.rs:472` (rank-only utility) and `:655` (skip, not clip); rank-prefix replay showing the
