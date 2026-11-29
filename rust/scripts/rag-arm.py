@@ -20,7 +20,11 @@ Usage:
 `--rescore` expects the layout this script writes: `OUT_DIR/{cohort}-{case_id}/pack.json`.
 
 The arm environment defaults to the recorded one (TES + answerability reserve + direct-file header
-overlay on top of `PREFLIGHT-v3.1`); `--extra-env` overrides single variables of it.
+overlay on top of `PREFLIGHT-v3.1`); `--extra-env` overrides single variables of it, and
+`--strip-env PREFIX` (repeatable) removes every merged key with that prefix afterwards. Stripping
+`ZVEC_RAG_` therefore measures the product default path with the same cases and binary; the arm's own
+mandatory variables are added by `run_case` after the strip, and the inherited process environment is
+stripped too so an ambient `ZVEC_RAG_*` cannot re-enter the arm.
 """
 
 from __future__ import annotations
@@ -305,6 +309,8 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=50, help="recall limit per query group")
     parser.add_argument("--extra-env", default=None,
                         help="JSON object (or @file) of extra environment variables for the arm")
+    parser.add_argument("--strip-env", action="append", default=[], metavar="PREFIX",
+                        help="remove every merged environment key with this prefix (repeatable)")
     parser.add_argument("--baseline", default=None, help="RESULTS.json to compare against")
     parser.add_argument("--byte-cap", type=int, default=24 * 1024)
     parser.add_argument("--item-cap", type=int, default=64)
@@ -321,6 +327,15 @@ def main() -> int:
         if raw.startswith("@"):
             raw = pathlib.Path(raw[1:]).read_text()
         base_env.update(json.loads(raw))
+    # Applied after the merge and before the case loop: `run_case` re-adds the variables it owns
+    # (including `ZVEC_RAG_EVIDENCE_PACK_FILE`) and inherits `os.environ`, so the strip has to cover
+    # both or an ambient switch could silently re-enter the arm.
+    stripped = []
+    for prefix in arguments.strip_env:
+        for mapping in (base_env, os.environ):
+            stripped.extend(key for key in list(mapping) if key.startswith(prefix))
+            for key in [key for key in mapping if key.startswith(prefix)]:
+                del mapping[key]
     scorer = load_scorer(SCORER)
     cases = load_cases()
     out_dir = pathlib.Path(arguments.out_dir).resolve()
@@ -357,6 +372,8 @@ def main() -> int:
         },
         "scorer": {"path": str(SCORER), "sha256": sha256(SCORER), "version": SCORE_VERSION},
         "baseline_env": base_env,
+        "stripped_env_prefixes": list(arguments.strip_env),
+        "stripped_env_keys": sorted(set(stripped)),
         "limit": None if arguments.rescore else arguments.limit,
         "caps": {"byte": arguments.byte_cap, "item": arguments.item_cap},
         "summary": summarise(rows, {"byte": arguments.byte_cap, "item": arguments.item_cap}),        "cases": rows,

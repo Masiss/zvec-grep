@@ -6,6 +6,8 @@ mod code;
 pub(crate) mod csharp_facts;
 mod image;
 mod markdown;
+#[cfg(test)]
+mod metadata_share;
 mod service;
 mod spi;
 pub(crate) mod sql_facts;
