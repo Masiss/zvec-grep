@@ -1,0 +1,31 @@
+# ADR 0002 — delivery is a rank prefix with first-fit-skip
+
+**Status:** accepted (2026-11-29). Open to revision by E9 (fit-by-clip / evict-tail).
+
+## Context
+
+`fragment_recovery::baseline_select` supports a utility selector (score + 0.25 coverage − 0.35 overlap −
+0.05 size ratio). The measured configuration sets `ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY=1`, which collapses
+that utility to `-(rank)`. Acceptance (`accept_with_caps`) then **skips** any item that does not fit the
+remaining bytes (`continue`, `fragment_recovery.rs:655`) and continues with later, smaller items.
+
+## Decision
+
+The measured and default behaviour is a **rank prefix cut at the byte/item caps, with first-fit-skip**.
+Only two small buckets are genuinely chosen: the TES and answerability reserves, which are prepended and
+share the same caps.
+
+## Consequences
+
+- A correct-but-large item can be dropped and its bytes backfilled with later, smaller, usually irrelevant
+  fragments. This is a known defect, not a design goal; E7 (entity bodies) increases exposure to it, which
+  is why E7 measures skipped-for-bytes items, their bytes and their gold content.
+- Any claim that "selection failed" must first distinguish rank position from fit: an item at rank 449 is
+  never reached, and an item that does not fit is skipped even at rank 5.
+- Turning `RANK_ONLY` off is an experiment, not a config change.
+
+## Evidence
+
+`fragment_recovery.rs:472` (rank-only utility) and `:655` (skip, not clip); rank-prefix replay showing the
+24 KiB budget exhausted before the gold fragment's rank in 7/7 anchorless cases
+(`anchorless-analysis-20261128/RECEIPT.md`).
