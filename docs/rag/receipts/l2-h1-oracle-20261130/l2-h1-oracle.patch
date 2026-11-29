@@ -1,0 +1,285 @@
+diff --git a/rust/crates/zg-engine/Cargo.toml b/rust/crates/zg-engine/Cargo.toml
+index a998099d..c81fae34 100644
+--- a/rust/crates/zg-engine/Cargo.toml
++++ b/rust/crates/zg-engine/Cargo.toml
+@@ -21,6 +21,10 @@ vulkan = ["llama-cpp-2/vulkan", "ort/webgpu"]
+ # E4 experiment only: adds uncatalogued candidate GGUF entries for the
+ # embedding-model selection benchmark. Never enabled in production builds.
+ e4-experiment = []
++# Test-only instrument: honours `ZVEC_RAG_ORACLE_SPANS` inside the fragment
++# selector's utility function (L2/h1 oracle-ordering bound). Never enabled in
++# production builds.
++oracle-override = []
+ 
+ [dependencies]
+ async-trait.workspace = true
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+index 77a5f0d8..3752f7ca 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+@@ -27,6 +27,89 @@ const FACET_SOURCE_BYTE_CAP: usize = 8 * 1024;
+ 
+ const COMPANION_CAP: usize = 1024;
+ const RESERVE_CAP: usize = 2048;
++
++/// Test-only implementation of `ZVEC_RAG_ORACLE_SPANS` (L2/h1). It can reorder
++/// the candidate pool, never widen it: the file maps a relative path to
++/// `[[start, end], …]` gold byte spans and a candidate whose path matches and
++/// whose range overlaps one of them gains a large constant in the selector's
++/// utility. Compiled only under `--features oracle-override`, so a product
++/// build cannot carry it.
++#[cfg(feature = "oracle-override")]
++mod oracle_override {
++    use std::collections::HashMap;
++    use std::path::PathBuf;
++
++    use crate::api::context::result::ContextItem;
++
++    use super::context_byte_offsets;
++
++    const ORACLE_BOOST: f64 = 1_000_000.0;
++    const ENV: &str = "ZVEC_RAG_ORACLE_SPANS";
++
++    #[derive(Default)]
++    pub(super) struct GoldSpans {
++        by_path: HashMap<PathBuf, Vec<(usize, usize)>>,
++    }
++
++    pub(super) fn load() -> GoldSpans {
++        let Ok(path) = std::env::var(ENV) else {
++            return GoldSpans::default();
++        };
++        let text = std::fs::read_to_string(&path)
++            .unwrap_or_else(|error| panic!("{ENV}={path}: {error}"));
++        let value: serde_json::Value =
++            serde_json::from_str(&text).unwrap_or_else(|error| panic!("{ENV}={path}: {error}"));
++        let serde_json::Value::Object(entries) = value else {
++            panic!("{ENV}={path}: expected an object mapping a path to [[start, end], …]");
++        };
++        let mut by_path = HashMap::with_capacity(entries.len());
++        for (relative_path, spans) in entries {
++            by_path.insert(PathBuf::from(relative_path), parse_spans(&path, &spans));
++        }
++        GoldSpans { by_path }
++    }
++
++    fn parse_spans(path: &str, spans: &serde_json::Value) -> Vec<(usize, usize)> {
++        let rows = spans
++            .as_array()
++            .unwrap_or_else(|| panic!("{ENV}={path}: spans must be a list of [start, end] pairs"));
++        let number = |value: &serde_json::Value| -> usize {
++            value
++                .as_u64()
++                .and_then(|value| usize::try_from(value).ok())
++                .unwrap_or_else(|| {
++                    panic!("{ENV}={path}: span offsets must be non-negative integers, got {value}")
++                })
++        };
++        rows.iter()
++            .map(|row| {
++                let pair = row
++                    .as_array()
++                    .filter(|pair| pair.len() == 2)
++                    .unwrap_or_else(|| panic!("{ENV}={path}: span {row} must be [start, end]"));
++                (number(&pair[0]), number(&pair[1]))
++            })
++            .filter(|&(start, end)| start < end)
++            .collect()
++    }
++
++    pub(super) fn boost(spans: &GoldSpans, item: &ContextItem) -> f64 {
++        let Some(gold) = spans.by_path.get(&item.relative_path) else {
++            return 0.0;
++        };
++        let Some((start, end)) = context_byte_offsets(&item.content_range) else {
++            return 0.0;
++        };
++        if gold
++            .iter()
++            .any(|&(gold_start, gold_end)| start < gold_end && gold_start < end)
++        {
++            ORACLE_BOOST
++        } else {
++            0.0
++        }
++    }
++}
+ const STOPWORDS: &[&str] = &[
+     "a",
+     "an",
+@@ -466,21 +549,27 @@ fn baseline_select(
+     recovery_enabled: bool,
+ ) -> Vec<Planned> {
+     let mut candidates = candidates.to_vec();
++    #[cfg(feature = "oracle-override")]
++    let oracle_spans = oracle_override::load();
+     let mut selected = Vec::new();
+     let mut used = 0usize;
+     while selected.len() < item_budget && !candidates.is_empty() {
+         let utility = |index: usize| -> f64 {
+             let candidate = &candidates[index];
+-            if rank_only {
+-                return -(candidate.item.rank as f64);
+-            }
+-            let overlap = selected
+-                .iter()
+-                .map(|selected: &Planned| source_overlap_ratio(&candidate.item, &selected.item))
+-                .fold(0.0_f64, f64::max);
+-            candidate.item.score.unwrap_or(0.0).max(0.0) + 0.25 * candidate.coverage
+-                - 0.35 * overlap
+-                - 0.05 * (candidate.item.content.len() as f64 / byte_budget.max(1) as f64)
++            let base = if rank_only {
++                -(candidate.item.rank as f64)
++            } else {
++                let overlap = selected
++                    .iter()
++                    .map(|selected: &Planned| source_overlap_ratio(&candidate.item, &selected.item))
++                    .fold(0.0_f64, f64::max);
++                candidate.item.score.unwrap_or(0.0).max(0.0) + 0.25 * candidate.coverage
++                    - 0.35 * overlap
++                    - 0.05 * (candidate.item.content.len() as f64 / byte_budget.max(1) as f64)
++            };
++            #[cfg(feature = "oracle-override")]
++            let base = base + oracle_override::boost(&oracle_spans, &candidate.item);
++            base
+         };
+         let best = (0..candidates.len())
+             .max_by(|&left, &right| {
+@@ -2284,4 +2373,67 @@ mod tests {
+             Some(ContextSelectionReason::GlobalFill)
+         );
+     }
++
++    #[cfg(feature = "oracle-override")]
++    const NO_RECOVERY: RecoveryOptions = RecoveryOptions {
++        entity_continuation: false,
++        path_facet_reserve: false,
++        facet_source_completion: false,
++        targeted_evidence: false,
++        answerability_reserve: false,
++    };
++
++    #[cfg(feature = "oracle-override")]
++    fn oracle_fixture() -> Vec<ContextItem> {
++        vec![
++            item("first", "src/First.cs", 1, 10.0, "first-entity", 0, "alpha"),
++            item("decoy", "src/Oracle.cs", 2, 9.0, "decoy-entity", 0, "beta"),
++            item("last", "src/Last.cs", 3, 8.0, "last-entity", 0, "gamma"),
++            item(
++                "gold",
++                "src/Oracle.cs",
++                4,
++                0.0,
++                "gold-entity",
++                100,
++                "beta gamma",
++            ),
++        ]
++    }
++
++    /// The set half runs in a child process: `set_var` is `unsafe` and the crate
++    /// forbids unsafe code, so the variable is inherited instead.
++    #[cfg(feature = "oracle-override")]
++    #[test]
++    fn oracle_override_is_inert_without_spans_and_promotes_the_overlapping_candidate() {
++        assert!(
++            std::env::var_os("ZVEC_RAG_ORACLE_SPANS").is_none(),
++            "the unset control needs ZVEC_RAG_ORACLE_SPANS absent from the test process"
++        );
++        let baseline = select(oracle_fixture(), "alpha", 1024, NO_RECOVERY);
++        assert_eq!(ids(&baseline), ["first", "decoy", "last", "gold"]);
++
++        let dir = tempfile::tempdir().expect("oracle spans temp dir");
++        let spans = dir.path().join("spans.json");
++        std::fs::write(&spans, r#"{"src/Oracle.cs": [[104, 108]]}"#).expect("write oracle spans");
++        let status = std::process::Command::new(std::env::current_exe().expect("test binary path"))
++            .arg("oracle_override_child_with_spans_env")
++            .env("ZVEC_RAG_ORACLE_SPANS", &spans)
++            .status()
++            .expect("run the oracle child test");
++        assert!(
++            status.success(),
++            "child test with ZVEC_RAG_ORACLE_SPANS failed"
++        );
++    }
++
++    #[cfg(feature = "oracle-override")]
++    #[test]
++    fn oracle_override_child_with_spans_env() {
++        if std::env::var_os("ZVEC_RAG_ORACLE_SPANS").is_none() {
++            return; // only the parent test sets it; a bare `cargo test` skips this half
++        }
++        let boosted = select(oracle_fixture(), "alpha", 1024, NO_RECOVERY);
++        assert_eq!(ids(&boosted), ["gold", "first", "decoy", "last"]);
++    }
+ }
+diff --git a/rust/scripts/rag-arm.py b/rust/scripts/rag-arm.py
+index c927b30a..6a2259c7 100755
+--- a/rust/scripts/rag-arm.py
++++ b/rust/scripts/rag-arm.py
+@@ -19,6 +19,10 @@ Usage:
+ 
+ `--rescore` expects the layout this script writes: `OUT_DIR/{cohort}-{case_id}/pack.json`.
+ 
++`--oracle-spans DIR` sets `ZVEC_RAG_ORACLE_SPANS` per case from `DIR/{cohort}-{case_id}.json`
++(the L2/h1 instrument of a `--features oracle-override` build); without the flag the variable
++is cleared for every case so an ambient value cannot leak into the control arm.
++
+ The arm environment defaults to the recorded one (TES + answerability reserve + direct-file header
+ overlay on top of `PREFLIGHT-v3.1`); `--extra-env` overrides single variables of it, and
+ `--strip-env PREFIX` (repeatable) removes every merged key with that prefix afterwards. Stripping
+@@ -139,7 +143,7 @@ def _bool(raw: str | None) -> bool | None:
+ 
+ 
+ def run_case(binary: pathlib.Path, out_dir: pathlib.Path, tmp: pathlib.Path, case: dict,
+-             base_env: dict, corpora: dict, limit: int, caps: dict) -> dict:
++             base_env: dict, case_env: dict, corpora: dict, limit: int, caps: dict) -> dict:
+     corpus = corpora[case["split"]]
+     case_dir = out_dir / f"{case['cohort']}-{case['id']}"
+     case_dir.mkdir(parents=True, exist_ok=True)
+@@ -161,6 +165,10 @@ def run_case(binary: pathlib.Path, out_dir: pathlib.Path, tmp: pathlib.Path, cas
+         "ZVEC_RAG_EVIDENCE_PACK_FILE": str(pack),
+     })
+     env.update(base_env)
++    # Per-case instrumentation (L2/h1 oracle spans): an ambient value must not leak
++    # into the control arm, so the variable is cleared before `case_env` is applied.
++    env.pop("ZVEC_RAG_ORACLE_SPANS", None)
++    env.update(case_env)
+     started = time.monotonic()
+     completed = subprocess.run(
+         [str(binary), "--hybrid", case["question"], "--fuse", "--limit", str(limit),
+@@ -312,6 +320,8 @@ def main() -> int:
+     parser.add_argument("--strip-env", action="append", default=[], metavar="PREFIX",
+                         help="remove every merged environment key with this prefix (repeatable)")
+     parser.add_argument("--baseline", default=None, help="RESULTS.json to compare against")
++    parser.add_argument("--oracle-spans", metavar="DIR", default=None,
++                        help="set ZVEC_RAG_ORACLE_SPANS per case from DIR/{cohort}-{case_id}.json")
+     parser.add_argument("--byte-cap", type=int, default=24 * 1024)
+     parser.add_argument("--item-cap", type=int, default=64)
+     arguments = parser.parse_args()
+@@ -351,8 +361,14 @@ def main() -> int:
+         if arguments.rescore:
+             row = rescore_case(pack_root, case, caps)
+         else:
++            case_env = {}
++            if arguments.oracle_spans:
++                spans = pathlib.Path(arguments.oracle_spans).resolve() / f"{case['cohort']}-{case['id']}.json"
++                if spans.exists():
++                    case_env["ZVEC_RAG_ORACLE_SPANS"] = str(spans)
+             row = run_case(pathlib.Path(arguments.binary).resolve(), out_dir, tmp, case,
+-                           base_env, corpora, arguments.limit, caps)
++                           base_env, case_env, corpora, arguments.limit, caps)
++            row["oracle_spans"] = bool(case_env)
+         if row["error"] is None:
+             pack = pack_root / f"{case['cohort']}-{case['id']}" / "pack.json"
+             row.update(score_case(scorer, case, pack, corpora))
+@@ -372,6 +388,9 @@ def main() -> int:
+         },
+         "scorer": {"path": str(SCORER), "sha256": sha256(SCORER), "version": SCORE_VERSION},
+         "baseline_env": base_env,
++        "oracle_spans_dir": None if arguments.rescore or not arguments.oracle_spans
++        else str(pathlib.Path(arguments.oracle_spans).resolve()),
++        "oracle_spans_cases": sum(1 for row in rows if row.get("oracle_spans")),
+         "stripped_env_prefixes": list(arguments.strip_env),
+         "stripped_env_keys": sorted(set(stripped)),
+         "limit": None if arguments.rescore else arguments.limit,
