@@ -42,7 +42,7 @@ refilled by rank), and not E11 (which asked it with 2 options inside an entity).
 
 ## 3. Phases
 
-### Phase A — finish the fix lane's tail (no behaviour change; ~1 h)
+### Phase A — finish the fix lane's tail (no behaviour change) — DONE
 1. Make `rust/scripts/rag-arm.py` the only runner in the docs and the receipts (the frozen cache runner
    stays as a historical reference; new arms cite the harness).
 2. Record in `18-…md` §1 that the items-cap waste is now measured per request (`items_cap_bound`
@@ -50,25 +50,39 @@ refilled by rank), and not E11 (which asked it with 2 options inside an entity).
 3. Mirror the L2 exploratory result as an E12 addendum + ledger note "non-transferable".
 *Expected:* no delivered byte changes; the next arm starts from a clean, instrumented baseline.
 
-### Phase B — within-file window choice under a file byte share (ONE arm; prereg first)
-Hypothesis: a pack that keeps its file set but chooses the **declaration-bearing windows** of each file
-beats the fragment-rank prefix inside that file.
+### Phase B — window choice inside a delivered file (ONE arm; prereg frozen as E14)
 
-Mechanism (single flag, default off, applied where the fit loop accepts candidates —
-`fragment_recovery::accept_with_caps` / `select_with_companions`, not in the pack writer):
-- **File byte share S**: no file may exceed `S × 24,576 B` of delivered bytes (start `S = 25 %`), which
-  bounds the 102-window file from eating the pack — the *census* number, not a borrowed constant.
-- **Within-file order**: windows of the same file are ordered by (a) intersects the file's first
-  non-blank line, (b) starts inside the first quarter of the entity span, (c) fragment rank; the
-  admission loop walks *that* order, and skips a window that would breach the share.
-- **No cross-file refill by rank** (E10's error) and **no body coalescing** (E7's): freed bytes are
-  simply spent by the next file in the share-respecting walk.
+**Rewritten after the loss map** (`receipts/loss-analysis-20261129/LOSS-MAP.md`, 240 cases, validated
+against the frozen numbers). The earlier design here was a 25 % file byte share plus a within-file density
+order; the measurement says the failure is not "one file eats the pack" but "the pack spends its bytes on
+**overlapping windows of the same file**", so the cap is dropped and only the admission order changes.
+
+Per-case loss classes (first stage that actually loses gold bytes):
+
+| class | depth 50 | depth 200 |
+|---|---|---|
+| `c1` file delivered, span only partly covered | **38 (22 lose assertions)** | 33 (19) |
+| `c0` file delivered, 0 % of span covered | **19 (19)** | 13 (13) |
+| `b` gold file never delivered | 3 | 10 |
+| `a3`/`a1` retrieval | 9 | 1 |
+| `d` all gold bytes delivered | 171 | 183 |
+
+82 % of the missed gold bytes (64,097 of 77,763 B) were already in the depth-200 pool and 33 of the 57
+losing cases had a gold window at fused rank ≤ 64 — the bytes are present, the order is wrong. E12's +30
+was `c0→d` (28) + `c1→d` (8): the same class bought with a wider pool, which is why it did not transfer.
+
+**Mechanism (single flag `ZVEC_RAG_WINDOW_COVERAGE`, default off, in the fit loop only):** a candidate whose
+byte range is **≥ 80 % covered** by an already-delivered window of the same file is **deferred**; deferred
+candidates are admitted after the ranked walk only if byte/item budget remains. No per-file cap, no
+cross-file refill by rank, no density swap, no clipping, no ranker, no coalescing — i.e. none of E10/E11/E9a/E7.
+
 Gates (rule 5 + rule 6): `net(T19) ≥ +5`, `loss(221) ≤ 3`, `gains ≥ losses`, `total ≥ 0`, with CI and MDE
-reported; then L2 ≥ 124 **as a required step** (not a formality — E12 taught this).
-*Expected:* the file-share cap alone will cost little because gold files are at rank 2; the within-file
-density order is the actual bet, and the T19 window-substitution cases (E12's four losses) are its
-target. If the arm reproduces E11's null, it is the last local-choice hypothesis and local choice is
-closed. *Falsifier:* CI straddling 0 at a dose ≥ 25 % of cases, or L2 < 124.
+reported; `DOSE_NULL` if fewer than 60 requests defer anything; `ARM_INVALID` if median delivered bytes fall
+below 99 % of the off arm; then **L2 ≥ 124 as a required step**, reserve closed.
+*Expected:* +4…+12 T19 with a handful of losses, because the target class is 57 of the 69 losing cases and
+the dose (39 candidate windows on the busiest file, median) is real. *Falsifier:* `net(19) ≤ 0` at a
+deferral rate above 25 % ⇒ overlapping windows are not what the budget is spent on, and local choice is
+closed for good.
 
 ### Phase C — byte-first fill when the item cap binds (ONE arm; small)
 `items_cap_bound` fires in ~3 % of requests (7/240), wasting up to ~14 % of the budget in the worst case
