@@ -88,6 +88,10 @@ pub mod options {
         pub trace: bool,
         pub prefer_symbol: bool,
         /// Request-scoped pack bound. `None` keeps the legacy group limits.
+        ///
+        /// This is an opt-in caller contract, not the owner of delivery size: the CLI and MCP
+        /// transports pass `None`, so `SelectionPolicy` decides the delivered set on the recorded
+        /// path and a budget here can only tighten it further.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub budget: Option<ContextBudget>,
         /// Temporary filter over indexed files; does not alter workspace selection.
@@ -565,6 +569,18 @@ pub mod result {
         pub recall_depth: usize,
         /// True when the candidate pool filled the recall depth, so more evidence may exist.
         pub depth_truncated: bool,
+        /// Items the transport will render: `selected` tightened by an opt-in request budget.
+        #[serde(default)]
+        pub delivered_items: usize,
+        /// Delivered source bytes, summed over the rendered items.
+        #[serde(default)]
+        pub delivered_bytes: usize,
+        /// Distinct source files in the delivered set.
+        #[serde(default)]
+        pub distinct_files: usize,
+        /// True when the item cap bound while the byte cap still had room.
+        #[serde(default)]
+        pub items_cap_bound: bool,
         /// Enabled selection layers, in stable order.
         pub layers: Vec<String>,
         /// Policy warnings (inert or mutually exclusive switches).

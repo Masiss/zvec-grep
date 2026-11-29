@@ -269,9 +269,7 @@ fn build_context_result(
         SelectionMode::Fragment => {
             fragment_budget_select(flat_items(), &request.display_query, &policy)
         }
-        SelectionMode::BudgetSelect => {
-            rag_budget_select(group_items.iter().flatten().cloned().collect())
-        }
+        SelectionMode::BudgetSelect => rag_budget_select(flat_items(), &policy),
         SelectionMode::Legacy => select_and_rank_context_items(
             group_items.iter().flatten().cloned().collect(),
             &coverage_groups,
@@ -306,7 +304,11 @@ fn build_context_result(
     // One budget owner for the delivered surface: the request-scoped bound is
     // applied after every selector/overlay has contributed, so no transport can
     // receive more than it asked for. `None` keeps the legacy behavior.
+    // The selector's own count is recorded before this: only a caller that passes a
+    // budget can make `selected` and `delivered_items` differ.
+    let selected_count = items.len();
     let budget_truncated = apply_request_budget(&mut items, &mut group_items, request.budget);
+    let delivered = delivered_surface(&items, &policy, request.budget);
     // P0-2: a delivered range is compared with the bytes on disk before it is reported as fresh.
     let delivery = verify_delivered_ranges(workspace.source_root(), &mut items);
     if delivery.stale > 0 {
@@ -323,6 +325,7 @@ fn build_context_result(
             workspace.source_root(),
             &items,
             &pack_label,
+            &policy,
             direct_changed,
             direct_deduplicated,
         ) {
@@ -378,7 +381,6 @@ fn build_context_result(
     let hits_returned = items.len();
 
     let (status, gaps) = context_status(&items, budget_truncated, pack_gap.as_ref());
-    let selected_count = items.len();
     let recall_depth = context_group_limit(request.recall_limit, groups.len());
     let depth_capacity = recall_depth.saturating_mul(
         searches
@@ -418,6 +420,7 @@ fn build_context_result(
                 selected_count,
                 recall_depth,
                 depth_capacity,
+                delivered,
             )),
             delivery: Some(delivery),
             index: Some(IndexDiagnostics {
@@ -449,8 +452,12 @@ fn build_context_result(
     })
 }
 
-/// A bounded delivery cursor: items are taken in rank order and the tail is
-/// dropped once either cap would be exceeded.
+/// A bounded delivery cursor over the rendered surface.
+///
+/// Items are taken in rank order. An item that does not fit the byte cap is skipped, not treated as
+/// the end of the list, so one oversized item cannot drop the smaller items ranked behind it; this
+/// matches the selectors that build the surface in the first place. Only the item cap ends the walk,
+/// because it can never free up again.
 struct BudgetCursor {
     items: usize,
     bytes: usize,
@@ -472,11 +479,13 @@ impl BudgetCursor {
         let mut kept = Vec::new();
         for item in items {
             let bytes = item.content.len();
-            if self.items + 1 > self.budget.max_items
-                || self.bytes.saturating_add(bytes) > self.budget.max_bytes
-            {
+            if self.items + 1 > self.budget.max_items {
                 self.truncated = true;
                 break;
+            }
+            if self.bytes.saturating_add(bytes) > self.budget.max_bytes {
+                self.truncated = true;
+                continue;
             }
             self.items += 1;
             self.bytes += bytes;
@@ -492,6 +501,11 @@ impl BudgetCursor {
 /// per-group lists, while fragment/direct recovery renders `items`. Only the
 /// rendered surface consumes the budget, so the delivered bytes are bounded,
 /// and `items` stays available for callers that read it.
+///
+/// This is an **opt-in caller contract**, not the owner of delivery size: the
+/// CLI and MCP transports construct their request without a budget, so on the
+/// recorded path [`SelectionPolicy`] decides the delivered set and this function
+/// returns early. A caller that passes a budget only tightens that set.
 fn apply_request_budget(
     items: &mut Vec<ContextItem>,
     group_items: &mut [Vec<ContextItem>],
@@ -784,6 +798,45 @@ fn fragment_budget_select(
     )
 }
 
+/// What a transport will render, measured against the caps that could have bound it.
+#[derive(Clone, Copy)]
+struct DeliveredSurface {
+    items: usize,
+    bytes: usize,
+    files: usize,
+    item_cap: usize,
+    byte_cap: usize,
+}
+
+/// Measures the delivered surface against its effective caps.
+///
+/// The effective cap is the policy's own bound, tightened by an opt-in request budget. Reporting
+/// `items_cap_bound` per request is what makes the HR04 class (item cap reached while the byte cap
+/// still had room) observable without rescoring packs offline.
+fn delivered_surface(
+    items: &[ContextItem],
+    policy: &SelectionPolicy,
+    budget: Option<ContextBudget>,
+) -> DeliveredSurface {
+    let item_cap = budget.map_or(policy.item_budget, |bound| {
+        bound.max_items.min(policy.item_budget)
+    });
+    let byte_cap = budget.map_or(policy.byte_budget, |bound| {
+        bound.max_bytes.min(policy.byte_budget)
+    });
+    DeliveredSurface {
+        items: items.len(),
+        bytes: items.iter().map(|item| item.content.len()).sum(),
+        files: items
+            .iter()
+            .map(|item| item.relative_path.as_path())
+            .collect::<HashSet<_>>()
+            .len(),
+        item_cap,
+        byte_cap,
+    }
+}
+
 /// Describes the selector that ran, how much it was offered and whether the recall depth clipped the pool.
 fn selection_diagnostics(
     policy: &SelectionPolicy,
@@ -791,6 +844,7 @@ fn selection_diagnostics(
     selected: usize,
     recall_depth: usize,
     depth_capacity: usize,
+    delivered: DeliveredSurface,
 ) -> SelectionDiagnostics {
     let mode = match policy.mode {
         SelectionMode::Legacy => "legacy",
@@ -820,6 +874,12 @@ fn selection_diagnostics(
         selected,
         recall_depth,
         depth_truncated: depth_capacity > 0 && candidates >= depth_capacity,
+        delivered_items: delivered.items,
+        delivered_bytes: delivered.bytes,
+        distinct_files: delivered.files,
+        items_cap_bound: delivered.item_cap > 0
+            && delivered.items == delivered.item_cap
+            && delivered.bytes < delivered.byte_cap,
         layers,
         warnings: policy.warnings.iter().map(|w| (*w).to_owned()).collect(),
     }
@@ -887,16 +947,10 @@ fn coverage_budget_select(
     selected
 }
 
-fn rag_budget_select(items: Vec<ContextItem>) -> Vec<ContextItem> {
-    let item_budget = env::var("ZVEC_RAG_ITEM_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(10);
-    let byte_budget = env::var("ZVEC_RAG_BYTE_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(24 * 1024);
-    let fragment_flow = super::selection::flag("ZVEC_RAG_FRAGMENT_FLOW");
+fn rag_budget_select(items: Vec<ContextItem>, policy: &SelectionPolicy) -> Vec<ContextItem> {
+    let item_budget = policy.item_budget;
+    let byte_budget = policy.byte_budget;
+    let fragment_flow = policy.fragment_flow;
     let mut ranked = items;
     ranked.sort_by(|left, right| compare_global_rank(left, right, fragment_flow));
     let mut selected: Vec<ContextItem> = Vec::new();
@@ -1002,10 +1056,16 @@ fn resolve_pack_path(root: &Path, requested: &str) -> PathBuf {
     }
 }
 
+/// Verifies and writes the delivered items as an evidence pack.
+///
+/// The writer does not size the delivery: `SelectionPolicy` already bounded the set, so the pack
+/// writes what was delivered (`no_prune`) and only re-verifies every byte range. The bounds below
+/// exist for the legacy selector, which does not apply a policy cap itself.
 fn write_verified_pack(
     root: &Path,
     items: &[ContextItem],
     path: &str,
+    policy: &SelectionPolicy,
     direct_changed: bool,
     direct_deduplicated: usize,
 ) -> Result<usize, String> {
@@ -1038,33 +1098,7 @@ fn write_verified_pack(
             })
         })
         .collect::<Vec<_>>();
-    let no_prune = super::selection::flag("ZVEC_RAG_FRAGMENT_RELEVANCE")
-        || super::selection::flag("ZVEC_RAG_FRAGMENT_SELECT_V2");
-    let budget = if direct_changed {
-        EvidenceBudget {
-            max_bytes: usize::MAX,
-            max_items: items.len().max(1),
-        }
-    } else {
-        EvidenceBudget {
-            max_bytes: if no_prune {
-                usize::MAX
-            } else {
-                env::var("ZVEC_RAG_BYTE_BUDGET")
-                    .ok()
-                    .and_then(|value| value.parse::<usize>().ok())
-                    .unwrap_or(24 * 1024)
-            },
-            max_items: if no_prune {
-                items.len().max(1)
-            } else {
-                env::var("ZVEC_RAG_ITEM_BUDGET")
-                    .ok()
-                    .and_then(|value| value.parse::<usize>().ok())
-                    .unwrap_or(10)
-            },
-        }
-    };
+    let budget = pack_verification_budget(policy, items.len(), direct_changed);
     let mut pack = assemble_evidence(root, &requests, budget).map_err(|error| error.to_string())?;
     if direct_changed {
         pack.deduplicated = direct_deduplicated;
@@ -1076,6 +1110,30 @@ fn write_verified_pack(
     }
     fs::write(path, text).map_err(|error| format!("cannot write evidence pack: {error}"))?;
     Ok(pack.items.len())
+}
+
+/// The bound the pack writer verifies against.
+///
+/// Exactly one owner decides delivery size: the resolved [`SelectionPolicy`]. Writing the whole
+/// delivered set is the `no_prune` case, which is also every recorded path (fragment recovery) and
+/// every direct-file overlay, because those rewrite the set after selection. Only the legacy
+/// selector leaves items outside the policy bounds, so the policy caps apply there.
+fn pack_verification_budget(
+    policy: &SelectionPolicy,
+    delivered: usize,
+    direct_changed: bool,
+) -> EvidenceBudget {
+    if direct_changed || policy.fragment_relevance {
+        EvidenceBudget {
+            max_bytes: usize::MAX,
+            max_items: delivered.max(1),
+        }
+    } else {
+        EvidenceBudget {
+            max_bytes: policy.byte_budget,
+            max_items: policy.item_budget,
+        }
+    }
 }
 
 fn select_and_rank_context_items(
@@ -1463,9 +1521,11 @@ mod tests {
     use super::SelectionPolicy;
     use super::{
         apply_request_budget, clip_fragment_overlap, context_status, coverage_budget_select,
-        fragment_budget_select, fragment_budgets, normalize_context_request, resolve_pack_path,
+        delivered_surface, fragment_budget_select, fragment_budgets, normalize_context_request,
+        pack_verification_budget, rag_budget_select, resolve_pack_path,
         select_and_rank_context_items, selection_diagnostics, verify_delivered_ranges,
     };
+    use crate::pipelines::indexed_search::selection::{DEFAULT_BYTE_BUDGET, DEFAULT_ITEM_BUDGET};
 
     /// Policy used by the selector-level tests: fragment recovery enabled, everything else off.
     fn fragment_policy() -> SelectionPolicy {
@@ -2479,13 +2539,19 @@ mod tests {
             "ZVEC_RAG_ANSWERABILITY_RESERVE" => Some("1".to_owned()),
             _ => None,
         });
-        let diagnostics = selection_diagnostics(&policy, 50, 35, 50, 50);
+        let items = vec![budget_item(1, "alpha"), budget_item(2, "beta")];
+        let delivered = delivered_surface(&items, &policy, None);
+        let diagnostics = selection_diagnostics(&policy, 50, 35, 50, 50, delivered);
         assert_eq!(diagnostics.mode, "fragment");
         assert_eq!(diagnostics.item_budget, 12);
         assert_eq!(diagnostics.byte_budget, 24 * 1024);
         assert_eq!(diagnostics.candidates, 50);
         assert_eq!(diagnostics.selected, 35);
         assert!(diagnostics.depth_truncated);
+        assert_eq!(diagnostics.delivered_items, 2);
+        assert_eq!(diagnostics.delivered_bytes, 9);
+        assert_eq!(diagnostics.distinct_files, 1);
+        assert!(!diagnostics.items_cap_bound);
         assert_eq!(
             diagnostics.layers,
             vec![
@@ -2495,8 +2561,167 @@ mod tests {
         );
         assert!(diagnostics.warnings.is_empty());
 
-        let shallow = selection_diagnostics(&policy, 7, 7, 50, 100);
+        let shallow = selection_diagnostics(&policy, 7, 7, 50, 100, delivered);
         assert!(!shallow.depth_truncated);
+    }
+
+    #[test]
+    fn item_cap_binding_before_the_byte_cap_is_reported_per_request() {
+        let policy = SelectionPolicy::from_lookup(|name| {
+            (name == "ZVEC_RAG_ITEM_BUDGET").then(|| "2".to_owned())
+        });
+        let items = vec![budget_item(1, "alpha"), budget_item(2, "beta")];
+        let capped = delivered_surface(&items, &policy, None);
+        assert_eq!(capped.items, 2);
+        assert_eq!(capped.item_cap, 2);
+        assert!(capped.bytes < capped.byte_cap);
+        let diagnostics = selection_diagnostics(&policy, 40, 2, 50, 50, capped);
+        assert!(diagnostics.items_cap_bound);
+
+        // Same delivered set, no item cap: the byte cap is the only bound, so nothing is cut short.
+        let roomy = SelectionPolicy::from_lookup(|name| {
+            (name == "ZVEC_RAG_BYTE_BUDGET").then(|| "1024".to_owned())
+        });
+        let open = delivered_surface(&items, &roomy, None);
+        assert!(!selection_diagnostics(&roomy, 40, 2, 50, 50, open).items_cap_bound);
+    }
+
+    #[test]
+    fn delivered_surface_tightens_the_policy_caps_with_the_request_budget() {
+        let policy = SelectionPolicy::from_lookup(|_| None);
+        let items = vec![budget_item(1, "alpha")];
+        let tightened = delivered_surface(
+            &items,
+            &policy,
+            Some(ContextBudget {
+                max_bytes: 128,
+                max_items: 3,
+            }),
+        );
+        assert_eq!(tightened.item_cap, 3);
+        assert_eq!(tightened.byte_cap, 128);
+        let policy_only = delivered_surface(&items, &policy, None);
+        assert_eq!(policy_only.item_cap, DEFAULT_ITEM_BUDGET);
+        assert_eq!(policy_only.byte_cap, DEFAULT_BYTE_BUDGET);
+    }
+
+    #[test]
+    fn budget_skips_an_oversized_item_and_keeps_the_smaller_tail() {
+        // The cursor must match the selectors: one item that cannot fit is skipped, so the items
+        // ranked behind it are still delivered. Breaking here would silently drop the tail.
+        let mut items = vec![
+            budget_item(1, "aaaa"),
+            budget_item(2, "bbbbbbbbbb"),
+            budget_item(3, "cccc"),
+        ];
+        let mut groups: Vec<Vec<ContextItem>> = Vec::new();
+        let truncated = apply_request_budget(
+            &mut items,
+            &mut groups,
+            Some(ContextBudget {
+                max_bytes: 8,
+                max_items: 64,
+            }),
+        );
+        assert!(truncated);
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.content.as_str())
+                .collect::<Vec<_>>(),
+            vec!["aaaa", "cccc"]
+        );
+    }
+
+    #[test]
+    fn budget_stops_when_the_item_cap_is_reached_even_with_byte_room() {
+        let mut items = vec![
+            budget_item(1, "a"),
+            budget_item(2, "b"),
+            budget_item(3, "c"),
+        ];
+        let mut groups: Vec<Vec<ContextItem>> = Vec::new();
+        let truncated = apply_request_budget(
+            &mut items,
+            &mut groups,
+            Some(ContextBudget {
+                max_bytes: 1024,
+                max_items: 2,
+            }),
+        );
+        assert!(truncated);
+        assert_eq!(items.len(), 2, "the item cap cannot free up later");
+    }
+
+    #[test]
+    fn resolved_policy_reaches_the_pack_writer_without_reading_the_environment() {
+        // `from_lookup` never touches the process environment, so these values can only reach the
+        // writer through the resolved policy. A writer that re-read `ZVEC_RAG_*` would report the
+        // default 64 items / 24,576 B (or the old 10 items) instead.
+        let policy = SelectionPolicy::from_lookup(|name| match name {
+            "ZVEC_RAG_ITEM_BUDGET" => Some("7".to_owned()),
+            "ZVEC_RAG_BYTE_BUDGET" => Some("1000".to_owned()),
+            _ => None,
+        });
+        let budget = pack_verification_budget(&policy, 12, false);
+        assert_eq!(budget.max_items, 7);
+        assert_eq!(budget.max_bytes, 1000);
+    }
+
+    #[test]
+    fn fragment_recovery_and_direct_file_overlays_write_the_delivered_set_unpruned() {
+        let fragment = fragment_policy();
+        let unpruned = pack_verification_budget(&fragment, 12, false);
+        assert_eq!(unpruned.max_items, 12);
+        assert_eq!(unpruned.max_bytes, usize::MAX);
+
+        let legacy = SelectionPolicy::from_lookup(|_| None);
+        let direct = pack_verification_budget(&legacy, 5, true);
+        assert_eq!(direct.max_items, 5);
+        assert_eq!(direct.max_bytes, usize::MAX);
+    }
+
+    #[test]
+    fn the_legacy_pack_writer_uses_the_unified_item_cap() {
+        // Intentional change: the writer used to fall back to 10 items while the selector's cap was
+        // 64. The recorded path is `no_prune`, so this only affects the legacy selector.
+        let policy = SelectionPolicy::from_lookup(|_| None);
+        let budget = pack_verification_budget(&policy, 200, false);
+        assert_eq!(budget.max_items, DEFAULT_ITEM_BUDGET);
+        assert_eq!(budget.max_bytes, DEFAULT_BYTE_BUDGET);
+        assert_ne!(budget.max_items, 10);
+    }
+
+    #[test]
+    fn the_budget_selector_uses_the_resolved_policy_caps() {
+        let policy = SelectionPolicy::from_lookup(|name| match name {
+            "ZVEC_RAG_ITEM_BUDGET" => Some("2".to_owned()),
+            "ZVEC_RAG_BYTE_BUDGET" => Some("1024".to_owned()),
+            _ => None,
+        });
+        // Distinct line ranges so the overlap guard does not reject the tail.
+        let items = (1..=4usize)
+            .map(|rank| {
+                let mut candidate = budget_item(rank, "abcd");
+                let range = ContentRange::Text {
+                    start_line: rank,
+                    end_line: rank,
+                    start_byte_offset: 0,
+                    end_byte_offset: 4,
+                    start_byte_column: 0,
+                    end_byte_column: 4,
+                };
+                candidate.range = range.clone();
+                candidate.content_range = range;
+                candidate
+            })
+            .collect::<Vec<_>>();
+        let selected = rag_budget_select(items, &policy);
+        assert_eq!(selected.len(), 2);
+        assert_eq!(
+            selected.iter().map(|item| item.rank).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
     }
 
     #[test]

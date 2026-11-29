@@ -66,7 +66,9 @@ pub(crate) struct SelectionPolicy {
     pub facet_source_completion: bool,
     pub targeted_evidence: bool,
     pub answerability_reserve: bool,
+    /// Delivered item cap. This policy owns delivery size: a transport budget can only tighten it.
     pub item_budget: usize,
+    /// Delivered byte cap, summed over item content.
     pub byte_budget: usize,
     /// Optional lower byte cap for the coverage selector only.
     pub coverage_byte_cap: Option<usize>,

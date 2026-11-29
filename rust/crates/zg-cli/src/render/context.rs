@@ -141,6 +141,12 @@ fn selection_footer(
             "budget={}B/{}i",
             selection.byte_budget, selection.item_budget
         ),
+        format!(
+            "delivered={}B/{}i",
+            selection.delivered_bytes, selection.delivered_items
+        ),
+        format!("files={}", selection.distinct_files),
+        format!("cap_bound={}", selection.items_cap_bound),
     ];
     if !selection.layers.is_empty() {
         parts.push(format!("layers={}", selection.layers.join(",")));
