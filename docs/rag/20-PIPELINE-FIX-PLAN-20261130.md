@@ -162,3 +162,51 @@ engine.
 - §5 said "add-one (already running)": at that moment the sweep had aborted on its own 672 control and no `add-*` arm
   existed. It is running now under a corrected driver (`driver6.log`), and no result is claimed until its three controls
   (645 / 672 / 770) pass.
+
+---
+
+# Revision 3 — the residue is 16 spans / 16 617 B, and L2/h1 is ARM_INVALID
+
+**Two corrections, both from evidence produced after Revision 2.**
+
+## R3.1 The fate classifier used the wrong coordinate system (found by the h1 worker)
+
+`context_group_items`'s `range` is the **entity** range; the selector acts on the **fragment window**, which inside a
+large entity is only a chunk (H3-TC22: entity 284–4438, delivered window 287–2087, gold span 3482–3954 — the entity
+covers the span, the window never does). My classifier therefore counted spans as "reachable" when no delivered window
+could reach them.
+
+Recomputed on fragment windows (`receipts/fate-trace-20261129/fate-window.py`, `fate-classes.json`):
+
+| depth | full | outside-slice | in-ceiling | no-window |
+|---|---|---|---|---|
+| 50 | 240 | **17** | 16 | **28** |
+| 200 | 259 | 28 | 9 | 5 |
+
+One span (H3-TC22, 472 B) moves from `outside-slice` to `no-window`: it is a **chunking artifact**, not orderable.
+
+**Corrected residue at depth 50**: orderable **33 spans / 16 701 B**, of which near-miss (≤26 B missing) 17 spans /
+**84 B** and **material 16 spans / 16 617 B** (12 outside-slice + 4 in-ceiling). At depth 200: material 26 spans /
+18 172 B. The h1 byte rule's denominator is therefore **16 617 B**, not 17 089.
+
+**Layer-3 finding**: chunking inside large entities creates spans that **no delivered window can cover** at this pool
+configuration. That is a candidate layer-3 item (chunk boundaries), and it is not reachable by ordering.
+
+## R3.2 L2/h1 — verdict **ARM_INVALID** (dose gate), measurements kept as exploratory
+
+| item | value |
+|---|---|
+| control (flag off) | 240/240 packs byte-identical, **770 hits / 927**, 0 errors ✓ |
+| dose (registered) | **15/16 = 93,75 %**, gate **FAILED** |
+| exploratory recovery | **11 066 B**, **12/17** material spans, P5 188 → **196** of 218 (κ 0,55) |
+| code | reverted, `l2-h1-oracle.patch` kept, product binary `5acec016…` untouched |
+
+The worker proposed excluding the failing case on a dedupe mechanism; I checked the fragment ids and **refuted it** —
+the two windows have different ids, so `fragment:{fragment_id}` cannot have dropped either. The real cause was R3.1.
+No errata re-bases a gate on a mechanism that could not be demonstrated; the run stays invalid and the numbers stay
+labelled exploratory.
+
+**What h1 nevertheless establishes**: the oracle override **does** act when a reachable window exists (15 of 16 cases),
+the flag-in-utility-closure design works, and the recovered bytes are of the order of two thirds of the material
+residue. That is enough to justify **one** re-run with the corrected denominator and a reachability-aware dose gate
+(L2/h1b) — not enough to claim a gain.

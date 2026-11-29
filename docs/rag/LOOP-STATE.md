@@ -1,48 +1,44 @@
 # Loop state (updated at every verdict)
 
-## Current layer: 0 — instrument validity. Status: **closed with a retraction, next layer unblocked**
+## Layer 0 — instrument: **closed** (retraction recorded)
 
-### L0/h1 — "a faithful offline writer emulation is required" → **FAILED (class I), then dissolved**
+- `verify.py` + `checks.jsonl` (18 checks): the single deliberate failure is `writer.emulation.control` (99 vs 240);
+  `h1.dose.literal` is pending until the h1 receipt lands.
+- Retracted: "+65/+98 span ordering headroom", "the scorer's gain is file memorisation", "depth does not deliver
+  evidence". The engine covers **240** spans at depth 50, more than the emulated gold oracle (226).
 
-The emulation reached 193 spans against the engine's 240 even when given the engine's own delivery order. Cause found
-(not a geometry bug): the engine delivers the **candidate range** 92,3 % of the time, and orders by its own selection
-metric — **only 6 of 240 cases deliver in candidate rank order**. So the emulation was never modelling the engine's
-order.
+## Layer 1 — acquisition: measured, not a lever at depth 200
 
-**Retracted**: the "+65 spans of ordering headroom at depth 50 / +98 at depth 200". It compared a rank-order strawman
-(161) with a gold-oracle order (226) inside a writer that under-credits the engine; the engine's real pack covers
-**240**, more than the emulated oracle. Recoverable ordering residue is **≤ 34 spans (≤ 11 %)**: 16 in-ceiling plus
-part of 18 outside-slice. (`receipts/layer0-writer-20261130/RECEIPT.md`, retraction recorded in `checks.jsonl`.)
+`no-window` 28 spans (d50) → 5 (d200). Depth converts the loss into `outside-slice`, it does not remove it; L2 does not
+move (124 → 124).
 
-### L0/h2 — "claims can be machine-checked" → **PASSED**
+## Layer 2 — selection/ordering: **h1 ran, verdict ARM_INVALID**
 
-`rust/scripts/verify.py` (200 lines, stdlib, <1 s) over `docs/rag/checks.jsonl`: **14 pass / 1 fail, exit 1**, where the
-single failure is the deliberate known-broken fixture (`writer.emulation.control` 99 vs 240). Backtest performed on real
-artifacts: 672 ≠ 645 (ARM_ENV trio +27), oracle 908 with its "in-memory packer, not the engine writer" caveat,
-fate classes per bucket for both depths, P5 cross-tabs recomputed from the JSONL, binary sha. Two gaps fixed after the
-first pass: the depth-200 fate table became machine-readable (`fate-classes.json`) and the layer-0 numbers became
-`layer0.json` — a check may never point at prose.
+- Control passed (240/240 byte-identical, 770 hits), dose gate failed at **15/16**, so no verdict; the recovery
+  (11 066 B, 12/17 spans, P5 +8) is exploratory.
+- **Next hypothesis (L2/h1b)**: re-run with the corrected, window-based denominator **16 617 B** and a
+  reachability-aware dose gate (denominator = material-residue compounds with a *reachable window*, computed by
+  `fate-window.py`). Same controls, same byte rule (POSITIVE ≥ 50 % = 8 309 B), and the answered question for TC22 is
+  now classified `no-window`, not orderable.
+- At most one more iteration of this mechanism (`LOOP-PROTOCOL.md` §2).
 
-## Next hypothesis (layer 2, needs the layer-3 instrument)
+## Layer 3 — delivery/chunking: **a new candidate**
 
-**L2/h1 — the gold oracle must run through the real writer.** Add a test-only ordering override
-(`ZVEC_RAG_ORDER_OVERRIDE=gold`, default **off**, test builds only) that puts gold-bearing candidates first and leaves
-everything else unchanged.
+Chunking inside large entities produces spans no delivered window can reach (`H3-TC22` 472 B; `v31/H3C16` same class).
+This is not orderable and not a pool-depth problem; it needs a chunk-boundary experiment with the same controls.
 
-- Control (flag off): must reproduce **770 hits / 240 full spans** at depth 50.
-- With the flag on: the delta is the **true** ordering headroom, in spans **and** in P5 answer-level.
-- Expected on current evidence: **small** (≤ 34 spans, i.e. ≤ 11 %), because the engine already covers 240 of 301.
-- Falsifier: if the oracle-through-engine reaches ≥ 270 spans, the ≤34 estimate is wrong and the loss is in the
-  selection metric, not in the pool.
-- Cost: one flag + one arm; the L2 gate applies if the delta looks usable.
+## Layer 4 — P5: provisional
 
-## Open measurements (not hypotheses)
+κ 0,55 < 0,70; one rater. P5 numbers may inform but cannot accept or reject an arm until a second rater exists.
 
-- add-one from legacy for `FRAGMENT_FLOW` / `FRAGMENT_RELEVANCE` + the ARM_ENV trio's +27 — subagent `5b1b025c`.
-- P5 grader κ 0,55 < 0,70 gate; a second rater is required before P5 numbers are used to accept or reject an arm.
+## Layer 5 — default profile: measured, needs a repeat
+
+add-one from legacy: `add-flow` 663, `add-relevance` 675, `add-both` **775**, full five-flag profile 770. Neither flag is
+usable alone (+18 / +30); together +130. The 5-point gap between 775 and 770 is within noise — a repeat of those two arms
+is required before any default-profile claim.
 
 ## Rules in force
 
-Two CPU jobs at most · one writer per worktree · scratch in `./.tmp/` · controls before results · no post-hoc threshold
-change without a dated errata · provenance (file#pointer+sha) part of every number · retractions first-class ·
-**a check may never point at prose**.
+Two CPU jobs · one writer per worktree · scratch in `./.tmp` · controls before results · no post-hoc gate re-basing ·
+provenance (file#pointer+sha) on every number · retractions first-class · a check may never point at prose · a classifier
+must state the coordinate system it uses (entity range vs fragment window) — that mistake cost one span and one gate.
