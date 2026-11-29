@@ -121,10 +121,13 @@ per byte.
 
 ## 6. Artifacts
 
-- Receipts mirrored in-repo: `docs/rag/receipts/` (98 dirs, 168 documents, INDEX.md).
-- Not yet mirrored (created after the mirror): `e7-entity-unit-20261129/`,
-  `e9a-fit-by-clip-20261129/`, `e2-window/runs-e8-*`, `e2-window/runs-e9c-utility`,
-  `p22-verify-20261129/`, `holdout-l2-20261128/E5-PREREG.md` (result appended). Copy them before pruning.
+- Receipts mirrored in-repo: `docs/rag/receipts/` (98 dirs + the five added later: `rebase-2c-20261129`,
+  `p22-verify-20261129`, `e7-entity-unit-20261129`, `e9a-fit-by-clip-20261129` (with its `clip-diag.jsonl`),
+  and `E5-PREREG.md`), plus `receipts/patches/` (E5, E6, E7, E9a rejected diffs).
+- Still cache-only, copy before pruning: `e2-window/runs-e8-{32k,48k}` (results only, packs are large) and
+  `e2-window/runs-e9c-utility`.
+- The two receipts that the agents never wrote (2c merge, P2 ledger) were written by the parent from
+  verified facts and are mirrored; neither claims anything unverified.
 - Patches of rejected work: `/tmp/e5-anchor.patch`, `/tmp/e6-symbol-anchor.patch`,
   `~/.cache/zvec-grep/e7-entity-unit-20261129/e7-entity-unit.patch`,
   `~/.cache/zvec-grep/e9a-fit-by-clip-20261129/e9a-fit-by-clip.patch`.
