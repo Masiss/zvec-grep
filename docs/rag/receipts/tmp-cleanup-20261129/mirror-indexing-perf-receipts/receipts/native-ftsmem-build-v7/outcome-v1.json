@@ -1,0 +1,43 @@
+{
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v7-pinned-thrift-resume",
+  "planSha256": "7b1579860a73deb3f34bea1aed8451a31bfc294598df3eb5bf27837922629a14",
+  "status": "PARTIAL_BUILD_STOPPED",
+  "runner": {
+    "exitCode": 86,
+    "reportedReason": "disk guard crossed at available_bytes=10853945344, below guard 11005853696",
+    "hardFloorBytes": 10737418240,
+    "firstDiskSampleBytes": 14441648128,
+    "guardSampleEpoch": 1795840761,
+    "guardSampleAvailableBytes": 10853945344,
+    "containment": "FAILED: the runner exited, but the Ninja build process continued after the guard; do not reuse v5 runner"
+  },
+  "postGuardBuild": {
+    "lastNinjaAction": "1009/1082",
+    "terminalFailure": "GCC error: uint64_t undeclared in RocksDB utilities/checkpoint.h; header omitted <cstdint>",
+    "currentLogSha256": "846047cee72fedefd8d1eaa28f15631b47d94d393fd64770a3878dde43cd1626",
+    "logSha256AtGuard": "2debd6a9ccf51908910e9cd1b31befa1a7b6f7d44e64a76d0eaaa70fcedbabd8",
+    "logIntegrity": "The file changed after the runner exit as the escaped process continued. The pre-continuation file bytes are not retained; the earlier hash is preserved in the v8 plan.",
+    "activeBuildProcessAtFollowupCheck": false,
+    "diagnosticLibraryProduced": false
+  },
+  "artifacts": {
+    "partialBuildRoot": ".tmp/indexing-perf-20261127/native-build-v2",
+    "partialBuildRootBytes": 1358970880,
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v5-disk.tsv",
+    "diskSamplesSha256": "c3a92231435ff4508678cade07fbfbd5c870dfd8a94ca14083ea36b737bd76a3",
+    "timeFile": ".tmp/indexing-perf-20261127/native-build-v5.time",
+    "timeFileSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "timeCapture": "No CPU-time or peak-RSS measurement was produced; the old supervisor killed its time process group before it could flush the report.",
+    "libraryPath": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so",
+    "libraryPresent": false
+  },
+  "recovery": {
+    "nativeSourceFix": "Add <cstdint> to the diagnostic copy of thirdparty/rocksdb/rocksdb-8.1.1/include/rocksdb/utilities/checkpoint.h; pristine upstream remains untouched.",
+    "resumePlan": "v8 was frozen but not launched after discovering post-guard build continuation. Use v9 with a Python supervisor that creates a new session and verifies PGID equals PID before it can start the build.",
+    "currentDiskAvailableBytesAtRecovery": 14030319616,
+    "diskGuardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "noOtherProcessesSignaled": true,
+    "noBuildArtifactsDeleted": true
+  }
+}

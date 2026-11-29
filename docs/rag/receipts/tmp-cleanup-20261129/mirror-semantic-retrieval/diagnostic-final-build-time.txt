@@ -1,0 +1,23 @@
+	Command being timed: "env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=/home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/engine-build/target ZVEC_LIB_DIR=/home/masis/.cache/zvec-grep/rust-target-recovered-20261105/debug/build/zvec-rust-sys-8fcdeed82df8350b/out/zvec-prebuilt ORT_DYLIB_PATH=/home/masis/.cache/zvec-grep/rust-target-recovered-20261105/debug/libonnxruntime.so.1 LLAMA_CPP_BUILD_MODE=external LLAMA_CPP_RUNTIME_DIR=/home/masis/.cache/zvec-grep/llama-runtime-h7-e1/e0cc8e1139b5dee8862b893c5a7f1c17c43e46834fb98ace494f4483267bd431/bundle LLAMA_CPP_RUNTIME_MANIFEST_SHA256=c21ad7af887420e61a414d9989608287ffcaed2467e8f7242f7dd7a7033ddbc3 cargo build --release --locked -p zg"
+	User time (seconds): 235.76
+	System time (seconds): 3.20
+	Percent of CPU this job got: 190%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:05.18
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1177940
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 107
+	Minor (reclaiming a frame) page faults: 1894748
+	Voluntary context switches: 12152
+	Involuntary context switches: 3182
+	Swaps: 0
+	File system inputs: 154352
+	File system outputs: 471072
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,54 @@
+{
+  "task": "native-ftsmem-zvec-v080-partial-build-resume-v10",
+  "planSha256": "033e91e700a08f0ffb46c41723edc1dbc558a593e76217d47d1385855be88cfd",
+  "status": "BUILD_SUCCEEDED_ABI_CHECKS_PASSED",
+  "runner": {
+    "exitCode": 0,
+    "stopReason": "completed",
+    "wallSeconds": 149.033,
+    "pid": 3,
+    "processGroup": 3,
+    "processGroupMatchedPid": true,
+    "diskGuardTriggered": false
+  },
+  "build": {
+    "lastNinjaGraph": "47 actions after offline CMake regeneration",
+    "compiler": "GCC 16.2.1 20260810",
+    "buildType": "Release",
+    "target": "zvec_c_api",
+    "log": ".tmp/indexing-perf-20261127/native-build-v10.log",
+    "logSha256": "dbbe0cba27bb18aa8505f86101dccbb962d3a677342ecbdfe77eb4d35af4dfc2",
+    "timeOutcome": ".tmp/indexing-perf-20261127/native-build-v10-time.json",
+    "timeOutcomeSha256": "45baaf2907257cba95931b39eacf2c39dd52173440f0122be1241cd40db32803",
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v10-disk.tsv",
+    "diskSamplesSha256": "1a2fb6a172a194ebe1bf270ff8de2b7cfe809b8bea2d418a5e41e542ab5c7ca0",
+    "cpuPeakMemory": "Not captured by the supervisor; this is build-only and is not used as workload performance data."
+  },
+  "artifact": {
+    "path": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so",
+    "sizeBytes": 45077040,
+    "sha256": "8a23cd71c211a8d7f53abe0295e684a6ee933e18e62bd4ec3daebd33a90e4401",
+    "buildIdSha1": "1049c91ce0879890d84533da183dc5cbb0eea122",
+    "elf": "64-bit x86-64 shared object, stripped",
+    "dynamicDependencies": ["libm.so.6", "libc.so.6", "ld-linux-x86-64.so.2"],
+    "lddRelocations": "passed with no unresolved symbols"
+  },
+  "abiComparison": {
+    "baselineArtifactSha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+    "baselineDynamicDefinedSymbols": 376,
+    "diagnosticDynamicDefinedSymbols": 376,
+    "symbolSetsEqual": true,
+    "baselineOnly": [],
+    "diagnosticOnly": []
+  },
+  "sourceProvenance": {
+    "zvecCommit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "zvecTree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "profileSourceBasePatchSha256": "bc663b0e788e97dc23fafe226143e44dd08560f7093a64d8528fe8ee8c196cd9",
+    "checkpointAndWalCstdintFixes": "Diagnostic-only source patches; pristine upstream tree unchanged."
+  },
+  "limitations": [
+    "ABI symbol equality and ldd validation do not replace an actual engine runtime/index test.",
+    "The diagnostic .so has not yet been exercised against the Potion main runtime."
+  ]
+}

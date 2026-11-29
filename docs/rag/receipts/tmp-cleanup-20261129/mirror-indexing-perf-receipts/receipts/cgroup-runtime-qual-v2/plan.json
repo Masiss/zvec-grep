@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "task": "cgroup-resource-sizing-runtime-qual-v2",
+  "status": "frozen-before-compile-and-run",
+  "repository": {
+    "canonicalMainBase": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "candidateBranch": "codex/indexing-perf-candidate-20261127",
+    "candidateWorktree": "/tmp/zvec-grep-indexing-perf-20261127",
+    "candidateBase": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d"
+  },
+  "candidateSource": {
+    "resourceModule": "rust/crates/zg-engine/src/storage/zvec_resources.rs",
+    "resourceModuleSha256": "020aeaf8834056c847d890d47a6ffe0f17efc0c4a5a410ba129ea5ae953864ca",
+    "initCaller": "rust/crates/zg-engine/src/storage/zvec.rs",
+    "initCallerSha256": "02a68ec3b6d7cc92119223a1b1ed3392baa01d8275608c58932cb940e96909a5"
+  },
+  "runtimeArtifacts": {
+    "zvecRustVersion": "0.8.0",
+    "zvecRustRlib": "/home/masis/.cache/zvec-grep/rag-engine-port-20261127/target/release/deps/libzvec_rust-d99f513ee18f7759.rlib",
+    "zvecRustRlibSha256": "cda494754decb95566d3543a329a96baf47ed8b2a38988d6f6020c089cc2187f",
+    "nativeLibrary": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib/libzvec_c_api.so",
+    "nativeLibrarySha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+    "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)"
+  },
+  "workload": {
+    "type": "native-initialize-shutdown-probe",
+    "indexesCreated": 0,
+    "sourceFilesRead": 0,
+    "modelLoaded": false,
+    "queryOrIndexOperation": false
+  },
+  "expectedConfiguration": {
+    "memoryLimitBytes": 3006477107,
+    "workersPerPool": 2,
+    "reason": "80% of 3,758,096,384 B MemoryMax and CPUQuota=200%"
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "diskFloorBytes": 10737418240,
+    "diskAbortGuardBytes": 11005853696
+  },
+  "procedure": {
+    "sourceHarness": ".tmp/indexing-perf-20261127/cgroup-runtime-qual-v2.rs",
+    "sourceHarnessSha256": "60314d8f3a2d6fef1af4344b66311d8de4fc13a60820c0070f4bf879423828fe",
+    "binary": ".tmp/indexing-perf-20261127/receipts/cgroup-runtime-qual-v2/runtime-probe",
+    "maxRuntimeSeconds": 30,
+    "expectedObservations": [
+      "candidate reports the frozen memory limit and two workers per pool",
+      "zvec 0.8.0 initialize and shutdown both succeed",
+      "process thread count is recorded after initialization"
+    ]
+  },
+  "safety": {
+    "noProductionInteraction": true,
+    "noExternalProcessSignals": true,
+    "noResourceLimitChanges": true,
+    "noIndexOrModelData": true,
+    "allNewArtifactsUnderWorkspaceTmp": true
+  }
+}

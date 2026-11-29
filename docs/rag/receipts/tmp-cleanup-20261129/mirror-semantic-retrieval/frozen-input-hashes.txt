@@ -1,0 +1,10 @@
+ba6783aae0a316fcd9feebb6ab79941b1972a75b7bf3be10d2507eeb08789dee  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/phase-c-protocol.md
+7c6350bb43da3629f1655e1a55d3e34e7f2e4083a3ffd152c999a19023a67b4a  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/phase-c-freeze-manifest.json
+fb352513dc02c81f059e969019ece1e6467dedd1f4f4fd4eaf6ac7eee93b18f7  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/phase-c-dev-cases.md
+aa7f7ce2e53a1b397d478f1c48bd1202a55274ac14d584564ebb24cdcfae05df  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/validation-questions.json
+6a601e87808f4de6c8a4f8b6a9b2519f05b52a6e1ae9a2053e12cb2221954ffa  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/rg-query-strategy-final.json
+42cd2b198a18c93ae67f9ef40e037b8db8e51630701cdf25bda1e88fb38217f7  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/h1-query-views.json
+294f1571c19bc5bedfbbaab454fe53aba9b066b502857953dc7d8886a18a7266  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/validation-gold.enc
+4a13910bf1c0d6f487ec1e4624c1ebd19558dd7822cfc5744a8a8ac258b97d89  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/gold-custody-manifest.json
+fc4ccf93d0b67692cc75c33c1bc6785149c89029e90e1ac3cd59084a48faf087  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/gold-adjudication-summary.json
+e093c273c55a8fe54dd386c165653b28bfbdc5d9579665a6b8f4f2b5607747d5  /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123/task-author-material/SHA256SUMS

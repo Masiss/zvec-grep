@@ -1,0 +1,127 @@
+{
+  "task": "canonical-main-potion-native-optimize-phase-profile-v2",
+  "planSha256": "5a8bb3eb06d44931d9ca654c022998f6c6871e9a4928ffe7484fbcb1e7d721cd",
+  "status": "PROFILE_COMPLETE_FTS_BUFFER_ABLATION_PENDING",
+  "runtime": {
+    "zgSha256": "3f0cabec31197fd70edc08a1cf39ba1e317cb59efeb64fbfc7d537887b6a8c09",
+    "sourceCommit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "diagnosticZvecSha256": "8a23cd71c211a8d7f53abe0295e684a6ee933e18e62bd4ec3daebd33a90e4401",
+    "baselineZvecSha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+    "potionRevision": "e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b",
+    "potionModelSha256": "75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c",
+    "tokenizerSha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45",
+    "nativeInitialization": "initialize(None) from the unmodified canonical-main binary; diagnostic library only via LD_LIBRARY_PATH"
+  },
+  "dataset": {
+    "archiveSha256": "7f4f06711bb19717dc68243b54b2d6d7c742bfa85b7b5dc3dfdd1dab053543ba",
+    "sourceManifestSha256": "caf7fac48e5d4c7efcc68c7f2d3aa139a2c7ed66e8752067cbcd970a1be930ba",
+    "sourceAndScratchManifestMatchedAfterRun": true,
+    "regularFiles": 5202,
+    "regularSourceBytes": 279269652,
+    "indexedFiles": 1495,
+    "indexedEntities": 23587,
+    "indexedSourceBytes": 19367901,
+    "storageBytesReported": 168899639,
+    "scratchIndexAllocatedBytes": 170405888
+  },
+  "indexOutcome": {
+    "exitCode": 0,
+    "statusAfterIndexExitCode": 0,
+    "ready": true,
+    "failedFiles": 0,
+    "indexResultDurationMicros": 36683394,
+    "clientWallSeconds": 38.198998906009365,
+    "storageStatusCountsMatchExpected": true
+  },
+  "resourceEnvelope": {
+    "memoryMaxBytes": 3758096384,
+    "memorySwapMaxBytes": 0,
+    "cpuQuota": "200%",
+    "tasksMax": 256,
+    "memoryPeakBytes": 1274011648,
+    "memoryCurrentAfterIndexBytes": 190492672,
+    "swapCurrentBytes": 0,
+    "oomEvents": 0,
+    "cgroupCpuUsageDeltaMicros": 55040086,
+    "cgroupThrottledPeriods": 169,
+    "cgroupTotalPeriods": 376,
+    "cgroupThrottledUsec": 238811627,
+    "sampledProcessPeakRssKiB": 1076044,
+    "sampledProcessPeakPssKiB": 1071791,
+    "sampledProcessPeakPssAnonKiB": 969876,
+    "sampledProcessPeakPssFileKiB": 104167,
+    "sampledProcessPeakThreads": 71,
+    "sampledExternalZgMaxCpuCores": 0.01816754960330223,
+    "hostRamAndExternalCpuWereTelemetryOnly": true
+  },
+  "nativeOptimization": {
+    "engineIndexOptimizeMicros": 19727631,
+    "engineFragmentOptimizeMicros": 18604531,
+    "collectionOptimizeFragmentWallMicros": 18604520,
+    "collectionOptimizeSealSnapshotWallMicros": 3755355,
+    "vectorCreateIndexTaskWallMicros": 14835007,
+    "vectorIndexerMergeWallMicros": 14833073,
+    "collectionOptimizePlanTasksWallMicros": 3,
+    "collectionOptimizeMoveOpenOutputsWallMicros": 2,
+    "collectionOptimizeCommitPublishRetireWallMicros": 14083,
+    "collectionOptimizeReleaseInputsWallMicros": 2,
+    "observedMainFragmentTask": "CreateVectorIndexTask; this single-segment path builds the HNSW/Proxima vector index and does not invoke ReduceFts",
+    "otherCollectionOptimizes": {
+      "directoriesWallMicros": 467016,
+      "entitiesWallMicros": 476844,
+      "filesWallMicros": 1121600,
+      "interpretation": "These three dirty-collection optimizations run concurrently in Rust optimize_dirty(); do not sum their wall times. Their critical-path contribution is approximately the maximum, not the sum."
+    },
+    "ftsReducer": "No meaningful ReduceFts work in the main fragment optimize task; a later minor compact task logged approximately 1 microsecond. FTS segment sealing/conversion is inside the 3.755-second seal_snapshot interval and lacks a narrower timer."
+  },
+  "ftsMemory": {
+    "effectiveWriteBufferBytes": 134217728,
+    "maxWriteBufferNumber": 6,
+    "databaseWriteBufferSizeBytes": 0,
+    "writeBufferManager": "null",
+    "perCfSamples": 513,
+    "upsertSampling": "57 samples, one sample every 512 FTS docs, seven column families per sample",
+    "maxSimultaneousSampledMemtablesBytes": 473152733,
+    "maxSampleCfMemtablesBytes": {
+      "text": 83836464,
+      "text$POSITIONS": 153062046,
+      "text$TF": 143945519,
+      "text$MAX_TF": 64763160,
+      "text$DOC_LEN": 11541432,
+      "$FTS_STAT": 8002056,
+      "default": 8002056
+    },
+    "maxObservedGlibcUordblksBytes": 692384016,
+    "maxObservedGlibcHblkhdBytes": 130334720,
+    "glibcAfterFtsClose": {
+      "arenaBytes": 857812992,
+      "uordblksBytes": 68216848,
+      "fordblksBytes": 789596144,
+      "hblkhdBytes": 120184832
+    },
+    "confidence": "RocksDB per-CF properties directly show about 473 MB simultaneously occupied in the sampled FTS memtables. Process-wide mallinfo2 shows a larger live heap during FTS upsert and about 790 MB free glibc arena after FTS close. These observations attribute a substantial share but not every byte of the prior ~0.83 GB FTS peak."
+  },
+  "artifactChecks": {
+    "diagnosticLibrarySha256": "8a23cd71c211a8d7f53abe0295e684a6ee933e18e62bd4ec3daebd33a90e4401",
+    "sizeBytes": 45077040,
+    "lddRelocationsPassed": true,
+    "dynamicSymbolsEqualBaseline": true,
+    "dynamicSymbolCount": 376
+  },
+  "rawArtifacts": {
+    "indexLogSha256": "c0eac22e241b5fb9ee592a49389451852c8594fed96a564e9c8a6932a02514bb",
+    "statusLogSha256": "0fa755d48c6b1c20a662cb1683889d524d7ec78e1f62270f51debb5c3ff0416e",
+    "samplesSha256": "336fa774f10e05c6b2042bbb4d0381ade472e38468598a1c8b9cafd7adeda6ae",
+    "timelineSha256": "dfd2e6c2e14ab516a917357c8f12d51093eec7570710c864405a7ccd15fef29d",
+    "commandsSha256": "5423becf914c8d4b41241883afaa4d5a3b9cc941cdbdb2e8d75bbae960957ec4",
+    "runOutcomeSha256": "9795123492bc773d29e0f345beac6b75f3c7938c271fbcc15f59606a0a71a511"
+  },
+  "limitations": [
+    "This is one instrumented run; it is not a clean speed comparison and external host contention is not fully observable.",
+    "The standard FTS tokenization/term aggregation/WriteBatch temporaries were not separately timed or stack-profiled.",
+    "The FTS conversion/seal subphase within CollectionImpl::optimize.seal_snapshot remains unresolved; the 3.755-second parent interval is an upper bound for that portion.",
+    "mallinfo2 is process-wide and does not identify allocation stacks or prove every retained byte belongs to FTS.",
+    "No lexical query parity or retrieval-quality comparison was part of this profile.",
+    "The direct indexing process exited after the run; this run does not measure daemon idle retention or subsequent query latency."
+  ]
+}

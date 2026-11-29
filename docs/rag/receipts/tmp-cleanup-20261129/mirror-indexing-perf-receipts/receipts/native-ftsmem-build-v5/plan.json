@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v5-build",
+  "status": "frozen-before-configure-or-build",
+  "upstream": {
+    "repository": "https://github.com/alibaba/zvec",
+    "version": "v0.8.0",
+    "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "tree": "727dad7e2aaecc0678f164fe212421df9d286f64"
+  },
+  "source": {
+    "profilePath": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+    "profileBytes": 203346354,
+    "pristinePath": "/tmp/zvec-grep-indexing-perf-task-20261127/native-v0.8.0-source",
+    "fullPatchAgainstPristine": ".tmp/indexing-perf-20261127/native-profile-source-v5.patch",
+    "fullPatchSha256": "bc663b0e788e97dc23fafe226143e44dd08560f7093a64d8528fe8ee8c196cd9",
+    "sourceLedger": ".tmp/indexing-perf-20261127/native-profile-source-v5.sha256",
+    "sourceLedgerSha256": "88e6818a9dec8742531754d1369863798ea8b5578b41b48335545abf1324be14",
+    "rocksdbCompatibilityHeaders": {
+      "thirdparty/rocksdb/rocksdb-8.1.1/db/blob/blob_file_meta.h": "310f42bd44fc3ae3fbcdc2475360ae36e0a01b06736bbde7f6b19b3745f5382a",
+      "thirdparty/rocksdb/rocksdb-8.1.1/include/rocksdb/trace_record_result.h": "3ed7a682e0c5a652a087f434fcd21d9dde5e0d54b87becd4f896149a2de160d4",
+      "thirdparty/rocksdb/rocksdb-8.1.1/include/rocksdb/trace_record.h": "3d84fbd39003fcf7b1262a9e54da9b672ce60d009aed833c1ee0dccf13a02327"
+    },
+    "diagnostics": [
+      "Per-CF RocksDB memtable, table-reader, block-cache, flush, compaction and delayed-write properties at FTS upsert/seal/reduce/flush/close/CompactRange boundaries",
+      "Process-wide glibc mallinfo2 at the same diagnostic boundaries",
+      "Scratch-only ZVEC_DIAG_FTS_WRITE_BUFFER_SIZE_BYTES override on FTS per-CF contexts; unset means production default"
+    ]
+  },
+  "priorAttempts": {
+    "v4Plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v4/plan.json",
+    "v4PlanSha256": "11f421cd7c6a59d011b97ead15123dd2b4f8eb87b4e76c5b3f56be4a9e97e08b",
+    "v4Outcome": "RocksDB trace_record.cc failed because trace_record.h omitted <cstdint>; the third include has now been added only to this diagnostic profile source.",
+    "configureAttempt1": {
+      "receipt": ".tmp/indexing-perf-20261127/configure-attempt-1.json",
+      "sha256": "b066a1490aacfe948dc0ca3de57c2d8aeeccf90422eb7332d8d2545c36c912cd",
+      "cause": "CMake 4.5 rejected a vendored dependency's pre-3.5 minimum version before build/download.",
+      "recovery": "Pass CMAKE_POLICY_VERSION_MINIMUM=3.5 and OVERRIDE_GIT_DESCRIBE=v0.8.0 as recorded in the prior configure receipt."
+    },
+    "buildRootReuse": "The prior native-build-v1 CMake/Ninja tree is absent. Read-only searches found no CMakeCache.txt or build.ninja in task .tmp or the zvec-grep cache; only non-diagnostic production libraries remain. This run creates a fresh build root."
+  },
+  "configure": {
+    "command": [
+      "cmake",
+      "-S", "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+      "-B", "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-build-v2",
+      "-G", "Ninja",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
+      "-DBUILD_C_BINDINGS=ON",
+      "-DBUILD_TOOLS=OFF",
+      "-DBUILD_PYTHON_BINDINGS=OFF",
+      "-DBUILD_CPP_EXAMPLES=OFF",
+      "-DBUILD_ZVEC_SHARED=OFF",
+      "-DBUILD_ZVEC_AILEGO_SHARED=OFF",
+      "-DBUILD_ZVEC_CORE_SHARED=OFF",
+      "-DBUILD_TESTING=OFF",
+      "-DUSE_OSS_MIRROR=OFF",
+      "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "-DOVERRIDE_GIT_DESCRIBE=v0.8.0"
+    ],
+    "networkPolicy": "No dependency substitution or network fetch; stop if configuration requests a missing external dependency.",
+    "buildRoot": ".tmp/indexing-perf-20261127/native-build-v2"
+  },
+  "prebuildCheck": {
+    "script": ".tmp/indexing-perf-20261127/syntax-check-rocksdb-cstdint-v5.py",
+    "scriptSha256": "e89a82c8c8bac1dbbe09d4a5595bbef04710ac39bc3e614a42d8dada4b8f121a",
+    "translationUnits": [
+      "db/blob/blob_file_meta.cc",
+      "trace_replay/trace_record_result.cc",
+      "trace_replay/trace_record.cc"
+    ],
+    "mode": "Compile database flags with -fsyntax-only; no object output."
+  },
+  "build": {
+    "runner": ".tmp/indexing-perf-20261127/build-native-zvec-v5-guard.sh",
+    "runnerSha256": "281eb0fc7774e1060f13ac2e81b59fa6644ec82925b456245b95c3eaf2837fb2",
+    "target": "zvec_c_api",
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v2 --target zvec_c_api -- -j 1",
+    "expectedLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so",
+    "maxRuntimeSeconds": 3600,
+    "configureTools": {
+      "cmake": "4.5.0",
+      "ninja": "1.13.2",
+      "compiler": "c++ (GCC) 16.2.1 20260810"
+    }
+  },
+  "disk": {
+    "filesystem": "/home",
+    "availableAtFreezeBytes": 15597391872,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 4591538176,
+    "priorPartialBuildSizeBytes": 1196032000,
+    "expectedFullBuildSize": "Unknown; the previous tree only reached 268/1085 actions. Monitor every second and stop this build group if free space falls below the unchanged guard.",
+    "noCleanup": true,
+    "onGuard": "Terminate only this build process group, preserve partial output and receipts, do not retry automatically."
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1
+  },
+  "safety": {
+    "noProductionOrIndexChanges": true,
+    "noInstallOrDeployment": true,
+    "noMergeOrRelease": true,
+    "noModelOrWorkloadChanges": true,
+    "noResourceLimitChanges": true,
+    "newArtifactsUnderWorkspaceTmp": true,
+    "v1V4PlansAndReceiptsRemainUnchanged": true
+  }
+}

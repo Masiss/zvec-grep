@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-zvec-v080-partial-build-resume-v10",
+  "status": "frozen-before-resume",
+  "priorRun": {
+    "planSha256": "d01669b760afb6178d6954d0e5ccbc0fba3fc5ee0953f610db3e83e78186d2e5",
+    "result": "v9 supervisor correctly contained the process group. Build reached 40/83 and stopped on a second direct-header <cstdint> compile error in wal_file.h; no library was produced.",
+    "logSha256": "018bc2e4cd7344f06ec86bfb6d8f620f30676804f0f70f4b009d30d2f1b8338b",
+    "timeOutcomeSha256": "cea8a7cea948bb8be3d32e8a75c4c8c1022bce49f9a3f7545dc682da84146828",
+    "diskSamplesSha256": "08faba15b0eb32d25e96b59471c26f547393f9197be3fbfe09ff18b708a661c0"
+  },
+  "source": {
+    "repository": "https://github.com/alibaba/zvec",
+    "version": "v0.8.0",
+    "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "tree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "profileSource": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+    "basePatchSha256": "bc663b0e788e97dc23fafe226143e44dd08560f7093a64d8528fe8ee8c196cd9",
+    "checkpointPatchSha256": "ce0fea34cd2641a1c291cff27df12481c751b2b90245e8a5b119218094dedd48",
+    "walPatch": ".tmp/indexing-perf-20261127/native-profile-source-v7-wal-cstdint.patch",
+    "walPatchSha256": "cb33b2f01db1050eb7f28bda6770238eff6174f823280bb85b244f51ab736a86",
+    "updatedSourceLedger": ".tmp/indexing-perf-20261127/native-profile-source-v7.sha256",
+    "updatedSourceLedgerSha256": "43e009d41e4703b7f00eb0f8b41c51c5e055acea736d7802854ffd6b7e9f9bc6",
+    "pristineSourceUntouched": true
+  },
+  "reusedBuildState": {
+    "root": ".tmp/indexing-perf-20261127/native-build-v2",
+    "sizeBeforeRunBytes": 1365929984,
+    "cmakeDryRunFinding": "Ninja requests CMake regeneration before remaining compile work. Arrow remains fully disconnected and uses the pinned local Boost and Thrift source paths.",
+    "expectedLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so"
+  },
+  "build": {
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v2 --target zvec_c_api -- -j 1",
+    "supervisor": ".tmp/indexing-perf-20261127/run-native-build-v10-guard.py",
+    "supervisorSha256": "141751699720f8116759d029b3ba45af76ccd4961506a2093bfc6bf36ab4aeb5",
+    "supervisionModel": "subprocess.start_new_session; process group id must equal child pid; monitor and disk sampler remain outside the build group",
+    "maxRuntimeSeconds": 3600,
+    "networkPolicy": "No fetch; nested Arrow FetchContent remains fully disconnected."
+  },
+  "resourceEnvelope": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1,
+    "diskFilesystem": "/home",
+    "diskAvailableBeforeBytes": 14019252224,
+    "diskGuardBytes": 11005853696,
+    "diskHardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 3013398528,
+    "diskMonitorIntervalSeconds": 1
+  },
+  "outputs": {
+    "log": ".tmp/indexing-perf-20261127/native-build-v10.log",
+    "timeOutcome": ".tmp/indexing-perf-20261127/native-build-v10-time.json",
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v10-disk.tsv",
+    "cpuAndPeakMemory": "not measured as build acceptance; capture workload metrics in later scoped indexing runs"
+  },
+  "safety": {
+    "resumePartialBuildOnly": true,
+    "noCleanOrDelete": true,
+    "keepAllPreviousPlansAndReceipts": true,
+    "fixedDiskGuardAndHardFloor": true,
+    "fixedMemoryCpuAndTasksLimits": true,
+    "monitorVerifiedBuildProcessGroupOnly": true,
+    "noProductionChanges": true
+  }
+}

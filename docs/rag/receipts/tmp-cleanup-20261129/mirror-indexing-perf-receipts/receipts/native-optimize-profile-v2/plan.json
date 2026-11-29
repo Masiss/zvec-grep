@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "task": "canonical-main-potion-native-optimize-phase-profile-v2",
+  "status": "frozen-before-index-run",
+  "priorPlan": {
+    "path": ".tmp/indexing-perf-20261127/native-optimize-profile-v1-plan.json",
+    "sha256": "57276b910969c403d2260da0382201ccf507cb58483ea46899e85603abbac327",
+    "note": "Reuses the frozen v6 dataset and CLI arguments; binds the now-built v0.8.0 diagnostic library and the current v9 process-group supervisor."
+  },
+  "runtime": {
+    "binary": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/bin/zg",
+    "binarySha256": "3f0cabec31197fd70edc08a1cf39ba1e317cb59efeb64fbfc7d537887b6a8c09",
+    "sourceCommit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "nativeInitConfig": "The canonical-main binary retains initialize(None); only LD_LIBRARY_PATH redirects the C API library to this diagnostic build.",
+    "diagnosticLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so",
+    "diagnosticLibrarySha256": "8a23cd71c211a8d7f53abe0295e684a6ee933e18e62bd4ec3daebd33a90e4401",
+    "baselineLibrarySha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+    "abiEvidence": "ldd -r has no unresolved relocations; all 376 defined dynamic C API symbols match the baseline artifact.",
+    "zvecVersion": "0.8.0",
+    "zvecCommit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "zvecTree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "profileSourcePatches": [
+      {"path": ".tmp/indexing-perf-20261127/native-profile-source-v5.patch", "sha256": "bc663b0e788e97dc23fafe226143e44dd08560f7093a64d8528fe8ee8c196cd9"},
+      {"path": ".tmp/indexing-perf-20261127/native-profile-source-v6-rocksdb-checkpoint.patch", "sha256": "ce0fea34cd2641a1c291cff27df12481c751b2b90245e8a5b119218094dedd48"},
+      {"path": ".tmp/indexing-perf-20261127/native-profile-source-v7-wal-cstdint.patch", "sha256": "cb33b2f01db1050eb7f28bda6770238eff6174f823280bb85b244f51ab736a86"}
+    ]
+  },
+  "model": {
+    "reference": "local/potion-code-16m-v2",
+    "revision": "e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b",
+    "modelSha256": "75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c",
+    "tokenizerSha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45",
+    "device": "CPU",
+    "modelCache": "/home/masis/.cache/zvec-grep/core-acceptance-20261124/home/models",
+    "embeddingConcurrency": 2,
+    "batchSize": 256,
+    "maxInputTokens": 1024,
+    "maxFileBytes": 2097152
+  },
+  "dataset": {
+    "archiveSha256": "7f4f06711bb19717dc68243b54b2d6d7c742bfa85b7b5dc3dfdd1dab053543ba",
+    "archiveRegularFiles": 5202,
+    "archiveRegularBytes": 279269652,
+    "frozenSourceWorkspace": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/run-e/arm-a/workspace",
+    "scratchWorkspace": ".tmp/indexing-perf-20261127/native-optimize-profile-v2/workspace",
+    "scratchCopyMode": "Copy regular files into task .tmp; recreate symlinks; exclude only the prior .zvec-grep index; source manifest verified equal before run.",
+    "sourceRegularFiles": 5202,
+    "sourceRegularBytes": 279269652,
+    "sourceManifestSha256": "caf7fac48e5d4c7efcc68c7f2d3aa139a2c7ed66e8752067cbcd970a1be930ba",
+    "symlinkCount": 0,
+    "expectedIndexedFiles": 1495,
+    "expectedEntities": 23587,
+    "expectedIndexedSourceBytes": 19367901,
+    "expectedStorageBytesReference": 168898098,
+    "expectedStorageBytesUse": "Reference only; report actual source bytes and storage bytes separately."
+  },
+  "indexCommand": {
+    "mode": "direct",
+    "args": [
+      "--mode", "direct",
+      "--embedding", "local/potion-code-16m-v2",
+      "--device", "cpu",
+      "--embedding-concurrency", "2",
+      "--reset-paths",
+      "--max-filesize", "2M",
+      "--hidden=false",
+      "--follow=false",
+      "--no-ignore=false",
+      "--nested-git=true",
+      "--debug",
+      "--color", "never"
+    ],
+    "globExcludes": [
+      "!/.tmp/**", "!/.local/**", "!/.work/**", "!/node_modules/**", "!**/target/**",
+      "!/dist/**", "!research/**/artifacts/**", "!research/**/runs/**",
+      "!research/**/predictions/**", "!research/**/pilot/**"
+    ],
+    "instrumentation": {
+      "ZVEC_DIAG_ROCKSDB_MEMORY": "1",
+      "ZVEC_DIAG_FTS_WRITE_BUFFER_SIZE_BYTES": "unset (baseline native setting, 128 MiB)",
+      "LD_PRELOAD": "unset; no prior allocation-boundary probe"
+    }
+  },
+  "isolation": {
+    "systemdScopeTemplate": "systemd-run --user --scope --collect --property=MemoryMax=3584M --property=MemorySwapMax=0 --property=CPUQuota=200% --property=TasksMax=256 /usr/bin/timeout --signal=TERM --kill-after=15s 1500s /usr/bin/python3 <runner> --arm b --workspace <scratch-workspace> --outdir <measure-dir> --port 18447",
+    "scopeExpected": {"memoryMaxBytes": 3758096384, "memorySwapMaxBytes": 0, "cpuQuota": "200%", "tasksMax": 256},
+    "runnerCgroupVerification": "Must pass verify_cgroup() before the direct index starts.",
+    "diskAvailableBeforeBytes": 13945057280,
+    "diskAbortGuardBytes": 11005853696,
+    "diskHardFloorBytes": 10737418240,
+    "externalCpuAndHostMemory": "Sampled as telemetry only; neither is an admission or abort threshold.",
+    "timeoutSeconds": 1200
+  },
+  "measurements": {
+    "oneSecondSamples": ["process RSS/PSS/PSS_Anon/PSS_File/anonymous/swap/threads/CPU/IO", "cgroup memory.current/peak/anon/file/swap/events/cpu.stat"],
+    "nativePhaseEvents": "ZVEC_NATIVE_PHASE wall_us and process_cpu_us in index.log; retain parent and child intervals separately.",
+    "nativeRocksdbEvents": "Per-CF memtable/readers/cache/flush/compaction properties and mallinfo2 from index.log.",
+    "stages": ["collection optimize seal/snapshot", "task planning", "serial task execution", "ReduceScalar", "ReduceVectorIndex", "ReduceFts", "FTS feed/reduce/flush/close", "RocksDB CompactRange", "move/open output segments", "manifest publication/retirement"],
+    "timingRule": "Collection task dispatch and vector/FTS reductions are serial in source. Do not sum nested parent/child timings or process CPU values as non-overlapping shares.",
+    "qualityAndCorrectness": "Check index command result, ready status, expected counts, and `validate`/integrity output if supported; do not change gold or retrieval semantics.",
+    "instrumentationClass": "Diagnostic run; not a clean performance-speed claim."
+  },
+  "outputs": {
+    "measureDirectory": ".tmp/indexing-perf-20261127/native-optimize-profile-v2/run-1/measure",
+    "requiredFiles": ["index.log", "status-after-index.log", "samples.jsonl", "timeline.jsonl", "commands.json", "outcome.json"],
+    "sourceAfterRunVerification": "Rehash original frozen source workspace and compare to pre-run manifest; verify scratch index did not modify source files."
+  },
+  "safety": {
+    "scratchOnly": true,
+    "noProductionOrExistingIndexChanges": true,
+    "noModelConcurrencyChunkingOrRuntimeChanges": true,
+    "noResourceCapChanges": true,
+    "noRetrievalQualityClaimsFromThisRun": true,
+    "preserveAllPriorPlansAndReceipts": true
+  }
+}

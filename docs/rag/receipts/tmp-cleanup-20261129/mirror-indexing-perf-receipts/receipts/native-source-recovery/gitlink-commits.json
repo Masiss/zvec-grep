@@ -1,0 +1,21 @@
+{
+  "tag": "zvec-v0.8.0",
+  "commits": {
+    "FastPFOR": "2be1f976935b8ff9296b029f574d7f964be9d35d",
+    "RaBitQ-Library": "de793e8a978a51a7031efefe96573043e8251bb7",
+    "antlr4": "7a3f40bc341ddfb463d6e0aa1a6265064d020cb6",
+    "arrow": "ee4d09ebef61c663c1efbfa4c18e518a03b798be",
+    "cppjieba": "b3602bef7d1f67521a61788a74fb5801a0e62cd3",
+    "gflags": "e171aa2d15ed9eb17054558e0b3a6a413bb01067",
+    "glog": "8f9ccfe770add9e4c64e9b25c102658e3c763b73",
+    "googletest": "703bd9caab50b139428cea1aaff9974ebee5742e",
+    "limonp": "9d74077dfcdf8073536c97a00bb79d7a3c3fdaba",
+    "lz4": "5ff839680134437dbf4678f3d0c7b371d84f4964",
+    "magic_enum": "83ab7f4f578bd00e1026a7cd9f7baa4f1a62cbeb",
+    "rocksdb": "6a436150417120a3f9732d65a2a5c2b8d19b60fc",
+    "Snowball": "cd195b51e948a902a4312f023f4a14392516a543",
+    "sparsehash": "f93c0c69e959c1c77611d0ba8d107aa971338811",
+    "utf8proc": "e5e799221b45bbb90f5fdc5c69b6b8dfbf017e78",
+    "yaml-cpp": "9a3624205e8774953ef18f57067b3426c1c5ada6"
+  }
+}

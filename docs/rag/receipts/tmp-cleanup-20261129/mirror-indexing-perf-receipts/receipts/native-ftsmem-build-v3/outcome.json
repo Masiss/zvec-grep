@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v3-build",
+  "planSha256": "803fbd633b4f2cba79f79d19dab83dcea3579e595015dab89ae31ea02e785dc6",
+  "runContractSha256": "de1c187cfc7a84efdca315d0900f2064ecf854f5ea5dc46e6fa324db25aab6cf",
+  "status": "BUILD_FAILED_SECOND_SOURCE_COMPATIBILITY_DEFECT",
+  "build": {
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v1 --target zvec_c_api -- -j 1",
+    "exitCode": 1,
+    "failedTranslationUnit": "thirdparty/rocksdb/rocksdb-8.1.1/trace_replay/trace_record_result.cc.o",
+    "rootCause": "Pinned RocksDB public header include/rocksdb/trace_record_result.h uses uint64_t without including <cstdint>; GCC 16.2.1 rejects it when compiled without a transitive declaration.",
+    "classification": "diagnostic-build compatibility defect in vendored upstream dependency source; not an engine runtime behavior finding",
+    "completedActions": 205,
+    "runtimeSeconds": 607.42,
+    "userCpuSeconds": 571.68,
+    "systemCpuSeconds": 31.17,
+    "peakRssKiB": 810568,
+    "swaps": 0,
+    "log": ".tmp/indexing-perf-20261127/native-build-v3.log",
+    "logSha256": "8d86fc5105c78d3bf6ba9ee60c6fb43f0f57d61e78914bdc63a7278d513ca1ae",
+    "timeReceipt": ".tmp/indexing-perf-20261127/native-build-v3.time",
+    "timeReceiptSha256": "2243b4e6a9f073531e114f19ffbbf6fd4a1f329c8b2f1a8b13abc36fc183803d",
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v3-disk.tsv",
+    "diskSamplesSha256": "77cde00617e0c1a57eefcb599b4d75b2130328d1b13b93ba4d8daf37dc95cdd3",
+    "scopeLog": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v3/build-scope.log",
+    "scopeLogSha256": "b5adba177d4695489efb8689f1cdb5c0ce74ce2f7a765b7547419730e71863bf"
+  },
+  "disk": {
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "availableAtBuildExitBytes": 11694522368,
+    "guardTriggered": false,
+    "libraryProduced": false
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256
+  },
+  "recovery": {
+    "scratchOnlyChange": "Add explicit <cstdint> include to RocksDB trace_record_result.h in diagnostic profile source.",
+    "pristineSourceChanged": false,
+    "productSourceChanged": false,
+    "nextAction": "Freeze profile source v4 and a new run contract, then resume the incremental CMake target under the same disk guard."
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v3-run-v1",
+  "status": "frozen-before-syntax-check-or-build",
+  "planSha256": "803fbd633b4f2cba79f79d19dab83dcea3579e595015dab89ae31ea02e785dc6",
+  "sourcePatchSha256": "46158cba36a77f0b81dc0d6c9a1387694a51c18a8eca98c7baa2c43527f90231",
+  "sourceLedgerSha256": "958f9b6b4eb67f4b56e9cd4baacc1c5799d8bf36072c124bd74d4e429ab0c465",
+  "compatibilityFix": {
+    "file": "thirdparty/rocksdb/rocksdb-8.1.1/db/blob/blob_file_meta.h",
+    "sha256": "310f42bd44fc3ae3fbcdc2475360ae36e0a01b06736bbde7f6b19b3745f5382a",
+    "change": "Explicit <cstdint> include in diagnostic profile source"
+  },
+  "syntaxCheck": {
+    "script": ".tmp/indexing-perf-20261127/syntax-check-rocksdb-blobmeta-v3.py",
+    "scriptSha256": "5dcb549f66b5ab8962f6388e3cedcfe811981e9b984398e27fe5a0340d85af90",
+    "output": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v3/syntax-check.log"
+  },
+  "build": {
+    "script": ".tmp/indexing-perf-20261127/build-native-zvec-v3-guard.sh",
+    "scriptSha256": "39d2330ae6a9fd272a28e1406b0ac81b6527e300ea5d09759134e28273b7d486",
+    "target": "zvec_c_api",
+    "root": ".tmp/indexing-perf-20261127/native-build-v1",
+    "log": ".tmp/indexing-perf-20261127/native-build-v3.log",
+    "timeReceipt": ".tmp/indexing-perf-20261127/native-build-v3.time",
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v3-disk.tsv",
+    "maxRuntimeSeconds": 3600
+  },
+  "disk": {
+    "availableBytesAtRunFreeze": 11719610368,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 713756672,
+    "noCleanup": true,
+    "onGuard": "terminate only this build process group and preserve all outputs; do not retry"
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1
+  },
+  "safety": {
+    "noProductionInteraction": true,
+    "noArtifactDeletion": true,
+    "noIndexOrModelDataChanges": true,
+    "noResourceLimitChanges": true,
+    "allOutputsUnderWorkspaceTmp": true
+  }
+}

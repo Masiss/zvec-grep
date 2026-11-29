@@ -1,0 +1,129 @@
+{
+  "task": "indexing-perf-20261127",
+  "purpose": "Keep small raw receipts in workspace .tmp after owner requested avoiding /tmp for new scratch artifacts.",
+  "copied_files": [
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/metadata-diff.txt",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/metadata-diff.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/content-hash-diff.txt",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/content-hash-diff.txt",
+      "bytes": 735,
+      "sha256": "1e61958bf80a8b1f8cabb545fbf81d7d8ad2974aa0754eb25ae7dee26e479299"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/build-provenance.json",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/build-provenance.json",
+      "bytes": 823,
+      "sha256": "5da98e7f87e85aab88059c783c472e22a6108d27c788f2c4c7b109e0cce94925"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/artifact-relocation.json",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/artifact-relocation.json",
+      "bytes": 1179,
+      "sha256": "9fee1802ee238d2299ee3f7d30482a51593a62b21d42a4b33a4a8a15ddd30652"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/receipt-hashes.txt",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/receipt-hashes.txt",
+      "bytes": 2310,
+      "sha256": "00ccd43c117757c74f73a24cf8fa4986ea4f6c58ed24ca47c6ef53621f042484"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/plan.json",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/plan.json",
+      "bytes": 2338,
+      "sha256": "606d803177b9ee684704b405a0b1532cf49f39ba8a1e9a4489e3d902b642e527"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/outcome.json",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/outcome.json",
+      "bytes": 4581,
+      "sha256": "fcd13feb32d6fa53d4543ea93131e07466018725dda98e36731bfebc64788498"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/run.log",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/run.log",
+      "bytes": 5241,
+      "sha256": "0e8c1c83e374594fa67943f1b05212c6c961cc69ef544e32114f4fe828850010"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-after-metadata.tsv",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/source-after-metadata.tsv",
+      "bytes": 3430,
+      "sha256": "30bf4885d24108ac2db771f88df781b6a9dbff38746f5ffa5422267f4bacc971"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-before-metadata.tsv",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/source-before-metadata.tsv",
+      "bytes": 3430,
+      "sha256": "30bf4885d24108ac2db771f88df781b6a9dbff38746f5ffa5422267f4bacc971"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-after.sha256",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/source-after.sha256",
+      "bytes": 5997,
+      "sha256": "f37dc73a2ff7417851b9d305f9c0fdda5ece07ca6ce06aad35f03bc5e1087411"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-before.sha256",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/source-before.sha256",
+      "bytes": 5997,
+      "sha256": "9ed516eae5306c7ad59b9278d28aa4fa955c7d45c1044100ee9b6ff210229bfb"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-original.sha256",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/memory-lifecycle-v1/source-original.sha256",
+      "bytes": 5997,
+      "sha256": "9ed516eae5306c7ad59b9278d28aa4fa955c7d45c1044100ee9b6ff210229bfb"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/native-source-recovery/gitlink-commits.json",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/native-source-recovery/gitlink-commits.json",
+      "bytes": 999,
+      "sha256": "c4fba86f15eb9d9193d65bebc9a72d74932e4871de71c1af4b24b4998b4167a1"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/native-source-recovery/provenance.json",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/native-source-recovery/provenance.json",
+      "bytes": 1762,
+      "sha256": "ace76943acdc400ff405871b85b4af8c89cbefda9c20a9642b020ff7706fc2a4"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/native-source-recovery/arrow-build-dependencies.json",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/native-source-recovery/arrow-build-dependencies.json",
+      "bytes": 2478,
+      "sha256": "62922853eaadebfdb3a223d81b84047b914479b95a4a2b6347f8eec15a29da55"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/native-source-recovery/gitlinks-file-ledger.sha256",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/native-source-recovery/gitlinks-file-ledger.sha256",
+      "bytes": 7941,
+      "sha256": "9cb2ace54e0ff5b3dc12f1a6c3ad276ca5a7cea47b1ac9513ac8824351e5938c"
+    },
+    {
+      "source": "/tmp/zvec-grep-indexing-perf-task-20261127/native-source-recovery/v0.8-tag-blobs.b64",
+      "copy": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/native-source-recovery/v0.8-tag-blobs.b64",
+      "bytes": 312452,
+      "sha256": "72f39515b86c5e6b6058fd99325cf6dacfec2cfcc7eac86e1490eefa655085e5"
+    }
+  ],
+  "large_existing_artifacts_not_copied": [
+    {
+      "path": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/input",
+      "reason": "122 MB disposable source/index copy; receipts contain before/after hashes; no further run will use it."
+    },
+    {
+      "path": "/tmp/zvec-grep-indexing-perf-task-20261127/native-source-recovery/gitlinks.git",
+      "reason": "672 MB recovery database; exact source provenance and blob ledgers are copied, no further source recovery operation is planned."
+    },
+    {
+      "path": "/tmp/zvec-grep-indexing-perf-task-20261127/native-v0.8.0-source",
+      "reason": "203 MB pristine source copy; the instrumented build source and its ledger remain in workspace .tmp."
+    }
+  ],
+  "originals_deleted": false
+}

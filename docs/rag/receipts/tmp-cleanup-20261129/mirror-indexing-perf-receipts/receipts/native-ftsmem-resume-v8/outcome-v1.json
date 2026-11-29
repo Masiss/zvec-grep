@@ -1,0 +1,14 @@
+{
+  "task": "native-ftsmem-zvec-v080-partial-build-resume-v8",
+  "planSha256": "adbc26e4fde7a95138dec9bcdea4aa2a9364d652ab176710a4479f336871e627",
+  "status": "NOT_LAUNCHED_SUPERSEDED",
+  "reason": "The v8 plan was frozen but not launched. Follow-up review found its prior-run state was stale: the v7 Ninja process had escaped the old group stop, advanced to action 1009/1082, and then failed on a missing <cstdint> include. The current v7 log hash no longer matches the hash recorded at the guard event. The v8 plan is preserved unchanged and must not be used to resume.",
+  "currentBuildStateAtSupersession": {
+    "lastNinjaAction": "1009/1082",
+    "failure": "RocksDB checkpoint.h did not include <cstdint>; diagnostic-only header fix is recorded separately for v9.",
+    "currentLogSha256": "846047cee72fedefd8d1eaa28f15631b47d94d393fd64770a3878dde43cd1626",
+    "logSha256AtGuardRecordedInV8": "2debd6a9ccf51908910e9cd1b31befa1a7b6f7d44e64a76d0eaaa70fcedbabd8",
+    "activeBuildProcessAtCheck": false
+  },
+  "supersedingPlan": "native-ftsmem-resume-v9/plan.json"
+}

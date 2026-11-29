@@ -1,0 +1,33 @@
+{
+  "tag": "v0.8.0",
+  "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+  "rootTree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+  "verified": {
+    "rootBlobFiles": 1597,
+    "rootBlobPayloadBytes": 36244207,
+    "directGitlinkCommits": 16,
+    "directSubmoduleBlobFiles": 11874,
+    "directSubmodulePayloadBytes": 167090365,
+    "totalMaterializedTreeBytes": 203334572,
+    "allVerifiedBy": ["git blob SHA", "file size", "mode"]
+  },
+  "paths": {
+    "pristineSource": "/tmp/zvec-grep-indexing-perf-task-20261127/native-v0.8.0-source",
+    "profileSourceCopy": "/tmp/zvec-grep-indexing-perf-task-20261127/native-v0.8.0-profile-src",
+    "gitlinkObjectDatabase": "native-source-recovery/gitlinks.git",
+    "tagBlobPayload": "native-source-recovery/v0.8-tag-blobs.b64",
+    "gitlinkFileHashLedger": "native-source-recovery/gitlinks-file-ledger.sha256"
+  },
+  "hashes": {
+    "pristineSourceLedger": "1100b9c4ca2b972bcdcd22c8ee1350891d36af9055042b58b6314c6f107445c6",
+    "copiedProfileBaseLedgerBeforeBuildTweaks": "1100b9c4ca2b972bcdcd22c8ee1350891d36af9055042b58b6314c6f107445c6",
+    "gitlinkFileHashLedger": "9cb2ace54e0ff5b3dc12f1a6c3ad276ca5a7cea47b1ac9513ac8824351e5938c",
+    "tagBlobPayload": "72f39515b86c5e6b6058fd99325cf6dacfec2cfcc7eac86e1490eefa655085e5"
+  },
+  "nestedGitlinksNotMaterialized": {
+    "count": 5,
+    "scope": ["PHP runtime", "Arrow test/parquet fixtures", "cppjieba limonp pointer (same exact top-level limonp commit is materialized)", "gflags docs"],
+    "coreBuildAssessment": "No core zvec target references identified; Arrow test fixtures and docs only."
+  },
+  "buildStatus": "No configure or native build has run yet. The profile-source copy contains only bounded build-job edits; pristine source remains unchanged."
+}

@@ -1,0 +1,16 @@
+606d803177b9ee684704b405a0b1532cf49f39ba8a1e9a4489e3d902b642e527  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/plan.json
+5da98e7f87e85aab88059c783c472e22a6108d27c788f2c4c7b109e0cce94925  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/build-provenance.json
+fcd13feb32d6fa53d4543ea93131e07466018725dda98e36731bfebc64788498  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/outcome.json
+0e8c1c83e374594fa67943f1b05212c6c961cc69ef544e32114f4fe828850010  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/run.log
+9ed516eae5306c7ad59b9278d28aa4fa955c7d45c1044100ee9b6ff210229bfb  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-before.sha256
+9ed516eae5306c7ad59b9278d28aa4fa955c7d45c1044100ee9b6ff210229bfb  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-original.sha256
+f37dc73a2ff7417851b9d305f9c0fdda5ece07ca6ce06aad35f03bc5e1087411  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-after.sha256
+30bf4885d24108ac2db771f88df781b6a9dbff38746f5ffa5422267f4bacc971  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-before-metadata.tsv
+30bf4885d24108ac2db771f88df781b6a9dbff38746f5ffa5422267f4bacc971  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/source-after-metadata.tsv
+1e61958bf80a8b1f8cabb545fbf81d7d8ad2974aa0754eb25ae7dee26e479299  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/content-hash-diff.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/metadata-diff.txt
+9fee1802ee238d2299ee3f7d30482a51593a62b21d42a4b33a4a8a15ddd30652  /tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1/artifact-relocation.json
+9038ca9e9e0cfbdfc59538d7beda906767ece1a01a8f2501ea32ca7b5de7437b  /tmp/zvec-grep-indexing-perf-task-20261127/native_memory_lifecycle.rs
+342348ab6e28ff61264d52e1900a879532612c88c7f01645b8c0840ba80c8dd4  /tmp/zvec-grep-indexing-perf-task-20261127/native-memory-lifecycle
+9dff3643e3ed496189e0543368e1c76508daab3a36a1735ba8f92aa9e4d814f3  /tmp/zvec-grep-indexing-perf-target-20261127/release/zg
+5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e  /tmp/zvec-grep-indexing-perf-target-20261127/release/libzvec_c_api.so

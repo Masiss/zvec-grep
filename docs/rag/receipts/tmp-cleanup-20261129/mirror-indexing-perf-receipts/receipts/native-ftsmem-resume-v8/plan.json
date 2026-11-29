@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-zvec-v080-partial-build-resume-v8",
+  "status": "frozen-before-resume",
+  "priorRun": {
+    "plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v7/plan.json",
+    "planSha256": "7b1579860a73deb3f34bea1aed8451a31bfc294598df3eb5bf27837922629a14",
+    "result": "The v7 runner exited 86 after the disk guard crossed; no diagnostic library was produced. Last complete Ninja action in the build log was 749/1082. Partial CMake state is retained.",
+    "buildLogSha256": "2debd6a9ccf51908910e9cd1b31befa1a7b6f7d44e64a76d0eaaa70fcedbabd8",
+    "diskSamplesSha256": "c3a92231435ff4508678cade07fbfbd5c870dfd8a94ca14083ea36b737bd76a3",
+    "timeFile": "native-build-v5.time",
+    "timeFileWasEmpty": true
+  },
+  "source": {
+    "repository": "https://github.com/alibaba/zvec",
+    "version": "v0.8.0",
+    "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "tree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "profileSource": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+    "profilePatch": ".tmp/indexing-perf-20261127/native-profile-source-v5.patch",
+    "profilePatchSha256": "bc663b0e788e97dc23fafe226143e44dd08560f7093a64d8528fe8ee8c196cd9",
+    "profileSourceLedger": ".tmp/indexing-perf-20261127/native-profile-source-v5.sha256",
+    "profileSourceLedgerSha256": "88e6818a9dec8742531754d1369863798ea8b5578b41b48335545abf1324be14",
+    "pristineSourceUntouched": true
+  },
+  "reusedBuildState": {
+    "root": ".tmp/indexing-perf-20261127/native-build-v2",
+    "sizeBeforeRunBytes": 1358970880,
+    "cmakeCacheSha256": "a2e97acd1230696d64a173610c4ba546e0f3dc59a2fde4f8ca959394780f462d",
+    "ninjaGraphSha256": "d7eb19ab435b614229e1a439ccb6ee4a85f6517bbb89cd5e42640524fdaa411d",
+    "arrowCacheSha256": "4524c04f756b315d8ef1476dbc96b2355883e02a357b48552daa8e907329f2ff",
+    "cmakeDryRunFinding": "Ninja reports a CMake regeneration before remaining compile actions. Arrow cache has FETCHCONTENT_FULLY_DISCONNECTED=ON and pinned local Boost/Thrift source paths; unexpected missing dependencies must fail closed without network."
+  },
+  "build": {
+    "target": "zvec_c_api",
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v2 --target zvec_c_api -- -j 1",
+    "runner": ".tmp/indexing-perf-20261127/build-native-zvec-v8-guard.sh",
+    "runnerSha256": "bff8e764dc0f9e5b3a4e4c7e85a5cae8fc2841f145c2e705ff2d4f3086490758",
+    "maxRuntimeSeconds": 3600,
+    "expectedLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so",
+    "networkPolicy": "Fully disconnected nested Arrow configuration; no dependency fetch or system substitution."
+  },
+  "resourceEnvelope": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1,
+    "diskFilesystem": "/home",
+    "diskAvailableBeforeBytes": 14040899584,
+    "diskGuardBytes": 11005853696,
+    "diskHardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 3035005888,
+    "diskMonitorIntervalSeconds": 1
+  },
+  "outputs": {
+    "log": ".tmp/indexing-perf-20261127/native-build-v8.log",
+    "time": ".tmp/indexing-perf-20261127/native-build-v8.time",
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v8-disk.tsv",
+    "librarySha256": "record only after successful build and ABI/dependency checks"
+  },
+  "safety": {
+    "reusePartialBuild": true,
+    "cleanOrDeleteArtifacts": false,
+    "preserveV7PlanAndReceipts": true,
+    "stopOwnBuildAtFixedDiskGuard": true,
+    "doNotSignalOtherProcesses": true,
+    "doNotChangeResourceLimits": true,
+    "noProductionIndexOrRuntimeChanges": true
+  }
+}

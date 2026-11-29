@@ -1,0 +1,31 @@
+{
+  "task": "indexing-perf-20261127",
+  "action": "remove one approved regenerable task-specific Cargo target cache",
+  "path": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/target",
+  "approved_by_user": "Approve removing the task-specific Cargo target",
+  "baseline_runtime_copies_preserved": {
+    "zg": {
+      "target_sha256": "3f0cabec31197fd70edc08a1cf39ba1e317cb59efeb64fbfc7d537887b6a8c09",
+      "preserved_runtime_sha256": "3f0cabec31197fd70edc08a1cf39ba1e317cb59efeb64fbfc7d537887b6a8c09",
+      "bytes": 64822616
+    },
+    "native": {
+      "target_sha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+      "preserved_runtime_sha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+      "bytes": 41462640
+    }
+  },
+  "frozen_receipts_deleted": false,
+  "production_indexes_or_models_touched": false,
+  "native_partial_build_touched": false,
+  "utc_epoch_seconds": 1795790576.5118916,
+  "size_measurements": {
+    "du_apparent_bytes_unique_paths": 1250345445,
+    "du_allocated_bytes_before_removal": 1260974080,
+    "sum_st_size_counting_hardlinks": 1388853229,
+    "df_available_before_bytes": 10782863360,
+    "df_available_after_observed_bytes": 11924258816,
+    "df_net_change_bytes": 1141395456,
+    "df_net_change_note": "Observed filesystem free delta is lower than du allocation and includes concurrent filesystem activity; no claim that every allocated byte became free."
+  }
+}

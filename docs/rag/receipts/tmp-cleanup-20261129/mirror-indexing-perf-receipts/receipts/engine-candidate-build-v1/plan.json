@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "task": "engine-candidate-release-build-v1",
+  "status": "frozen-before-build",
+  "objective": "Build the isolated indexing candidate CLI for scratch baseline/candidate profiling; no tests, install, or production runtime changes in this build operation.",
+  "repository": {
+    "candidateWorktree": "/tmp/zvec-grep-indexing-perf-20261127",
+    "branch": "codex/indexing-perf-candidate-20261127",
+    "baseCommit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "sourceHashes": {
+      "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs": "be4ce5b1e03942f36b002c8c13b5f839e58cbbfd55fc830debcd784a90afceb0",
+      "rust/crates/zg-engine/src/pipelines/indexing/storage.rs": "80b21db317d9cec9a54ea4ba6d9f8c78ea5666b776f0ea166b296c48de99bfba",
+      "rust/crates/zg-engine/src/storage/fragments/mod.rs": "4b7eb81bc2b9be0778b79ad36a5d8b3ce453932aff7902d0b0943ac85713d51b",
+      "rust/crates/zg-engine/src/storage/fragments/tests.rs": "82b9fb7bd13aeceeedea2d18ee8b9de4aa2ec8f28a894a1cb67d278b28aa25c1",
+      "rust/crates/zg-engine/src/storage/store/mod.rs": "0d8689c079b16f567530f5d1f8020e8b809c98792295bb2136b513664876178a",
+      "rust/crates/zg-engine/src/storage/store/tables_tests.rs": "86dd42092e5c8bc3a597a5a8225e33bcb6ed96d0d844684c1b0c73d126dbb97d",
+      "rust/crates/zg-engine/src/storage/mod.rs": "4b37e30565fd8a03e1c65c57d24bca0e9d0b64ca819758cf8088f7df2cc0f9b3",
+      "rust/crates/zg-engine/src/storage/zvec.rs": "02a68ec3b6d7cc92119223a1b1ed3392baa01d8275608c58932cb940e96909a5",
+      "rust/crates/zg-engine/src/storage/zvec_resources.rs": "020aeaf8834056c847d890d47a6ffe0f17efc0c4a5a410ba129ea5ae953864ca"
+    }
+  },
+  "baselineRuntime": {
+    "binary": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/bin/zg",
+    "sha256": "3f0cabec31197fd70edc08a1cf39ba1e317cb59efeb64fbfc7d537887b6a8c09",
+    "nativeLibrary": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib/libzvec_c_api.so",
+    "nativeLibrarySha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+    "onnxRuntime": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib/libonnxruntime.so.1",
+    "onnxRuntimeSha256": "3c8181b339025dd18899916357e74290029722e1d5a5778b4071a733f813420d",
+    "model": "local/potion-code-16m-v2",
+    "modelCache": "/home/masis/.cache/zvec-grep/core-acceptance-20261124/home/models"
+  },
+  "build": {
+    "command": [
+      "cargo",
+      "build",
+      "--manifest-path",
+      "/tmp/zvec-grep-indexing-perf-20261127/rust/Cargo.toml",
+      "-p",
+      "zg",
+      "--bin",
+      "zg",
+      "--release",
+      "--locked",
+      "--offline"
+    ],
+    "targetDir": ".tmp/indexing-perf-20261127/rust-target-engine-candidate-v1",
+    "profile": "release",
+    "CARGO_PROFILE_RELEASE_DEBUG": "0",
+    "CARGO_INCREMENTAL": "0",
+    "CARGO_BUILD_JOBS": "2",
+    "CARGO_NET_OFFLINE": "true",
+    "ORT_DYLIB_PATH": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib/libonnxruntime.so.1",
+    "TMPDIR": ".tmp/indexing-perf-20261127/tmp-cargo",
+    "expectedTargetUpperBytes": 2000000000,
+    "priorDevTestTargetBytes": 2458802141,
+    "diskWatcher": ".tmp/indexing-perf-20261127/engine-candidate-build-v1/guarded_build.py",
+    "diskWatcherSha256": "2f73fe1c7b7837276238df400204c6266c5c102109c965deda7dca41f002af4a",
+    "maxRuntimeSeconds": 1200
+  },
+  "resourceEnvelope": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "diskHardFloorBytes": 10737418240,
+    "diskAbortGuardBytes": 11005853696,
+    "diskFreeBeforeBytes": 11874054144
+  },
+  "safety": {
+    "candidateOnly": true,
+    "noSourceEditsInBuildOperation": true,
+    "noProductionInteraction": true,
+    "noInstallMergeReleaseOrDeploy": true,
+    "processGroupKilledOnlyIfBuildGuardTrips": true
+  }
+}

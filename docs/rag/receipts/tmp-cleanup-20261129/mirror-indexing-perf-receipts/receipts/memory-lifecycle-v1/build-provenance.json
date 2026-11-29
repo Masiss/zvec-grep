@@ -1,0 +1,15 @@
+{
+  "candidateWorktree": "/tmp/zvec-grep-indexing-perf-20261127",
+  "candidateBaseCommit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+  "buildMethod": "Direct rustc link of the frozen probe against the already-built zvec-rust 0.8.0 rlib; no native rebuild.",
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+  "probeSha256": "342348ab6e28ff61264d52e1900a879532612c88c7f01645b8c0840ba80c8dd4",
+  "zvecRustRlib": "/tmp/zvec-grep-indexing-perf-target-20261127/release/deps/libzvec_rust-d99f513ee18f7759.rlib",
+  "nativeLibrary": {
+    "path": "/tmp/zvec-grep-indexing-perf-target-20261127/release/libzvec_c_api.so",
+    "sha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e"
+  },
+  "model": null,
+  "indexFormat": 3,
+  "planSha256": "606d803177b9ee684704b405a0b1532cf49f39ba8a1e9a4489e3d902b642e527"
+}

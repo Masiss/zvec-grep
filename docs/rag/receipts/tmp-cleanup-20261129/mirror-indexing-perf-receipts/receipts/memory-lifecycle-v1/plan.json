@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "task": "native-zvec-memory-lifecycle-v1",
+  "status": "frozen-before-run",
+  "purpose": "Measure native zvec process memory across initialize, open, full document iteration, collection close, library shutdown, and glibc malloc_trim using a disposable copy of a v6 scratch collection.",
+  "source": {
+    "origin": "v6 arm-b scratch fragment collection",
+    "originalTreeSha256": "244d9bbf95cb18d33c8f4c4b874b3d2efdb44847cd5decbafc52a487530ae640",
+    "copyPath": "/tmp/zvec-grep-indexing-perf-20261127/memory-lifecycle-v1/input/fragments_bf8b",
+    "copyBytes": 122337512,
+    "perFileContentHashLedger": "source-before.sha256",
+    "ledgerSha256": "9ed516eae5306c7ad59b9278d28aa4fa955c7d45c1044100ee9b6ff210229bfb",
+    "expectedDocuments": 29335,
+    "expectedPkTextRawFp16Digest": "abbbebd0eaca70a88dd50f6a03986d2ab29631fba132acf18ac247e12889441b",
+    "mutationPolicy": "Only the disposable copy is opened. zvec read_only mode previously touched a Proxima source file, so no original v6 path is used and this copy is never reused. Hash and metadata ledgers are captured before and after."
+  },
+  "nativeConfig": {
+    "wrapperVersion": "zvec-rust 0.8.0",
+    "memoryLimitBytes": 3006477107,
+    "numThreadsPerPool": 2,
+    "queryThreads": 2,
+    "optimizeThreads": 2
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "diskFloorBytes": 10737418240
+  },
+  "operation": {
+    "readOnlyCollectionOpen": true,
+    "iteration": "Iterate all documents with include_vector=true, retaining no documents; count documents and aggregate field_count only.",
+    "lifecycle": ["startup", "initialized", "initialized_idle_5s", "opened", "iterated_all_docs", "closed", "closed_idle_5s", "shutdown", "shutdown_idle_5s", "after_malloc_trim", "trimmed_idle_5s"],
+    "idleSeconds": 5
+  },
+  "metrics": [
+    "elapsed wall timeline",
+    "process RSS/PSS/anonymous/swap and VmHWM",
+    "glibc mallinfo2 uordblks/fordblks/hblkhd/keepcost",
+    "process user/system CPU time and thread count",
+    "cgroup memory.current/peak/swap.current/anon/file"
+  ],
+  "nonGoals": ["No model loading or embedding", "No indexing or optimize", "No production path", "No original v6 source path opened through the native API", "No engine source changes"]
+}

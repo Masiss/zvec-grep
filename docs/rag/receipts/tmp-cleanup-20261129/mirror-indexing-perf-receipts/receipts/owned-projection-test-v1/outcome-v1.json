@@ -1,0 +1,46 @@
+{
+  "task": "owned-projection-memory-candidate-test-v1",
+  "attempt_1": {
+    "result": "BUILD_ENVIRONMENT_FAILURE",
+    "cause": "The zg-engine build script attempted to download the pinned ONNX Runtime 1.21.0 archive and received HTTP 404 before crate compilation or tests."
+  },
+  "attempt_2": {
+    "result": "PARTIAL_TEST_PASS",
+    "native_runtime_provenance": {
+      "zvec_sha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+      "onnxruntime_version": "1.21.0",
+      "onnxruntime_sha256": "3c8181b339025dd18899916357e74290029722e1d5a5778b4071a733f813420d"
+    },
+    "suite_result": {
+      "passed": 784,
+      "failed": 11,
+      "ignored": 28,
+      "process_exit_code": 101,
+      "test_process_duration_seconds": 113.18
+    },
+    "candidate_affected_modules": {
+      "storage_tests_passed": 193,
+      "indexing_pipeline_tests_passed": 43,
+      "cgroup_resource_tests_passed": 10,
+      "failures_in_these_modules": 0
+    },
+    "unrelated_failures": {
+      "authorization": 2,
+      "path_search": 9,
+      "evidence": "The path-search fixture TempDirs were placed under the main worktree .tmp via TMPDIR. workspace_scan() calls find_nearest_workspace(), so the fixture paths had the real main workspace as an ancestor; failure output returned main-source paths such as src/cli/auth.ts and rust/crates/zg-engine/src/pipelines/path_search.rs instead of fixture files. This is a test-environment contamination inferred from the exact TMPDIR and source call chain. Two authorization subprocess tests failed with ENOENT while granting isolated fixtures; their cause is not established."
+    },
+    "disk": {
+      "free_before_bytes": 14948323328,
+      "free_after_bytes": 13959921664,
+      "abort_guard_bytes": 11005853696,
+      "hard_floor_bytes": 10737418240,
+      "target_dir_bytes_after": 2458802141
+    },
+    "log": ".tmp/indexing-perf-20261127/receipts/owned-projection-test-v1/run-v2.log",
+    "log_sha256": "2a03cc2dd7e066a38e0491a67b7105691bc6d6d746cd390dd9f4e2c407549dc0",
+    "limitations": [
+      "No CPU time, peak RSS, PSS or cgroup memory counter was captured for this non-benchmark test run.",
+      "The 11 unrelated failures were not rerun under a TMPDIR outside the project workspace; the repository .tmp layout is preserved as requested."
+    ]
+  }
+}

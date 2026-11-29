@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "reason": "Keep raw measurements outside the temporary Git worktree after the run.",
+  "frozenPlanUnmodified": true,
+  "relocations": [
+    {
+      "from": "/tmp/zvec-grep-indexing-perf-20261127/memory-lifecycle-v1",
+      "to": "/tmp/zvec-grep-indexing-perf-task-20261127/memory-lifecycle-v1",
+      "planSha256": "606d803177b9ee684704b405a0b1532cf49f39ba8a1e9a4489e3d902b642e527",
+      "runLogSha256": "0e8c1c83e374594fa67943f1b05212c6c961cc69ef544e32114f4fe828850010"
+    },
+    {
+      "from": "/tmp/zvec-grep-indexing-perf-20261127/native_memory_lifecycle.rs",
+      "to": "/tmp/zvec-grep-indexing-perf-task-20261127/native_memory_lifecycle.rs",
+      "sha256": "9038ca9e9e0cfbdfc59538d7beda906767ece1a01a8f2501ea32ca7b5de7437b"
+    },
+    {
+      "from": "/tmp/zvec-grep-indexing-perf-20261127/native-memory-lifecycle",
+      "to": "/tmp/zvec-grep-indexing-perf-task-20261127/native-memory-lifecycle",
+      "sha256": "342348ab6e28ff61264d52e1900a879532612c88c7f01645b8c0840ba80c8dd4"
+    }
+  ],
+  "note": "The frozen plan and run log preserve the original pre-run absolute paths; this mapping makes their current artifact locations explicit."
+}

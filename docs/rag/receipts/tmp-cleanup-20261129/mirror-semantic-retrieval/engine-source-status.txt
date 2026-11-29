@@ -1,0 +1,2 @@
+ M crates/zg-engine/src/pipelines/indexed_search/context.rs
+ M crates/zg-engine/src/pipelines/indexed_search/pipeline.rs

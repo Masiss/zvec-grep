@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v2-incremental-build-run-v1",
+  "status": "frozen-before-build-start",
+  "baseBuildPlanSha256": "2318c5d28121ce8c1634c14a99281bb1cc2669ed3ecf10384406e82ce165424c",
+  "sourcePatchSha256": "6ca86e97271b020ee742b196f0be011712151eaa774837f2d0950cdabbc5a686",
+  "syntaxCheckDisposition": {
+    "firstHarnessAttempt": "stopped before compiler invocation; duplicate compile_commands entry",
+    "correctedAttempt": "four RocksDB/FTS translation-unit variants passed; segment_helper.cc blocked because the partial build has not staged Arrow headers into external/usr/local/include",
+    "log": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v2/syntax-check-erratum-v1.log",
+    "logSha256": "7d5d30c30bb1076a7a99cb3b983c44009321dee6ca843d9baf9fbbaa4a56cd13",
+    "interpretation": "No source error reported; native CMake target must build/stage Arrow dependency before compiling segment_helper.cc"
+  },
+  "runner": {
+    "script": ".tmp/indexing-perf-20261127/build-native-zvec-v2-guard.sh",
+    "scriptSha256": "380264c4ab49acc7c042d6f39803223d8f7f89eef77652c0118f2cfd0fecef97",
+    "buildRoot": ".tmp/indexing-perf-20261127/native-build-v1",
+    "target": "zvec_c_api",
+    "jobs": 1,
+    "maxRuntimeSeconds": 3600,
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v2-disk.tsv",
+    "timeReceipt": ".tmp/indexing-perf-20261127/native-build-v2.time",
+    "buildLog": ".tmp/indexing-perf-20261127/native-build-v2.log"
+  },
+  "disk": {
+    "availableBytesAtFreeze": 11736797184,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 730943488,
+    "actionOnGuard": "terminate only this build group; preserve partial build; do not retry"
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256
+  },
+  "safety": {
+    "noProductionInteraction": true,
+    "noCleanupOrDeletion": true,
+    "noResourceLimitChanges": true,
+    "newArtifactsUnderWorkspaceTmp": true
+  }
+}

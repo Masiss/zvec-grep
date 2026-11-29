@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "task": "cgroup-resource-sizing-runtime-qual-v2",
+  "planSha256": "89d436cdb7f47d2a801194991c1b8296809ad3aebeb54fc10afbb01f944d1c0f",
+  "status": "PASS_RUNTIME_INIT_SHUTDOWN",
+  "successfulInvocation": {
+    "command": "systemd-run --user --scope --collect --property=MemoryMax=3758096384 --property=MemorySwapMax=0 --property=CPUQuota=200% --property=TasksMax=256 env LD_LIBRARY_PATH=/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib /home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/cgroup-runtime-qual-v2/runtime-probe",
+    "unit": "run-p1452930-i55988393.scope",
+    "invocationId": "4aed955d75be4c959438bbd33fe3ca34",
+    "exitCode": 0,
+    "observed": {
+      "candidateMemoryLimitBytes": 3006477107,
+      "candidateWorkersPerPool": 2,
+      "nativeInitialize": "ok",
+      "processThreadsAfterInitialize": 6,
+      "nativeShutdown": "ok",
+      "gnuTimeElapsedSeconds": 0.32,
+      "gnuTimeMaximumResidentSetKiB": 35680,
+      "gnuTimeSwaps": 0
+    },
+    "outputSha256": "666602c95cfc471bf9d2546e1fdfa3335cf180f2a11cd173d53254adc358893a",
+    "binarySha256": "c157e0e124df1b3aec7ea9cfc24b0fd6b331edf54f0bfcadf62b47a5aedfdd34"
+  },
+  "rejectedInvocationsBeforeWork": [
+    {
+      "reason": "systemd-run rejects --wait with --scope",
+      "effect": "No probe or systemd unit launched",
+      "log": "runtime.log"
+    },
+    {
+      "reason": "Sandbox denied connection to user systemd bus",
+      "effect": "No probe or systemd unit launched",
+      "log": "runtime-corrected.log"
+    }
+  ],
+  "limitations": [
+    "This qualifies cgroup path resolution and native initialization only; no collection, indexing, model, or search work ran.",
+    "GNU time reports the invocation's maximum RSS; the harness did not separately sample its own RSS/PSS or cgroup memory.current/peak.",
+    "Process thread count 6 is an init-only observation; collection-open and indexing thread counts were not measured here."
+  ],
+  "disk": {
+    "floorBytes": 10737418240,
+    "abortGuardBytes": 11005853696,
+    "availableBytesAfterRun": 11739549696,
+    "aboveFloorBytesAfterRun": 1002171456,
+    "aboveGuardBytesAfterRun": 733664000
+  }
+}

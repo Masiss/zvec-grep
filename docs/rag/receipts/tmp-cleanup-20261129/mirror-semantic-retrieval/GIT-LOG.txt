@@ -1,0 +1,7 @@
+4baaf94c99741e74a73542fd2a0e6a49488ce759 2026-11-23 14:31:38 +0700 docs: pin final diagnostic handoff state
+a2de53d948b0a9439cfde004ab9ef1eecdcfaee2 2026-11-23 14:30:39 +0700 docs: record source delivery root cause diagnosis
+a67f2e686c062c48e47a2614521099942dcdef4e 2026-11-23 13:09:22 +0700 Record public semantic retrieval evaluation and no-gain decision
+2858e5262e58a42f368f5572ee186aee6dcded22 2026-11-23 11:53:44 +0700 Record frozen H3 development task digest
+55900507f2f57f01466f998c74faaac4dd04624a 2026-11-23 11:53:44 +0700 Freeze ANTLR H3 development tasks
+fe4798458b905bb5152fea386034db8e1099e85b 2026-11-23 11:47:45 +0700 Record Phase C frozen input digests
+4a50c271985dbfac99e33af4c974bcf3c56c1cb1 2026-11-23 11:47:45 +0700 Freeze public semantic retrieval evaluation protocol

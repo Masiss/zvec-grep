@@ -1,0 +1,72 @@
+{
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v5-build-run-v1",
+  "plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v5/plan.json",
+  "planSha256": "8180dc7c1750cd647a816b17c2566bf841b984f9591ba22d818f59e1cfee29e1",
+  "status": "BUILD_FAILED_CMAKE_COMPATIBILITY",
+  "configure": {
+    "status": "PASS",
+    "log": ".tmp/indexing-perf-20261127/native-configure-v5.log",
+    "logSha256": "e6fa173d32a28d0d24c1f37167461ff392f6281ebd2b72c61a97f58ab61274c0",
+    "CMakeCacheSha256": "a2e97acd1230696d64a173610c4ba546e0f3dc59a2fde4f8ca959394780f462d",
+    "buildNinjaSha256": "d7eb19ab435b614229e1a439ccb6ee4a85f6517bbb89cd5e42640524fdaa411d",
+    "compileCommandsSha256": "1951c8cb39c9b51bc7f956a8b6d5cb504f546725127287120f74b1f9fcdaf9c9"
+  },
+  "prebuildSyntaxCheck": {
+    "status": "PASS",
+    "script": ".tmp/indexing-perf-20261127/syntax-check-rocksdb-cstdint-v5.py",
+    "log": ".tmp/indexing-perf-20261127/native-syntax-v5.log",
+    "logSha256": "a75db572bc19b815d38915a26c88f3692339e55da0c5691d3f8cafe4889234ce",
+    "translationUnits": [
+      "db/blob/blob_file_meta.cc",
+      "trace_replay/trace_record_result.cc",
+      "trace_replay/trace_record.cc"
+    ],
+    "result": "All three exact-command syntax-only checks passed."
+  },
+  "build": {
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v2 --target zvec_c_api -- -j 1",
+    "exitCode": 1,
+    "lastCompletedNinjaAction": 26,
+    "failedAction": "thirdparty/arrow/arrow/src/ARROW.BUILD-configure",
+    "rootCause": "Vendored Boost 1.88.0 libs/locale/CMakeLists.txt passes include/boost/locale.hpp to source_group(TREE .../include/boost/locale); under CMake 4.5 that file is outside the TREE prefix, so Arrow's nested configure fails. The file is separately grouped immediately after the failing call, so a scratch-only exclusion from sources_inc is a build-system compatibility fix with no compiled-source effect.",
+    "classification": "diagnostic build compatibility defect; no native library produced; not an engine runtime finding",
+    "elapsedSeconds": 19.62,
+    "userCpuSeconds": 11.31,
+    "systemCpuSeconds": 3.09,
+    "peakRssKiB": 122892,
+    "swaps": 0,
+    "libraryProduced": false,
+    "buildLog": ".tmp/indexing-perf-20261127/native-build-v5.log",
+    "buildLogSha256": "d7ff8f2db468e41dbb68fe74bc56e30f125ab9169564342b1ee04a6ff3b18bff",
+    "timeReceipt": ".tmp/indexing-perf-20261127/native-build-v5.time",
+    "timeReceiptSha256": "c8757faaf6f38f4b2063dd7a0a6da8da4d41eebc75a252bedbec87afc8f76c0d",
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v5-disk.tsv",
+    "diskSamplesSha256": "56d80f9ada0c8fb0f554a8e9b1e6ae170b5340782160fd1a64251a683980d1d1",
+    "buildRootBytesAfterFailure": 688995029,
+    "diskGuardTriggered": false
+  },
+  "dependencyFetchDeviation": {
+    "planPrecondition": "No network fetch",
+    "actual": "Arrow's nested FetchContent downloaded the pinned Boost archive during ARROW.BUILD configure; this was not surfaced as a top-level CMake download action.",
+    "dependency": "Boost 1.88.0 CMake archive",
+    "url": "https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz",
+    "pinnedSha256": "dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694",
+    "observedArchive": ".tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-subbuild/boost-populate-prefix/src/boost-1.88.0-cmake.tar.gz",
+    "observedArchiveSha256": "dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694",
+    "disposition": "Exact upstream pinned archive is preserved under .tmp and hash-matches Arrow's declared URL_HASH. No private source or workload was sent. The deviation is retained; the next run must source this verified cache and set FetchContent fully disconnected before configure."
+  },
+  "disk": {
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "lastRunnerSampleBytes": 14879244288,
+    "latestDfAfterRunBytes": 14872346624
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1
+  },
+  "nextAction": "Freeze a separate v6 run contract. Reuse the hash-verified Boost source/archive locally with FETCHCONTENT_FULLY_DISCONNECTED=ON, apply only a scratch build-file source_group compatibility patch, then configure/build under the same guard. Preserve v5 plan/outcome unchanged."
+}

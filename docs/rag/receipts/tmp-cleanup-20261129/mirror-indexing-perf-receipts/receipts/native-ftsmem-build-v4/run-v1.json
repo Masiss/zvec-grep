@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v4-run-v1",
+  "status": "frozen-before-syntax-check-or-build",
+  "planSha256": "11f421cd7c6a59d011b97ead15123dd2b4f8eb87b4e76c5b3f56be4a9e97e08b",
+  "sourcePatchSha256": "f5dcc7d42dee97103d1108d26f6b66861f8724a7998ec01ace862780ab6adf87",
+  "sourceLedgerSha256": "f290a09f69bc4950c66456f745a2ab7560d511f1589ce6fd2d06526dbf6e8d7e",
+  "prebuildCheck": {
+    "script": ".tmp/indexing-perf-20261127/syntax-check-rocksdb-cstdint-v4.py",
+    "scriptSha256": "68c8ae4b8e293e81810143c7bd29e12c8f85f979faf2ddd03bb024707e50f417",
+    "output": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v4/syntax-check.log"
+  },
+  "buildRunner": {
+    "script": ".tmp/indexing-perf-20261127/build-native-zvec-v4-guard.sh",
+    "scriptSha256": "a8789f73187f663c19d235e7db1bcf6b088a2cc3a2b7cd22d28b7ab36cd22e9f",
+    "target": "zvec_c_api",
+    "jobs": 1,
+    "buildRoot": ".tmp/indexing-perf-20261127/native-build-v1"
+  },
+  "disk": {
+    "availableAtFreezeBytes": 11692826624,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 686972928,
+    "noCleanup": true,
+    "onGuard": "terminate only build group; preserve outputs; no automatic retry"
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256
+  }
+}

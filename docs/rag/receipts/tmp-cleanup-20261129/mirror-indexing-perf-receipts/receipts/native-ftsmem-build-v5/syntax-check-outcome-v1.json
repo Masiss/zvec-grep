@@ -1,0 +1,32 @@
+{
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v5-prebuild-check-v1",
+  "plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v5/plan.json",
+  "planSha256": "8180dc7c1750cd647a816b17c2566bf841b984f9591ba22d818f59e1cfee29e1",
+  "status": "PASS",
+  "checkScript": ".tmp/indexing-perf-20261127/syntax-check-rocksdb-cstdint-v5.py",
+  "checkScriptSha256": "e89a82c8c8bac1dbbe09d4a5595bbef04710ac39bc3e614a42d8dada4b8f121a",
+  "translationUnits": [
+    "thirdparty/rocksdb/rocksdb-8.1.1/db/blob/blob_file_meta.cc",
+    "thirdparty/rocksdb/rocksdb-8.1.1/trace_replay/trace_record_result.cc",
+    "thirdparty/rocksdb/rocksdb-8.1.1/trace_replay/trace_record.cc"
+  ],
+  "mode": "Exact generated compile_commands flags with -fsyntax-only; no objects emitted.",
+  "cmakeArtifacts": {
+    "CMakeCache.txt": "a2e97acd1230696d64a173610c4ba546e0f3dc59a2fde4f8ca959394780f462d",
+    "build.ninja": "d7eb19ab435b614229e1a439ccb6ee4a85f6517bbb89cd5e42640524fdaa411d",
+    "compile_commands.json": "1951c8cb39c9b51bc7f956a8b6d5cb504f546725127287120f74b1f9fcdaf9c9"
+  },
+  "log": ".tmp/indexing-perf-20261127/native-syntax-v5.log",
+  "logSha256": "a75db572bc19b815d38915a26c88f3692339e55da0c5691d3f8cafe4889234ce",
+  "disk": {
+    "freeAfterCheckBytes": 15581655040,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v2-build",
+  "status": "frozen-before-syntax-check-or-build",
+  "upstream": {
+    "repository": "https://github.com/alibaba/zvec",
+    "version": "v0.8.0",
+    "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "tree": "727dad7e2aaecc0678f164fe212421df9d286f64"
+  },
+  "source": {
+    "pristinePath": "/tmp/zvec-grep-indexing-perf-task-20261127/native-v0.8.0-source",
+    "profilePath": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+    "fullPatchAgainstPristine": ".tmp/indexing-perf-20261127/native-profile-source-v2.patch",
+    "fullPatchSha256": "6ca86e97271b020ee742b196f0be011712151eaa774837f2d0950cdabbc5a686",
+    "sourceLedger": ".tmp/indexing-perf-20261127/native-profile-source-v2.sha256",
+    "sourceLedgerSha256": "dbc429d458d00925dc14990172dbef0b8686f4e140433a3e0b4a95cb10ca9536",
+    "v2DiagnosticFiles": {
+      "rocksdb_context.h": "8f15147299a4c3b7b81874335559403eced364e98725ce452b310ac7be625d21",
+      "rocksdb_context.cc": "516b9719ed24c8a7306147154b8afe19877bd75e02b851f6a50df43665747e0f",
+      "fts_column_indexer.cc": "32cd2da0f5c6e7f0608206f1f82b7cb7f690efd97a17af04548404be109665bb",
+      "segment_helper.cc": "e95c4931ac8867f0c1a7dccf67e18388a42da58c91c536f297b92293d8cddca1"
+    },
+    "diagnostics": [
+      "sample RocksDB per-CF active/current/all memtable bytes, immutable count, table-reader estimate, block-cache properties, flush/compaction state at FTS upsert every 512 docs, sealing, conversion, reducer, flush, close, and CompactRange",
+      "sample process-wide glibc mallinfo2 at the same boundaries; pair with external process/cgroup anon/file sampling",
+      "support a scratch-only ZVEC_DIAG_FTS_WRITE_BUFFER_SIZE_BYTES override on FTS per-CF contexts; absent means existing policy"
+    ]
+  },
+  "build": {
+    "reuseBuildRoot": ".tmp/indexing-perf-20261127/native-build-v1",
+    "buildRootSha256Before": "74d5a386466708ea2ce396c2af3f1df954547bd7c9e24e8a5d2d1b3f61ea0ada",
+    "ninjaFileSha256Before": "cdee879663991a7e90fc566f66a4fe40a3a4553dba474cd2d69860fd9c476cf2",
+    "target": "zvec_c_api",
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v1 --target zvec_c_api -- -j 1",
+    "cmake": "4.5.0",
+    "ninja": "1.13.2",
+    "compiler": "c++ (GCC) 16.2.1 20260810",
+    "expectedLibrary": ".tmp/indexing-perf-20261127/native-build-v1/lib/libzvec_c_api.so",
+    "maxRuntimeSeconds": 3600,
+    "network": "No dependency substitution or network fetch; stop if a missing pinned dependency is requested"
+  },
+  "prebuildVerification": {
+    "script": ".tmp/indexing-perf-20261127/syntax-check-native-profile-v2.py",
+    "scriptSha256": "9f713a93772829c39c9fba90afcb8a9f3557df8888caa09200e3db5808baa460",
+    "translationUnits": [
+      "rocksdb_context.cc",
+      "fts_column_indexer.cc",
+      "segment_helper.cc"
+    ],
+    "mode": "exact compile_commands flags with -fsyntax-only; no object output"
+  },
+  "diskPolicy": {
+    "filesystem": "/home",
+    "availableBytesAtFreeze": 11741306880,
+    "hardFloorBytes": 10737418240,
+    "abortGuardBytes": 11005853696,
+    "bytesAboveGuardAtFreeze": 735453184,
+    "guardAction": "terminate only the build process group, preserve partial output, do not retry automatically"
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1
+  },
+  "safety": {
+    "noProductionInteraction": true,
+    "noInstallOrDeployment": true,
+    "noMergeOrRelease": true,
+    "noModelOrIndexDataChanges": true,
+    "noResourceLimitChanges": true,
+    "noArtifactCleanup": true,
+    "allNewReceiptsUnderWorkspaceTmp": true
+  }
+}

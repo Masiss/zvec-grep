@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "task": "fts-rocksdb-write-buffer-ab-v1",
+  "status": "frozen-before-buffer-runs-and-query-comparison",
+  "priorDiagnosticReference": {
+    "profilePlan": ".tmp/indexing-perf-20261127/receipts/native-optimize-profile-v2/plan.json",
+    "profilePlanSha256": "5a8bb3eb06d44931d9ca654c022998f6c6871e9a4928ffe7484fbcb1e7d721cd",
+    "profileOutcomeSha256": "fdf1874b0a320e4f01d2c2202c6b764849e336d9609a21be33bed9ea5012ef4c",
+    "role": "Reference 128 MiB run and diagnostic shape; the balanced four-arm sequence below is the controlled comparison."
+  },
+  "singleVariable": {
+    "setting": "ZVEC_DIAG_FTS_WRITE_BUFFER_SIZE_BYTES",
+    "armOrderBytes": [8388608, 134217728, 134217728, 8388608],
+    "repetitionsPerArm": 2,
+    "allOtherIndexSettings": "Held fixed: zvec 0.8.0 diagnostic library, canonical-main binary, Potion CPU, same source tree, FTS/HNSW/schema, cgroup, batch, chunking, worker settings, and disk guard."
+  },
+  "runtime": {
+    "binary": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/bin/zg",
+    "binarySha256": "3f0cabec31197fd70edc08a1cf39ba1e317cb59efeb64fbfc7d537887b6a8c09",
+    "sourceCommit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "nativeLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so",
+    "nativeLibrarySha256": "8a23cd71c211a8d7f53abe0295e684a6ee933e18e62bd4ec3daebd33a90e4401",
+    "nativeCommit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "nativeTree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "model": "local/potion-code-16m-v2",
+    "modelRevision": "e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b",
+    "modelSha256": "75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c",
+    "tokenizerSha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45",
+    "device": "CPU"
+  },
+  "dataset": {
+    "archiveSha256": "7f4f06711bb19717dc68243b54b2d6d7c742bfa85b7b5dc3dfdd1dab053543ba",
+    "sourceManifestSha256": "caf7fac48e5d4c7efcc68c7f2d3aa139a2c7ed66e8752067cbcd970a1be930ba",
+    "preparedWorkspaces": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/prepared-workspaces.json",
+    "preparedWorkspacesSha256": "a81faeef1fe70acf9e307ce0a700808a76169d51f46fcadf9a71b0115e98f4ad",
+    "workspaces": [
+      {"run": "run-01-8m", "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-01-8m/workspace", "bufferBytes": 8388608},
+      {"run": "run-02-128m", "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-02-128m/workspace", "bufferBytes": 134217728},
+      {"run": "run-03-128m", "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-03-128m/workspace", "bufferBytes": 134217728},
+      {"run": "run-04-8m", "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-04-8m/workspace", "bufferBytes": 8388608}
+    ],
+    "expectedIndexedFiles": 1495,
+    "expectedEntities": 23587,
+    "expectedIndexedSourceBytes": 19367901,
+    "scratchWorkspaceSourceHashesVerified": true
+  },
+  "diagnosticRunner": {
+    "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run_fts_buffer_ab.py",
+    "sha256": "5d0c19a8dffb583de9be2d2bd484a66b2d362e671537cfb2e6f978d93fce1657",
+    "instrumentation": "ZVEC_DIAG_ROCKSDB_MEMORY=1; native phase events enabled by this diagnostic library; no LD_PRELOAD boundary probe",
+    "effectiveOptionCheck": "Each index.log must show the requested write_buffer_size, max_write_buffer_number=6, db_write_buffer_size=0, and write_buffer_manager=null."
+  },
+  "resourceEnvelope": {
+    "systemdScopeTemplate": "systemd-run --user --scope --collect --setenv=ZVEC_DIAG_FTS_WRITE_BUFFER_SIZE_BYTES=<arm bytes> --property=MemoryMax=3584M --property=MemorySwapMax=0 --property=CPUQuota=200% --property=TasksMax=256 /usr/bin/timeout --signal=TERM --kill-after=15s 1500s /usr/bin/python3 <runner> --arm b --workspace <arm workspace> --outdir <arm measure dir> --port 18447",
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "indexTimeoutSeconds": 1200,
+    "diskAbortGuardBytes": 11005853696,
+    "diskHardFloorBytes": 10737418240,
+    "externalCpuAndHostMemory": "Telemetry only; no host RAM or external CPU admission/abort threshold."
+  },
+  "measurements": {
+    "perRun": ["client and engine wall", "cgroup CPU and throttling", "RSS/PSS/PSSAnon/PSSFile/anonymous/swap", "cgroup memory peak/current/events", "per-CF active/current/all memtables", "cache/readers/flush/compaction properties", "mallinfo2", "index bytes and file counts"],
+    "FTSMemory": "Compare simultaneous per-CF sums and cgroup/process high-water; do not sum per-CF maxima sampled at different points.",
+    "FTSQueryParity": {
+      "queryFile": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/queries.json",
+      "queryFileSha256": "c2d2e2ab5c4c1d7f4e8fbaa99e8bda5859d3e06e166c4c34bbf08385409a1f2d",
+      "commandTemplate": "zg --fts <query> --mode direct --refresh off --limit 10 --preview none --trace --color never",
+      "comparison": "Capture ordered top-10 hit identities and available scores/trace for every query on all four indexes; normalize only the scratch workspace prefix. Report empty-hit queries explicitly. No gold file is modified."
+    },
+    "diagnosticSpeedLimit": "All arms use the same instrumented library and logging; this is a controlled diagnostic comparison, not a production clean-speed claim."
+  },
+  "safety": {
+    "scratchOnly": true,
+    "noProductionIndexesOrRuntimeChanges": true,
+    "noFTSRemovalOrContentReduction": true,
+    "noRetrievalSemanticOrGoldChanges": true,
+    "noResourceLimitChanges": true,
+    "cleanupOnlyAfterReceiptsAndHashes": true
+  }
+}

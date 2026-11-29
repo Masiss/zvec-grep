@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "status": "TASK_SCRATCH_INDEXES_CLEANED_AFTER_HASH",
+  "manifestPath": ".tmp/indexing-perf-20261127/receipts/fts-index-artifact-manifest-v1.json",
+  "manifestSha256": "8f2569e815873da4c434f7630ef8e929eda13c7fe5b60f87443f6e83dd061638",
+  "indexCount": 8,
+  "indexBytesDuSbTotal": 1351933478,
+  "rootRegularBytesTotal": 1351950936,
+  "fileCountTotal": 13347,
+  "freeBytesBefore": 11753205760,
+  "freeBytesAfter": 12995420160,
+  "freeDeltaBytes": 1242214400,
+  "removedPaths": [
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-01-8m/workspace/.zvec-grep",
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-02-128m/workspace/.zvec-grep",
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-03-128m/workspace/.zvec-grep",
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-04-8m/workspace/.zvec-grep",
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-01-128m/workspace/.zvec-grep",
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-02-32m/workspace/.zvec-grep",
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-03-32m/workspace/.zvec-grep",
+    ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-04-128m/workspace/.zvec-grep"
+  ],
+  "retained": [
+    "source hardlink workspaces",
+    "all run logs/samples/timeline/outcomes",
+    "all lexical query raw outputs",
+    "plans and analysis receipts",
+    "native diagnostic build/source"
+  ],
+  "safety": "Only the exact .zvec-grep roots created by these eight scratch indexing runs were removed; all were confirmed free of authorization.json. Main workspace, production data, other worktrees and model cache were untouched."
+}

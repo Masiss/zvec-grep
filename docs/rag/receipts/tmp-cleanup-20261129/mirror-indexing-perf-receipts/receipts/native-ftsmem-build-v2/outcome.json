@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v2-build",
+  "buildPlanSha256": "2318c5d28121ce8c1634c14a99281bb1cc2669ed3ecf10384406e82ce165424c",
+  "runnerContractSha256": "4ecd428060837355ff4eee79288604ad99c22ef2b0f7e903c41e6fa0de1525ec",
+  "status": "BUILD_FAILED_SOURCE_COMPATIBILITY",
+  "build": {
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v1 --target zvec_c_api -- -j 1",
+    "exitCode": 1,
+    "lastCompletedAction": 268,
+    "failedAction": "thirdparty/rocksdb/rocksdb-8.1.1/db/blob/blob_file_meta.cc.o",
+    "rootCause": "Pinned RocksDB 8.1.1 db/blob/blob_file_meta.h uses uint64_t without including <cstdint>; GCC 16.2.1 no longer obtains the declaration through incidental transitive headers.",
+    "classification": "diagnostic-build compatibility defect in vendored upstream dependency source; not an engine runtime behavior finding",
+    "runtimeSeconds": 285.97,
+    "userCpuSeconds": 260.66,
+    "systemCpuSeconds": 22.17,
+    "peakRssKiB": 884232,
+    "swaps": 0,
+    "log": ".tmp/indexing-perf-20261127/native-build-v2.log",
+    "logSha256": "f507a569c2030ec98abca0dd4ad90cdfc58f639823c09b2bc9d83ce3e3942b98",
+    "timeReceipt": ".tmp/indexing-perf-20261127/native-build-v2.time",
+    "timeReceiptSha256": "966937c01fddcb40dff86bb530a085012a8458fea8dee4a0f67d9c6bf561f471",
+    "scopeLog": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v2/build-scope.log",
+    "scopeLogSha256": "197f777eef7f34898ea95085776c9a4723ba05c587f8a620e30a56747d0c4f47"
+  },
+  "disk": {
+    "abortGuardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "availableAtLastBuildSampleBytes": 11724193792,
+    "buildTreeAllocatedBytesAfterFailure": 1196032000,
+    "libraryProduced": false,
+    "guardTriggered": false
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256
+  },
+  "recovery": {
+    "scratchOnlyChange": "Add the missing standard <cstdint> include to RocksDB 8.1.1 db/blob/blob_file_meta.h in the diagnostic profile source copy.",
+    "pristineSourceChanged": false,
+    "productSourceChanged": false,
+    "nextAction": "Freeze profile source v3 and a new run contract, then resume the same target under the unchanged disk guard."
+  }
+}

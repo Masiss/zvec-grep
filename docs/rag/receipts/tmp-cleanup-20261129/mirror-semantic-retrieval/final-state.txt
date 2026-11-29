@@ -1,0 +1,25 @@
+Mission: semantic retrieval bottleneck separation
+Recorded: 2026-11-23
+
+Main workspace
+  path: /home/masis/src/zvec-grep
+  branch: work/source-discovery-autonomous-20261122
+  HEAD: 663566546f03768b9b021c65eb3accc4aa0720a1
+  pre-existing dirty/untracked state: unchanged
+
+Mission scratch repository
+  path: /home/masis/src/zvec-grep/.tmp/semantic-retrieval-breakthrough-20261123
+  branch: phase-c-frozen-20261123
+  HEAD: 4baaf94c99741e74a73542fd2a0e6a49488ce759
+  prior diagnostic checkpoint: a67f2e686c062c48e47a2614521099942dcdef4e
+  final report commit: 4baaf94c99741e74a73542fd2a0e6a49488ce759
+
+Nested scratch engine source
+  path: engine-source/rust
+  HEAD: c1ab18dc221b82d6a9816c44a48328c92c03d2d7
+  diff: crates/zg-engine/src/pipelines/indexed_search/context.rs and pipeline.rs
+  diff stat: 40 insertions, 3 deletions
+  diff SHA-256: 3446eea1aa0e92e77b0a68c43578e6175daa02650588c5e54425bbf56b7869cd
+  note: this observation-only seam predates this mission; this mission added no source-code changes
+
+No push, merge, release, production edit, index edit, or frozen benchmark edit occurred.

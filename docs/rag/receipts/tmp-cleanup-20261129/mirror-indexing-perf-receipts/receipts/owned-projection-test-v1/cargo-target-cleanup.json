@@ -1,0 +1,18 @@
+{
+  "task": "owned-projection-memory-candidate-test-v1",
+  "target_dir": ".tmp/indexing-perf-20261127/rust-target-owned-projection-v1",
+  "reason": "Regenerable, task-specific Cargo build target removed to recover headroom for the native diagnostic build after test receipts were preserved.",
+  "target_bytes_before_cleanup": 2458802141,
+  "inventory_entries": 4518,
+  "regular_file_hash_entries": 3940,
+  "inventory": {
+    "path": ".tmp/indexing-perf-20261127/receipts/owned-projection-test-v1/cargo-target-inventory.tsv",
+    "sha256": "3370a9c6b9ae44d048082a8a39d2d0e38a5b06a5e966b45f554bc302a2076267"
+  },
+  "regular_file_hashes": {
+    "path": ".tmp/indexing-perf-20261127/receipts/owned-projection-test-v1/cargo-target-files.sha256",
+    "sha256": "9c4af121379c1196690fcdd4e5ff009a2c9c8009c22a6784955039cd3535bb53"
+  },
+  "test_receipt": ".tmp/indexing-perf-20261127/receipts/owned-projection-test-v1/outcome-v1.json",
+  "product_or_runtime_modified": false
+}

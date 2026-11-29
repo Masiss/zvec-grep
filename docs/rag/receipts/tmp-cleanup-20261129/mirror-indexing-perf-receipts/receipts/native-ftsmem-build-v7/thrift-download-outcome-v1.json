@@ -1,0 +1,32 @@
+{
+  "task": "native-ftsmem-build-v7-pinned-thrift-download-v1",
+  "plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v7/plan.json",
+  "planSha256": "7b1579860a73deb3f34bea1aed8451a31bfc294598df3eb5bf27837922629a14",
+  "status": "PASS_PINNED_ARCHIVE_VERIFIED",
+  "source": {
+    "version": "Apache Thrift 0.22.0",
+    "url": "https://archive.apache.org/dist/thrift/0.22.0/thrift-0.22.0.tar.gz",
+    "sourcePin": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src/thirdparty/arrow/apache-arrow-21.0.0/cpp/thirdparty/versions.txt",
+    "expectedBytes": 4422267,
+    "observedBytes": 4422267,
+    "expectedSha256": "794a0e455787960d9f27ab92c38e34da27e8deeda7a5db0e59dc64a00df8a1e5",
+    "observedSha256": "794a0e455787960d9f27ab92c38e34da27e8deeda7a5db0e59dc64a00df8a1e5",
+    "archive": ".tmp/indexing-perf-20261127/deps/thrift-0.22.0.tar.gz",
+    "tarRoot": "thrift-0.22.0/"
+  },
+  "downloadLog": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v7/thrift-download-v1.log",
+  "downloadLogSha256": "50b9cdb530e4bf0aa1ba28cef2d58788c00b0cf6eca48e66602494e891490766",
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256
+  },
+  "disk": {
+    "freeAtPlanFreezeBytes": 14826778624,
+    "latestFreeAfterDownloadBytes": 14524268544,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240
+  },
+  "privacy": "Only the public, exact-hash-pinned Apache archive was fetched; no private source or workload was transmitted."
+}

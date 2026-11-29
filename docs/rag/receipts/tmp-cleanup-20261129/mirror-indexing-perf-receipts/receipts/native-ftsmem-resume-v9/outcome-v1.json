@@ -1,0 +1,40 @@
+{
+  "task": "native-ftsmem-zvec-v080-partial-build-resume-v9",
+  "planSha256": "d01669b760afb6178d6954d0e5ccbc0fba3fc5ee0953f610db3e83e78186d2e5",
+  "status": "PARTIAL_BUILD_COMPILE_ERROR",
+  "supervisor": {
+    "exitCode": 1,
+    "stopReason": "child_compile_error",
+    "pid": 3,
+    "processGroup": 3,
+    "processGroupMatchedPid": true,
+    "wallSeconds": 151.034,
+    "guardTriggered": false
+  },
+  "build": {
+    "lastNinjaAction": "40/83",
+    "terminalFailure": "wal_file.h uses uint32_t without directly including <cstdint>",
+    "diagnosticLibraryProduced": false,
+    "log": ".tmp/indexing-perf-20261127/native-build-v9.log",
+    "logSha256": "018bc2e4cd7344f06ec86bfb6d8f620f30676804f0f70f4b009d30d2f1b8338b"
+  },
+  "timeOutcome": {
+    "path": ".tmp/indexing-perf-20261127/native-build-v9-time.json",
+    "sha256": "cea8a7cea948bb8be3d32e8a75c4c8c1022bce49f9a3f7545dc682da84146828",
+    "cpuAndPeakMemory": "not captured by this supervisor"
+  },
+  "disk": {
+    "samples": ".tmp/indexing-perf-20261127/native-build-v9-disk.tsv",
+    "samplesSha256": "08faba15b0eb32d25e96b59471c26f547393f9197be3fbfe09ff18b708a661c0",
+    "diskGuardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "guardWasRespected": true
+  },
+  "recovery": {
+    "pristineSourceChanged": false,
+    "nextDiagnosticPatch": "Add <cstdint> to the profile copy of src/db/index/storage/wal/wal_file.h only.",
+    "partialBuildIsReusable": true,
+    "noArtifactsDeleted": true,
+    "noOtherProcessesSignaled": true
+  }
+}

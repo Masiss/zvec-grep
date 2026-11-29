@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "task": "native-zvec-optimize-internal-profile-v1",
+  "status": "frozen-before-configure-or-run",
+  "source": {
+    "pristineTag": "zvec v0.8.0",
+    "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "tree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "rootBlobFiles": 1597,
+    "directGitlinkCommits": 16,
+    "directSubmoduleBlobFiles": 11874,
+    "pristineSourcePath": "/tmp/zvec-grep-indexing-perf-task-20261127/native-v0.8.0-source",
+    "profileSourcePath": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+    "profileSourcePatch": "native-profile-source.patch",
+    "profileSourcePatchSha256": "6fc3148425bf33999b9914838a154e3f9ffb08e7eef008768ccb9602456a5aea",
+    "profileSourceFileLedger": "native-profile-source-before-configure.sha256",
+    "profileSourceLedgerSha256": "086999a0025ca89fe3156cb415207dfa8b227a20182ac11f0c3622c2aeab59ff",
+    "sourceDisposition": "Pristine exact source stays untouched; instrumentation and build-only parallelism edits exist only in the profile copy. Arrow/ANTLR patch application and LZ4 in-source outputs are expected only in that disposable profile copy."
+  },
+  "build": {
+    "buildRoot": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-build-v1",
+    "target": "zvec_c_api",
+    "generator": "Ninja",
+    "cmake": "4.5.0",
+    "ninja": "1.13.2",
+    "cxxCompiler": "GCC 16.2.1 20260810",
+    "buildType": "Release",
+    "flags": {
+      "BUILD_C_BINDINGS": "ON",
+      "BUILD_TOOLS": "OFF",
+      "BUILD_PYTHON_BINDINGS": "OFF",
+      "BUILD_CPP_EXAMPLES": "OFF",
+      "BUILD_ZVEC_SHARED": "OFF",
+      "BUILD_ZVEC_AILEGO_SHARED": "OFF",
+      "BUILD_ZVEC_CORE_SHARED": "OFF",
+      "BUILD_TESTING": "OFF",
+      "USE_OSS_MIRROR": "OFF",
+      "ARROW_DEPENDENCY_SOURCE": "BUNDLED"
+    },
+    "parallelism": {
+      "outerBuildJobs": 1,
+      "arrowNestedBuildJobs": 1,
+      "lz4NestedBuildJobs": 1,
+      "reason": "Upstream v0.8.0 CMake hardcodes Arrow -j NPROC (20 here) and LZ4 make -j; only the temporary profile copy is changed to keep this diagnostic build within the existing cgroup caps."
+    },
+    "networkDependencies": "Use only the exact URL+SHA256 pins recorded in native-source-recovery/arrow-build-dependencies.json; no system-library substitution."
+  },
+  "runtime": {
+    "binary": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/bin/zg",
+    "binarySha256": "3f0cabec31197fd70edc08a1cf39ba1e317cb59efeb64fbfc7d537887b6a8c09",
+    "sourceCommit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "nativeVersion": "zvec 0.8.0",
+    "nativeInitialization": "Original canonical-main binary calls initialize(None), matching the v6 production runtime configuration; only the C API library is replaced by the diagnostic build.",
+    "onnxRuntimeSha256": "3c8181b339025dd18899916357e74290029722e1d5a5778b4071a733f813420d",
+    "model": "local/potion-code-16m-v2",
+    "modelRevision": "e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b",
+    "modelSha256": "75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c",
+    "tokenizerSha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45"
+  },
+  "workload": {
+    "dataset": "Frozen v6 main archive, exact main source 7a2d1ba",
+    "archiveSha256": "7f4f06711bb19717dc68243b54b2d6d7c742bfa85b7b5dc3dfdd1dab053543ba",
+    "archiveRegularFiles": 5202,
+    "archiveRegularBytes": 279269652,
+    "expectedIndexedFiles": 1495,
+    "expectedEntities": 23587,
+    "expectedIndexedSourceBytes": 19367901,
+    "modelDevice": "CPU",
+    "embeddingConcurrency": 2,
+    "batchSize": 256,
+    "maxInputTokens": 1024,
+    "maxFileBytes": 2097152,
+    "cliMode": "direct",
+    "cliArgs": "Reuse v6 arm-b direct-index args and ignore/glob list exactly; only workspace, output roots, native C API library path, and diagnostic log destinations change.",
+    "workspaceStrategy": "Create a fresh scratch workspace under .tmp using hard links to the preserved v6 arm-a extracted source files; remove only the destination clone's .zvec-grep index before the run. Verify source content hashes before/after."
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "diskFloorBytes": 10737418240,
+    "hostMemoryThreshold": null,
+    "externalCpuThreshold": null
+  },
+  "measurement": {
+    "nativeNonOverlappingStages": [
+      "CollectionImpl::optimize seal/snapshot",
+      "plan compact tasks",
+      "execute serial compact tasks",
+      "move/open output segments",
+      "manifest commit/publish/retire",
+      "release input segments",
+      "ReduceScalar (forward + scalar/inverted index)",
+      "ReduceVectorIndex (Proxima/HNSW)",
+      "ReduceFts (RocksDB postings rewrite)",
+      "FTS feed/reduce/flush/close",
+      "vector index merge/flush",
+      "RocksDB CompactRange calls (separate from FTS reducer)"
+    ],
+    "wall": "steady_clock wall_us by parent phase and exact subphase. Parent and nested child timings are retained separately and not summed.",
+    "cpu": "std::clock process CPU per phase plus GNU time and cgroup CPU totals; process CPU includes worker threads, unlike per-thread wall intervals.",
+    "memory": "One-second PID RSS/PSS/PSS anonymous/file/swap/thread samples plus cgroup memory.current/peak/anon/file/swap/events; no assumed memory attribution."
+  },
+  "safety": {
+    "noProduction": true,
+    "noInstall": true,
+    "noMergeOrRelease": true,
+    "noModelConcurrencyChunkingChange": true,
+    "noResourceCapChange": true,
+    "noTests": true,
+    "abortIfDiskBelowFloor": true
+  }
+}

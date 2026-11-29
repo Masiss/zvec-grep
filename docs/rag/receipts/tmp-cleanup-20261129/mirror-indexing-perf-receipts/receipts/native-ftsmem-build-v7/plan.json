@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v7-pinned-thrift-resume",
+  "status": "frozen-before-download-or-offline-configure",
+  "priorRun": {
+    "v6Plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v6/plan.json",
+    "v6PlanSha256": "d60ac64584314a10073bff7d1b6516ab9779adda4299a343cef7cdf1db570399",
+    "v6Outcome": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v6/outcome-v1.json",
+    "v6OutcomeSha256": "d5cf5e5b77346dd8a9087ad877119b2560acadd04f03a6185109930258ca85d4",
+    "result": "Offline Arrow configure stopped before network access because Thrift source was missing. The Boost CMake source_group failure did not recur after the build-tree-only patch."
+  },
+  "thriftArtifact": {
+    "version": "0.22.0",
+    "url": "https://archive.apache.org/dist/thrift/0.22.0/thrift-0.22.0.tar.gz",
+    "sha256": "794a0e455787960d9f27ab92c38e34da27e8deeda7a5db0e59dc64a00df8a1e5",
+    "pinSource": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src/thirdparty/arrow/apache-arrow-21.0.0/cpp/thirdparty/versions.txt",
+    "pinSourceSha256": "1bcd0270a9847ac75da1b71fa136a624bc52a66df207e9480399f8ced0eef8c4",
+    "headContentLengthBytes": 4422267,
+    "maxAllowedBytes": 4422267,
+    "downloadTimeoutSeconds": 120,
+    "downloadPathPart": ".tmp/indexing-perf-20261127/deps/thrift-0.22.0.tar.gz.part",
+    "downloadPathVerified": ".tmp/indexing-perf-20261127/deps/thrift-0.22.0.tar.gz",
+    "policy": "Only this exact public archive URL is allowed for this plan. Verify exact byte length and SHA-256 before rename or extraction. No private source/workload is sent."
+  },
+  "scratchCompatibilityState": {
+    "buildRoot": ".tmp/indexing-perf-20261127/native-build-v2",
+    "boostArchiveSha256": "dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694",
+    "boostSourceGroupPatchSha256": "b859b24df2a141250c1ad596a449f225984f9b2376243528941fa9ee4c2c1b5a",
+    "fetchcontentSourceBoost": ".tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-src",
+    "fetchcontentSourceThrift": ".tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src",
+    "offlinePolicy": "Set FETCHCONTENT_FULLY_DISCONNECTED=ON and FETCHCONTENT_UPDATES_DISCONNECTED=ON for the nested Arrow configure; point Boost and Thrift at these local source directories. Any other missing dependency must fail closed without network."
+  },
+  "offlineConfigure": {
+    "source": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src/thirdparty/arrow/apache-arrow-21.0.0/cpp",
+    "build": ".tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build",
+    "additionalArgs": [
+      "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+      "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON",
+      "-DFETCHCONTENT_SOURCE_DIR_BOOST=<local Boost source above>",
+      "-DFETCHCONTENT_SOURCE_DIR_THRIFT=<local Thrift source above>"
+    ]
+  },
+  "build": {
+    "runner": ".tmp/indexing-perf-20261127/build-native-zvec-v5-guard.sh",
+    "runnerSha256": "281eb0fc7774e1060f13ac2e81b59fa6644ec82925b456245b95c3eaf2837fb2",
+    "target": "zvec_c_api",
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v2 --target zvec_c_api -- -j 1",
+    "maxRuntimeSeconds": 3600,
+    "expectedLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so"
+  },
+  "disk": {
+    "filesystem": "/home",
+    "availableAtFreezeBytes": 14826778624,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 3820924928,
+    "expectedDownloadBytes": 4422267,
+    "existingBuildRootBytes": 688995170,
+    "fullNativeBuildSize": "Unknown; the last clean tree only reached Ninja action 26/1108. Monitor once per second during build and stop before the fixed guard."
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1
+  },
+  "safety": {
+    "noProductionOrIndexChanges": true,
+    "noInstallOrDeployment": true,
+    "noMergeOrRelease": true,
+    "noResourceLimitChanges": true,
+    "v5AndV6PlansRemainUnchanged": true,
+    "preservePartialBuildOnFailure": true
+  }
+}

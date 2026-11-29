@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "task": "fts-rocksdb-write-buffer-ab-v1",
+  "planSha256": "b9bbd7d3e0fc8115e739a5b0d48ef5dd0e5029373702eaaa764fd0b1c59fccf9",
+  "status": "COMPLETE_DIAGNOSTIC_AB_COMPARISON",
+  "runs": [
+    {
+      "arm": "run-01-8m",
+      "exitCode": 0,
+      "outcomePath": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-01-8m/measure/outcome.json",
+      "outcomeSha256": "f96362f6a64377317099c8648fc415d4ca964c4b6b2d261c1e112b3c54ffa67e",
+      "indexLogSha256": "410f7702c19652d17622e80f879f5b7b9c601b6bf0d692f1e431921ddc68b8d4",
+      "samplesSha256": "4dcdfa6f6f0029ecc3752a4028bca3352197336c67b60ba661bc10527ebf08b1",
+      "timelineSha256": "814bebe181b08dfb739fad0c49c5a10b570d36c60fa19171c96bf9783a191bb0",
+      "commandsSha256": "d963d13f3cc6f0f7407d5329421f6dba1abe276e1f09c5f18eff446d7547ba5a",
+      "files": 1495,
+      "entities": 23587,
+      "sourceBytes": 19367901,
+      "storageBytes": 169266685,
+      "elapsedSeconds": 56.547767792013474,
+      "cgroupPeakBytes": 1122181120,
+      "swapBytes": 0,
+      "oomEvents": 0
+    },
+    {
+      "arm": "run-02-128m",
+      "exitCode": 0,
+      "outcomePath": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-02-128m/measure/outcome.json",
+      "outcomeSha256": "48b89ed9747c7c1959d62b95071a4d8427cc0c5281bc8af7c7a0e9d88ce57307",
+      "indexLogSha256": "d8ad7fa798f0b5467647348d47c2cb4b0deb2706b951d94892e99cd3eeaa7c11",
+      "samplesSha256": "96b65e937be1a43ede41a5a0afffafee7526c9a511e5154dbd584a37b0446d9d",
+      "timelineSha256": "a445a20f785a1b500b7f9f6bf4cd0d0becfa3a1de5f6f9c10c38953c01341cd9",
+      "commandsSha256": "c91b7ea83be65e478be407fd88f76db8d9b045b25eb9c1faa92150b25c8ca562",
+      "files": 1495,
+      "entities": 23587,
+      "sourceBytes": 19367901,
+      "storageBytes": 168898429,
+      "elapsedSeconds": 38.59806886303704,
+      "cgroupPeakBytes": 1260978176,
+      "swapBytes": 0,
+      "oomEvents": 0
+    },
+    {
+      "arm": "run-03-128m",
+      "exitCode": 0,
+      "outcomePath": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-03-128m/measure/outcome.json",
+      "outcomeSha256": "6b41daffaa5f217799beb94e5d66e0f1bab81349d829ee5f1fe1c5848f7e879c",
+      "indexLogSha256": "96af0be3e21070332404e90a78ccd4be33d7979037f41dd892f014d2cad05bf2",
+      "samplesSha256": "63a580708c7ee2ff5d36e37ed8baa108b517029542dcae168e8e6990c2c62e3e",
+      "timelineSha256": "5a1e260cf62102e57489d6672ab8673765584d03a31612971700f0495f96cc14",
+      "commandsSha256": "069eea6c5b212dc964ca4ba7af3f1d38a8902a01971dd08004421dd91e495b81",
+      "files": 1495,
+      "entities": 23587,
+      "sourceBytes": 19367901,
+      "storageBytes": 168898106,
+      "elapsedSeconds": 41.255121175025124,
+      "cgroupPeakBytes": 1411072000,
+      "swapBytes": 0,
+      "oomEvents": 0
+    },
+    {
+      "arm": "run-04-8m",
+      "exitCode": 0,
+      "outcomePath": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/run-04-8m/measure/outcome.json",
+      "outcomeSha256": "4aa79b4e39cecc7baff6b772349b95efcf24b0a47be4a91f63c7e7a4229785e1",
+      "indexLogSha256": "06bc63f64a1e4e8b4270827a4bd1b566c761e5aac86b901bcf689443f876b6dd",
+      "samplesSha256": "c70d6d6b60d8534db0f42d15846b2a72af62cef1cda14283d2aeabd0a8dca39d",
+      "timelineSha256": "530a9ec9faf3c3544f32e616a203154e8ab9e62ae0904776c4c5bf6efec21d30",
+      "commandsSha256": "8a33ee69e8732da459932abb070c71b23c0fa340b5e515c9b591f929cdaf8c64",
+      "files": 1495,
+      "entities": 23587,
+      "sourceBytes": 19367901,
+      "storageBytes": 169254528,
+      "elapsedSeconds": 58.337103180994745,
+      "cgroupPeakBytes": 1094610944,
+      "swapBytes": 0,
+      "oomEvents": 0
+    }
+  ],
+  "queryParity": {
+    "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/query-parity-v1/outcome.json",
+    "sha256": "896711424b565f81fddaeebedad6dede26123c6b8fac3a6edf8e5510752de2aa",
+    "runnerExitCode": 1,
+    "runnerFailure": "Post-write summary printer raised AttributeError after writing outcome; 32 query subprocesses all exited 0.",
+    "allExactTop10ScoreTraceParity": true,
+    "queryCount": 8,
+    "allQuerySubprocessesExitZero": true
+  },
+  "analysis": {
+    "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v1/analysis-v1.json",
+    "sha256": "4e73258a2daee4905ee346939e81c72742215e50a5d8716cd5d0409a02a8a2cb"
+  },
+  "limitations": [
+    "Two runs per setting; diagnostics enabled; not clean production timing.",
+    "Only eight targeted lexical queries; not broad retrieval quality or gold recall.",
+    "Cgroup peak includes file cache and varies more than anonymous PSS; do not interpret as all private memory."
+  ]
+}

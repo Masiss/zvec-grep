@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v2-syntax-check-erratum-v1",
+  "status": "frozen-before-corrected-syntax-check",
+  "basePlanSha256": "2318c5d28121ce8c1634c14a99281bb1cc2669ed3ecf10384406e82ce165424c",
+  "priorAttempt": {
+    "script": ".tmp/indexing-perf-20261127/syntax-check-native-profile-v2.py",
+    "scriptSha256": "9f713a93772829c39c9fba90afcb8a9f3557df8888caa09200e3db5808baa460",
+    "result": "harness stopped before any compiler invocation because rocksdb_context.cc has two compile_commands entries",
+    "log": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v2/syntax-check.log",
+    "logSha256": "1b5a094f8d4ed7c0e218ab06c6b8f823df18e0631733ffb178be4313cafab5e8",
+    "objectFilesWritten": false
+  },
+  "correctedAttempt": {
+    "script": ".tmp/indexing-perf-20261127/syntax-check-native-profile-v2-erratum1.py",
+    "scriptSha256": "14c586d86a120820dff8a6aaaca4840046c91c7a8c6367e5d0b53e8b5b31025f",
+    "method": "Run every distinct compile_commands entry for each modified translation unit; strip object/dependency outputs and substitute -fsyntax-only",
+    "expectedTranslationUnitVariants": 6,
+    "output": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v2/syntax-check-erratum-v1.log"
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256
+  },
+  "safety": {
+    "noObjectOrLibraryBuild": true,
+    "noIndexOrModelData": true,
+    "noResourceLimitChanges": true,
+    "onlyCompilerSyntaxCheck": true
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "planSha256": "56c7310751043aa99bd3219ba72a0576ad65fb9f4ccec5563cc39599bd84ab44",
+  "status": "SUPERSEDED_BEFORE_RUN",
+  "reason": "The pre-run environment timestamp in plan v1 was rounded rather than captured exactly. No probe process was launched under v1. A new frozen v2 plan records a precise timestamp and re-captured cgroup/affinity state."
+}

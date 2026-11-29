@@ -1,0 +1,30 @@
+{
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v6-offline-configure-v1",
+  "plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v6/plan.json",
+  "planSha256": "d60ac64584314a10073bff7d1b6516ab9779adda4299a343cef7cdf1db570399",
+  "status": "OFFLINE_CONFIGURE_BLOCKED_MISSING_PINNED_SOURCE",
+  "offlineCMake": {
+    "command": "cmake -S <Arrow 21.0.0 cpp> -B <existing ARROW.BUILD-build> -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON -DFETCHCONTENT_SOURCE_DIR_BOOST=<hash-verified Boost 1.88.0 source>",
+    "exitCode": 1,
+    "log": ".tmp/indexing-perf-20261127/native-arrow-offline-v6.log",
+    "logSha256": "9ba9478cf0b322cfa40c4f85247d2b891559e84c2317f4f46bf009aebd45b29e",
+    "cause": "After the scratch Boost source_group fix, Arrow configuration passed Boost and stopped at Thrift 0.22.0 because _deps/thrift-src is absent while FetchContent is fully disconnected. No network request occurred in this v6 operation.",
+    "sourceGroupFailure": "Resolved in this configure: the prior Boost locale.hpp prefix error did not recur."
+  },
+  "buildState": {
+    "topLevelCMakeCacheSha256": "a2e97acd1230696d64a173610c4ba546e0f3dc59a2fde4f8ca959394780f462d",
+    "nestedArrowCMakeCacheAfterOfflineAttemptSha256": "b0258424e17e8fb5e2f7a5f6382fc7d8281de059276483df48aab6bd9b59f13a",
+    "fetchcontentFullyDisconnected": true,
+    "fetchcontentSourceDirBoost": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-src",
+    "boostArchiveSha256": "dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694",
+    "buildRootBytes": 688995170,
+    "nativeLibraryProduced": false
+  },
+  "disk": {
+    "latestAvailableBytes": 14897061888,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240
+  },
+  "productOrProductionChanged": false,
+  "nextStep": "Acquire only Arrow's exact pinned Thrift 0.22.0 archive (SHA-256 794a0e455787960d9f27ab92c38e34da27e8deeda7a5db0e59dc64a00df8a1e5, advertised HEAD size 4,422,267 bytes) into workspace .tmp, verify it, point FETCHCONTENT_SOURCE_DIR_THRIFT to the extracted local source, then rerun the nested configure with FETCHCONTENT_FULLY_DISCONNECTED=ON."
+}

@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v6-offline-boost-compatibility",
+  "status": "frozen-before-offline-configure-or-build",
+  "upstream": {
+    "zvecVersion": "v0.8.0",
+    "zvecCommit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "zvecTree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "rocksdb": "8.1.1",
+    "arrow": "21.0.0",
+    "boost": "1.88.0"
+  },
+  "priorRun": {
+    "plan": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v5/plan.json",
+    "planSha256": "8180dc7c1750cd647a816b17c2566bf841b984f9591ba22d818f59e1cfee29e1",
+    "outcome": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v5/outcome-v1.json",
+    "outcomeSha256": "5cee2866f19d37c86eba9ba35f482856a84d3d3e1a808aa285ed6e40d9966b97",
+    "result": "Build reached Arrow nested configure and failed on Boost 1.88 source_group(TREE) under CMake 4.5. Arrow FetchContent downloaded its exact pinned Boost archive, contrary to v5's no-network precondition; see v5 outcome for the full deviation and hashes. No native library was produced."
+  },
+  "verifiedBoostCache": {
+    "archive": ".tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-subbuild/boost-populate-prefix/src/boost-1.88.0-cmake.tar.gz",
+    "url": "https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz",
+    "sha256": "dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694",
+    "declaredArrowUrlHashSha256": "dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694",
+    "sourceDir": ".tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-src",
+    "sourcePolicy": "Reuse this source tree and archive only. Set FETCHCONTENT_SOURCE_DIR_BOOST to this path and FETCHCONTENT_FULLY_DISCONNECTED=ON before any configure/build retry."
+  },
+  "scratchBuildPatch": {
+    "path": ".tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-src/libs/locale/CMakeLists.txt",
+    "originalCopy": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v6/boost-locale-CMakeLists.original",
+    "originalSha256": "31943db49302336afc618a2708d2bc91a8fa57b236dde3632dbf94f71835d047",
+    "patchedSha256": "cab79a73ba2602928a9171bbe9eb4d6f09f808ea57b9dce328e7f305969d056e",
+    "patch": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v6/boost-locale-source-group.patch",
+    "patchSha256": "b859b24df2a141250c1ad596a449f225984f9b2376243528941fa9ee4c2c1b5a",
+    "change": "Exclude the top-level include/boost/locale.hpp from the locale/ source_group(TREE) list because it is grouped separately on the following line. This CMake-only change does not alter compiled sources or the native library behavior."
+  },
+  "startingBuildState": {
+    "topLevelCMakeCacheSha256": "a2e97acd1230696d64a173610c4ba546e0f3dc59a2fde4f8ca959394780f462d",
+    "topLevelNinjaSha256": "d7eb19ab435b614229e1a439ccb6ee4a85f6517bbb89cd5e42640524fdaa411d",
+    "nestedArrowCMakeCacheSha256": "e37867ff49901e775d3ad81f3f807fbab2073e1158752ca86c2c2ed18d721c20",
+    "boostArchiveSha256": "dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694",
+    "buildRootBytes": 688995170
+  },
+  "offlineNestedConfigure": {
+    "command": [
+      "cmake",
+      "-S", "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-v0.8.0-profile-src/thirdparty/arrow/apache-arrow-21.0.0/cpp",
+      "-B", "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build",
+      "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+      "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON",
+      "-DFETCHCONTENT_SOURCE_DIR_BOOST=/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/native-build-v2/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-src"
+    ],
+    "startsFromNestedArrowCacheSha256": "e37867ff49901e775d3ad81f3f807fbab2073e1158752ca86c2c2ed18d721c20",
+    "effect": "Reconfigure the existing Arrow build cache without dependency downloads. Existing Arrow/Boost configuration values persist from the v5 attempt; the command only adds offline FetchContent controls and reuses the hash-verified local Boost source."
+  },
+  "build": {
+    "buildRoot": ".tmp/indexing-perf-20261127/native-build-v2",
+    "target": "zvec_c_api",
+    "runner": ".tmp/indexing-perf-20261127/build-native-zvec-v5-guard.sh",
+    "runnerSha256": "281eb0fc7774e1060f13ac2e81b59fa6644ec82925b456245b95c3eaf2837fb2",
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v2 --target zvec_c_api -- -j 1",
+    "maxRuntimeSeconds": 3600,
+    "expectedLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so"
+  },
+  "disk": {
+    "filesystem": "/home",
+    "availableAtFreezeBytes": 14873133056,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 3867279360,
+    "existingBuildRootBytes": 688995170,
+    "onGuard": "Stop only the current build process group, preserve partial output/receipts, no automatic retry."
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1
+  },
+  "safety": {
+    "noProductionOrIndexChanges": true,
+    "noInstallOrDeployment": true,
+    "noMergeOrRelease": true,
+    "noResourceLimitChanges": true,
+    "noAdditionalNetworkFetches": true,
+    "preserveV1V5PlansAndReceipts": true
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "task": "owned-projection-memory-candidate-test-v1",
+  "purpose": "Verify the Rust candidate that consumes per-file IndexedFragment payloads while preserving full projection preparation before old-row deletion.",
+  "repository": {
+    "base_sha": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "branch": "codex/indexing-perf-candidate-20261127",
+    "worktree": "/tmp/zvec-grep-indexing-perf-20261127"
+  },
+  "suite": "cargo test --manifest-path rust/Cargo.toml -p zg-engine --lib --offline --locked -- --test-threads=2",
+  "target_dir": "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/rust-target-owned-projection-v1",
+  "tmpdir": "/home/masis/src/zvec-grep/.tmp",
+  "resource_limits": {
+    "MemoryMax_bytes": 3758096384,
+    "MemorySwapMax_bytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "cargo_jobs": 2,
+    "test_threads": 2
+  },
+  "disk_policy": {
+    "hard_floor_bytes": 10737418240,
+    "abort_guard_bytes": 11005853696,
+    "free_before_run_bytes": 14948323328
+  },
+  "native_runtime": {
+    "zvec_library": "/tmp/zvec-grep-indexing-perf-task-20261127/candidate-bundle/libzvec_c_api.so",
+    "zvec_sha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+    "onnxruntime": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib/libonnxruntime.so.1",
+    "onnxruntime_version": "1.21.0",
+    "onnxruntime_sha256": "3c8181b339025dd18899916357e74290029722e1d5a5778b4071a733f813420d"
+  },
+  "candidate_source_sha256": {
+    "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs": "be4ce5b1e03942f36b002c8c13b5f839e58cbbfd55fc830debcd784a90afceb0",
+    "rust/crates/zg-engine/src/pipelines/indexing/storage.rs": "80b21db317d9cec9a54ea4ba6d9f8c78ea5666b776f0ea166b296c48de99bfba",
+    "rust/crates/zg-engine/src/storage/fragments/mod.rs": "4b7eb81bc2b9be0778b79ad36a5d8b3ce453932aff7902d0b0943ac85713d51b",
+    "rust/crates/zg-engine/src/storage/fragments/tests.rs": "82b9fb7bd13aeceeedea2d18ee8b9de4aa2ec8f28a894a1cb67d278b28aa25c1",
+    "rust/crates/zg-engine/src/storage/store/mod.rs": "0d8689c079b16f567530f5d1f8020e8b809c98792295bb2136b513664876178a",
+    "rust/crates/zg-engine/src/storage/store/tables_tests.rs": "86dd42092e5c8bc3a597a5a8225e33bcb6ed96d0d844684c1b0c73d126dbb97d",
+    "rust/crates/zg-engine/src/storage/mod.rs": "4b37e30565fd8a03e1c65c57d24bca0e9d0b64ca819758cf8088f7df2cc0f9b3",
+    "rust/crates/zg-engine/src/storage/zvec.rs": "02a68ec3b6d7cc92119223a1b1ed3392baa01d8275608c58932cb940e96909a5",
+    "rust/crates/zg-engine/src/storage/zvec_resources.rs": "020aeaf8834056c847d890d47a6ffe0f17efc0c4a5a410ba129ea5ae953864ca"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "result": "BUILD_ENVIRONMENT_FAILURE",
+      "detail": "zg-engine build script attempted the pinned ONNX Runtime 1.21.0 download and received HTTP 404 before compiling the crate or running tests. The retry will set ORT_DYLIB_PATH to the already hash-verified runtime above; no alternate version or download will be used."
+    }
+  ]
+}

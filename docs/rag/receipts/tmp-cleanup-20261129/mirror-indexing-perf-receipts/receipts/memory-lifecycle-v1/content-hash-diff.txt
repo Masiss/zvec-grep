@@ -1,0 +1,8 @@
+--- /tmp/zvec-grep-indexing-perf-20261127/memory-lifecycle-v1/source-before.sha256	2026-11-27 19:16:53.506839406 +0700
++++ /tmp/zvec-grep-indexing-perf-20261127/memory-lifecycle-v1/source-after.sha256	2026-11-27 19:19:36.354844376 +0700
+@@ -1,4 +1,4 @@
+-1c100a51efd2290372664bc15f367abf4fab4945609f270a94a116d444306cb1  ./0/embedding.index.5.proxima
++988341b9f4e08c4d33e774eaaa97bacdbaf499e53944bbc9f90365c134b7d137  ./0/embedding.index.5.proxima
+ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./0/fts.2.rocksdb/000004.log
+ 6fa6cc63a290e015fcb0ae6dfca01b32c8bfe93e115069e70b3ff53b1072e70c  ./0/fts.2.rocksdb/000024.sst
+ e142c895e8888b4dd85cf689a1357d6e7fab12b9108a56d986e4a3d11013ff79  ./0/fts.2.rocksdb/000031.sst

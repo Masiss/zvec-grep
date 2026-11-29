@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-zvec-v080-partial-build-resume-v9",
+  "status": "frozen-before-resume",
+  "priorAttempts": {
+    "v7PlanSha256": "7b1579860a73deb3f34bea1aed8451a31bfc294598df3eb5bf27837922629a14",
+    "v7RunnerExit": 86,
+    "v7RunnerIssue": "The old setsid/bash process-group stop did not contain Ninja. It continued beyond the disk-guard exit, reached action 1009/1082, then failed compilation. No .so was produced.",
+    "v7CurrentLogSha256": "846047cee72fedefd8d1eaa28f15631b47d94d393fd64770a3878dde43cd1626",
+    "v7LogSha256AtGuard": "2debd6a9ccf51908910e9cd1b31befa1a7b6f7d44e64a76d0eaaa70fcedbabd8",
+    "v7DiskSamplesSha256": "c3a92231435ff4508678cade07fbfbd5c870dfd8a94ca14083ea36b737bd76a3",
+    "v8PlanSha256": "adbc26e4fde7a95138dec9bcdea4aa2a9364d652ab176710a4479f336871e627",
+    "v8Disposition": "Frozen but never launched; superseded because its reused-build-state snapshot was stale."
+  },
+  "source": {
+    "repository": "https://github.com/alibaba/zvec",
+    "version": "v0.8.0",
+    "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "tree": "727dad7e2aaecc0678f164fe212421df9d286f64",
+    "profileSource": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+    "baseProfilePatchSha256": "bc663b0e788e97dc23fafe226143e44dd08560f7093a64d8528fe8ee8c196cd9",
+    "baseSourceLedgerSha256": "88e6818a9dec8742531754d1369863798ea8b5578b41b48335545abf1324be14",
+    "incrementalDiagnosticPatch": ".tmp/indexing-perf-20261127/native-profile-source-v6-rocksdb-checkpoint.patch",
+    "incrementalPatchSha256": "ce0fea34cd2641a1c291cff27df12481c751b2b90245e8a5b119218094dedd48",
+    "updatedSourceLedger": ".tmp/indexing-perf-20261127/native-profile-source-v6.sha256",
+    "updatedSourceLedgerSha256": "e6daf86a569011847428835faa6d6f7dead6dde4743683af099fdc48c18a9e5f",
+    "fix": "Add the missing direct <cstdint> include to the diagnostic copy of RocksDB checkpoint.h. Pristine upstream source remains unchanged."
+  },
+  "reusedBuildState": {
+    "root": ".tmp/indexing-perf-20261127/native-build-v2",
+    "sizeBeforeRunBytes": 1358970880,
+    "cmakeCacheSha256": "a2e97acd1230696d64a173610c4ba546e0f3dc59a2fde4f8ca959394780f462d",
+    "ninjaGraphSha256": "d7eb19ab435b614229e1a439ccb6ee4a85f6517bbb89cd5e42640524fdaa411d",
+    "arrowCacheSha256": "4524c04f756b315d8ef1476dbc96b2355883e02a357b48552daa8e907329f2ff",
+    "lastObservedNinjaActionBeforeRocksDBHeaderFailure": "1009/1082",
+    "cmakeDryRunFinding": "Ninja reports CMake regeneration first. The nested Arrow cache is fully disconnected and points to the pinned local Boost and Thrift sources. No network access is permitted."
+  },
+  "build": {
+    "target": "zvec_c_api",
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v2 --target zvec_c_api -- -j 1",
+    "supervisor": ".tmp/indexing-perf-20261127/run-native-build-v9-guard.py",
+    "supervisorSha256": "bb9d8c239702b049f5de00eab19d06aebf1fad4df6526911562893494062ee45",
+    "supervisionModel": "Python subprocess start_new_session creates a new group; verify pgid==pid; the monitor is outside that group and signals only the exact build pgid.",
+    "maxRuntimeSeconds": 3600,
+    "expectedLibrary": ".tmp/indexing-perf-20261127/native-build-v2/lib/libzvec_c_api.so"
+  },
+  "resourceEnvelope": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1,
+    "diskFilesystem": "/home",
+    "diskAvailableBeforeBytes": 14028263424,
+    "diskGuardBytes": 11005853696,
+    "diskHardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 3022409728,
+    "diskMonitorIntervalSeconds": 1
+  },
+  "outputs": {
+    "log": ".tmp/indexing-perf-20261127/native-build-v9.log",
+    "timeOutcome": ".tmp/indexing-perf-20261127/native-build-v9-time.json",
+    "diskSamples": ".tmp/indexing-perf-20261127/native-build-v9-disk.tsv",
+    "runtimeStatsNote": "The supervisor records wall time and child status. Build CPU/peak memory are not accepted as task-wide measurements; workload CPU/RSS/PSS/cgroup counters are captured in the scoped indexing runs."
+  },
+  "safety": {
+    "resumePartialBuildOnly": true,
+    "noCleanOrDelete": true,
+    "preserveV7AndV8Contracts": true,
+    "unchangedDiskGuardAndHardFloor": true,
+    "unchangedMemoryCpuAndTasksLimits": true,
+    "signalOnlyVerifiedBuildProcessGroup": true,
+    "noProductionChanges": true
+  }
+}

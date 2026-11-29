@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "task": "native-ftsmem-attribution-and-buffer-ablation-v3-build",
+  "status": "frozen-before-compatibility-check-or-build",
+  "upstream": {
+    "version": "zvec v0.8.0",
+    "commit": "7b7532784a781e20541b4e315919e6abc6ff0ecb",
+    "tree": "727dad7e2aaecc0678f164fe212421df9d286f64"
+  },
+  "priorAttempt": {
+    "planSha256": "2318c5d28121ce8c1634c14a99281bb1cc2669ed3ecf10384406e82ce165424c",
+    "outcome": ".tmp/indexing-perf-20261127/receipts/native-ftsmem-build-v2/outcome.json",
+    "outcomeSha256": "7630ba2aacd62b37671145f7d5a6fbacdacc98c01858b8fc85c2baff6d26145e",
+    "rootCause": "RocksDB 8.1.1 db/blob/blob_file_meta.h used uint64_t without including <cstdint>; GCC 16.2.1 rejected the translation unit."
+  },
+  "source": {
+    "profilePath": ".tmp/indexing-perf-20261127/native-v0.8.0-profile-src",
+    "pristinePath": "/tmp/zvec-grep-indexing-perf-task-20261127/native-v0.8.0-source",
+    "fullPatchAgainstPristine": ".tmp/indexing-perf-20261127/native-profile-source-v3.patch",
+    "fullPatchSha256": "46158cba36a77f0b81dc0d6c9a1387694a51c18a8eca98c7baa2c43527f90231",
+    "sourceLedger": ".tmp/indexing-perf-20261127/native-profile-source-v3.sha256",
+    "sourceLedgerSha256": "958f9b6b4eb67f4b56e9cd4baacc1c5799d8bf36072c124bd74d4e429ab0c465",
+    "compatibilityChange": {
+      "file": "thirdparty/rocksdb/rocksdb-8.1.1/db/blob/blob_file_meta.h",
+      "sha256": "310f42bd44fc3ae3fbcdc2475360ae36e0a01b06736bbde7f6b19b3745f5382a",
+      "change": "Add explicit <cstdint> include; diagnostic profile copy only"
+    }
+  },
+  "prebuildCheck": {
+    "script": ".tmp/indexing-perf-20261127/syntax-check-rocksdb-blobmeta-v3.py",
+    "scriptSha256": "5dcb549f66b5ab8962f6388e3cedcfe811981e9b984398e27fe5a0340d85af90",
+    "mode": "exact compile_commands flags with -fsyntax-only; no object output"
+  },
+  "build": {
+    "reuseBuildRoot": ".tmp/indexing-perf-20261127/native-build-v1",
+    "cmakeCacheSha256": "74d5a386466708ea2ce396c2af3f1df954547bd7c9e24e8a5d2d1b3f61ea0ada",
+    "ninjaFileSha256": "cdee879663991a7e90fc566f66a4fe40a3a4553dba474cd2d69860fd9c476cf2",
+    "target": "zvec_c_api",
+    "command": "cmake --build .tmp/indexing-perf-20261127/native-build-v1 --target zvec_c_api -- -j 1",
+    "compiler": "c++ (GCC) 16.2.1 20260810",
+    "maxRuntimeSeconds": 3600,
+    "newLibraryExpected": ".tmp/indexing-perf-20261127/native-build-v1/lib/libzvec_c_api.so"
+  },
+  "disk": {
+    "availableBytesAtFreeze": 11720884224,
+    "guardBytes": 11005853696,
+    "hardFloorBytes": 10737418240,
+    "headroomAboveGuardBytes": 715030528,
+    "noCleanup": true,
+    "onGuard": "terminate only this build group, preserve outputs, no automatic retry"
+  },
+  "scopeLimits": {
+    "MemoryMaxBytes": 3758096384,
+    "MemorySwapMaxBytes": 0,
+    "CPUQuota": "200%",
+    "TasksMax": 256,
+    "buildJobs": 1
+  },
+  "safety": {
+    "noProductionOrIndexChanges": true,
+    "noDependencySubstitution": true,
+    "noResourceLimitChanges": true,
+    "allNewArtifactsUnderWorkspaceTmp": true
+  }
+}

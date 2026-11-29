@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "status": "completed",
+  "run": {
+    "systemdUnit": "run-p2478781-i52762383.scope",
+    "systemdInvocationId": "3349bf4b43e64167b7e7dedcebb27e7b",
+    "command": "systemd-run --user --scope -p MemoryMax=3584M -p MemorySwapMax=0 -p CPUQuota=200% -p TasksMax=256 -- /usr/bin/time -v native-memory-lifecycle <disposable-copy>",
+    "wallSeconds": 20.63,
+    "userCpuSeconds": 0.49,
+    "systemCpuSeconds": 0.19,
+    "maxRssKiB": 325656,
+    "swapKiB": 0,
+    "exitStatus": 0,
+    "cgroupMemoryPeakBytes": 250802176,
+    "cgroupMemorySwapCurrentBytes": 0
+  },
+  "collection": {
+    "documents": 29335,
+    "aggregateFieldCount": 251170,
+    "inputTreeBytes": 122337512,
+    "originalAndCopyContentLedgersMatchedBeforeRun": true,
+    "originalV6ArmBOpenedThroughNativeApi": false,
+    "inputCopyChanged": true,
+    "changedFile": "0/embedding.index.5.proxima",
+    "changedFileSha256Before": "1c100a51efd2290372664bc15f367abf4fab4945609f270a94a116d444306cb1",
+    "changedFileSha256After": "988341b9f4e08c4d33e774eaaa97bacdbaf499e53944bbc9f90365c134b7d137",
+    "metadataLedgerChanged": false,
+    "disposition": "Disposable input copy retained; never reused."
+  },
+  "samples": {
+    "initialized": {
+      "elapsedMs": 4,
+      "rssKiB": 27352,
+      "pssKiB": 24920,
+      "anonymousKiB": 12840,
+      "swapKiB": 0,
+      "threads": 6,
+      "mallinfo2": {"uordblks": 995072, "fordblks": 110848, "hblkhd": 10530816}
+    },
+    "opened": {
+      "elapsedMs": 5435,
+      "rssKiB": 254116,
+      "pssKiB": 251246,
+      "anonymousKiB": 228180,
+      "swapKiB": 0,
+      "threads": 26,
+      "mallinfo2": {"uordblks": 135742928, "fordblks": 2390576, "hblkhd": 95092736}
+    },
+    "iteratedAllDocs": {
+      "elapsedMs": 5550,
+      "rssKiB": 326628,
+      "pssKiB": 323758,
+      "anonymousKiB": 240632,
+      "swapKiB": 0,
+      "threads": 26,
+      "mallinfo2": {"uordblks": 136225680, "fordblks": 14613616, "hblkhd": 95092736}
+    },
+    "closedIdle5s": {
+      "elapsedMs": 10609,
+      "rssKiB": 226044,
+      "pssKiB": 223175,
+      "anonymousKiB": 201676,
+      "swapKiB": 0,
+      "threads": 26,
+      "cgroupMemoryCurrentBytes": 208580608,
+      "mallinfo2": {"uordblks": 3160880, "fordblks": 147678416, "hblkhd": 55201792, "keepcost": 338432}
+    },
+    "shutdownIdle5s": {
+      "elapsedMs": 15614,
+      "rssKiB": 226044,
+      "pssKiB": 223174,
+      "anonymousKiB": 201676,
+      "swapKiB": 0,
+      "threads": 26,
+      "cgroupMemoryCurrentBytes": 208527360,
+      "mallinfo2": {"uordblks": 3160752, "fordblks": 147678544, "hblkhd": 55201792}
+    },
+    "afterMallocTrim": {
+      "elapsedMs": 15621,
+      "rssKiB": 86208,
+      "pssKiB": 83338,
+      "anonymousKiB": 61840,
+      "swapKiB": 0,
+      "threads": 26,
+      "cgroupMemoryCurrentBytes": 65335296,
+      "mallinfo2": {"uordblks": 3160480, "fordblks": 147342944, "hblkhd": 55201792, "keepcost": 2560}
+    },
+    "trimmedIdle5s": {
+      "elapsedMs": 20623,
+      "rssKiB": 86212,
+      "pssKiB": 83343,
+      "anonymousKiB": 61844,
+      "swapKiB": 0,
+      "threads": 26,
+      "cgroupMemoryCurrentBytes": 65122304,
+      "mallinfo2": {"uordblks": 3160480, "fordblks": 147342944, "hblkhd": 55201792}
+    }
+  },
+  "interpretation": {
+    "shutdown": "No meaningful memory or thread change between closed_idle_5s and shutdown_idle_5s in this run.",
+    "allocatorTrim": "malloc_trim(0) returned 1. Between shutdown_idle_5s and afterMallocTrim, RSS/PSS/anonymous each fell by about 139.8 MiB, while mallinfo2 uordblks and hblkhd were effectively unchanged; this supports reclaiming free glibc arena pages in this probe.",
+    "limits": [
+      "This is a direct zvec collection lifecycle probe with no embedding model and no indexing/optimize workload.",
+      "The all-document iterator is a memory-touch workload, not a production query workload.",
+      "Thread count rose by 20 when the collection opened; this does not identify which native subsystem created those threads.",
+      "One collection and one trim call do not establish server-wide safe policy or future-query latency impact.",
+      "The input's Proxima file bytes changed during native read-only open/use; the operation is isolated to the disposable copy and does not establish data loss or user-visible index corruption."
+    ]
+  },
+  "rawLog": "run.log",
+  "planSha256": "606d803177b9ee684704b405a0b1532cf49f39ba8a1e9a4489e3d902b642e527",
+  "probeSha256": "342348ab6e28ff61264d52e1900a879532612c88c7f01645b8c0840ba80c8dd4",
+  "nativeSha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e"
+}

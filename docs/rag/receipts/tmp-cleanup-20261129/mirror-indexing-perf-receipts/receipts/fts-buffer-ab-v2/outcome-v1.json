@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "task": "fts-rocksdb-write-buffer-ab-v2",
+  "planSha256": "115963892c661d297f4f3ba046219290080bf6a6f8d69e32e8e3651b22d0bcb2",
+  "status": "COMPLETE_DIAGNOSTIC_AB_COMPARISON",
+  "runs": [
+    {
+      "arm": "run-01-128m",
+      "systemdUnit": "run-p3004173-i61727020.scope",
+      "invocationId": "cea82431c148441aafc75005622e32ff",
+      "exitCode": 0,
+      "outcome": ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-01-128m/measure/outcome.json",
+      "outcomeSha256": "38ad3c4cce588e0d01d4c6c50799e85dd7b11653655e54ce29425adc4bd9043b",
+      "indexLogSha256": "b1cad7ce29c9bdfdb3872979047d2cc5e4eb6b59d209b35488319146abf13a97",
+      "samplesSha256": "82af00a511427694cdd3517608265352a9184e22e4b85e11a301574a6063590a",
+      "timelineSha256": "270302ea170ccb8727bb6aea2264ad4f32ad624413ea690005c10a88f3d5ab8a",
+      "commandsSha256": "7d6807c67a1a8cc7976d0d39233ce4b649070f0845c735713a77acc41b896ae6",
+      "sourceBytes": 19367901,
+      "storageBytes": 168898862,
+      "clientElapsedSeconds": 54.46647613600362,
+      "cgroupPeakBytes": 1306673152,
+      "swapBytes": 0,
+      "oomEvents": 0
+    },
+    {
+      "arm": "run-02-32m",
+      "systemdUnit": "run-p3011227-i61672515.scope",
+      "invocationId": "afa12302354c408fb0d5c0ea0793f1d2",
+      "exitCode": 0,
+      "outcome": ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-02-32m/measure/outcome.json",
+      "outcomeSha256": "c186a282c360a030c7ed3969aa09abbb384db32d0b036ff88d547caa2ab8e934",
+      "indexLogSha256": "e68418ca1fb308a130a6a0b71ee6339e9eb996908d79641d6ba2f96de24b0674",
+      "samplesSha256": "da5b645e8be85272dc319584267353bdb93486d663224758682bf0ad44b89ab8",
+      "timelineSha256": "d8b0d7e7139ac63075bd083a7643347b2e966d49de049287b87eeb7dd45ceef8",
+      "commandsSha256": "2d7aa37767c942b1a7bbb6c9270071e26a8d097f13f566c9c774e673e6ae9122",
+      "sourceBytes": 19367901,
+      "storageBytes": 168919506,
+      "clientElapsedSeconds": 56.70352899801219,
+      "cgroupPeakBytes": 946360320,
+      "swapBytes": 0,
+      "oomEvents": 0
+    },
+    {
+      "arm": "run-03-32m",
+      "systemdUnit": "run-p3128179-i61725521.scope",
+      "invocationId": "a1d89042b8dd4a02a80f0d6736d018f0",
+      "exitCode": 0,
+      "outcome": ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-03-32m/measure/outcome.json",
+      "outcomeSha256": "83b422f07e1bf7712c3afd0d58b9ee02e9003bd0705b241fdc736e510beb8ee9",
+      "indexLogSha256": "b3c1dcb84d545997b43105a03d494543c0969d09894c83d09c2526bfb5833fdf",
+      "samplesSha256": "0d7571b7533bc9b64b9a560c41512b960e7b569b198bcc8e4d5477745ed37ec3",
+      "timelineSha256": "bcc3e6c5a3489d67d8f0faa949063478083b92ef8899ba3df7db2d003bf10061",
+      "commandsSha256": "bba0103b7cfec3b1557247d54ddb1f55f6b23932bcbe000d45523985157c6739",
+      "sourceBytes": 19367901,
+      "storageBytes": 168916714,
+      "clientElapsedSeconds": 49.69055971998023,
+      "cgroupPeakBytes": 939884544,
+      "swapBytes": 0,
+      "oomEvents": 0
+    },
+    {
+      "arm": "run-04-128m",
+      "systemdUnit": "run-p3157686-i61883197.scope",
+      "invocationId": "6b2b44aa60624a1287a6468c9e8e176a",
+      "exitCode": 0,
+      "outcome": ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/run-04-128m/measure/outcome.json",
+      "outcomeSha256": "885e1d54c33fda9f4c4a25aa889b0163e44c2c08baab8974b504fcb6b3dd2802",
+      "indexLogSha256": "3cbcc9ebf0e492514cad73685ab3dbf4428d90dd3ff1460b32f17d91e3c7d3c8",
+      "samplesSha256": "1a64d6c96e9d500490b34a76ab63700e8d1b2e6f86ad3d2701f0fe5821aaffcd",
+      "timelineSha256": "ce445ffd1de6b7269f2d62060e5f62dd9c32c111b6c8765b569e37a4f7bb0bc2",
+      "commandsSha256": "51801c8ea96e0ce2be290544b84cda3834c9c3b5b52bcc0b9827d176b02761a3",
+      "sourceBytes": 19367901,
+      "storageBytes": 168898106,
+      "clientElapsedSeconds": 60.27085571998032,
+      "cgroupPeakBytes": 1273540608,
+      "swapBytes": 0,
+      "oomEvents": 0
+    }
+  ],
+  "queryParity": {
+    "systemdUnit": "run-p3173595-i61889293.scope",
+    "invocationId": "4b589fa7544747b29bbdfbb74285717f",
+    "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/query-parity-v1/outcome.json",
+    "sha256": "2024efba94f60c0242d13fac6b2dfeb8c4aeeb3227ace3c44999729e5ff437b9",
+    "runnerExitCode": 0,
+    "allExactParity": true,
+    "queryCount": 8
+  },
+  "analysis": {
+    "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/analysis-v1.json",
+    "sha256": "8108469d0092a486319bd470e40fca9c38f3c9d5c4d1c91745944bd9adc87f70"
+  },
+  "preflightFailure": {
+    "path": ".tmp/indexing-perf-20261127/fts-buffer-ab-v2/preflight-failures-v1.json",
+    "sha256": "351a2ff2ddf9d684e98ba627d315848b2f171413f3157f4a8358e32a3c12bd88",
+    "scope": "failed before index workload; no index data produced"
+  },
+  "limitations": [
+    "Instrumented diagnostic native library, not clean production-speed qualification.",
+    "Timing direction was not consistent across the two paired comparisons; no speedup claim.",
+    "Two runs per setting; only frozen lexical query parity, no gold recall qualification.",
+    "All runs completed with the exact frozen source cardinality and no swap/OOM."
+  ]
+}

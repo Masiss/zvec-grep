@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "task": "cgroup-resource-sizing-host-runtime-qual-v2",
+  "status": "frozen-before-run",
+  "supersedes": "cgroup-host-runtime-qual-v1; superseded before any invocation due rounded pre-run timestamp",
+  "purpose": "Execute the existing candidate init/shutdown probe in a real host session with no finite memory.max or cpu.max and 20 CPUs in its effective cpuset. This is a cgroup-v2 member with unlimited quota/limit, not a process outside cgroups.",
+  "candidate": {
+    "worktree": "/tmp/zvec-grep-indexing-perf-20261127",
+    "baseCommit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+    "resourceModule": "/tmp/zvec-grep-indexing-perf-20261127/rust/crates/zg-engine/src/storage/zvec_resources.rs",
+    "resourceModuleSha256": "020aeaf8834056c847d890d47a6ffe0f17efc0c4a5a410ba129ea5ae953864ca",
+    "initCaller": "/tmp/zvec-grep-indexing-perf-20261127/rust/crates/zg-engine/src/storage/zvec.rs",
+    "initCallerSha256": "02a68ec3b6d7cc92119223a1b1ed3392baa01d8275608c58932cb940e96909a5",
+    "probeBinary": ".tmp/indexing-perf-20261127/receipts/cgroup-runtime-qual-v2/runtime-probe",
+    "probeBinarySha256": "c157e0e124df1b3aec7ea9cfc24b0fd6b331edf54f0bfcadf62b47a5aedfdd34",
+    "harness": ".tmp/indexing-perf-20261127/cgroup-runtime-qual-v2.rs",
+    "harnessSha256": "60314d8f3a2d6fef1af4344b66311d8de4fc13a60820c0070f4bf879423828fe",
+    "nativeLibrary": "/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib/libzvec_c_api.so",
+    "nativeLibrarySha256": "5093c7d722304b0efaa7425f206456ca902dc377d5a0ae8056f1c5c010fe763e",
+    "zvecNativeVersion": "0.8.0",
+    "zvecNativeCommit": "7b7532784a781e20541b4e315919e6abc6ff0ecb"
+  },
+  "preRunEnvironment": {
+    "capturedAtLocal": "2026-11-28T15:03:42+07:00",
+    "capturedAtUtc": "2026-11-28T08:03:42+00:00",
+    "cgroupMembership": "0::/user.slice/user-1000.slice/user@1000.service/session.slice/wayland-wm@hyprland.desktop.service",
+    "cgroupAncestors": [
+      {
+        "path": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/session.slice/wayland-wm@hyprland.desktop.service",
+        "values": {
+          "memory.max": "max"
+        }
+      },
+      {
+        "path": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/session.slice",
+        "values": {
+          "memory.max": "max",
+          "cpu.max": "max 100000"
+        }
+      },
+      {
+        "path": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service",
+        "values": {
+          "memory.max": "max",
+          "cpu.max": "max 100000"
+        }
+      },
+      {
+        "path": "/sys/fs/cgroup/user.slice/user-1000.slice",
+        "values": {
+          "memory.max": "max",
+          "cpu.max": "max 100000"
+        }
+      },
+      {
+        "path": "/sys/fs/cgroup/user.slice",
+        "values": {
+          "memory.max": "max",
+          "cpu.max": "max 100000",
+          "cpuset.cpus.effective": "0-19"
+        }
+      },
+      {
+        "path": "/sys/fs/cgroup",
+        "values": {
+          "cpuset.cpus.effective": "0-19"
+        }
+      }
+    ],
+    "processAffinityCpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "processAffinityCount": 20,
+    "osCpuCount": 20
+  },
+  "expected": {
+    "memoryLimitBytes": 0,
+    "workersPerPool": 20,
+    "nativeInitialize": "ok",
+    "nativeShutdown": "ok",
+    "collections": 0,
+    "indexes": 0,
+    "modelLoaded": false
+  },
+  "execution": {
+    "timeoutSeconds": 30,
+    "command": [
+      "/usr/bin/time",
+      "-v",
+      "/usr/bin/timeout",
+      "--kill-after=5s",
+      "30s",
+      "/usr/bin/env",
+      "LD_LIBRARY_PATH=/home/masis/.cache/zvec-grep/index-engine-main-potion-20261127/runtime/lib",
+      "/home/masis/src/zvec-grep/.tmp/indexing-perf-20261127/receipts/cgroup-runtime-qual-v2/runtime-probe"
+    ]
+  },
+  "safety": {
+    "scratchOnly": true,
+    "noIndexOrModelData": true,
+    "noResourceLimitChanges": true,
+    "noOtherProcessSignals": true,
+    "noProductionInteraction": true,
+    "rawOutput": "runtime.log",
+    "outcome": "outcome.json"
+  }
+}
