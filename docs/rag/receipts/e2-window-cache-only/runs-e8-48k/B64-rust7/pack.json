@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 29,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 33
+      },
+      "content": "//! This module contains traits that are usable with the `#[derive(...)]`\n//! macros in `clap_derive`.\n\nuse crate::builder::PossibleValue;\nuse crate::{ArgMatches, Command, Error};\nuse std::convert::Infallible;\n\nuse std::ffi::OsString;\n\n/// Parse command-line arguments into `Self`.\n///\n/// The primary one-stop-shop trait used to create an instance of a `clap`\n/// [`Command`], conduct the parsing, and turn the resulting [`ArgMatches`] back\n/// into concrete instance of the user struct.\n///\n/// This trait is primarily a convenience on top of [`FromArgMatches`] +\n/// [`CommandFactory`] which uses those two underlying traits to build the two\n/// fundamental functions `parse` which uses the `std::env::args_os` iterator,\n/// and `parse_from` which allows the consumer to supply the iterator (along\n/// with fallible options for each).\n///\n/// See also [`Subcommand`] and [`Args`].\n///\n/// <div class=\"warning\">\n///\n/// **NOTE:** Deriving requires the `derive` feature flag\n///\n/// </div>\npub trait Parser: FromArgMatches "
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/arguments.rs",
+      "source_sha256": "fcb2ec2042e6a3b87be93f288c2b189b77427681288c7334fb87e81dbb90722e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 27
+      },
+      "content": "// Copyright 2018 Guillaume Pinot (@TeXitoi) <texitoi@texitoi.eu>,\n// Kevin Knapp (@kbknapp) <kbknapp@gmail.com>, and\n// Ana Hobden (@hoverbear) <operator@hoverbear.org>\n//\n// Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or\n// http://www.apache.org/licenses/LICENSE-2.0> or the MIT license\n// <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your\n// option. This file may not be copied, modified, or distributed\n// except according to those terms.\n//\n// This work was derived from Structopt (https://github.com/TeXitoi/structopt)\n// commit#ea76fa1b1b273e65e3b0b1046643715b49bec51f which is licensed under the\n// MIT/Apache 2.0 license.\n\nuse crate::utils::get_help;\n\nuse clap::Parser;\nuse snapbox::assert_data_eq;\nuse snapbox::prelude::*;\nuse snapbox::str;\n\n#[test]\nfn required_argument() {\n    #[derive(Parser, PartialEq, Debug)]\n    struct Opt {\n        arg: i32,\n    }\n    assert_eq!(\n        Opt { arg: 42 },\n        Opt::try_parse_from([\"test\", \"42\"]).unwrap()\n    );\n    assert!(Opt::try_parse_"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/git-derive.rs",
+      "source_sha256": "c1289d154fda298bf23c051a8933da71980c141c23a335b0a898543c2feeb028",
+      "range": {
+        "kind": "text",
+        "start_line": 114,
+        "end_line": 140,
+        "start_byte_offset": 2657,
+        "end_byte_offset": 3584,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn expand_aliases(args: Cli, mut expanded: Vec<String>) -> Result<Cli, clap::Error> {\n    let Commands::External(external_args) = &args.command else {\n        return Ok(args);\n    };\n    let Some(name) = external_args.first().and_then(|name| name.to_str()) else {\n        return Ok(args);\n    };\n\n    let aliases = aliases();\n    let Some(alias) = aliases.get(name) else {\n        return Ok(args);\n    };\n    if expanded.iter().any(|expanded| expanded == name) {\n        return Err(clap::Error::raw(\n            clap::error::ErrorKind::InvalidSubcommand,\n            format!(\"recursive alias `{}`\", expanded[0]),\n        ));\n    }\n    expanded.push(name.to_owned());\n\n    let mut alias_args = vec![OsString::from(\"git\")];\n    alias_args.extend(alias.iter().map(OsString::from));\n    alias_args.extend(external_args.iter().skip(1).cloned());\n    let args = Cli::try_parse_from(alias_args)?;\n\n    expand_aliases(args, expanded)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/git-derive.rs",
+      "source_sha256": "c1289d154fda298bf23c051a8933da71980c141c23a335b0a898543c2feeb028",
+      "range": {
+        "kind": "text",
+        "start_line": 102,
+        "end_line": 107,
+        "start_byte_offset": 2358,
+        "end_byte_offset": 2532,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn aliases() -> HashMap<&'static str, Vec<&'static str>> {\n    HashMap::from([\n        (\"last\", vec![\"diff\", \"HEAD~\", \"HEAD\", \"--\"]),\n        (\"stage\", vec![\"add\"]),\n    ])\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/git-derive.rs",
+      "source_sha256": "c1289d154fda298bf23c051a8933da71980c141c23a335b0a898543c2feeb028",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 15,
+        "start_byte_offset": 329,
+        "end_byte_offset": 393,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "struct Cli {\n    #[command(subcommand)]\n    command: Commands,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/git_derive.rs",
+      "source_sha256": "4ab7c0197efda06607ca60c2a85ea743aed3494f5fe9e408d935ea0500a345fc",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 179,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! # Example: git-like CLI (Derive API)\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/git-derive.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/git-derive.md\")]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 51,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1735,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "// Contributing\n//\n// New example code:\n// - Please update the corresponding section in the derive tutorial\n// - Building: They must be added to `Cargo.toml` with the appropriate `required-features`.\n// - Testing: Ensure there is a markdown file with [trycmd](https://docs.rs/trycmd) syntax\n//\n// See also the general CONTRIBUTING\n\n//! ## Tutorial for the Derive API\n//!\n//! *See the side bar for the Table of Contents*\n//!\n//! ## Quick Start\n//!\n//! You can create an application declaratively with a `struct` and some\n//! attributes.\n//!\n//! First, ensure `clap` is available with the [`derive` feature flag][crate::_features]:\n//! ```console\n//! $ cargo add clap --features derive\n//! ```\n//!\n//! Here is a preview of the type of application you can make:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/01_quick.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/01_quick.md\")]\n//!\n//! See also\n//! - [FAQ: When should I use the builder vs derive APIs?][crate::_faq#when-should-i-use-the-builder-vs-derive-apis]\n//! - The [cookbook][crate::_cookbook] for more application-focused examples\n//!\n//! ## Configuring the Parser\n//!\n//! You use derive [`Parser`][crate::Parser] to start building a parser.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/02_apps.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/02_apps.md\")]\n//!\n//! You can use [`#[command(version, about)]` attribute defaults][super#command-attributes] on the struct to fill these fields in from your `Cargo.toml` file.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/02_crate.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/02_crate.md\")]\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 92,
+        "start_byte_offset": 1735,
+        "end_byte_offset": 3259,
+        "start_byte_column": 3,
+        "end_byte_column": 96
+      },
+      "content": "\n//! You can use `#[command]` attributes on the struct to change the application level behavior of clap.  Any [`Command`] builder function can be used as an attribute, like [`Command::next_line_help`].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/02_app_settings.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/02_app_settings.md\")]\n//!\n//! ## Adding Arguments\n//!\n//! 1. [Positionals](#positionals)\n//! 2. [Options](#options)\n//! 3. [Flags](#flags)\n//! 4. [Optional](#optional)\n//! 5. [Defaults](#defaults)\n//! 6. [Subcommands](#subcommands)\n//!\n//! Arguments are inferred from the fields of your struct.\n//!\n//! ### Positionals\n//!\n//! By default, struct fields define positional arguments:\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_03_positional.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_03_positional.md\")]\n//!\n//! Note that the [default `ArgAction` is `Set`][super#arg-types].  To\n//! accept multiple values, override the [action][Arg::action] with [`Append`][crate::ArgAction::Append] via `Vec`:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_03_positional_mult.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_03_positional_mult.md\")]\n//!\n//! ### Options\n//!\n//! You can name your arguments with a flag:\n//! - Intent of the value is clearer\n//! - Order doesn't matter\n//!\n//! To specify the flags for an argument, you can use [`#[arg(short = 'n')]`][Arg::short] and/or"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 83,
+        "start_byte_offset": 3847,
+        "end_byte_offset": 5698,
+        "start_byte_column": 0,
+        "end_byte_column": 98
+      },
+      "content": "//!  * In addition to the point above, you don't want to sacrifice performance to get all those nice features.\n//!  * You have complex requirements/conflicts between your various valid args.\n//!  * You want to use subcommands (although other libraries also support subcommands, they are not nearly as feature rich as those provided by `clap`).\n//!  * You want some sort of custom validation built into the argument parsing process, instead of as part of your application (which allows for earlier failures, better error messages, more cohesive experience, etc.).\n//!\n//! ### How many approaches are there to create a parser?\n//!\n//! The following APIs are supported:\n//! - [Derive][crate::_derive::_tutorial]\n//! - [Builder][crate::_tutorial]\n//!\n//! Previously, we supported:\n//! - [YAML](https://github.com/clap-rs/clap/issues/3087)\n//! - [docopt](http://docopt.org/)-inspired [usage parser](https://github.com/clap-rs/clap/issues/3086)\n//! - [`clap_app!`](https://github.com/clap-rs/clap/issues/2835)\n//!\n//! There are also experiments with other APIs:\n//! - [fncmd](https://github.com/yuhr/fncmd): function attribute\n//! - [clap-serde](https://github.com/aobatact/clap-serde): create a `Command` from a deserializer\n//!\n//! ### When should I use the builder vs derive APIs?\n//!\n//! Our default answer is to use the [Derive API][crate::_derive::_tutorial]:\n//! - Easier to read, write, and modify\n//! - Easier to keep the argument declaration and reading of argument in sync\n//! - Easier to reuse, e.g. [clap-verbosity-flag](https://crates.io/crates/clap-verbosity-flag)\n//!\n//! The [Builder API][crate::_tutorial] is a lower-level API that someone might want to use for\n//! - Faster compile times if you aren't already using other procedural macros\n//! - More flexibility, e.g. you can look up the [argument's values][crate::ArgMatches::get_many],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2793,
+        "end_line": 2797,
+        "start_byte_offset": 92708,
+        "end_byte_offset": 92898,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), false)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 198,
+        "end_line": 244,
+        "start_byte_offset": 7509,
+        "end_byte_offset": 9394,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/04_02_parse.md\")]\n//!\n//! A [custom parser][TypedValueParser] can be used to improve the error messages or provide additional validation:\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_validate.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_validate.md\")]\n//!\n//! See [`Arg::value_parser`][crate::Arg::value_parser] for more details.\n//!\n//! ### Argument Relations\n//!\n//! You can declare dependencies or conflicts between [`Arg`]s or even\n//! [`ArgGroup`]s.\n//!\n//! [`ArgGroup`]s  make it easier to declare relations instead of having to list\n//! each individually, or when you want a rule to apply \"any but not all\" arguments.\n//!\n//! Perhaps the most common use of [`ArgGroup`]s is to require one and *only* one\n//! argument to be present out of a given set. Imagine that you had multiple arguments, and you\n//! want one of them to be required, but making all of them required isn't feasible because perhaps\n//! they conflict with each other.\n//!\n//! [`ArgGroup`]s are automatically created for a `struct` with its\n//! [`ArgGroup::id`] being the struct's name.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_03_relations.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_03_relations.md\")]\n//!\n//! ### Custom Validation\n//!\n//! As a last resort, you can create custom errors with the basics of clap's formatting.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_04_custom.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_04_custom.md\")]\n//!\n//! ## Testing\n//!\n//! clap reports most development errors as `debug_assert!`s.  Rather than checking every\n//! subcommand, you should have a test that calls\n//! [`Command::debug_assert`][crate::Command::debug_assert]:\n//! ```rust,no_run"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3000,
+        "end_line": 3004,
+        "start_byte_offset": 100769,
+        "end_byte_offset": 100966,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), true)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 168,
+        "start_byte_offset": 4432,
+        "end_byte_offset": 6294,
+        "start_byte_column": 0,
+        "end_byte_column": 46
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.md\")]\n//!\n//! This also shows that any[`Arg`] method may be used as an attribute.\n//!\n//! ### Optional\n//!\n//! By default, arguments are assumed to be [`required`][crate::Arg::required].\n//! To make an argument optional, wrap the field's type in `Option`:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.md\")]\n//!\n//! ### Defaults\n//!\n//! We've previously showed that arguments can be [`required`][crate::Arg::required] or optional.\n//! When optional, you work with a `Option` and can `unwrap_or`.  Alternatively, you can\n//! set [`#[arg(default_value_t)]`][super#arg-attributes].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.md\")]\n//!\n//! ### Subcommands\n//!\n//! Subcommands are derived with `#[derive(Subcommand)]` and be added via\n//! [`#[command(subcommand)]` attribute][super#command-attributes] on the field using that type.\n//! Each instance of a [Subcommand][crate::Subcommand] can have its own version, author(s), Args,\n//! and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.rs\")]\n//! ```\n//! We used a struct-variant to define the `add` subcommand.\n//! Alternatively, you can use a struct for your subcommand's arguments:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands_alt.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/mod.rs",
+      "source_sha256": "53a00dbec35e6f8f608acf8be550862909f3c2597251c0283702b28f8a247a01",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 53,
+        "start_byte_offset": 1525,
+        "end_byte_offset": 1547,
+        "start_byte_column": 0,
+        "end_byte_column": 22
+      },
+      "content": "pub mod cargo_example;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/git-derive.rs",
+      "source_sha256": "c1289d154fda298bf23c051a8933da71980c141c23a335b0a898543c2feeb028",
+      "range": {
+        "kind": "text",
+        "start_line": 109,
+        "end_line": 112,
+        "start_byte_offset": 2534,
+        "end_byte_offset": 2655,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn parse_aliases() -> Result<Cli, clap::Error> {\n    let args = Cli::try_parse()?;\n    expand_aliases(args, Vec::new())\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/git.rs",
+      "source_sha256": "0bd288eb2f308aef113a13aa76053c6551097ea46d453b12c36e245c4b42f709",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 71,
+        "start_byte_offset": 2234,
+        "end_byte_offset": 2375,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn parse_aliases() -> Result<ArgMatches, clap::Error> {\n    let matches = cli().try_get_matches()?;\n    expand_aliases(matches, Vec::new())\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/mod.rs",
+      "source_sha256": "53a00dbec35e6f8f608acf8be550862909f3c2597251c0283702b28f8a247a01",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 59,
+        "start_byte_offset": 1668,
+        "end_byte_offset": 1687,
+        "start_byte_column": 0,
+        "end_byte_column": 19
+      },
+      "content": "pub mod git_derive;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/repl_derive.rs",
+      "source_sha256": "99afa5a3cd44fabcce093dc821922eb52721113cf8925c38de6759bda96cb545",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 5,
+        "start_byte_offset": 0,
+        "end_byte_offset": 105,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! # Example: REPL (Derive API)\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/repl-derive.rs\")]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/typed_derive.rs",
+      "source_sha256": "d46de8d4b0558809d575eed89ccef179d15330eccac3d66f0ae631be59117aa0",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1009,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! # Example: Custom Types (Derive API)\n//!\n//! **This requires enabling the [`derive` feature flag][crate::_features].**\n//!\n//! ## Implicit [`Arg::value_parser`][crate::Arg::value_parser]\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/typed-derive/implicit.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/typed-derive/implicit.md\")]\n//!\n//! ## Built-in [`TypedValueParser`][crate::builder::TypedValueParser]\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/typed-derive/builtin.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/typed-derive/builtin.md\")]\n//!\n//! ## Custom parser function\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/typed-derive/fn_parser.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/typed-derive/fn_parser.md\")]\n//!\n//! ## Custom [`TypedValueParser`][crate::builder::TypedValueParser]\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/typed-derive/custom.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/typed-derive/custom.md\")]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 57,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1856,
+        "start_byte_column": 0,
+        "end_byte_column": 7
+      },
+      "content": "// Contributing\n//\n// New example code:\n// - Please update the corresponding section in the derive tutorial\n// - Building: They must be added to `Cargo.toml` with the appropriate `required-features`.\n// - Testing: Ensure there is a markdown file with [trycmd](https://docs.rs/trycmd) syntax\n//\n// See also the general CONTRIBUTING\n\n//! ## Tutorial for the Builder API\n//!\n//! *See the side bar for the Table of Contents*\n//!\n//! ## Quick Start\n//!\n//! You can create an application with several arguments using usage strings.\n//!\n//! First, ensure `clap` is available:\n//! ```console\n//! $ cargo add clap\n//! ```\n//!\n//! Here is a preview of the type of application you can make:\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/01_quick.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../examples/tutorial_builder/01_quick.md\")]\n//!\n//! See also\n//! - [FAQ: When should I use the builder vs derive APIs?][crate::_faq#when-should-i-use-the-builder-vs-derive-apis]\n//! - The [cookbook][crate::_cookbook] for more application-focused examples\n//!\n//! ## Configuring the Parser\n//!\n//! You use [`Command`] to start building a parser.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/02_apps.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../examples/tutorial_builder/02_apps.md\")]\n//!\n//! You can use [`command!()`][crate::command!] to fill these fields in from your `Cargo.toml`\n//! file.  **This requires the [`cargo` feature flag][crate::_features].**\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/02_crate.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/02_crate.md\")]\n//!\n//! You can use [`Command`] methods to change the application level behavior of\n//! clap, like [`Command::next_line_help`].\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/02_app_settings.rs\")]\n//! ```"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/cargo_example_derive.rs",
+      "source_sha256": "badf3e931ef5d5b7f5addc4912aca057ba83ee6302c43d7eeecd1661673fd407",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 203,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! # Example: cargo subcommand (Derive API)\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/cargo-example-derive.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/cargo-example-derive.md\")]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/escaped_positional_derive.rs",
+      "source_sha256": "802d0b672f4ed48152235d4a26a64c97fa921b361177bdd3a1a33cbac96f665d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 195,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! # Example (Derive API)\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/escaped-positional-derive.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/escaped-positional-derive.md\")]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2691,
+        "end_line": 2698,
+        "start_byte_offset": 88744,
+        "end_byte_offset": 89001,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, false));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_cookbook/git.rs",
+      "source_sha256": "372977252a22fc776e3acaa4629e964114ccd6a49b8ef334d2b6646f12e8b5ee",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 166,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! # Example: git-like CLI (Builder API)\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/git.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/git.md\")]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 177,
+        "end_line": 225,
+        "start_byte_offset": 6210,
+        "end_byte_offset": 8060,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!\n//! More generally, you can validate and parse into any data type with [`Arg::value_parser`].\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_parse.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_parse.md\")]\n//!\n//! A [custom parser][TypedValueParser] can be used to improve the error messages or provide additional validation:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_validate.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_validate.md\")]\n//!\n//! See [`Arg::value_parser`][crate::Arg::value_parser] for more details.\n//!\n//! ### Argument Relations\n//!\n//! You can declare dependencies or conflicts between [`Arg`]s or even\n//! [`ArgGroup`]s.\n//!\n//! [`ArgGroup`]s  make it easier to declare relations instead of having to list\n//! each individually, or when you want a rule to apply \"any but not all\" arguments.\n//!\n//! Perhaps the most common use of [`ArgGroup`]s is to require one and *only* one\n//! argument to be present out of a given set. Imagine that you had multiple arguments, and you\n//! want one of them to be required, but making all of them required isn't feasible because perhaps\n//! they conflict with each other.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_03_relations.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_03_relations.md\")]\n//!\n//! ### Custom Validation\n//!\n//! As a last resort, you can create custom errors with the basics of clap's formatting.\n//!\n//! ```rust"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 244,
+        "end_line": 258,
+        "start_byte_offset": 9394,
+        "end_byte_offset": 9897,
+        "start_byte_column": 18,
+        "end_byte_column": 0
+      },
+      "content": "\n#![doc = include_str!(\"../../examples/tutorial_derive/05_01_assert.rs\")]\n//! ```\n//!\n//! ## Next Steps\n//!\n//! - [Cookbook][crate::_cookbook] for application-focused examples\n//! - Explore more features in the [Derive reference][super]\n//!   - See also [`Command`], [`Arg`], [`ArgGroup`], and [`PossibleValue`] builder functions which\n//!     can be used as attributes\n//!\n//! For support, see [Discussions](https://github.com/clap-rs/clap/discussions)\n#![allow(unused_imports)]\nuse crate::builder::*;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1888,
+        "start_byte_column": 0,
+        "end_byte_column": 70
+      },
+      "content": "//! ## CLI Concepts\n//!\n//! Note: this will be speaking towards the general case.\n//!\n//! ### Environmental context\n//!\n//! When you run a command line application, it is inside a terminal emulator, or terminal.\n//! This handles integration with the rest of your system including user input,\n//! rendering, etc.\n//!\n//! The terminal will run inside of itself an interactive shell.\n//! The shell is responsible for showing the prompt, receiving input including the command you are writing,\n//! letting that command take over until completion, and then repeating.\n//! This is called a read-eval-print loop, or REPL.\n//! Typically the shell will take the command you typed and split it into separate arguments,\n//! including handling of quoting, escaping, and globbing.\n//! The parsing and evaluation of the command is shell specific.\n//! The shell will then determine which application to run and then pass the full command-line as\n//! individual arguments to your program.\n//! These arguments are exposed in Rust as [`std::env::args_os`].\n//!\n//! Windows is an exception in Shell behavior in that the command is passed as an individual\n//! string, verbatim, and the application must split the arguments.\n//! [`std::env::args_os`] will handle the splitting for you but will not handle globs.\n//!\n//! Takeaways:\n//! - Your application will only see quotes that have been escaped within the shell\n//!   - e.g. to receive `message=\"hello world\"`, you may need to type `'message=\"hello world\"'` or `message=\\\"hello world\\\"`\n//! - If your applications needs to parse a string into arguments,\n//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 219,
+        "start_byte_offset": 6042,
+        "end_byte_offset": 6858,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn override_synopsis(roff: &mut Roff, name: &str, usage: &str) {\n    let mut first = true;\n\n    for form in usage.lines().map(str::trim).filter(|l| !l.is_empty()) {\n        // Each form is rendered as its own text line, separated by an explicit\n        // break, rather than as a single line holding `Inline::LineBreak`s: a\n        // form starting with a control character is only escaped by `roff` when\n        // it starts the line it is rendered on.\n        if !first {\n            roff.control(\"br\", []);\n        }\n        first = false;\n\n        match form.strip_prefix(name) {\n            Some(rest) if rest.is_empty() || rest.starts_with(' ') => {\n                roff.text([bold(name), roman(rest)]);\n            }\n            _ => {\n                roff.text([roman(form)]);\n            }\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 83,
+        "end_line": 96,
+        "start_byte_offset": 5698,
+        "end_byte_offset": 6466,
+        "start_byte_column": 98,
+        "end_byte_column": 0
+      },
+      "content": "\n//!   their [ordering with other arguments][crate::ArgMatches::indices_of], and [what set\n//!   them][crate::ArgMatches::value_source].  The Derive API can only report values and not\n//!   indices of or other data.\n//!\n//! You can [interop between Derive and Builder APIs][crate::_derive#mixing-builder-and-derive-apis].\n//!\n//! ### Why is there a default subcommand of help?\n//!\n//! There is only a default subcommand of `help` when other subcommands have been defined manually. So it's opt-in(ish), being that you only get a `help` subcommand if you're actually using subcommands.\n//!\n//! Also, if the user defined a `help` subcommand themselves, the auto-generated one wouldn't be added (meaning it's only generated if the user hasn't defined one themselves).\n//!\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3874,
+        "end_line": 3876,
+        "start_byte_offset": 130042,
+        "end_byte_offset": 130164,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_all_aliases(&self) -> impl Iterator<Item = &str> + '_ {\n        self.aliases.iter().map(|a| a.0.as_str())\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 41
+}

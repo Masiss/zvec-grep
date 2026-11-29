@@ -1,0 +1,443 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 4
+      },
+      "content": "using DBContext.Core.Entities;\nusing Newtonsoft.Json;\nusing Service.Core.Executes.General.Address;\nusing Service.Utility.Components;\nusing System;\nusing System.Collections.Generic;\nusing System.IO;\nusing System.Linq;\nusing System.Net;\nusing System.Text;\nusing System.Web.Hosting;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        #region Nations\n\n        public Nation NationCommand(Nation model)\n        {\n            CheckDbConnect();\n            var c = Context.Nations.FirstOrDefault(x => x.Id == model.Id) ?? new Nation\n            {\n                Id = 0\n            };\n            var notes = c.Id != 0 ? new List<string>\n            {\n                ChangeCompare(\"tên quốc gia\", c.Name, model.Name),\n                ChangeCompare(\"loại\", c.Type, model.Type),\n                ChangeCompare(\"mã thuế\", c.MaThue, model.MaThue)\n            } : null;\n            c.Name = model.Name;\n            c.Type = model.Type;\n            c.Keyword = model.Name.ToKeyword();\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 315,
+        "end_line": 384,
+        "start_byte_offset": 9558,
+        "end_byte_offset": 11357,
+        "start_byte_column": 38,
+        "end_byte_column": 0
+      },
+      "content": " in (\" + idStr + \")\");\n            Caching.Delete(\"ward\", \"general\");\n            LogDelete(\"xóa danh mục phuong/xa\", \"Ward\", idStr);\n            return true;\n        }\n\n        #endregion\n\n        #region AddressMapping\n\n        public bool CheckSettingForAddressMapping()\n        {\n            CheckDbConnect();\n            var settingStr = AppSettingOne(\"general\", \"use_new_address\");\n            var allowNew = (settingStr != null && settingStr.Value.HasValue()) ? bool.Parse(settingStr.Value) : false;\n            return allowNew;\n        }\n\n        public bool MapNationFromApiToDatabase()\n        {\n            CheckDbConnect();\n\n            var lstNation = GetNationListFromApi();\n            if (lstNation.Any())\n            {\n                foreach (var ln in lstNation)\n                {\n                    Context.Nations.Add(ln);\n                }\n\n                Context.SaveChanges();\n                return true;\n            }\n\n            return false;\n        }\n\n        public bool MapCountryFromApiToDatabase()\n        {\n            CheckDbConnect();\n\n            var lstCountry = GetCountryListFromApi();\n            if (lstCountry.Any())\n            {\n                foreach (var lc in lstCountry)\n                {\n                    Context.Countries.Add(lc);\n                }\n\n                Context.SaveChanges();\n                return true;\n            }\n\n            return false;\n        }\n\n        public bool MapDistrictFromApiToDatabase()\n        {\n            CheckDbConnect();\n\n            var lstDistrict = GetDistrictListFromApi();\n            if (lstDistrict.Any())\n            {\n                foreach (var ld in lstDistrict)\n                {\n                    Context.Districts.Add(ld);\n                }\n\n                Context.SaveChanges();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 224,
+        "end_line": 276,
+        "start_byte_offset": 6468,
+        "end_byte_offset": 8316,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        public District EditDistrict(District model)\n        {\n            CheckDbConnect();\n            var d = Context.Districts.FirstOrDefault(x => x.Id == model.Id);\n            if (d == null)\n                return null;\n\n            var notes = new List<string>()\n            {\n                ChangeCompare(\"tên quận/huyện\", d.Name, model.Name),\n                ChangeCompare(\"tỉnh/thành\", GetCountryNameById(d.CountryId), GetCountryNameById(model.CountryId))\n            };\n            d.MaThue = model.MaThue;\n            d.CountryId = model.CountryId;\n            d.Code = model.Name.ToCode();\n            d.Name = model.Name;\n            d.Keyword = model.Name.ToKeyword();\n            Context.SaveChanges();\n            LogEdit(\"sửa danh mục quận/huyện\", \"District\", d.Id.ToString(), notes);\n            Caching.Delete(\"district\", \"general\");\n            return d;\n        }\n\n        public void ChangeDistrictPriority(int id)\n        {\n            CheckDbConnect();\n            var c = Context.Districts.FirstOrDefault(x => x.Id == id);\n            if (c != null)\n            {\n                c.Priority = DateTime.Now;\n                Context.SaveChanges();\n\n                Caching.Delete(\"district\", \"general\");\n                LogEdit(\"thay đổi thứ tự sắp xếp danh mục quận/huyện\", \"District\", c.Id.ToString());\n            }\n        }\n\n        public bool DeleteDistrictByIds(List<int> ids)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\n                \"delete Districts where Id in (\" + idStr + \")\");\n            Caching.Delete(\"district\", \"general\");\n            LogDelete(\"xóa danh mục quận/huyện\", \"District\", idStr);\n            return true;\n        }\n\n        #endregion\n\n        #region Ward\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 276,
+        "end_line": 297,
+        "start_byte_offset": 8324,
+        "end_byte_offset": 9040,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public Ward WardCommand(Ward model)\n        {\n            CheckDbConnect();\n            var d = Context.Wards.FirstOrDefault(x => x.Id == model.Id) ?? new Ward()\n            {\n                Id = 0\n            };\n            d.MaThue = model.MaThue;\n            d.Name = model.Name;\n            d.DistrictId = model.DistrictId;\n            d.Code = model.Name.ToCode();\n            d.Keyword = model.Name.ToKeyword();\n            d.CountryId =model.CountryId;\n            if (d.Id == 0)\n            {\n                Context.Wards.Add(d);\n            }\n            Context.SaveChanges();\n            Caching.Delete(\"ward\", \"general\");\n            Caching.Delete(\"newwar\", \"general\");\n            return d;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 128,
+        "start_byte_offset": 1872,
+        "end_byte_offset": 3715,
+        "start_byte_column": 32,
+        "end_byte_column": 0
+      },
+      "content": "ổi thứ tự sắp xếp danh mục quốc gia\", \"Nation\", c.Id.ToString());\n                Caching.Delete(\"Nation\", \"general\");\n            }\n        }\n\n        public bool DeleteNationByIds(List<int> ids)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\n                \"delete Nations where Id in (\" + idStr + \")\");\n\n            LogDelete(\"xóa danh mục quốc gia\", \"Nation\", idStr);\n\n            Caching.Delete(\"Nation\", \"general\");\n            return true;\n        }\n\n        #endregion\n\n        #region Country\n\n        public Country CreateCountry(Country model)\n        {\n            CheckDbConnect();\n\n            var c = new Country\n            {\n                Id = 0,\n                Name = model.Name,\n                Keyword = model.Name.ToKeyword(),\n                Lat = model.Lat,\n                Lng = model.Lng\n            };\n\n            c.MaThue = model.MaThue;\n            c.Nation = model.Nation;\n\n            if (c.Id == 0)\n            {\n                Context.Countries.Add(c);\n            }\n\n            Context.SaveChanges();\n\n            LogCreate(\"tạo mới danh mục tỉnh/thành\", \"Country\", c.Id.ToString());\n\n            DeleteCountryCaching(c.Nation);\n\n            return c;\n        }\n\n        public Country EditCountry(Country model)\n        {\n            CheckDbConnect();\n            var c = Context.Countries.FirstOrDefault(x => x.Id == model.Id);\n            if (c == null)\n                return null;\n\n            var notes = new List<string>()\n            {\n                ChangeCompare(\"tên tỉnh/thành\", c.Name, model.Name)\n            };\n\n            c.MaThue = model.MaThue;\n            c.Nation = model.Nation;\n            c.Name = model.Name;\n            c.Keyword = model.Name.ToKeyword();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 128,
+        "end_line": 138,
+        "start_byte_offset": 3715,
+        "end_byte_offset": 3981,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            c.Lat = model.Lat;\n            c.Lng = model.Lng;\n\n            Context.SaveChanges();\n\n            LogEdit(\"sửa danh mục tỉnh/thành\", \"Country\", c.Id.ToString(), notes);\n\n            DeleteCountryCaching(c.Nation);\n\n            return c;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 138,
+        "end_line": 178,
+        "start_byte_offset": 3981,
+        "end_byte_offset": 5276,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public void ChangeCountryPriority(int id)\n        {\n            CheckDbConnect();\n            var c = Context.Countries.FirstOrDefault(x => x.Id == id);\n            if (c != null)\n            {\n                c.Priority = DateTime.Now;\n                Context.SaveChanges();\n                LogEdit(\"thay đổi thứ tự sắp xếp danh mục tỉnh/thành\", \"Country\", c.Id.ToString());\n                Caching.Delete(\"country\", \"general\");\n            }\n        }\n\n        public bool DeleteCountryByIds(List<int> ids)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\"delete Countries where Id in (\" + idStr + \")\");\n\n            LogDelete(\"xóa danh mục tỉnh/thành\", \"Country\", idStr);\n            Caching.Delete(\"country\", \"general\");\n\n            return true;\n\n        }\n\n        public bool UpdateNamToMapNameForCountry()\n        {\n            CheckDbConnect();\n\n            var lstConutry = Context.Countries.Where(x => x.MapName == null || x.MapName == \"\").ToList();\n            if (lstConutry.Any())\n            {\n                foreach (var lc in lstConutry)\n                {\n                    lc.MapName = lc.Name;\n                    Context.SaveChanges();\n                }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 108,
+        "start_byte_offset": 2528,
+        "end_byte_offset": 3278,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public QueryResult<Country> CountryMany(SearchCountryModel model, OptionResult option)\n        {\n            CheckDbConnect();\n\n            IQueryable<Country> query = Context.Countries;\n            if(model.AllowNew)\n            {\n                query = query.Where(x => x.Status >= 0);\n            }    \n            if (model.Nation.HasValue)\n            {\n                query = query.Where(x => x.Nation == model.Nation.Value);\n            }\n            if (!string.IsNullOrEmpty(model.Keyword))\n            {\n                query = query.Where(x => x.Keyword.Contains(model.Keyword.ToLower()));\n            }\n\n            query = query.OrderByDescending(x => x.Priority);\n\n            return new QueryResult<Country>(query, option);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 60,
+        "start_byte_offset": 1557,
+        "end_byte_offset": 1872,
+        "start_byte_column": 8,
+        "end_byte_column": 32
+      },
+      "content": "public void ChangeNationPriority(int id, int priority)\n        {\n            CheckDbConnect();\n            var c = Context.Nations.FirstOrDefault(x => x.Id == id);\n            if (c != null)\n            {\n                c.Priority = priority;\n                Context.SaveChanges();\n                LogEdit(\"thay đ"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 35,
+        "end_line": 52,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 1557,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "        c.MaThue = model.MaThue;\n            if (c.Id == 0)\n            {\n                Context.Nations.Add(c);\n                Context.SaveChanges();\n                LogCreate(\"tạo mới danh mục quốc gia\", \"Nation\", c.Id.ToString());\n            }\n            else\n            {\n                Context.SaveChanges();\n                LogEdit(\"cập nhật danh mục quốc gia\", \"Nation\", c.Id.ToString(), notes);\n            }\n\n            Caching.Delete(\"Nation\", \"general\");\n            return c;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 87,
+        "start_byte_offset": 1775,
+        "end_byte_offset": 2528,
+        "start_byte_column": 12,
+        "end_byte_column": 8
+      },
+      "content": "if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseSearchItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n            var data = Context.Nations.OrderBy(x => x.Priority).Select(x => new BaseSearchItem()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Keyword = x.Name,\n                Code = x.MaThue + \"\"\n            }).ToList();\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        public List<Nation> NationListForAddressMapping()\n        {\n            CheckDbConnect();\n            return Context.Nations.ToList();\n        }\n\n        #endregion\n\n        #region Country\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 108,
+        "end_line": 114,
+        "start_byte_offset": 3278,
+        "end_byte_offset": 3455,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public List<BaseItem> CountryBaseList(int nationId)\n        {\n            var data = new List<BaseItem>();\n            var allowNew = CheckSettingForAddressMapping();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 57,
+        "start_byte_offset": 1527,
+        "end_byte_offset": 1721,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult NationEdit(Nation model)\n        {\n            var c = _coreService.NationCommand(model);\n            return Json(c, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressOne.cs",
+      "source_sha256": "4b9862b36a4161876f185638099df1974021bc752f01948de19b394945e903a6",
+      "range": {
+        "kind": "text",
+        "start_line": 80,
+        "end_line": 138,
+        "start_byte_offset": 2314,
+        "end_byte_offset": 4027,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public string GetAddress(int? country, int? district, int? ward, string street)\n        {\n            CheckDbConnect();\n\n            var address = new List<string>();\n            var allowNew = CheckSettingForAddressMapping();\n\n            if (!string.IsNullOrEmpty(street))\n            {\n                address.Add(street);\n            }\n\n            if (allowNew)\n            {\n                if (country.HasValue)\n                {\n                    var wards = WardBaseList(country.Value);\n\n                    var w = wards.FirstOrDefault(x => x.Id == ward);\n                    if (w != null)\n                    {\n                        address.Add(w.Name);\n                    }\n                }\n            }\n            else\n            {\n                if (district.HasValue)\n                {\n                    var wards = WardBaseList(district.Value);\n\n                    var w = wards.FirstOrDefault(x => x.Id == ward);\n                    if (w != null)\n                    {\n                        address.Add(w.Name);\n                    }\n                }\n\n                if (country.HasValue)\n                {\n                    var districts = DistrictBaseList(country.Value);\n                    var d = districts.FirstOrDefault(x => x.Id == district);\n                    if (d != null)\n                    {\n                        address.Add(d.Name);\n                    }\n                }\n            }\n\n            var countries = CountryBaseList(80);\n\n            var c = countries.FirstOrDefault(x => x.Id == country);\n            if (c != null)\n            {\n                address.Add(c.Name);\n            }\n\n            return string.Join(\", \", address);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 28,
+        "start_byte_offset": 314,
+        "end_byte_offset": 787,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public QueryResult<Nation> NationMany(SearchNationModel model, OptionResult option)\n        {\n            CheckDbConnect();\n\n            IQueryable<Nation> query = Context.Nations;\n\n            if (!string.IsNullOrEmpty(model.Keyword))\n            {\n                query = query.Where(x => x.Keyword.Contains(model.Keyword.ToLower()));\n            }\n\n            query = query.OrderBy(x => x.Priority);\n\n            return new QueryResult<Nation>(query, option);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 386,
+        "end_line": 411,
+        "start_byte_offset": 13726,
+        "end_byte_offset": 14519,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Other(string tab = \"optionvalue\")\n        {\n            switch (tab)\n            {\n                case \"nation\":\n                    {\n                    }\n                    break;\n                case \"country\":\n                    {\n                        ViewData[\"Nations\"] = _coreService.NationBaseList();\n                    }\n                    break;\n                case \"district\":\n                    {\n                        ViewData[\"Nations\"] = _coreService.NationBaseList();\n                    }\n                    break;\n                case \"ward\":\n                    {\n                        ViewData[\"Nations\"] = _coreService.NationBaseList();\n                    }\n                    break;\n            }\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 114,
+        "end_line": 156,
+        "start_byte_offset": 3455,
+        "end_byte_offset": 4948,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            var arr = allowNew ? new List<string> { \"newCountriesBaseList_\" + nationId } : new List<string> { \"countriesBaseList_\" + nationId };\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n\n            if (allowNew)\n            {\n                data = Context.Countries.Where(x => x.Nation == nationId && x.Status >= 0).Select(x => new BaseItem()\n                {\n                    Id = x.Id,\n                    Name = x.Name,\n                    Code = x.MaThue + \"\"\n                }).ToList();\n            }\n            else\n            {\n                data = Context.Countries.Where(x => x.Nation == nationId).Select(x => new BaseItem()\n                {\n                    Id = x.Id,\n                    Name = x.Name,\n                    Code = x.MaThue + \"\"\n                }).ToList();\n            }\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        public List<BaseSearchItem> CountrySearchBaseList(int nationId)\n        {\n            var arr = new List<string> { \"countriessearchbaselist_\" + nationId };\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressOne.cs",
+      "source_sha256": "4b9862b36a4161876f185638099df1974021bc752f01948de19b394945e903a6",
+      "range": {
+        "kind": "text",
+        "start_line": 138,
+        "end_line": 139,
+        "start_byte_offset": 4027,
+        "end_byte_offset": 4033,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressOne.cs",
+      "source_sha256": "4b9862b36a4161876f185638099df1974021bc752f01948de19b394945e903a6",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 15,
+        "start_byte_offset": 256,
+        "end_byte_offset": 405,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public Nation NationOne(int id)\n        {\n            CheckDbConnect();\n            return Context.Nations.FirstOrDefault(x => x.Id == id);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/Country.cs",
+      "source_sha256": "dbad7621cb0b14369ba7895fe11abe08918748943638c112abb4bc7df2a2acd1",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 21,
+        "start_byte_offset": 112,
+        "end_byte_offset": 639,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "[Table(\"Countries\")]\n    public partial class Country\n    {\n        public int Id { get; set; }\n        public string Keyword { get; set; }\n        public string MaTinh { get; set; }\n        public string Name { get; set; }\n        public decimal Lat { get; set; }\n        public decimal Lng { get; set; }\n        public int? Nation { get; set; }\n        public DateTime? Priority { get; set; }\n        public string MapName { get; set; }\n        public string MaThue { get; set; }\n        public int Status { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ImportStructures/ImportStructureCommand.cs",
+      "source_sha256": "a9f47d45149aba2fad07cc77559182285c8121a9771d7bfd30d4090c8cda2c7c",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 109,
+        "start_byte_offset": 3511,
+        "end_byte_offset": 4372,
+        "start_byte_column": 100,
+        "end_byte_column": 9
+      },
+      "content": "del.NearId);\n                            if (relateItem != null)\n                            {\n                                item.Priority = relateItem.Priority - 0.0001;\n                                Context.SaveChanges();\n                            }\n                        }\n                        break;\n                    case \"NearUnder\":\n                        {\n                            var relateItem = Context.ImportStructures.FirstOrDefault(x => x.Id == model.NearId);\n                            if (relateItem != null)\n                            {\n                                item.Priority = relateItem.Priority + 0.0001;\n                                Context.SaveChanges();\n                            }\n                        }\n                        break;\n                }\n            }\n\n            return true;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 85,
+        "end_line": 90,
+        "start_byte_offset": 2506,
+        "end_byte_offset": 2752,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult CountryEdit(Country model)\n        {\n            var c = model.Id == 0 ? _coreService.CreateCountry(model) : _coreService.EditCountry(model);\n            return Json(c, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1474,
+        "end_line": 1509,
+        "start_byte_offset": 56377,
+        "end_byte_offset": 58108,
+        "start_byte_column": 2,
+        "end_byte_column": 0
+      },
+      "content": "              var seg = part.Trim().Split('-');\n                var fromY = int.Parse(seg[0]);\n                var toY   = int.Parse(seg[1]);\n                string label = fromY + \" - \" + toY + \" n\\u0103m\";\n                buckets.Add(Tuple.Create(fromY, toY, label));\n            }\n            string lastLabel = \"Tr\\u00ean \" + buckets[buckets.Count - 1].Item2 + \" n\\u0103m\";\n\n            // --- Tinh endMonthNumber trong C# ---\n            var endDate = (nam == DateTime.Now.Year) ? DateTime.Now : new DateTime(nam, 12, 31);\n            int endMonthNum = endDate.Year * 12 + endDate.Month;\n\n            // --- Build CASE WHEN ---\n            var caseLevel   = new StringBuilder();\n            var caseSort    = new StringBuilder();\n            var fullBuckets = new StringBuilder();\n\n            for (int i = 0; i < buckets.Count; i++)\n            {\n                var b     = buckets[i];\n                int fromM = b.Item1 * 12;\n                int toM   = b.Item2 * 12;\n                int sort  = i + 1;\n                string lbl = b.Item3;\n\n                if (i == 0)\n                {\n                    caseLevel.AppendFormat(\"WHEN DiffMonths <= {0} THEN N'{1}'\", toM, lbl);\n                    caseSort.AppendFormat( \"WHEN DiffMonths <= {0} THEN {1}\",    toM, sort);\n                    fullBuckets.AppendFormat(\"SELECT N'{0}' AS ExperienceLevel, {1} AS SortOrder\", lbl, sort);\n                }\n                else\n                {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n                    caseSort.AppendFormat( \"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN {2}\",    fromM, toM, sort);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressModels.cs",
+      "source_sha256": "9c8b04102a782c8011f06c1699c0c3afa0b6b45b9bdbc94a5326f019eef67559",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 213,
+        "end_byte_offset": 245,
+        "start_byte_column": 8,
+        "end_byte_column": 40
+      },
+      "content": "public int? Nation { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1306,
+        "end_line": 1343,
+        "start_byte_offset": 49030,
+        "end_byte_offset": 50722,
+        "start_byte_column": 72,
+        "end_byte_column": 0
+      },
+      "content": "ear, toYear, label)\n            foreach (var part in parts)\n            {\n                var seg = part.Trim().Split('-');\n                var fromY = int.Parse(seg[0]);\n                var toY   = int.Parse(seg[1]);\n                string label = fromY + \" - \" + toY + \" n\\u0103m\";\n                buckets.Add(Tuple.Create(fromY, toY, label));\n            }\n            string lastLabel = \"Tr\\u00ean \" + buckets[buckets.Count - 1].Item2 + \" n\\u0103m\";\n\n            // --- Tinh endMonthNumber trong C# de inline vao SQL ---\n            var endDate = (nam == DateTime.Now.Year) ? DateTime.Now : new DateTime(nam, 12, 31);\n            int endMonthNum = endDate.Year * 12 + endDate.Month;\n\n            // --- Build CASE WHEN ExperienceLevel ---\n            var caseLevel = new StringBuilder();\n            var caseSort  = new StringBuilder();\n            var fullBuckets = new StringBuilder();\n\n            for (int i = 0; i < buckets.Count; i++)\n            {\n                var b = buckets[i];\n                int fromM = b.Item1 * 12;\n                int toM   = b.Item2 * 12;\n                int sort  = i + 1;\n                string lbl = b.Item3;\n\n                if (i == 0)\n                {\n                    caseLevel.AppendFormat(\"WHEN DiffMonths <= {0} THEN N'{1}'\", toM, lbl);\n                    caseSort.AppendFormat( \"WHEN DiffMonths <= {0} THEN {1}\",    toM, sort);\n                    fullBuckets.AppendFormat(\"SELECT N'{0}' AS ExperienceLevel, {1} AS SortOrder\", lbl, sort);\n                }\n                else\n                {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ImportStructures/ImportStructureCommand.cs",
+      "source_sha256": "a9f47d45149aba2fad07cc77559182285c8121a9771d7bfd30d4090c8cda2c7c",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 87,
+        "start_byte_offset": 2057,
+        "end_byte_offset": 3511,
+        "start_byte_column": 8,
+        "end_byte_column": 100
+      },
+      "content": "public bool ChangePriorityImportStructure(SearchImportStructureModel model)\n        {\n            CheckDbConnect();\n            var query = ImportStructureQuery(model).OrderBy(x => x.Priority);\n            var item = query.FirstOrDefault();\n            if (item != null)\n            {\n                switch (model.PriorityPosition)\n                {\n                    case \"Top\":\n                        {\n                            var firstItem = Context.ImportStructures.OrderBy(x => x.Priority).FirstOrDefault();\n                            if (firstItem != null)\n                            {\n                                item.Priority = firstItem.Priority - 0.0001;\n                                Context.SaveChanges();\n                            }\n                        }\n                        break;\n                    case \"Bottom\":\n                        {\n                            var lastItem = Context.ImportStructures.OrderBy(x => x.Priority).LastOrDefault();\n                            if (lastItem != null)\n                            {\n                                item.Priority = lastItem.Priority + 0.0001;\n                                Context.SaveChanges();\n                            }\n                        }\n                        break;\n                    case \"NearAbove\":\n                        {\n                            var relateItem = Context.ImportStructures.FirstOrDefault(x => x.Id == mo"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 44
+}

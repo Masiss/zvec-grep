@@ -1,0 +1,533 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProcessController.cs",
+      "source_sha256": "447f51a61715d79071317a015360413452f2aa56903ae1a3f3803b9369ce8b85",
+      "range": {
+        "kind": "text",
+        "start_line": 97,
+        "end_line": 115,
+        "start_byte_offset": 3254,
+        "end_byte_offset": 3774,
+        "start_byte_column": 110,
+        "end_byte_column": 5
+      },
+      "content": "cshtml\", s);\n        }\n\n        [HttpPost]\n        public ActionResult ProcessStateEdit(ProcessState model)\n        {\n            var result = _coreService.ProcessStateDevelopCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteProcessStates(ProcessStateEditModel model)\n        {\n            _coreService.DeleteProcessStates(model);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ProcessController.cs",
+      "source_sha256": "b293740cd2b19a96993aac178c54b39d68430669a4d1da68c24cab4a1cfd206a",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 95,
+        "start_byte_offset": 2655,
+        "end_byte_offset": 3062,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ProcessStateEdit(int? id)\n        {\n            var s = id.HasValue ? _coreService.ProcessStateOne(new SearchProcessStateModel()\n            {\n                Id = id.Value,\n                AllMode = true\n            }) : new ProcessStateViewModel() { };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/ProcessStateEdit.cshtml\", s);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProcessController.cs",
+      "source_sha256": "447f51a61715d79071317a015360413452f2aa56903ae1a3f3803b9369ce8b85",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 97,
+        "start_byte_offset": 1775,
+        "end_byte_offset": 3254,
+        "start_byte_column": 35,
+        "end_byte_column": 110
+      },
+      "content": "equestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult ChangePriorityProcess(SearchProcessModel model)\n        {\n            var result = _coreService.ChangePriorityProcess(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CreateProcessState()\n        {\n            return PartialView(\"~/Views/Web/Developer/Partials/ProcessStateCreate.cshtml\");\n        }\n\n        [HttpPost]\n        public ActionResult CreateProcessState(ProcessStateEditModel model)\n        {\n\n            var result = _coreService.CreateProcessStates(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Process States\n\n        public ActionResult ProcessStates()\n        {\n            return View();\n        }\n\n        public JsonResult ProcessStateMany(SearchProcessStateModel model, OptionResult option)\n        {\n            var result = _coreService.ProcessStateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ProcessStateEdit(int? id)\n        {\n            var s = id.HasValue ? _coreService.ProcessStateOne(new SearchProcessStateModel()\n            {\n                Id = id.Value,\n                AllMode = true\n            }) : new ProcessStateViewModel() { };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/ProcessStateEdit."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ProcessController.cs",
+      "source_sha256": "b293740cd2b19a96993aac178c54b39d68430669a4d1da68c24cab4a1cfd206a",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 65,
+        "start_byte_offset": 264,
+        "end_byte_offset": 2024,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class DeveloperController\n    {\n        #region Processes\n\n        public ActionResult Process()\n        {\n            return View();\n        }\n\n        public ActionResult ProcessList(SearchProcessModel model, OptionResult option)\n        {\n            var result = _coreService.ProcessMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ProcessEdit(int? id)\n        {\n            var model = new Process();\n            if (id.HasValue)\n            {\n                model = _coreService.ProcessOne(id.Value);\n            }\n\n            ViewData[\"ListPhanHe\"] = _coreService.OptionValueBaseList(\"PhanHe\");\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/ProcessEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult ProcessEdit(ProcessEditModel model)\n        {\n            var result = model.Id == 0 ? _coreService.CreateProcess(model) :\n                _coreService.EditProcess(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteProcessByIds(List<int> ids)\n        {\n            _coreService.DeleteProcessByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult ChangePriorityProcess(SearchProcessModel model)\n        {\n            var result = _coreService.ChangePriorityProcess(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CreateProcessState()\n        {\n            return PartialView(\"~/Views/Web/Developer/Partials/ProcessStateCreate.cshtml\");\n        }\n\n        [HttpPost]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProcessController.cs",
+      "source_sha256": "447f51a61715d79071317a015360413452f2aa56903ae1a3f3803b9369ce8b85",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 52,
+        "start_byte_offset": 262,
+        "end_byte_offset": 1775,
+        "start_byte_column": 4,
+        "end_byte_column": 35
+      },
+      "content": "public partial class GeneralController\n    {\n        #region Process\n\n        public ActionResult Process()\n        {\n            return View();\n        }\n\n        public ActionResult ProcessList(SearchProcessModel model, OptionResult option)\n        {\n            var result = _coreService.ProcessMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ProcessEdit(int? id)\n        {\n            var model = new Process();\n            if (id.HasValue)\n            {\n                model = _coreService.ProcessOne(id.Value);\n            }\n\n            ViewData[\"Organizations\"] = _coreService.OrganizationBaseList();\n            ViewData[\"Positions\"] = _coreService.JobPositionBaseList();\n            ViewData[\"Titles\"] = _coreService.JobTitleBaseList();\n            ViewData[\"LoaiDoiTuongPheDuyet\"] = _coreService.OptionValueBaseList(\"LoaiDoiTuongPheDuyet\");\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/ProcessEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult ProcessEdit(ProcessEditModel model)\n        {\n            var result = model.Id == 0 ? _coreService.CreateProcess(model) : _coreService.EditProcess(model);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteProcessByIds(List<int> ids)\n        {\n            _coreService.DeleteProcessByIds(ids);\n            return Json(true, JsonR"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Processes/ProcessCommand.cs",
+      "source_sha256": "87b178752cc44c0c1dd4b8829bde04f42667f7557f1af5c85bc92657fcf34463",
+      "range": {
+        "kind": "text",
+        "start_line": 154,
+        "end_line": 177,
+        "start_byte_offset": 5505,
+        "end_byte_offset": 6359,
+        "start_byte_column": 5,
+        "end_byte_column": 9
+      },
+      "content": "       if (olds.Any())\n            {\n                Context.ProcessSteps.RemoveRange(olds);\n                Context.SaveChanges();\n            }\n\n            foreach (var guid in ids)\n            {\n                var s = Context.ProcessSteps.FirstOrDefault(x => x.ProcessId == d.Id\n                                                                 && x.Preview && x.EmployeeId == guid);\n                if (s == null)\n                {\n                    Context.ProcessSteps.Add(new ProcessStep()\n                    {\n                        ProcessId = d.Id,\n                        Preview = true,\n                        EmployeeId = guid\n                    });\n                    Context.SaveChanges();\n                }\n            }\n            Caching.Delete(\"Process\", \"general\");\n            return new CommandResult<Process>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessState02Command.cs",
+      "source_sha256": "96ec571e720cfe05c8f3b467ebbee28995fdff7198cb9d7b0f3fd8aaa81bc83a",
+      "range": {
+        "kind": "text",
+        "start_line": 1128,
+        "end_line": 1157,
+        "start_byte_offset": 56633,
+        "end_byte_offset": 57560,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<ProcessState> ComputeProcessState(ProcessStateEditModel model)\n        {\n            CheckDbConnect();\n            var states = new List<ProcessState>();\n\n            var process = Context.Processes.FirstOrDefault(x => x.Code == model.ProcessCode && x.Status >= 0);\n\n            if (process != null)\n            {\n                if (process.UseModify)\n                {\n                    states = GetProcessStateModify(model, process);\n                }\n                else\n                {\n                    states = GetProcessStateDefault(model, process);\n                }\n\n                var b = 0;\n                for (int i = 0; i < states.Count; i++)\n                {\n                    if (!states[i].IsPreview)\n                    {\n                        b++;\n                        states[i].Step = b;\n                    }\n                }\n            }\n            return states;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 981,
+        "end_line": 1020,
+        "start_byte_offset": 43610,
+        "end_byte_offset": 45432,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "           var orgs = _coreService.OrganizationViewMany(new SearchOrganizationModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            model.ObjOrganization = orgs.FirstOrDefault(x => x.Id == model.OrganizationId);\n\n            var data = _coreService.ContractProbationReportOne(new SearchContractProbationReportModel()\n            {\n                EmployeeId = model.RequesterId\n            });\n\n            var bpids = _settings.GetValue(\"recruitment\", \"BPTD\").Split(',').Select(Int32.Parse).ToList();\n            var followers = _coreService.EmployeeBaseList(new SearchEmployeeModel()\n            {\n                JobPositions = bpids\n            });\n\n            if (model.Status == 2)\n            {\n                // gửi đề nghị lên bước tiếp theo\n                var link = model.Step + 1 == 2 ? _settings.GetValue(\"general\", \"domain_hrm\") : _settings.GetValue(\"general\", \"domain_portal\");\n                link += \"/recruitment/evaluateprobations\";\n\n                var process = _coreService.ProcessMany(new SearchProcessModel() { Cache = true },\n                    new OptionResult() { Unlimited = true }).Many.FirstOrDefault(x => x.Code == pCode);\n\n                if (process != null && model.Step < process.SoCapDuyet)\n                {\n                    _coreService.ApproveProcessWithoutEmail(model);\n                    var state = _coreService.ProcessStateOne(new SearchProcessStateModel()\n                    {\n                        ObjectId = model.ObjectId,\n                        Step = model.Step + 1,\n                        ProcessCode = pCode\n                    });\n                    if (state != null)\n                    {\n                        if (state.ObjApprover != null)\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/DevModels.cs",
+      "source_sha256": "2b06bcf9a27a90d579d427d9d831e2f4ba8cbc5d8106343b97a1f372912974b6",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 25,
+        "start_byte_offset": 526,
+        "end_byte_offset": 561,
+        "start_byte_column": 2,
+        "end_byte_column": 37
+      },
+      "content": "public string Process { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Processes/ProcessModels.cs",
+      "source_sha256": "b4f1840737adb2e8ee2dfd8d002759c5e5489cd65f248b17ffcf990c797c5a20",
+      "range": {
+        "kind": "text",
+        "start_line": 41,
+        "end_line": 44,
+        "start_byte_offset": 1208,
+        "end_byte_offset": 1310,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class ProcessStepEditModel : ProcessStep\n    {\n        public bool IsDelete { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/RequestController.cs",
+      "source_sha256": "76516b9ce213e924d78e12dcdd36ff66bb0c4e79ec76404c300e4bbb791104df",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 104,
+        "start_byte_offset": 2083,
+        "end_byte_offset": 3902,
+        "start_byte_column": 11,
+        "end_byte_column": 0
+      },
+      "content": " model.ObjOrganization = orgs.FirstOrDefault(x => x.Id == model.OrganizationId);\n\n            var bpids = _settings.GetValue(\"training\", \"BPDT\").Split(',').Select(Int32.Parse).ToList();\n            var followers = _coreService.EmployeeBaseList(new SearchEmployeeModel()\n            {\n                JobPositions = bpids\n            });\n\n            if (model.Status == 2)\n            {\n\n                var stage = _tranService.TrainingRequestOne(model.ObjectId);\n\n                _coreService.ApproveProcessWithoutEmail(model);\n\n                bool cont = !(model.Step == 2 && stage.Type == 1 && stage.ChiPhi == 0);\n\n                if (cont)\n                {\n                    // gửi đề nghị lên bước tiếp theo \n                    var process = _coreService.ProcessMany(new SearchProcessModel() { Cache = true },\n                        new OptionResult() { Unlimited = true }).Many.FirstOrDefault(x => x.Code == pCode);\n\n                    if (process != null && model.Step < process.SoCapDuyet)\n                    {\n                        var nextStep = model.Step + 1;\n                        var state = _coreService.ProcessStateOne(new SearchProcessStateModel()\n                        {\n                            ObjectId = model.ObjectId,\n                            Step = nextStep,\n                            ProcessCode = pCode\n                        });\n                        if (state != null)\n                        {\n                            if (state.ObjApprover != null)\n                            {\n                                var template = \"\";\n                                var link = \"\";\n                                switch (nextStep)\n                                {\n                                    case 3:\n                                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 181,
+        "end_line": 181,
+        "start_byte_offset": 13643,
+        "end_byte_offset": 13703,
+        "start_byte_column": 8,
+        "end_byte_column": 68
+      },
+      "content": "public virtual DbSet<ProcessStep> ProcessSteps { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 125,
+        "end_line": 125,
+        "start_byte_offset": 9263,
+        "end_byte_offset": 9316,
+        "start_byte_column": 8,
+        "end_byte_column": 61
+      },
+      "content": "public virtual DbSet<Process> Processes { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorkingExport.cs",
+      "source_sha256": "6aeea7b3756b7929ed159ba465bbadf811dc894288cda6acf7dbc5ba5b9ec1d5",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeAuth.cs",
+      "source_sha256": "1532a89a086a0ffb4d2050265afd7cf63f367b249c96c25a1db8a2d85012802c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Processes/ProcessCommand.cs",
+      "source_sha256": "87b178752cc44c0c1dd4b8829bde04f42667f7557f1af5c85bc92657fcf34463",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 78,
+        "start_byte_offset": 1809,
+        "end_byte_offset": 2576,
+        "start_byte_column": 2,
+        "end_byte_column": 9
+      },
+      "content": "                      }\n                    }\n                    else\n                    {\n                        s = new ProcessStep()\n                        {\n                            ProcessId = d.Id,\n                            Step = item.Step\n                        };\n\n                        s.Type = item.Type;\n                        s.JobPositionId = item.JobPositionId;\n                        s.JobTitleId = item.JobTitleId;\n                        s.EmployeeId = item.EmployeeId;\n\n                        Context.ProcessSteps.Add(s);\n                        Context.SaveChanges();\n                    }\n                }\n            }\n\n            Caching.Delete(\"Process\", \"general\");\n            return new CommandResult<Process>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeBirthdayPostRemindView.cs",
+      "source_sha256": "2022d1e2bc9881d139b4e00e7f700a56c05cca5469e3b25e5bd34791819a592d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessState02Command.cs",
+      "source_sha256": "96ec571e720cfe05c8f3b467ebbee28995fdff7198cb9d7b0f3fd8aaa81bc83a",
+      "range": {
+        "kind": "text",
+        "start_line": 851,
+        "end_line": 886,
+        "start_byte_offset": 42335,
+        "end_byte_offset": 44028,
+        "start_byte_column": 40,
+        "end_byte_column": 0
+      },
+      "content": "    }\n                                            break; //Nhân viên\n                                    }\n                                    states.Add(new ProcessState()\n                                    {\n                                        ProcessCode = model.ProcessCode,\n                                        ObjectId = model.ObjectId,\n                                        Step = de.Step,\n                                        Status = 0,\n                                        Approver = emp != null ? emp.Id : Guid.Empty,\n                                    });\n\n                                }\n                            }\n                        }\n                    }\n                    break;\n                default:\n                    {\n                        for (int i = 0; i < pro.SoCapDuyet; i++)\n                        {\n                            var ap = GetProcessApprover(model.OrganizationId, model.ProcessCode, i + 1);\n                            if (ap.Success)\n                            {\n                                if (states.All(x => x.Approver != ap.Data.Id))\n                                {\n                                    states.Add(new ProcessState()\n                                    {\n                                        ProcessCode = model.ProcessCode,\n                                        ObjectId = model.ObjectId,\n                                        Step = i + 1,\n                                        Status = 0,\n                                        Approver = ap.Data.Id,\n                                        Mode = model.Mode ?? 0,\n                                        Type = model.Type,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Processes/ProcessModels.cs",
+      "source_sha256": "b4f1840737adb2e8ee2dfd8d002759c5e5489cd65f248b17ffcf990c797c5a20",
+      "range": {
+        "kind": "text",
+        "start_line": 35,
+        "end_line": 39,
+        "start_byte_offset": 1042,
+        "end_byte_offset": 1202,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class ProcessEditModel : Process\n    {\n        public List<ProcessStepEditModel> Steps { get; set; }\n        public string PreviewStr { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeCertificate.cs",
+      "source_sha256": "a21b9e07ed4e492c52c4a37d052166f56fd1243d7765e435177290a7ea04a550",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequest.cs",
+      "source_sha256": "f7ec57815cbfc103c28d2858205178e17b5afad6a751a4c797ba8f43f962cc0c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmailTemplates/EmailTemplateModels.cs",
+      "source_sha256": "373d64223281164f262c9c22d7efd1bcff51f48f489afe4440a1f924973c1429",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 30,
+        "start_byte_offset": 922,
+        "end_byte_offset": 957,
+        "start_byte_column": 8,
+        "end_byte_column": 43
+      },
+      "content": "public int? ProcessId { get; set; }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

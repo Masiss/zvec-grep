@@ -1,0 +1,503 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 34,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "using DBContext.Core.Entities;\nusing HtmlAgilityPack;\nusing Service.Core.Components;\nusing Service.Core.Executes.Email;\nusing Service.Core.Executes.General.EmailTemplates;\nusing Service.MobileApp.Executes.General.FirebaseTokens;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Data.Entity.Validation;\nusing System.IO;\nusing System.Linq;\nusing System.Text;\nusing System.Threading;\nusing System.Web.Script.Serialization;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public CommandResult<EmailTask> EmailTaskCommand(EmailTaskEditModel model)\n        {\n            CheckDbConnect();\n            try\n            {\n                var d = new EmailTask\n                {\n                    Id = 0,\n                    CreatedDate = DateTime.Now,\n                    Subject = model.Subject,\n                    ReceiverType = model.ReceiverType,\n                    Receivers = model.Receivers,\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/EmailTask.cs",
+      "source_sha256": "bc12809c836e42f2e002a4a9cf6afedda2c2ee5274bb7355e25b4d7bdccac667",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 35,
+        "start_byte_offset": 424,
+        "end_byte_offset": 1448,
+        "start_byte_column": 0,
+        "end_byte_column": 38
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class EmailTask\n    {\n        public int Id { get; set; }\n        public string Keyword { get; set; }\n        public string Subject { get; set; }\n        public int ReceiverType { get; set; }\n        public string Receivers { get; set; }\n        public Nullable<int> CCType { get; set; }\n        public string CC { get; set; }\n        public string BodyPath { get; set; }\n        public string CopyPath { get; set; }\n        public string Attachs { get; set; }\n        public System.DateTime CreatedDate { get; set; }\n        public bool Remind { get; set; }\n        public string Module { get; set; }\n        public string EmailType { get; set; }\n        public Nullable<int> ObjectId { get; set; }\n        public Nullable<System.Guid> ObjectGuid { get; set; }\n        public Nullable<System.DateTime> SentDate { get; set; }\n        public int SentNumber { get; set; }\n        public int Status { get; set; "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ApproveProcesses/ApproveCommand.cs",
+      "source_sha256": "8d2b4a655502ae291a47e5df10a94c33945f91f239f20c75b1a053bfc1a054aa",
+      "range": {
+        "kind": "text",
+        "start_line": 589,
+        "end_line": 637,
+        "start_byte_offset": 27870,
+        "end_byte_offset": 29656,
+        "start_byte_column": 10,
+        "end_byte_column": 0
+      },
+      "content": "      }\n\n                var receivers = new List<string>() { model.Requester.EmailCongTy };\n\n                if (model.Followers != null)\n                {\n                    receivers.AddRange(model.Followers.Where(x => x.EmailCongTy != null).Select(x => x.EmailCongTy).ToList());\n                }\n\n                if (_hasMobileApp)\n                {\n                    var body = model.MobileBody.HasValue() ? model.MobileBody : \"\";\n\n                    var data = new Dictionary<string, string>()\n                        {\n                            { \"MobileCode\", model.MobileCode + \"\" },\n                            { \"ObjectId\", model.ObjectId + \"\" },\n                        };\n\n                    if (model.MobileParams != null)\n                    {\n                        foreach (var item in model.MobileParams)\n                        {\n                            data[item.Key] = item.Value;\n                        }\n                    }\n\n                    var command = _mobileService.PushNotifyEmails(new FirebaseMessageModel\n                    {\n                        Title = model.EmailSubject,\n                        Body = body,\n                        Emails = receivers,\n                        //ReceiverIds = new List<Guid> { model.RequesterId },\n                    }, data);\n                }\n\n                EmailTaskCommand(new EmailTaskEditModel()\n                {\n                    BodyPath = path,\n                    Subject = model.EmailSubject,\n                    Module = model.ModuleCode,\n                    Receivers = string.Join(\";\", receivers),\n                    CC = cc,\n                    AlternateViews = model.AlternateViews\n                });\n\n                CreateNotification(new Notification\n                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ApproveProcesses/ApproveCommand.cs",
+      "source_sha256": "8d2b4a655502ae291a47e5df10a94c33945f91f239f20c75b1a053bfc1a054aa",
+      "range": {
+        "kind": "text",
+        "start_line": 701,
+        "end_line": 747,
+        "start_byte_offset": 32397,
+        "end_byte_offset": 34215,
+        "start_byte_column": 21,
+        "end_byte_column": 0
+      },
+      "content": "ystem.IO.File.Create(fp).Dispose();\n                }\n                System.IO.File.WriteAllText(fp, model.EmailBody, Encoding.UTF8);\n\n                var receivers = new List<string>() { model.Requester.EmailCongTy };\n\n                if (model.Followers != null)\n                {\n                    receivers.AddRange(model.Followers.Where(x => x.EmailCongTy != null).Select(x => x.EmailCongTy).ToList());\n                }\n\n                if (_hasMobileApp)\n                {\n                    var body = model.MobileBody.HasValue() ? model.MobileBody : \"\";\n\n                    var data = new Dictionary<string, string>()\n                        {\n                            { \"MobileCode\", model.MobileCode + \"\" },\n                            { \"ObjectId\", model.ObjectId + \"\" },\n                        };\n\n                    if (model.MobileParams != null)\n                    {\n                        foreach (var item in model.MobileParams)\n                        {\n                            data[item.Key] = item.Value;\n                        }\n                    }\n\n                    var command = _mobileService.PushNotifyEmails(new FirebaseMessageModel\n                    {\n                        Title = model.EmailSubject,\n                        Body = body,\n                        Emails = receivers,\n                        //ReceiverIds = new List<Guid> { model.RequesterId },\n                    }, data);\n                }\n\n                EmailTaskCommand(new EmailTaskEditModel()\n                {\n                    BodyPath = path,\n                    Subject = model.EmailSubject,\n                    Receivers = string.Join(\";\", receivers),\n                    CC = process.CC,\n                    Module = model.ModuleCode,\n                    ObjectId = model.ObjectId\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 585,
+        "end_line": 608,
+        "start_byte_offset": 22997,
+        "end_byte_offset": 24026,
+        "start_byte_column": 17,
+        "end_byte_column": 9
+      },
+      "content": "   }\n                    else\n                    {\n                        email.Status = 2;\n                        email.Error = \"Không tìm thấy file nội dung email\";\n                        Context.SaveChanges();\n                        return new CommandResult<EmailTask>(false,\n                            \"Gửi email thất bại: Không tìm thấy người nhận emails\",\n                            email);\n                    }\n                }\n                else\n                {\n                    email.Status = 3;\n                    email.Error = \"Không tìm thấy người nhận emails\";\n                    Context.SaveChanges();\n                    return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Không tìm thấy người nhận emails\", email);\n                }\n            }\n            email.Status = 3;\n            email.Error = message.Sub(2990);\n            Context.SaveChanges();\n            return new CommandResult<EmailTask>(false, message, email);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 68,
+        "start_byte_offset": 1024,
+        "end_byte_offset": 2341,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "            CC = model.CC,\n                    CCType = model.CCType,\n                    BodyPath = model.BodyPath,\n                    Attachs = model.Attachs,\n                    Note = model.Note,\n                    ObjectGuid = model.ObjectGuid,\n                    ObjectId = model.ObjectId,\n                    AlternateViews = model.AlternateViews,\n                    Module = model.Module,\n                    EmailType = model.EmailType,\n                    SentNumber = model.SentNumber,\n                    Remind = model.Remind,\n                    Status = model.Status\n                };\n\n                d.Keyword = d.Subject.ToKeyword();\n                if (d.Id == 0)\n                {\n                    Context.EmailTasks.Add(d);\n                }\n\n                Context.SaveChanges();\n                LogCreate(\"tạo mới email task\", \"EmailTask\", d.Id.ToString());\n\n                if (!model.NotAutoSend)\n                {\n                    if (d.Status == 0)\n                    {\n                        if (!_testLocal)\n                        {\n                            if (model.AllowSendException.HasValue && model.AllowSendException.Value)\n                            {\n                                return SendEmailWithoutRemoveException(d);\n                            }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 55,
+        "start_byte_offset": 1454,
+        "end_byte_offset": 1787,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteEmailSignatureByIds(List<int> ids)\n        {\n            CheckDbConnect();\n            var str = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\"update EmailSignatures set Status = -1 where Id in (\" + str + \")\");\n            LogDelete(\"xóa chữ ký email\", \"EmailSignature\", str);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmailTemplates/EmailTemplateCommand.cs",
+      "source_sha256": "a2c20b9e9ccdcb66ae6e7c70265029a6dfe64c0c74767a990217b814580ca4c7",
+      "range": {
+        "kind": "text",
+        "start_line": 177,
+        "end_line": 188,
+        "start_byte_offset": 5951,
+        "end_byte_offset": 6416,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public bool DeleteEmailTemplateByIds(List<int> ids, Guid userid)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\n                \"update EmailTemplates set Status = -1, UpdatedBy = '\" + userid + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n\n            LogDelete(\"xóa mẫu email\", \"EmailTemplate\", idStr);\n\n            return true;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailCommand.cs",
+      "source_sha256": "59188dd5171dde606dfc6239b55e492da19e0549d37991daeb2cd1977ab06d2b",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 69,
+        "start_byte_offset": 852,
+        "end_byte_offset": 1953,
+        "start_byte_column": 2,
+        "end_byte_column": 3
+      },
+      "content": "public bool SendEmail(EmailModel email, string body)\n\t\t{\n\t\t\tEmailInit();\n\t\t\tMailMessage mailMessage = new MailMessage();\n\t\t\tforeach (var receiver in email.Receivers)\n\t\t\t{\n\t\t\t\tmailMessage.To.Add(receiver);\n\t\t\t}\n\n\t\t\tmailMessage.From = new MailAddress(SmtpEmail, \"\", Encoding.UTF8);\n\t\t\tmailMessage.Subject = email.Subject;\n\t\t\tmailMessage.IsBodyHtml = true;\n\t\t\tmailMessage.Body = body;\n\t\t\tmailMessage.SubjectEncoding = Encoding.UTF8;\n\t\t\ttry\n\t\t\t{\n\t\t\t\tusing (SmtpClient client = new SmtpClient())\n\t\t\t\t{\n\t\t\t\t\tclient.EnableSsl = true;\n\t\t\t\t\tclient.Host = SmtpHost; // \"smtp.gmail.com\";\n\t\t\t\t\tclient.Port = 25;\n\t\t\t\t\tclient.UseDefaultCredentials = true;\n\t\t\t\t\tclient.Credentials = new NetworkCredential(SmtpEmail, SmtpPassword);\n\t\t\t\t\tclient.DeliveryMethod = SmtpDeliveryMethod.Network;\n\n\t\t\t\t\t//smtpClient.SendCompleted += new SendCompletedEventHandler(SendCompletedCallback);\n\t\t\t\t\tclient.Send(mailMessage);\n\n\n\t\t\t\t\tLogInfo(\"Đã gửi email đến \" + string.Join(\", \", email.Receivers), \"Email\");\n\t\t\t\t}\n\n\t\t\t\treturn true;\n\t\t\t}\n\t\t\tcatch (Exception e)\n\t\t\t{\n\t\t\t\tLogError(e.Message, \"Email\");\n\t\t\t\treturn false;\n\t\t\t}\n\t\t}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailCommand.cs",
+      "source_sha256": "59188dd5171dde606dfc6239b55e492da19e0549d37991daeb2cd1977ab06d2b",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 115,
+        "start_byte_offset": 1957,
+        "end_byte_offset": 3396,
+        "start_byte_column": 2,
+        "end_byte_column": 3
+      },
+      "content": "public bool SendEmail(EmailModel email, AlternateView alternateView)\n\t\t{\n\t\t\tEmailInit();\n\t\t\tMailMessage mailMessage = new MailMessage();\n\t\t\tforeach (var receiver in email.Receivers)\n\t\t\t{\n\t\t\t\tmailMessage.To.Add(receiver);\n\t\t\t}\n\t\t\tmailMessage.From = new MailAddress(SmtpEmail, \"\", Encoding.UTF8);\n\t\t\tmailMessage.Subject = email.Subject;\n\t\t\tmailMessage.IsBodyHtml = true;\n\t\t\tmailMessage.SubjectEncoding = Encoding.UTF8;\n\t\t\tmailMessage.AlternateViews.Add(alternateView);\n\t\t\ttry\n\t\t\t{\n\t\t\t\tusing (SmtpClient client = new SmtpClient())\n\t\t\t\t{\n\t\t\t\t\tclient.EnableSsl = true;\n\t\t\t\t\tclient.Host = \"smtp.gmail.com\";\n\t\t\t\t\tclient.Port = 25;\n\t\t\t\t\tclient.UseDefaultCredentials = true;\n\t\t\t\t\tclient.Credentials = new NetworkCredential(\"thson.spys@gmail.com\", \"hongson123\");\n\t\t\t\t\tclient.DeliveryMethod = SmtpDeliveryMethod.Network;\n\n\t\t\t\t\t//client.Host = SmtpHost; // \"smtp.gmail.com\";\n\t\t\t\t\t//client.EnableSsl = true;\n\t\t\t\t\t//client.Port = 25;\n\t\t\t\t\t//client.Credentials = new NetworkCredential(\"thson.spys@gmail.com\", \"hongson123\");\n\t\t\t\t\t//client.DeliveryMethod = SmtpDeliveryMethod.Network;\n\n\t\t\t\t\t//client.UseDefaultCredentials = true;\n\t\t\t\t\t//smtpClient.SendCompleted += new SendCompletedEventHandler(SendCompletedCallback);\n\t\t\t\t\tclient.Send(mailMessage);\n\n\t\t\t\t\tLogInfo(\"Đã gửi email đến \" + string.Join(\", \", email.Receivers), \"Email\");\n\t\t\t\t}\n\n\t\t\t\treturn true;\n\t\t\t}\n\t\t\tcatch (Exception e)\n\t\t\t{\n\t\t\t\tLogError(e.Message, \"Email\");\n\t\t\t\treturn false;\n\t\t\t}\n\t\t}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailCommand.cs",
+      "source_sha256": "59188dd5171dde606dfc6239b55e492da19e0549d37991daeb2cd1977ab06d2b",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 30,
+        "start_byte_offset": 425,
+        "end_byte_offset": 852,
+        "start_byte_column": 1,
+        "end_byte_column": 2
+      },
+      "content": "public partial class CoreService\n\t{\n\t\tprivate string SmtpHost { get; set; }\n\t\tprivate string SmtpEmail { get; set; }\n\t\tprivate string SmtpPassword { get; set; }\n\n\t\tprivate void EmailInit()\n\t\t{\n\t\t\tvar settings = AppSettingMany(true);\n\t\t\tSmtpHost = settings.GetValue(\"general\", \"smtp_host\");\n\t\t\tSmtpEmail = settings.GetValue(\"general\", \"smtp_email\");\n\t\t\tSmtpPassword = settings.GetValue(\"general\", \"smtp_email_password\");\n\t\t}\n\n\t\t"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailCommand.cs",
+      "source_sha256": "59188dd5171dde606dfc6239b55e492da19e0549d37991daeb2cd1977ab06d2b",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 71,
+        "start_byte_offset": 1953,
+        "end_byte_offset": 1957,
+        "start_byte_column": 3,
+        "end_byte_column": 2
+      },
+      "content": "\n\n\t\t"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailCommand.cs",
+      "source_sha256": "59188dd5171dde606dfc6239b55e492da19e0549d37991daeb2cd1977ab06d2b",
+      "range": {
+        "kind": "text",
+        "start_line": 115,
+        "end_line": 117,
+        "start_byte_offset": 3396,
+        "end_byte_offset": 3403,
+        "start_byte_column": 3,
+        "end_byte_column": 2
+      },
+      "content": "\n\t\t \n\t}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 317,
+        "end_line": 357,
+        "start_byte_offset": 12090,
+        "end_byte_offset": 13802,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult CreateCandicateEmailRequest(CreateCandidateEmailModel model)\n        {\n            var candidate = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = model.CandidateId\n            });\n\n            if (candidate != null && model.Receivers.HasValue())\n            {\n                var ids = new List<Guid>();\n\n                var receiverIds = model.Receivers.Split(',').Select(Guid.Parse).ToList();\n                var ccIds = model.Ccs.HasValue() ? model.Ccs.Split(',').Select(Guid.Parse).ToList() : new List<Guid>();\n                ids.AddRange(receiverIds);\n                ids.AddRange(ccIds);\n\n                var emps = _coreService.EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    Ids = ids.Distinct().ToList()\n                });\n\n                var email = _coreService.EmailTemplateOneByCode(\"00007\");\n                if (email != null)\n                {\n                    var body = email.Detail;\n\n                    var receivers = emps.Where(x => receiverIds.Contains(x.Id)).ToList();\n                    var ccs = emps.Where(x => ccIds.Contains(x.Id)).ToList();\n\n\n                    body = body.Replace(\"##HoTenNguoiNhan##\", string.Join(\", \", receivers.Select(x => x.FullName).ToList()));\n                    body = body.Replace(\"##HoTenUngVien##\", candidate.FullName);\n\n\n                    _coreService.CreateEmailTaskWithBody(new EmailTaskEditModel()\n                    {\n                        Receivers = string.Join(\";\", receivers.Select(x => x.EmailCongTy).ToList()),\n                        Subject = email.Subject,\n                        Module = ModuleCode.TD.ToString(),\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Components/AuthComponent.cs",
+      "source_sha256": "6f7924ab48385fc34b62a694d0bfdb3c89e5edc9ebb079038799d05e00848104",
+      "range": {
+        "kind": "text",
+        "start_line": 163,
+        "end_line": 168,
+        "start_byte_offset": 5584,
+        "end_byte_offset": 5830,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public bool IsValidEmail(string email)\n        {\n            const string emailRegex = @\"^([a-zA-Z0-9_\\.\\-])+\\@(([a-zA-Z0-9\\-])+\\.)+([a-zA-Z0-9]{2,4})+$\";\n            var re = new Regex(emailRegex);\n            return re.IsMatch(email);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 357,
+        "end_line": 381,
+        "start_byte_offset": 13802,
+        "end_byte_offset": 14545,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                        CC = string.Join(\";\", ccs.Select(x => x.EmailCongTy).ToList())\n                    }, body);\n                }\n\n                return Json(new CommandResult<object>(true), JsonRequestBehavior.AllowGet);\n            }\n\n            return Json(new CommandResult<object>(false), JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CandidateEmail\n\n        private EmailModel CreateCandidateEmail(CreateCandidateEmailModel model)\n        {\n            var em = new EmailModel()\n            {\n                ModuleCode = ModuleCode.TD.ToString(),\n                Receivers = new List<string>(),\n                Attachs = new List<string>(),\n                Cc = new List<string>()\n            };\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 49,
+        "start_byte_offset": 200,
+        "end_byte_offset": 1454,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        public EmailSignature EmailSignatureCommand(EmailSignatureEditModel model)\n        {\n            CheckDbConnect();\n\n            var w = Context.EmailSignatures.FirstOrDefault(x => x.UserId == model.UserId);\n\n            if (w != null)\n            {\n                var notes = new List<string>()\n                {\n                    ChangeCompare(\"nội dung chữ ký cá nhân\", w.Detail, model.DetailStr),\n                };\n                w.Detail = model.DetailStr;\n                Context.SaveChanges();\n\n                LogEdit(\"sửa chữ ký email\", \"EmailSignature\", w.Id.ToString(), notes);\n            }\n            else\n            {\n\n                var s = new EmailSignature\n                {\n                    Id = 0,\n                    UserId = model.UserId,\n                    CreatedDate = DateTime.Now,\n                    UpdatedDate = DateTime.Now,\n                    Detail = model.DetailStr\n                };\n\n                Context.EmailSignatures.Add(s);\n                Context.SaveChanges();\n\n                LogCreate(\"tao mới chữ ký email\", \"EmailSignature\", s.Id.ToString());\n                return s;\n            }\n            return null;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 56,
+        "start_byte_offset": 1787,
+        "end_byte_offset": 1793,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmailGroups/EmailGroupCommand.cs",
+      "source_sha256": "dcb2bf1431fe3df995a9faea87a3800d027670f4ed0fb0cda0da1798ed1413c3",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 71,
+        "start_byte_offset": 2058,
+        "end_byte_offset": 2569,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteEmailGroupByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\", arr);\n            Context.Database.ExecuteSqlCommand(\n                \"update EmailGroups set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogDelete(\"xóa EmailGroups\", \"EmailGroup\", string.Join(\"; \", ids));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 693,
+        "end_line": 718,
+        "start_byte_offset": 27020,
+        "end_byte_offset": 28032,
+        "start_byte_column": 1,
+        "end_byte_column": 9
+      },
+      "content": "                           lg++;\n\n                            if (!er.Success)\n                            {\n                                Thread.Sleep(300);\n                            }\n                        }\n\n                        if (!er.Success)\n                        {\n                            LogError(er.Message, \"SendEmail\");\n                        }\n                        return new CommandResult<EmailTask>(er.Success, er.Message, email);\n                    }\n                    else\n                    {\n                        return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Email chứa địa chỉ ngoại lệ.\", email);\n                    }\n                }\n                else\n                {\n                    return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Không tìm thấy người nhận emails\", email);\n                }\n            }\n            return new CommandResult<EmailTask>(false, message, email);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SettingController.cs",
+      "source_sha256": "e8d9a25d23e5cbb1d166a597398417be5826561432c9c6b31c97782f37fbd280",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 287,
+        "start_byte_offset": 8012,
+        "end_byte_offset": 8982,
+        "start_byte_column": 38,
+        "end_byte_column": 5
+      },
+      "content": "CbRoleOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbExecutorConfig GENERATE BY BUILDER\n\n        [HttpPost]\n        public ActionResult CbExecutorConfigEdit(List<CbExecutorConfigEditModel> companies)\n        {\n            var result = _cbService.CbExecutorConfigCommand(companies);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Email\n\n        [HttpPost]\n        public ActionResult ResendEmails(List<int> ids)\n        {\n            var emails = _coreService.EmailTaskMany(new SearchEmailTaskModel()\n            {\n                Ids = ids\n            }, new OptionResult() { Unlimited = true }).Many;\n            foreach (var e in emails)\n            {\n                _coreService.SendEmail(e);\n            }\n\n            return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 442,
+        "end_line": 488,
+        "start_byte_offset": 17167,
+        "end_byte_offset": 19051,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "                        }\n                        }\n                        else\n                        {\n                            email.Status = 2;\n                            email.Error = \"Không tìm thấy file nội dung email\";\n                            Context.SaveChanges();\n                            return new CommandResult<EmailTask>(false,\n                                \"Gửi email thất bại: Không tìm thấy người nhận emails\",\n                                email);\n                        }\n                    }\n                    else\n                    {\n                        email.Status = 3;\n                        email.Error = \"Email chứa địa chỉ ngoại lệ.\";\n                        Context.SaveChanges();\n                        return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Email chứa địa chỉ ngoại lệ.\", email);\n                    }\n                }\n                else\n                {\n                    email.Status = 3;\n                    email.Error = \"Không tìm thấy người nhận emails\";\n                    Context.SaveChanges();\n                    return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Không tìm thấy người nhận emails\", email);\n                }\n            }\n\n            email.Status = 3;\n            email.Error = message.Sub(2990);\n            Context.SaveChanges();\n\n            return new CommandResult<EmailTask>(false, message, email);\n        }\n\n        public CommandResult<EmailTask> SendEmailWithoutRemoveException(EmailTask email)\n        {\n            CheckDbConnect();\n            var settings = AppSettingMany(true);\n\n            var sender = new EmailComponent(this);\n\n            var controls = Context.ConsoleControls.ToList();\n            var t1 = controls.FirstOrDefault(x => x.Code == \"Email\");\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/EmailController.cs",
+      "source_sha256": "947f19fc0664b629992fe9a57ff942deecc0b657419b1fc8ae22de3086e925a3",
+      "range": {
+        "kind": "text",
+        "start_line": 104,
+        "end_line": 117,
+        "start_byte_offset": 3829,
+        "end_byte_offset": 4292,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult ResendEmails(List<int> ids)\n        {\n            var emails = _coreService.EmailTaskMany(new SearchEmailTaskModel()\n            {\n                Ids = ids\n            }, new OptionResult() { Unlimited = true }).Many;\n            foreach (var e in emails)\n            {\n                _coreService.SendEmail(e);\n            }\n\n            return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1165,
+        "end_line": 1217,
+        "start_byte_offset": 43840,
+        "end_byte_offset": 45615,
+        "start_byte_column": 36,
+        "end_byte_column": 0
+      },
+      "content": "()\n                {\n                    Subject = email.Subject\n                };\n                eo.Body = System.IO.File.ReadAllText(fp);\n\n                eo.To = email.Receivers.Split(';').Where(x => x != \"\").ToList();\n\n                if (email.CC.HasValue())\n                {\n                    eo.Cc = email.CC.Split(';').Where(x => x != \"\").ToList();\n                }\n\n                if (email.Attachs.HasValue())\n                {\n                    eo.Attachs = email.Attachs.Split(';').Where(x => x != \"\").ToList();\n                }\n\n                if (email.AlternateViews.HasValue())\n                {\n                    var js = new JavaScriptSerializer();\n                    eo.AlternateViews = js.Deserialize<List<AlternateViewModel>>(email.AlternateViews);\n                }\n\n                var lg = 1;\n\n                var er = new CommandResult<bool>();\n\n                while (!er.Success && lg <= 3) // thực hiện gửi, nếu thất bại thì gửi tối đa 3 lần\n                {\n                    er = sender.SendByUser(eo, model.EmailCongTy, model.Password, model.FullName);\n                    lg++;\n\n                    if (!er.Success)\n                    {\n                        Thread.Sleep(300);\n                    }\n                }\n\n                if (er.Success)\n                {\n                    email.SentDate = DateTime.Now;\n                    email.Status = 1;\n\n                    Context.EmailTasks.Add(email);\n                    Context.SaveChanges();\n                    LogCreate(\"tạo mới email task (mobile app)\", \"EmailTask\", email.Id.ToString());\n                }\n                else\n                {\n                    email.Status = 2;\n                    email.SentDate = DateTime.Now;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 324,
+        "end_line": 378,
+        "start_byte_offset": 12289,
+        "end_byte_offset": 14109,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public CommandResult<EmailTask> SendEmail(EmailTask email)\n        {\n            CheckDbConnect();\n            var settings = AppSettingMany(true);\n\n            var sender = new EmailComponent(this);\n\n            var controls = Context.ConsoleControls.ToList();\n            var t1 = controls.FirstOrDefault(x => x.Code == \"Email\");\n\n            bool allowSent;\n            string message;\n\n            var exceptions = settings.GetValue(\"general\", \"exception_email\");\n\n            allowSent = true;\n            message = \"\";\n            if (t1.Status == 0)\n            {\n                allowSent = false;\n                message = \"Chức năng gửi email của hệ thống đang ở chế độ OFF\";\n            }\n            else\n            {\n                if (email.Module.HasValue())\n                {\n                    var m = controls.FirstOrDefault(x => x.Code == email.Module);\n                    if (m != null)\n                    {\n                        if (m.Status == 0)\n                        {\n                            allowSent = false;\n                            message = \"Chức năng gửi email của phân hệ đang ở chế độ OFF\";\n                        }\n                    }\n                }\n            }\n\n            if (allowSent)\n            {\n                if (email.Receivers.HasValue())\n                {\n                    email.Receivers = RemoveException(email.Receivers, exceptions);\n\n                    if (email.CC.HasValue())\n                    {\n                        email.CC = RemoveException(email.CC, exceptions);\n                    }\n\n                    if (IsNotException(email, exceptions))\n                    {\n                        var eo = new MailObj()\n                        {\n                            Subject = email.Subject\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ApproveModels.cs",
+      "source_sha256": "3ea14f0f9af20fd859e48a004c67879aa7f367e34960bffd6e627c5b2464c98b",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 23,
+        "start_byte_offset": 706,
+        "end_byte_offset": 752,
+        "start_byte_column": 8,
+        "end_byte_column": 54
+      },
+      "content": "public EmployeeBaseView Receiver { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmailGroups/EmailGroupCommand.cs",
+      "source_sha256": "dcb2bf1431fe3df995a9faea87a3800d027670f4ed0fb0cda0da1798ed1413c3",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 62,
+        "start_byte_offset": 1846,
+        "end_byte_offset": 2058,
+        "start_byte_column": 22,
+        "end_byte_column": 8
+      },
+      "content": "      ve.PropertyName,\n                            ve.ErrorMessage));\n                    }\n                }\n                return new CommandResult<EmailGroup>(sb.ToString());\n            }\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmailGroups/EmailGroupCommand.cs",
+      "source_sha256": "dcb2bf1431fe3df995a9faea87a3800d027670f4ed0fb0cda0da1798ed1413c3",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 72,
+        "start_byte_offset": 2569,
+        "end_byte_offset": 2575,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 761,
+        "end_line": 763,
+        "start_byte_offset": 29686,
+        "end_byte_offset": 29768,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    //\tTitle = email.Subject,\n                    //\tBody = body,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthCommand.cs",
+      "source_sha256": "be3a8548bcb8d58e33a1661c927e1138a8ecde4abb40bdba257b0976bf6fcd51",
+      "range": {
+        "kind": "text",
+        "start_line": 120,
+        "end_line": 121,
+        "start_byte_offset": 4421,
+        "end_byte_offset": 4424,
+        "start_byte_column": 3,
+        "end_byte_column": 2
+      },
+      "content": "\n\t}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmailTemplates/EmailTemplateCommand.cs",
+      "source_sha256": "a2c20b9e9ccdcb66ae6e7c70265029a6dfe64c0c74767a990217b814580ca4c7",
+      "range": {
+        "kind": "text",
+        "start_line": 188,
+        "end_line": 189,
+        "start_byte_offset": 6416,
+        "end_byte_offset": 6422,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskModels.cs",
+      "source_sha256": "f1f0006f88fe1570c5888597bbcdab7dc713596d90492bf361b92ee7c8f20680",
+      "range": {
+        "kind": "text",
+        "start_line": 26,
+        "end_line": 26,
+        "start_byte_offset": 630,
+        "end_byte_offset": 662,
+        "start_byte_column": 2,
+        "end_byte_column": 34
+      },
+      "content": "public int EmailId { get; set; }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 12
+}

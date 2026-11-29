@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 788,
+        "end_line": 827,
+        "start_byte_offset": 27770,
+        "end_byte_offset": 29616,
+        "start_byte_column": 16,
+        "end_byte_column": 0
+      },
+      "content": "string.IsNullOrEmpty(nameFromInput)) return true; // không filter\n            var normDb = NormalizeName(nameFromDb, prefixes);\n            var normInput = NormalizeName(nameFromInput, prefixes);\n            return string.Equals(normDb, normInput, StringComparison.OrdinalIgnoreCase)\n                || normDb.IndexOf(normInput, StringComparison.OrdinalIgnoreCase) >= 0\n                || normInput.IndexOf(normDb, StringComparison.OrdinalIgnoreCase) >= 0;\n        }\n\n        /// <summary>\n        /// Tra cứu địa chỉ hành chính từ dữ liệu đã lưu về DB.\n        /// Hỗ trợ 2 luồng tra cứu song song:\n        ///   Luồng 1: WardApis (Status=-1) → AddressMappingApis → WardApis (Status!=−1)\n        ///   Luồng 2: Wards / Districts → AddressMappings → Wards mới\n        /// Tên địa danh được normalize prefix (Tỉnh/Huyện/Xã...) trước khi so sánh.\n        /// </summary>\n        public List<AddressChangeResult> GetAdministrativeDataFromInternalData(\n            string oldProvince,\n            string oldDistrict,\n            string oldWard)\n        {\n            var results = new List<AddressChangeResult>();\n\n            try\n            {\n                var provinceInput = NormalizeName(oldProvince, ProvincePrefix);\n                var districtInput = NormalizeName(oldDistrict, DistrictPrefix);\n                var wardInput = NormalizeName(oldWard, WardPrefix);\n\n                // =========================\n                // 1. Match country trước\n                // =========================\n                var apiCountries = CountryBaseList(80);\n\n                var matchedCountry = apiCountries.FirstOrDefault(x =>\n                    NameMatch(x.Name, provinceInput, ProvincePrefix));\n\n                if (matchedCountry == null)\n                    return results;\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrganizations/CbOrganizationMany.cs",
+      "source_sha256": "b1834bbc617e69f72abe551898fdff2b243e2d81447a36cf98b6245e62923ba8",
+      "range": {
+        "kind": "text",
+        "start_line": 209,
+        "end_line": 239,
+        "start_byte_offset": 7854,
+        "end_byte_offset": 8971,
+        "start_byte_column": 61,
+        "end_byte_column": 5
+      },
+      "content": " => x.Id == item.CreatedBy);\n                    item.Distances = distances.Where(x => x.OrgId == item.OrganizationId).ToList();\n                }\n            }\n\n            return result.Many;\n        }\n\n        public List<CbOrganizationBase> CbOrgBaseList(int companyId)\n        {\n            CheckDbConnect();\n            var sql = \"Select * From CbOrganizationViews Where Status >= 0 And Active = 1 And CongTyTinhLuong = \" + companyId + \" Order By STT\";\n            var result = Context.Database.SqlQuery<CbOrganizationBase>(sql).ToList();\n            return result;\n        }\n\n        public List<CbOrganizationBase> CbOrgBaseList()\n        {\n            CheckDbConnect();\n            var sql = \"Select * From CbOrganizationViews Where Status >= 0 Order By STT\";\n            var result = Context.Database.SqlQuery<CbOrganizationBase>(sql).ToList();\n            return result;\n        }\n\n        public List<CbOrganization> CbOrganizationList()\n        {\n            CheckDbConnect();\n            var result = Context.CbOrganizations.Where(x => x.Status >= 0).ToList();\n            return result;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborOne.cs",
+      "source_sha256": "f928c01f13b472a73035e7772aeb9013b5591c5874d87b8a52164081564aa901",
+      "range": {
+        "kind": "text",
+        "start_line": 133,
+        "end_line": 183,
+        "start_byte_offset": 4929,
+        "end_byte_offset": 6740,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "                   Cache = true\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                result.ObjLoaiHopDong = lstlhd.FirstOrDefault(x => x.Code == result.LoaiHopDong);\n\n                result.Creator = users.FirstOrDefault(x => x.Id == result.CreatedBy);\n                var pos = JobPositionAllBaseList();\n                result.ObjJobPosition = pos.FirstOrDefault(x => x.Id == result.JobPositionId);\n                result.EmployeeView = EmployeeViewOne(new SearchEmployeeModel()\n                {\n                    Id = result.EmployeeId,\n                    HasDetail = true\n                });\n\n            }\n\n            return result;\n        }\n\n        public int ContractLaborTotal()\n        {\n            CheckDbConnect();\n            return Context.ContractLabors.Count();\n        }\n\n        public string GetNewContractLaborCode(Guid empId)\n        {\n            CheckDbConnect();\n            var y = DateTime.Now.Year;\n            var num = Context.ContractLabors.Count(x => x.EmployeeId == empId && x.CreatedDate.Year == y && x.Status >= 0);\n            num = num >= 1 ? num : 1;\n            var code = CodeComponent.GetLastCode(\"ContractLabor\") + \"0\" + num + y + \"/HĐLĐ\";\n            return code;\n        }\n\n        public int GetTotalContractInYearByEmpId(Guid empId)\n        {\n            CheckDbConnect();\n            var y = DateTime.Now.Year;\n            var num = Context.ContractLabors.Count(x => x.EmployeeId == empId && x.TG_Tu.Year == y && x.Status >= 0);\n            return num;\n        }\n\n        public int CountContractLaborByEmp(Guid empId, int? group)\n        {\n            CheckDbConnect();\n\n            IQueryable<ContractLaborView> q = Context.ContractLaborViews.Where(x => x.EmployeeId == empId);\n            if (group.HasValue)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationOne.cs",
+      "source_sha256": "4c7472623699c6e6f2a32ca9a2e4a698a5e9423c4c8c1b3bd3d6c363107a81e6",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 67,
+        "start_byte_offset": 2391,
+        "end_byte_offset": 2628,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public int OrganizationCount()\n        {\n            CheckDbConnect();\n            var result = Context.Database.SqlQuery<int>(\"select count(*) from Organizations where Status >= 0\").FirstOrDefault();\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 265,
+        "end_line": 304,
+        "start_byte_offset": 10775,
+        "end_byte_offset": 12364,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult ConvertCandidateToEmployee(int id)\n        {\n            _recService.CheckDbConnect();\n\n            var sc = _recService.Context.RecruitmentStageCandidates.FirstOrDefault(x => x.Id == id);\n            if (sc != null)\n            {\n                if (!sc.EmployeeId.HasValue)\n                {\n                    var result = _recService.ConvertCandidateToEmployee(sc.CandidateId, sc.RecruitmentStageId, _authData.EmployeeId);\n\n                    if (result.Success)\n                    {\n\n\n                        sc.EmployeeId = result.Data.Id;\n                        _recService.Context.SaveChanges();\n\n                        // thêm nhân viên mới vào danh sách chuẩn bị điều động\n                        _manService.CheckDbConnect();\n                        _manService.Context.ManeuveEmployees.Add(new ManeuveEmployee()\n                        {\n                            Id = 0,\n                            EmployeeId = result.Data.Id,\n                            Type = 1,\n                            Status = 0,\n                            UpdatedDate = DateTime.Now\n                        });\n                        _manService.Context.SaveChanges();\n\n                        return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n                    }\n\n                }\n                return Json(new CommandResult<bool>(\"Hồ sơ đã được tạo\"), JsonRequestBehavior.AllowGet);\n            }\n\n            return Json(new CommandResult<bool>(false), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/Test2Controller.cs",
+      "source_sha256": "af6aaa202b82035ea09e768fbd66ad256d242fb6e44db6cb69184d16720836b5",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 35,
+        "start_byte_offset": 679,
+        "end_byte_offset": 919,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult RunCode()\n        {\n\n            var ran = new Random();\n            var now = DateTime.Now;\n            _cbService.CheckDbConnect();\n            _coreService.CheckDbConnect();\n\n\n            return Content(\"\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationOne.cs",
+      "source_sha256": "4c7472623699c6e6f2a32ca9a2e4a698a5e9423c4c8c1b3bd3d6c363107a81e6",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 62,
+        "start_byte_offset": 1965,
+        "end_byte_offset": 2391,
+        "start_byte_column": 27,
+        "end_byte_column": 8
+      },
+      "content": "= result.ConcurrentlyManager.Value\n                    });\n                }\n\n                result.Distances = OrganizationDistanceList(result.Id);\n\n                var co = Context.CbOrganizations.FirstOrDefault(x => x.OrganizationId == result.Id);\n                if (co != null)\n                {\n                    result.CbName = co.Name;\n                }\n            }\n\n            return result;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationOne.cs",
+      "source_sha256": "4c7472623699c6e6f2a32ca9a2e4a698a5e9423c4c8c1b3bd3d6c363107a81e6",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 97,
+        "start_byte_offset": 2628,
+        "end_byte_offset": 3789,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public OrganizationViewModel OrganizationViewOne(int id)\n        {\n            CheckDbConnect();\n\n            var sql = \"select top 1 * from OrganizationViews where Status >= 0 and Id = \" + id;\n\n            var result = Context.Database.SqlQuery<OrganizationViewModel>(sql).FirstOrDefault();\n\n            if (result != null)\n            {\n                var ctcs = OptionValueBaseList(\"LoaiHinhDuAn\");\n\n                var opt = OptionValueBaseList(\"KhuVuc\");\n\n                var orgLevels = OptionValueBaseList(\"CapToChuc\");\n\n                result.ObjLoaiHinhDuAn = ctcs.FirstOrDefault(x => x.Id == result.LoaiHinhDuAn);\n\n                result.Positions = OrganizationPositionMany(result.Id);\n\n                result.ObjKhuVuc = opt.FirstOrDefault(x => x.Code == result.KhuVuc.ToString());\n\n                //if (result.DirectManager.HasValue)\n                //{\n                //    var mpos = result.Positions.FirstOrDefault(x => x.JobPositionId == result.DirectManager.Value);\n                //    if (mpos != null)\n                //    {\n                //        result.ObjDirectManager = EmployeeSuggestionOne(new SearchEmployeeModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbRoles/CbRoleCommand.cs",
+      "source_sha256": "0b811bc50bf954944746942f61a5f95db6ac48263ceca3ded36d5e25ef59eca3",
+      "range": {
+        "kind": "text",
+        "start_line": 113,
+        "end_line": 138,
+        "start_byte_offset": 3949,
+        "end_byte_offset": 5047,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<bool> VerifyCbRoleOTP(Guid empId, string code)\n        {\n            CheckDbConnect();\n\n            var a = Context.CbRoles.FirstOrDefault(x => x.EmployeeId == empId);\n            if (a != null)\n            {\n                if (a.OTP_Verify)\n                    return new CommandResult<bool>(true);\n\n                var now = DateTime.Now;\n                if (a.OTP_ThoiHan.HasValue && a.OTP_ThoiHan.Value < now)\n                    return new CommandResult<bool>(\"Mã xác thực của Anh/Chị đã hết hạn. Vui lòng đăng nhập lại.\");\n\n                if (a.OTP_Code != code)\n                    return new CommandResult<bool>(\"Mã xác thực không đúng. Vui lòng đăng nhập lại.\");\n\n\n                a.OTP_Verify = true;\n                Context.SaveChanges();\n                LogInfo(\"xác minh mã OTP\", \"CbRole\", empId.ToString());\n\n                return new CommandResult<bool>(true);\n            }\n            return new CommandResult<bool>(\"Tài khoản của Anh/Chị không được phép truy cập. Vui lòng kiểm tra lại.\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/WorkProcessController.cs",
+      "source_sha256": "bf9f9655a34571e1cfba167ddafb151326c84948a00615127ca3bea3a4d64ab0",
+      "range": {
+        "kind": "text",
+        "start_line": 92,
+        "end_line": 134,
+        "start_byte_offset": 3339,
+        "end_byte_offset": 5133,
+        "start_byte_column": 11,
+        "end_byte_column": 0
+      },
+      "content": "         if (c.EndDate != model.EndDate)\n                    {\n                        checkModify.RelateDates.Add(new CbWarningDateValue\n                        {\n                            Cu = c.EndDate,\n                            Moi = model.EndDate\n                        });\n                        var text = \"Ngày kết thúc: \" + c.EndDate.FormatDate();\n                        var text2 = \"Ngày kết thúc: \" + model.EndDate.FormatDate();\n                        giatricu.Add(text);\n                        giatrimoi.Add(text2);\n                    }\n\n                }\n            }\n            else\n            {\n                checkModify.RelateDates.Add(new CbWarningDateValue\n                {\n                    Moi = model.StartDate\n                });\n                if (model.EndDate.HasValue)\n                {\n                    checkModify.RelateDates.Add(new CbWarningDateValue\n                    {\n                        Moi = model.EndDate\n                    });\n                }\n            }\n            var checkLock = _settings.GetValue(\"cb\", \"cong_thc_lockprofile\");\n            if (checkLock.HasValue() && bool.Parse(checkLock) && checkModify.RelateDates != null && checkModify.RelateDates.Count > 0)\n            {\n                isLocked = _cbService.CheckCbWarningModifyLocked(checkModify);\n\n            }\n            if (isLocked)\n            {\n                _cbService.CreateCbWarningModify(checkModify);\n\n                return Json(new CommandResult<ContractLabor>(\"Bảng tổng hợp công tháng liên quan của nhân sự này đã khóa, vui lòng liên hệ quản trị viên để được hỗ trợ.\"), JsonRequestBehavior.AllowGet);\n            }\n            var result = model.Id == 0 ? _coreService.CreateWorkProcess(model) :\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 77,
+        "start_byte_offset": 1896,
+        "end_byte_offset": 2515,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void CheckDbConnect()\n\n        {\n            if (Context == null)\n            {\n                Loop = 1;\n                Context = new CoreDBContext();\n                CbContext = new CbDBContext();\n                RecContext = new RecruitmentDBContext();\n            }\n            else\n            {\n                Loop++;\n                if (Loop >= 100)\n                {\n                    Dispose();\n                    Context = new CoreDBContext();\n                    CbContext = new CbDBContext();\n                    RecContext = new RecruitmentDBContext();\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/LocalService.cs",
+      "source_sha256": "6e9b1455092381461b7a551f3421b76fe1962e3e8a704e1b1d1f5925e2060252",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 43,
+        "start_byte_offset": 691,
+        "end_byte_offset": 1097,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void CheckDbConnect()\n        {\n            if (Context == null)\n            {\n                Loop = 1;\n                Context = new HRMLocalContext();\n            }\n            else\n            {\n                Loop++;\n                if (Loop == 100)\n                {\n                    Dispose();\n                    Context = new HRMLocalContext();\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/EmployeeController.cs",
+      "source_sha256": "a049182db93de257a2ecbaaad1fc54f8ee82bb4aeaac99a8de6a89044d65cfbf",
+      "range": {
+        "kind": "text",
+        "start_line": 529,
+        "end_line": 567,
+        "start_byte_offset": 23143,
+        "end_byte_offset": 24942,
+        "start_byte_column": 96,
+        "end_byte_column": 0
+      },
+      "content": "();\n                                    var text2 = \"Ngày kết thúc: \" + model.NgayNghiViec.FormatDate();\n                                    giatricu.Add(text);\n                                    giatrimoi.Add(text2);\n                                }\n\n                            }\n                            var checkLock = _settings.GetValue(\"cb\", \"cong_thc_lockprofile\");\n                            if (checkLock.HasValue() && bool.Parse(checkLock) && checkModify.RelateDates != null && checkModify.RelateDates.Count > 0)\n                            {\n                                isLocked = _cbService.CheckCbWarningModifyLocked(checkModify);\n\n                            }\n                            if (isLocked)\n                            {\n                                return Json(new CommandResult<object>(\"Bảng tổng hợp công tháng liên quan của nhân sự này đã khóa, vui lòng liên hệ quản trị viên để được hỗ trợ.\"), JsonRequestBehavior.AllowGet);\n                            }\n                            result = _coreService.EmployeeEditThongTinCaNhan(model);\n                        }\n\n                        //if (result.Success)\n                        //{\n                        //    var emp = (DBContext.Core.Entities.Employee)result.Data; \n                        //}\n                    }\n                    break;\n                case \"Nhom\":\n                    {\n                        result = _coreService.EditEmployeeJobAndGroup(model);\n                    }\n                    break;\n                case \"3\":\n                    {\n                        result = _coreService.EditEmployeeAndEducationLevel(model);\n                    }\n                    break;\n                case \"4\":\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 98,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeOne.cs",
+      "source_sha256": "e0e35078aaa48fea644a42f6cdfca6af8429c2cf0547f0ce38cf2f76cc619e76",
+      "range": {
+        "kind": "text",
+        "start_line": 476,
+        "end_line": 526,
+        "start_byte_offset": 17138,
+        "end_byte_offset": 18910,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "           return false;\n        }\n\n        public EmployeeSalaryAdjustmentProcessView EmployeeSalaryAdjustmentProcessViewOne(Guid id)\n        {\n            CheckDbConnect();\n\n            return Context.EmployeeSalaryAdjustmentProcessViews.FirstOrDefault(x => x.Id == id);\n        }\n\n        public EmployeeForCareerResumeViewModel EmployeeForCareerResumeViewOne(Guid id)\n        {\n            CheckDbConnect();\n\n            var result =\n                Context.Database.SqlQuery<EmployeeForCareerResumeViewModel>(\n                    \"select top 1 * from EmployeeForCareerResumeViews where Id = '\" + id + \"'\").FirstOrDefault();\n\n            return result;\n        }\n\n        public EmployeeListView EmployeeListViewOne(Guid empId)\n        {\n            CheckDbConnect();\n            return Context.EmployeeListViews.FirstOrDefault(x => x.Id == empId);\n        }\n\n        public EmployeeWordExportView EmployeeWordExportViewOne(Guid empId)\n        {\n            CheckDbConnect();\n\n            var result =\n                Context.Database.SqlQuery<EmployeeWordExportView>(\n                    \"select top 1 * from EmployeeWordExportViews where Id = '\" + empId + \"'\").FirstOrDefault();\n\n            return result;\n        }\n\n        public EmployeeProfileSummaryMobileViewModel EmployeeProfileSummaryMobileViewOne(Guid empId)\n        {\n            CheckDbConnect();\n\n            var result = Context.Database.SqlQuery<EmployeeProfileSummaryMobileViewModel>(\"select * from EmployeeProfileSummaryMobileViews where Id = '\" + empId + \"'\").FirstOrDefault();\n\n            if (result != null)\n            {\n                var owner = GetOwner(new SearchOwnerModel\n                {\n                    EmpId = result.Id,\n                    JobPositionId = result.JobPositionId,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DeployController.cs",
+      "source_sha256": "f215e16c46abc88ba00dddbffc84609b84933ed8c3d14c1181c6813c1c1e40d5",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 62,
+        "start_byte_offset": 379,
+        "end_byte_offset": 2162,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult Deploy(DeployModel model)\n        {\n            switch (model.Perform)\n            {\n                case \"ClearDatabase\":\n                    {\n                        var path = Server.MapPath(\"~/App_Data/ClearedTables.txt\");\n                        if (System.IO.File.Exists(path))\n                        {\n                            var lines = System.IO.File.ReadAllLines(path).ToList();\n                            lines = lines.Where(x => x != \"\").ToList();\n                            foreach (var t in lines)\n                            {\n                                _coreService.CheckDbConnect();\n                                try\n                                {\n                                    _coreService.Context.Database.ExecuteSqlCommand(\"delete \" + t);\n                                    _coreService.Context.Database.ExecuteSqlCommand(\"DBCC CHECKIDENT ('\" + t + \"', RESEED, 0)\");\n                                }\n                                catch (Exception ex)\n                                {\n\n                                }\n                            }\n                        }\n                    }\n                    break;\n                case \"PassAdmin\":\n                    {\n                        _coreService.CheckDbConnect();\n\n                        var auth = _coreService.Context.EmployeeAuths.FirstOrDefault(x => x.LoginName == \"admin\");\n                        if (auth != null)\n                        {\n                            auth.PasswordHash = Crypto.HashPassword(model.Value);\n                            _coreService.Context.SaveChanges();\n\n                        }\n                    }\n                    break;\n                case \"Setting\":\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 198,
+        "end_line": 231,
+        "start_byte_offset": 8378,
+        "end_byte_offset": 10199,
+        "start_byte_column": 18,
+        "end_byte_column": 0
+      },
+      "content": "          var text2 = \"Ngày kết thúc: \" + model.TG_Den.FormatDate();\n                            giatricu.Add(text);\n                            giatrimoi.Add(text2);\n                        }\n\n                        var checkLock = _settings.GetValue(\"cb\", \"cong_thc_lockprofile\");\n                        if (checkLock.HasValue() && bool.Parse(checkLock) && checkModify.RelateDates != null && checkModify.RelateDates.Count > 0)\n                        {\n                            isLocked = _cbService.CheckCbWarningModifyLocked(checkModify);\n                        }\n                    }\n                }\n                if (model.Id != 0 && isLocked)\n                {\n                    _cbService.CreateCbWarningModify(checkModify);\n                    return Json(new CommandResult<ContractLabor>(false, \"Bảng tổng hợp công tháng liên quan của nhân sự này đã khóa, vui lòng liên hệ quản trị viên để được hỗ trợ.\", model), JsonRequestBehavior.AllowGet);\n                }\n                var result = model.Id == 0 ? _coreService.CreateContractLabor(model) : _coreService.EditContractLabor(model);\n                if (result.Success)\n                {\n                    var data = result.Data;\n\n                    if (data.NhomHD == 1)\n                    {\n                        _coreService.CheckAndCreateEmployeeUnion(data.EmployeeId, _authData.EmployeeId);\n                    }\n\n                    //Đặt lịch cho Appconsole tự update lại lịch sử bảng chấm công\n\n                    DateTime dn = DateTime.Now;\n                    if (data.TG_Den.HasValue && data.TG_HetHanThucTe.HasValue)\n                    {\n                        dn = data.TG_Den.Value > data.TG_HetHanThucTe.Value ? data.TG_Den.Value : data.TG_HetHanThucTe.Value;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/CbEmployees/CbEmployeeOne.cs",
+      "source_sha256": "a4ba9fe45a6f049c935e37fac9ac0a281d54c5aa91f854a64d70ed2a41b14c7e",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 77,
+        "start_byte_offset": 2707,
+        "end_byte_offset": 2907,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<bool> CbEmployeeUpdateOne(Guid empId, int month, int year, int companyId, int from)\n        {\n            CheckDbConnect();\n            return new CommandResult<bool>();\n        }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

@@ -1,0 +1,473 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 179,
+        "end_line": 224,
+        "start_byte_offset": 6224,
+        "end_byte_offset": 7849,
+        "start_byte_column": 13,
+        "end_byte_column": 0
+      },
+      "content": "   .find(|p| p.get_index() == Some(pos_index))\n            {\n                completions.extend(complete_arg_value(\n                    arg.to_value(),\n                    positional,\n                    current_dir,\n                    num_arg.saturating_sub(1),\n                ));\n                if !is_escaped\n                    && positional\n                        .get_num_args()\n                        .is_some_and(|num_args| num_arg >= num_args.min_values())\n                {\n                    completions.extend(complete_option(arg, cmd, current_dir));\n                }\n            }\n        }\n        ParseState::Opt((opt, count)) => {\n            completions.extend(complete_arg_value(\n                arg.to_value(),\n                opt,\n                current_dir,\n                count.saturating_sub(1),\n            ));\n            let min = opt.get_num_args().map(|r| r.min_values()).unwrap_or(0);\n            if count > min {\n                // Also complete this raw_arg as a positional argument, flags, options and subcommand.\n                completions.extend(complete_arg(\n                    arg,\n                    cmd,\n                    current_dir,\n                    pos_index,\n                    is_escaped,\n                    ParseState::ValueDone,\n                )?);\n            }\n        }\n    }\n    if completions.iter().any(|a| !a.is_hide_set()) {\n        completions.retain(|a| !a.is_hide_set());\n    }\n    let mut seen_ids = std::collections::HashSet::new();\n    completions.retain(move |a| {\n        if let Some(id) = a.get_id().cloned() {\n            seen_ids.insert(id)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 63,
+        "start_byte_offset": 358,
+        "end_byte_offset": 1923,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub fn complete(\n    cmd: &mut clap::Command,\n    args: Vec<OsString>,\n    arg_index: usize,\n    current_dir: Option<&std::path::Path>,\n) -> Result<Vec<CompletionCandidate>, std::io::Error> {\n    debug!(\"complete: args={args:?}, arg_index={arg_index:?}, current_dir={current_dir:?}\");\n    cmd.build();\n\n    let raw_args = clap_lex::RawArgs::new(args);\n    let mut cursor = raw_args.cursor();\n    let mut target_cursor = raw_args.cursor();\n    raw_args.seek(\n        &mut target_cursor,\n        clap_lex::SeekFrom::Start(arg_index as u64),\n    );\n    // As we loop, `cursor` will always be pointing to the next item\n    raw_args.next_os(&mut target_cursor);\n    debug!(\"complete: target_cursor={target_cursor:?}\");\n\n    // TODO: Multicall support\n    if !cmd.is_no_binary_name_set() {\n        raw_args.next_os(&mut cursor);\n    }\n\n    let mut current_cmd = &*cmd;\n    let mut pos_index = 1;\n    let mut is_escaped = false;\n    let mut next_state = ParseState::ValueDone;\n    while let Some(arg) = raw_args.next(&mut cursor) {\n        let current_state = next_state;\n        next_state = ParseState::ValueDone;\n        debug!(\n            \"complete::next: arg={:?}, current_state={current_state:?}, cursor={cursor:?}\",\n            arg.to_value_os(),\n        );\n        if cursor == target_cursor {\n            return complete_arg(\n                &arg,\n                current_cmd,\n                current_dir,\n                pos_index,\n                is_escaped,\n                current_state,\n            );\n        }\n\n        if let Ok(value) = arg.to_value() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 109,
+        "end_line": 112,
+        "start_byte_offset": 3787,
+        "end_byte_offset": 3937,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete_at(&self, arg_index: usize, current: &OsStr) -> Vec<CompletionCandidate> {\n        let _ = arg_index;\n        self.complete(current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 78,
+        "start_byte_offset": 1213,
+        "end_byte_offset": 2494,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl ArgValueCompleter {\n    /// Create a new `ArgValueCompleter` with a custom completer\n    pub fn new<C>(completer: C) -> Self\n    where\n        C: ValueCompleter + 'static,\n    {\n        Self(Arc::new(completer))\n    }\n\n    /// Candidates that match `current`\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    pub fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate> {\n        self.0.complete(current)\n    }\n\n    /// Candidates that match `current` at `arg_index` within the current occurrence.\n    ///\n    /// `arg_index` is the position of the value being completed within an\n    /// argument's [`num_args`][clap::Arg::num_args] range, starting at `0`.\n    /// This lets a completer return different candidates for each value of a\n    /// multi-value argument (for example, a remote name first and a branch\n    /// name second for `--set-upstream <REMOTE> <BRANCH>`).\n    ///\n    /// `arg_index` is unaffected by [`value_delimiter`][clap::Arg::value_delimiter]:\n    /// it counts shell arguments, not delimiter-separated values.\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    pub fn complete_at(&self, arg_index: usize, current: &OsStr) -> Vec<CompletionCandidate> {\n        self.0.complete_at(arg_index, current)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 91,
+        "end_line": 109,
+        "start_byte_offset": 2862,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait ValueCompleter: Send + Sync {\n    /// All potential candidates for an argument.\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate>;\n\n    /// All potential candidates for the value at `arg_index` within the current occurrence.\n    ///\n    /// `arg_index` is the position of the value being completed within an\n    /// argument's [`num_args`][clap::Arg::num_args] range, starting at `0`.\n    /// This lets a completer return different candidates for each value of a\n    /// multi-value argument (for example, a remote name first and a branch\n    /// name second for `--set-upstream <REMOTE> <BRANCH>`).\n    ///\n    /// `arg_index` is unaffected by [`value_delimiter`][clap::Arg::value_delimiter]:\n    /// it counts shell arguments, not delimiter-separated values.\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 112,
+        "end_line": 113,
+        "start_byte_offset": 3937,
+        "end_byte_offset": 3939,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 374,
+        "end_line": 398,
+        "start_byte_offset": 11849,
+        "end_byte_offset": 12659,
+        "start_byte_column": 80,
+        "end_byte_column": 1
+      },
+      "content": " to be generated.\n    ///\n    /// </div>\n    fn write_registration(\n        &self,\n        var: &str,\n        name: &str,\n        bin: &str,\n        completer: &str,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n    /// Complete the given command\n    ///\n    /// Adapt information from arguments and [`EnvCompleter::write_registration`]-defined env\n    /// variables to what is needed for [`completer`][crate::engine::complete()].\n    ///\n    /// Write out the [`CompletionCandidate`][crate::engine::CompletionCandidate]s in a way the shell will understand.\n    fn write_complete(\n        &self,\n        cmd: &mut clap::Command,\n        args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 347,
+        "end_line": 374,
+        "start_byte_offset": 10689,
+        "end_byte_offset": 11849,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "pub trait EnvCompleter {\n    /// Canonical name for this shell\n    ///\n    /// **Post-conditions:**\n    /// ```rust,ignore\n    /// assert!(completer.is(completer.name()));\n    /// ```\n    fn name(&self) -> &'static str;\n    /// Whether the name matches this shell\n    ///\n    /// This should match [`EnvCompleter::name`] and any alternative names, particularly used by\n    /// `$SHELL`.\n    fn is(&self, name: &str) -> bool;\n    /// Register for completions\n    ///\n    /// Write the `buf` the logic needed for calling into `<VAR>=<shell> <cmd> --`, passing needed\n    /// arguments to [`EnvCompleter::write_complete`] through the environment.\n    ///\n    /// - `var`: see [`CompleteEnv::var`]\n    /// - `name`: an identifier to use in the script\n    /// - `bin`: see [`CompleteEnv::bin`]\n    /// - `completer`: see [`CompleteEnv::completer`]\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **WARNING:** There are no stability guarantees between the call to\n    /// [`EnvCompleter::write_complete`] that this generates and actually calling [`EnvCompleter::write_complete`].\n    /// Caching the results of this call may result in invalid or no completions"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/shells.rs",
+      "source_sha256": "2f0480004f1db9cb634a67ef8d0236584ef04d57c3566da5164427b1ef0327cb",
+      "range": {
+        "kind": "text",
+        "start_line": 451,
+        "end_line": 506,
+        "start_byte_offset": 13726,
+        "end_byte_offset": 15499,
+        "start_byte_column": 9,
+        "end_byte_column": 1
+      },
+      "content": "   fi\n        done\n        [[ -n $dirs ]] && _describe -V 'values' dirs -S '/' -r '/'\n        [[ -n $other ]] && _describe -V 'values' other\n    fi\n}\n\ncompdef _clap_dynamic_completer_NAME BIN\"#\n            .replace(\"NAME\", &escaped_name)\n            .replace(\"COMPLETER\", &completer)\n            .replace(\"BIN\", &bin)\n            .replace(\"VAR\", var);\n\n        writeln!(buf, \"{script}\")?;\n        Ok(())\n    }\n    fn write_complete(\n        &self,\n        cmd: &mut clap::Command,\n        args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error> {\n        let index: usize = std::env::var(\"_CLAP_COMPLETE_INDEX\")\n            .ok()\n            .and_then(|i| i.parse().ok())\n            .unwrap_or_default();\n        let ifs: Option<String> = std::env::var(\"_CLAP_IFS\").ok().and_then(|i| i.parse().ok());\n\n        // If the current word is empty, add an empty string to the args\n        let mut args = args.clone();\n        if args.len() == index {\n            args.push(\"\".into());\n        }\n        let completions = crate::engine::complete(cmd, args, index, current_dir)?;\n\n        for (i, candidate) in completions.iter().enumerate() {\n            if i != 0 {\n                write!(buf, \"{}\", ifs.as_deref().unwrap_or(\"\\n\"))?;\n            }\n            write!(\n                buf,\n                \"{}\",\n                Self::escape_value(&candidate.get_value().to_string_lossy())\n            )?;\n            if let Some(help) = candidate.get_help() {\n                write!(\n                    buf,\n                    \":{}\",\n                    Self::escape_help(help.to_string().lines().next().unwrap_or_default())\n                )?;\n            }\n        }\n        Ok(())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 246,
+        "start_byte_offset": 4666,
+        "end_byte_offset": 6465,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn complete() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"static\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive --empty-choice\n COMPLETING argument  \n--empty-choice empty-choice                                             \n--generate     generate                                                 \n--help         Print help                                               \n-h             Print help                                               \naction         action                                                   \nalias          alias                                                    \nempty          empty                                                    \nglobal         global                                                   \nhelp           Print this message or the help of the given subcommand(s)\nhint           hint                                                     \nlast           last                                                     \npacman         pacman                                                   \nquote          quote                                                    \nvalue          value                                                    \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive empty \\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\n% exhaustive empty \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\n% exhaustive --empty=\n\"#]];\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 268,
+        "start_byte_offset": 9101,
+        "end_byte_offset": 9307,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<OccurrencesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 485,
+        "end_line": 490,
+        "start_byte_offset": 17804,
+        "end_byte_offset": 18013,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn remove_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Occurrences<T>> {\n        MatchesError::unwrap(id, self.try_remove_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 346,
+        "end_line": 390,
+        "start_byte_offset": 12268,
+        "end_byte_offset": 13955,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn complete_arg_value(\n    value: Result<&str, &OsStr>,\n    arg: &clap::Arg,\n    current_dir: Option<&std::path::Path>,\n    arg_index: usize,\n) -> Vec<CompletionCandidate> {\n    let mut values = Vec::new();\n    debug!(\"complete_arg_value: arg={arg:?}, value={value:?}, arg_index={arg_index:?}\");\n\n    let (prefix, value) =\n        rsplit_delimiter(value, arg.get_value_delimiter()).unwrap_or((None, value));\n\n    let value_os = match value {\n        Ok(value) => OsStr::new(value),\n        Err(value_os) => value_os,\n    };\n\n    if let Some(completer) = arg.get::<ArgValueCompleter>() {\n        values.extend(completer.complete_at(arg_index, value_os));\n    } else if let Some(completer) = arg.get::<ArgValueCandidates>() {\n        values.extend(complete_value_candidates(\n            value_os,\n            completer.value_candidates(),\n        ));\n    } else if let Some(possible_values) = possible_values(arg) {\n        if let Ok(value) = value {\n            values.extend(complete_candidates_str(\n                value,\n                possible_value_candidates(possible_values),\n            ));\n        }\n    } else {\n        match arg.get_value_hint() {\n            clap::ValueHint::Unknown | clap::ValueHint::Other => {\n                // Should not complete\n            }\n            clap::ValueHint::AnyPath => {\n                values.extend(complete_path(value_os, current_dir, &|_| true));\n            }\n            clap::ValueHint::FilePath => {\n                values.extend(complete_path(value_os, current_dir, &|p| p.is_file()));\n            }\n            clap::ValueHint::DirPath => {\n                values.extend(complete_path(value_os, current_dir, &|p| p.is_dir()));\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 336,
+        "end_line": 345,
+        "start_byte_offset": 13652,
+        "end_byte_offset": 14079,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static UPDATE_HELP: &str = r\"\nWith no toolchain specified, the `update` command updates each of the\ninstalled toolchains from the official release channels, then updates\nrustup itself.\n\nIf given a toolchain argument then `update` updates that toolchain,\nthe same as `rustup toolchain install`.\n\n'toolchain' specifies a toolchain name, such as 'stable', 'nightly',\nor '1.8.0'. For more information see `rustup help toolchain`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 470,
+        "end_line": 511,
+        "start_byte_offset": 15312,
+        "end_byte_offset": 16844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_args(&mut self, args: &[&Arg], _category: &str, sort_key: ArgSortKey) {\n        debug!(\"HelpTemplate::write_args {_category}\");\n        // The shortest an arg can legally be is 2 (i.e. '-x')\n        let mut longest = 2;\n        let mut ord_v = BTreeMap::new();\n\n        // Determine the longest\n        for &arg in args.iter().filter(|arg| {\n            // If it's NextLineHelp we don't care to compute how long it is because it may be\n            // NextLineHelp on purpose simply *because* it's so long and would throw off all other\n            // args alignment\n            should_show_arg(self.use_long, arg)\n        }) {\n            let width = display_width(&arg.to_string());\n            let actual_width = if arg.get_long().is_some() {\n                width + SHORT_SIZE\n            } else {\n                width\n            };\n            longest = longest.max(actual_width);\n            debug!(\n                \"HelpTemplate::write_args: arg={:?} longest={}\",\n                arg.get_id(),\n                longest\n            );\n\n            let key = (sort_key)(arg);\n            ord_v.insert(key, arg);\n        }\n\n        let next_line_help = self.will_args_wrap(args, longest);\n\n        for (i, (_, arg)) in ord_v.iter().enumerate() {\n            if i != 0 {\n                self.writer.push_str(\"\\n\");\n                if next_line_help && self.use_long {\n                    self.writer.push_str(\"\\n\");\n                }\n            }\n            self.write_arg(arg, next_line_help, longest);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 180,
+        "end_line": 232,
+        "start_byte_offset": 5041,
+        "end_byte_offset": 6832,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl<'s, F: Fn() -> clap::Command> CompleteEnv<'s, F> {\n    /// Process the completion request and exit\n    ///\n    /// **Warning:** `stdout` should not be written to before this has had a\n    /// chance to run.\n    pub fn complete(self) {\n        let args = std::env::args_os();\n        let current_dir = std::env::current_dir().ok();\n        if self\n            .try_complete(args, current_dir.as_deref())\n            .unwrap_or_else(|e| e.exit())\n        {\n            std::process::exit(0)\n        }\n    }\n\n    /// Process the completion request\n    ///\n    /// **Warning:** `stdout` should not be written to before or after this has run.\n    ///\n    /// Returns `true` if a command was completed and `false` if this is a regular run of your\n    /// application\n    pub fn try_complete(\n        self,\n        args: impl IntoIterator<Item = impl Into<OsString>>,\n        current_dir: Option<&std::path::Path>,\n    ) -> clap::error::Result<bool> {\n        self.try_complete_(args.into_iter().map(|a| a.into()).collect(), current_dir)\n    }\n\n    fn try_complete_(\n        self,\n        mut args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n    ) -> clap::error::Result<bool> {\n        let Some(name) = std::env::var_os(self.var) else {\n            return Ok(false);\n        };\n        if name.is_empty() || name == \"0\" {\n            return Ok(false);\n        }\n\n        // Ensure any child processes called for custom completers don't activate their own\n        // completion logic.\n        // SAFETY: should only be called during application initialization.  Yeah, this is a weak\n        // argument but the choice is that or staying on the old edition.\n        unsafe {\n            std::env::remove_var(self.var);\n        }\n\n        let shell = self\n            .shells\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 168,
+        "end_line": 171,
+        "start_byte_offset": 4741,
+        "end_byte_offset": 4875,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn completer(mut self, completer: impl Into<String>) -> Self {\n        self.completer = Some(completer.into());\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 137,
+        "end_line": 179,
+        "start_byte_offset": 4904,
+        "end_byte_offset": 6224,
+        "start_byte_column": 0,
+        "end_byte_column": 13
+      },
+      "content": "fn complete_arg(\n    arg: &clap_lex::ParsedArg<'_>,\n    cmd: &clap::Command,\n    current_dir: Option<&std::path::Path>,\n    pos_index: usize,\n    is_escaped: bool,\n    state: ParseState<'_>,\n) -> Result<Vec<CompletionCandidate>, std::io::Error> {\n    debug!(\n        \"complete_arg: arg={:?}, cmd={:?}, current_dir={:?}, pos_index={:?}, state={:?}\",\n        arg,\n        cmd.get_name(),\n        current_dir,\n        pos_index,\n        state\n    );\n    let mut completions = Vec::<CompletionCandidate>::new();\n\n    match state {\n        ParseState::ValueDone => {\n            if let Ok(value) = arg.to_value() {\n                completions.extend(complete_subcommand(value, cmd));\n            }\n\n            if let Some(positional) = cmd\n                .get_positionals()\n                .find(|p| p.get_index() == Some(pos_index))\n            {\n                completions.extend(complete_arg_value(\n                    arg.to_value(),\n                    positional,\n                    current_dir,\n                    0,\n                ));\n            }\n            if !is_escaped {\n                completions.extend(complete_option(arg, cmd, current_dir));\n            }\n        }\n        ParseState::Pos((_, num_arg)) => {\n            if let Some(positional) = cmd\n                .get_positionals()\n             "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/zsh.rs",
+      "source_sha256": "aeff492fb1eff2a42edb8053132d707aa65813e858e90d55f2d046c1d8a9baca",
+      "range": {
+        "kind": "text",
+        "start_line": 243,
+        "end_line": 262,
+        "start_byte_offset": 5953,
+        "end_byte_offset": 6667,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_env_toplevel() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive\nhelp            -- Print this message or the help of the given subcommand(s)\n--generate      -- generate\n--help          -- Print help\nempty           action          value           last            hint            \nglobal          quote           pacman          alias           --empty-choice  \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 1135,
+        "end_line": 1158,
+        "start_byte_offset": 34954,
+        "end_byte_offset": 35708,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_1643_args_mutually_require_each_other() {\n    use clap::*;\n\n    let cmd = Command::new(\"test\")\n        .arg(\n            Arg::new(\"relation_id\")\n                .help(\"The relation id to get the data from\")\n                .long(\"relation-id\")\n                .short('r')\n                .action(ArgAction::Set)\n                .requires(\"remote_unit_name\"),\n        )\n        .arg(\n            Arg::new(\"remote_unit_name\")\n                .help(\"The name of the remote unit to get data from\")\n                .long(\"remote-unit\")\n                .short('u')\n                .action(ArgAction::Set)\n                .requires(\"relation_id\"),\n        );\n\n    cmd.try_get_matches_from([\"test\", \"-u\", \"hello\", \"-r\", \"farewell\"])\n        .unwrap();\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_predicate.rs",
+      "source_sha256": "4fe55fdd0441acb1577f28188c86f920df4863f451a7dcad8e050dbb6e1e7516",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 13,
+        "start_byte_offset": 267,
+        "end_byte_offset": 412,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub enum ArgPredicate {\n    /// Is the argument present?\n    IsPresent,\n    /// Does the argument match the specified value?\n    Equals(OsStr),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 144,
+        "end_line": 153,
+        "start_byte_offset": 4088,
+        "end_byte_offset": 4402,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "struct MarkdownWriter {\n        output: String,\n        /// Prefix inserted for each line.\n        prefix: String,\n        /// Should an empty line be inserted before the next anything.\n        hanging_paragraph: bool,\n        /// Are we in an empty line\n        dirty_line: bool,\n        styles: Vec<Style>,\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/fish.rs",
+      "source_sha256": "a932386a089759d4720d1dffaf99b6ae5a618cd86674bef2d9e594b5b4c57c90",
+      "range": {
+        "kind": "text",
+        "start_line": 253,
+        "end_line": 270,
+        "start_byte_offset": 6333,
+        "end_byte_offset": 7050,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_env_toplevel() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive empty \nempty   quote   last   help  (Print this message or the help of the given subcommand(s))  --help  (Print help)\nglobal  value   alias  --generate                                             (generate)  \naction  pacman  hint   --empty-choice                                                     \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 94,
+        "start_byte_offset": 1923,
+        "end_byte_offset": 3264,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            if let Some(next_cmd) = current_cmd.find_subcommand(value) {\n                current_cmd = next_cmd;\n                pos_index = 1;\n                continue;\n            }\n        }\n\n        if is_escaped {\n            (next_state, pos_index) =\n                parse_positional(current_cmd, pos_index, is_escaped, current_state);\n        } else if arg.is_escape() {\n            is_escaped = true;\n        } else if opt_allows_hyphen(&current_state, &arg) {\n            match current_state {\n                ParseState::Opt((opt, count)) => next_state = parse_opt_value(opt, count),\n                _ => unreachable!(\"else branch is only reachable in Opt state\"),\n            }\n        } else if let Some((flag, value)) = arg.to_long() {\n            if let Ok(flag) = flag {\n                let opt = current_cmd.get_arguments().find(|a| {\n                    let longs = a.get_long_and_visible_aliases();\n                    let is_find = longs.map(|v| {\n                        let mut iter = v.into_iter();\n                        let s = iter.find(|s| *s == flag);\n                        s.is_some()\n                    });\n                    is_find.unwrap_or(false)\n                });\n\n                if let Some(opt) = opt {\n                    if opt.get_num_args().expect(\"built\").takes_values() && value.is_none() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/mod.rs",
+      "source_sha256": "65136dd00dcdb4a13703c657f80e95625c0ddb17ee7060af7a314ade33fe6109",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 6,
+        "start_byte_offset": 79,
+        "end_byte_offset": 92,
+        "start_byte_column": 0,
+        "end_byte_column": 13
+      },
+      "content": "mod complete;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3932,
+        "end_line": 3934,
+        "start_byte_offset": 131950,
+        "end_byte_offset": 132050,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_subcommands(&self) -> impl Iterator<Item = &Self> {\n        self.subcommands.iter()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 490,
+        "end_line": 492,
+        "start_byte_offset": 18013,
+        "end_byte_offset": 18015,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 68,
+        "start_byte_offset": 2297,
+        "end_byte_offset": 2308,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "mod shells;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

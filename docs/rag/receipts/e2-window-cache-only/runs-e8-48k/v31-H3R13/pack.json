@@ -1,0 +1,1133 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/01_quick.rs",
+      "source_sha256": "904b89a363ee28fc64ae4c55536d3c58db4af1d895e7498604e1a49280e9f723",
+      "range": {
+        "kind": "text",
+        "start_line": 5,
+        "end_line": 55,
+        "start_byte_offset": 86,
+        "end_byte_offset": 1935,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn main() {\n    let matches = command!() // requires `cargo` feature\n        .arg(arg!([name] \"Optional name to operate on\"))\n        .arg(\n            arg!(\n                -c --config <FILE> \"Sets a custom config file\"\n            )\n            // We don't have syntax yet for optional options, so manually calling `required`\n            .required(false)\n            .value_parser(value_parser!(PathBuf)),\n        )\n        .arg(arg!(\n            -d --debug ... \"Turn debugging information on\"\n        ))\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"does testing things\")\n                .arg(arg!(-l --list \"lists test values\").action(ArgAction::SetTrue)),\n        )\n        .get_matches();\n\n    // You can check the value provided by positional arguments, or option arguments\n    if let Some(name) = matches.get_one::<String>(\"name\") {\n        println!(\"Value for name: {name}\");\n    }\n\n    if let Some(config_path) = matches.get_one::<PathBuf>(\"config\") {\n        println!(\"Value for config: {}\", config_path.display());\n    }\n\n    // You can see how many times a particular flag or argument occurred\n    // Note, only flags can have multiple occurrences\n    match matches\n        .get_one::<u8>(\"debug\")\n        .expect(\"Counts are defaulted\")\n    {\n        0 => println!(\"Debug mode is off\"),\n        1 => println!(\"Debug mode is kind of on\"),\n        2 => println!(\"Debug mode is on\"),\n        _ => println!(\"Don't be crazy\"),\n    }\n\n    // You can check for the existence of subcommands, and if found use their\n    // matches just as you would the top level cmd\n    if let Some(matches) = matches.subcommand_matches(\"test\") {\n        // \"$ myapp test\" was run\n        if matches.get_flag(\"list\") {\n            // \"$ myapp test -l\" was run\n            println!(\"Printing testing lists...\");\n        } else {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 104,
+        "start_byte_offset": 1564,
+        "end_byte_offset": 3456,
+        "start_byte_column": 0,
+        "end_byte_column": 13
+      },
+      "content": "#![doc = include_str!(\"../examples/tutorial_builder/02_crate.md\")]\n//!\n//! You can use [`Command`] methods to change the application level behavior of\n//! clap, like [`Command::next_line_help`].\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/02_app_settings.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/02_app_settings.md\")]\n//!\n//! ## Adding Arguments\n//!\n//! 1. [Positionals](#positionals)\n//! 2. [Options](#options)\n//! 3. [Flags](#flags)\n//! 4. [Required](#required)\n//! 5. [Defaults](#defaults)\n//! 6. [Subcommands](#subcommands)\n//!\n//!\n//! ### Positionals\n//!\n//! By default, an [`Arg`] defines a positional argument:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_03_positional.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_03_positional.md\")]\n//!\n//! Note that the default [`ArgAction`] is [`Set`][crate::ArgAction::Set].  To\n//! accept multiple values, override the [action][Arg::action] with [`Append`][crate::ArgAction::Append]:\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_03_positional_mult.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_03_positional_mult.md\")]\n//!\n//! ### Options\n//!\n//! You can name your arguments with a flag:\n//! - Intent of the value is clearer\n//! - Order doesn't matter\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option.md\")]\n//!\n//! Note that the default [`ArgAction`] is [`Set`][crate::ArgAction::Set].  To\n//! accept multiple occurrences, override the [action][Arg::action] with [`Append`][crate::ArgAction::Append]:\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option_mult.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option_mult.md\")]\n//!\n//! ### Flags"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 147,
+        "start_byte_offset": 3141,
+        "end_byte_offset": 4905,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl Usage<'_> {\n    // Creates a usage string for display in help messages (i.e. not for errors)\n    fn write_help_usage(&self, styled: &mut StyledStr) {\n        debug!(\"Usage::write_help_usage\");\n        use std::fmt::Write;\n\n        if self.cmd.has_visible_subcommands() && self.cmd.is_flatten_help_set() {\n            if !self.cmd.is_subcommand_required_set()\n                || self.cmd.is_args_conflicts_with_subcommands_set()\n            {\n                self.write_arg_usage(styled, &[], true);\n                styled.trim_end();\n                let _ = write!(styled, \"{USAGE_SEP}\");\n            }\n            let mut cmd = self.cmd.clone();\n            cmd.build();\n            for (i, sub) in cmd\n                .get_subcommands()\n                .filter(|c| !c.is_hide_set())\n                .enumerate()\n            {\n                if i != 0 {\n                    styled.trim_end();\n                    let _ = write!(styled, \"{USAGE_SEP}\");\n                }\n                Usage::new(sub).write_usage_no_title(styled, &[]);\n            }\n        } else {\n            self.write_arg_usage(styled, &[], true);\n            self.write_subcommand_usage(styled);\n        }\n    }\n\n    // Creates a context aware usage string, or \"smart usage\" from currently used\n    // args, and requirements\n    fn write_smart_usage(&self, styled: &mut StyledStr, used: &[Id]) {\n        debug!(\"Usage::create_smart_usage\");\n        use std::fmt::Write;\n        let placeholder = &self.styles.get_placeholder();\n\n        self.write_arg_usage(styled, used, true);\n\n        if self.cmd.is_subcommand_required_set() {\n            let value_name = self\n                .cmd\n                .get_subcommand_value_name()\n                .unwrap_or(DEFAULT_SUB_VALUE_NAME);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 147,
+        "end_line": 149,
+        "start_byte_offset": 4905,
+        "end_byte_offset": 5003,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "            let _ = write!(styled, \"{placeholder}<{value_name}>{placeholder:#}\",);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 35,
+        "start_byte_offset": 345,
+        "end_byte_offset": 496,
+        "start_byte_column": 0,
+        "end_byte_column": 15
+      },
+      "content": "static EXAMPLE1_TMPS_F: &str = \"{bin} {version}\n{author}\n{about}\n\nUsage: {usage}\n\nOptions:\n{options}\nArguments:\n{positionals}\nCommands:\n{subcommands}\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 49,
+        "start_byte_offset": 530,
+        "end_byte_offset": 682,
+        "start_byte_column": 0,
+        "end_byte_column": 15
+      },
+      "content": "static EXAMPLE1_TMPS_F: &str = \"{name} {version}\n{author}\n{about}\n\nUsage: {usage}\n\nOptions:\n{options}\nArguments:\n{positionals}\nCommands:\n{subcommands}\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 75,
+        "start_byte_offset": 713,
+        "end_byte_offset": 2468,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl<'cmd> Usage<'cmd> {\n    pub(crate) fn new(cmd: &'cmd Command) -> Self {\n        Usage {\n            cmd,\n            styles: cmd.get_styles(),\n            required: None,\n        }\n    }\n\n    pub(crate) fn required(mut self, required: &'cmd ChildGraph<Id>) -> Self {\n        self.required = Some(required);\n        self\n    }\n\n    // Creates a usage string for display. This happens just after all arguments were parsed, but before\n    // any subcommands have been parsed (so as to give subcommands their own usage recursively)\n    pub(crate) fn create_usage_with_title(&self, used: &[Id]) -> Option<StyledStr> {\n        debug!(\"Usage::create_usage_with_title\");\n        use std::fmt::Write as _;\n        let mut styled = StyledStr::new();\n        let _ = write!(\n            styled,\n            \"{}Usage:{} \",\n            self.styles.get_usage().render(),\n            self.styles.get_usage().render_reset()\n        );\n        if self.write_usage_no_title(&mut styled, used) {\n            styled.trim_end();\n        } else {\n            return None;\n        }\n        debug!(\"Usage::create_usage_with_title: usage={styled}\");\n        Some(styled)\n    }\n\n    // Creates a usage string (*without title*) if one was not provided by the user manually.\n    pub(crate) fn create_usage_no_title(&self, used: &[Id]) -> Option<StyledStr> {\n        debug!(\"Usage::create_usage_no_title\");\n\n        let mut styled = StyledStr::new();\n        if self.write_usage_no_title(&mut styled, used) {\n            styled.trim_end();\n            debug!(\"Usage::create_usage_no_title: usage={styled}\");\n            Some(styled)\n        } else {\n            None\n        }\n    }\n\n    // Creates a usage string (*without title*) if one was not provided by the user manually.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 176,
+        "end_line": 215,
+        "start_byte_offset": 6126,
+        "end_byte_offset": 7954,
+        "start_byte_column": 41,
+        "end_byte_column": 0
+      },
+      "content": "t_literal();\n            let placeholder = &self.styles.get_placeholder();\n            let value_name = self\n                .cmd\n                .get_subcommand_value_name()\n                .unwrap_or(DEFAULT_SUB_VALUE_NAME);\n            if self.cmd.is_subcommand_negates_reqs_set()\n                || self.cmd.is_args_conflicts_with_subcommands_set()\n            {\n                styled.trim_end();\n                let _ = write!(styled, \"{USAGE_SEP}\");\n                if self.cmd.is_args_conflicts_with_subcommands_set() {\n                    let bin_name = self.cmd.get_usage_name_fallback();\n                    // Short-circuit full usage creation since no args will be relevant\n                    let _ = write!(styled, \"{literal}{bin_name}{literal:#} \",);\n                } else {\n                    self.write_arg_usage(styled, &[], false);\n                }\n                let _ = write!(styled, \"{placeholder}<{value_name}>{placeholder:#}\",);\n            } else if self.cmd.is_subcommand_required_set() {\n                let _ = write!(styled, \"{placeholder}<{value_name}>{placeholder:#}\",);\n            } else {\n                let _ = write!(styled, \"{placeholder}[{value_name}]{placeholder:#}\",);\n            }\n        }\n    }\n\n    // Determines if we need the `[OPTIONS]` tag in the usage string\n    fn needs_options_tag(&self) -> bool {\n        debug!(\"Usage::needs_options_tag\");\n        'outer: for f in self.cmd.get_non_positionals() {\n            debug!(\"Usage::needs_options_tag:iter: f={}\", f.get_id());\n\n            // Don't print `[OPTIONS]` just for help or version\n            if f.get_long() == Some(\"help\") || f.get_long() == Some(\"version\") {\n                debug!(\"Usage::needs_options_tag:iter Option is built-in\");\n                continue;\n            }\n            match f.get_action() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 215,
+        "end_line": 255,
+        "start_byte_offset": 7954,
+        "end_byte_offset": 9488,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                ArgAction::Set\n                | ArgAction::Append\n                | ArgAction::SetTrue\n                | ArgAction::SetFalse\n                | ArgAction::Count => {}\n                ArgAction::Help\n                | ArgAction::HelpShort\n                | ArgAction::HelpLong\n                | ArgAction::Version => {\n                    debug!(\"Usage::needs_options_tag:iter Option is built-in\");\n                    continue;\n                }\n            }\n\n            if f.is_hide_set() {\n                debug!(\"Usage::needs_options_tag:iter Option is hidden\");\n                continue;\n            }\n            if f.is_required_set() {\n                debug!(\"Usage::needs_options_tag:iter Option is required\");\n                continue;\n            }\n            for grp_s in self.cmd.groups_for_arg(f.get_id()) {\n                debug!(\"Usage::needs_options_tag:iter:iter: grp_s={grp_s:?}\");\n                if self.cmd.get_groups().any(|g| g.id == grp_s && g.required) {\n                    debug!(\"Usage::needs_options_tag:iter:iter: Group is required\");\n                    continue 'outer;\n                }\n            }\n\n            debug!(\"Usage::needs_options_tag:iter: [OPTIONS] required\");\n            return true;\n        }\n\n        debug!(\"Usage::needs_options_tag: [OPTIONS] not required\");\n        false\n    }\n\n    // Returns the required args in usage string form by fully unrolling all groups\n    pub(crate) fn write_args(&self, styled: &mut StyledStr, incls: &[Id], force_optional: bool) {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 75,
+        "end_line": 97,
+        "start_byte_offset": 2468,
+        "end_byte_offset": 3113,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "    fn write_usage_no_title(&self, styled: &mut StyledStr, used: &[Id]) -> bool {\n        debug!(\"Usage::create_usage_no_title\");\n        if let Some(u) = self.cmd.get_overridden_usage() {\n            styled.push_styled(u);\n            true\n        } else {\n            #[cfg(feature = \"usage\")]\n            {\n                if used.is_empty() {\n                    self.write_help_usage(styled);\n                } else {\n                    self.write_smart_usage(styled, used);\n                }\n                true\n            }\n\n            #[cfg(not(feature = \"usage\"))]\n            {\n                false\n            }\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/default_vals.rs",
+      "source_sha256": "8ea4f7f594a1a71f063de3282ac9a9884e81b1c00a435d9f0a1dcd7a81bb849e",
+      "range": {
+        "kind": "text",
+        "start_line": 1052,
+        "end_line": 1075,
+        "start_byte_offset": 32170,
+        "end_byte_offset": 32679,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn default_vals_donnot_show_in_smart_usage() {\n    let cmd = Command::new(\"bug\")\n        .arg(\n            Arg::new(\"foo\")\n                .long(\"config\")\n                .action(ArgAction::Set)\n                .default_value(\"bar\"),\n        )\n        .arg(Arg::new(\"input\").required(true));\n\n    utils::assert_output(\n        cmd,\n        \"bug\",\n        \"\\\nerror: the following required arguments were not provided:\n  <input>\n\nUsage: bug <input>\n\nFor more information, try '--help'.\n\",\n        true,\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2202,
+        "end_line": 2205,
+        "start_byte_offset": 70957,
+        "end_byte_offset": 71120,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn override_usage(mut self, usage: impl IntoResettable<StyledStr>) -> Self {\n        self.usage_str = usage.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2169,
+        "end_line": 2202,
+        "start_byte_offset": 70068,
+        "end_byte_offset": 70957,
+        "start_byte_column": 72,
+        "end_byte_column": 4
+      },
+      "content": "matted\n    /// correctly by the default help formatter:\n    ///\n    /// - Do not indent the first usage line.\n    /// - Indent all subsequent usage lines with seven spaces.\n    /// - The last line must not end with a newline.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// Command::new(\"myprog\")\n    ///     .override_usage(\"myapp [-clDas] <some_file>\")\n    /// # ;\n    /// ```\n    ///\n    /// Or for multiple usage lines:\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// Command::new(\"myprog\")\n    ///     .override_usage(\n    ///         \"myapp -X [-a] [-b] <file>\\n       \\\n    ///          myapp -Y [-c] <file1> <file2>\\n       \\\n    ///          myapp -Z [-d|-e]\"\n    ///     )\n    /// # ;\n    /// ```\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2205,
+        "end_line": 2226,
+        "start_byte_offset": 71120,
+        "end_byte_offset": 71773,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Overrides the `clap` generated help message (both `-h` and `--help`).\n    ///\n    /// This should only be used when the auto-generated message does not suffice.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This **only** replaces the help message for the current\n    /// command, meaning if you are using subcommands, those help messages will\n    /// still be auto-generated unless you specify a [`Command::override_help`] for\n    /// them as well.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// Command::new(\"myapp\")\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/ripgrep.rs",
+      "source_sha256": "479a8266c4e0633a2e56858d36a5c74e463e165bafd90edb5f191bea28eebc29",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 263,
+        "start_byte_offset": 18182,
+        "end_byte_offset": 18299,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "const TEMPLATE: &str = \"\\\n{name} {version}\n{author}\n{about}\n\nUSAGE:{usage}\n\nARGS:\n{positionals}\n\nOPTIONS:\n{options}\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/positionals.rs",
+      "source_sha256": "b49b4398483b0168b6b23886e3042a0cc394712c21b38d34774cfbc59918c7e6",
+      "range": {
+        "kind": "text",
+        "start_line": 242,
+        "end_line": 245,
+        "start_byte_offset": 9240,
+        "end_byte_offset": 9439,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn single_positional_required_usage_string() {\n    let mut cmd = Command::new(\"test\").arg(arg!(<FILE> \"some file\"));\n    assert_data_eq!(cmd.render_usage().to_string(), str![\"Usage: test <FILE>\"]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 552,
+        "end_line": 572,
+        "start_byte_offset": 17145,
+        "end_byte_offset": 17791,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn missing_required_argument(\n        cmd: &Command,\n        required: Vec<String>,\n        usage: Option<StyledStr>,\n    ) -> Self {\n        let mut err = Self::new(ErrorKind::MissingRequiredArgument).with_cmd(cmd);\n\n        #[cfg(feature = \"error-context\")]\n        {\n            err = err.extend_context_unchecked([(\n                ContextKind::InvalidArg,\n                ContextValue::Strings(required),\n            )]);\n            if let Some(usage) = usage {\n                err = err\n                    .insert_context_unchecked(ContextKind::Usage, ContextValue::StyledStr(usage));\n            }\n        }\n\n        err\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2256,
+        "end_line": 2293,
+        "start_byte_offset": 72859,
+        "end_byte_offset": 74595,
+        "start_byte_column": 30,
+        "end_byte_column": 0
+      },
+      "content": "      - Binary name.(deprecated)\n    ///   * `{version}`             - Version number.\n    ///   * `{author}`              - Author information.\n    ///   * `{author-with-newline}` - Author followed by `\\n`.\n    ///   * `{author-section}`      - Author preceded and followed by `\\n`.\n    ///   * `{about}`               - General description (from [`Command::about`] or\n    ///     [`Command::long_about`]).\n    ///   * `{about-with-newline}`  - About followed by `\\n`.\n    ///   * `{about-section}`       - About preceded and followed by '\\n'.\n    ///   * `{usage-heading}`       - Automatically generated usage heading.\n    ///   * `{usage}`               - Automatically generated or given usage string.\n    ///   * `{all-args}`            - Help for all arguments (options, flags, positional\n    ///     arguments, and subcommands) including titles.\n    ///   * `{options}`             - Help for options.\n    ///   * `{positionals}`         - Help for positional arguments.\n    ///   * `{subcommands}`         - Help for subcommands.\n    ///   * `{tab}`                 - Standard tab sized used within clap\n    ///   * `{after-help}`          - Help from [`Command::after_help`] or [`Command::after_long_help`].\n    ///   * `{before-help}`         - Help from [`Command::before_help`] or [`Command::before_long_help`].\n    ///\n    /// # Examples\n    ///\n    /// For a very brief help:\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .version(\"1.0\")\n    ///     .help_template(\"{name} ({version}) - {usage}\")\n    /// # ;\n    /// ```\n    ///\n    /// For showing more application context:\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1147,
+        "end_line": 1153,
+        "start_byte_offset": 38018,
+        "end_byte_offset": 38332,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn render_usage_(&mut self) -> Option<StyledStr> {\n        // If there are global arguments, or settings we need to propagate them down to subcommands\n        // before parsing in case we run into a subcommand\n        self._build_self(false);\n\n        Usage::new(self).create_usage_with_title(&[])\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/groups.rs",
+      "source_sha256": "48c614bb1a87d780bd563dc9f1dd4189306b5f033e4879e4e714b2c5f0e03e85",
+      "range": {
+        "kind": "text",
+        "start_line": 295,
+        "end_line": 314,
+        "start_byte_offset": 8784,
+        "end_byte_offset": 9140,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn group_usage_use_val_name() {\n    let cmd = Command::new(\"prog\")\n        .arg(Arg::new(\"a\").value_name(\"A\"))\n        .group(ArgGroup::new(\"group\").arg(\"a\").required(true));\n    utils::assert_output(\n        cmd,\n        \"prog --help\",\n        str![[r#\"\nUsage: prog <A>\n\nArguments:\n  [A]  \n\nOptions:\n  -h, --help  Print help\n\n\"#]],\n        false,\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 87,
+        "start_byte_offset": 1163,
+        "end_byte_offset": 1640,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static SIMPLE_TEMPLATE: &str = \"MyApp 1.0\nKevin K. <kbknapp@gmail.com>\nDoes awesome things\n\nUsage: MyApp [OPTIONS] <output> [COMMAND]\n\nCommands:\n  test  does testing things\n  help  Print this message or the help of the given subcommand(s)\n\nArguments:\n  <output>  Sets an optional output file\n\nOptions:\n  -c, --config <FILE>  Sets a custom config file\n  -d...                Turn debugging information on\n  -h, --help           Print help\n  -V, --version        Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3333,
+        "end_line": 3355,
+        "start_byte_offset": 87549,
+        "end_byte_offset": 88118,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn parent_cmd_req_in_usage_with_help_subcommand() {\n    let cmd = Command::new(\"parent\")\n        .version(\"0.1\")\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .required(true)\n                .help(\"some\"),\n        )\n        .subcommand(Command::new(\"test\").about(\"some\"));\n\n    let expected = str![[r#\"\nsome\n\nUsage: parent <TARGET> <ARGS> test\n\nOptions:\n  -h, --help  Print help\n\n\"#]];\n    utils::assert_output(cmd, \"parent help test\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3308,
+        "end_line": 3330,
+        "start_byte_offset": 86974,
+        "end_byte_offset": 87539,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn parent_cmd_req_in_usage_with_help_flag() {\n    let cmd = Command::new(\"parent\")\n        .version(\"0.1\")\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .required(true)\n                .help(\"some\"),\n        )\n        .subcommand(Command::new(\"test\").about(\"some\"));\n\n    let expected = str![[r#\"\nsome\n\nUsage: parent <TARGET> <ARGS> test\n\nOptions:\n  -h, --help  Print help\n\n\"#]];\n    utils::assert_output(cmd, \"parent test --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 67,
+        "start_byte_offset": 684,
+        "end_byte_offset": 1161,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static CUSTOM_TEMPL_HELP: &str = \"MyApp 1.0\nKevin K. <kbknapp@gmail.com>\nDoes awesome things\n\nUsage: MyApp [OPTIONS] <output> [COMMAND]\n\nOptions:\n  -c, --config <FILE>  Sets a custom config file\n  -d...                Turn debugging information on\n  -h, --help           Print help\n  -V, --version        Print version\nArguments:\n  <output>  Sets an optional output file\nCommands:\n  test  does testing things\n  help  Print this message or the help of the given subcommand(s)\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3358,
+        "end_line": 3385,
+        "start_byte_offset": 88128,
+        "end_byte_offset": 88784,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn parent_cmd_req_in_usage_with_render_help() {\n    let mut cmd = Command::new(\"parent\")\n        .version(\"0.1\")\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .required(true)\n                .help(\"some\"),\n        )\n        .subcommand(Command::new(\"test\").about(\"some\"));\n    cmd.build();\n    let subcmd = cmd.find_subcommand_mut(\"test\").unwrap();\n\n    let help = subcmd.render_help().to_string();\n    assert_data_eq!(\n        help,\n        str![[r#\"\nsome\n\nUsage: parent <TARGET> <ARGS> test\n\nOptions:\n  -h, --help  Print help\n\n\"#]]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3829,
+        "end_line": 3831,
+        "start_byte_offset": 128551,
+        "end_byte_offset": 128647,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_overridden_usage(&self) -> Option<&StyledStr> {\n        self.usage_str.as_ref()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/positionals.rs",
+      "source_sha256": "b49b4398483b0168b6b23886e3042a0cc394712c21b38d34774cfbc59918c7e6",
+      "range": {
+        "kind": "text",
+        "start_line": 234,
+        "end_line": 239,
+        "start_byte_offset": 8962,
+        "end_byte_offset": 9230,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn multiple_positional_one_required_usage_string() {\n    let mut cmd = Command::new(\"test\")\n        .arg(arg!(<FILE> \"some file\"))\n        .arg(arg!([FILES]... \"some file\"));\n    assert_data_eq!(cmd.render_usage().to_string(), str![\"Usage: test <FILE> [FILES]...\"]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1532,
+        "end_line": 1587,
+        "start_byte_offset": 42247,
+        "end_byte_offset": 43508,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn ripgrep_usage_using_templates() {\n    #[cfg(not(feature = \"unstable-v5\"))]\n    let cmd = Command::new(\"ripgrep\")\n        .version(\"0.5\")\n        .override_usage(\n            \"\\\n       rg [OPTIONS] <pattern> [<path> ...]\n       rg [OPTIONS] [-e PATTERN | -f FILE ]... [<path> ...]\n       rg [OPTIONS] --files [<path> ...]\n       rg [OPTIONS] --type-list\",\n        )\n        .help_template(\n            \"\\\n{bin} {version}\n\nUsage: {usage}\n\nOptions:\n{options}\",\n        );\n\n    #[cfg(feature = \"unstable-v5\")]\n    let cmd = Command::new(\"ripgrep\")\n        .version(\"0.5\")\n        .override_usage(\n            \"\\\n       rg [OPTIONS] <pattern> [<path> ...]\n       rg [OPTIONS] [-e PATTERN | -f FILE ]... [<path> ...]\n       rg [OPTIONS] --files [<path> ...]\n       rg [OPTIONS] --type-list\",\n        )\n        .help_template(\n            \"\\\n{name} {version}\n\nUsage: {usage}\n\nOptions:\n{options}\",\n        );\n\n    let expected = str![[r#\"\nripgrep 0.5\n\nUsage: rg [OPTIONS] <pattern> [<path> ...]\n       rg [OPTIONS] [-e PATTERN | -f FILE ]... [<path> ...]\n       rg [OPTIONS] --files [<path> ...]\n       rg [OPTIONS] --type-list\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"rg --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/app_settings.rs",
+      "source_sha256": "7001b1503370e1a8b009c915695bc0cf518b01ce3d0329583f7273162ba705d1",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 77,
+        "start_byte_offset": 1512,
+        "end_byte_offset": 1921,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn sub_command_required_error() {\n    static ERROR: &str = \"\\\nerror: 'sc_required' requires a subcommand but one was not provided\n  [subcommands: sub1, help]\n\nUsage: sc_required <COMMAND>\n\nFor more information, try '--help'.\n\";\n\n    let cmd = Command::new(\"sc_required\")\n        .subcommand_required(true)\n        .subcommand(Command::new(\"sub1\"));\n    utils::assert_output(cmd, \"sc_required\", ERROR, true);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 527,
+        "end_line": 530,
+        "start_byte_offset": 17335,
+        "end_byte_offset": 17476,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand(self, subcmd: impl Into<Self>) -> Self {\n        let subcmd = subcmd.into();\n        self.subcommand_internal(subcmd)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 122,
+        "start_byte_offset": 2377,
+        "end_byte_offset": 2988,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn req_last_arg_usage() {\n    let cmd = Command::new(\"example\")\n        .version(\"1.0\")\n        .arg(Arg::new(\"FIRST\").help(\"First\").num_args(1..).required(true))\n        .arg(\n            Arg::new(\"SECOND\")\n                .help(\"Second\")\n                .num_args(1..)\n                .required(true)\n                .last(true),\n        );\n    let expected = str![[r#\"\nUsage: example <FIRST>... -- <SECOND>...\n\nArguments:\n  <FIRST>...   First\n  <SECOND>...  Second\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"example --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 484,
+        "end_line": 494,
+        "start_byte_offset": 18477,
+        "end_byte_offset": 18784,
+        "start_byte_column": 11,
+        "end_byte_column": 1
+      },
+      "content": " mut ret_val = Vec::new();\n        ret_val.extend(required_opts);\n        ret_val.extend(required_groups);\n        for pos in required_positionals.into_iter().flatten() {\n            ret_val.push(pos);\n        }\n\n        debug!(\"Usage::get_required_usage_from: ret_val={ret_val:?}\");\n        ret_val\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 149,
+        "end_line": 176,
+        "start_byte_offset": 5003,
+        "end_byte_offset": 6126,
+        "start_byte_column": 5,
+        "end_byte_column": 41
+      },
+      "content": "\n\n    fn write_arg_usage(&self, styled: &mut StyledStr, used: &[Id], incl_reqs: bool) {\n        debug!(\"Usage::write_arg_usage; incl_reqs={incl_reqs:?}\");\n        use std::fmt::Write as _;\n        let literal = &self.styles.get_literal();\n        let placeholder = &self.styles.get_placeholder();\n\n        let bin_name = self.cmd.get_usage_name_fallback();\n        if !bin_name.is_empty() {\n            // the trim won't properly remove a leading space due to the formatting\n            let _ = write!(styled, \"{literal}{bin_name}{literal:#} \",);\n        }\n\n        if used.is_empty() && self.needs_options_tag() {\n            let _ = write!(styled, \"{placeholder}[OPTIONS]{placeholder:#} \",);\n        }\n\n        self.write_args(styled, used, !incl_reqs);\n    }\n\n    fn write_subcommand_usage(&self, styled: &mut StyledStr) {\n        debug!(\"Usage::write_subcommand_usage\");\n        use std::fmt::Write as _;\n\n        // incl_reqs is only false when this function is called recursively\n        if self.cmd.has_visible_subcommands() || self.cmd.is_allow_external_subcommands_set() {\n            let literal = &self.styles.ge"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1958,
+        "end_line": 1992,
+        "start_byte_offset": 52492,
+        "end_byte_offset": 53373,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn last_arg_mult_usage_with_sc() {\n    let cmd = Command::new(\"last\")\n        .version(\"0.1\")\n        .args_conflicts_with_subcommands(true)\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(Arg::new(\"CORPUS\").help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .num_args(1..)\n                .last(true)\n                .help(\"some\"),\n        )\n        .subcommand(Command::new(\"test\").about(\"some\"));\n\n    let expected = str![[r#\"\nUsage: last <TARGET> [CORPUS] [-- <ARGS>...]\n       last <COMMAND>\n\nCommands:\n  test  some\n  help  Print this message or the help of the given subcommand(s)\n\nArguments:\n  <TARGET>   some\n  [CORPUS]   some\n  [ARGS]...  some\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"last --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/command.rs",
+      "source_sha256": "5407411f9ff2d0a64d81a0823c03b821deb4757ce2a3c07d9421e2bd752dbecb",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 15,
+        "start_byte_offset": 87,
+        "end_byte_offset": 290,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static EVERYTHING: &str = \"clap {{version}}\nA simple to use, efficient, and full-featured Command Line Argument Parser\n\nUsage: clap\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2124,
+        "end_line": 2169,
+        "start_byte_offset": 68624,
+        "end_byte_offset": 70068,
+        "start_byte_column": 9,
+        "end_byte_column": 72
+      },
+      "content": "ets the version for the long version (`--version`) and help messages.\n    ///\n    /// If [`Command::version`] is not specified, this message will be displayed for `-V`.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **TIP:** Use `clap`s convenience macro [`crate_version!`] to\n    /// automatically set your application's version to the same thing as your\n    /// crate at compile time.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .long_version(\n    /// \"v0.1.24\n    ///  commit: abcdef89726d\n    ///  revision: 123\n    ///  release: 2\n    ///  binary: myprog\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn long_version(mut self, ver: impl IntoResettable<Str>) -> Self {\n        self.long_version = ver.into_resettable().into_option();\n        self\n    }\n\n    /// Overrides the `clap` generated usage string for help and error messages.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Using this setting disables `clap`s \"context-aware\" usage\n    /// strings. After this setting is set, this will be *the only* usage string\n    /// displayed to the user!\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Multiple usage lines may be present in the usage argument, but\n    /// some rules need to be followed to ensure the usage lines are for"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 480,
+        "end_line": 484,
+        "start_byte_offset": 18406,
+        "end_byte_offset": 18477,
+        "start_byte_column": 32,
+        "end_byte_column": 11
+      },
+      "content": "lf.cmd.find_group(req).is_some());\n            }\n        }\n\n        let"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1122,
+        "end_line": 1147,
+        "start_byte_offset": 37391,
+        "end_byte_offset": 38018,
+        "start_byte_column": 46,
+        "end_byte_column": 4
+      },
+      "content": "g {\n        self._render_version(true)\n    }\n\n    /// Usage statement\n    ///\n    /// **Note:** this will ensure the `Command` has been sufficiently [built][Command::build].\n    ///\n    /// # Panics\n    ///\n    /// If contradictory arguments or settings exist (debug builds).\n    ///\n    /// ### Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// use std::io;\n    /// let mut cmd = Command::new(\"myprog\");\n    /// println!(\"{}\", cmd.render_usage());\n    /// ```\n    pub fn render_usage(&mut self) -> StyledStr {\n        self.render_usage_().unwrap_or_default()\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1153,
+        "end_line": 1162,
+        "start_byte_offset": 38332,
+        "end_byte_offset": 38591,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    /// Extend [`Command`] with [`CommandExt`] data\n    #[cfg(feature = \"unstable-ext\")]\n    #[allow(clippy::should_implement_trait)]\n    pub fn add<T: CommandExt + Extension>(mut self, tagged: T) -> Self {\n        self.ext.set(tagged);\n        self\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/mod.rs",
+      "source_sha256": "74ea52be8981c30d10fda3f6c80cf51aafb15700de99aa73bc94700bca25ae11",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte_offset": 54,
+        "end_byte_offset": 64,
+        "start_byte_column": 0,
+        "end_byte_column": 10
+      },
+      "content": "mod usage;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 161,
+        "start_byte_offset": 4267,
+        "end_byte_offset": 4334,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub const fn get_usage(&self) -> &Style {\n        &self.usage\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1920,
+        "end_line": 1955,
+        "start_byte_offset": 51557,
+        "end_byte_offset": 52482,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn last_arg_mult_usage_req_with_sc() {\n    let cmd = Command::new(\"last\")\n        .version(\"0.1\")\n        .subcommand_negates_reqs(true)\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(Arg::new(\"CORPUS\").help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .num_args(1..)\n                .last(true)\n                .required(true)\n                .help(\"some\"),\n        )\n        .subcommand(Command::new(\"test\").about(\"some\"));\n\n    let expected = str![[r#\"\nUsage: last <TARGET> [CORPUS] -- <ARGS>...\n       last [TARGET] [CORPUS] <COMMAND>\n\nCommands:\n  test  some\n  help  Print this message or the help of the given subcommand(s)\n\nArguments:\n  <TARGET>   some\n  [CORPUS]   some\n  <ARGS>...  some\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"last --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/positionals.rs",
+      "source_sha256": "b49b4398483b0168b6b23886e3042a0cc394712c21b38d34774cfbc59918c7e6",
+      "range": {
+        "kind": "text",
+        "start_line": 214,
+        "end_line": 217,
+        "start_byte_offset": 8281,
+        "end_byte_offset": 8471,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn single_positional_usage_string() {\n    let mut cmd = Command::new(\"test\").arg(arg!([FILE] \"some file\"));\n    assert_data_eq!(cmd.render_usage().to_string(), str![\"Usage: test [FILE]\"]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1889,
+        "end_line": 1917,
+        "start_byte_offset": 50855,
+        "end_byte_offset": 51547,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn last_arg_mult_usage_req() {\n    let cmd = Command::new(\"last\")\n        .version(\"0.1\")\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(Arg::new(\"CORPUS\").help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .num_args(1..)\n                .last(true)\n                .required(true)\n                .help(\"some\"),\n        );\n\n    let expected = str![[r#\"\nUsage: last <TARGET> [CORPUS] -- <ARGS>...\n\nArguments:\n  <TARGET>   some\n  [CORPUS]   some\n  <ARGS>...  some\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"last --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3422,
+        "end_line": 3439,
+        "start_byte_offset": 89539,
+        "end_byte_offset": 90003,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn no_wrap_help() {\n    static MULTI_SC_HELP: &str = \"\\\ntests subcommands\n\nUsage: ctest subcmd multi [OPTIONS]\n\nOptions:\n  -f, --flag                  tests flags\n  -o, --option <scoption>...  tests options\n  -h, --help                  Print help\n  -V, --version               Print version\n\";\n    let cmd = Command::new(\"ctest\")\n        .term_width(0)\n        .override_help(MULTI_SC_HELP);\n\n    utils::assert_output(cmd, \"ctest --help\", MULTI_SC_HELP, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/groups.rs",
+      "source_sha256": "48c614bb1a87d780bd563dc9f1dd4189306b5f033e4879e4e714b2c5f0e03e85",
+      "range": {
+        "kind": "text",
+        "start_line": 193,
+        "end_line": 217,
+        "start_byte_offset": 5870,
+        "end_byte_offset": 6515,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn req_group_with_conflict_usage_string_only_options() {\n    let cmd = Command::new(\"req_group\")\n        .arg(arg!(-a --all \"All\").conflicts_with(\"delete\"))\n        .arg(arg!(\n            -d --delete \"Remove the base commit information\"\n        ))\n        .group(\n            ArgGroup::new(\"all_or_delete\")\n                .args([\"all\", \"delete\"])\n                .required(true),\n        );\n    utils::assert_output(\n        cmd,\n        \"clap-test --delete --all\",\n        str![[r#\"\nerror: the argument '--delete' cannot be used with '--all'\n\nUsage: clap-test <--all|--delete>\n\nFor more information, try '--help'.\n\n\"#]],\n        true,\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1509,
+        "end_line": 1529,
+        "start_byte_offset": 41616,
+        "end_byte_offset": 42237,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn ripgrep_usage() {\n    let cmd = Command::new(\"ripgrep\").version(\"0.5\").override_usage(\n        \"rg [OPTIONS] <pattern> [<path> ...]\n       rg [OPTIONS] [-e PATTERN | -f FILE ]... [<path> ...]\n       rg [OPTIONS] --files [<path> ...]\n       rg [OPTIONS] --type-list\",\n    );\n\n    let expected = str![[r#\"\nUsage: rg [OPTIONS] <pattern> [<path> ...]\n       rg [OPTIONS] [-e PATTERN | -f FILE ]... [<path> ...]\n       rg [OPTIONS] --files [<path> ...]\n       rg [OPTIONS] --type-list\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"rg --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/app_settings.rs",
+      "source_sha256": "7001b1503370e1a8b009c915695bc0cf518b01ce3d0329583f7273162ba705d1",
+      "range": {
+        "kind": "text",
+        "start_line": 141,
+        "end_line": 167,
+        "start_byte_offset": 3551,
+        "end_byte_offset": 4251,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn arg_required_else_help_error_message() {\n    static ARG_REQUIRED_ELSE_HELP: &str = \"\\\nUsage: test [OPTIONS]\n\nOptions:\n  -i, --info     Provides more info\n  -h, --help     Print help\n  -V, --version  Print version\n\";\n\n    let cmd = Command::new(\"test\")\n        .arg_required_else_help(true)\n        .version(\"1.0\")\n        .arg(\n            Arg::new(\"info\")\n                .help(\"Provides more info\")\n                .short('i')\n                .long(\"info\")\n                .action(ArgAction::SetTrue),\n        );\n    utils::assert_output(\n        cmd,\n        \"test\",\n        ARG_REQUIRED_ELSE_HELP,\n        true, // Unlike normal displaying of help, we should provide a fatal exit code\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/hidden_args.rs",
+      "source_sha256": "66af5390fc43414dcf3fc9351db8641ce009ce42c757759ab732e21fda6edd42",
+      "range": {
+        "kind": "text",
+        "start_line": 149,
+        "end_line": 159,
+        "start_byte_offset": 3686,
+        "end_byte_offset": 3972,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static HIDDEN_LONG_ARGS_SHORT_HELP: &str = \"\\\nhides long args\n\nUsage: test [OPTIONS]\n\nOptions:\n  -c, --config   Some help text describing the --config arg\n  -v, --visible  This text should be visible\n  -h, --help     Print help (see more with '--help')\n  -V, --version  Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1640,
+        "end_line": 1668,
+        "start_byte_offset": 44679,
+        "end_byte_offset": 45400,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn args_negate_sc() {\n    let cmd = Command::new(\"prog\")\n        .version(\"1.0\")\n        .args_conflicts_with_subcommands(true)\n        .arg(arg!(-f --flag \"testing flags\"))\n        .arg(arg!(-o --opt <FILE> \"tests options\"))\n        .arg(Arg::new(\"PATH\").help(\"help\"))\n        .subcommand(Command::new(\"test\"));\n\n    let expected = str![[r#\"\nUsage: prog [OPTIONS] [PATH]\n       prog <COMMAND>\n\nCommands:\n  test  \n  help  Print this message or the help of the given subcommand(s)\n\nArguments:\n  [PATH]  help\n\nOptions:\n  -f, --flag        testing flags\n  -o, --opt <FILE>  tests options\n  -h, --help        Print help\n  -V, --version     Print version\n\n\"#]];\n    utils::assert_output(cmd, \"prog --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/positionals.rs",
+      "source_sha256": "b49b4398483b0168b6b23886e3042a0cc394712c21b38d34774cfbc59918c7e6",
+      "range": {
+        "kind": "text",
+        "start_line": 220,
+        "end_line": 223,
+        "start_byte_offset": 8481,
+        "end_byte_offset": 8686,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn single_positional_multiple_usage_string() {\n    let mut cmd = Command::new(\"test\").arg(arg!([FILE]... \"some file\"));\n    assert_data_eq!(cmd.render_usage().to_string(), str![\"Usage: test [FILE]...\"]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/hidden_args.rs",
+      "source_sha256": "66af5390fc43414dcf3fc9351db8641ce009ce42c757759ab732e21fda6edd42",
+      "range": {
+        "kind": "text",
+        "start_line": 205,
+        "end_line": 211,
+        "start_byte_offset": 5115,
+        "end_byte_offset": 5231,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static HIDDEN_SUBCMDS: &str = \"\\\nUsage: test\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3703,
+        "end_line": 3706,
+        "start_byte_offset": 125196,
+        "end_byte_offset": 125375,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand_help_heading(mut self, heading: impl IntoResettable<Str>) -> Self {\n        self.subcommand_heading = heading.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/app_settings.rs",
+      "source_sha256": "7001b1503370e1a8b009c915695bc0cf518b01ce3d0329583f7273162ba705d1",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 13,
+        "start_byte_offset": 105,
+        "end_byte_offset": 234,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static ALLOW_EXT_SC: &str = \"\\\nUsage: clap-test [COMMAND]\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 261,
+        "end_line": 288,
+        "start_byte_offset": 5572,
+        "end_byte_offset": 6130,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn verbatim_doc_comment_field() {\n    #[derive(Parser, Debug)]\n    struct Command {\n        /// This help ends in a period.\n        #[arg(long, verbatim_doc_comment)]\n        foo: bool,\n        /// This help does not end in a period.\n        #[arg(long)]\n        bar: bool,\n    }\n\n    let help = utils::get_long_help::<Command>();\n\n    assert_data_eq!(help, str![[r#\"\nUsage: clap [OPTIONS]\n\nOptions:\n      --foo\n          This help ends in a period.\n\n      --bar\n          This help does not end in a period\n\n  -h, --help\n          Print help\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1859,
+        "end_line": 1886,
+        "start_byte_offset": 50187,
+        "end_byte_offset": 50845,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn last_arg_mult_usage() {\n    let cmd = Command::new(\"last\")\n        .version(\"0.1\")\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(Arg::new(\"CORPUS\").help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .num_args(1..)\n                .last(true)\n                .help(\"some\"),\n        );\n\n    let expected = str![[r#\"\nUsage: last <TARGET> [CORPUS] [-- <ARGS>...]\n\nArguments:\n  <TARGET>   some\n  [CORPUS]   some\n  [ARGS]...  some\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"last --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2710,
+        "end_line": 2781,
+        "start_byte_offset": 93207,
+        "end_byte_offset": 95051,
+        "start_byte_column": 20,
+        "end_byte_column": 0
+      },
+      "content": "ches_from(vec![\n    ///         \"prog\", \"-h\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// The above example displays\n    ///\n    /// ```text\n    /// helptest\n    ///\n    /// Usage: helptest [OPTIONS]\n    ///\n    /// Options:\n    /// -h, --help       Print help information\n    /// -V, --version    Print version information\n    /// ```\n    ///\n    /// However, when --help is called\n    ///\n    /// ```rust\n    /// # #[cfg(feature = \"help\")] {\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"cfg\")\n    ///         .long(\"config\")\n    ///         .hide_short_help(true)\n    ///         .help(\"Some help text describing the --config arg\"))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"--help\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// Then the following would be displayed\n    ///\n    /// ```text\n    /// helptest\n    ///\n    /// Usage: helptest [OPTIONS]\n    ///\n    /// Options:\n    ///     --config     Some help text describing the --config arg\n    /// -h, --help       Print help information\n    /// -V, --version    Print version information\n    /// ```\n    #[inline]\n    #[must_use]\n    pub fn hide_short_help(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::HiddenShortHelp)\n        } else {\n            self.unset_setting(ArgSettings::HiddenShortHelp)\n        }\n    }\n\n    /// Hides an argument from long help (`--help`).\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This does **not** hide the argument from usage strings on error\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Setting this option will cause next-line-help output style to be used\n    /// when long help (`--help`) is called.\n    ///\n    /// </div>\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2781,
+        "end_line": 2838,
+        "start_byte_offset": 95051,
+        "end_byte_offset": 96544,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    ///\n    /// # Examples\n    ///\n    /// Setting `hide_long_help(true)` will hide the argument when displaying long help text\n    ///\n    /// ```rust\n    /// # #[cfg(feature = \"help\")] {\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"cfg\")\n    ///         .long(\"config\")\n    ///         .hide_long_help(true)\n    ///         .help(\"Some help text describing the --config arg\"))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"--help\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// The above example displays\n    ///\n    /// ```text\n    /// helptest\n    ///\n    /// Usage: helptest [OPTIONS]\n    ///\n    /// Options:\n    /// -h, --help       Print help information\n    /// -V, --version    Print version information\n    /// ```\n    ///\n    /// However, when -h is called\n    ///\n    /// ```rust\n    /// # #[cfg(feature = \"help\")] {\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"cfg\")\n    ///         .long(\"config\")\n    ///         .hide_long_help(true)\n    ///         .help(\"Some help text describing the --config arg\"))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"-h\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// Then the following would be displayed\n    ///\n    /// ```text\n    /// helptest\n    ///\n    /// Usage: helptest [OPTIONS]\n    ///\n    /// OPTIONS:\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 17,
+        "start_byte_offset": 546,
+        "end_byte_offset": 582,
+        "start_byte_column": 0,
+        "end_byte_column": 36
+      },
+      "content": "const USAGE_SEP: &str = \"\\n       \";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/hidden_args.rs",
+      "source_sha256": "66af5390fc43414dcf3fc9351db8641ce009ce42c757759ab732e21fda6edd42",
+      "range": {
+        "kind": "text",
+        "start_line": 5,
+        "end_line": 15,
+        "start_byte_offset": 86,
+        "end_byte_offset": 304,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static HIDDEN_ARGS: &str = \"\\\ntests stuff\n\nUsage: test [OPTIONS]\n\nOptions:\n  -F, --flag2         some other flag\n      --option <opt>  some option\n  -h, --help          Print help\n  -V, --version       Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1590,
+        "end_line": 1616,
+        "start_byte_offset": 43518,
+        "end_byte_offset": 44177,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn sc_negates_reqs() {\n    let cmd = Command::new(\"prog\")\n        .version(\"1.0\")\n        .subcommand_negates_reqs(true)\n        .arg(arg!(-o --opt <FILE> \"tests options\").required(true))\n        .arg(Arg::new(\"PATH\").help(\"help\"))\n        .subcommand(Command::new(\"test\"));\n\n    let expected = str![[r#\"\nUsage: prog --opt <FILE> [PATH]\n       prog [PATH] <COMMAND>\n\nCommands:\n  test  \n  help  Print this message or the help of the given subcommand(s)\n\nArguments:\n  [PATH]  help\n\nOptions:\n  -o, --opt <FILE>  tests options\n  -h, --help        Print help\n  -V, --version     Print version\n\n\"#]];\n    utils::assert_output(cmd, \"prog --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2845,
+        "end_line": 2874,
+        "start_byte_offset": 75710,
+        "end_byte_offset": 76402,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_1794_usage() {\n    let cmd = Command::new(\"hello\")\n        .bin_name(\"deno\")\n        .arg(\n            Arg::new(\"option1\")\n                .long(\"option1\")\n                .action(ArgAction::SetTrue),\n        )\n        .arg(Arg::new(\"pos1\").action(ArgAction::Set))\n        .group(\n            ArgGroup::new(\"arg1\")\n                .args([\"pos1\", \"option1\"])\n                .required(true),\n        )\n        .arg(Arg::new(\"pos2\").action(ArgAction::Set));\n\n    let expected = str![[r#\"\nUsage: deno <pos1|--option1> [pos2]\n\nArguments:\n  [pos1]  \n  [pos2]  \n\nOptions:\n      --option1  \n  -h, --help     Print help\n\n\"#]];\n    utils::assert_output(cmd, \"deno --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2532,
+        "end_line": 2538,
+        "start_byte_offset": 87661,
+        "end_byte_offset": 87847,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn hide(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::Hidden)\n        } else {\n            self.unset_setting(ArgSettings::Hidden)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 329,
+        "end_line": 363,
+        "start_byte_offset": 8763,
+        "end_byte_offset": 9798,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn multi_level_sc_help() {\n    let cmd = Command::new(\"ctest\").subcommand(\n        Command::new(\"subcmd\").subcommand(\n            Command::new(\"multi\")\n                .about(\"tests subcommands\")\n                .author(\"Kevin K. <kbknapp@gmail.com>\")\n                .version(\"0.1\")\n                .arg(arg!(\n                    -f --flag                    \"tests flags\"\n                ))\n                .arg(\n                    arg!(\n                        -o --option <scoption>    \"tests options\"\n                    )\n                    .required(false)\n                    .num_args(1..)\n                    .action(ArgAction::Append),\n                ),\n        ),\n    );\n\n    let expected = str![[r#\"\ntests subcommands\n\nUsage: ctest subcmd multi [OPTIONS]\n\nOptions:\n  -f, --flag                  tests flags\n  -o, --option <scoption>...  tests options\n  -h, --help                  Print help\n  -V, --version               Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest help subcmd multi\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 255,
+        "end_line": 292,
+        "start_byte_offset": 9488,
+        "end_byte_offset": 11007,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        debug!(\"Usage::write_args: incls={incls:?}\",);\n        use std::fmt::Write as _;\n        let literal = &self.styles.get_literal();\n\n        let required_owned;\n        let required = if let Some(required) = self.required {\n            required\n        } else {\n            required_owned = self.cmd.required_graph();\n            &required_owned\n        };\n\n        let mut unrolled_reqs = Vec::new();\n        for a in required.iter() {\n            let is_relevant = |(val, req_arg): &(ArgPredicate, Id)| -> Option<Id> {\n                let required = match val {\n                    ArgPredicate::Equals(_) => false,\n                    ArgPredicate::IsPresent => true,\n                };\n                required.then(|| req_arg.clone())\n            };\n\n            for aa in self.cmd.unroll_arg_requires(is_relevant, a) {\n                // if we don't check for duplicates here this causes duplicate error messages\n                // see https://github.com/clap-rs/clap/issues/2770\n                unrolled_reqs.push(aa);\n            }\n            // always include the required arg itself. it will not be enumerated\n            // by unroll_requirements_for_arg.\n            unrolled_reqs.push(a.clone());\n        }\n        debug!(\"Usage::get_args: unrolled_reqs={unrolled_reqs:?}\");\n\n        let mut required_groups_members = FlatSet::new();\n        let mut required_groups = FlatSet::new();\n        for req in unrolled_reqs.iter().chain(incls.iter()) {\n            if self.cmd.find_group(req).is_some() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2823,
+        "end_line": 2842,
+        "start_byte_offset": 75159,
+        "end_byte_offset": 75700,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn prefer_about_over_long_about_in_subcommands_list() {\n    let cmd = Command::new(\"about-in-subcommands-list\").subcommand(\n        Command::new(\"sub\")\n            .long_about(\"long about sub\")\n            .about(\"short about sub\"),\n    );\n\n    let expected = str![[r#\"\nUsage: about-in-subcommands-list [COMMAND]\n\nCommands:\n  sub   short about sub\n  help  Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help  Print help\n\n\"#]];\n    utils::assert_output(cmd, \"about-in-subcommands-list --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 23,
+        "start_byte_offset": 584,
+        "end_byte_offset": 711,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) struct Usage<'cmd> {\n    cmd: &'cmd Command,\n    styles: &'cmd Styles,\n    required: Option<&'cmd ChildGraph<Id>>,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/tests/testsuite/roff.rs",
+      "source_sha256": "f081483f43a46cd159666fe86ff14b5d57376ca66739d83a376fb2979bc11d17",
+      "range": {
+        "kind": "text",
+        "start_line": 76,
+        "end_line": 80,
+        "start_byte_offset": 1833,
+        "end_byte_offset": 2023,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn override_usage() {\n    let name = \"my-app\";\n    let cmd = common::override_usage_command(name);\n    common::assert_matches(snapbox::file![\"../snapshots/override_usage.bash.roff\"], cmd);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2272,
+        "end_line": 2305,
+        "start_byte_offset": 61227,
+        "end_byte_offset": 62223,
+        "start_byte_column": 19,
+        "end_byte_column": 1
+      },
+      "content": "w(\"speed\")\n                .long(\"speed\")\n                .short('s')\n                .value_name(\"SPEED\")\n                .value_parser([\"fast\", \"slow\"])\n                .help(\"How fast?\")\n                .action(ArgAction::Set),\n        );\n\n    let expected = str![[r#\"\ndoes stuff\n\nUsage: test [OPTIONS] --fake <some> <val> --birthday-song <song> --birthday-song-volume <volume>\n\nOptions:\n  -f, --fake <some> <val>  some help\n      --style <style>      Choose musical style to play the song\n  -s, --speed <SPEED>      How fast? [possible values: fast, slow]\n  -h, --help               Print help\n  -V, --version            Print version\n\nNETWORKING:\n  -n, --no-proxy     Do not use system proxy settings\n  -a, --server-addr  Set server address\n\nOVERRIDE SPECIAL:\n  -b, --birthday-song <song>  Change which song is played for birthdays\n\nSPECIAL:\n  -v, --birthday-song-volume <volume>  Change the volume of the birthday song\n\n\"#]];\n    utils::assert_output(cmd, \"test --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/flag_subcommands.rs",
+      "source_sha256": "be28e4521f417404fffcbd5bba1a823e8113355f57231e86b134799e203f460b",
+      "range": {
+        "kind": "text",
+        "start_line": 680,
+        "end_line": 689,
+        "start_byte_offset": 22947,
+        "end_byte_offset": 23245,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static FLAG_SUBCOMMAND_NO_LONG_HELP: &str = \"\\\nQuery the package database.\n\nUsage: pacman {query|-Q} [OPTIONS]\n\nOptions:\n  -s, --search <search>...  search locally installed packages for matching strings\n  -i, --info <info>...      view package information\n  -h, --help                Print help\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 83,
+        "start_byte_offset": 3847,
+        "end_byte_offset": 5698,
+        "start_byte_column": 0,
+        "end_byte_column": 98
+      },
+      "content": "//!  * In addition to the point above, you don't want to sacrifice performance to get all those nice features.\n//!  * You have complex requirements/conflicts between your various valid args.\n//!  * You want to use subcommands (although other libraries also support subcommands, they are not nearly as feature rich as those provided by `clap`).\n//!  * You want some sort of custom validation built into the argument parsing process, instead of as part of your application (which allows for earlier failures, better error messages, more cohesive experience, etc.).\n//!\n//! ### How many approaches are there to create a parser?\n//!\n//! The following APIs are supported:\n//! - [Derive][crate::_derive::_tutorial]\n//! - [Builder][crate::_tutorial]\n//!\n//! Previously, we supported:\n//! - [YAML](https://github.com/clap-rs/clap/issues/3087)\n//! - [docopt](http://docopt.org/)-inspired [usage parser](https://github.com/clap-rs/clap/issues/3086)\n//! - [`clap_app!`](https://github.com/clap-rs/clap/issues/2835)\n//!\n//! There are also experiments with other APIs:\n//! - [fncmd](https://github.com/yuhr/fncmd): function attribute\n//! - [clap-serde](https://github.com/aobatact/clap-serde): create a `Command` from a deserializer\n//!\n//! ### When should I use the builder vs derive APIs?\n//!\n//! Our default answer is to use the [Derive API][crate::_derive::_tutorial]:\n//! - Easier to read, write, and modify\n//! - Easier to keep the argument declaration and reading of argument in sync\n//! - Easier to reuse, e.g. [clap-verbosity-flag](https://crates.io/crates/clap-verbosity-flag)\n//!\n//! The [Builder API][crate::_tutorial] is a lower-level API that someone might want to use for\n//! - Faster compile times if you aren't already using other procedural macros\n//! - More flexibility, e.g. you can look up the [argument's values][crate::ArgMatches::get_many],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 544,
+        "end_line": 593,
+        "start_byte_offset": 23586,
+        "end_byte_offset": 25330,
+        "start_byte_column": 13,
+        "end_byte_column": 0
+      },
+      "content": "   );\n            }\n\n            let candidates = suggestions::did_you_mean(\n                &arg_os.display().to_string(),\n                self.cmd.all_subcommand_names(),\n            );\n            // If the argument looks like a subcommand.\n            if !candidates.is_empty() {\n                return ClapError::invalid_subcommand(\n                    self.cmd,\n                    arg_os.display().to_string(),\n                    candidates,\n                    self.cmd.get_bin_name_fallback().to_owned(),\n                    suggested_trailing_arg,\n                    Usage::new(self.cmd).create_usage_with_title(&[]),\n                );\n            }\n\n            // If the argument must be a subcommand.\n            if !self.cmd.has_positionals() || self.cmd.is_infer_subcommands_set() {\n                return ClapError::unrecognized_subcommand(\n                    self.cmd,\n                    arg_os.display().to_string(),\n                    Usage::new(self.cmd).create_usage_with_title(&[]),\n                );\n            }\n        }\n\n        ClapError::unknown_argument(\n            self.cmd,\n            arg_os.display().to_string(),\n            None,\n            suggested_trailing_arg,\n            Usage::new(self.cmd).create_usage_with_title(&[]),\n        )\n    }\n\n    // Checks if the arg matches a subcommand name, or any of its aliases (if defined)\n    fn possible_subcommand(\n        &self,\n        arg: Result<&str, &OsStr>,\n        valid_arg_found: bool,\n    ) -> Option<&str> {\n        debug!(\"Parser::possible_subcommand: arg={arg:?}\");\n        let arg = some!(arg.ok());\n\n        if !(self.cmd.is_args_conflicts_with_subcommands_set() && valid_arg_found) {\n            if self.cmd.is_infer_subcommands_set() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/conflicts.rs",
+      "source_sha256": "6452cf059eb6a44ef1977844aff6beed4ac893ff4b8ef605dc789ab790d0afb9",
+      "range": {
+        "kind": "text",
+        "start_line": 869,
+        "end_line": 885,
+        "start_byte_offset": 24939,
+        "end_byte_offset": 25407,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flag_conflicts_with_subcommand_short_flag() {\n    static CONFLICT_ERR: &str = \"\\\nerror: the subcommand 'sub' cannot be used with '--hello'\n\nUsage: test [OPTIONS]\n       test <COMMAND>\n\nFor more information, try '--help'.\n\";\n\n    let cmd = Command::new(\"test\")\n        .args_conflicts_with_subcommands(true)\n        .arg(arg!(--hello))\n        .subcommand(Command::new(\"sub\").short_flag('s'));\n\n    utils::assert_output(cmd, \"test --hello -s\", CONFLICT_ERR, true);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/hidden_args.rs",
+      "source_sha256": "66af5390fc43414dcf3fc9351db8641ce009ce42c757759ab732e21fda6edd42",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 41,
+        "start_byte_offset": 735,
+        "end_byte_offset": 952,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static HIDDEN_SHORT_ARGS: &str = \"\\\nhides short args\n\nUsage: test [OPTIONS]\n\nOptions:\n  -v, --visible  This text should be visible\n  -h, --help     Print help (see more with '--help')\n  -V, --version  Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/hidden_args.rs",
+      "source_sha256": "66af5390fc43414dcf3fc9351db8641ce009ce42c757759ab732e21fda6edd42",
+      "range": {
+        "kind": "text",
+        "start_line": 184,
+        "end_line": 193,
+        "start_byte_offset": 4679,
+        "end_byte_offset": 4843,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static HIDDEN_POS_ARGS: &str = \"\\\nUsage: test [another]\n\nArguments:\n  [another]  another pos\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\";"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

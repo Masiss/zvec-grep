@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractResignController.cs",
+      "source_sha256": "24be0695056656cf3e9abaf5fbd0c962f2824bd6c1a1b34ad3be4c718dd67e54",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 16
+      },
+      "content": "using DBContext.Core.Entities;\nusing HRM.Models;\nusing Service.Core.Components;\nusing Service.Core.Executes.Category.ContractTypes;\nusing Service.Core.Executes.Email;\nusing Service.Core.Executes.Employees.ContractResigns;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.General.ApproveProcesses;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;\n\nnamespace HRM.Controllers.Employee\n{\n    public partial class EmployeeController\n    {\n        #region BÁO CÁO TÁI KÝ\n\n        public ActionResult ContractResigns()\n        {\n            return View();\n        }\n\n        public ActionResult ContractResignEdit(int? id)\n        {\n            var now = DateTime.Now;\n            var model = id.HasValue\n                ? _coreService.ContractResignOne(id.Value)\n                : new ContractResignViewModel()\n                {\n                    Year = DateTime.Now.Year,\n                "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResigns/ContractResignOne.cs",
+      "source_sha256": "484ca473c29d63e99a156ec93583a5277dde715ce5e0c09dfa9a60f23c48abbe",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 30,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 19
+      },
+      "content": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing DBContext.Core.Entities;\nusing Service.Core.Components;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.General.Organizations;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Core.Executes.Employees.ContractResigns;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Utility.Variables;\nusing Service.Core.Executes.General.JobTitles;\nusing Service.Utility.Components;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public ContractResignViewModel ContractResignOne(int id)\n        {\n            CheckDbConnect();\n            IQueryable<ContractResign> query = Context.ContractResigns.Where(x => x.Id == id);\n\n            var r = query.Select(x => new ContractResignViewModel()\n            {\n                Id = x.Id,\n                Year = x.Year,\n                StartMonth = x.StartMonth,\n                EndMonth = x.EndMonth,\n                Cre"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractResignController.cs",
+      "source_sha256": "24be0695056656cf3e9abaf5fbd0c962f2824bd6c1a1b34ad3be4c718dd67e54",
+      "range": {
+        "kind": "text",
+        "start_line": 128,
+        "end_line": 166,
+        "start_byte_offset": 5006,
+        "end_byte_offset": 6831,
+        "start_byte_column": 23,
+        "end_byte_column": 0
+      },
+      "content": " foreach (var d in details)\n                        {\n                            if (d.EmailCongTy.HasValue())\n                            {\n                                string content = RenderPartialToString(\"~/Views/EmailTemplates/Employee/BaoCaoDanhGiaTaiKy_NV_DeNghi.cshtml\",\n                                    new ApproveEmailDataModel<ContractResignDetailViewModel>\n                                    {\n                                        Data = d,\n                                        Link = link\n                                    });\n                                _coreService.CreateEmailTaskWithBody(new EmailTaskEditModel()\n                                {\n                                    Receivers = d.EmailCongTy,\n                                    Module = ModuleCode.Employee.ToString(),\n                                    Subject = \"Đề nghị lập báo cáo đánh giá tái ký HĐLĐ\"\n                                }, content);\n                            }\n                        }\n                    }\n                }\n            }\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ContractEvaluationResignProcessEdit(int id)\n        {\n            var model = _coreService.ContractResignEvaluationOne(id);\n            ViewData[\"ListLoaiHopDong\"] = _coreService.ContractTypeMany(\n                new SearchContractTypeModel()\n                {\n                    Cache = true\n                }, new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Employee/Partials/Resign/ContractEvaluationResignProcessEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult ContractEvaluationResignProcessEdit(ContractResignEditModel model)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractResignController.cs",
+      "source_sha256": "24be0695056656cf3e9abaf5fbd0c962f2824bd6c1a1b34ad3be4c718dd67e54",
+      "range": {
+        "kind": "text",
+        "start_line": 166,
+        "end_line": 215,
+        "start_byte_offset": 6831,
+        "end_byte_offset": 8362,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        {\n            var result = new CommandResult<ContractResign>();\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n                result = _coreService.CreateContractResign(model);\n            }\n            else\n            {\n                result = _coreService.EditContractResign(model);\n            }\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region BÁO CÁO ĐÁNH GIÁ TÁI KÝ\n\n        public ActionResult ContractResignEvaluations()\n        {\n            return View();\n        }\n\n        public ActionResult ContractEvaluationResignEdit(int? id, int step)\n        {\n            ViewData[\"Id\"] = id;\n            ViewData[\"Step\"] = step;\n            return View();\n        }\n\n        public ActionResult ApprovalContractResignEvaluations()\n        {\n            return View();\n        }\n\n        [HttpPost]\n        public JsonResult UpdateContractResignEvaluationExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractResignEvaluationExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult DeleteContractResignEvaluationByIds(List<int> ids)\n        {\n            _coreService.DeleteContractResignEvaluationByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1523,
+        "end_line": 1584,
+        "start_byte_offset": 59310,
+        "end_byte_offset": 61132,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n            WHEN {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam)) < 0 THEN 0\n            ELSE {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e        ON e.Id   = w.EmployeeId\n    JOIN EmployeeDetails ed ON ed.EmployeeId = e.Id\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status  >= 0\n        AND w.Status  >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND ed.NamBatDauDiLam IS NOT NULL\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n    SELECT SUM(Quantity) AS TotalQty FROM SummaryData\n)\nSELECT\n    fb.ExperienceLevel,\n    ISNULL(sd.Quantity, 0) AS Quantity,\n    CAST(\n        ISNULL(sd.Quantity, 0) * 100.0 / NULLIF((SELECT TotalQty FROM TotalEmp), 0)\n        AS DECIMAL(5,2)\n    ) AS Percentage,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1357,
+        "end_line": 1411,
+        "start_byte_offset": 51819,
+        "end_byte_offset": 53643,
+        "start_byte_column": 72,
+        "end_byte_column": 0
+      },
+      "content": "ND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos) : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)   : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr): \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n            WHEN {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy)) < 0 THEN 0\n            ELSE {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e ON e.Id = w.EmployeeId\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status >= 0\n        AND w.Status >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND e.NgayVaoCongTy IS NOT NULL\n        AND e.NgayVaoCongTy <= DATEFROMPARTS({1}, 12, 31)\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/EvaluateController.cs",
+      "source_sha256": "878a599bb94bfe79f1e4b054dd533e0e446fea9d4b9fc6f6f08c02c161da819f",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 46,
+        "start_byte_offset": 1339,
+        "end_byte_offset": 1718,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult ContractResignProcessEdit(ContractResignEvaluationEditModel model)\n        {\n            model.CreatedBy = model.AuthEmployeeId;\n            model.UpdatedBy = model.AuthEmployeeId;\n\n            var result = _coreService.ContractResignEvaluationProcessCommand(model);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 95,
+        "start_byte_offset": 2384,
+        "end_byte_offset": 3260,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<ContractResignEvaluation> EditContractResignEvaluation(ContractResignEvaluationEditModel model)\n        {\n            CheckDbConnect();\n            var l = Context.ContractResignEvaluations.FirstOrDefault(x => x.Id == model.Id);\n            if (l == null)\n                return null;\n\n            var notes = new List<string>\n            {\n            };\n\n            l.Status = model.Status;\n            l.UpdatedDate = DateTime.Now;\n            l.UpdatedBy = model.UpdatedBy;\n\n            Context.SaveChanges();\n\n            var contracts = ContractLaborMany(new SearchContractLaborModel()\n            {\n            }, new OptionResult { Unlimited = true }).Many;\n\n\n\n            LogEdit(\"sửa  báo cáo tái ký\", \"ContractResignEvaluation\", l.Id.ToString(), notes);\n\n            return new CommandResult<ContractResignEvaluation>(true, l);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 118,
+        "end_line": 141,
+        "start_byte_offset": 4125,
+        "end_byte_offset": 4976,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<ContractResignEvaluation> UpdateContractResignEvaluationStatus(int id, int status)\n        {\n            CheckDbConnect();\n\n            var c = Context.ContractResignEvaluations.FirstOrDefault(x => x.Id == id);\n            if (c != null)\n            {\n                c.Status = status;\n                c.UpdatedDate = DateTime.Now;\n                Context.SaveChanges();\n\n                if (c.Status == 2)\n                {\n                    if (c.ContractLaborId.HasValue)\n                    {\n                        UpdateNgayHoanThanhBaoCao(c.ContractLaborId.Value, DateTime.Now);\n                    }\n                }\n\n                return new CommandResult<ContractResignEvaluation>(true, c);\n            }\n\n            return new CommandResult<ContractResignEvaluation>(\"Không tìm thấy dữ liệu\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 227,
+        "end_line": 227,
+        "start_byte_offset": 17936,
+        "end_byte_offset": 18054,
+        "start_byte_column": 8,
+        "end_byte_column": 126
+      },
+      "content": "public virtual DbSet<ContractResignEvaluationProcessStateView> ContractResignEvaluationProcessStateViews { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationMany.cs",
+      "source_sha256": "cb895bd7e81cf89634d2e6d5dc94dc48f1bd5b706293a7aad4fcc6ff1c00bdfb",
+      "range": {
+        "kind": "text",
+        "start_line": 242,
+        "end_line": 273,
+        "start_byte_offset": 10215,
+        "end_byte_offset": 11373,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public QueryResult<ContractResignEvaluationProcessStateView> ContractResignEvaluationByApproverId(SearchContractResignEvaluationModel model, OptionResult option)\n        {\n            CheckDbConnect();\n\n            IQueryable<ContractResignEvaluationProcessStateView> q =\n                Context.ContractResignEvaluationProcessStateViews.Where(x => x.ApprovalStatus > 0);\n\n            q = q.Where(x =>\n               (!x.IsPreview && x.ApprovalStatus >= 1)\n               ||\n               (x.IsPreview && x.ApprovalStatus == 0)\n           );\n\n            if (model.ApproverId.HasValue)\n            {\n                q = q.Where(x => x.Approver == model.ApproverId);\n            }\n\n            if (model.ApprovalStatus.HasValue)\n            {\n                q = q.Where(x => x.ApprovalStatus == model.ApprovalStatus.Value);\n            }\n            if (model.Status.HasValue)\n            {\n                q = q.Where(x => x.Status == model.Status.Value);\n            }\n            q = q.OrderByDescending(x => x.NgayGui);\n\n            var result = new QueryResult<ContractResignEvaluationProcessStateView>(q, option);\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationOne.cs",
+      "source_sha256": "a545ef6a61b59e8e595d951e65effcbb1ae9846c22c514fabacbff448430f850",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 75,
+        "start_byte_offset": 2774,
+        "end_byte_offset": 3006,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ContractResignEvaluationView ContractResignEvaluationViewOne(int id)\n        {\n            CheckDbConnect();\n            return Context.ContractResignEvaluationViews.FirstOrDefault(x => x.Status >= 0 && x.Id == id);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DB/Migrations/2026-09-17_steps/04_func_EmployeeForSyncHistory.sql",
+      "source_sha256": "d9090815eae2051a41934432f6705bd7e2aa895735251575b664403229af8ec0",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 113,
+        "start_byte_offset": 1575,
+        "end_byte_offset": 3455,
+        "start_byte_column": 0,
+        "end_byte_column": 20
+      },
+      "content": "\t\twhere wp.Status >= 0 and wp.EmployeeId = @empId\n\t\tand wp.Concurrently = 0 and wp.QuyetDinh_Loai in (SELECT * FROM [dbo].[SplitStringToIntArray] (@lqd ,','))\n\t\tand (\n\t\t\t( wp.EndDate is not null and wp.StartDate <= @ngay and @ngay <= wp.EndDate )\n\t\t\tor\n\t\t\t(wp.EndDate is null and wp.StartDate <= @ngay )\n\t\t)\n\t\torder by wp.StartDate\n\n\tinsert into @tempContract\n\t\tselect top 1 c.Id, c.EmployeeId, c.LoaiHopDong, ct.Type as NhomHD\n\t\tfrom ContractLabors c\n\t\tOUTER APPLY (select top 1 * from ContractTypes ct where ct.Code = c.LoaiHopDong and ct.Status >= 0 ) as ct\n\t\twhere c.EmployeeId = @empId and c.Status >= 0 and\n\t\t-- Phu luc hop dong khong tham gia tinh toan C&B.\n\t\t-- Dung isnull de hop dong khong tim thay dong ContractTypes van duoc giu lai.\n\t\tisnull(ct.IsPhuLucHopDong, 0) = 0 and\n\t\t(\n\t\t\t-- Ngay het han hieu luc = TG_HetHanThucTe neu co, nguoc lai TG_Den.\n\t\t\t-- Truoc day dung TG_HetHanThucTe tran nen hop dong chua nhap o do bi coi\n\t\t\t-- la vo thoi han va chiem het moi ngay ve sau.\n\t\t\t( isnull(c.TG_HetHanThucTe, c.TG_Den) is not null and c.TG_Tu <= @ngay and @ngay <= isnull(c.TG_HetHanThucTe, c.TG_Den) )\n\t\t\tor\n\t\t\t( isnull(c.TG_HetHanThucTe, c.TG_Den) is null and c.TG_Tu <= @ngay )\n\t\t)\n\t\torder by c.TG_Tu asc\n\n\tinsert into @tempLeave\n\t\tselect top 1 l.Id, l.EmployeeId, ld.Detail\n\t\tfrom CbLeaveRequests l\n\t\tleft join CbLeaveRequestDetails as ld on ld.RequestId = l.Id\n\t\twhere l.EmployeeId = @empId and l.Status = 1\n\t\tand CONVERT(date, ld.TuNgay) <= @ngay and @ngay <= CONVERT(date, ld.DenNgay)\n\t\tand ld.Detail is not null\n\t\torder by ld.TuNgay asc\n\n\tinsert into @timDetail\n\t\tSELECT top 1 sd.Id, sd.EmployeeId, sd.Detail\n\t\tFROM    dbo.CbTimekeepingSummaryDistincts AS sd INNER JOIN\n                dbo.CbTimekeepingSummaries AS s ON s.Id = sd.SummaryId\n\t\tWHERE   (s.Status >= 0) and sd.EmployeeId = @empId and s.TuNgay <= @ngay and @ngay <= s.DenNgay\n\n\tinsert into @result"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/EvaluateController.cs",
+      "source_sha256": "878a599bb94bfe79f1e4b054dd533e0e446fea9d4b9fc6f6f08c02c161da819f",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 35,
+        "start_byte_offset": 715,
+        "end_byte_offset": 1329,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ContractResignProcessEdit(int id)\n        {\n            var model = _coreService.ContractResignEvaluationOne(id);\n\n            ViewData[\"ListLoaiHopDong\"] = _coreService.ContractTypeMany(new SearchContractTypeModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"TieuDe\"] = _coreService.OptionValueBaseList(\"TieuDe\").Where(x => x.Code == \"3\").FirstOrDefault();\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Employee/Partials/Resign/ContractResignProcessEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationMany.cs",
+      "source_sha256": "cb895bd7e81cf89634d2e6d5dc94dc48f1bd5b706293a7aad4fcc6ff1c00bdfb",
+      "range": {
+        "kind": "text",
+        "start_line": 130,
+        "end_line": 166,
+        "start_byte_offset": 5178,
+        "end_byte_offset": 6826,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public QueryResult<ContractResignEvaluationListViewModel> ContractResignEvaluationManyForApproval(SearchContractResignEvaluationModel model, OptionResult option)\n        {\n            CheckDbConnect();\n\n            var query = ContractResignEvaluationQuery(model);\n            var q2 = Context.ProcessStates.Where(x => x.ProcessCode == \"QT035\" && x.Status > 0);\n\n            if (model.ApproverId.HasValue)\n            {\n                q2 = q2.Where(x => x.Approver == model.ApproverId);\n            }\n            if (model.ApprovalStatus.HasValue)\n            {\n                q2 = q2.Where(x => x.Status == model.ApprovalStatus.Value);\n            }\n\n            var r = (from x in query\n                     join y in q2 on x.Id equals y.ObjectId\n                     select new ContractResignEvaluationListViewModel()\n                     {\n                         EmployeeId = x.EmployeeId,\n                         JobPositionId = x.JobPositionId,\n                         OrganizationId = x.OrganizationId,\n                         ContractLaborId = x.ContractLaborId,\n                         OwnerId = x.OwnerId,\n                         NgayVaoCty = x.NgayVaoCty,\n                         SoHDDaKy = x.SoHDDaKy,\n                         Status = x.Status,\n                         CreatedDate = x.CreatedDate,\n                         CreatedBy = x.CreatedBy,\n                         Id = x.Id,\n                         UpdatedDate = x.UpdatedDate,\n                         UpdatedBy = x.UpdatedBy,\n                         HasReview = x.HasReview,\n                         State = new ProcessStateViewModel\n                         {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 143,
+        "end_line": 178,
+        "start_byte_offset": 4986,
+        "end_byte_offset": 6640,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public CommandResult<ContractResignEvaluation> ApprovalContractResignEvaluation(ContractResignEvaluationEditModel model)\n        {\n            try\n            {\n                CheckDbConnect();\n                var process = Context.ProcessStates.Where(x => x.ProcessCode == \"QT035\" && x.ObjectId == model.Id).ToList();\n                var st = process.FirstOrDefault(x => x.Approver == model.State.Approver && x.Step == model.State.Step);\n                if (st != null)\n                {\n                    st.Status = model.State.Status;\n                    st.YKien = model.State.YKien;\n                    st.DongY = model.DongY;\n                    st.LyDoKhongDuyet = model.LyDoKhongDongY;\n                    st.ApproveDate = DateTime.Now;\n                    Context.SaveChanges();\n\n                    var l = Context.ContractResignEvaluations.FirstOrDefault(x => x.Id == model.Id);\n                    if (l == null)\n                        return null;\n\n                    if (model.State != null)\n                    {\n                        if (st.IsHr)\n                        {\n                            l.V2_KL_TiepTucKy = model.V2_KL_TiepTucKy;\n                            l.V2_LoaiHopDong = model.V2_LoaiHopDong;\n                            l.V2_YKienLoaiHopDongKhac = model.V2_YKienLoaiHopDongKhac;\n\n                            Context.SaveChanges();\n                        }\n                        else\n                        {\n                            if (process.All(x => x.IsHr == false) && model.State.Step == 2)\n                            {\n                                l.V2_KL_TiepTucKy = model.V2_KL_TiepTucKy;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationOne.cs",
+      "source_sha256": "a545ef6a61b59e8e595d951e65effcbb1ae9846c22c514fabacbff448430f850",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 64,
+        "start_byte_offset": 2438,
+        "end_byte_offset": 2592,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public int ContractResignEvaluationTotal()\n        {\n            CheckDbConnect();\n            return Context.ContractResignEvaluations.Count();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 67,
+        "start_byte_offset": 1782,
+        "end_byte_offset": 2374,
+        "start_byte_column": 56,
+        "end_byte_column": 9
+      },
+      "content": "Detail\n                    {\n                        EvaluationId = l.Id,\n                        CongViec = c.CongViec.NewLineToBr(),\n                        KetQua = c.KetQua.NewLineToBr(),\n                    };\n\n                    Context.ContractResignEvaluationDetails.Add(j);\n                    Context.SaveChanges();\n                }\n            }\n\n            Context.SaveChanges();\n            LogCreate(\"tạo mới báo cáo đánh giá tái ký\", \"ContractResignEvaluation\", l.Id.ToString());\n\n            return new CommandResult<ContractResignEvaluation>(true, l);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 78,
+        "end_line": 78,
+        "start_byte_offset": 5578,
+        "end_byte_offset": 5664,
+        "start_byte_column": 8,
+        "end_byte_column": 94
+      },
+      "content": "public virtual DbSet<ContractResignEvaluation> ContractResignEvaluations { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 79,
+        "start_byte_offset": 5673,
+        "end_byte_offset": 5767,
+        "start_byte_column": 8,
+        "end_byte_column": 102
+      },
+      "content": "public virtual DbSet<ContractResignEvaluationView> ContractResignEvaluationViews { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationOne.cs",
+      "source_sha256": "a545ef6a61b59e8e595d951e65effcbb1ae9846c22c514fabacbff448430f850",
+      "range": {
+        "kind": "text",
+        "start_line": 75,
+        "end_line": 76,
+        "start_byte_offset": 3006,
+        "end_byte_offset": 3012,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/EvaluateController.cs",
+      "source_sha256": "878a599bb94bfe79f1e4b054dd533e0e446fea9d4b9fc6f6f08c02c161da819f",
+      "range": {
+        "kind": "text",
+        "start_line": 35,
+        "end_line": 37,
+        "start_byte_offset": 1329,
+        "end_byte_offset": 1339,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 141,
+        "end_line": 143,
+        "start_byte_offset": 4976,
+        "end_byte_offset": 4986,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 2
+}

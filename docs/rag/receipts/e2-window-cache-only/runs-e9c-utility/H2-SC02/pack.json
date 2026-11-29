@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 16
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.General.Address;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        #region Nation\n\n        public QueryResult<Nation> NationMany(SearchNationModel model, OptionResult option)\n        {\n            CheckDbConnect();\n\n            IQueryable<Nation> query = Context.Nations;\n\n            if (!string.IsNullOrEmpty(model.Keyword))\n            {\n                query = query.Where(x => x.Keyword.Contains(model.Keyword.ToLower()));\n            }\n\n            query = query.OrderBy(x => x.Priority);\n\n            return new QueryResult<Nation>(query, option);\n        }\n\n        public List<BaseItem> NationBaseList()\n        {\n            var arr = new List<string> { \"nationbaselist\" };\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if ("
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 105,
+        "end_line": 156,
+        "start_byte_offset": 3171,
+        "end_byte_offset": 4948,
+        "start_byte_column": 25,
+        "end_byte_column": 0
+      },
+      "content": ".OrderByDescending(x => x.Priority);\n\n            return new QueryResult<Country>(query, option);\n        }\n\n        public List<BaseItem> CountryBaseList(int nationId)\n        {\n            var data = new List<BaseItem>();\n            var allowNew = CheckSettingForAddressMapping();\n            var arr = allowNew ? new List<string> { \"newCountriesBaseList_\" + nationId } : new List<string> { \"countriesBaseList_\" + nationId };\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n\n            if (allowNew)\n            {\n                data = Context.Countries.Where(x => x.Nation == nationId && x.Status >= 0).Select(x => new BaseItem()\n                {\n                    Id = x.Id,\n                    Name = x.Name,\n                    Code = x.MaThue + \"\"\n                }).ToList();\n            }\n            else\n            {\n                data = Context.Countries.Where(x => x.Nation == nationId).Select(x => new BaseItem()\n                {\n                    Id = x.Id,\n                    Name = x.Name,\n                    Code = x.MaThue + \"\"\n                }).ToList();\n            }\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        public List<BaseSearchItem> CountrySearchBaseList(int nationId)\n        {\n            var arr = new List<string> { \"countriessearchbaselist_\" + nationId };\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 156,
+        "end_line": 206,
+        "start_byte_offset": 4948,
+        "end_byte_offset": 6488,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                return Serializer.Deserialize<List<BaseSearchItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n            var data = Context.Countries.Where(x => x.Nation == nationId).Select(x => new BaseSearchItem()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Code = x.MaThue + \"\",\n                Keyword = x.Keyword\n            }).ToList();\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        public List<BaseItem> CountriesAllBaseList()\n        {\n            var arr = new List<string> { \"countriesallbaselist\" };\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n            var data = Context.Countries.Select(x => new BaseItem()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Code = x.MaThue + \"\"\n            }).ToList();\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        public List<Country> CountryListForAddressMapping()\n        {\n            CheckDbConnect();\n            return Context.Countries.ToList();\n        }\n\n        #endregion\n\n        #region District\n\n        public QueryResult<District> DistrictMany(SearchDistrictModel model, OptionResult optionResult)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 261,
+        "end_line": 288,
+        "start_byte_offset": 8285,
+        "end_byte_offset": 9266,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<BaseSearchItem> DistrictSearchBaseList(int countryId)\n        {\n            var arr = new List<string> { \"districtSearchbaselist\" };\n            arr.Add(\"c\" + countryId);\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseSearchItem>>(dataStr);\n            }\n            CheckDbConnect();\n            IQueryable<District> q = Context.Districts;\n            if (countryId > 0)\n            {\n                q = q.Where(x => x.CountryId == countryId);\n            }\n\n            var data = q.Select(x => new BaseSearchItem()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Code = x.MaThue + \"\",\n                Keyword = x.Keyword\n            }).ToList();\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 407,
+        "end_line": 439,
+        "start_byte_offset": 13009,
+        "end_byte_offset": 14179,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<BaseSearchItem> WardSearchBaseList(int parentId)\n        {\n            CheckDbConnect();\n            var allowNew = CheckSettingForAddressMapping();\n            var data = new List<BaseSearchItem>();\n            var name = allowNew ? \"newWardBaseList_\" + parentId : \"wardBaseList_\" + parentId;\n\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseSearchItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n\n            IQueryable<Ward> q = allowNew ? Context.Wards.Where(x => x.Status >= 0) : Context.Wards;\n\n            if (parentId > 0)\n            {\n                q = allowNew ? q.Where(x => x.CountryId == parentId) : q.Where(x => x.DistrictId == parentId);\n            }\n\n            data = q.Select(x => new BaseSearchItem\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Code = x.MaThue + \"\",\n                Keyword = x.Keyword\n            }).OrderBy(x => x.Id).ToList();\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 75,
+        "start_byte_offset": 1531,
+        "end_byte_offset": 2319,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<BaseSearchItem> NationSearchBaseList()\n        {\n            var arr = new List<string> { \"nationSearchbaselist\" };\n\n            var name = string.Join(\"_\", arr);\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseSearchItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n            var data = Context.Nations.OrderBy(x => x.Priority).Select(x => new BaseSearchItem()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Keyword = x.Name,\n                Code = x.MaThue + \"\"\n            }).ToList();\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 36,
+        "end_line": 53,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 1531,
+        "start_byte_column": 16,
+        "end_byte_column": 8
+      },
+      "content": "!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseItem>>(dataStr);\n            }\n\n            CheckDbConnect();\n            var data = Context.Nations.OrderBy(x => x.Priority).Select(x => new BaseItem()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Code = x.MaThue + \"\"\n            }).ToList();\n\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 206,
+        "end_line": 250,
+        "start_byte_offset": 7031,
+        "end_byte_offset": 8747,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult ExcelMasterSearchResult(List<SearchMasterModel> objects, OptionResult option)\n        {\n            var result = _recService.GetMasterSearchDetailResults(objects, option);\n\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n                        foreach (var d in g.Childs)\n                        {\n                            dids.Add(d.Id);\n                        }\n                    }\n                }\n\n                details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).ToList();\n                var options = new List<List<BaseItem>>();\n\n                foreach (var d in details)\n                {\n                    if (d.OptionValue)\n                    {\n                        options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                    }\n                    else\n                    {\n                        switch (d.FilterType)\n                        {\n                            case 11:\n                                {\n                                    var nations = _coreService.NationBaseList();\n                                    options.Add(nations);\n                                }\n                                break;\n                            case 12:\n                                {\n                                    var countries = _coreService.CountriesAllBaseList();\n                                    options.Add(countries);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 108,
+        "end_line": 152,
+        "start_byte_offset": 3248,
+        "end_byte_offset": 4978,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public JsonResult GetMasterSearchDetailResults(List<SearchMasterModel> objects, OptionResult option)\n        {\n            var result = _recService.GetMasterSearchDetailResults(objects, option);\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n                        foreach (var d in g.Childs)\n                        {\n                            dids.Add(d.Id);\n                        }\n                    }\n                }\n\n                details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).OrderBy(x => x.Priority).ToList();\n                var options = new List<List<BaseItem>>();\n\n                var nations = new List<BaseItem>();\n                var countries = new List<BaseItem>();\n                var districts = new List<BaseItem>();\n                var wards = new List<BaseItem>();\n                foreach (var d in details)\n                {\n                    if (d.OptionValue)\n                    {\n                        options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                    }\n                    else\n                    {\n                        switch (d.FilterType)\n                        {\n                            case 11:\n                                {\n                                    nations = _coreService.NationBaseList();\n                                    options.Add(nations);\n                                }\n                                break;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 86,
+        "start_byte_offset": 1280,
+        "end_byte_offset": 2914,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public JsonResult GetMasterSearchDetailResults(List<SearchMasterModel> objects, OptionResult option, bool isCandidate = false)\n        {\n            var result = _coreService.GetMasterSearchDetailResults(objects, option, isCandidate);\n            var key = ConfigurationManager.AppSettings[\"EncodeSecret\"];\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n                        foreach (var d in g.Childs)\n                        {\n                            dids.Add(d.Id);\n                        }\n                    }\n                }\n\n                details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).OrderBy(x => x.Priority).ToList();\n                var options = new List<List<BaseItem>>();\n\n                var nations = new List<BaseItem>();\n                var countries = new List<BaseItem>();\n                var districts = new List<BaseItem>();\n                var wards = new List<BaseItem>();\n                foreach (var d in details)\n                {\n                    if (d.OptionValue)\n                    {\n                        options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                    }\n                    else\n                    {\n                        switch (d.FilterType)\n                        {\n                            case 11:\n                                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 225,
+        "end_line": 268,
+        "start_byte_offset": 8436,
+        "end_byte_offset": 10149,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult ExcelMasterSearchResult(List<SearchMasterModel> objects, OptionResult option, bool isCandidate = false)\n        {\n            var code = 0;\n            try\n            {\n                var result = _coreService.GetMasterSearchDetailResults(objects, option, isCandidate);\n                if (result.From == \"false\")\n                {\n                    return Json(new CommandResult<string>()\n                    {\n                        Success = false,\n                        Data = result.Sql,\n                    }, JsonRequestBehavior.AllowGet);\n                }\n                var details = new List<MasterSearchDetail>();\n                code = 702;\n                var dids = new List<int>();\n                if (result.Rows.Many.Any())\n                {\n                    foreach (var o in result.Objects)\n                    {\n                        foreach (var g in o.Childs)\n                        {\n                            foreach (var d in g.Childs)\n                            {\n                                dids.Add(d.Id);\n                            }\n                        }\n                    }\n\n                    details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).ToList();\n                    var options = new List<List<BaseItem>>();\n\n                    foreach (var d in details)\n                    {\n                        if (d.OptionValue)\n                        {\n                            options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                        }\n                        else\n                        {\n                            switch (d.FilterType)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 315,
+        "end_line": 384,
+        "start_byte_offset": 9558,
+        "end_byte_offset": 11357,
+        "start_byte_column": 38,
+        "end_byte_column": 0
+      },
+      "content": " in (\" + idStr + \")\");\n            Caching.Delete(\"ward\", \"general\");\n            LogDelete(\"xóa danh mục phuong/xa\", \"Ward\", idStr);\n            return true;\n        }\n\n        #endregion\n\n        #region AddressMapping\n\n        public bool CheckSettingForAddressMapping()\n        {\n            CheckDbConnect();\n            var settingStr = AppSettingOne(\"general\", \"use_new_address\");\n            var allowNew = (settingStr != null && settingStr.Value.HasValue()) ? bool.Parse(settingStr.Value) : false;\n            return allowNew;\n        }\n\n        public bool MapNationFromApiToDatabase()\n        {\n            CheckDbConnect();\n\n            var lstNation = GetNationListFromApi();\n            if (lstNation.Any())\n            {\n                foreach (var ln in lstNation)\n                {\n                    Context.Nations.Add(ln);\n                }\n\n                Context.SaveChanges();\n                return true;\n            }\n\n            return false;\n        }\n\n        public bool MapCountryFromApiToDatabase()\n        {\n            CheckDbConnect();\n\n            var lstCountry = GetCountryListFromApi();\n            if (lstCountry.Any())\n            {\n                foreach (var lc in lstCountry)\n                {\n                    Context.Countries.Add(lc);\n                }\n\n                Context.SaveChanges();\n                return true;\n            }\n\n            return false;\n        }\n\n        public bool MapDistrictFromApiToDatabase()\n        {\n            CheckDbConnect();\n\n            var lstDistrict = GetDistrictListFromApi();\n            if (lstDistrict.Any())\n            {\n                foreach (var ld in lstDistrict)\n                {\n                    Context.Districts.Add(ld);\n                }\n\n                Context.SaveChanges();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationManyBase.cs",
+      "source_sha256": "c8f8fb07a732be8709148b920cd18d59870dc59bf62ce6727d457448ba7b5490",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 53,
+        "start_byte_offset": 1051,
+        "end_byte_offset": 1800,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<BaseSearchItem> OrganizationSearchBaseList()\n        {\n            var name = \"OrganizationSearchBaseList\";\n\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseSearchItem>>(dataStr);\n            }\n            CheckDbConnect();\n            var data = Context.Organizations.Where(x => !x.Stopped && x.Status >= 0).Select(x => new BaseSearchItem()\n            {\n                Id = x.Id,\n                Code = x.Code,\n                Name = x.Name,\n                Keyword = x.Keyword\n            }).ToList();\n            Caching.Save(name, \"general\", Serializer.Serialize(data));\n            return data;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs",
+      "source_sha256": "ea6fad36f248a1aa8c239ef9c5a23f489862ba10c8677ceb7010f74e022d8cdc",
+      "range": {
+        "kind": "text",
+        "start_line": 77,
+        "end_line": 81,
+        "start_byte_offset": 2329,
+        "end_byte_offset": 2473,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<Nation> NationListForAddressMapping()\n        {\n            CheckDbConnect();\n            return Context.Nations.ToList();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthModels.cs",
+      "source_sha256": "4ebaa42c5399f2a05083ec80945ecc51612b5885830fc6a63372c28849f3dbd2",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 172,
+        "start_byte_offset": 6127,
+        "end_byte_offset": 6130,
+        "start_byte_column": 37,
+        "end_byte_column": 2
+      },
+      "content": "\n\t}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 1
+}

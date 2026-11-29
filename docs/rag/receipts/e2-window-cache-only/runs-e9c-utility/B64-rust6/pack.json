@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 297,
+        "start_byte_offset": 9120,
+        "end_byte_offset": 10847,
+        "start_byte_column": 30,
+        "end_byte_column": 0
+      },
+      "content": "quired.push(arg.get_id().clone());\n                    if !arg.is_last_set() {\n                        highest_index = highest_index.max(arg.get_index().unwrap_or(0));\n                    }\n                }\n            } else if let Some(group) = self.cmd.find_group(arg_or_group) {\n                debug!(\"Validator::validate_required:iter: This is a group\");\n                if !self\n                    .cmd\n                    .unroll_args_in_group(&group.id)\n                    .iter()\n                    .any(|a| matcher.check_explicit(a, &ArgPredicate::IsPresent))\n                {\n                    debug!(\n                        \"Validator::validate_required:iter: Missing {:?}\",\n                        group.get_id()\n                    );\n                    missing_required.push(group.get_id().clone());\n                }\n            }\n        }\n\n        // Validate the conditionally required args\n        for a in self\n            .cmd\n            .get_arguments()\n            .filter(|a| !matcher.check_explicit(a.get_id(), &ArgPredicate::IsPresent))\n        {\n            let mut required = false;\n\n            for (other, val) in &a.r_ifs {\n                if matcher.check_explicit(other, &ArgPredicate::Equals(val.into())) {\n                    debug!(\n                        \"Validator::validate_required:iter: Missing {:?}\",\n                        a.get_id()\n                    );\n                    required = true;\n                }\n            }\n\n            let match_all = a.r_ifs_all.iter().all(|(other, val)| {\n                matcher.check_explicit(other, &ArgPredicate::Equals(val.into()))\n            });\n            if match_all && !a.r_ifs_all.is_empty() {\n                debug!(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 297,
+        "end_line": 338,
+        "start_byte_offset": 10847,
+        "end_byte_offset": 12288,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    \"Validator::validate_required:iter: Missing {:?}\",\n                    a.get_id()\n                );\n                required = true;\n            }\n\n            if (!a.r_unless.is_empty() || !a.r_unless_all.is_empty())\n                && self.fails_arg_required_unless(a, matcher)\n            {\n                debug!(\n                    \"Validator::validate_required:iter: Missing {:?}\",\n                    a.get_id()\n                );\n                required = true;\n            }\n\n            if !is_exclusive_present && required {\n                missing_required.push(a.get_id().clone());\n                if !a.is_last_set() {\n                    highest_index = highest_index.max(a.get_index().unwrap_or(0));\n                }\n            }\n        }\n\n        // For display purposes, include all of the preceding positional arguments\n        if !self.cmd.is_allow_missing_positional_set() {\n            for pos in self\n                .cmd\n                .get_positionals()\n                .filter(|a| !matcher.check_explicit(a.get_id(), &ArgPredicate::IsPresent))\n            {\n                if pos.get_index() < Some(highest_index) {\n                    debug!(\n                        \"Validator::validate_required:iter: Missing {:?}\",\n                        pos.get_id()\n                    );\n                    missing_required.push(pos.get_id().clone());\n                }\n            }\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 82,
+        "start_byte_offset": 2092,
+        "end_byte_offset": 2786,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn validate_conflicts(\n        &mut self,\n        matcher: &ArgMatcher,\n        conflicts: &Conflicts,\n    ) -> ClapResult<()> {\n        debug!(\"Validator::validate_conflicts\");\n\n        ok!(self.validate_exclusive(matcher));\n\n        for (arg_id, _) in matcher\n            .args()\n            .filter(|(_, matched)| matched.check_explicit(&ArgPredicate::IsPresent))\n            .filter(|(arg_id, _)| self.cmd.find(arg_id).is_some())\n        {\n            debug!(\"Validator::validate_conflicts::iter: id={arg_id:?}\");\n            let conflicts = conflicts.gather_conflicts(self.cmd, arg_id);\n            ok!(self.build_conflict_err(arg_id, &conflicts, matcher));\n        }\n\n        Ok(())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 60,
+        "start_byte_offset": 624,
+        "end_byte_offset": 2086,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn validate(&mut self, matcher: &mut ArgMatcher) -> ClapResult<()> {\n        debug!(\"Validator::validate\");\n        let conflicts = Conflicts::with_args(self.cmd, matcher);\n        let has_subcmd = matcher.subcommand_name().is_some();\n\n        if !has_subcmd && self.cmd.is_arg_required_else_help_set() {\n            let num_user_values = matcher\n                .args()\n                .filter(|(_, matched)| matched.check_explicit(&ArgPredicate::IsPresent))\n                .count();\n            if num_user_values == 0 {\n                let message = self.cmd.write_help_err(false);\n                return Err(Error::display_help_error(self.cmd, message));\n            }\n        }\n        if !has_subcmd && self.cmd.is_subcommand_required_set() {\n            let bn = self.cmd.get_bin_name_fallback();\n            return Err(Error::missing_subcommand(\n                self.cmd,\n                bn.to_owned(),\n                self.cmd\n                    .all_subcommand_names()\n                    .map(|s| s.to_owned())\n                    .collect::<Vec<_>>(),\n                Usage::new(self.cmd)\n                    .required(&self.required)\n                    .create_usage_with_title(&[]),\n            ));\n        }\n\n        ok!(self.validate_conflicts(matcher, &conflicts));\n        if !(self.cmd.is_subcommand_negates_reqs_set() && has_subcmd) {\n            ok!(self.validate_required(matcher, &conflicts));\n        }\n\n        Ok(())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 198,
+        "end_line": 244,
+        "start_byte_offset": 7509,
+        "end_byte_offset": 9394,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/04_02_parse.md\")]\n//!\n//! A [custom parser][TypedValueParser] can be used to improve the error messages or provide additional validation:\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_validate.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_validate.md\")]\n//!\n//! See [`Arg::value_parser`][crate::Arg::value_parser] for more details.\n//!\n//! ### Argument Relations\n//!\n//! You can declare dependencies or conflicts between [`Arg`]s or even\n//! [`ArgGroup`]s.\n//!\n//! [`ArgGroup`]s  make it easier to declare relations instead of having to list\n//! each individually, or when you want a rule to apply \"any but not all\" arguments.\n//!\n//! Perhaps the most common use of [`ArgGroup`]s is to require one and *only* one\n//! argument to be present out of a given set. Imagine that you had multiple arguments, and you\n//! want one of them to be required, but making all of them required isn't feasible because perhaps\n//! they conflict with each other.\n//!\n//! [`ArgGroup`]s are automatically created for a `struct` with its\n//! [`ArgGroup::id`] being the struct's name.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_03_relations.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_03_relations.md\")]\n//!\n//! ### Custom Validation\n//!\n//! As a last resort, you can create custom errors with the basics of clap's formatting.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_04_custom.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_04_custom.md\")]\n//!\n//! ## Testing\n//!\n//! clap reports most development errors as `debug_assert!`s.  Rather than checking every\n//! subcommand, you should have a test that calls\n//! [`Command::debug_assert`][crate::Command::debug_assert]:\n//! ```rust,no_run"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 62,
+        "start_byte_offset": 2086,
+        "end_byte_offset": 2092,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 108,
+        "start_byte_offset": 2786,
+        "end_byte_offset": 3805,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    fn validate_exclusive(&self, matcher: &ArgMatcher) -> ClapResult<()> {\n        debug!(\"Validator::validate_exclusive\");\n        let args_count = matcher\n            .args()\n            .filter(|(arg_id, matched)| {\n                matched.check_explicit(&ArgPredicate::IsPresent)\n                    // Avoid including our own groups by checking none of them.  If a group is present, the\n                    // args for the group will be.\n                    && self.cmd.find(arg_id).is_some()\n            })\n            .count();\n        if args_count <= 1 {\n            // Nothing present to conflict with\n            return Ok(());\n        }\n\n        matcher\n            .args()\n            .filter(|(_, matched)| matched.check_explicit(&ArgPredicate::IsPresent))\n            .find_map(|(id, _)| {\n                debug!(\"Validator::validate_exclusive:iter:{id:?}\");\n                self.cmd\n                    .find(id)\n                    // Find `arg`s which are exclusive but also appear with other args.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 177,
+        "end_line": 225,
+        "start_byte_offset": 6210,
+        "end_byte_offset": 8060,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!\n//! More generally, you can validate and parse into any data type with [`Arg::value_parser`].\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_parse.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_parse.md\")]\n//!\n//! A [custom parser][TypedValueParser] can be used to improve the error messages or provide additional validation:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_validate.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_validate.md\")]\n//!\n//! See [`Arg::value_parser`][crate::Arg::value_parser] for more details.\n//!\n//! ### Argument Relations\n//!\n//! You can declare dependencies or conflicts between [`Arg`]s or even\n//! [`ArgGroup`]s.\n//!\n//! [`ArgGroup`]s  make it easier to declare relations instead of having to list\n//! each individually, or when you want a rule to apply \"any but not all\" arguments.\n//!\n//! Perhaps the most common use of [`ArgGroup`]s is to require one and *only* one\n//! argument to be present out of a given set. Imagine that you had multiple arguments, and you\n//! want one of them to be required, but making all of them required isn't feasible because perhaps\n//! they conflict with each other.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_03_relations.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_03_relations.md\")]\n//!\n//! ### Custom Validation\n//!\n//! As a last resort, you can create custom errors with the basics of clap's formatting.\n//!\n//! ```rust"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4075,
+        "end_line": 4078,
+        "start_byte_offset": 138770,
+        "end_byte_offset": 138948,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn conflicts_with_all(mut self, names: impl IntoIterator<Item = impl Into<Id>>) -> Self {\n        self.conflicts.extend(names.into_iter().map(Into::into));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 24,
+        "start_byte_offset": 451,
+        "end_byte_offset": 624,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl<'cmd> Validator<'cmd> {\n    pub(crate) fn new(cmd: &'cmd Command) -> Self {\n        let required = cmd.required_graph();\n        Validator { cmd, required }\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 221,
+        "end_line": 252,
+        "start_byte_offset": 7721,
+        "end_byte_offset": 9120,
+        "start_byte_column": 4,
+        "end_byte_column": 30
+      },
+      "content": "fn validate_required(&mut self, matcher: &ArgMatcher, conflicts: &Conflicts) -> ClapResult<()> {\n        debug!(\"Validator::validate_required: required={:?}\", self.required);\n        self.gather_requires(matcher);\n\n        let mut missing_required = Vec::new();\n        let mut highest_index = 0;\n\n        let is_exclusive_present = matcher\n            .args()\n            .filter(|(_, matched)| matched.check_explicit(&ArgPredicate::IsPresent))\n            .any(|(id, _)| {\n                self.cmd\n                    .find(id)\n                    .map(|arg| arg.is_exclusive_set())\n                    .unwrap_or_default()\n            });\n        debug!(\"Validator::validate_required: is_exclusive_present={is_exclusive_present}\");\n\n        for arg_or_group in self\n            .required\n            .iter()\n            .filter(|r| !matcher.check_explicit(r, &ArgPredicate::IsPresent))\n        {\n            debug!(\"Validator::validate_required:iter:aog={arg_or_group:?}\");\n            if let Some(arg) = self.cmd.find(arg_or_group) {\n                debug!(\"Validator::validate_required:iter: This is an arg\");\n                if !is_exclusive_present && !self.is_missing_required_ok(arg, conflicts) {\n                    debug!(\n                        \"Validator::validate_required:iter: Missing {:?}\",\n                        arg.get_id()\n                    );\n                    missing_re"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 338,
+        "end_line": 343,
+        "start_byte_offset": 12288,
+        "end_byte_offset": 12434,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "        if !missing_required.is_empty() {\n            ok!(self.missing_required_error(matcher, missing_required));\n        }\n\n        Ok(())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4007,
+        "end_line": 4014,
+        "start_byte_offset": 136461,
+        "end_byte_offset": 136729,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn conflicts_with(mut self, arg_id: impl IntoResettable<Id>) -> Self {\n        if let Some(arg_id) = arg_id.into_resettable().into_option() {\n            self.conflicts.push(arg_id);\n        } else {\n            self.conflicts.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/debug_asserts.rs",
+      "source_sha256": "20dd51b8294080ea2854e535cbf3bb1317a23afeccf428f18e30e5bf9b9c407f",
+      "range": {
+        "kind": "text",
+        "start_line": 474,
+        "end_line": 482,
+        "start_byte_offset": 15935,
+        "end_byte_offset": 16166,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn find_duplicates<T: PartialEq>(slice: &[T]) -> impl Iterator<Item = (&T, &T)> {\n    slice.windows(2).filter_map(|w| {\n        if w[0] == w[1] {\n            Some((&w[0], &w[1]))\n        } else {\n            None\n        }\n    })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 146,
+        "end_line": 199,
+        "start_byte_offset": 5019,
+        "end_byte_offset": 6830,
+        "start_byte_column": 22,
+        "end_byte_column": 0
+      },
+      "content": "= conflict_ids\n            .iter()\n            .map(|c_id| {\n                let c_arg = self.cmd.find(c_id).expect(INTERNAL_ERROR_MSG);\n                c_arg.to_string()\n            })\n            .collect();\n\n        let former_arg = self.cmd.find(name).expect(INTERNAL_ERROR_MSG);\n        let usg = self.build_conflict_err_usage(matcher, &conflict_ids);\n        Err(Error::argument_conflict(\n            self.cmd,\n            former_arg.to_string(),\n            conflicts,\n            usg,\n        ))\n    }\n\n    fn build_conflict_err_usage(\n        &self,\n        matcher: &ArgMatcher,\n        conflicting_keys: &[Id],\n    ) -> Option<StyledStr> {\n        let used_filtered: Vec<Id> = matcher\n            .args()\n            .filter(|(_, matched)| matched.check_explicit(&ArgPredicate::IsPresent))\n            .map(|(n, _)| n)\n            .filter(|n| {\n                // Filter out the args we don't want to specify.\n                self.cmd\n                    .find(n)\n                    .map(|a| !a.is_hide_set())\n                    .unwrap_or_default()\n            })\n            .filter(|key| !conflicting_keys.contains(key))\n            .cloned()\n            .collect();\n        let required: Vec<Id> = used_filtered\n            .iter()\n            .filter_map(|key| self.cmd.find(key))\n            .flat_map(|arg| arg.requires.iter().map(|item| &item.1))\n            .filter(|key| !used_filtered.contains(key) && !conflicting_keys.contains(key))\n            .chain(used_filtered.iter())\n            .cloned()\n            .collect();\n        Usage::new(self.cmd)\n            .required(&self.required)\n            .create_usage_with_title(&required)\n    }\n\n    fn gather_requires(&mut self, matcher: &ArgMatcher) {\n        debug!(\"Validator::gather_requires\");\n        for (name, matched) in matcher\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 198,
+        "start_byte_offset": 5965,
+        "end_byte_offset": 7509,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! Alternatively, you can use a struct for your subcommand's arguments:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands_alt.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! For example, if you have arguments of specific values you want to test for, you can derive\n//! [`ValueEnum`][super#valueenum-attributes]\n//! (any [`PossibleValue`] builder function can be used as a `#[value]` attribute on enum variants).\n//!\n//! This allows you specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!\n//! More generally, you can validate and parse into any data type with [`Arg::value_parser`].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_parse.rs\")]\n//! ```\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3932,
+        "end_line": 3934,
+        "start_byte_offset": 131950,
+        "end_byte_offset": 132050,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_subcommands(&self) -> impl Iterator<Item = &Self> {\n        self.subcommands.iter()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 485,
+        "end_line": 490,
+        "start_byte_offset": 17804,
+        "end_byte_offset": 18013,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn remove_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Occurrences<T>> {\n        MatchesError::unwrap(id, self.try_remove_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3938,
+        "end_line": 3940,
+        "start_byte_offset": 132155,
+        "end_byte_offset": 132271,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_subcommands_mut(&mut self) -> impl Iterator<Item = &mut Self> {\n        self.subcommands.iter_mut()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 268,
+        "start_byte_offset": 9101,
+        "end_byte_offset": 9307,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<OccurrencesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 3913,
+        "end_line": 3963,
+        "start_byte_offset": 133347,
+        "end_byte_offset": 135070,
+        "start_byte_column": 12,
+        "end_byte_column": 0
+      },
+      "content": "rt_eq!(res.unwrap_err().kind(), ErrorKind::MissingRequiredArgument);\n    /// ```\n    ///\n    /// [`Arg::requires(name)`]: Arg::requires()\n    /// [Conflicting]: Arg::conflicts_with()\n    /// [override]: Arg::overrides_with()\n    #[must_use]\n    pub fn requires_ifs(\n        mut self,\n        ifs: impl IntoIterator<Item = (impl Into<ArgPredicate>, impl Into<Id>)>,\n    ) -> Self {\n        self.requires\n            .extend(ifs.into_iter().map(|(val, arg)| (val.into(), arg.into())));\n        self\n    }\n\n    #[doc(hidden)]\n    #[cfg_attr(\n        feature = \"deprecated\",\n        deprecated(since = \"4.0.0\", note = \"Replaced with `Arg::requires_ifs`\")\n    )]\n    pub fn requires_all(self, ids: impl IntoIterator<Item = impl Into<Id>>) -> Self {\n        self.requires_ifs(ids.into_iter().map(|id| (ArgPredicate::IsPresent, id)))\n    }\n\n    /// This argument is mutually exclusive with the specified argument.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Conflicting rules take precedence over being required by default. Conflict rules\n    /// only need to be set for one of the two arguments, they do not need to be set for each.\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Defining a conflict is two-way, but does *not* need to defined for both arguments\n    /// (i.e. if A conflicts with B, defining `A.conflicts_with(B)` is sufficient. You do not\n    /// need to also do `B.conflicts_with(A)`)\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** [`Arg::conflicts_with_all(names)`] allows specifying an argument which conflicts with more than one argument.\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 345,
+        "end_line": 358,
+        "start_byte_offset": 12440,
+        "end_byte_offset": 13054,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn is_missing_required_ok(&self, a: &Arg, conflicts: &Conflicts) -> bool {\n        debug!(\"Validator::is_missing_required_ok: {}\", a.get_id());\n        if !conflicts.gather_conflicts(self.cmd, a.get_id()).is_empty() {\n            debug!(\"Validator::is_missing_required_ok: true (self)\");\n            return true;\n        }\n        for group_id in self.cmd.groups_for_arg(a.get_id()) {\n            if !conflicts.gather_conflicts(self.cmd, &group_id).is_empty() {\n                debug!(\"Validator::is_missing_required_ok: true ({group_id})\");\n                return true;\n            }\n        }\n        false\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 177,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6210,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/format.rs",
+      "source_sha256": "4d6ebf19760331de05cabcedffe33a297fab82c9252949d904e2fe88620ec50e",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 24,
+        "start_byte_offset": 618,
+        "end_byte_offset": 765,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait ErrorFormatter: Sized {\n    /// Stylize the error for the terminal\n    fn format_error(error: &crate::error::Error<Self>) -> StyledStr;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 470,
+        "end_line": 511,
+        "start_byte_offset": 15312,
+        "end_byte_offset": 16844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_args(&mut self, args: &[&Arg], _category: &str, sort_key: ArgSortKey) {\n        debug!(\"HelpTemplate::write_args {_category}\");\n        // The shortest an arg can legally be is 2 (i.e. '-x')\n        let mut longest = 2;\n        let mut ord_v = BTreeMap::new();\n\n        // Determine the longest\n        for &arg in args.iter().filter(|arg| {\n            // If it's NextLineHelp we don't care to compute how long it is because it may be\n            // NextLineHelp on purpose simply *because* it's so long and would throw off all other\n            // args alignment\n            should_show_arg(self.use_long, arg)\n        }) {\n            let width = display_width(&arg.to_string());\n            let actual_width = if arg.get_long().is_some() {\n                width + SHORT_SIZE\n            } else {\n                width\n            };\n            longest = longest.max(actual_width);\n            debug!(\n                \"HelpTemplate::write_args: arg={:?} longest={}\",\n                arg.get_id(),\n                longest\n            );\n\n            let key = (sort_key)(arg);\n            ord_v.insert(key, arg);\n        }\n\n        let next_line_help = self.will_args_wrap(args, longest);\n\n        for (i, (_, arg)) in ord_v.iter().enumerate() {\n            if i != 0 {\n                self.writer.push_str(\"\\n\");\n                if next_line_help && self.use_long {\n                    self.writer.push_str(\"\\n\");\n                }\n            }\n            self.write_arg(arg, next_line_help, longest);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 336,
+        "end_line": 345,
+        "start_byte_offset": 13652,
+        "end_byte_offset": 14079,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static UPDATE_HELP: &str = r\"\nWith no toolchain specified, the `update` command updates each of the\ninstalled toolchains from the official release channels, then updates\nrustup itself.\n\nIf given a toolchain argument then `update` updates that toolchain,\nthe same as `rustup toolchain install`.\n\n'toolchain' specifies a toolchain name, such as 'stable', 'nightly',\nor '1.8.0'. For more information see `rustup help toolchain`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/validator.rs",
+      "source_sha256": "6d8ab4e765833e592a11722e92f81881fee1e5e9443f8dfab497d0a672963037",
+      "range": {
+        "kind": "text",
+        "start_line": 343,
+        "end_line": 345,
+        "start_byte_offset": 12434,
+        "end_byte_offset": 12440,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 490,
+        "end_line": 492,
+        "start_byte_offset": 18013,
+        "end_byte_offset": 18015,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

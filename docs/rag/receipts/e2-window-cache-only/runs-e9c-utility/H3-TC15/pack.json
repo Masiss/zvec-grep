@@ -1,0 +1,893 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 21,
+        "start_byte_offset": 3,
+        "end_byte_offset": 875,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.CB.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.CbInsuranceHealthConditions;\nusing Service.CB.Executes.CbInsuranceHealthCostDetails;\nusing Service.CB.Executes.CbInsuranceHealthCosts;\nusing Service.CB.Executes.CbInsuranceHealthRequestDetails;\nusing Service.CB.Executes.CbInsuranceHealthRequests;\nusing Service.CB.Executes.CbInsuranceHealthSummaries;\nusing Service.CB.Executes.CbInsurancePrograms;\nusing Service.CB.Executes.CbRevokeHealthCosts;\nusing Service.CB.Executes.Insurance.CbInsuranceHealthCards;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.General.EmployeeLevels;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/OrganizationResourcePlanController.cs",
+      "source_sha256": "98839072901c0ef6a0842291c5792b0d9fd6a5401d762484415ca9621cd5d01d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 7,
+        "start_byte_offset": 3,
+        "end_byte_offset": 286,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.Cb.OrganizationResourcePlanDetails;\nusing Service.CB.Executes.Cb.OrganizationResourcePlans;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Utility.Variables;\nusing System.Collections.Generic;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/AllowanceController.cs",
+      "source_sha256": "ee3c39acf6d33aa720f433d56f0355f91909303fb4517fe6319a263d2e09c87a",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 252,
+        "end_byte_offset": 270,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/Test3Controller.cs",
+      "source_sha256": "20d2d3164fc80d1cf52d8288c180850524c7853a570bac9795639db180827edf",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 15,
+        "start_byte_offset": 3,
+        "end_byte_offset": 502,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.CB.Entities;\nusing DBContext.Core.Entities;\nusing Service.CB.Executes.CbInsuranceHealthConditions;\nusing Service.CB.Executes.CbInsuranceHealthSummaries;\nusing Service.CB.Executes.CbLeave;\nusing Service.CB.Executes.Timekeepings;\nusing Service.Core.Components;\nusing Service.MobileApp.Executes.General.FirebaseTokens;\nusing Service.Utility.Components;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Text;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/ApprovalController.cs",
+      "source_sha256": "0b26eba5925cc60266b22d5f6ee838a47232fc0b5416e6e2d6f7350d473c89ac",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 20,
+        "start_byte_offset": 709,
+        "end_byte_offset": 727,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 14,
+        "start_byte_offset": 391,
+        "end_byte_offset": 409,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/DocumentTemplate.cs",
+      "source_sha256": "a0fb116e296ce690c335e88768c4725fc6eb123c5f5d0d9aa92776c63d1cbae6",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 17,
+        "start_byte_offset": 634,
+        "end_byte_offset": 662,
+        "start_byte_column": 8,
+        "end_byte_column": 36
+      },
+      "content": "public bool CB { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/OvertimeController.cs",
+      "source_sha256": "1a996b630ec8ade72d7cf2ac9267ac95a03b3d50ebbd4966c49d08f16ea6d99c",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 256,
+        "end_byte_offset": 274,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 31,
+        "start_byte_offset": 1150,
+        "end_byte_offset": 1168,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateModels.cs",
+      "source_sha256": "7f431087fe40f0d25a0c9d7a90548a135792a568ba39c7872455eea182eb4108",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 15,
+        "start_byte_offset": 471,
+        "end_byte_offset": 499,
+        "start_byte_column": 8,
+        "end_byte_column": 36
+      },
+      "content": "public bool CB { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 13,
+        "start_byte_offset": 311,
+        "end_byte_offset": 329,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 18,
+        "start_byte_offset": 530,
+        "end_byte_offset": 548,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BudgetEstimateController.cs",
+      "source_sha256": "bf9f06ce55c80ae517876b6be8b5c4031e8bb386e8eb3a5c5e1eda2b5e543fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 262,
+        "end_byte_offset": 280,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/OrganizationEmployeeNormController.cs",
+      "source_sha256": "fe250b34742a2fa902c7c60de623c52cd3ecc27bb9787feddfa07bc7675486dc",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 12,
+        "start_byte_offset": 3,
+        "end_byte_offset": 449,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.Cb.OrganizationEmployeeNormDetails;\nusing Service.CB.Executes.Cb.OrganizationEmployeeNorms;\nusing Service.CB.Executes.Cb.OrgEmployeeNormProcesses;\nusing Service.CB.Executes.Cb.OrgEmployeeNormTemplates;\nusing Service.Core.Executes.Email;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Salary/SalaryController.cs",
+      "source_sha256": "21d4e9dd2a60c7f523fd8fe33e62fbda0e5d1324ff6216dab3eac5c356fab256",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 18,
+        "start_byte_offset": 512,
+        "end_byte_offset": 530,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/OrganizationEmployeeNormController.cs",
+      "source_sha256": "fe250b34742a2fa902c7c60de623c52cd3ecc27bb9787feddfa07bc7675486dc",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 14,
+        "start_byte_offset": 461,
+        "end_byte_offset": 479,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 302,
+        "end_byte_offset": 320,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 23,
+        "start_byte_offset": 887,
+        "end_byte_offset": 905,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/ApprovalController.cs",
+      "source_sha256": "0b26eba5925cc60266b22d5f6ee838a47232fc0b5416e6e2d6f7350d473c89ac",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 18,
+        "start_byte_offset": 3,
+        "end_byte_offset": 697,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.Core.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.Approvals;\nusing Service.CB.Executes.CbAllowances;\nusing Service.CB.Executes.CbSalaries;\nusing Service.CB.Executes.General.CbEmployeeFluctuations;\nusing Service.CB.Executes.Insurance.CbInsuranceSocialCosts;\nusing Service.CB.Executes.WorkHoliday.CbWorkHolidayRequests;\nusing Service.Core.Components;\nusing Service.Core.Executes.Email;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.General.ApproveProcesses;\nusing Service.Core.Executes.General.ProcessStates;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SettingController.cs",
+      "source_sha256": "e8d9a25d23e5cbb1d166a597398417be5826561432c9c6b31c97782f37fbd280",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 14,
+        "start_byte_offset": 442,
+        "end_byte_offset": 460,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/OrganizationResourcePlanController.cs",
+      "source_sha256": "98839072901c0ef6a0842291c5792b0d9fd6a5401d762484415ca9621cd5d01d",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 298,
+        "end_byte_offset": 316,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WelfareFundController.cs",
+      "source_sha256": "42f7bb060c5a1899fb2438a0346f2adeefec7042393c3808600bb8da11527306",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 12,
+        "start_byte_offset": 299,
+        "end_byte_offset": 317,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/CbRole.cs",
+      "source_sha256": "de560357a8bb9f6d1bf79648e0c397f4fe9a9e198b0de3b5a8ed38cd0a5332e0",
+      "range": {
+        "kind": "text",
+        "start_line": 2,
+        "end_line": 2,
+        "start_byte_offset": 14,
+        "end_byte_offset": 35,
+        "start_byte_column": 10,
+        "end_byte_column": 31
+      },
+      "content": "DBContext.CB.Entities"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryController.cs",
+      "source_sha256": "7ffb922ee3754ba5b53e69fabd3e543860832837e32f10618b4be1572880900a",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 16,
+        "start_byte_offset": 502,
+        "end_byte_offset": 520,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/ReportController.cs",
+      "source_sha256": "94a8c03427196572add7de24e01012db7ba2c88b70695d5a226f8bea1ed65e00",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 8,
+        "start_byte_offset": 254,
+        "end_byte_offset": 272,
+        "start_byte_column": 10,
+        "end_byte_column": 28
+      },
+      "content": "HRM.Controllers.CB"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 283,
+        "end_line": 328,
+        "start_byte_offset": 10723,
+        "end_byte_offset": 12488,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult CbFamilyReduceEdit(CbFamilyReduceEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n\n            var note = new List<string>();\n            int gt = 0;\n\n            var tuoi_con = Int32.Parse(_settings.GetValue(\"cb\", \"tuoi_con\"));\n            var tuoi_huu_nam = Int32.Parse(_settings.GetValue(\"cb\", \"tuoi_huu_nam\"));\n            var tuoi_huu_nu = Int32.Parse(_settings.GetValue(\"cb\", \"tuoi_huu_nu\"));\n\n            switch (model.QuanHe)\n            {\n                case \"01\": // con\n                    {\n                        if (model.NgaySinh.HasValue)\n                        {\n                            var m = StringComponent.GetMonthsBetween(model.NgaySinh.Value, DateTime.Now);\n                            if (m > tuoi_con)\n                            {\n                                if (!model.IsSpecial)\n                                {\n                                    return Json(new CommandResult<bool>(\"NPT không hợp lệ: tuổi của con (\" + model.NgaySinh.FormatDate() + \") >= 18 tuổi\"), JsonRequestBehavior.AllowGet);\n                                }\n                            }\n                        }\n                    }\n                    break;\n                case \"02\": // vo chong\n                    {\n\n                    }\n                    break;\n                case \"03\": // cha me\n                case \"04\": // khac\n                    {\n                        if (model.NgaySinh.HasValue)\n                        {\n                            var m = StringComponent.GetMonthsBetween(model.NgaySinh.Value, DateTime.Now);\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 29,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1138,
+        "start_byte_column": 3,
+        "end_byte_column": 38
+      },
+      "content": "using DBContext.CB.Entities;\nusing DBContext.Core.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.General.CbEmployeeTrackings;\nusing Service.CB.Executes.RawTimeKeepings;\nusing Service.CB.Executes.Timekeepings;\nusing Service.CB.Executes.Timekeepings.CbTimekeepingAdditionals;\nusing Service.CB.Executes.Timekeepings.CbTimekeepingOrganizations;\nusing Service.CB.Executes.Timekeepings.CbTimekeepingSummaries;\nusing Service.CB.Executes.Timekeepings.TimekeeingAreas;\nusing Service.CB.Executes.Timekeepings.WorkShifts;\nusing Service.CB.Executes.TimekeepingSymbols;\nusing Service.CB.Executes.TimeSheets;\nusing Service.Core.Components;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.General.ApproveProcesses;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Core.Executes.General.ProcessStates;\nusing Service.Encode.Components;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.IO;\nusing System.Linq;\nusing System.Web;\nusing System.Web.Mvc;\nusing System.Web.Script.Serialization;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BudgetEstimateController.cs",
+      "source_sha256": "bf9f06ce55c80ae517876b6be8b5c4031e8bb386e8eb3a5c5e1eda2b5e543fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 7,
+        "start_byte_offset": 3,
+        "end_byte_offset": 250,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.CB.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.BudgetEstimateAllocations;\nusing Service.CB.Executes.BudgetEstimates;\nusing Service.CB.Executes.BudgetTypes;\nusing System.Collections.Generic;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/OrganizationResourcePlanController.cs",
+      "source_sha256": "8d0519420d1b78652eaab684f8477406fa3e3d37e051b0dbe9e6d1984fb63d2c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 3,
+        "start_byte_offset": 3,
+        "end_byte_offset": 113,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.CB.Executes.Cb.OrganizationResourcePlans;\nusing Service.Utility.Variables;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 16,
+        "start_byte_offset": 3,
+        "end_byte_offset": 518,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.CB.Entities;\nusing HRM.Models;\nusing Service.CB.Executes.CbFamilyReduces;\nusing Service.CB.Executes.Salary.CbArrearRecourses;\nusing Service.CB.Executes.Salary.CbSalarySpecials;\nusing Service.CB.Executes.TaxMethods;\nusing Service.Core.Components;\nusing Service.Core.Executes.General.CbOrganizations;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Text;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 782,
+        "end_line": 823,
+        "start_byte_offset": 36522,
+        "end_byte_offset": 38247,
+        "start_byte_column": 16,
+        "end_byte_column": 0
+      },
+      "content": "note.Add(\"MST người phụ thuộc không được rỗng\");\n            }\n\n            if (note.Count == 0)\n            {\n\n                var tuoi_con = Int32.Parse(_settings.GetValue(\"cb\", \"tuoi_con\"));\n                var tuoi_huu_nam = Int32.Parse(_settings.GetValue(\"cb\", \"tuoi_huu_nam\"));\n                var tuoi_huu_nu = Int32.Parse(_settings.GetValue(\"cb\", \"tuoi_huu_nu\"));\n\n                if (item.DacBiet != \"x\")\n                {\n                    switch (item.QuanHe)\n                    {\n                        case \"01\": // con\n                            {\n                                if (ns.HasValue)\n                                {\n                                    var m = StringComponent.GetMonthsBetween(ns.Value, DateTime.Now);\n                                    if (m > tuoi_con)\n                                    {\n                                        note.Add(\"NPT không hợp lệ do tuổi của NPT (\" + item.NPT_NgaySinh + \") >= 18 tuổi\");\n                                    }\n                                }\n                            }\n                            break;\n                        case \"02\": // vo chong\n                            {\n\n                            }\n                            break;\n                        case \"03\": // cha me\n                                   //case \"04\": // khac\n                            {\n                                if (ns.HasValue)\n                                {\n                                    var m = StringComponent.GetMonthsBetween(ns.Value, DateTime.Now);\n\n                                    switch (gt)\n                                    {\n                                        case 1:\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 350,
+        "end_line": 365,
+        "start_byte_offset": 13683,
+        "end_byte_offset": 14466,
+        "start_byte_column": 33,
+        "end_byte_column": 9
+      },
+      "content": "               return Json(\n                                                    new CommandResult<bool>(\"NPT không hợp lệ do tuổi của NPT (\" + model.NgaySinh.FormatDate() + \") chưa đủ tuổi nghỉ hưu\"),\n                                                    JsonRequestBehavior.AllowGet);\n                                            }\n                                        }\n                                    }\n                                    break;\n                            }\n                        }\n\n                    }\n                    break;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbFamilyReduce(model) : _cbService.EditCbFamilyReduce(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 374,
+        "end_line": 377,
+        "start_byte_offset": 14723,
+        "end_byte_offset": 14906,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ImportCbFamilyReduce()\n        {\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Salary/Partials/ImportCbFamilyReduce.cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 247,
+        "end_line": 250,
+        "start_byte_offset": 9151,
+        "end_byte_offset": 9235,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CbFamilyReduces()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 98,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 12,
+        "start_byte_offset": 3,
+        "end_byte_offset": 379,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBServer.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.Bonus.CbBonusStages;\nusing Service.CB.Executes.Bonus.CbBonusTypes;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 76,
+        "end_line": 87,
+        "start_byte_offset": 2490,
+        "end_byte_offset": 3030,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CbBonusStageEdit(int? id)\n        {\n            var now = DateTime.Now;\n            var model = id.HasValue ? _cbService.CbBonusStageOne(id.Value) : new CbBonusStageViewModel()\n            {\n                Year = now.Year,\n                Month = now.Month,\n                HinhThuc = 1\n            };\n            ViewData[\"LoaiThuong\"] = _coreService.OptionValueBaseList(\"LoaiThuong\");\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Bonus/Partials/CbBonusStageEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Excel/WorkHolidayController.cs",
+      "source_sha256": "9d3b805f6cd21da1c4b08c985b65ab7eb5ccca69935c590e05872c10f9fda3a3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 327,
+        "start_byte_column": 3,
+        "end_byte_column": 38
+      },
+      "content": "using NPOI.SS.UserModel;\nusing Service.CB.Executes.WorkHoliday.CbWorkHolidayRequests;\nusing Service.CB.Executes.WorkHoliday.CbWorkHolidaySalaries;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.IO;\nusing System.Linq;\nusing System.Web.Mvc;\nusing System.Web.Script.Serialization;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 7,
+        "start_byte_offset": 3,
+        "end_byte_offset": 290,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.WorkHoliday.CbWorkHolidayRequests;\nusing Service.CB.Executes.WorkHoliday.CbWorkHolidaySalaries;\nusing Service.Core.Executes.General.Attachments;\nusing Service.Utility.Variables;\nusing System.Collections.Generic;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 591,
+        "end_line": 617,
+        "start_byte_offset": 25804,
+        "end_byte_offset": 27557,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "                                   var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n                                        }\n                                    }\n                                }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 114,
+        "end_line": 118,
+        "start_byte_offset": 3993,
+        "end_byte_offset": 4176,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CbBonusStageOne(int id)\n        {\n            var result = _cbService.CbBonusStageOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 486,
+        "start_byte_offset": 18552,
+        "end_byte_offset": 20308,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "                          {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n                                    var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Salary/SalaryController.cs",
+      "source_sha256": "21d4e9dd2a60c7f523fd8fe33e62fbda0e5d1324ff6216dab3eac5c356fab256",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 16,
+        "start_byte_offset": 3,
+        "end_byte_offset": 500,
+        "start_byte_column": 3,
+        "end_byte_column": 32
+      },
+      "content": "using HRM.Controllers.Base;\nusing HRM.Models;\nusing Service.CB.Executes.CbJobPositionSalaries;\nusing Service.CB.Executes.CbJobTitleSalaries;\nusing Service.CB.Models;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.General.JobTitles;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Text;\nusing System.Web.Mvc;\nusing System.Web.UI.WebControls;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 32,
+        "start_byte_offset": 624,
+        "end_byte_offset": 1005,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CbBonusTypeEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbBonusTypeOne(id.Value) : new CbBonusTypeViewModel()\n            {\n                Code = CodeComponent.Gen(\"CbBonusType\", \"\", 3)\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Bonus/Partials/CbBonusTypeEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 514,
+        "end_line": 521,
+        "start_byte_offset": 19803,
+        "end_byte_offset": 20198,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CbInsuranceHealthCardEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbInsuranceHealthCardOne(id.Value) : new CbInsuranceHealthCardViewModel()\n            {\n                NgaySinh = DateTime.Now\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/CB/Partials/CbInsuranceHealthCardEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/OtherCategoryController.cs",
+      "source_sha256": "9f7ddfa32559550fa9fc2123d6075d38061f4c308068e1880898bdcc4f8e4d6c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 7,
+        "start_byte_offset": 3,
+        "end_byte_offset": 257,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.CB.Entities;\nusing Service.CB.Executes.HealthCares;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Core.Executes.General.Procedures;\nusing Service.Utility.Variables;\nusing System.Collections.Generic;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 123,
+        "end_line": 147,
+        "start_byte_offset": 3942,
+        "end_byte_offset": 4883,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<DateTime> GetCbRangeDate(int year, int month)\n        {\n            CheckDbConnect();\n\n            var settings = AppSettingMany(true);\n            var date = new DateTime(year, month, 1);\n            var ltc = Int32.Parse(settings.GetValue(\"cb\", \"LoaiThangCong\"));\n            DateTime sd = date;\n            DateTime ed = date;\n            var result = new List<DateTime>();\n            if (ltc == 0)\n            {\n                sd = sd.AddMonths(-1);\n                sd = new DateTime(sd.Year, sd.Month, Int32.Parse(settings.GetValue(\"cb\", \"ThangCongTu\")));\n                ed = new DateTime(ed.Year, ed.Month, Int32.Parse(settings.GetValue(\"cb\", \"ThangCongDen\")));\n            }\n            else\n            {\n                sd = new DateTime(sd.Year, sd.Month, 1);\n                ed = sd.AddMonths(1).AddDays(-1);\n            }\n            result.Add(sd);\n            result.Add(ed);\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 564,
+        "end_line": 591,
+        "start_byte_offset": 24354,
+        "end_byte_offset": 25804,
+        "start_byte_column": 77,
+        "end_byte_column": 1
+      },
+      "content": "\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n\n                                        }\n\n                                        if (i.ObjInterviewer != null)\n                                        {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Excel/WelfareController.cs",
+      "source_sha256": "9a89c0ce6959b49bb1df8dc30b31c14cbc716baf03fc10004e3808061f1ba82f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 7,
+        "start_byte_offset": 3,
+        "end_byte_offset": 197,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using NPOI.SS.UserModel;\nusing Service.CB.Executes.Welfare.CbWelfareFunds;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.IO;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 328,
+        "end_line": 350,
+        "start_byte_offset": 12488,
+        "end_byte_offset": 13683,
+        "start_byte_column": 0,
+        "end_byte_column": 33
+      },
+      "content": "                            switch (gt)\n                            {\n                                case 1:\n                                    {\n                                        if (m < tuoi_huu_nam)\n                                        {\n                                            if (!model.IsSpecial)\n                                            {\n                                                return Json(\n                                                    new CommandResult<bool>(\"NPT không hợp lệ do tuổi của NPT (\" + model.NgaySinh.FormatDate() + \") chưa đủ tuổi nghỉ hưu\"),\n                                                    JsonRequestBehavior.AllowGet);\n                                            }\n\n                                        }\n                                    }\n                                    break;\n                                case 2:\n                                    {\n                                        if (m < tuoi_huu_nu)\n                                        {\n                                            if (!model.IsSpecial)\n                                            {\n                                 "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Excel/SalaryController.cs",
+      "source_sha256": "9b30880d1a716036851be2c0d631262dec589bf66acd275689f5581f1ad2c029",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 3,
+        "end_byte_offset": 212,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using NPOI.SS.UserModel;\nusing Service.CB.Executes.CbJobTitleSalaries;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.IO;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryController.cs",
+      "source_sha256": "7ffb922ee3754ba5b53e69fabd3e543860832837e32f10618b4be1572880900a",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 14,
+        "start_byte_offset": 3,
+        "end_byte_offset": 490,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.Core.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.CbSalaries;\nusing Service.CB.Executes.Salary.CbGrossSalaries;\nusing Service.Core.Components;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.General.ApproveProcesses;\nusing Service.Core.Executes.General.ProcessStates;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 521,
+        "end_line": 524,
+        "start_byte_offset": 20198,
+        "end_byte_offset": 20219,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateModels.cs",
+      "source_sha256": "7f431087fe40f0d25a0c9d7a90548a135792a568ba39c7872455eea182eb4108",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 16,
+        "start_byte_offset": 499,
+        "end_byte_offset": 505,
+        "start_byte_column": 36,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/DocumentTemplate.cs",
+      "source_sha256": "a0fb116e296ce690c335e88768c4725fc6eb123c5f5d0d9aa92776c63d1cbae6",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 18,
+        "start_byte_offset": 662,
+        "end_byte_offset": 668,
+        "start_byte_column": 36,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 365,
+        "end_line": 367,
+        "start_byte_offset": 14466,
+        "end_byte_offset": 14468,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

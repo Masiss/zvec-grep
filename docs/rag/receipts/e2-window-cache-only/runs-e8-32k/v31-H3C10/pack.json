@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Excel/WorkHolidayController.cs",
+      "source_sha256": "9d3b805f6cd21da1c4b08c985b65ab7eb5ccca69935c590e05872c10f9fda3a3",
+      "range": {
+        "kind": "text",
+        "start_line": 158,
+        "end_line": 199,
+        "start_byte_offset": 7918,
+        "end_byte_offset": 9675,
+        "start_byte_column": 52,
+        "end_byte_column": 0
+      },
+      "content": "TKNH_So, stype.LeftNormal);\n                    wsr.AddCell(GetColIndex(), item.TKNH_NganHang, stype.LeftNormal);\n                }\n            }\n            #endregion\n            if (!System.IO.File.Exists(desc))\n            {\n                System.IO.File.Create(desc).Dispose();\n            }\n            FileStream file = new FileStream(desc, FileMode.Create);\n            excel.Hwb.Write(file);\n            file.Close();\n            return File(desc, \"application/force-download\", Path.GetFileName(desc));\n        }\n\n        public ActionResult ExcelWorkHolidayRequestSummary(SearchCbWorkHolidayRequestDetailModel sm)\n        {\n            var model = _cbService.CbWorkHolidayRequestSummaryOne(sm.Id);\n\n            var requests = _cbService.CbWorkHolidayRequestBaseList(new SearchCbWorkHolidaySummaryRequestModel()\n            {\n                HolidayId = model.HolidayId,\n                CompanyId = model.CompanyId\n            });\n\n            sm.RequestStr = string.Join(\";\", requests.Select(x => x.Id).ToList());\n\n            var details = _cbService.CbWorkHolidayRequestDetailList(sm);\n\n            var now = DateTime.Now;\n            var src = FileComponent.GetFullPath(\"/media/SourceTemplates/CB/TongHopDangKyTrucLe.xls\");\n            var path = FileComponent.DateFolder(\"/media/export\", null) + \"/TongHopDangKyTrucLe_\" + now.ToString(\"ddMMyyyyHHmmss\") + \".xls\";\n            var desc = FileComponent.GetFullPath(path);\n            var excel = new ExcelComponent(src);\n\n            var stype = CreateStyle(excel);\n\n            IRow wsr = excel.Sheet.GetRow(2);\n            wsr.AddCell(0, \"BẢNG TỔNG HỢP ĐĂNG KÝ TRỰC LỄ : \" + model.ObjHoliday.IfNotNull(x => x.Name, \"\"), stype.MainTitle);\n\n            wsr = excel.Sheet.GetRow(3);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Excel/WorkHolidayController.cs",
+      "source_sha256": "9d3b805f6cd21da1c4b08c985b65ab7eb5ccca69935c590e05872c10f9fda3a3",
+      "range": {
+        "kind": "text",
+        "start_line": 270,
+        "end_line": 316,
+        "start_byte_offset": 12793,
+        "end_byte_offset": 14545,
+        "start_byte_column": 34,
+        "end_byte_column": 0
+      },
+      "content": "tColIndex(), r.CongTinhLuong_KQ, stype.CenterGroup);\n                    wsr.AddCell(GetColIndex(), \"\", stype.CenterGroup);\n\n                    var status = \"\";\n                    switch (r.Status)\n                    {\n                        case 0:\n                            {\n                                status = \"Lưu tạm\";\n                            }\n                            break;\n                        case 1:\n                            {\n                                status = \"Đang chờ duyệt\";\n                            }\n                            break;\n                        case 2:\n                            {\n                                status = \"Duyệt đăng ký hoàn tất\";\n                            }\n                            break;\n                        case 3:\n                            {\n                                status = \"Không đồng ý duyệt đăng ký\";\n                            }\n                            break;\n                        case 4:\n                            {\n                                status = \"Đang chờ duyệt kết quả\";\n                            }\n                            break;\n                        case 5:\n                            {\n                                status = \"Duyệt kết quả hoàn tất\";\n                            }\n                            break;\n                        case 6:\n                            {\n                                status = \"Không đồng ý duyệt kết quả\";\n                            }\n                            break;\n                    }\n                    wsr.AddCell(GetColIndex(), status, stype.LeftGroup);\n\n\n                    _colIndex = 0;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 7,
+        "start_byte_offset": 3,
+        "end_byte_offset": 290,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.WorkHoliday.CbWorkHolidayRequests;\nusing Service.CB.Executes.WorkHoliday.CbWorkHolidaySalaries;\nusing Service.Core.Executes.General.Attachments;\nusing Service.Utility.Variables;\nusing System.Collections.Generic;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 224,
+        "end_line": 271,
+        "start_byte_offset": 9931,
+        "end_byte_offset": 11769,
+        "start_byte_column": 11,
+        "end_byte_column": 0
+      },
+      "content": "             break;\n                    }\n                }\n            }\n            catch\n            {\n                return result;\n            }\n\n            return result;\n        }\n\n        private List<string> EmployeeSalaryRelatedNotes(Guid employeeId, string employeeName,\n            bool diemGocChanged, bool trainingChanged, bool gloneChanged)\n        {\n            var result = new List<string>();\n            try\n            {\n                if (CbContext == null)\n                    return result;\n\n                var salaryDetails = CbContext.CbSalaryDetailEncodes\n                    .Where(x => x.EmployeeId == employeeId && x.Status >= 0)\n                    .ToList();\n                if (salaryDetails.Any())\n                {\n                    var salaryIds = salaryDetails.Select(x => x.SalaryId).Distinct().ToList();\n                    var salaries = CbContext.CbSalaries\n                        .Where(x => salaryIds.Contains(x.Id) && x.Status >= 0)\n                        .ToList();\n\n                    foreach (var detail in salaryDetails.Take(15))\n                    {\n                        var salary = salaries.FirstOrDefault(x => x.Id == detail.SalaryId);\n                        if (salary == null)\n                            continue;\n\n                        var reasons = new List<string>();\n                        if (trainingChanged && detail.TrinhDoDaoTao.HasValue)\n                            reasons.Add(\"trình độ đào tạo\");\n                        if (gloneChanged && detail.GloneId.HasValue)\n                            reasons.Add(\"ngạch lương\");\n                        if (diemGocChanged)\n                            reasons.Add(\"điểm gốc\");\n                        if (!reasons.Any())\n                            reasons.Add(\"thông tin nhân sự nguồn\");\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 98,
+        "start_byte_offset": 1784,
+        "end_byte_offset": 3569,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "       };\n\n            var holidays = _coreService.HolidaySummaryList();\n            ViewData[\"Holidays\"] = holidays;\n\n            GetCongTyTinhLuong();\n\n            return PartialView(\"~/Views/\" + _browser + \"/WorkHoliday/Partials/CbWorkHolidaySalaryEdit.cshtml\", model);\n        }\n\n        public ActionResult CbWorkHolidayRequestStatusEdit(int id)\n        {\n            var model = _cbService.CbWorkHolidayRequestOne(id);\n            return PartialView(\"~/Views/\" + _browser + \"/WorkHoliday/Partials/CbWorkHolidayRequestStatusEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult CbWorkHolidayRequestStatusEdit(CbWorkHolidayRequestEditModel model)\n        {\n            var result = _cbService.UpdateCbWorkHolidayRequestStatus(model.Id, model.Status, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult CbWorkHolidaySalaryEdit(CbWorkHolidaySalaryEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbWorkHolidaySalary(model) : _cbService.EditCbWorkHolidaySalary(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbWorkHolidaySalaryByIds(List<int> ids)\n        {\n            _cbService.DeleteCbWorkHolidaySalaryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbWorkHolidaySalaryDetail GENERATE BY BUILDER\n\n        public ActionResult CbWorkHolidaySalaryDetail(int id, int? tab)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 234,
+        "end_line": 260,
+        "start_byte_offset": 7730,
+        "end_byte_offset": 8632,
+        "start_byte_column": 22,
+        "end_byte_column": 5
+      },
+      "content": "inhLuong();\n\n            return PartialView(\"~/Views/\" + _browser + \"/WorkHoliday/Partials/CbWorkHolidayRequestSummaryEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbWorkHolidayRequestSummaryEdit(CbWorkHolidayRequestSummaryEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n\n            var result = _cbService.CbWorkHolidayRequestSummaryCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbWorkHolidayRequestSummaryByIds(List<int> ids)\n        {\n            _cbService.DeleteCbWorkHolidayRequestSummaryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryController.cs",
+      "source_sha256": "7ffb922ee3754ba5b53e69fabd3e543860832837e32f10618b4be1572880900a",
+      "range": {
+        "kind": "text",
+        "start_line": 187,
+        "end_line": 192,
+        "start_byte_offset": 7344,
+        "end_byte_offset": 7615,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult SalaryDetailView(int id, int type)\n        {\n            var model = _cbService.CbSalaryDetailViewOne(id);\n            ViewData[\"Type\"] = type;\n            return PartialView(\"~/Views/2.0/Web/Salary/Partials/SalaryDetailView.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DB/Migrations/2026-09-17_steps/04_func_EmployeeForSyncHistory.sql",
+      "source_sha256": "d9090815eae2051a41934432f6705bd7e2aa895735251575b664403229af8ec0",
+      "range": {
+        "kind": "text",
+        "start_line": 108,
+        "end_line": 130,
+        "start_byte_offset": 3157,
+        "end_byte_offset": 4182,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "\t\tSELECT top 1 sd.Id, sd.EmployeeId, sd.Detail\n\t\tFROM    dbo.CbTimekeepingSummaryDistincts AS sd INNER JOIN\n                dbo.CbTimekeepingSummaries AS s ON s.Id = sd.SummaryId\n\t\tWHERE   (s.Status >= 0) and sd.EmployeeId = @empId and s.TuNgay <= @ngay and @ngay <= s.DenNgay\n\n\tinsert into @result\n\tselect top 1 e.Id, @ngay as Ngay, e.StaffCode, e.FullName, e.NgayVaoCongTy,\n\te.TrangThaiCongViec, e.NgayNghiViec,\n\t(\n\t\tselect top 1 h.Id from Holidays h where h.TuNgay <= @ngay and @ngay <= h.DenNgay and h.Status >= 0\n\t) as HolidayId, c.LoaiHopDong, c.NhomHD, l.Id as LeaveRequestId, l.Detail as LeaveDequestDetail,\n\ttt.OrganizationId as OrgId,\n\ttt.OrgType, tt.CongThu7, c.Id as HD_Id, td.Detail as TimeSumOrgDetail\n\tfrom Employees e\n\tleft join @tempContract c on c.EmployeeId = e.Id\n\tleft join @tempLeave l on l.EmployeeId = e.Id\n\tleft join @tempProcess as tt on tt.EmployeeId = e.Id\n\tleft join @timDetail as td on td.EmployeeId = e.Id\n\twhere e.Status >= 0 and e.Id = @empId and e.TrangThaiCongViec in(0,1,3,4)\n\n\treturn\nend\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DB/Migrations/2026-09-17_steps/04_func_EmployeeForSyncHistory.sql",
+      "source_sha256": "d9090815eae2051a41934432f6705bd7e2aa895735251575b664403229af8ec0",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 108,
+        "start_byte_offset": 1575,
+        "end_byte_offset": 3157,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "\t\twhere wp.Status >= 0 and wp.EmployeeId = @empId\n\t\tand wp.Concurrently = 0 and wp.QuyetDinh_Loai in (SELECT * FROM [dbo].[SplitStringToIntArray] (@lqd ,','))\n\t\tand (\n\t\t\t( wp.EndDate is not null and wp.StartDate <= @ngay and @ngay <= wp.EndDate )\n\t\t\tor\n\t\t\t(wp.EndDate is null and wp.StartDate <= @ngay )\n\t\t)\n\t\torder by wp.StartDate\n\n\tinsert into @tempContract\n\t\tselect top 1 c.Id, c.EmployeeId, c.LoaiHopDong, ct.Type as NhomHD\n\t\tfrom ContractLabors c\n\t\tOUTER APPLY (select top 1 * from ContractTypes ct where ct.Code = c.LoaiHopDong and ct.Status >= 0 ) as ct\n\t\twhere c.EmployeeId = @empId and c.Status >= 0 and\n\t\t-- Phu luc hop dong khong tham gia tinh toan C&B.\n\t\t-- Dung isnull de hop dong khong tim thay dong ContractTypes van duoc giu lai.\n\t\tisnull(ct.IsPhuLucHopDong, 0) = 0 and\n\t\t(\n\t\t\t-- Ngay het han hieu luc = TG_HetHanThucTe neu co, nguoc lai TG_Den.\n\t\t\t-- Truoc day dung TG_HetHanThucTe tran nen hop dong chua nhap o do bi coi\n\t\t\t-- la vo thoi han va chiem het moi ngay ve sau.\n\t\t\t( isnull(c.TG_HetHanThucTe, c.TG_Den) is not null and c.TG_Tu <= @ngay and @ngay <= isnull(c.TG_HetHanThucTe, c.TG_Den) )\n\t\t\tor\n\t\t\t( isnull(c.TG_HetHanThucTe, c.TG_Den) is null and c.TG_Tu <= @ngay )\n\t\t)\n\t\torder by c.TG_Tu asc\n\n\tinsert into @tempLeave\n\t\tselect top 1 l.Id, l.EmployeeId, ld.Detail\n\t\tfrom CbLeaveRequests l\n\t\tleft join CbLeaveRequestDetails as ld on ld.RequestId = l.Id\n\t\twhere l.EmployeeId = @empId and l.Status = 1\n\t\tand CONVERT(date, ld.TuNgay) <= @ngay and @ngay <= CONVERT(date, ld.DenNgay)\n\t\tand ld.Detail is not null\n\t\torder by ld.TuNgay asc\n\n\tinsert into @timDetail\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 39,
+        "end_line": 43,
+        "start_byte_offset": 1293,
+        "end_byte_offset": 1572,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CbWorkHolidaySalaryDetailLeftList(SearchCbWorkHolidaySalaryDetailModel model, OptionResult option)\n        {\n            var result = _cbService.CbWorkHolidaySalaryDetailLeftList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 168,
+        "end_line": 173,
+        "start_byte_offset": 5700,
+        "end_byte_offset": 5976,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult CbWorkHolidayRequestDetailEditRow(CbWorkHolidayRequestDetailEditModel model)\n        {\n            var result = _cbService.CbWorkHolidayRequestDetailEditRow(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 135,
+        "end_line": 168,
+        "start_byte_offset": 4760,
+        "end_byte_offset": 5700,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "    {\n            var result = _cbService.UpdateCbWorkHolidaySalaryDetail(id, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbWorkHolidaySalaryDetailByIds(List<int> ids)\n        {\n            _cbService.DeleteCbWorkHolidaySalaryDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbWorkHolidayRequest GENERATE BY BUILDER\n\n        public ActionResult CbWorkHolidayRequests()\n        {\n            return View();\n        }\n\n        public ActionResult CbWorkHolidayRequestDetail(int id, int? tab)\n        {\n            if (!tab.HasValue)\n            {\n                tab = 1;\n            }\n            var model = _cbService.CbWorkHolidayRequestOne(id);\n            ViewData[\"Tab\"] = tab;\n\n            return View(model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 173,
+        "end_line": 197,
+        "start_byte_offset": 5976,
+        "end_byte_offset": 6528,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        #endregion\n\n        #region CbWorkHolidayRequestSummary GENERATE BY BUILDER\n\n        public ActionResult CbWorkHolidayRequestSummaries()\n        {\n            GetCongTyTinhLuong();\n            return View();\n        }\n\n        public ActionResult CbWorkHolidayRequestSummaryApprovals()\n        {\n            GetCongTyTinhLuong();\n            return View();\n        }\n\n        public ActionResult CbWorkHolidayRequestSummaryDetail(int id, int? tab)\n        {\n            if (!tab.HasValue)\n            {\n                tab = 1;\n            }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignController.cs",
+      "source_sha256": "f86050c38a42edb9487be6ec96962a437ad23431a9610fbb2d2771762f2820a5",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 51,
+        "start_byte_offset": 274,
+        "end_byte_offset": 2000,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ISignController : AuthController\n    {\n        #region ISign GENERATE BY BUILDER\n\n        public ActionResult UpdateContractLaborExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractLaborExpiredStatus(ids, expired, _authData.EmployeeId);\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult MoveToEContract(List<int> ids, int type)\n        {\n            var result = _coreService.ContractLaborConvertingListByIds(ids);\n            var listEContract = new List<ISignQueueEditModel>();\n            foreach (var item in result)\n            {\n\n                var contractType = _coreService.ContractTypeOneByCode(item.LoaiHopDong);\n                var approval = _settings.GetValue(\"econtract\", \"EContract_HDLD_NguoiDaiDien\");\n                var emp = _coreService.EmployeeBaseViewOne(new SearchEmployeeModel() { Id = item.EmployeeId });\n                var econ = new ISignQueueEditModel()\n                {\n                    Code = item.Code,\n                    EmployeeId = item.EmployeeId,\n                    Type = type,\n                    File = item.FilePathPDF,\n                    Status = 0,\n                    Approvaler = Guid.Parse(approval),\n                    MSNV = emp.StaffCode,\n                    SigningOrder = int.Parse(_settings.GetValue(\"econtract\", \"EContract_HDLD_ThuTuKySo\")),\n                    Verification_Status = 1,\n                    Sign_Status = 1,\n                    EmployeePoint = contractType.EmployeePoint,\n                    BossPoint = contractType.BossPoint,\n                };\n                listEContract.Add(econ);\n            }\n            ;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 39,
+        "start_byte_offset": 327,
+        "end_byte_offset": 1293,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class WorkHolidayController : AuthController\n    {\n        #region CbWorkHolidaySalary GENERATE BY BUILDER\n\n        public ActionResult CbWorkHolidaySalaries()\n        {\n            GetCongTyTinhLuong();\n            return View();\n        }\n\n        public ActionResult CbWorkHolidaySalaryApprovals()\n        {\n            GetCongTyTinhLuong();\n            return View();\n        }\n\n        public ActionResult CbWorkHolidaySalaryList(SearchCbWorkHolidaySalaryModel model, OptionResult option)\n        {\n            var result = _cbService.CbWorkHolidaySalaryMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbWorkHolidaySalaryDetailList(SearchCbWorkHolidaySalaryDetailModel model, OptionResult option)\n        {\n            var result = _cbService.CbWorkHolidaySalaryDetailMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 50,
+        "start_byte_offset": 1572,
+        "end_byte_offset": 1784,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        public ActionResult CbWorkHolidaySalaryEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbWorkHolidaySalaryOne(id.Value) : new CbWorkHolidaySalaryViewModel()\n            {\n\n     "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DB/Migrations/2026-09-17_steps/04_func_EmployeeForSyncHistory.sql",
+      "source_sha256": "d9090815eae2051a41934432f6705bd7e2aa895735251575b664403229af8ec0",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 71,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1575,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "ALTER FUNCTION [dbo].[func_EmployeeForSyncHistory]\n(\n\t@empId uniqueidentifier,\n\t@ngay datetime\n)\nRETURNS @result table (\n\tId uniqueidentifier,\n\tNgay date null,\n\tStaffCode varchar(200) null,\n\tFullName nvarchar(250) null,\n\tNgayVaoCongTy datetime null,\n\tTrangThaiCongViec int not null,\n\tNgayNghiViec datetime null,\n\tHolidayId int null,\n\tLoaiHopDong int null,\n\tNhomHD int null,\n\tLeaveRequestId int null,\n\tLeaveDequestDetail varchar(max) null,\n\tOrgId int null,\n\tOrgType int null,\n\tCongThu7 int null,\n\tHD_Id int null,\n\tTimeSumOrgDetail varchar(max) null\n)\nAS\nbegin\n\n\tdeclare @tempProcess table\n\t(\n\t\tId int,\n\t\tEmployeeId uniqueidentifier,\n\t\tStartDate datetime null,\n\t\tEndDate datetime null,\n\t\tJobPositionId int null,\n\t\tOrganizationId int null,\n\t\tOrgType int null,\n\t\tCongThu7 int null\n\t)\n\n\tdeclare @tempContract table\n\t(\n\t\tId int,\n\t\tEmployeeId uniqueidentifier,\n\t\tLoaiHopDong int null,\n\t\tNhomHD int null\n\t)\n\n\tdeclare @tempLeave table\n\t(\n\t\tId int,\n\t\tEmployeeId uniqueidentifier,\n\t\tDetail varchar(max) null\n\t)\n\n\tdeclare @timDetail table\n\t(\n\t\tId int,\n\t\tEmployeeId uniqueidentifier,\n\t\tDetail varchar(max) null\n\t)\n\n\tdeclare @lqd varchar(100)\n\tset @lqd = (select top 1 [Value] from AppSettings where Section = 'LoaiQuyetDinhApDung' and Tab = 'cb')\n\n\tinsert into @tempProcess\n\t\tselect top 1 wp.Id, wp.EmployeeId, wp.StartDate, wp.EndDate, wp.JobPositionId, wp.OrganizationId,\n\t\to.Type as OrgType, oc.[Value] as CongThu7\n\t\tfrom EmployeeWorkProcesses wp\n\t\tleft join Organizations o on o.Id = wp.OrganizationId\n\t\tleft join CbOrgTypeConfigs oc on oc.OrgType = o.[Type] and oc.Code = 'CongThu7'\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 135,
+        "start_byte_offset": 3569,
+        "end_byte_offset": 4760,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "            if (!tab.HasValue)\n            {\n                tab = 1;\n            }\n\n            ViewData[\"Tab\"] = tab;\n\n            switch (tab)\n            {\n                case 1:\n                    {\n                        var attachments = _coreService.AttachmentSummaryMany(new SearchAttachmentModel()\n                        {\n                            Type = \"WorkHoliday\",\n                            ObjectId = id\n                        });\n                        ViewData[\"Attachments\"] = attachments;\n                    }\n                    break;\n                case 2:\n                    {\n                        var orgs = _cbService.CbWorkHolidaySalaryOrganizationList(\n                            new SearchCbWorkHolidaySalaryOrganizationModel()\n                            {\n                                SalaryId = id\n                            });\n                        ViewData[\"Orgs\"] = orgs;\n                    }\n                    break;\n            }\n\n            var model = _cbService.CbWorkHolidaySalaryOne(id);\n            return View(model);\n        }\n\n        [HttpPost]\n        public JsonResult UpdateCbWorkHolidaySalaryDetail(int id)\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 373,
+        "end_line": 430,
+        "start_byte_offset": 11073,
+        "end_byte_offset": 12868,
+        "start_byte_column": 23,
+        "end_byte_column": 0
+      },
+      "content": "ect();\n\n            var lstDistrict = GetDistrictListFromApi();\n            if (lstDistrict.Any())\n            {\n                foreach (var ld in lstDistrict)\n                {\n                    Context.Districts.Add(ld);\n                }\n\n                Context.SaveChanges();\n                return true;\n            }\n\n            return false;\n        }\n\n        public bool MapWardFromApiToDatabase()\n        {\n            CheckDbConnect();\n\n            var lstWard = GetWardListFromApi();\n            if (lstWard.Any())\n            {\n                foreach (var lw in lstWard)\n                {\n                    Context.Wards.Add(lw);\n                }\n\n                Context.SaveChanges();\n                return true;\n            }\n\n            return false;\n        }\n\n        public List<AddressChangeResult> GetAdministrativeData(string oldProvince, string oldDistrict, string oldWard)\n        {\n            try\n            {\n                string url = string.Format(\n                    \"https://api.luat.ai/administrative/search?oldProvince={0}&oldDistrict={1}&oldWard={2}\",\n                    Uri.EscapeDataString(oldProvince ?? \"\"),\n                    Uri.EscapeDataString(oldDistrict ?? \"\"),\n                    Uri.EscapeDataString(ReplaceValueForOldWard(oldWard))\n                );\n\n                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);\n                request.Method = \"GET\";\n                request.ContentType = \"application/json\";\n                request.Timeout = 15000;\n\n                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())\n                using (StreamReader reader = new StreamReader(response.GetResponseStream()))\n                {\n                    string json = reader.ReadToEnd();\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 234,
+        "start_byte_offset": 6528,
+        "end_byte_offset": 7730,
+        "start_byte_column": 0,
+        "end_byte_column": 22
+      },
+      "content": "            var model = _cbService.CbWorkHolidayRequestSummaryOne(id);\n\n            ViewData[\"Tab\"] = tab;\n\n            model.Requests = _cbService.CbWorkHolidayRequestBaseList(new SearchCbWorkHolidaySummaryRequestModel()\n            {\n                HolidayId = model.HolidayId,\n                CompanyId = model.CompanyId\n            });\n\n            switch (tab)\n            {\n                case 2:\n                    {\n\n                    }\n                    break;\n            }\n\n            return View(model);\n        }\n\n        public JsonResult CbWorkHolidayRequestSummaryList(SearchCbWorkHolidayRequestSummaryModel model, OptionResult option)\n        {\n            var result = _cbService.CbWorkHolidayRequestSummaryList(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbWorkHolidayRequestSummaryEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbWorkHolidayRequestSummaryOne(id.Value) : new CbWorkHolidayRequestSummaryViewModel()\n            {\n            };\n\n            var holidays = _coreService.HolidaySummaryList();\n            ViewData[\"Holidays\"] = holidays;\n\n            GetCongTyT"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ErrorController.cs",
+      "source_sha256": "a52cb90bef357cef08e68c3a5d07c68d6648195332a9a7cee7e06b9db8b70845",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 28,
+        "start_byte_offset": 215,
+        "end_byte_offset": 903,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index(string message)\n        {\n            var list = new List<string>();\n            var token = HttpContext.GetOwinContext().Request.Cookies[\"access_token\"];\n            var email = HttpContext.GetOwinContext().Request.Cookies[\"email\"];\n            var user = (ClaimsIdentity)HttpContext.User.Identity;\n            var eobj = user.Claims.ToList();\n            foreach (var c in eobj)\n            {\n                list.Add(\"\" + c.Type + \" : \" + c.Value);\n            }\n\n            ViewData[\"Clams\"] = list;\n            ViewData[\"Message\"] = message;\n            ViewData[\"token\"] = token;\n            ViewData[\"email\"] = email;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 294,
+        "end_line": 341,
+        "start_byte_offset": 12996,
+        "end_byte_offset": 14836,
+        "start_byte_column": 63,
+        "end_byte_column": 0
+      },
+      "content": "Ids.Contains(x.Id) && x.Status >= 0).ToList();\n                    foreach (var row in xRows)\n                    {\n                        var salary = xs.FirstOrDefault(x => x.Id == row.CbXSalaryId);\n                        if (salary == null)\n                            continue;\n                        result.Add(\"- Bảng lương đặc biệt tháng \" + salary.Month + \"/\" + salary.Year + \": \"\n                                   + employeeName + \" - cần tính lại theo thông tin nhân sự nguồn\");\n                    }\n                }\n            }\n            catch\n            {\n                return result;\n            }\n\n            return result;\n        }\n\n        private List<string> EmployeeTimekeepingRelatedNotes(Guid employeeId, string employeeName)\n        {\n            var result = new List<string>();\n            try\n            {\n                if (CbContext == null)\n                    return result;\n\n                var details = CbContext.CbTimekeepingSummaryDetails\n                    .Where(x => x.EmployeeId == employeeId)\n                    .OrderByDescending(x => x.SummaryId)\n                    .Take(15)\n                    .ToList();\n                if (!details.Any())\n                    return result;\n\n                var ids = details.Select(x => x.SummaryId).Distinct().ToList();\n                var summaries = CbContext.CbTimekeepingSummaries\n                    .Where(x => ids.Contains(x.Id) && x.Status >= 0)\n                    .ToList();\n\n                foreach (var detail in details)\n                {\n                    var summary = summaries.FirstOrDefault(x => x.Id == detail.SummaryId);\n                    if (summary == null)\n                        continue;\n\n                    result.Add(\"- Bảng công tháng \" + summary.Month + \"/\" + summary.Year + \": \"\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestCommand.cs",
+      "source_sha256": "91e90b23e13fc3c45cd80f654e517459af13a96ec12bd7f32735fbdeed553402",
+      "range": {
+        "kind": "text",
+        "start_line": 104,
+        "end_line": 149,
+        "start_byte_offset": 4639,
+        "end_byte_offset": 6365,
+        "start_byte_column": 77,
+        "end_byte_column": 0
+      },
+      "content": ";\n                detail.NoiCapKhaiSinh_Quan = model.Detail.NoiCapKhaiSinh_Quan; \n                detail.NoiCapKhaiSinh_Phuong = model.Detail.NoiCapKhaiSinh_Phuong;\n\n                detail.NamBatDauDiLam = model.Detail.NamBatDauDiLam;\n\n                detail.MST = model.Detail.MST;\n\n                detail.BHXH_So = model.Detail.BHXH_So;\n                detail.BHXH_TinhTrang = model.Detail.BHXH_TinhTrang;\n                 \n                detail.MaChamCong = model.Detail.MaChamCong;\n                detail.SoNgayPhep = model.Detail.SoNgayPhep;\n                detail.TuDongTangPhep = model.Detail.TuDongTangPhep;\n\n                detail.SoThich = model.Detail.SoThich;\n                detail.DiemManh = model.Detail.DiemManh;\n                detail.DiemYeu = model.Detail.DiemYeu;\n\n                detail.DinhHuongNgheNghiep = model.Detail.DinhHuongNgheNghiep;\n                detail.SoTruong = model.Detail.SoTruong;\n                detail.SoDoan = model.Detail.SoDoan;\n\n                detail.LHK_HoTen = model.Detail.LHK_HoTen;\n                detail.LHK_DienThoai = model.Detail.LHK_DienThoai;\n                detail.Facebook = model.Detail.Facebook;\n\n                detail.MST_CMND = model.Detail.MST_CMND;\n                detail.MST_CMND_NgayCap = model.Detail.MST_CMND_NgayCap;\n                detail.MST_CMND_NoiCap = model.Detail.MST_CMND_NoiCap;\n\n                detail.BHYT_So = model.Detail.BHYT_So;\n\n                if (detail.Id == 0)\n                {\n                    Context.EmployeeChangeRequestDetails.Add(detail);\n                }\n\n                Context.SaveChanges();\n\n            }\n\n            if (model.Experiences != null)\n            {\n                foreach (var e in model.Experiences)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ErrorController.cs",
+      "source_sha256": "a52cb90bef357cef08e68c3a5d07c68d6648195332a9a7cee7e06b9db8b70845",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 11,
+        "start_byte_offset": 159,
+        "end_byte_offset": 215,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class ErrorController : Controller\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ErrorController.cs",
+      "source_sha256": "a52cb90bef357cef08e68c3a5d07c68d6648195332a9a7cee7e06b9db8b70845",
+      "range": {
+        "kind": "text",
+        "start_line": 28,
+        "end_line": 29,
+        "start_byte_offset": 903,
+        "end_byte_offset": 909,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmailTemplates/EmailTemplateMany.cs",
+      "source_sha256": "4f4bbf75949acea4d368290941f90814b915412449ca29b1139c275bff0f7ade",
+      "range": {
+        "kind": "text",
+        "start_line": 134,
+        "end_line": 158,
+        "start_byte_offset": 4615,
+        "end_byte_offset": 5570,
+        "start_byte_column": 18,
+        "end_byte_column": 9
+      },
+      "content": "= (from x in q\n                     join y in q2 on x.ProcessId equals y.Id\n                     select new EmailTemplateViewModel\n                     {\n                         Id = x.Id,\n                         Detail = x.Detail,\n                         BuocDuyet = x.BuocDuyet,\n                         Status = x.Status,\n                         Type = x.Type,\n                         TrangThaiPheDuyet = x.TrangThaiPheDuyet,\n                         Name = x.Name,\n                         Cap = x.Cap,\n                         Code = x.Code,\n                         Comment = x.Comment,\n                         Subject = x.Subject,\n                         ProcessId = x.ProcessId,\n                         DetailMobile = x.DetailMobile,\n                         CC_Emails = x.CC_Emails,\n                         CC_Groups = x.CC_Groups\n                     });\n\n            r = r.OrderBy(x => x.Cap);\n\n            return r.ToList();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs",
+      "source_sha256": "31dc9b735bdf0317632c9667e1c8b6095bf20957f1b7c1e924afe510b731d66a",
+      "range": {
+        "kind": "text",
+        "start_line": 430,
+        "end_line": 445,
+        "start_byte_offset": 12868,
+        "end_byte_offset": 13445,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                    if (json.TrimStart().StartsWith(\"[\"))\n                    {\n                        return JsonConvert.DeserializeObject<List<AddressChangeResult>>(json);\n                    }\n                    else\n                    {\n                        var single = JsonConvert.DeserializeObject<AddressChangeResult>(json);\n                        return new List<AddressChangeResult> { single };\n                    }\n                }\n            }\n            catch\n            {\n                return new List<AddressChangeResult>();\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryController.cs",
+      "source_sha256": "7ffb922ee3754ba5b53e69fabd3e543860832837e32f10618b4be1572880900a",
+      "range": {
+        "kind": "text",
+        "start_line": 164,
+        "end_line": 187,
+        "start_byte_offset": 6512,
+        "end_byte_offset": 7344,
+        "start_byte_column": 24,
+        "end_byte_column": 8
+      },
+      "content": "content.HasValue())\n                    {\n                        var eData = content;\n\n                        eData = eData.Replace(\"##Link##\", link.ToHtmlLink());\n                        eData = eData.Replace(\"##HoTenNguoiNhan##\", model.Requester.IfNotNull(x => x.FullName, \"\"));\n\n                        model.EmailBody = eData;\n                        model.EmailSubject = email.Subject;\n                        //model.AlternateViews = eData.Alternates.Any()\n                        //    ? _coreService.Serializer.Serialize(eData.Alternates)\n                        //    : \"\";\n\n                        var r = _cbService.ApproveCbSalary(model);\n                        results.Add(r);\n\n                    }\n                }\n            }\n\n            return Json(results, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestModels.cs",
+      "source_sha256": "1cbce0bd4003a8ec4e05dff6611d3e3618c257fb3213d3741ef9d97ad1909965",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 15,
+        "start_byte_offset": 510,
+        "end_byte_offset": 574,
+        "start_byte_column": 2,
+        "end_byte_column": 66
+      },
+      "content": "public EmployeeChangeRequestDetailEditModel Detail { get; set; }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

@@ -1,0 +1,518 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DeveloperController.cs",
+      "source_sha256": "c29fec7d0e4d64733dda47935b3dac33d75e84b1cd9ecb51637f6cc43f553505",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 227,
+        "start_byte_offset": 4956,
+        "end_byte_offset": 6708,
+        "start_byte_column": 47,
+        "end_byte_column": 0
+      },
+      "content": "t? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiYearEmailOne(id.Value) : new KpiYearEmailViewModel()\n            {\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/KpiYearEmailEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult KpiYearEmailEdit(KpiYearEmailEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _kpiService.CreateKpiYearEmail(model) : _kpiService.EditKpiYearEmail(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteKpiYearEmailByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiYearEmailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult KpiYearEmailEditAttr(KpiYearEmailEditModel model)\n        {\n            var result = _kpiService.KpiYearEmailEditAttr(model);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Templates\n\n        public ActionResult Templates()\n        {\n            return View();\n        }\n\n        public ActionResult DocumentTemplateEdit(int? id)\n        {\n            var model = new DocumentTemplateViewModel()\n            {\n\n            };\n            if (id.HasValue)\n            {\n                model = _coreService.DocumentTemplateOne(id.Value);\n            }\n\n            ViewData[\"Types\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 57,
+        "start_byte_offset": 1781,
+        "end_byte_offset": 2078,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DocumentTemplateEdit(DocumentTemplateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _coreService.DocumentTemplateCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 49,
+        "start_byte_offset": 1232,
+        "end_byte_offset": 1771,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DocumentTemplateEdit(int? id)\n        {\n            var model = id.HasValue\n                ? _coreService.DocumentTemplateOne(id.Value)\n                : new DocumentTemplateViewModel() { Keys = new List<DocumentTemplateKey>() };\n\n            ViewData[\"Types\"] = _coreService.OptionValueBaseList(\"LoaiFormMau\");\n\n            ViewData[\"Titles\"] = _coreService.JobTitleBaseList();\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/DocumentTemplateEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DeveloperController.cs",
+      "source_sha256": "c29fec7d0e4d64733dda47935b3dac33d75e84b1cd9ecb51637f6cc43f553505",
+      "range": {
+        "kind": "text",
+        "start_line": 227,
+        "end_line": 232,
+        "start_byte_offset": 6708,
+        "end_byte_offset": 6981,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                Type = \"LoaiTaiLieuMau\",\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/DocumentTemplateEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 57,
+        "end_line": 90,
+        "start_byte_offset": 2078,
+        "end_byte_offset": 3600,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteDocumentTemplateByIds(List<int> ids)\n        {\n            var result = _coreService.DeleteDocumentTemplateByIds(ids);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult DocumentTemplatePdfArea(int? id)\n        {\n            ViewData[\"Id\"] = id;\n            var DocumentTemplateData = _coreService.DocumentTemplateOne(id.Value);\n            if (DocumentTemplateData.EmployeePoint == null && DocumentTemplateData.BossPoint == null)\n            {\n                _coreService.DocumentTemplateCommand(new DocumentTemplateEditModel()\n                {\n                    Id = id.Value,\n                    Type = DocumentTemplateData.Type,\n                    FilePath = DocumentTemplateData.FilePath,\n                    UpdatedBy = DocumentTemplateData.UpdatedBy,\n                    UpdatedDate = DocumentTemplateData.UpdatedDate,\n                    JobTitles = DocumentTemplateData.JobTitles,\n                    CuPhap = DocumentTemplateData.CuPhap,\n                    YearIndex = DocumentTemplateData.YearIndex,\n                    BossPoint = \"300, 150\",\n                    EmployeePoint = \"20, 150\",\n                });\n            }\n            // lấy đường dẫn create PDF\n            var pdfPath = \"/media/temp_import/\" + StringComponent.Guid(6) + \".pdf\";\n            var result = FileComponent.GetFullPath(DocumentTemplateData.FilePath);\n            var desc = FileComponent.GetFullPath(pdfPath);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 38,
+        "start_byte_offset": 355,
+        "end_byte_offset": 1232,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class GeneralController\n    {\n        #region DocumentTemplate\n\n        public ActionResult DocumentTemplates()\n        {\n            return View();\n        }\n\n        public ActionResult DocumentTemplateView()\n        {\n            ViewData[\"Types\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Type = \"LoaiTaiLieuMau\",\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/DocumentTemplateView.cshtml\");\n        }\n\n        public ActionResult DocumentTemplateList(SearchDocumentTemplateModel model, OptionResult option)\n        {\n            var result = _coreService.DocumentTemplateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 51,
+        "start_byte_offset": 1771,
+        "end_byte_offset": 1781,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateOne.cs",
+      "source_sha256": "4fcdbd32d124a03e54f684d03fa9704f078aa30171decb2d6c26436b54d441c4",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 29,
+        "start_byte_offset": 267,
+        "end_byte_offset": 973,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public DocumentTemplateViewModel DocumentTemplateOne(int id)\n        {\n            CheckDbConnect();\n            var result = Context.Database.SqlQuery<DocumentTemplateViewModel>(\"select top 1 * from DocumentTemplates where Id = \" + id)\n                .FirstOrDefault();\n\n            if (result != null)\n            {\n                result.Keys = Context.DocumentTemplateKeys.Where(x => x.Type == result.Type).ToList();\n                if (result.CuPhap.HasValue())\n                {\n                    result.ListCuPhap = Serializer.Deserialize<List<CuPhapSQD>>(result.CuPhap).OrderBy(x => x.STT)\n                        .ToList();\n                }\n\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DeveloperController.cs",
+      "source_sha256": "c29fec7d0e4d64733dda47935b3dac33d75e84b1cd9ecb51637f6cc43f553505",
+      "range": {
+        "kind": "text",
+        "start_line": 232,
+        "end_line": 270,
+        "start_byte_offset": 6981,
+        "end_byte_offset": 8107,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult DocumentTemplateDetailView(int? id)\n        {\n            return PartialView(\"~/Views/\" + _version + \"/Web/Developer/Partials/DocumentTemplateDetailView.cshtml\");\n        }\n\n        #endregion\n\n        #region EmailTemplate\n\n        public ActionResult EmailTemplates()\n        {\n            return View();\n        }\n\n        public ActionResult EmailTemplateList(SearchEmailTemplateModel model, OptionResult option)\n        {\n            var result = _coreService.EmailTemplateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult EmailTemplateEdit(int? id)\n        {\n            var model = new EmailTemplateViewModel();\n            if (id.HasValue)\n            {\n                model = _coreService.EmailTemplateOne(id.Value);\n            }\n\n            ViewData[\"Processes\"] = _coreService.ProcessMany(new SearchProcessModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n\n            ViewData[\"Codes\"] = _coreService.OptionValueBaseList(\"EmailTemplateCode\");\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 486,
+        "end_line": 491,
+        "start_byte_offset": 15441,
+        "end_byte_offset": 15756,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DocumentTemplateKeyEdit(DocumentTemplateKeyEditModel model)\n        {\n            var result = model.Id == 0 ? _coreService.CreateDocumentTemplateKey(model) : _coreService.EditDocumentTemplateKey(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyCommand.cs",
+      "source_sha256": "9008acc28cdf0e9fa65c00876353377562d23580622389b3e1f4f8a6841f6e1c",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 68,
+        "start_byte_offset": 1457,
+        "end_byte_offset": 2190,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<bool> EditDocumentTemplateKey(DocumentTemplateKeyEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.DocumentTemplateKeys.FirstOrDefault(x => x.Id == model.Id);\n            if (d == null)\n                return new CommandResult<bool>(\"Không tìm thấy thông tin TableTitle\");\n\n            var notes = new List<string>()\n            {\n            };\n\n            d.Type = model.Type;\n            d.K = model.K;\n            d.MoTa = model.MoTa;\n\n            Context.SaveChanges();\n\n            //DeleteCaching\n            LogEdit(\"cập nhật Từ khóa tài liệu\", \"DocumentTemplateKey\", d.Id.ToString(), notes);\n\n            return new CommandResult<bool>(true);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateModels.cs",
+      "source_sha256": "7f431087fe40f0d25a0c9d7a90548a135792a568ba39c7872455eea182eb4108",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 40,
+        "start_byte_offset": 1054,
+        "end_byte_offset": 1166,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class DocumentTemplateEditModel : DocumentTemplate\n    {\n        public int? EditType { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 477,
+        "end_line": 484,
+        "start_byte_offset": 15048,
+        "end_byte_offset": 15431,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DocumentTemplateKeyEdit(int? id, int type)\n        {\n            var model = id.HasValue ? _coreService.DocumentTemplateKeyOne(id.Value) : new DocumentTemplateKey()\n            {\n                Type = type\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/DocumentTemplateKeyEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 98,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyCommand.cs",
+      "source_sha256": "9008acc28cdf0e9fa65c00876353377562d23580622389b3e1f4f8a6841f6e1c",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 45,
+        "start_byte_offset": 339,
+        "end_byte_offset": 1447,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<bool> CreateDocumentTemplateKey(DocumentTemplateKeyEditModel model)\n        {\n            CheckDbConnect();\n            try\n            {\n                var d = new DocumentTemplateKey\n                {\n                    Type = model.Type,\n                    K = model.K,\n                    MoTa = model.MoTa\n                };\n\n                Context.DocumentTemplateKeys.Add(d);\n                Context.SaveChanges();\n\n                return new CommandResult<bool>(true);\n            }\n            catch (DbEntityValidationException e)\n            {\n                StringBuilder sb = new StringBuilder();\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        sb.AppendLine(string.Format(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName,\n                            ve.ErrorMessage));\n                    }\n                }\n                return new CommandResult<bool>(sb.ToString());\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 124,
+        "start_byte_offset": 3840,
+        "end_byte_offset": 5221,
+        "start_byte_column": 25,
+        "end_byte_column": 9
+      },
+      "content": "Document doc = new Aspose.Words.Document(result);\n            doc.Save(desc);\n            if (DocumentTemplateData.PdfPath == null)\n            {\n                _coreService.DocumentTemplateCommand(new DocumentTemplateEditModel()\n                {\n                    Id = id.Value,\n                    Type = DocumentTemplateData.Type,\n                    FilePath = DocumentTemplateData.FilePath,\n                    UpdatedBy = DocumentTemplateData.UpdatedBy,\n                    UpdatedDate = DocumentTemplateData.UpdatedDate,\n                    JobTitles = DocumentTemplateData.JobTitles,\n                    CuPhap = DocumentTemplateData.CuPhap,\n                    YearIndex = DocumentTemplateData.YearIndex,\n                    BossPoint = DocumentTemplateData.BossPoint,\n                    EmployeePoint = DocumentTemplateData.EmployeePoint,\n                    PdfPath = pdfPath,\n                });\n            }\n            byte[] pdfBytes = System.IO.File.ReadAllBytes(desc);\n            string pdfBase64 = Convert.ToBase64String(pdfBytes);\n            string dataURL = string.Format(\"data:application/pdf;base64,{0}\", pdfBase64);\n\n            ViewBag.ImageData = dataURL;\n            ViewData[\"Path\"] = desc;\n            var FinalData = _coreService.DocumentTemplateOne(id.Value);\n            ViewData[\"FinalData\"] = FinalData;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 591,
+        "end_line": 617,
+        "start_byte_offset": 25804,
+        "end_byte_offset": 27557,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "                                   var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n                                        }\n                                    }\n                                }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 486,
+        "start_byte_offset": 18552,
+        "end_byte_offset": 20308,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "                          {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n                                    var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 540,
+        "end_line": 564,
+        "start_byte_offset": 21259,
+        "end_byte_offset": 22910,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              format = PictureType.GIF;\n                                                }\n                                                break;\n                                            case \".bmp\":\n                                                {\n                                                    resave = true;\n                                                    var image = Image.FromFile(fp);\n                                                    fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                    image.Save(fp);\n                                                    image.Dispose();\n                                                    format = PictureType.JPEG;\n                                                }\n                                                break;\n                                        }\n\n                                        byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                        int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                        //Add a picture shape and set its position \n                                        IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                        IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                        anchor.Dx1 = 0;\n                                        anchor.Dy1 = 0;\n                                        anchor.Col1 = 0;\n                                        anchor.Row1 = i + 1;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyOne.cs",
+      "source_sha256": "fc7973f4a72e0492fcbbcb1d521304f28e81267c2c67f2bd94174e12e7a908d5",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 14,
+        "start_byte_offset": 144,
+        "end_byte_offset": 430,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public DocumentTemplateKey DocumentTemplateKeyOne(int id)\n        {\n            CheckDbConnect();\n\n            var result = Context.Database.SqlQuery<DocumentTemplateKey>(\"select top 1 * from DocumentTemplateKeys where Id = \" + id).FirstOrDefault();\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 587,
+        "end_line": 608,
+        "start_byte_offset": 25189,
+        "end_byte_offset": 26817,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              case \".bmp\":\n                                                        {\n                                                            resave = true;\n                                                            var image = Image.FromFile(fp);\n                                                            fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                            image.Save(fp);\n                                                            image.Dispose();\n                                                            format = PictureType.JPEG;\n                                                        }\n                                                        break;\n                                                }\n\n                                                byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                                int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                                //Add a picture shape and set its position \n                                                IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                                IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                                anchor.Dx1 = 0;\n                                                anchor.Dy1 = 0;\n                                                anchor.Col1 = 1;\n                                                anchor.Row1 = i + 7;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyModels.cs",
+      "source_sha256": "4844394156cd83154e0a7938b59869262ba00340b2a72ceb1afb6413a5e118a8",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 21,
+        "start_byte_offset": 423,
+        "end_byte_offset": 516,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class DocumentTemplateKeyEditModel : DocumentTemplateKey\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/BirthdayCoverTemplates/BirthdayCoverTemplateCommand.cs",
+      "source_sha256": "1bbb3fe2873950a2de53adbe6a82dc66f15b0983ad5bf33fae3696e514acf0ff",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 72,
+        "start_byte_offset": 1747,
+        "end_byte_offset": 2625,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<BirthdayCoverTemplate> EditBirthdayCoverTemplate(BirthdayCoverTemplateEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.BirthdayCoverTemplates.FirstOrDefault(x => x.Id == model.Id);\n            if (d == null)\n                return new CommandResult<BirthdayCoverTemplate>(\"Không tìm thấy thông tin TableTitle\");\n\n            var notes = new List<string>()\n            {\n                ChangeCompare(\"Image\", d.Image, model.Image),\n            };\n\n            d.UpdatedDate = DateTime.Now;\n            d.UpdatedBy = model.UpdatedBy;\n            d.Image = model.Image;\n\n            Context.SaveChanges();\n\n            //DeleteCaching\n            LogEdit(\"cập nhật BirthdayCoverTemplates\", \"BirthdayCoverTemplate\", d.Id.ToString(), notes);\n\n            return new CommandResult<BirthdayCoverTemplate>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 564,
+        "end_line": 591,
+        "start_byte_offset": 24354,
+        "end_byte_offset": 25804,
+        "start_byte_column": 77,
+        "end_byte_column": 1
+      },
+      "content": "\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n\n                                        }\n\n                                        if (i.ObjInterviewer != null)\n                                        {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 472,
+        "end_line": 475,
+        "start_byte_offset": 14949,
+        "end_byte_offset": 15038,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DocumentTemplateKeys()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 88,
+        "start_byte_offset": 6379,
+        "end_byte_offset": 6449,
+        "start_byte_column": 8,
+        "end_byte_column": 78
+      },
+      "content": "public virtual DbSet<DocumentTemplate> DocumentTemplates { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Templates/TemplateModels.cs",
+      "source_sha256": "f856f31bed0bff7d33bbcc6784f4af2f915a2440888652bb81494cc09709b180",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 19,
+        "start_byte_offset": 330,
+        "end_byte_offset": 401,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class TemplateEditModel : Template\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 475,
+        "end_line": 477,
+        "start_byte_offset": 15038,
+        "end_byte_offset": 15048,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 484,
+        "end_line": 486,
+        "start_byte_offset": 15431,
+        "end_byte_offset": 15441,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyCommand.cs",
+      "source_sha256": "9008acc28cdf0e9fa65c00876353377562d23580622389b3e1f4f8a6841f6e1c",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 47,
+        "start_byte_offset": 1447,
+        "end_byte_offset": 1457,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyOne.cs",
+      "source_sha256": "fc7973f4a72e0492fcbbcb1d521304f28e81267c2c67f2bd94174e12e7a908d5",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 15,
+        "start_byte_offset": 430,
+        "end_byte_offset": 436,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

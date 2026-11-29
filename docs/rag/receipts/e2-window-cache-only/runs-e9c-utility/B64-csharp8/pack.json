@@ -1,0 +1,743 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Api/ApiMediaController.cs",
+      "source_sha256": "3b5e6138f0da0ba6e952ddea3bc0923f6a5e266a9c6e4ac648fb54377753277d",
+      "range": {
+        "kind": "text",
+        "start_line": 191,
+        "end_line": 244,
+        "start_byte_offset": 7102,
+        "end_byte_offset": 8918,
+        "start_byte_column": 35,
+        "end_byte_column": 0
+      },
+      "content": "llOrEmpty(media.path))\n                    {\n                        var path = FileComponent.IdFolder(\n                            \"/media/agents\",\n                            u.Value);\n                        media.path = path;\n                    }\n                }\n            }\n            var folder = \"\";\n            switch (media.type)\n            {\n                case \"new\":\n                    {\n                        folder = CreateFolder(media.path, media.name);\n                    }\n                    break;\n                case \"rename\":\n                    {\n                        folder = RenameFileOrFolder(\"folder\", media.path, media.name);\n                    }\n                    break;\n            }\n            return Json(folder, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult PostChunk(string fileCode, string type, int index, HttpPostedFileBase chunk)\n        {\n            if (fileCode.Contains('\"'))\n            {\n                fileCode = fileCode.Replace(\"\\\"\", string.Empty);\n            }\n            var path = Server.MapPath(\"/Content/temp_upload/\" + fileCode + '_' + index + \".chunk\");\n            using (System.IO.FileStream fs = System.IO.File.Create(path))\n            {\n                byte[] bytes = new byte[1000000];\n\n                int bytesRead;\n                while ((bytesRead = chunk.InputStream.Read(bytes, 0, bytes.Length)) > 0)\n                {\n                    fs.Write(bytes, 0, bytesRead);\n                }\n            }\n            return Json(fileCode, JsonRequestBehavior.AllowGet);\n        }\n\n        public bool IsFullMedia(string path)\n        {\n            var media = path.Split('/')[1];\n            var isFull = false;\n            foreach (var m in ConstantVariables.MediaConfigs)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/SourceController.cs",
+      "source_sha256": "bfc5d7090a49ac672a234590e02995576ea83b66476cf1bedbfebb1e824c0cf5",
+      "range": {
+        "kind": "text",
+        "start_line": 186,
+        "end_line": 243,
+        "start_byte_offset": 6452,
+        "end_byte_offset": 8260,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "        {\n                    Cache = true\n                }, new OptionResult { Unlimited = true }).Many;\n            return View();\n        }\n\n        [HttpPost]\n        public ActionResult JoinData(JoinDataModel model)\n        {\n            _coreService.JoinEmpDataCommand(model);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult DeleteCache()\n        {\n            var result = new List<string>();\n            var fp = FileComponent.GetFullPath(\"/media/global_caching\");\n\n            var folders = Directory.GetDirectories(fp);\n            foreach (var folder in folders)\n            {\n                var files = Directory.GetFiles(folder);\n                foreach (var file in files)\n                {\n                    result.Add(file);\n                    System.IO.File.Delete(file);\n                }\n            }\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult UpdateAdminPass(string pass, int type)\n        {\n            if (type == 1)\n            {\n                var path = Server.MapPath(\"/App_Data/sa.key\");\n                if (!System.IO.File.Exists(path))\n                {\n                    System.IO.File.Create(path).Dispose();\n                }\n\n                var str = EncodeComponent.Encrypt(pass, _encodeKey);\n\n                System.IO.File.WriteAllText(path, str);\n            }\n            else\n            {\n                _coreService.CheckDbConnect();\n\n                var ad = _coreService.Context.EmployeeAuths.FirstOrDefault(x => x.LoginName == \"admin\");\n                if (ad != null)\n                {\n                    ad.PasswordHash = Crypto.HashPassword(pass);\n                    _coreService.Context.SaveChanges();\n\n                }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/FileController.cs",
+      "source_sha256": "3ca493ef64e4adf7d21e778157d9a4c17ba5a3fdbf2840f14b9d003a362a1d97",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 96,
+        "start_byte_offset": 998,
+        "end_byte_offset": 2749,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class DeveloperController\n    {\n        public ActionResult File()\n        {\n            return View();\n        }\n\n        public JsonResult GetFiles(string path)\n        {\n            if (!path.HasValue())\n            {\n                var p = Server.MapPath(\"~\");\n                path = path = Directory.GetParent(Directory.GetParent(p).ToString()).FullName;\n            }\n\n            var result = new MediaResultModel()\n            {\n                Folders = new List<FileInfoModel>(),\n                Files = new List<FileInfoModel>(),\n                Path = path\n            };\n\n            result.Folders = Directory.GetDirectories(path).Select(x => new FileInfoModel()\n            {\n                Path = x\n            }).ToList();\n            var files = Directory.GetFiles(path);\n\n            foreach (var f in files)\n            {\n                var item = new FileInfoModel()\n                {\n                    Path = f\n                };\n                FileInfo fi = new FileInfo(f);\n                if (fi.Exists)\n                {\n                    item.ModifyDate = fi.LastWriteTime.FormatDate(\"dd/MM/yyyy HH:mm:ss\");\n                    item.Size = fi.Length;\n                }\n\n                result.Files.Add(item);\n            }\n            return Json(result, JsonRequestBehavior.AllowGet);\n\n        }\n\n        [HttpPost]\n        public ActionResult PostChunk(string fileCode, string type, int index, HttpPostedFileBase chunk)\n        {\n            if (fileCode.Contains('\"'))\n            {\n                fileCode = fileCode.Replace(\"\\\"\", string.Empty);\n            }\n\n            try\n            {\n                var path = Server.MapPath(\"/Content/temp_upload/\" + fileCode + '_' + index + \".chunk\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/FileController.cs",
+      "source_sha256": "3ca493ef64e4adf7d21e778157d9a4c17ba5a3fdbf2840f14b9d003a362a1d97",
+      "range": {
+        "kind": "text",
+        "start_line": 215,
+        "end_line": 230,
+        "start_byte_offset": 6397,
+        "end_byte_offset": 6887,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteAllFiles(string path)\n        {\n            if (Directory.Exists(path))\n            {\n                var files = Directory.GetFiles(path);\n                foreach (var f in files)\n                {\n                    if (System.IO.File.Exists(f))\n                    {\n                        System.IO.File.Delete(f);\n                    }\n                }\n            }\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/FileController.cs",
+      "source_sha256": "3ca493ef64e4adf7d21e778157d9a4c17ba5a3fdbf2840f14b9d003a362a1d97",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 113,
+        "start_byte_offset": 2749,
+        "end_byte_offset": 3364,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                using (System.IO.FileStream fs = System.IO.File.Create(path))\n                {\n                    byte[] bytes = new byte[1000000];\n\n                    int bytesRead;\n                    while ((bytesRead = chunk.InputStream.Read(bytes, 0, bytes.Length)) > 0)\n                    {\n                        fs.Write(bytes, 0, bytesRead);\n                    }\n                }\n            }\n            catch (Exception e)\n            {\n                return Json(e.Message, JsonRequestBehavior.AllowGet);\n            }\n\n            return Json(fileCode, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 156,
+        "end_line": 159,
+        "start_byte_offset": 5900,
+        "end_byte_offset": 6006,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddFile(string key, FileInfo file)\n        {\n            FilesToSend.Add(key, file);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 150,
+        "end_line": 154,
+        "start_byte_offset": 5742,
+        "end_byte_offset": 5890,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddFile(FileInfo file)\n        {\n            string key = file.Extension.Substring(1);\n            FilesToSend.Add(key, file);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Image/EmployeeController.cs",
+      "source_sha256": "2ecd7d8c25a8d4dd64068cd62886b8b16782f11df81b61c8bbd7f7230439740c",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 144,
+        "start_byte_offset": 3358,
+        "end_byte_offset": 4846,
+        "start_byte_column": 97,
+        "end_byte_column": 5
+      },
+      "content": "intF(120f, 222f));\n\n                    }\n\n                    var temp = folder + \"/nsm-\" + emp.Id + \".png\";\n                    bitmap.Save(Server.MapPath(temp), ImageFormat.Png);//save the image file\n                    images.Add(new System.Drawing.Bitmap(Server.MapPath(temp)));\n                }\n\n                if (emp.Avatar.HasValue())\n                {\n                    images.Add(new System.Drawing.Bitmap(FileComponent.GetFullPath(emp.Avatar)));\n                }\n\n                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(finalImage))\n                {\n                    //set background color\n                    g.Clear(System.Drawing.Color.Transparent);\n\n                    //go through each image and draw it on the final image \n                    g.DrawImage(images[0], new System.Drawing.Rectangle(0, 0, 600, 336));\n                    if (images.Count > 1)\n                    {\n                        g.DrawImage(images[1], new System.Drawing.Rectangle(390, 100, 105, 135));\n                    }\n                }\n\n                foreach (var bitmap in images)\n                {\n                    bitmap.Dispose();\n                }\n\n                finalImage.Save(ms, ImageFormat.Png);\n\n                using (Image img = Image.FromStream(ms, true))\n                {\n                    img.Save(Server.MapPath(desc), ImageFormat.Png);\n                }\n\n\n                finalImage.Dispose();\n            }\n\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Api/ApiMediaController.cs",
+      "source_sha256": "3b5e6138f0da0ba6e952ddea3bc0923f6a5e266a9c6e4ac648fb54377753277d",
+      "range": {
+        "kind": "text",
+        "start_line": 591,
+        "end_line": 599,
+        "start_byte_offset": 22640,
+        "end_byte_offset": 22901,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult DeleteFiles(string[] paths)\n        {\n            foreach (var p in paths)\n            {\n                FileComponent.DeleteFile(p, true);\n            }\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 125,
+        "end_line": 150,
+        "start_byte_offset": 4691,
+        "end_byte_offset": 5742,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class MultipartFormBuilder\n    {\n        static readonly string MultipartContentType = \"multipart/form-data; boundary=\";\n        static readonly string FileHeaderTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"; filename=\\\"{1}\\\"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n\";\n        static readonly string FormDataTemplate = \"\\r\\n--{0}\\r\\nContent-Disposition: form-data; name=\\\"{1}\\\";\\r\\n\\r\\n{2}\";\n\n        public string ContentType { get; private set; }\n\n        string Boundary { get; set; }\n\n        Dictionary<string, FileInfo> FilesToSend { get; set; } = new Dictionary<string, FileInfo>();\n        Dictionary<string, string> FieldsToSend { get; set; } = new Dictionary<string, string>();\n\n        public MultipartFormBuilder()\n        {\n            Boundary = \"----------------------------\" + DateTime.Now.Ticks.ToString(\"x\");\n\n            ContentType = MultipartContentType + Boundary;\n        }\n\n        public void AddField(string key, string value)\n        {\n            FieldsToSend.Add(key, value);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 154,
+        "end_line": 156,
+        "start_byte_offset": 5890,
+        "end_byte_offset": 5900,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 181,
+        "start_byte_offset": 6006,
+        "end_byte_offset": 6492,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public MemoryStream GetStream()\n        {\n            var memStream = new MemoryStream();\n\n            WriteFields(memStream);\n            WriteStreams(memStream);\n            WriteTrailer(memStream);\n\n            memStream.Seek(0, SeekOrigin.Begin);\n\n            return memStream;\n        }\n\n        void WriteFields(Stream stream)\n        {\n            if (FieldsToSend.Count == 0)\n                return;\n\n            foreach (var fieldEntry in FieldsToSend)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/FileController.cs",
+      "source_sha256": "3ca493ef64e4adf7d21e778157d9a4c17ba5a3fdbf2840f14b9d003a362a1d97",
+      "range": {
+        "kind": "text",
+        "start_line": 115,
+        "end_line": 154,
+        "start_byte_offset": 3374,
+        "end_byte_offset": 4706,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult SaveChunksForUpload(SaveChunkModel model)\n        {\n            if (model.fileCode.Contains('\"'))\n            {\n                model.fileCode = model.fileCode.Replace(\"\\\"\", string.Empty);\n            }\n\n            var tempFile = Server.MapPath(\"~/content/temp_upload/\" + model.fileName);\n\n            var fp = model.path + \"/\" + model.fileName;\n\n            if (!System.IO.File.Exists(fp))\n            {\n                System.IO.File.Create(fp).Dispose();\n            }\n            if (model.count > 0)\n            {\n                for (int i = 0; i < model.count; i++)\n                {\n                    var chunk = Server.MapPath(\"~/content/temp_upload/\" + model.fileCode + '_' + i + \".chunk\");\n                    MergeFiles(tempFile, chunk);\n                }\n\n                try\n                {\n                    if (System.IO.File.Exists(fp))\n                    {\n                        System.IO.File.Delete(fp);\n                    }\n                    System.IO.File.Move(tempFile, fp);\n                }\n                catch (Exception e)\n                {\n                    Console.WriteLine(e);\n                    return Json(e.Message, JsonRequestBehavior.AllowGet);\n                }\n            }\n\n            return Json(model.fileName, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/EmailController.cs",
+      "source_sha256": "a7bf110951a247e91c436e2df2323213a8c144e3bf52250ef9f78cf7f6625198",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 69,
+        "start_byte_offset": 1138,
+        "end_byte_offset": 2854,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public string HttpUploadFile(string url, List<string> files, NameValueCollection nvc, string token)\n        {\n            //log.Debug(string.Format(\"Uploading {0} to {1}\", file, url));\n            string boundary = \"---------------------------\" + DateTime.Now.Ticks.ToString(\"x\");\n            byte[] boundarybytes = System.Text.Encoding.ASCII.GetBytes(\"\\r\\n--\" + boundary + \"\\r\\n\");\n\n            HttpWebRequest wr = (HttpWebRequest)WebRequest.Create(url);\n            wr.ContentType = \"multipart/form-data; boundary=\" + boundary;\n            wr.Method = \"POST\";\n            wr.KeepAlive = true;\n            wr.Credentials = System.Net.CredentialCache.DefaultCredentials;\n            wr.Headers.Add(\"Authorization\", \"Bearer \" + token);\n\n            Stream rs = wr.GetRequestStream();\n\n            string formdataTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"\\r\\n\\r\\n{1}\";\n            foreach (string key in nvc.Keys)\n            {\n                rs.Write(boundarybytes, 0, boundarybytes.Length);\n                string formitem = string.Format(formdataTemplate, key, nvc[key]);\n                byte[] formitembytes = System.Text.Encoding.UTF8.GetBytes(formitem);\n                rs.Write(formitembytes, 0, formitembytes.Length);\n            }\n            rs.Write(boundarybytes, 0, boundarybytes.Length);\n\n            string headerTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"; filename=\\\"{1}\\\"\\r\\nContent-Type: {2}\\r\\n\\r\\n\";\n\n            foreach (var file in files)\n            {\n                var ext = Path.GetExtension(file);\n                string header = string.Format(headerTemplate, \"file\", file, ext);\n                byte[] headerbytes = System.Text.Encoding.UTF8.GetBytes(header);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Api/ApiMediaController.cs",
+      "source_sha256": "3b5e6138f0da0ba6e952ddea3bc0923f6a5e266a9c6e4ac648fb54377753277d",
+      "range": {
+        "kind": "text",
+        "start_line": 256,
+        "end_line": 288,
+        "start_byte_offset": 9196,
+        "end_byte_offset": 10371,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult SaveChunksForUpload(SaveChunkModel model)\n        {\n            if (model.fileCode.Contains('\"'))\n            {\n                model.fileCode = model.fileCode.Replace(\"\\\"\", string.Empty);\n            }\n            var file = FileComponent.DateFolder(\"/media/upload\", null);\n            var ext = Path.GetExtension(model.fileName).ToLower();\n            file += \"/\" + model.fileCode + ext;\n\n            var fp = FileComponent.GetFullPath(file);\n\n            if (!System.IO.File.Exists(fp))\n            {\n                System.IO.File.Create(fp).Dispose();\n            }\n            if (model.count > 0)\n            {\n                for (int i = 0; i < model.count; i++)\n                {\n                    var chunk = Server.MapPath(\"~/Content/temp_upload/\" + model.fileCode + '_' + i + \".chunk\");\n                    MergeFiles(fp, chunk);\n                }\n            }\n\n            if (model.CreateThumb)\n            {\n                var arr = model.ThumbSize.Split(';').ToArray();\n                FileComponent.ResizeBySizeConfig(file, model.ResizeType, arr);\n            }\n\n            return Json(file, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorkingExport.cs",
+      "source_sha256": "6aeea7b3756b7929ed159ba465bbadf811dc894288cda6acf7dbc5ba5b9ec1d5",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeAuth.cs",
+      "source_sha256": "1532a89a086a0ffb4d2050265afd7cf63f367b249c96c25a1db8a2d85012802c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 60,
+        "start_byte_offset": 2102,
+        "end_byte_offset": 2375,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteManeuveSalaryCoefficientByIds(List<int> ids)\n        {\n            var result = _manService.DeleteManeuveSalaryCoefficientByIds(ids, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeBirthdayPostRemindView.cs",
+      "source_sha256": "2022d1e2bc9881d139b4e00e7f700a56c05cca5469e3b25e5bd34791819a592d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeCertificate.cs",
+      "source_sha256": "a21b9e07ed4e492c52c4a37d052166f56fd1243d7765e435177290a7ea04a550",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/FileController.cs",
+      "source_sha256": "3ca493ef64e4adf7d21e778157d9a4c17ba5a3fdbf2840f14b9d003a362a1d97",
+      "range": {
+        "kind": "text",
+        "start_line": 35,
+        "end_line": 35,
+        "start_byte_offset": 940,
+        "end_byte_offset": 986,
+        "start_byte_column": 8,
+        "end_byte_column": 54
+      },
+      "content": "public List<FileInfoModel> Files { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequest.cs",
+      "source_sha256": "f7ec57815cbfc103c28d2858205178e17b5afad6a751a4c797ba8f43f962cc0c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/RequestController.cs",
+      "source_sha256": "c2e2f34ee0fc8e42ff586d34b367647d5948e1536d12769cd3f5ee269ae88298",
+      "range": {
+        "kind": "text",
+        "start_line": 771,
+        "end_line": 776,
+        "start_byte_offset": 32877,
+        "end_byte_offset": 33129,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteManeuveRequestSummaryByIds(List<int> ids)\n        {\n            _manService.DeleteManeuveRequestSummaryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDetail.cs",
+      "source_sha256": "1fbc92e66e16b2ba72c7d23073d4ec1a4ef42d177e1d164799dbf220817d414c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 291,
+        "end_line": 296,
+        "start_byte_offset": 11649,
+        "end_byte_offset": 11906,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteCbRevokeHealthCostDetailByIds(List<int> ids)\n        {\n            _cbService.DeleteCbRevokeHealthCostDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDocument.cs",
+      "source_sha256": "43ba8635576a6c29a9f6b069a9a80e86587e4cfbb75fb4866b1b2cd26b327db2",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestEducationLevel.cs",
+      "source_sha256": "2e937aea2b65576c0d0590d1390ef7d7ad553fd676483abb062c255928f9ec22",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ImportController.cs",
+      "source_sha256": "0b65217ffcbdb9062b1a4d6cde90ae9c5fe60d5c807aeb88217c0bbeb51865d8",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 50,
+        "start_byte_offset": 1477,
+        "end_byte_offset": 1696,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteImportStructureByIds(List<int> ids)\n        {\n            _coreService.DeleteImportStructureByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestExperience.cs",
+      "source_sha256": "4c63eb0dd6cfd1e5a9df66676c9926eb441ca3e34d958a278f93848e3335975e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/WorkProcessController.cs",
+      "source_sha256": "bf9f9655a34571e1cfba167ddafb151326c84948a00615127ca3bea3a4d64ab0",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 151,
+        "start_byte_offset": 5466,
+        "end_byte_offset": 5705,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteWorkProcessByIds(List<int> ids)\n        {\n            _coreService.DeleteWorkProcessByIds(ids);\n\n            return Json(new CommandResult<object>(true), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/HelpController.cs",
+      "source_sha256": "35a60c1788ed3eac981b8d9bb4e3ae15391e05bc3060e969381f58d4c42b36fe",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 92,
+        "start_byte_offset": 2699,
+        "end_byte_offset": 2896,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteHelpByIds(List<int> ids)\n        {\n            _coreService.DeleteHelpByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/FileController.cs",
+      "source_sha256": "3ca493ef64e4adf7d21e778157d9a4c17ba5a3fdbf2840f14b9d003a362a1d97",
+      "range": {
+        "kind": "text",
+        "start_line": 113,
+        "end_line": 115,
+        "start_byte_offset": 3364,
+        "end_byte_offset": 3374,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/FileController.cs",
+      "source_sha256": "3ca493ef64e4adf7d21e778157d9a4c17ba5a3fdbf2840f14b9d003a362a1d97",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 231,
+        "start_byte_offset": 6887,
+        "end_byte_offset": 6893,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 270,
+        "end_line": 271,
+        "start_byte_offset": 10721,
+        "end_byte_offset": 10727,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 252,
+        "start_byte_offset": 9973,
+        "end_byte_offset": 9979,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

@@ -1,0 +1,698 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 29
+      },
+      "content": "#![cfg_attr(not(feature = \"usage\"), allow(dead_code))]\nuse std::borrow::Cow;\n\n/// Terminal-styling container\n///\n/// Styling may be encoded as [ANSI Escape Code](https://en.wikipedia.org/wiki/ANSI_escape_code)\n///\n/// # Examples\n///\n/// ```rust\n/// # use clap_builder as clap;\n/// // `cstr!` converts tags to ANSI codes\n/// let after_help: &'static str = color_print::cstr!(\n/// r#\"<bold><underline>Examples</underline></bold>\n///\n///   <dim>$</dim> <bold>mybin --input file.toml</bold>\n/// \"#);\n///\n/// let cmd = clap::Command::new(\"mybin\")\n///     .after_help(after_help)  // The `&str` gets converted into a `StyledStr`\n///     // ...\n/// #   ;\n/// ```\n#[derive(Clone, Default, Debug, PartialEq, Eq, PartialOrd, Ord)]\npub struct StyledStr(String);\n\nimpl StyledStr {\n    /// Create an empty buffer\n    pub const fn new() -> Self {\n        Self(String::new())\n    }\n\n    /// Display using [ANSI Escape Code](https://en.wikipedia.org/wiki/ANSI_escape_code) styling\n    #[cfg(feature = \"color\")]\n    pub fn ansi(&self) -> imp"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 40,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 31
+      },
+      "content": "//! Terminal [`Styles`] for help and error output\n\npub use anstyle::*;\n\n/// Terminal styling definitions\n///\n/// See also [`Command::styles`][crate::Command::styles].\n///\n/// # Example\n///\n/// clap v3 styling\n/// ```rust\n/// # use clap_builder as clap;\n/// # use clap::builder::styling::*;\n/// let styles = Styles::styled()\n///     .header(AnsiColor::Yellow.on_default())\n///     .usage(AnsiColor::Green.on_default())\n///     .literal(AnsiColor::Green.on_default())\n///     .placeholder(AnsiColor::Green.on_default());\n/// ```\n#[derive(Clone, Debug)]\n#[allow(missing_copy_implementations)] // Large enough type that I want an explicit `clone()` for now\npub struct Styles {\n    header: Style,\n    error: Style,\n    usage: Style,\n    literal: Style,\n    placeholder: Style,\n    valid: Style,\n    invalid: Style,\n    context: Style,\n    context_value: Option<Style>,\n}\n\nimpl Styles {\n    /// No terminal styling\n    pub const fn plain() -> Self {\n        Self {\n            header: Style::new(),\n            error: Style::new()"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 35,
+        "end_line": 85,
+        "start_byte_offset": 1024,
+        "end_byte_offset": 2529,
+        "start_byte_column": 29,
+        "end_byte_column": 0
+      },
+      "content": "l std::fmt::Display + '_ {\n        self.0.as_str()\n    }\n\n    /// May allow the compiler to consolidate the `Drop`s for `msg`, reducing code size compared to\n    /// `styled.push_str(&msg)`\n    pub(crate) fn push_string(&mut self, msg: String) {\n        self.0.push_str(&msg);\n    }\n\n    /// Appends a given string slice onto the end of this `StyledStr`.\n    pub fn push_str(&mut self, msg: &str) {\n        self.0.push_str(msg);\n    }\n\n    pub(crate) fn trim_start_lines(&mut self) {\n        if let Some(pos) = self.0.find('\\n') {\n            let (leading, help) = self.0.split_at(pos + 1);\n            if leading.trim().is_empty() {\n                self.0 = help.to_owned();\n            }\n        }\n    }\n\n    pub(crate) fn trim_end(&mut self) {\n        self.0 = self.0.trim_end().to_owned();\n    }\n\n    #[cfg(feature = \"help\")]\n    pub(crate) fn replace_newline_var(&mut self) {\n        self.0 = self.0.replace(\"{n}\", \"\\n\");\n    }\n\n    #[cfg(feature = \"help\")]\n    pub(crate) fn indent(&mut self, initial: &str, trailing: &str) {\n        self.0.insert_str(0, initial);\n\n        let mut line_sep = \"\\n\".to_owned();\n        line_sep.push_str(trailing);\n        self.0 = self.0.replace('\\n', &line_sep);\n    }\n\n    #[cfg(all(not(feature = \"wrap_help\"), feature = \"help\"))]\n    pub(crate) fn wrap(&mut self, _hard_width: usize) {}\n\n    #[cfg(feature = \"wrap_help\")]\n    pub(crate) fn wrap(&mut self, hard_width: usize) {\n        let mut new = String::with_capacity(self.0.len());\n\n        let mut last = 0;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 115,
+        "end_line": 121,
+        "start_byte_offset": 3691,
+        "end_byte_offset": 3883,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn display_width(&self) -> usize {\n        let mut width = 0;\n        for c in self.iter_text() {\n            width += crate::output::display_width(c);\n        }\n        width\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 74,
+        "start_byte_offset": 2686,
+        "end_byte_offset": 3168,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn display_width(text: &str) -> usize {\n    let mut width = 0;\n\n    let mut control_sequence = false;\n    let control_terminate: char = 'm';\n\n    for ch in text.chars() {\n        if ch.is_ascii_control() {\n            control_sequence = true;\n        } else if control_sequence && ch == control_terminate {\n            control_sequence = false;\n            continue;\n        }\n\n        if !control_sequence {\n            width += ch_width(ch);\n        }\n    }\n    width\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 85,
+        "end_line": 115,
+        "start_byte_offset": 2529,
+        "end_byte_offset": 3691,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "        let mut wrapper = crate::output::textwrap::wrap_algorithms::LineWrapper::new(hard_width);\n        for content in self.iter_text() {\n            // Preserve styling\n            let current = content.as_ptr() as usize - self.0.as_str().as_ptr() as usize;\n            if last != current {\n                new.push_str(&self.0.as_str()[last..current]);\n            }\n            last = current + content.len();\n\n            for (i, line) in content.split_inclusive('\\n').enumerate() {\n                if 0 < i {\n                    // reset char count on newline, skipping the start as we might have carried\n                    // over from a prior block of styled text\n                    wrapper.reset();\n                }\n                let line = crate::output::textwrap::word_separators::find_words_ascii_space(line)\n                    .collect::<Vec<_>>();\n                new.extend(wrapper.wrap(line));\n            }\n        }\n        if last != self.0.len() {\n            new.push_str(&self.0.as_str()[last..]);\n        }\n        new = new.trim_end().to_owned();\n\n        self.0 = new;\n    }\n\n    #[inline(never)]\n    #[cfg(feature = \"help\")]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 121,
+        "end_line": 131,
+        "start_byte_offset": 3883,
+        "end_byte_offset": 4085,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    #[cfg(feature = \"help\")]\n    pub(crate) fn is_empty(&self) -> bool {\n        self.0.is_empty()\n    }\n\n    #[cfg(feature = \"help\")]\n    pub(crate) fn as_styled_str(&self) -> &str {\n        &self.0\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/src/lib.rs",
+      "source_sha256": "f0b96ab368bfb5edc0beb8bbab2a39b16fe2e7c3307fc282d04e7b377beab861",
+      "range": {
+        "kind": "text",
+        "start_line": 254,
+        "end_line": 256,
+        "start_byte_offset": 7819,
+        "end_byte_offset": 7916,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn single_line_styled_str(text: &StyledStr) -> String {\n    text.to_string().replace('\\n', \" \")\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1088,
+        "end_line": 1088,
+        "start_byte_offset": 37726,
+        "end_byte_offset": 37768,
+        "start_byte_column": 0,
+        "end_byte_column": 42
+      },
+      "content": "const NEXT_LINE_INDENT: &str = \"        \";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1073,
+        "end_line": 1081,
+        "start_byte_offset": 37249,
+        "end_byte_offset": 37594,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn subcmd(&mut self, sc_str: StyledStr, next_line_help: bool, longest: usize) {\n        self.writer.push_str(TAB);\n        self.writer.push_styled(&sc_str);\n        if !next_line_help {\n            let width = sc_str.display_width();\n            let padding = longest + TAB_WIDTH - width;\n            self.write_padding(padding);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 665,
+        "end_line": 701,
+        "start_byte_offset": 22252,
+        "end_byte_offset": 24036,
+        "start_byte_column": 46,
+        "end_byte_column": 0
+      },
+      "content": "ssible_values();\n                if !possible_vals.is_empty() {\n                    debug!(\"HelpTemplate::help: Found possible vals...{possible_vals:?}\");\n                    has_possible_values = true;\n\n                    let longest = possible_vals\n                        .iter()\n                        .filter(|f| !f.is_hide_set())\n                        .map(|f| display_width(f.get_name()))\n                        .max()\n                        .expect(\"Only called with possible value\");\n\n                    let spaces = spaces + TAB_WIDTH - DASH_SPACE;\n                    let trailing_indent = spaces + DASH_SPACE;\n                    let trailing_indent = self.get_spaces(trailing_indent);\n\n                    if !help_is_empty {\n                        let _ = write!(self.writer, \"\\n\\n{:spaces$}\", \"\");\n                    }\n                    self.writer.push_str(\"Possible values:\");\n                    for pv in possible_vals.iter().filter(|pv| !pv.is_hide_set()) {\n                        let name = pv.get_name();\n\n                        let mut descr = StyledStr::new();\n                        let _ = write!(&mut descr, \"{literal}{name}{literal:#}\",);\n                        if let Some(help) = pv.get_help() {\n                            debug!(\"HelpTemplate::help: Possible Value help\");\n                            // To align help messages\n                            let padding = longest - display_width(name);\n                            let _ = write!(&mut descr, \": {:padding$}\", \"\");\n                            descr.push_styled(help);\n                        }\n\n                        let avail_chars = if self.term_w > trailing_indent.len() {\n                            self.term_w - trailing_indent.len()\n                        } else {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1167,
+        "end_line": 1176,
+        "start_byte_offset": 40018,
+        "end_byte_offset": 40414,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn display_width_handles_non_ascii() {\n        use super::*;\n\n        // Popular Danish tongue-twister, the name of a fruit dessert.\n        let text = \"rødgrød med fløde\";\n        assert_eq!(display_width(text), 17);\n        // Note that the string width is smaller than the string\n        // length. This is due to the precomposed non-ASCII letters:\n        assert_eq!(text.len(), 20);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 131,
+        "end_line": 131,
+        "start_byte_offset": 4085,
+        "end_byte_offset": 4090,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 577,
+        "end_line": 633,
+        "start_byte_offset": 19245,
+        "end_byte_offset": 21033,
+        "start_byte_column": 59,
+        "end_byte_column": 0
+      },
+      "content": "+ SHORT_SIZE;\n            // Since we're writing spaces from the tab point we first need to know if we\n            // had a long and short, or just short\n            let padding = if arg.get_long().is_some() {\n                // Only account 4 after the val\n                TAB_WIDTH\n            } else {\n                // Only account for ', --' + 4 after the val\n                TAB_WIDTH + 4\n            };\n            let spcs = longest + padding - self_len;\n            debug!(\n                \"HelpTemplate::align_to_about: positional=false arg_len={self_len}, spaces={spcs}\"\n            );\n\n            spcs\n        } else {\n            let self_len = display_width(&arg.to_string());\n            let padding = TAB_WIDTH;\n            let spcs = longest + padding - self_len;\n            debug!(\n                \"HelpTemplate::align_to_about: positional=true arg_len={self_len}, spaces={spcs}\",\n            );\n\n            spcs\n        };\n\n        self.write_padding(padding);\n    }\n\n    /// Writes argument's help to the wrapped stream.\n    fn help(\n        &mut self,\n        arg: Option<&Arg>,\n        about: &StyledStr,\n        spec_vals: &str,\n        next_line_help: bool,\n        longest: usize,\n    ) {\n        debug!(\"HelpTemplate::help\");\n        use std::fmt::Write as _;\n        let literal = &self.styles.get_literal();\n\n        // Is help on next line, if so then indent\n        if next_line_help {\n            debug!(\"HelpTemplate::help: Next Line...{next_line_help:?}\");\n            self.writer.push_str(\"\\n\");\n            self.writer.push_str(TAB);\n            self.writer.push_str(NEXT_LINE_INDENT);\n        }\n\n        let spaces = if next_line_help {\n            TAB.len() + NEXT_LINE_INDENT.len()\n        } else {\n            longest + TAB_WIDTH * 2\n        };\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1180,
+        "end_line": 1190,
+        "start_byte_offset": 40464,
+        "end_byte_offset": 40804,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn display_width_handles_emojis() {\n        use super::*;\n\n        let text = \"😂\";\n        // There is a single `char`...\n        assert_eq!(text.chars().count(), 1);\n        // but it is double-width:\n        assert_eq!(display_width(text), 2);\n        // This is much less than the byte length:\n        assert_eq!(text.len(), 4);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 650,
+        "end_line": 665,
+        "start_byte_offset": 21672,
+        "end_byte_offset": 22252,
+        "start_byte_column": 28,
+        "end_byte_column": 46
+      },
+      "content": "lf.term_w.saturating_sub(spaces);\n        debug!(\n            \"HelpTemplate::help: help_width={}, spaces={}, avail={}\",\n            spaces,\n            help.display_width(),\n            avail_chars\n        );\n        help.wrap(avail_chars);\n        help.indent(\"\", &trailing_indent);\n        self.writer.push_styled(&help);\n\n        let mut has_possible_values = false;\n        if let Some(arg) = arg {\n            if !arg.is_hide_possible_values_set() && self.use_long_pv(arg) {\n                const DASH_SPACE: usize = \"- \".len();\n                let possible_vals = arg.get_po"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 633,
+        "end_line": 650,
+        "start_byte_offset": 21033,
+        "end_byte_offset": 21672,
+        "start_byte_column": 0,
+        "end_byte_column": 28
+      },
+      "content": "        let trailing_indent = spaces; // Don't indent any further than the first line is indented\n        let trailing_indent = self.get_spaces(trailing_indent);\n\n        let mut help = about.clone();\n        let mut help_is_empty = help.is_empty();\n        help.replace_newline_var();\n\n        let next_line_specs = self.use_long && arg.is_some();\n        if !spec_vals.is_empty() && !next_line_specs {\n            if !help_is_empty {\n                let sep = \" \";\n                help.push_str(sep);\n            }\n            help.push_str(spec_vals);\n            help_is_empty = help.is_empty();\n        }\n\n        let avail_chars = se"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1039,
+        "end_line": 1073,
+        "start_byte_offset": 36054,
+        "end_byte_offset": 37249,
+        "start_byte_column": 6,
+        "end_byte_column": 4
+      },
+      "content": "      );\n            debug!(\n                \"HelpTemplate::spec_vals: Found long flag aliases...{:?}\",\n                a.get_all_long_flag_aliases().collect::<Vec<_>>()\n            );\n            let plural = pluralize(short_als.len(), \"\", \"es\");\n            spec_vals.push(format!(\n                \"{ctx}[alias{plural}: {ctx:#}{all_als}{ctx}]{ctx:#}\"\n            ));\n        }\n\n        spec_vals.join(\" \")\n    }\n\n    fn subcommand_next_line_help(&self, cmd: &Command, spec_vals: &str, longest: usize) -> bool {\n        // Ignore `self.use_long` since subcommands are only shown as short help\n        if self.next_line_help {\n            // setting_next_line\n            true\n        } else {\n            // force_next_line\n            let h = cmd\n                .get_about()\n                .or_else(|| cmd.get_long_about())\n                .unwrap_or_default();\n            let h_w = h.display_width() + display_width(spec_vals);\n            let taken = longest + TAB_WIDTH * 2;\n            self.term_w >= taken\n                && (taken as f32 / self.term_w as f32) > 0.40\n                && h_w > (self.term_w - taken)\n        }\n    }\n\n    /// Writes subcommand to the wrapped stream.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1081,
+        "end_line": 1082,
+        "start_byte_offset": 37594,
+        "end_byte_offset": 37596,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/wrap_algorithms.rs",
+      "source_sha256": "c1cee22c0a0dd0ffc18adb7cae8d5f105082d8b57569528cbaf778dec6b49871",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 68,
+        "start_byte_offset": 169,
+        "end_byte_offset": 1988,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl<'w> LineWrapper<'w> {\n    pub(crate) fn new(hard_width: usize) -> Self {\n        Self {\n            hard_width,\n            line_width: 0,\n            indentation: None,\n        }\n    }\n\n    pub(crate) fn reset(&mut self) {\n        self.line_width = 0;\n        self.indentation = None;\n    }\n\n    pub(crate) fn wrap(&mut self, mut words: Vec<&'w str>) -> Vec<&'w str> {\n        let mut first_word = false;\n        if self.indentation.is_none() {\n            first_word = true;\n            if let Some(word) = words.first() {\n                if word.trim().is_empty() {\n                    self.indentation = Some(*word);\n                } else {\n                    self.indentation = Some(\"\");\n                }\n            }\n        }\n\n        let mut i = 0;\n        while i < words.len() {\n            let word = &words[i];\n            let trimmed = word.trim_end();\n            let word_width = display_width(trimmed);\n            let trimmed_delta = word.len() - trimmed.len();\n            if first_word && 0 < word_width {\n                // Never try to wrap the first word\n                first_word = false;\n            } else if self.hard_width < self.line_width + word_width {\n                if 0 < i {\n                    let prev = i - 1;\n                    let trimmed = words[prev].trim_end();\n                    words[prev] = trimmed;\n                }\n\n                self.line_width = 0;\n                words.insert(i, \"\\n\");\n                i += 1;\n                if let Some(indentation) = self.indentation {\n                    words.insert(i, indentation);\n                    self.line_width += indentation.len();\n                    i += 1;\n                }\n            }\n            self.line_width += word_width + trimmed_delta;\n\n            i += 1;\n        }\n        words\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 143,
+        "end_line": 145,
+        "start_byte_offset": 5271,
+        "end_byte_offset": 5356,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn display_width_narrow_emojis() {\n        assert_eq!(display_width(\"⁉\"), 1);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 701,
+        "end_line": 718,
+        "start_byte_offset": 24036,
+        "end_byte_offset": 24651,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            usize::MAX\n                        };\n                        descr.replace_newline_var();\n                        descr.wrap(avail_chars);\n                        descr.indent(\"\", &trailing_indent);\n\n                        let _ = write!(self.writer, \"\\n{:spaces$}- \", \"\",);\n                        self.writer.push_styled(&descr);\n                    }\n                }\n            }\n        }\n\n        if !spec_vals.is_empty() && next_line_specs {\n            let mut help = StyledStr::new();\n            if !help_is_empty || has_possible_values {\n                let sep = \"\\n\\n\";\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/mod.rs",
+      "source_sha256": "c2b552aced3607ad926c72ad6fb4ccf7dfb0df57185084f0c0427b9b5136b1c8",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 16,
+        "start_byte_offset": 229,
+        "end_byte_offset": 244,
+        "start_byte_column": 0,
+        "end_byte_column": 15
+      },
+      "content": "mod styled_str;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 155,
+        "end_line": 157,
+        "start_byte_offset": 5566,
+        "end_byte_offset": 5681,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn display_width_emojis() {\n        assert_eq!(display_width(\"😂😭🥺🤣✨😍🙏🥰😊🔥\"), 20);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1107,
+        "end_line": 1133,
+        "start_byte_offset": 31216,
+        "end_byte_offset": 32044,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn wrapping_newline_chars() {\n    let cmd = Command::new(\"ctest\")\n        .version(\"0.1\")\n        .term_width(60)\n        .arg(Arg::new(\"mode\").help(\n            \"x, max, maximum   20 characters, contains symbols.\\n\\\n             l, long           Copy-friendly, 14 characters, contains symbols.\\n\\\n             m, med, medium    Copy-friendly, 8 characters, contains symbols.\\n\",\n        ));\n\n    let expected = str![[r#\"\nUsage: ctest [mode]\n\nArguments:\n  [mode]  x, max, maximum   20 characters, contains symbols.\n          l, long           Copy-friendly, 14 characters,\n          contains symbols.\n          m, med, medium    Copy-friendly, 8 characters,\n          contains symbols.\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 131,
+        "end_line": 152,
+        "start_byte_offset": 4090,
+        "end_byte_offset": 4653,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    #[cfg(feature = \"color\")]\n    pub(crate) fn iter_text(&self) -> impl Iterator<Item = &str> {\n        anstream::adapter::strip_str(&self.0)\n    }\n\n    #[cfg(not(feature = \"color\"))]\n    pub(crate) fn iter_text(&self) -> impl Iterator<Item = &str> {\n        [self.0.as_str()].into_iter()\n    }\n\n    pub(crate) fn push_styled(&mut self, other: &Self) {\n        self.0.push_str(&other.0);\n    }\n\n    pub(crate) fn write_to(&self, buffer: &mut dyn std::io::Write) -> std::io::Result<()> {\n        ok!(buffer.write_all(self.0.as_bytes()));\n\n        Ok(())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 136,
+        "end_line": 139,
+        "start_byte_offset": 5065,
+        "end_byte_offset": 5221,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn display_width_works() {\n        assert_eq!(\"Café Plain\".len(), 11); // “é” is two bytes\n        assert_eq!(display_width(\"Café Plain\"), 10);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 136,
+        "start_byte_offset": 3381,
+        "end_byte_offset": 5065,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "mod tests {\n    use super::*;\n\n    #[cfg(feature = \"unicode\")]\n    use unicode_width::UnicodeWidthChar;\n\n    #[test]\n    fn emojis_have_correct_width() {\n        use unic_emoji_char::is_emoji;\n\n        // Emojis in the Basic Latin (ASCII) and Latin-1 Supplement\n        // blocks all have a width of 1 column. This includes\n        // characters such as '#' and '©'.\n        for ch in '\\u{1}'..'\\u{FF}' {\n            if is_emoji(ch) {\n                let desc = format!(\"{:?} U+{:04X}\", ch, ch as u32);\n\n                #[cfg(feature = \"unicode\")]\n                assert_eq!(ch.width().unwrap(), 1, \"char: {desc}\");\n\n                #[cfg(not(feature = \"unicode\"))]\n                assert_eq!(ch_width(ch), 1, \"char: {desc}\");\n            }\n        }\n\n        // Emojis in the remaining blocks of the Basic Multilingual\n        // Plane (BMP), in the Supplementary Multilingual Plane (SMP),\n        // and in the Supplementary Ideographic Plane (SIP), are all 1\n        // or 2 columns wide when unicode-width is used, and always 2\n        // columns wide otherwise. This includes all of our favorite\n        // emojis such as 😊.\n        for ch in '\\u{FF}'..'\\u{2FFFF}' {\n            if is_emoji(ch) {\n                let desc = format!(\"{:?} U+{:04X}\", ch, ch as u32);\n\n                #[cfg(feature = \"unicode\")]\n                assert!(ch.width().unwrap() <= 2, \"char: {desc}\");\n\n                #[cfg(not(feature = \"unicode\"))]\n                assert_eq!(ch_width(ch), 1, \"char: {desc}\");\n            }\n        }\n\n        // The remaining planes contain almost no assigned code points\n        // and thus also no emojis.\n    }\n\n    #[test]\n    #[cfg(feature = \"unicode\")]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 139,
+        "end_line": 142,
+        "start_byte_offset": 5221,
+        "end_byte_offset": 5235,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    #[test]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1137,
+        "end_line": 1163,
+        "start_byte_offset": 32084,
+        "end_byte_offset": 32819,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn wrapped_indentation() {\n    let cmd = Command::new(\"ctest\")\n        .version(\"0.1\")\n        .term_width(60)\n        .arg(Arg::new(\"mode\").help(\n            \"Some values:\n  - l, long           Copy-friendly, 14 characters, contains symbols.\n  - m, med, medium    Copy-friendly, 8 characters, contains symbols.\",\n        ));\n\n    let expected = str![[r#\"\nUsage: ctest [mode]\n\nArguments:\n  [mode]  Some values:\n            - l, long           Copy-friendly, 14\n            characters, contains symbols.\n            - m, med, medium    Copy-friendly, 8 characters,\n            contains symbols.\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 321,
+        "end_line": 339,
+        "start_byte_offset": 10073,
+        "end_byte_offset": 10879,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn possible_options(roff: &mut Roff, arg: &Arg, arg_help_written: bool) {\n    if let Some(possible_values_text) = get_possible_values(arg) {\n        if arg_help_written {\n            // It looks nice to have a separation between the help and the values\n            roff.text([Inline::LineBreak]);\n        }\n        roff.text([Inline::LineBreak, italic(\"Possible values:\")]);\n\n        // Need to indent twice to get it to look right, because .TP heading indents, but\n        // that indent doesn't Carry over to the .IP for the bullets. The standard shift\n        // size is 7 for terminal devices\n        roff.control(\"RS\", [\"14\"]);\n        for line in possible_values_text {\n            roff.control(\"IP\", [\"\\\\(bu\", \"2\"]);\n            roff.extend([line]);\n        }\n        roff.control(\"RE\", []);\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1167,
+        "end_line": 1193,
+        "start_byte_offset": 32859,
+        "end_byte_offset": 33694,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn wrapping_newline_variables() {\n    let cmd = Command::new(\"ctest\")\n        .version(\"0.1\")\n        .term_width(60)\n        .arg(Arg::new(\"mode\").help(\n            \"x, max, maximum   20 characters, contains symbols.{n}\\\n             l, long           Copy-friendly, 14 characters, contains symbols.{n}\\\n             m, med, medium    Copy-friendly, 8 characters, contains symbols.{n}\",\n        ));\n\n    let expected = str![[r#\"\nUsage: ctest [mode]\n\nArguments:\n  [mode]  x, max, maximum   20 characters, contains symbols.\n          l, long           Copy-friendly, 14 characters,\n          contains symbols.\n          m, med, medium    Copy-friendly, 8 characters,\n          contains symbols.\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1155,
+        "end_line": 1167,
+        "start_byte_offset": 39751,
+        "end_byte_offset": 40018,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "mod test {\n    #[test]\n    #[cfg(feature = \"wrap_help\")]\n    fn wrap_help_last_word() {\n        use super::*;\n\n        let help = String::from(\"foo bar baz\");\n        assert_eq!(wrap(&help, 5), \"foo\\nbar\\nbaz\");\n    }\n\n    #[test]\n    #[cfg(feature = \"unicode\")]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1176,
+        "end_line": 1180,
+        "start_byte_offset": 40414,
+        "end_byte_offset": 40464,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    #[test]\n    #[cfg(feature = \"unicode\")]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1190,
+        "end_line": 1191,
+        "start_byte_offset": 40804,
+        "end_byte_offset": 40806,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 565,
+        "end_line": 577,
+        "start_byte_offset": 18627,
+        "end_byte_offset": 19245,
+        "start_byte_column": 4,
+        "end_byte_column": 59
+      },
+      "content": "fn align_to_about(&mut self, arg: &Arg, next_line_help: bool, longest: usize) {\n        debug!(\n            \"HelpTemplate::align_to_about: arg={}, next_line_help={}, longest={}\",\n            arg.get_id(),\n            next_line_help,\n            longest\n        );\n        let padding = if self.use_long || next_line_help {\n            // long help prints messages on the next line so it doesn't need to align text\n            debug!(\"HelpTemplate::align_to_about: printing long help so skip alignment\");\n            0\n        } else if !arg.is_positional() {\n            let self_len = display_width(&arg.to_string()) "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 267,
+        "start_byte_offset": 6827,
+        "end_byte_offset": 7305,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn wrap_styled() {\n        let style = anstyle::Style::new().bold();\n        let input = format!(\n            \"{style}12345{style:#} {style}12345{style:#} {style}12345{style:#} {style}12345{style:#}\"\n        );\n        let mut actual = StyledStr::new();\n        actual.push_string(input);\n        actual.wrap(20);\n        assert_data_eq!(\n            actual.ansi().to_string(),\n            str![[r#\"\n\u001b[1m12345\u001b[0m \u001b[1m12345\u001b[0m \u001b[1m12345\u001b[0m \u001b[1m\n12345\u001b[0m\n\"#]]\n        );\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 718,
+        "end_line": 745,
+        "start_byte_offset": 24651,
+        "end_byte_offset": 25542,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                help.push_str(sep);\n            }\n            help.push_str(spec_vals);\n\n            help.wrap(avail_chars);\n            help.indent(\"\", &trailing_indent);\n            self.writer.push_styled(&help);\n        }\n    }\n\n    /// Will use next line help on writing args.\n    fn will_args_wrap(&self, args: &[&Arg], longest: usize) -> bool {\n        args.iter()\n            .filter(|arg| should_show_arg(self.use_long, arg))\n            .any(|arg| {\n                let spec_vals = &self.spec_vals(arg);\n                self.arg_next_line_help(arg, spec_vals, longest)\n            })\n    }\n\n    fn arg_next_line_help(&self, arg: &Arg, spec_vals: &str, longest: usize) -> bool {\n        if self.next_line_help || arg.is_next_line_help_set() || self.use_long {\n            // setting_next_line\n            true\n        } else {\n            // force_next_line\n            let h = arg\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4653,
+        "end_line": 4666,
+        "start_byte_offset": 157206,
+        "end_byte_offset": 157784,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn stylized(&self, styles: &Styles, required: Option<bool>) -> StyledStr {\n        use std::fmt::Write as _;\n        let literal = styles.get_literal();\n\n        let mut styled = StyledStr::new();\n        // Write the name such --long or -l\n        if let Some(l) = self.get_long() {\n            let _ = write!(styled, \"{literal}--{l}{literal:#}\",);\n        } else if let Some(s) = self.get_short() {\n            let _ = write!(styled, \"{literal}-{s}{literal:#}\");\n        }\n        styled.push_styled(&self.stylize_arg_suffix(styles, required));\n        styled\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 167,
+        "end_line": 173,
+        "start_byte_offset": 4893,
+        "end_byte_offset": 5062,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<&'_ String> for StyledStr {\n    fn from(name: &'_ String) -> Self {\n        let mut styled = Self::new();\n        styled.push_str(name);\n        styled\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 745,
+        "end_line": 754,
+        "start_byte_offset": 25542,
+        "end_byte_offset": 25931,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "                .get_help()\n                .or_else(|| arg.get_long_help())\n                .unwrap_or_default();\n            let h_w = h.display_width() + display_width(spec_vals);\n            let taken = longest + TAB_WIDTH * 2;\n            self.term_w >= taken\n                && (taken as f32 / self.term_w as f32) > 0.40\n                && h_w > (self.term_w - taken)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 143,
+        "start_byte_offset": 5235,
+        "end_byte_offset": 5271,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    #[cfg(feature = \"unicode\")]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/core.rs",
+      "source_sha256": "0d45b1ebe8bba3e54e8bcbfec015be626d55803a0a46aef753eb3a4be3cabab4",
+      "range": {
+        "kind": "text",
+        "start_line": 157,
+        "end_line": 158,
+        "start_byte_offset": 5681,
+        "end_byte_offset": 5683,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 268,
+        "start_byte_offset": 7305,
+        "end_byte_offset": 7307,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 891,
+        "end_line": 892,
+        "start_byte_offset": 27712,
+        "end_byte_offset": 27714,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/mod.rs",
+      "source_sha256": "c2b552aced3607ad926c72ad6fb4ccf7dfb0df57185084f0c0427b9b5136b1c8",
+      "range": {
+        "kind": "text",
+        "start_line": 26,
+        "end_line": 26,
+        "start_byte_offset": 350,
+        "end_byte_offset": 366,
+        "start_byte_column": 0,
+        "end_byte_column": 16
+      },
+      "content": "pub mod styling;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 17
+}

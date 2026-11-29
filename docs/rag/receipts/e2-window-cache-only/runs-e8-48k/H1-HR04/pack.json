@@ -1,0 +1,968 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 39,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "/// Values per occurrence for an argument\n#[derive(Copy, Clone, PartialEq, Eq, Hash)]\npub struct ValueRange {\n    start_inclusive: usize,\n    end_inclusive: usize,\n}\n\nimpl ValueRange {\n    /// Nor argument values, or a flag\n    pub const EMPTY: Self = Self {\n        start_inclusive: 0,\n        end_inclusive: 0,\n    };\n\n    /// A single argument value, the most common case for options\n    pub const SINGLE: Self = Self {\n        start_inclusive: 1,\n        end_inclusive: 1,\n    };\n\n    #[cfg(debug_assertions)]\n    pub(crate) const OPTIONAL: Self = Self {\n        start_inclusive: 0,\n        end_inclusive: 1,\n    };\n\n    pub(crate) const FULL: Self = Self {\n        start_inclusive: 0,\n        end_inclusive: usize::MAX,\n    };\n\n    /// Create a range\n    ///\n    /// # Panics\n    ///\n    /// In debug builds, if the range accepts no values. For an exclusive range\n    /// (`start..end`) that means `end` must be greater than `start`, so both\n    /// reversed ranges like `10..5` and empty ranges like `5..5` panic.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 29,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 33
+      },
+      "content": "//! This module contains traits that are usable with the `#[derive(...)]`\n//! macros in `clap_derive`.\n\nuse crate::builder::PossibleValue;\nuse crate::{ArgMatches, Command, Error};\nuse std::convert::Infallible;\n\nuse std::ffi::OsString;\n\n/// Parse command-line arguments into `Self`.\n///\n/// The primary one-stop-shop trait used to create an instance of a `clap`\n/// [`Command`], conduct the parsing, and turn the resulting [`ArgMatches`] back\n/// into concrete instance of the user struct.\n///\n/// This trait is primarily a convenience on top of [`FromArgMatches`] +\n/// [`CommandFactory`] which uses those two underlying traits to build the two\n/// fundamental functions `parse` which uses the `std::env::args_os` iterator,\n/// and `parse_from` which allows the consumer to supply the iterator (along\n/// with fallible options for each).\n///\n/// See also [`Subcommand`] and [`Args`].\n///\n/// <div class=\"warning\">\n///\n/// **NOTE:** Deriving requires the `derive` feature flag\n///\n/// </div>\npub trait Parser: FromArgMatches "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 124,
+        "end_line": 132,
+        "start_byte_offset": 3382,
+        "end_byte_offset": 3667,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl std::ops::RangeBounds<usize> for ValueRange {\n    fn start_bound(&self) -> std::ops::Bound<&usize> {\n        std::ops::Bound::Included(&self.start_inclusive)\n    }\n\n    fn end_bound(&self) -> std::ops::Bound<&usize> {\n        std::ops::Bound::Included(&self.end_inclusive)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 140,
+        "end_line": 144,
+        "start_byte_offset": 3756,
+        "end_byte_offset": 3864,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<usize> for ValueRange {\n    fn from(fixed: usize) -> Self {\n        (fixed..=fixed).into()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1320,
+        "end_line": 1368,
+        "start_byte_offset": 39896,
+        "end_byte_offset": 41669,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl<T: TryFrom<i64> + Clone + Send + Sync> RangedI64ValueParser<T> {\n    /// Select full range of `i64`\n    pub fn new() -> Self {\n        Self::from(..)\n    }\n\n    /// Narrow the supported range\n    pub fn range<B: RangeBounds<i64>>(mut self, range: B) -> Self {\n        // Consideration: when the user does `value_parser!(u8).range()`\n        // - Avoid programming mistakes by accidentally expanding the range\n        // - Make it convenient to limit the range like with `..10`\n        let start = match range.start_bound() {\n            l @ std::ops::Bound::Included(i) => {\n                debug_assert!(\n                    self.bounds.contains(i),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n                );\n                l.cloned()\n            }\n            l @ std::ops::Bound::Excluded(i) => {\n                debug_assert!(\n                    self.bounds.contains(&i.saturating_add(1)),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n                );\n                l.cloned()\n            }\n            std::ops::Bound::Unbounded => self.bounds.start_bound().cloned(),\n        };\n        let end = match range.end_bound() {\n            l @ std::ops::Bound::Included(i) => {\n                debug_assert!(\n                    self.bounds.contains(i),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n                );\n                l.cloned()\n            }\n            l @ std::ops::Bound::Excluded(i) => {\n                debug_assert!(\n                    self.bounds.contains(&i.saturating_sub(1)),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1519,
+        "end_line": 1569,
+        "start_byte_offset": 46580,
+        "end_byte_offset": 48377,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl<T: TryFrom<u64>> RangedU64ValueParser<T> {\n    /// Select full range of `u64`\n    pub fn new() -> Self {\n        Self::from(..)\n    }\n\n    /// Narrow the supported range\n    pub fn range<B: RangeBounds<u64>>(mut self, range: B) -> Self {\n        // Consideration: when the user does `value_parser!(u8).range()`\n        // - Avoid programming mistakes by accidentally expanding the range\n        // - Make it convenient to limit the range like with `..10`\n        let start = match range.start_bound() {\n            l @ std::ops::Bound::Included(i) => {\n                debug_assert!(\n                    self.bounds.contains(i),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n                );\n                l.cloned()\n            }\n            l @ std::ops::Bound::Excluded(i) => {\n                debug_assert!(\n                    self.bounds.contains(&i.saturating_add(1)),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n                );\n                l.cloned()\n            }\n            std::ops::Bound::Unbounded => self.bounds.start_bound().cloned(),\n        };\n        let end = match range.end_bound() {\n            l @ std::ops::Bound::Included(i) => {\n                debug_assert!(\n                    self.bounds.contains(i),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n                );\n                l.cloned()\n            }\n            l @ std::ops::Bound::Excluded(i) => {\n                debug_assert!(\n                    self.bounds.contains(&i.saturating_sub(1)),\n                    \"{} must be in {:?}\",\n                    i,\n                    self.bounds\n                );\n                l.cloned()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 274,
+        "end_line": 282,
+        "start_byte_offset": 7893,
+        "end_byte_offset": 8277,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_range_from() {\n        let range: ValueRange = (5..).into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&5));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&usize::MAX));\n        assert!(!range.is_fixed());\n        assert!(range.is_multiple());\n        assert_eq!(range.num_values(), None);\n        assert!(range.takes_values());\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 147,
+        "end_line": 151,
+        "start_byte_offset": 3921,
+        "end_byte_offset": 4125,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(range: std::ops::Range<usize>) -> Self {\n        let start_inclusive = range.start;\n        let end_inclusive = range.end.saturating_sub(1);\n        Self::raw(start_inclusive, end_inclusive)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 146,
+        "end_line": 147,
+        "start_byte_offset": 3866,
+        "end_byte_offset": 3921,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl From<std::ops::Range<usize>> for ValueRange {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 151,
+        "end_line": 152,
+        "start_byte_offset": 4125,
+        "end_byte_offset": 4127,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 177,
+        "end_line": 181,
+        "start_byte_offset": 4826,
+        "end_byte_offset": 5027,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(range: std::ops::RangeInclusive<usize>) -> Self {\n        let start_inclusive = *range.start();\n        let end_inclusive = *range.end();\n        Self::raw(start_inclusive, end_inclusive)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1569,
+        "end_line": 1572,
+        "start_byte_offset": 48377,
+        "end_byte_offset": 48478,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            }\n            std::ops::Bound::Unbounded => self.bounds.end_bound().cloned(),\n        };\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1368,
+        "end_line": 1373,
+        "start_byte_offset": 41669,
+        "end_byte_offset": 41816,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                );\n                l.cloned()\n            }\n            std::ops::Bound::Unbounded => self.bounds.end_bound().cloned(),\n        };\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 161,
+        "end_line": 165,
+        "start_byte_offset": 4310,
+        "end_byte_offset": 4501,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(range: std::ops::RangeFrom<usize>) -> Self {\n        let start_inclusive = range.start;\n        let end_inclusive = usize::MAX;\n        Self::raw(start_inclusive, end_inclusive)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 296,
+        "end_line": 304,
+        "start_byte_offset": 8687,
+        "end_byte_offset": 9073,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_range_to_inclusive() {\n        let range: ValueRange = (..=10).into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&0));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&10));\n        assert!(!range.is_fixed());\n        assert!(range.is_multiple());\n        assert_eq!(range.num_values(), None);\n        assert!(range.takes_values());\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 260,
+        "start_byte_offset": 7090,
+        "end_byte_offset": 7474,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_range_inclusive() {\n        let range: ValueRange = (5..=10).into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&5));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&10));\n        assert!(!range.is_fixed());\n        assert!(range.is_multiple());\n        assert_eq!(range.num_values(), None);\n        assert!(range.takes_values());\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 64,
+        "end_line": 66,
+        "start_byte_offset": 1818,
+        "end_byte_offset": 1889,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn new(range: impl Into<Self>) -> Self {\n        range.into()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 271,
+        "start_byte_offset": 7492,
+        "end_byte_offset": 7875,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_range_full() {\n        let range: ValueRange = (..).into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&0));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&usize::MAX));\n        assert!(!range.is_fixed());\n        assert!(range.is_multiple());\n        assert_eq!(range.num_values(), None);\n        assert!(range.takes_values());\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 160,
+        "end_line": 161,
+        "start_byte_offset": 4251,
+        "end_byte_offset": 4310,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl From<std::ops::RangeFrom<usize>> for ValueRange {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 165,
+        "end_line": 166,
+        "start_byte_offset": 4501,
+        "end_byte_offset": 4503,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 285,
+        "end_line": 293,
+        "start_byte_offset": 8295,
+        "end_byte_offset": 8669,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_range_to() {\n        let range: ValueRange = (..10).into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&0));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&9));\n        assert!(!range.is_fixed());\n        assert!(range.is_multiple());\n        assert_eq!(range.num_values(), None);\n        assert!(range.takes_values());\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 185,
+        "end_line": 189,
+        "start_byte_offset": 5097,
+        "end_byte_offset": 5284,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(range: std::ops::RangeToInclusive<usize>) -> Self {\n        let start_inclusive = 0;\n        let end_inclusive = range.end;\n        Self::raw(start_inclusive, end_inclusive)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 241,
+        "end_line": 249,
+        "start_byte_offset": 6700,
+        "end_byte_offset": 7072,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_range() {\n        let range: ValueRange = (5..10).into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&5));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&9));\n        assert!(!range.is_fixed());\n        assert!(range.is_multiple());\n        assert_eq!(range.num_values(), None);\n        assert!(range.takes_values());\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 176,
+        "end_line": 177,
+        "start_byte_offset": 4762,
+        "end_byte_offset": 4826,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl From<std::ops::RangeInclusive<usize>> for ValueRange {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 181,
+        "end_line": 182,
+        "start_byte_offset": 5027,
+        "end_byte_offset": 5029,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1461,
+        "end_line": 1466,
+        "start_byte_offset": 44637,
+        "end_byte_offset": 44815,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(range: B) -> Self {\n        Self {\n            bounds: (range.start_bound().cloned(), range.end_bound().cloned()),\n            target: Default::default(),\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 169,
+        "end_line": 173,
+        "start_byte_offset": 4562,
+        "end_byte_offset": 4758,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(range: std::ops::RangeTo<usize>) -> Self {\n        let start_inclusive = 0;\n        let end_inclusive = range.end.saturating_sub(1);\n        Self::raw(start_inclusive, end_inclusive)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1658,
+        "end_line": 1663,
+        "start_byte_offset": 51273,
+        "end_byte_offset": 51451,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(range: B) -> Self {\n        Self {\n            bounds: (range.start_bound().cloned(), range.end_bound().cloned()),\n            target: Default::default(),\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 260,
+        "end_line": 263,
+        "start_byte_offset": 7474,
+        "end_byte_offset": 7492,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 271,
+        "end_line": 274,
+        "start_byte_offset": 7875,
+        "end_byte_offset": 7893,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 282,
+        "end_line": 285,
+        "start_byte_offset": 8277,
+        "end_byte_offset": 8295,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 293,
+        "end_line": 296,
+        "start_byte_offset": 8669,
+        "end_byte_offset": 8687,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 304,
+        "end_line": 305,
+        "start_byte_offset": 9073,
+        "end_byte_offset": 9075,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 168,
+        "end_line": 169,
+        "start_byte_offset": 4505,
+        "end_byte_offset": 4562,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl From<std::ops::RangeTo<usize>> for ValueRange {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 173,
+        "end_line": 174,
+        "start_byte_offset": 4758,
+        "end_byte_offset": 4760,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 184,
+        "end_line": 185,
+        "start_byte_offset": 5031,
+        "end_byte_offset": 5097,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl From<std::ops::RangeToInclusive<usize>> for ValueRange {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 189,
+        "end_line": 190,
+        "start_byte_offset": 5284,
+        "end_byte_offset": 5286,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 213,
+        "end_line": 241,
+        "start_byte_offset": 5842,
+        "end_byte_offset": 6700,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "mod test {\n    use super::*;\n\n    use std::ops::RangeBounds;\n\n    #[test]\n    fn from_fixed() {\n        let range: ValueRange = 5.into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&5));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&5));\n        assert!(range.is_fixed());\n        assert!(range.is_multiple());\n        assert_eq!(range.num_values(), Some(5));\n        assert!(range.takes_values());\n    }\n\n    #[test]\n    fn from_fixed_empty() {\n        let range: ValueRange = 0.into();\n        assert_eq!(range.start_bound(), std::ops::Bound::Included(&0));\n        assert_eq!(range.end_bound(), std::ops::Bound::Included(&0));\n        assert!(range.is_fixed());\n        assert!(!range.is_multiple());\n        assert_eq!(range.num_values(), Some(0));\n        assert!(!range.takes_values());\n    }\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 249,
+        "end_line": 252,
+        "start_byte_offset": 7072,
+        "end_byte_offset": 7090,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1458,
+        "end_line": 1461,
+        "start_byte_offset": 44526,
+        "end_byte_offset": 44637,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl<T: TryFrom<i64> + Clone + Send + Sync, B: RangeBounds<i64>> From<B>\n    for RangedI64ValueParser<T>\n{\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1466,
+        "end_line": 1467,
+        "start_byte_offset": 44815,
+        "end_byte_offset": 44817,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 204,
+        "start_byte_offset": 5965,
+        "end_byte_offset": 7799,
+        "start_byte_column": 0,
+        "end_byte_column": 7
+      },
+      "content": "//! Alternatively, you can use a struct for your subcommand's arguments:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands_alt.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! For example, if you have arguments of specific values you want to test for, you can derive\n//! [`ValueEnum`][super#valueenum-attributes]\n//! (any [`PossibleValue`] builder function can be used as a `#[value]` attribute on enum variants).\n//!\n//! This allows you specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!\n//! More generally, you can validate and parse into any data type with [`Arg::value_parser`].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_parse.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_parse.md\")]\n//!\n//! A [custom parser][TypedValueParser] can be used to improve the error messages or provide additional validation:\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_validate.rs\")]\n//! ```"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1657,
+        "end_line": 1658,
+        "start_byte_offset": 51188,
+        "end_byte_offset": 51273,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl<T: TryFrom<u64>, B: RangeBounds<u64>> From<B> for RangedU64ValueParser<T> {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1663,
+        "end_line": 1664,
+        "start_byte_offset": 51451,
+        "end_byte_offset": 51453,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1373,
+        "end_line": 1375,
+        "start_byte_offset": 41816,
+        "end_byte_offset": 41870,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "        self.bounds = (start, end);\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1572,
+        "end_line": 1574,
+        "start_byte_offset": 48478,
+        "end_byte_offset": 48532,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "        self.bounds = (start, end);\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4075,
+        "end_line": 4078,
+        "start_byte_offset": 138770,
+        "end_byte_offset": 138948,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn conflicts_with_all(mut self, names: impl IntoIterator<Item = impl Into<Id>>) -> Self {\n        self.conflicts.extend(names.into_iter().map(Into::into));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 1778,
+        "end_line": 1783,
+        "start_byte_offset": 61659,
+        "end_byte_offset": 61844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn raw(mut self, yes: bool) -> Self {\n        if yes {\n            self.num_vals.get_or_insert_with(|| (1..).into());\n        }\n        self.allow_hyphen_values(yes).last(yes)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 334,
+        "end_line": 337,
+        "start_byte_offset": 10105,
+        "end_byte_offset": 10269,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(value: std::ops::Range<i64>) -> Self {\n        let inner = RangedI64ValueParser::<i64>::new().range(value.start..value.end);\n        Self::from(inner)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 396,
+        "end_line": 399,
+        "start_byte_offset": 11935,
+        "end_byte_offset": 12094,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(value: std::ops::RangeFrom<i64>) -> Self {\n        let inner = RangedI64ValueParser::<i64>::new().range(value.start..);\n        Self::from(inner)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 333,
+        "end_line": 334,
+        "start_byte_offset": 10051,
+        "end_byte_offset": 10105,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl From<std::ops::Range<i64>> for ValueParser {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 337,
+        "end_line": 338,
+        "start_byte_offset": 10269,
+        "end_byte_offset": 10271,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 99,
+        "end_line": 101,
+        "start_byte_offset": 2747,
+        "end_byte_offset": 2821,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn takes_values(&self) -> bool {\n        self.end_inclusive != 0\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 48,
+        "start_byte_offset": 1861,
+        "end_byte_offset": 3061,
+        "start_byte_column": 59,
+        "end_byte_column": 3
+      },
+      "content": "\n//! - Easier cross-linking in documentation\n//! - Documentation parity\n//! - Tighter design feedback loop, ensuring all new features are designed with\n//!   derives in mind and easier to change `clap` in response to `structopt` bugs.\n//! - Clearer endorsement of `structopt`\n//!\n//! See also\n//! - [`clap` v3 CHANGELOG](https://github.com/clap-rs/clap/blob/v3-main/CHANGELOG.md#300---2021-12-31)\n//! - [`structopt` migration guide](https://github.com/clap-rs/clap/blob/v3-main/CHANGELOG.md#migrate-structopt)\n//!\n//! #### What are some reasons to use `clap`? (The Pitch)\n//!\n//! `clap` is as fast, and as lightweight as possible while still giving all the features you'd expect from a modern argument parser. In fact, for the amount and type of features `clap` offers it remains about as fast as `getopts`. If you use `clap`, when you just need some simple arguments parsed, you'll find it's a walk in the park. `clap` also makes it possible to represent extremely complex and advanced requirements without too much thought. `clap` aims to be intuitive, easy to use, and fully capable for wide variety use cases and needs.\n//!\n//! #### What are some reasons *not* to use `clap`? (The Anti Pitch)\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 365,
+        "end_line": 368,
+        "start_byte_offset": 11019,
+        "end_byte_offset": 11197,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(value: std::ops::RangeInclusive<i64>) -> Self {\n        let inner = RangedI64ValueParser::<i64>::new().range(value.start()..=value.end());\n        Self::from(inner)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 186,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6511,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 458,
+        "end_line": 461,
+        "start_byte_offset": 13724,
+        "end_byte_offset": 13889,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(value: std::ops::RangeToInclusive<i64>) -> Self {\n        let inner = RangedI64ValueParser::<i64>::new().range(..=value.end);\n        Self::from(inner)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 39,
+        "end_line": 64,
+        "start_byte_offset": 1024,
+        "end_byte_offset": 1818,
+        "start_byte_column": 4,
+        "end_byte_column": 4
+      },
+      "content": "///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::ValueRange;\n    /// let range = ValueRange::new(5);\n    /// let range = ValueRange::new(5..10);\n    /// let range = ValueRange::new(5..=10);\n    /// let range = ValueRange::new(5..);\n    /// let range = ValueRange::new(..10);\n    /// let range = ValueRange::new(..=10);\n    /// ```\n    ///\n    /// While these will panic:\n    /// ```should_panic\n    /// # use clap_builder as clap;\n    /// # use clap::builder::ValueRange;\n    /// let range = ValueRange::new(10..5);  // Panics! (reversed)\n    /// ```\n    /// ```should_panic\n    /// # use clap_builder as clap;\n    /// # use clap::builder::ValueRange;\n    /// let range = ValueRange::new(5..5);  // Panics! (empty)\n    /// ```\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/range.rs",
+      "source_sha256": "ecc8f3f9a3344b25504e854cbe10db989fa613bfc71d0207211beb1cbe42b13b",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 69,
+        "start_byte_offset": 1889,
+        "end_byte_offset": 1969,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    pub(crate) fn raw(start_inclusive: usize, end_inclusive: usize) -> Self {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 489,
+        "end_line": 492,
+        "start_byte_offset": 14617,
+        "end_byte_offset": 14763,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(value: std::ops::RangeFull) -> Self {\n        let inner = RangedI64ValueParser::<i64>::new().range(value);\n        Self::from(inner)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 250,
+        "start_byte_offset": 6698,
+        "end_byte_offset": 7195,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate_to<G, S, T>(\n    generator: G,\n    cmd: &mut Command,\n    bin_name: S,\n    out_dir: T,\n) -> Result<PathBuf, Error>\nwhere\n    G: Generator,\n    S: Into<String>,\n    T: Into<OsString>,\n{\n    cmd.set_bin_name(bin_name);\n\n    let out_dir = PathBuf::from(out_dir.into());\n    let file_name = generator.file_name(cmd.get_bin_name().unwrap());\n\n    let path = out_dir.join(file_name);\n    let mut file = File::create(&path)?;\n\n    _generate::<G>(generator, cmd, &mut file);\n    Ok(path)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 395,
+        "end_line": 396,
+        "start_byte_offset": 11877,
+        "end_byte_offset": 11935,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl From<std::ops::RangeFrom<i64>> for ValueParser {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 399,
+        "end_line": 400,
+        "start_byte_offset": 12094,
+        "end_byte_offset": 12096,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 55
+}

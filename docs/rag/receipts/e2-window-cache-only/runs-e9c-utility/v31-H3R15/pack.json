@@ -1,0 +1,383 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/action.rs",
+      "source_sha256": "121e3f3f18094a47a9ff122ee0b6b8b2f07f49c52a7745bd504cec17f95048d5",
+      "range": {
+        "kind": "text",
+        "start_line": 360,
+        "end_line": 372,
+        "start_byte_offset": 12079,
+        "end_byte_offset": 12468,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn takes_values(&self) -> bool {\n        match self {\n            Self::Set => true,\n            Self::Append => true,\n            Self::SetTrue => false,\n            Self::SetFalse => false,\n            Self::Count => false,\n            Self::Help => false,\n            Self::HelpShort => false,\n            Self::HelpLong => false,\n            Self::Version => false,\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2014,
+        "end_line": 2062,
+        "start_byte_offset": 70762,
+        "end_byte_offset": 72556,
+        "start_byte_column": 58,
+        "end_byte_column": 0
+      },
+      "content": "t no value is specified.\n    ///\n    /// See [`Arg::default_missing_value`].\n    ///\n    /// [`Arg::default_missing_value`]: Arg::default_missing_value()\n    #[inline]\n    #[must_use]\n    pub fn default_missing_values(self, vals: impl IntoIterator<Item = impl Into<OsStr>>) -> Self {\n        self.default_missing_values_os(vals)\n    }\n\n    /// Value for the argument when the flag is present but no value is specified.\n    ///\n    /// See [`Arg::default_missing_values`].\n    ///\n    /// [`Arg::default_missing_values`]: Arg::default_missing_values()\n    /// [`OsStr`]: std::ffi::OsStr\n    #[inline]\n    #[must_use]\n    pub fn default_missing_values_os(\n        mut self,\n        vals: impl IntoIterator<Item = impl Into<OsStr>>,\n    ) -> Self {\n        self.default_missing_vals = vals.into_iter().map(|s| s.into()).collect();\n        self\n    }\n\n    /// Read from `name` environment variable when argument is not present.\n    ///\n    /// If it is not present in the environment, then default\n    /// rules will apply.\n    ///\n    /// If user sets the argument in the environment:\n    /// - When [`Arg::action(ArgAction::Set)`] is not set, the flag is considered raised.\n    /// - When [`Arg::action(ArgAction::Set)`] is set,\n    ///   [`ArgMatches::get_one`][crate::ArgMatches::get_one] will\n    ///   return value of the environment variable.\n    ///\n    /// If user doesn't set the argument in the environment:\n    /// - When [`Arg::action(ArgAction::Set)`] is not set, the flag is considered off.\n    /// - When [`Arg::action(ArgAction::Set)`] is set,\n    ///   [`ArgMatches::get_one`][crate::ArgMatches::get_one] will\n    ///   return the default specified.\n    ///\n    /// Like with command-line values, this will be split by [`Arg::value_delimiter`].\n    ///\n    /// # Examples\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 109,
+        "start_byte_offset": 4665,
+        "end_byte_offset": 5388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//!   and [`Command::allow_external_subcommands`]\n//!   all affect the parser in similar but slightly different ways and which to use depends on your\n//!   application\n//!\n//! ### Value Parsing\n//!\n//! When reacting to a Flag (no Value),\n//! [`Arg::default_missing_values`] will be applied.\n//!\n//! The Value will be split by [`Arg::value_delimiter`].\n//!\n//! The Value will then be stored according to its [`ArgAction`].\n//! For most [`ArgAction`]s,\n//! the Value will be parsed according to [`ValueParser`]\n//! and stored in the [`ArgMatches`].\n\n#![allow(unused_imports)]\nuse clap_builder::Arg;\nuse clap_builder::ArgAction;\nuse clap_builder::ArgMatches;\nuse clap_builder::Command;\nuse clap_builder::builder::ValueParser;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 1736,
+        "end_line": 1787,
+        "start_byte_offset": 60110,
+        "end_byte_offset": 61903,
+        "start_byte_column": 63,
+        "end_byte_column": 0
+      },
+      "content": "cial\"]);\n    /// assert_eq!(m.get_one::<String>(\"location\").unwrap(), \"/home/clap\");\n    /// ```\n    /// [options]: Arg::action\n    /// [positional arguments]: Arg::index()\n    /// [`num_args(1..)`]: Arg::num_args()\n    /// [`num_args`]: Arg::num_args()\n    #[inline]\n    #[must_use]\n    pub fn value_terminator(mut self, term: impl IntoResettable<Str>) -> Self {\n        self.terminator = term.into_resettable().into_option();\n        self\n    }\n\n    /// Consume all following arguments.\n    ///\n    /// Do not parse them individually, but rather pass them in entirety.\n    ///\n    /// It is worth noting that setting this requires all values to come after a `--` to indicate\n    /// they should all be captured. For example:\n    ///\n    /// ```text\n    /// --foo something -- -v -v -v -b -b -b --baz -q -u -x\n    /// ```\n    ///\n    /// Will result in everything after `--` to be considered one raw argument. This behavior\n    /// may not be exactly what you are expecting and using [`Arg::trailing_var_arg`]\n    /// may be more appropriate.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Implicitly sets [`Arg::action(ArgAction::Set)`], [`Arg::num_args(1..)`],\n    /// [`Arg::allow_hyphen_values(true)`], and [`Arg::last(true)`] when set to `true`.\n    ///\n    /// </div>\n    ///\n    /// [`Arg::action(ArgAction::Set)`]: Arg::action()\n    /// [`Arg::num_args(1..)`]: Arg::num_args()\n    /// [`Arg::allow_hyphen_values(true)`]: Arg::allow_hyphen_values()\n    /// [`Arg::last(true)`]: Arg::last()\n    #[inline]\n    #[must_use]\n    pub fn raw(mut self, yes: bool) -> Self {\n        if yes {\n            self.num_vals.get_or_insert_with(|| (1..).into());\n        }\n        self.allow_hyphen_values(yes).last(yes)\n    }\n\n    /// Value for the argument when not present.\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 1974,
+        "end_line": 2014,
+        "start_byte_offset": 69221,
+        "end_byte_offset": 70762,
+        "start_byte_column": 66,
+        "end_byte_column": 58
+      },
+      "content": "ault (as usually done).\n    /// let m  = cli().get_matches_from(vec![\n    ///         \"prog\", \"--create=false\"\n    ///     ]);\n    /// assert_eq!(m.get_one::<bool>(\"create\").copied(), Some(false));\n    /// assert_eq!(m.value_source(\"create\"), Some(ValueSource::CommandLine));\n    ///\n    /// // finally, we will use the shortcut and only provide the argument without a value.\n    /// let m  = cli().get_matches_from(vec![\n    ///         \"prog\", \"--create\"\n    ///     ]);\n    /// assert_eq!(m.get_one::<bool>(\"create\").copied(), Some(true));\n    /// assert_eq!(m.value_source(\"create\"), Some(ValueSource::CommandLine));\n    /// ```\n    ///\n    /// [`Arg::action(ArgAction::Set)`]: Arg::action()\n    /// [`Arg::default_value`]: Arg::default_value()\n    #[inline]\n    #[must_use]\n    pub fn default_missing_value(mut self, val: impl IntoResettable<OsStr>) -> Self {\n        if let Some(val) = val.into_resettable().into_option() {\n            self.default_missing_values_os([val])\n        } else {\n            self.default_missing_vals.clear();\n            self\n        }\n    }\n\n    /// Value for the argument when the flag is present but no value is specified.\n    ///\n    /// See [`Arg::default_missing_value`].\n    ///\n    /// [`Arg::default_missing_value`]: Arg::default_missing_value()\n    /// [`OsStr`]: std::ffi::OsStr\n    #[inline]\n    #[must_use]\n    pub fn default_missing_value_os(self, val: impl Into<OsStr>) -> Self {\n        self.default_missing_values_os([val])\n    }\n\n    /// Value for the argument when the flag is present bu"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4577,
+        "end_line": 4622,
+        "start_byte_offset": 154399,
+        "end_byte_offset": 156213,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl Arg {\n    pub(crate) fn _build(&mut self) {\n        if self.action.is_none() {\n            if self.num_vals == Some(ValueRange::EMPTY) {\n                let action = ArgAction::SetTrue;\n                self.action = Some(action);\n            } else {\n                let action =\n                    if self.is_positional() && self.num_vals.unwrap_or_default().is_unbounded() {\n                        // Allow collecting arguments interleaved with flags\n                        //\n                        // Bounded values are probably a group and the user should explicitly opt-in to\n                        // Append\n                        ArgAction::Append\n                    } else {\n                        ArgAction::Set\n                    };\n                self.action = Some(action);\n            }\n        }\n        if let Some(action) = self.action.as_ref() {\n            if let Some(default_value) = action.default_value() {\n                if self.default_vals.is_empty() {\n                    self.default_vals = vec![default_value.into()];\n                }\n            }\n            if let Some(default_value) = action.default_missing_value() {\n                if self.default_missing_vals.is_empty() {\n                    self.default_missing_vals = vec![default_value.into()];\n                }\n            }\n        }\n\n        if self.value_parser.is_none() {\n            if let Some(default) = self.action.as_ref().and_then(|a| a.default_value_parser()) {\n                self.value_parser = Some(default);\n            } else {\n                self.value_parser = Some(super::ValueParser::string());\n            }\n        }\n\n        let val_names_len = self.val_names.len();\n        if val_names_len > 1 {\n            self.num_vals.get_or_insert(val_names_len.into());\n        } else {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 1146,
+        "end_line": 1191,
+        "start_byte_offset": 46240,
+        "end_byte_offset": 48009,
+        "start_byte_column": 38,
+        "end_byte_column": 0
+      },
+      "content": ">,\n        matcher: &mut ArgMatcher,\n    ) -> ClapResult<ParseResult> {\n        ok!(self.resolve_pending(matcher));\n\n        debug!(\n            \"Parser::react action={:?}, identifier={:?}, source={:?}\",\n            arg.get_action(),\n            ident,\n            source\n        );\n\n        // Process before `default_missing_values` to avoid it counting as values from the command\n        // line\n        if source == ValueSource::CommandLine {\n            ok!(self.verify_num_args(arg, &raw_vals));\n        }\n\n        if raw_vals.is_empty() {\n            // We assume this case is valid: require equals, but min_vals == 0.\n            if !arg.default_missing_vals.is_empty() {\n                debug!(\"Parser::react: has default_missing_vals\");\n                trailing_idx = None;\n                raw_vals.extend(\n                    arg.default_missing_vals\n                        .iter()\n                        .map(|s| s.as_os_str().to_owned()),\n                );\n            }\n        }\n\n        if let Some(val_delim) = arg.get_value_delimiter() {\n            if self.cmd.is_dont_delimit_trailing_values_set() && trailing_idx == Some(0) {\n                // Nothing to do\n            } else {\n                let mut val_delim_buffer = [0; 4];\n                let val_delim = val_delim.encode_utf8(&mut val_delim_buffer);\n                let mut split_raw_vals = Vec::with_capacity(raw_vals.len());\n                for (i, raw_val) in raw_vals.into_iter().enumerate() {\n                    if !raw_val.contains(val_delim)\n                        || (self.cmd.is_dont_delimit_trailing_values_set()\n                            && trailing_idx == Some(i))\n                    {\n                        split_raw_vals.push(raw_val);\n                    } else {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/flags.rs",
+      "source_sha256": "c4bdfcb70df8cb1e06ecc2fa709974169166e924cd1da39de5323b3984d90edf",
+      "range": {
+        "kind": "text",
+        "start_line": 245,
+        "end_line": 261,
+        "start_byte_offset": 6334,
+        "end_byte_offset": 6737,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn override_implicit_action() {\n    #[derive(Parser, PartialEq, Eq, Debug)]\n    struct Opt {\n        #[arg(long, action = clap::ArgAction::Set)]\n        arg: bool,\n    }\n\n    assert_eq!(\n        Opt { arg: false },\n        Opt::try_parse_from([\"test\", \"--arg\", \"false\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt { arg: true },\n        Opt::try_parse_from([\"test\", \"--arg\", \"true\"]).unwrap()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 181,
+        "end_line": 189,
+        "start_byte_offset": 6145,
+        "end_byte_offset": 6447,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_flag(&self, id: &str) -> bool {\n        *self\n            .get_one::<bool>(id)\n            .unwrap_or_else(|| {\n                panic!(\n                    \"arg `{id}`'s `ArgAction` should be one of `SetTrue`, `SetFalse` which should provide a default\"\n                )\n            })\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 688,
+        "end_line": 701,
+        "start_byte_offset": 22032,
+        "end_byte_offset": 22563,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn required_if_some_values_present_pass() {\n    let res = Command::new(\"ri\")\n        .arg(\n            Arg::new(\"cfg\")\n                .required_if_eq_all([(\"extra\", \"val\"), (\"option\", \"spec\")])\n                .action(ArgAction::Set)\n                .long(\"config\"),\n        )\n        .arg(Arg::new(\"extra\").action(ArgAction::Set).long(\"extra\"))\n        .arg(Arg::new(\"option\").action(ArgAction::Set).long(\"option\"))\n        .try_get_matches_from(vec![\"ri\", \"--extra\", \"val\"]);\n\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 813,
+        "end_line": 852,
+        "start_byte_offset": 29803,
+        "end_byte_offset": 31623,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "   /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"myapp\")\n    ///     .arg(Arg::new(\"option\")\n    ///         .short('o')\n    ///         .action(ArgAction::Set)\n    ///         .action(ArgAction::Append))\n    ///     .arg(Arg::new(\"flag\")\n    ///         .short('f')\n    ///         .action(ArgAction::Count))\n    ///     .get_matches_from(vec![\"myapp\", \"-o\", \"val1\", \"-f\", \"-o\", \"val2\", \"-f\"]);\n    ///            // ARGV indices: ^0       ^1    ^2      ^3    ^4    ^5      ^6\n    ///            // clap indices:                ^2      ^3          ^5      ^6\n    ///\n    /// assert_eq!(m.indices_of(\"option\").unwrap().collect::<Vec<_>>(), &[2, 5]);\n    /// assert_eq!(m.indices_of(\"flag\").unwrap().collect::<Vec<_>>(), &[6]);\n    /// ```\n    ///\n    /// One final example, which is an odd case; if we *don't* use  value delimiter as we did with\n    /// the first example above instead of `val1`, `val2` and `val3` all being distinc values, they\n    /// would all be a single value of `val1,val2,val3`, in which case they'd only receive a single\n    /// index.\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"myapp\")\n    ///     .arg(Arg::new(\"option\")\n    ///         .short('o')\n    ///         .action(ArgAction::Set)\n    ///         .num_args(1..))\n    ///     .get_matches_from(vec![\"myapp\", \"-o=val1,val2,val3\"]);\n    ///            // ARGV indices: ^0       ^1\n    ///            // clap indices:             ^2\n    ///            //\n    ///            // clap sees the above as 'myapp -o \"val1,val2,val3\"'\n    ///            //                         ^0    ^1  ^2\n    /// assert_eq!(m.indices_of(\"option\").unwrap().collect::<Vec<_>>(), &[2]);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 704,
+        "end_line": 718,
+        "start_byte_offset": 22573,
+        "end_byte_offset": 23177,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn required_if_all_values_present_fail() {\n    let res = Command::new(\"ri\")\n        .arg(\n            Arg::new(\"cfg\")\n                .required_if_eq_all([(\"extra\", \"val\"), (\"option\", \"spec\")])\n                .action(ArgAction::Set)\n                .long(\"config\"),\n        )\n        .arg(Arg::new(\"extra\").action(ArgAction::Set).long(\"extra\"))\n        .arg(Arg::new(\"option\").action(ArgAction::Set).long(\"option\"))\n        .try_get_matches_from(vec![\"ri\", \"--extra\", \"val\", \"--option\", \"spec\"]);\n\n    assert!(res.is_err());\n    assert_eq!(res.unwrap_err().kind(), ErrorKind::MissingRequiredArgument);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 986,
+        "end_line": 989,
+        "start_byte_offset": 33821,
+        "end_byte_offset": 33975,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn action(mut self, action: impl IntoResettable<ArgAction>) -> Self {\n        self.action = action.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 670,
+        "end_line": 685,
+        "start_byte_offset": 21427,
+        "end_byte_offset": 22022,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn required_if_all_values_present_pass() {\n    let res = Command::new(\"ri\")\n        .arg(\n            Arg::new(\"cfg\")\n                .required_if_eq_all([(\"extra\", \"val\"), (\"option\", \"spec\")])\n                .action(ArgAction::Set)\n                .long(\"config\"),\n        )\n        .arg(Arg::new(\"extra\").action(ArgAction::Set).long(\"extra\"))\n        .arg(Arg::new(\"option\").action(ArgAction::Set).long(\"option\"))\n        .try_get_matches_from(vec![\n            \"ri\", \"--extra\", \"val\", \"--option\", \"spec\", \"--config\", \"my.cfg\",\n        ]);\n\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 740,
+        "end_line": 755,
+        "start_byte_offset": 23874,
+        "end_byte_offset": 24560,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn required_if_any_all_values_present_fail() {\n    let res = Command::new(\"ri\")\n        .arg(\n            Arg::new(\"cfg\")\n                .required_if_eq_all([(\"extra\", \"val\"), (\"option\", \"spec\")])\n                .required_if_eq_any([(\"extra\", \"val2\"), (\"option\", \"spec2\")])\n                .action(ArgAction::Set)\n                .long(\"config\"),\n        )\n        .arg(Arg::new(\"extra\").action(ArgAction::Set).long(\"extra\"))\n        .arg(Arg::new(\"option\").action(ArgAction::Set).long(\"option\"))\n        .try_get_matches_from(vec![\"ri\", \"--extra\", \"val\", \"--option\", \"spec\"]);\n\n    assert!(res.is_err());\n    assert_eq!(res.unwrap_err().kind(), ErrorKind::MissingRequiredArgument);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 166,
+        "end_line": 181,
+        "start_byte_offset": 5665,
+        "end_byte_offset": 6145,
+        "start_byte_column": 4,
+        "end_byte_column": 4
+      },
+      "content": "/// let cmd = Command::new(\"mycmd\")\n    ///     .arg(\n    ///         Arg::new(\"flag\")\n    ///             .long(\"flag\")\n    ///             .action(clap::ArgAction::SetTrue)\n    ///     );\n    ///\n    /// let matches = cmd.clone().try_get_matches_from([\"mycmd\", \"--flag\"]).unwrap();\n    /// assert!(matches.contains_id(\"flag\"));\n    /// assert_eq!(\n    ///     matches.get_flag(\"flag\"),\n    ///     true\n    /// );\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 189,
+        "end_line": 220,
+        "start_byte_offset": 6447,
+        "end_byte_offset": 7470,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Iterate over values of a specific option or positional argument.\n    ///\n    /// i.e. an argument that takes multiple values at runtime.\n    ///\n    /// Returns an error if the wrong type was used.\n    ///\n    /// Returns `None` if the option wasn't present.\n    ///\n    /// # Panic\n    ///\n    /// If the argument definition and access mismatch.  To handle this case programmatically, see\n    /// [`ArgMatches::try_get_many`].\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, value_parser, ArgAction};\n    /// let m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"ports\")\n    ///         .action(ArgAction::Append)\n    ///         .value_parser(value_parser!(usize))\n    ///         .short('p')\n    ///         .required(true))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-p\", \"22\", \"-p\", \"80\", \"-p\", \"2020\"\n    ///     ]);\n    /// let vals: Vec<usize> = m.get_many(\"ports\")\n    ///     .expect(\"`port`is required\")\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1157,
+        "end_line": 1160,
+        "start_byte_offset": 45246,
+        "end_byte_offset": 45315,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) enum Action {\n    Explicit(Method),\n    Implicit(Ident),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 721,
+        "end_line": 737,
+        "start_byte_offset": 23187,
+        "end_byte_offset": 23864,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn required_if_any_all_values_present_pass() {\n    let res = Command::new(\"ri\")\n        .arg(\n            Arg::new(\"cfg\")\n                .required_if_eq_all([(\"extra\", \"val\"), (\"option\", \"spec\")])\n                .required_if_eq_any([(\"extra\", \"val2\"), (\"option\", \"spec2\")])\n                .action(ArgAction::Set)\n                .long(\"config\"),\n        )\n        .arg(Arg::new(\"extra\").action(ArgAction::Set).long(\"extra\"))\n        .arg(Arg::new(\"option\").action(ArgAction::Set).long(\"option\"))\n        .try_get_matches_from(vec![\n            \"ri\", \"--extra\", \"val\", \"--option\", \"spec\", \"--config\", \"my.cfg\",\n        ]);\n\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 3215,
+        "end_line": 3274,
+        "start_byte_offset": 109083,
+        "end_byte_offset": 110887,
+        "start_byte_column": 30,
+        "end_byte_column": 0
+      },
+      "content": "er\")\n    ///         .long(\"other\")\n    ///         .default_value_ifs([\n    ///             (\"flag\", ArgPredicate::IsPresent, Some(\"default\")),\n    ///             (\"opt\", ArgPredicate::Equals(\"channel\".into()), Some(\"chan\")),\n    ///         ]))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"--opt\", \"channel\", \"--flag\"\n    ///     ]);\n    ///\n    /// assert_eq!(m.get_one::<String>(\"other\").unwrap(), \"default\");\n    /// ```\n    /// [`Arg::action(ArgAction::Set)`]: Arg::action()\n    /// [`Arg::default_value_if`]: Arg::default_value_if()\n    #[must_use]\n    pub fn default_value_ifs(\n        mut self,\n        ifs: impl IntoIterator<\n            Item = (\n                impl Into<Id>,\n                impl Into<ArgPredicate>,\n                impl IntoResettable<OsStr>,\n            ),\n        >,\n    ) -> Self {\n        for (arg, predicate, default) in ifs {\n            self = self.default_value_if(arg, predicate, default);\n        }\n        self\n    }\n\n    /// Specifies multiple values and conditions in the same manner as [`Arg::default_values_if`].\n    ///\n    /// See [`Arg::default_values_if`].\n    ///\n    /// [`Arg::default_values_if`]: Arg::default_values_if()\n    #[must_use]\n    pub fn default_values_ifs(\n        mut self,\n        ifs: impl IntoIterator<\n            Item = (\n                impl Into<Id>,\n                impl Into<ArgPredicate>,\n                impl IntoIterator<Item = impl Into<OsStr>>,\n            ),\n        >,\n    ) -> Self {\n        for (arg, predicate, default) in ifs {\n            self = self.default_values_if(arg, predicate, default);\n        }\n        self\n    }\n\n    #[must_use]\n    #[doc(hidden)]\n    #[cfg_attr(\n        feature = \"deprecated\",\n        deprecated(since = \"4.0.0\", note = \"Replaced with `Arg::default_value_ifs`\")\n    )]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 1691,
+        "end_line": 1736,
+        "start_byte_offset": 58622,
+        "end_byte_offset": 60110,
+        "start_byte_column": 76,
+        "end_byte_column": 63
+      },
+      "content": "r more specific settings\n    /// for multiple values is used (such as [`num_args`]).\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This setting only applies to [options] and [positional arguments]\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** When the terminator is passed in on the command line, it is **not** stored as one\n    /// of the values\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// Arg::new(\"vals\")\n    ///     .action(ArgAction::Set)\n    ///     .num_args(1..)\n    ///     .value_terminator(\";\")\n    /// # ;\n    /// ```\n    ///\n    /// The following example uses two arguments, a sequence of commands, and the location in which\n    /// to perform them\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"cmds\")\n    ///         .action(ArgAction::Set)\n    ///         .num_args(1..)\n    ///         .allow_hyphen_values(true)\n    ///         .value_terminator(\";\"))\n    ///     .arg(Arg::new(\"location\"))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"find\", \"-type\", \"f\", \"-name\", \"special\", \";\", \"/home/clap\"\n    ///     ]);\n    /// let cmds: Vec<_> = m.get_many::<String>(\"cmds\").unwrap().collect();\n    /// assert_eq!(&cmds, &[\"find\", \"-type\", \"f\", \"-name\", \"spe"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 148,
+        "start_byte_offset": 3156,
+        "end_byte_offset": 5035,
+        "start_byte_column": 0,
+        "end_byte_column": 7
+      },
+      "content": "//! accept multiple occurrences, override the [action][Arg::action] with [`Append`][crate::ArgAction::Append]:\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option_mult.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option_mult.md\")]\n//!\n//! ### Flags\n//!\n//! Flags can also be switches that can be on/off:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_bool.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_bool.md\")]\n//!\n//! To accept multiple flags, use [`Count`][crate::ArgAction::Count]:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_count.md\")]\n//!\n//! ### Required\n//!\n//! By default, an [`Arg`] is optional which can be changed with\n//! [`required`][crate::Arg::required].\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_06_required.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_06_required.md\")]\n//!\n//! ### Defaults\n//!\n//! We've previously showed that arguments can be [`required`][crate::Arg::required] or optional.\n//! When optional, you work with a `Option` and can `unwrap_or`.  Alternatively, you can set\n//! [`Arg::default_value`][crate::Arg::default_value].\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_05_default_values.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_05_default_values.md\")]\n//!\n//! ### Subcommands\n//!\n//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4734,
+        "end_line": 4762,
+        "start_byte_offset": 160481,
+        "end_byte_offset": 161246,
+        "start_byte_column": 42,
+        "end_byte_column": 1
+      },
+      "content": "{\n                format!(\"[{val_name}]\")\n            } else {\n                format!(\"<{val_name}>\")\n            };\n\n            if n != 0 {\n                rendered.push(' ');\n            }\n            rendered.push_str(&arg_name);\n        }\n\n        let mut extra_values = false;\n        extra_values |= val_names.len() < num_vals.max_values();\n        if self.is_positional() && matches!(*self.get_action(), ArgAction::Append) {\n            extra_values = true;\n        }\n        if extra_values {\n            rendered.push_str(\"...\");\n        }\n\n        rendered\n    }\n\n    /// Either multiple values or occurrences\n    pub(crate) fn is_multiple(&self) -> bool {\n        self.is_multiple_values_set() || matches!(*self.get_action(), ArgAction::Append)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/mod.rs",
+      "source_sha256": "c2b552aced3607ad926c72ad6fb4ccf7dfb0df57185084f0c0427b9b5136b1c8",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 3,
+        "start_byte_offset": 48,
+        "end_byte_offset": 59,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "mod action;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/typed-derive/main.rs",
+      "source_sha256": "b1a0b3aa0013dec76a773a8c399069aea60f4e493dfb546c3368765d2e79de1b",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 7,
+        "start_byte_offset": 78,
+        "end_byte_offset": 91,
+        "start_byte_column": 0,
+        "end_byte_column": 13
+      },
+      "content": "mod implicit;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

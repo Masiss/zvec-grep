@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 84,
+        "start_byte_offset": 1953,
+        "end_byte_offset": 2977,
+        "start_byte_column": 0,
+        "end_byte_column": 56
+      },
+      "content": "pub struct Arg {\n    pub(crate) id: Id,\n    pub(crate) help: Option<StyledStr>,\n    pub(crate) long_help: Option<StyledStr>,\n    pub(crate) action: Option<ArgAction>,\n    pub(crate) value_parser: Option<super::ValueParser>,\n    pub(crate) conflicts: Vec<Id>,\n    pub(crate) settings: ArgFlags,\n    pub(crate) overrides: Vec<Id>,\n    pub(crate) groups: Vec<Id>,\n    pub(crate) requires: Vec<(ArgPredicate, Id)>,\n    pub(crate) r_ifs: Vec<(Id, OsStr)>,\n    pub(crate) r_ifs_all: Vec<(Id, OsStr)>,\n    pub(crate) r_unless: Vec<Id>,\n    pub(crate) r_unless_all: Vec<Id>,\n    pub(crate) short: Option<char>,\n    pub(crate) long: Option<Str>,\n    pub(crate) aliases: Vec<(Str, bool)>, // (name, visible)\n    pub(crate) short_aliases: Vec<(char, bool)>, // (name, visible)\n    pub(crate) disp_ord: Option<usize>,\n    pub(crate) val_names: Vec<Str>,\n    pub(crate) num_vals: Option<ValueRange>,\n    pub(crate) val_delim: Option<char>,\n    pub(crate) default_vals: Vec<OsStr>,\n    pub(crate) default_vals_ifs: Vec<(Id, ArgPredicate, "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/util/id.rs",
+      "source_sha256": "7fa7378e3183bbf0bf6970a57bd8baebc79ba235f030856637059689a6294b92",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 64,
+        "start_byte_offset": 427,
+        "end_byte_offset": 1451,
+        "start_byte_column": 0,
+        "end_byte_column": 7
+      },
+      "content": "pub struct Id(Str);\n\nimpl Id {\n    pub(crate) const HELP: &'static str = \"help\";\n    pub(crate) const VERSION: &'static str = \"version\";\n    pub(crate) const EXTERNAL: &'static str = \"\";\n\n    pub(crate) fn from_static_ref(name: &'static str) -> Self {\n        Self(Str::from_static_ref(name))\n    }\n\n    /// Get the raw string of the `Id`\n    pub fn as_str(&self) -> &str {\n        self.0.as_str()\n    }\n\n    pub(crate) fn as_internal_str(&self) -> &Str {\n        &self.0\n    }\n}\n\nimpl From<&'_ Self> for Id {\n    fn from(id: &'_ Self) -> Self {\n        id.clone()\n    }\n}\n\nimpl From<Str> for Id {\n    fn from(name: Str) -> Self {\n        Self(name)\n    }\n}\n\nimpl From<&'_ Str> for Id {\n    fn from(name: &'_ Str) -> Self {\n        Self(name.into())\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<String> for Id {\n    fn from(name: String) -> Self {\n        Self(name.into())\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<&'_ String> for Id {\n    fn from(name: &'_ String) -> Self {\n        Self(name.into())\n    }\n}\n\nimpl Fr"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 265,
+        "end_line": 312,
+        "start_byte_offset": 9373,
+        "end_byte_offset": 11170,
+        "start_byte_column": 25,
+        "end_byte_column": 0
+      },
+      "content": "cient, and easier than creating multiple hidden arguments as one only\n    /// needs to check for the existence of this command, and not all variants.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///             .short('t')\n    ///             .short_alias('e')\n    ///             .action(ArgAction::Set))\n    ///        .get_matches_from(vec![\n    ///             \"prog\", \"-e\", \"cool\"\n    ///         ]);\n    /// assert_eq!(m.get_one::<String>(\"test\").unwrap(), \"cool\");\n    /// ```\n    #[must_use]\n    pub fn short_alias(mut self, name: impl IntoResettable<char>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            debug_assert!(name != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((name, false));\n        } else {\n            self.short_aliases.clear();\n        }\n        self\n    }\n\n    /// Add aliases, which function as hidden long flags.\n    ///\n    /// This is more efficient, and easier than creating multiple hidden subcommands as one only\n    /// needs to check for the existence of this command, and not all variants.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///                     .long(\"test\")\n    ///                     .aliases([\"do-stuff\", \"do-tests\", \"tests\"])\n    ///                     .action(ArgAction::SetTrue)\n    ///                     .help(\"the file to add\")\n    ///                     .required(false))\n    ///             .get_matches_from(vec![\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 5080,
+        "end_line": 5088,
+        "start_byte_offset": 169628,
+        "end_byte_offset": 169877,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn option_display_single_short_alias() {\n        let mut o = Arg::new(\"opt\")\n            .short('a')\n            .action(ArgAction::Set)\n            .visible_short_alias('b');\n        o._build();\n\n        assert_eq!(o.to_string(), \"-a <opt>\");\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 5091,
+        "end_line": 5100,
+        "start_byte_offset": 169895,
+        "end_byte_offset": 170192,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn option_display_multiple_short_aliases() {\n        let mut o = Arg::new(\"opt\")\n            .short('a')\n            .action(ArgAction::Set)\n            .visible_short_aliases(['b', 'c', 'd'])\n            .short_alias('e');\n        o._build();\n\n        assert_eq!(o.to_string(), \"-a <opt>\");\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 3128,
+        "end_line": 3181,
+        "start_byte_offset": 106062,
+        "end_byte_offset": 107874,
+        "start_byte_column": 54,
+        "end_byte_column": 0
+      },
+      "content": "ith `Arg::default_value_if`\")\n    )]\n    pub fn default_value_if_os(\n        self,\n        arg_id: impl Into<Id>,\n        predicate: impl Into<ArgPredicate>,\n        default: impl IntoResettable<OsStr>,\n    ) -> Self {\n        self.default_value_if(arg_id, predicate, default)\n    }\n\n    /// Specifies multiple values and conditions in the same manner as [`Arg::default_value_if`].\n    ///\n    /// The method takes a slice of tuples in the `(arg, predicate, default)` format.\n    ///\n    /// Like with command-line values, this will be split by [`Arg::value_delimiter`].\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE**: The conditions are stored in order and evaluated in the same order. I.e. the first\n    /// if multiple conditions are true, the first one found will be applied and the ultimate value.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// First we use the default value only if another arg is present at runtime.\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"flag\")\n    ///         .long(\"flag\")\n    ///         .action(ArgAction::SetTrue))\n    ///     .arg(Arg::new(\"opt\")\n    ///         .long(\"opt\")\n    ///         .action(ArgAction::Set))\n    ///     .arg(Arg::new(\"other\")\n    ///         .long(\"other\")\n    ///         .default_value_ifs([\n    ///             (\"flag\", \"true\", Some(\"default\")),\n    ///             (\"opt\", \"channel\", Some(\"chan\")),\n    ///         ]))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"--opt\", \"channel\"\n    ///     ]);\n    ///\n    /// assert_eq!(m.get_one::<String>(\"other\").unwrap(), \"chan\");\n    /// ```\n    ///\n    /// Next we run the same test, but without providing `--flag`.\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 909,
+        "end_line": 953,
+        "start_byte_offset": 25153,
+        "end_byte_offset": 26936,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn setup_aliases() -> Command {\n    Command::new(\"ctest\")\n        .version(\"0.1\")\n        .arg(\n            Arg::new(\"dest\")\n                .short('d')\n                .long(\"destination\")\n                .value_name(\"FILE\")\n                .help(\"File to save into\")\n                .long_help(\"The Filepath to save into the result\")\n                .short_alias('q')\n                .short_aliases(['w', 'e'])\n                .alias(\"arg-alias\")\n                .aliases([\"do-stuff\", \"do-tests\"])\n                .visible_short_alias('t')\n                .visible_short_aliases(['i', 'o'])\n                .visible_alias(\"file\")\n                .visible_aliases([\"into\", \"to\"])\n                .action(ArgAction::Set),\n        )\n        .subcommand(\n            Command::new(\"rev\")\n                .short_flag('r')\n                .long_flag(\"inplace\")\n                .about(\"In place\")\n                .long_about(\"Change mode to work in place on source\")\n                .alias(\"subc-alias\")\n                .aliases([\"subc-do-stuff\", \"subc-do-tests\"])\n                .short_flag_alias('j')\n                .short_flag_aliases(['k', 'l'])\n                .long_flag_alias(\"subc-long-flag-alias\")\n                .long_flag_aliases([\"subc-long-do-stuff\", \"subc-long-do-tests\"])\n                .visible_alias(\"source\")\n                .visible_aliases([\"from\", \"onsource\"])\n                .visible_short_flag_alias('s')\n                .visible_short_flag_aliases(['f', 'g'])\n                .visible_long_flag_alias(\"origin\")\n                .visible_long_flag_aliases([\"path\", \"tryfrom\"])\n                .arg(\n                    Arg::new(\"input\")\n                        .value_name(\"INPUT\")\n                        .help(\"The source file\"),\n                ),\n        )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 434,
+        "end_line": 488,
+        "start_byte_offset": 15502,
+        "end_byte_offset": 17295,
+        "start_byte_column": 3,
+        "end_byte_column": 0
+      },
+      "content": " #[must_use]\n    pub fn visible_aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), true)));\n        self\n    }\n\n    /// Add aliases, which function as visible short flags.\n    ///\n    /// Like [`Arg::short_aliases`], except that they are visible inside the help message.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///                 .long(\"test\")\n    ///                 .action(ArgAction::SetTrue)\n    ///                 .visible_short_aliases(['t', 'e']))\n    ///        .get_matches_from(vec![\n    ///             \"prog\", \"-t\"\n    ///         ]);\n    /// assert_eq!(m.get_flag(\"test\"), true);\n    /// ```\n    #[must_use]\n    pub fn visible_short_aliases(mut self, names: impl IntoIterator<Item = char>) -> Self {\n        for n in names {\n            debug_assert!(n != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((n, true));\n        }\n        self\n    }\n\n    /// Specifies the index of a positional argument **starting at** 1.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** The index refers to position according to **other positional argument**. It does\n    /// not define position in the argument list as a whole.\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** You can optionally leave off the `index` method, and the index will be\n    /// assigned in order of evaluation. Utilizing the `index` method allows for setting\n    /// indexes out of order\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2691,
+        "end_line": 2698,
+        "start_byte_offset": 88744,
+        "end_byte_offset": 89001,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, false));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3000,
+        "end_line": 3004,
+        "start_byte_offset": 100769,
+        "end_byte_offset": 100966,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), true)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 346,
+        "end_line": 352,
+        "start_byte_offset": 12401,
+        "end_byte_offset": 12654,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn short_aliases(mut self, names: impl IntoIterator<Item = char>) -> Self {\n        for s in names {\n            debug_assert!(s != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((s, false));\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2858,
+        "end_line": 2905,
+        "start_byte_offset": 95256,
+        "end_byte_offset": 97038,
+        "start_byte_column": 7,
+        "end_byte_column": 0
+      },
+      "content": " This allows the subcommand to be accessed via *either* the\n    /// original name or the given alias. This is more efficient and easier\n    /// than creating hidden subcommands as one only needs to check for\n    /// the existence of this command and not all aliased variants.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** The alias defined with this method is *visible* from the help\n    /// message and displayed as if it were just another regular subcommand. If\n    /// looking for an alias that will not be displayed in the help message, see\n    /// [`Command::alias`].\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** When using aliases and checking for the existence of a\n    /// particular subcommand within an [`ArgMatches`] struct, one only needs to\n    /// search for the original name and not all aliases.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\")\n    ///         .visible_alias(\"do-stuff\"))\n    ///     .get_matches_from(vec![\"myprog\", \"do-stuff\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::alias`]: Command::alias()\n    #[must_use]\n    pub fn visible_alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, true));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }\n\n    /// Add an alias, which functions as  \"visible\" short flag subcommand\n    ///\n    /// This will automatically dispatch as if this subcommand was used. This is more efficient,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2820,
+        "end_line": 2826,
+        "start_byte_offset": 93772,
+        "end_byte_offset": 94035,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn short_flag_aliases(mut self, names: impl IntoIterator<Item = char>) -> Self {\n        for s in names {\n            debug_assert!(s != '-', \"short alias name cannot be `-`\");\n            self.short_flag_aliases.push((s, false));\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/mkeymap.rs",
+      "source_sha256": "7911271311ef9ab092069fe93e6b9d6b86d2637c50655f335a81361694c2edc9",
+      "range": {
+        "kind": "text",
+        "start_line": 165,
+        "end_line": 188,
+        "start_byte_offset": 4192,
+        "end_byte_offset": 4994,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn append_keys(keys: &mut Vec<Key>, arg: &Arg, index: usize) {\n    if let Some(pos_index) = arg.index {\n        let key = KeyType::Position(pos_index);\n        keys.push(Key { key, index });\n    } else {\n        if let Some(short) = arg.short {\n            let key = KeyType::Short(short);\n            keys.push(Key { key, index });\n        }\n        if let Some(long) = arg.long.clone() {\n            let key = KeyType::Long(long.into());\n            keys.push(Key { key, index });\n        }\n\n        for (short, _) in arg.short_aliases.iter() {\n            let key = KeyType::Short(*short);\n            keys.push(Key { key, index });\n        }\n        for (long, _) in arg.aliases.iter() {\n            let key = KeyType::Long(long.into());\n            keys.push(Key { key, index });\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2793,
+        "end_line": 2797,
+        "start_byte_offset": 92708,
+        "end_byte_offset": 92898,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), false)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 312,
+        "end_line": 346,
+        "start_byte_offset": 11170,
+        "end_byte_offset": 12401,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    ///                 \"prog\", \"--do-tests\"\n    ///             ]);\n    /// assert_eq!(m.get_flag(\"test\"), true);\n    /// ```\n    #[must_use]\n    pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|x| (x.into(), false)));\n        self\n    }\n\n    /// Add aliases, which functions as a hidden short flag.\n    ///\n    /// This is more efficient, and easier than creating multiple hidden subcommands as one only\n    /// needs to check for the existence of this command, and not all variants.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///                     .short('t')\n    ///                     .short_aliases(['e', 's'])\n    ///                     .action(ArgAction::SetTrue)\n    ///                     .help(\"the file to add\")\n    ///                     .required(false))\n    ///             .get_matches_from(vec![\n    ///                 \"prog\", \"-s\"\n    ///             ]);\n    /// assert_eq!(m.get_flag(\"test\"), true);\n    /// ```\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 352,
+        "end_line": 355,
+        "start_byte_offset": 12654,
+        "end_byte_offset": 12718,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Add an alias, which functions as a visible long flag.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/ripgrep.rs",
+      "source_sha256": "479a8266c4e0633a2e56858d36a5c74e463e165bafd90edb5f191bea28eebc29",
+      "range": {
+        "kind": "text",
+        "start_line": 288,
+        "end_line": 308,
+        "start_byte_offset": 19029,
+        "end_byte_offset": 19762,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn cmd<F>(_next_line_help: bool, doc: F) -> Command\nwhere\n    F: Fn(&'static str) -> &'static str,\n{\n    let arg = |name| Arg::new(name).help(doc(name));\n    let flag = |name| arg(name).long(name).action(ArgAction::SetTrue);\n\n    Command::new(\"ripgrep\")\n        .author(\"BurntSushi\") // simulating since it's only a bench\n        .version(\"0.4.0\") // Simulating\n        .about(ABOUT)\n        .max_term_width(100)\n        .override_usage(USAGE)\n        .help_template(TEMPLATE)\n        // Handle help/version manually to make their output formatting\n        // consistent with short/long views.\n        .disable_help_flag(true)\n        .disable_version_flag(true)\n        .arg(arg(\"help-short\").short('h'))\n        .arg(flag(\"help\"))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 404,
+        "end_line": 412,
+        "start_byte_offset": 14407,
+        "end_byte_offset": 14764,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_short_alias(mut self, name: impl IntoResettable<char>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            debug_assert!(name != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((name, true));\n        } else {\n            self.short_aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2660,
+        "end_line": 2691,
+        "start_byte_offset": 87655,
+        "end_byte_offset": 88744,
+        "start_byte_column": 15,
+        "end_byte_column": 4
+      },
+      "content": "eds to check for the existence of this command, and not all aliased variants.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Aliases defined with this method are *hidden* from the help\n    /// message. If you're looking for aliases that will be displayed in the help\n    /// message, see [`Command::visible_alias`].\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** When using aliases and checking for the existence of a\n    /// particular subcommand within an [`ArgMatches`] struct, one only needs to\n    /// search for the original name and not all aliases.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\")\n    ///         .alias(\"do-stuff\"))\n    ///     .get_matches_from(vec![\"myprog\", \"do-stuff\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::visible_alias`]: Command::visible_alias()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2698,
+        "end_line": 2711,
+        "start_byte_offset": 89001,
+        "end_byte_offset": 89459,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Add an alias, which functions as  \"hidden\" short flag subcommand\n    ///\n    /// This will automatically dispatch as if this subcommand was used. This is more efficient,\n    /// and easier than creating multiple hidden subcommands as one only needs to check for the\n    /// existence of this command, and not all variants.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/mkeymap.rs",
+      "source_sha256": "7911271311ef9ab092069fe93e6b9d6b86d2637c50655f335a81361694c2edc9",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 138,
+        "start_byte_offset": 1565,
+        "end_byte_offset": 3333,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl MKeyMap {\n    /// If any arg has corresponding key in this map, we can search the key with\n    /// `u64` (for positional argument), `char` (for short flag), `&str` and `OsString`\n    /// (for long flag)\n    pub(crate) fn contains<K>(&self, key: K) -> bool\n    where\n        KeyType: PartialEq<K>,\n    {\n        self.keys.iter().any(|x| x.key == key)\n    }\n\n    /// Push an argument in the map.\n    pub(crate) fn push(&mut self, new_arg: Arg) {\n        self.args.push(new_arg);\n    }\n\n    /// Find the arg have corresponding key in this map, we can search the key\n    /// with `u64` (for positional argument), `char` (for short flag), `&str` and\n    /// `OsString` (for long flag)\n    pub(crate) fn get<K: ?Sized>(&self, key: &K) -> Option<&Arg>\n    where\n        KeyType: PartialEq<K>,\n    {\n        self.keys\n            .iter()\n            .find(|k| &k.key == key)\n            .map(|k| &self.args[k.index])\n    }\n\n    /// Return iterators of all keys.\n    pub(crate) fn keys(&self) -> impl Iterator<Item = &KeyType> {\n        self.keys.iter().map(|x| &x.key)\n    }\n\n    /// Return iterators of all args.\n    pub(crate) fn args(&self) -> impl Iterator<Item = &Arg> {\n        self.args.iter()\n    }\n\n    /// Return mutable iterators of all args.\n    pub(crate) fn args_mut(&mut self) -> impl Iterator<Item = &mut Arg> {\n        self.args.iter_mut()\n    }\n\n    /// Mutate every argument.\n    pub(crate) fn mut_args<F>(&mut self, f: F)\n    where\n        F: FnMut(Arg) -> Arg,\n    {\n        let mut args = std::mem::take(&mut self.args);\n        self.args.extend(args.drain(..).map(f));\n    }\n\n    /// We need a lazy build here since some we may change args after creating\n    /// the map, you can checkout who uses `args_mut`.\n    pub(crate) fn _build(&mut self) {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2045,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 66090,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4989,
+        "end_line": 4992,
+        "start_byte_offset": 170357,
+        "end_byte_offset": 170541,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn short_flag_aliases_to(&self, flag: char) -> bool {\n        Some(flag) == self.short_flag\n            || self.get_all_short_flag_aliases().any(|alias| flag == alias)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 355,
+        "end_line": 399,
+        "start_byte_offset": 12718,
+        "end_byte_offset": 14244,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    ///\n    /// Like [`Arg::alias`], except that they are visible inside the help message.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///                 .visible_alias(\"something-awesome\")\n    ///                 .long(\"test\")\n    ///                 .action(ArgAction::Set))\n    ///        .get_matches_from(vec![\n    ///             \"prog\", \"--something-awesome\", \"coffee\"\n    ///         ]);\n    /// assert_eq!(m.get_one::<String>(\"test\").unwrap(), \"coffee\");\n    /// ```\n    /// [`Command::alias`]: Arg::alias()\n    #[must_use]\n    pub fn visible_alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, true));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }\n\n    /// Add an alias, which functions as a visible short flag.\n    ///\n    /// Like [`Arg::short_alias`], except that they are visible inside the help message.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///                 .long(\"test\")\n    ///                 .visible_short_alias('t')\n    ///                 .action(ArgAction::Set))\n    ///        .get_matches_from(vec![\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2718,
+        "end_line": 2726,
+        "start_byte_offset": 89763,
+        "end_byte_offset": 90128,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn short_flag_alias(mut self, name: impl IntoResettable<char>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            debug_assert!(name != '-', \"short alias name cannot be `-`\");\n            self.short_flag_aliases.push((name, false));\n        } else {\n            self.short_flag_aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3023,
+        "end_line": 3029,
+        "start_byte_offset": 101606,
+        "end_byte_offset": 101876,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_short_flag_aliases(mut self, names: impl IntoIterator<Item = char>) -> Self {\n        for s in names {\n            debug_assert!(s != '-', \"short alias name cannot be `-`\");\n            self.short_flag_aliases.push((s, true));\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2972,
+        "end_line": 3000,
+        "start_byte_offset": 99792,
+        "end_byte_offset": 100769,
+        "start_byte_column": 54,
+        "end_byte_column": 4
+      },
+      "content": "s *visible* from the help\n    /// message and displayed as if it were just another regular subcommand. If\n    /// looking for an alias that will not be displayed in the help message, see\n    /// [`Command::alias`].\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** When using aliases, and checking for the existence of a\n    /// particular subcommand within an [`ArgMatches`] struct, one only needs to\n    /// search for the original name and not all aliases.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\")\n    ///         .visible_aliases([\"do-stuff\", \"tests\"]))\n    ///     .get_matches_from(vec![\"myprog\", \"do-stuff\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::alias`]: Command::alias()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4986,
+        "end_line": 4989,
+        "start_byte_offset": 170176,
+        "end_byte_offset": 170357,
+        "start_byte_column": 19,
+        "end_byte_column": 4
+      },
+      "content": "is subcommand can be referred to as `name`. In other words,\n    /// check if `name` is the name of this short flag subcommand or is one of its short flag aliases.\n    #[inline]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2817,
+        "end_line": 2820,
+        "start_byte_offset": 93733,
+        "end_byte_offset": 93772,
+        "start_byte_column": 48,
+        "end_byte_column": 4
+      },
+      "content": "st\"));\n    /// ```\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3023,
+        "end_line": 3023,
+        "start_byte_offset": 101602,
+        "end_byte_offset": 101606,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 2
+}

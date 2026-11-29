@@ -1,0 +1,1148 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/powershell.rs",
+      "source_sha256": "db202dba067bc3ce2138eb79fff64a5beee7ba563214812dfbaeaf04371e1bae",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 62,
+        "start_byte_offset": 270,
+        "end_byte_offset": 1835,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Generator for PowerShell {\n    fn file_name(&self, name: &str) -> String {\n        format!(\"_{name}.ps1\")\n    }\n\n    fn generate(&self, cmd: &Command, buf: &mut dyn Write) {\n        self.try_generate(cmd, buf)\n            .expect(\"failed to write completion file\");\n    }\n\n    fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n        let bin_name = cmd\n            .get_bin_name()\n            .expect(\"crate::generate should have set the bin_name\");\n\n        let subcommands_cases = generate_inner(cmd, \"\");\n\n        write!(\n            buf,\n            r#\"\nusing namespace System.Management.Automation\nusing namespace System.Management.Automation.Language\n\nRegister-ArgumentCompleter -Native -CommandName '{bin_name}' -ScriptBlock {{\n    param($wordToComplete, $commandAst, $cursorPosition)\n\n    $commandElements = $commandAst.CommandElements\n    $command = @(\n        '{bin_name}'\n        for ($i = 1; $i -lt $commandElements.Count; $i++) {{\n            $element = $commandElements[$i]\n            if ($element -isnot [StringConstantExpressionAst] -or\n                $element.StringConstantType -ne [StringConstantType]::BareWord -or\n                $element.Value.StartsWith('-') -or\n                $element.Value -eq $wordToComplete) {{\n                break\n        }}\n        $element.Value\n    }}) -join ';'\n\n    $completions = @(switch ($command) {{{subcommands_cases}\n    }})\n\n    $completions.Where{{ $_.CompletionText -like \"$wordToComplete*\" }} |\n        Sort-Object -Property ListItemText\n}}\n\"#\n        )\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/bash.rs",
+      "source_sha256": "2c02f014b3fad283e830e336e65a6ec8d46493cbe8d110e2025367c2f4785908",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 84,
+        "start_byte_offset": 514,
+        "end_byte_offset": 2225,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n        let bin_name = cmd\n            .get_bin_name()\n            .expect(\"crate::generate should have set the bin_name\");\n\n        let fn_name = bin_name.replace('-', \"__\");\n\n        write!(\n            buf,\n            \"_{fn_name}() {{\n    local i cur prev opts cmd\n    COMPREPLY=()\n    if [[ \\\"${{BASH_VERSINFO[0]}}\\\" -ge 4 ]]; then\n        cur=\\\"$2\\\"\n    else\n        cur=\\\"${{COMP_WORDS[COMP_CWORD]}}\\\"\n    fi\n    prev=\\\"$3\\\"\n    cmd=\\\"\\\"\n    opts=\\\"\\\"\n\n    for i in \\\"${{COMP_WORDS[@]:0:COMP_CWORD}}\\\"\n    do\n        case \\\"${{cmd}},${{i}}\\\" in\n            \\\",$1\\\")\n                cmd=\\\"{cmd}\\\"\n                ;;{subcmds}\n            *)\n                ;;\n        esac\n    done\n\n    case \\\"${{cmd}}\\\" in\n        {cmd})\n            opts=\\\"{name_opts}\\\"\n            if [[ ${{cur}} == -* || ${{COMP_CWORD}} -eq 1 ]] ; then\n                COMPREPLY=( $(compgen -W \\\"${{opts}}\\\" -- \\\"${{cur}}\\\") )\n                return 0\n            fi\n            case \\\"${{prev}}\\\" in{name_opts_details}\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \\\"${{opts}}\\\" -- \\\"${{cur}}\\\") )\n            return 0\n            ;;{subcmd_details}\n    esac\n}}\n\nif [[ \\\"${{BASH_VERSINFO[0]}}\\\" -eq 4 && \\\"${{BASH_VERSINFO[1]}}\\\" -ge 4 || \\\"${{BASH_VERSINFO[0]}}\\\" -gt 4 ]]; then\n    complete -F _{fn_name} -o nosort -o bashdefault -o default {name}\nelse\n    complete -F _{fn_name} -o bashdefault -o default {name}\nfi\n\",\n            name = bin_name,\n            fn_name = fn_name,\n            cmd = fn_name,\n            name_opts = all_options_for_path(cmd, bin_name),\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 99,
+        "end_line": 102,
+        "start_byte_offset": 2955,
+        "end_byte_offset": 3090,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n        self.generate(cmd, buf);\n        Ok(())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/shell.rs",
+      "source_sha256": "158d862dc33be0307e191cb7b108f656382069d090142a763171500e96be32d2",
+      "range": {
+        "kind": "text",
+        "start_line": 89,
+        "end_line": 97,
+        "start_byte_offset": 2374,
+        "end_byte_offset": 2836,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_generate(&self, cmd: &clap::Command, buf: &mut dyn std::io::Write) -> Result<(), Error> {\n        match self {\n            Self::Bash => shells::Bash.try_generate(cmd, buf),\n            Self::Elvish => shells::Elvish.try_generate(cmd, buf),\n            Self::Fish => shells::Fish.try_generate(cmd, buf),\n            Self::PowerShell => shells::PowerShell.try_generate(cmd, buf),\n            Self::Zsh => shells::Zsh.try_generate(cmd, buf),\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 99,
+        "start_byte_offset": 1714,
+        "end_byte_offset": 2955,
+        "start_byte_column": 13,
+        "end_byte_column": 4
+      },
+      "content": "n generate(&self, cmd: &Command, buf: &mut dyn Write) {\n    ///         write!(buf, \"{cmd}\").unwrap();\n    ///     }\n    /// #   fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n    /// #       write!(buf, \"{cmd}\")\n    /// #   }\n    /// }\n    /// ```\n    fn generate(&self, cmd: &Command, buf: &mut dyn Write);\n\n    ///\n    /// Fallible version to generate output out of [`clap::Command`].\n    ///\n    /// # Examples\n    ///\n    /// The following example generator displays the [`clap::Command`]\n    /// as if it is printed using [`std::println`].\n    ///\n    /// ```\n    /// use std::{io::{Error, Write}, fmt::write};\n    /// use clap::Command;\n    /// use clap_complete::Generator;\n    ///\n    /// pub struct ClapDebug;\n    ///\n    /// impl Generator for ClapDebug {\n    /// #   fn file_name(&self, name: &str) -> String {\n    /// #       name.into()\n    /// #   }\n    /// #   fn generate(&self, cmd: &Command, buf: &mut dyn Write) {\n    /// #       self.try_generate(cmd, buf).expect(\"failed to write completion file\");\n    /// #   }\n    ///     fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n    ///         write!(buf, \"{cmd}\")\n    ///     }\n    /// }\n    /// ```\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 102,
+        "end_line": 103,
+        "start_byte_offset": 3090,
+        "end_byte_offset": 3092,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 20,
+        "start_byte_offset": 359,
+        "end_byte_offset": 513,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn generate(&self, cmd: &Command, buf: &mut dyn Write) {\n        self.try_generate(cmd, buf)\n            .expect(\"failed to write completion file\");\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/fish.rs",
+      "source_sha256": "a27b6b2d94af329cd605794dab1297c9921a4f77958b44b4382f53093f56605d",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 21,
+        "start_byte_offset": 445,
+        "end_byte_offset": 599,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn generate(&self, cmd: &Command, buf: &mut dyn Write) {\n        self.try_generate(cmd, buf)\n            .expect(\"failed to write completion file\");\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/elvish.rs",
+      "source_sha256": "14e8d7f8cc85ebb55226ccdfaea605139323b898eb2e7c4c063ef749d912f05a",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 21,
+        "start_byte_offset": 372,
+        "end_byte_offset": 526,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn generate(&self, cmd: &Command, buf: &mut dyn Write) {\n        self.try_generate(cmd, buf)\n            .expect(\"failed to write completion file\");\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/bash.rs",
+      "source_sha256": "2c02f014b3fad283e830e336e65a6ec8d46493cbe8d110e2025367c2f4785908",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 22,
+        "start_byte_offset": 354,
+        "end_byte_offset": 508,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn generate(&self, cmd: &Command, buf: &mut dyn Write) {\n        self.try_generate(cmd, buf)\n            .expect(\"failed to write completion file\");\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/src/lib.rs",
+      "source_sha256": "f0b96ab368bfb5edc0beb8bbab2a39b16fe2e7c3307fc282d04e7b377beab861",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 62,
+        "start_byte_offset": 1241,
+        "end_byte_offset": 1804,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_generate(\n        &self,\n        cmd: &Command,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error> {\n        let mut completions = String::new();\n\n        completions.push_str(\"module completions {\\n\\n\");\n\n        generate_completion(&mut completions, cmd, false);\n\n        for sub in cmd.get_subcommands() {\n            generate_completion(&mut completions, sub, true);\n        }\n\n        completions.push_str(\"}\\n\\n\");\n        completions.push_str(\"export use completions *\\n\");\n\n        buf.write_all(completions.as_bytes())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/elvish.rs",
+      "source_sha256": "14e8d7f8cc85ebb55226ccdfaea605139323b898eb2e7c4c063ef749d912f05a",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 56,
+        "start_byte_offset": 532,
+        "end_byte_offset": 1399,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n        let bin_name = cmd\n            .get_bin_name()\n            .expect(\"crate::generate should have set the bin_name\");\n\n        let subcommands_cases = generate_inner(cmd, \"\");\n\n        write!(\n            buf,\n            r#\"\nuse builtin;\nuse str;\n\nset edit:completion:arg-completer[{bin_name}] = {{|@words|\n    fn spaces {{|n|\n        builtin:repeat $n ' ' | str:join ''\n    }}\n    fn cand {{|text desc|\n        edit:complex-candidate $text &display=$text' '(spaces (- 14 (wcswidth $text)))$desc\n    }}\n    var command = '{bin_name}'\n    for word $words[1..-1] {{\n        if (str:has-prefix $word '-') {{\n            break\n        }}\n        set command = $command';'$word\n    }}\n    var completions = [{subcommands_cases}\n    ]\n    $completions[$command]\n}}\n\"#,\n        )\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/src/lib.rs",
+      "source_sha256": "f0b96ab368bfb5edc0beb8bbab2a39b16fe2e7c3307fc282d04e7b377beab861",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 41,
+        "start_byte_offset": 1072,
+        "end_byte_offset": 1235,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn generate(&self, cmd: &Command, buf: &mut dyn std::io::Write) {\n        self.try_generate(cmd, buf)\n            .expect(\"failed to write completion file\");\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/shell.rs",
+      "source_sha256": "158d862dc33be0307e191cb7b108f656382069d090142a763171500e96be32d2",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 89,
+        "start_byte_offset": 1788,
+        "end_byte_offset": 2374,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Generator for Shell {\n    fn file_name(&self, name: &str) -> String {\n        match self {\n            Self::Bash => shells::Bash.file_name(name),\n            Self::Elvish => shells::Elvish.file_name(name),\n            Self::Fish => shells::Fish.file_name(name),\n            Self::PowerShell => shells::PowerShell.file_name(name),\n            Self::Zsh => shells::Zsh.file_name(name),\n        }\n    }\n\n    fn generate(&self, cmd: &clap::Command, buf: &mut dyn std::io::Write) {\n        self.try_generate(cmd, buf)\n            .expect(\"failed to write completion file\");\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/shell.rs",
+      "source_sha256": "158d862dc33be0307e191cb7b108f656382069d090142a763171500e96be32d2",
+      "range": {
+        "kind": "text",
+        "start_line": 97,
+        "end_line": 98,
+        "start_byte_offset": 2836,
+        "end_byte_offset": 2838,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 38,
+        "start_byte_offset": 1008,
+        "end_byte_offset": 1050,
+        "start_byte_column": 4,
+        "end_byte_column": 46
+      },
+      "content": "fn file_name(&self, name: &str) -> String;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 38,
+        "start_byte_offset": 234,
+        "end_byte_offset": 1008,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait Generator {\n    /// Returns the file name that is created when this generator is called during compile time.\n    ///\n    /// # Panics\n    ///\n    /// May panic when called outside of the context of [`generate`] or [`generate_to`]\n    ///\n    /// # Examples\n    ///\n    /// ```\n    /// # use std::io::{Error, Write};\n    /// # use clap::Command;\n    /// use clap_complete::Generator;\n    ///\n    /// pub struct Fish;\n    ///\n    /// impl Generator for Fish {\n    ///     fn file_name(&self, name: &str) -> String {\n    ///         format!(\"{name}.fish\")\n    ///     }\n    /// #   fn generate(&self, cmd: &Command, buf: &mut dyn Write) {}\n    /// #   fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {Ok(())}\n    /// }\n    /// ```\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 62,
+        "start_byte_offset": 1050,
+        "end_byte_offset": 1714,
+        "start_byte_column": 46,
+        "end_byte_column": 13
+      },
+      "content": "\n\n    /// Generates output out of [`clap::Command`].\n    ///\n    /// # Panics\n    ///\n    /// May panic when called outside of the context of [`generate`] or [`generate_to`]\n    ///\n    /// # Examples\n    ///\n    /// The following example generator displays the [`clap::Command`]\n    /// as if it is printed using [`std::println`].\n    ///\n    /// ```\n    /// use std::{io::{Error, Write}, fmt::write};\n    /// use clap::Command;\n    /// use clap_complete::Generator;\n    ///\n    /// pub struct ClapDebug;\n    ///\n    /// impl Generator for ClapDebug {\n    /// #   fn file_name(&self, name: &str) -> String {\n    /// #       name.into()\n    /// #   }\n    ///     f"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/src/lib.rs",
+      "source_sha256": "f0b96ab368bfb5edc0beb8bbab2a39b16fe2e7c3307fc282d04e7b377beab861",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 38,
+        "start_byte_offset": 955,
+        "end_byte_offset": 1072,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Generator for Nushell {\n    fn file_name(&self, name: &str) -> String {\n        format!(\"{name}.nu\")\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/src/lib.rs",
+      "source_sha256": "f0b96ab368bfb5edc0beb8bbab2a39b16fe2e7c3307fc282d04e7b377beab861",
+      "range": {
+        "kind": "text",
+        "start_line": 41,
+        "end_line": 43,
+        "start_byte_offset": 1235,
+        "end_byte_offset": 1241,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/src/lib.rs",
+      "source_sha256": "f0b96ab368bfb5edc0beb8bbab2a39b16fe2e7c3307fc282d04e7b377beab861",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 63,
+        "start_byte_offset": 1804,
+        "end_byte_offset": 1806,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/elvish.rs",
+      "source_sha256": "14e8d7f8cc85ebb55226ccdfaea605139323b898eb2e7c4c063ef749d912f05a",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 18,
+        "start_byte_offset": 255,
+        "end_byte_offset": 372,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Generator for Elvish {\n    fn file_name(&self, name: &str) -> String {\n        format!(\"{name}.elv\")\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/elvish.rs",
+      "source_sha256": "14e8d7f8cc85ebb55226ccdfaea605139323b898eb2e7c4c063ef749d912f05a",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 23,
+        "start_byte_offset": 526,
+        "end_byte_offset": 532,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/elvish.rs",
+      "source_sha256": "14e8d7f8cc85ebb55226ccdfaea605139323b898eb2e7c4c063ef749d912f05a",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 57,
+        "start_byte_offset": 1399,
+        "end_byte_offset": 1401,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/fish.rs",
+      "source_sha256": "a27b6b2d94af329cd605794dab1297c9921a4f77958b44b4382f53093f56605d",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 51,
+        "start_byte_offset": 605,
+        "end_byte_offset": 1780,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n        let bin_name = cmd\n            .get_bin_name()\n            .expect(\"crate::generate should have set the bin_name\");\n\n        let name = escape_name(bin_name);\n        let mut needs_fn_name = &format!(\"__fish_{name}_needs_command\")[..];\n        let mut using_fn_name = &format!(\"__fish_{name}_using_subcommand\")[..];\n        // Given `git --git-dir somedir status`, using `__fish_seen_subcommand_from` won't help us\n        // find out `status` is the real subcommand, and not `somedir`. However, when there are no subcommands,\n        // there is no need to use our custom stubs.\n        if cmd.has_subcommands() {\n            gen_subcommand_helpers(&name, cmd, buf, needs_fn_name, using_fn_name);\n        } else {\n            needs_fn_name = \"__fish_use_subcommand\";\n            using_fn_name = \"__fish_seen_subcommand_from\";\n        }\n\n        let mut buffer = String::new();\n        gen_fish_inner(\n            bin_name,\n            &[],\n            cmd,\n            &mut buffer,\n            needs_fn_name,\n            using_fn_name,\n        );\n        write!(buf, \"{buffer}\")\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 61,
+        "start_byte_offset": 519,
+        "end_byte_offset": 1440,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_generate(&self, cmd: &Command, buf: &mut dyn Write) -> Result<(), Error> {\n        let bin_name = cmd\n            .get_bin_name()\n            .expect(\"crate::generate should have set the bin_name\");\n\n        write!(\n            buf,\n            \"#compdef {name}\n\nautoload -U is-at-least\n\n_{name}() {{\n    typeset -A opt_args\n    typeset -a _arguments_options\n    local ret=1\n\n    if is-at-least 5.2; then\n        _arguments_options=(-s -S -C)\n    else\n        _arguments_options=(-s -C)\n    fi\n\n    local context curcontext=\\\"$curcontext\\\" state line\n    {initial_args}{subcommands}\n}}\n\n{subcommand_details}\n\nif [ \\\"$funcstack[1]\\\" = \\\"_{name}\\\" ]; then\n    _{name} \\\"$@\\\"\nelse\n    compdef _{name} {name}\nfi\n\",\n            name = bin_name,\n            initial_args = get_args_of(cmd, None),\n            subcommands = get_subcommands_of(cmd),\n            subcommand_details = subcommand_details(cmd)\n        )\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/fish.rs",
+      "source_sha256": "a27b6b2d94af329cd605794dab1297c9921a4f77958b44b4382f53093f56605d",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 18,
+        "start_byte_offset": 329,
+        "end_byte_offset": 445,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Generator for Fish {\n    fn file_name(&self, name: &str) -> String {\n        format!(\"{name}.fish\")\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/fish.rs",
+      "source_sha256": "a27b6b2d94af329cd605794dab1297c9921a4f77958b44b4382f53093f56605d",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 23,
+        "start_byte_offset": 599,
+        "end_byte_offset": 605,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/fish.rs",
+      "source_sha256": "a27b6b2d94af329cd605794dab1297c9921a4f77958b44b4382f53093f56605d",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 52,
+        "start_byte_offset": 1780,
+        "end_byte_offset": 1782,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 17,
+        "start_byte_offset": 248,
+        "end_byte_offset": 359,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Generator for Zsh {\n    fn file_name(&self, name: &str) -> String {\n        format!(\"_{name}\")\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 22,
+        "start_byte_offset": 513,
+        "end_byte_offset": 519,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 61,
+        "end_line": 62,
+        "start_byte_offset": 1440,
+        "end_byte_offset": 1442,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 268,
+        "end_line": 280,
+        "start_byte_offset": 8143,
+        "end_byte_offset": 8602,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn print(&self) -> io::Result<()> {\n        let style = self.formatted();\n        let color_when = if matches!(\n            self.kind(),\n            ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,\n        ) {\n            self.inner.color_help_when\n        } else {\n            self.inner.color_when\n        };\n        let c = Colorizer::new(self.stream(), color_when).with_content(style.into_owned());\n        c.print()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 245,
+        "end_byte_offset": 300,
+        "start_byte_column": 4,
+        "end_byte_column": 59
+      },
+      "content": "fn try_str(&self) -> Result<&str, std::str::Utf8Error>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3988,
+        "end_line": 3991,
+        "start_byte_offset": 133659,
+        "end_byte_offset": 133842,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn find_subcommand(&self, name: impl AsRef<std::ffi::OsStr>) -> Option<&Self> {\n        let name = name.as_ref();\n        self.get_subcommands().find(|s| s.aliases_to(name))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3998,
+        "end_line": 4001,
+        "start_byte_offset": 134069,
+        "end_byte_offset": 134268,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn find_subcommand_mut(&mut self, name: impl AsRef<std::ffi::OsStr>) -> Option<&mut Self> {\n        let name = name.as_ref();\n        self.get_subcommands_mut().find(|s| s.aliases_to(name))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3967,
+        "end_line": 3988,
+        "start_byte_offset": 133028,
+        "end_byte_offset": 133659,
+        "start_byte_column": 8,
+        "end_byte_column": 4
+      },
+      "content": "line]\n    pub fn get_before_long_help(&self) -> Option<&StyledStr> {\n        self.before_long_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_help(&self) -> Option<&StyledStr> {\n        self.after_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_long_help(&self) -> Option<&StyledStr> {\n        self.after_long_help.as_ref()\n    }\n\n    /// Find subcommand such that its name or one of aliases equals `name`.\n    ///\n    /// This does not recurse through subcommands of subcommands.\n    #[inline]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3991,
+        "end_line": 3998,
+        "start_byte_offset": 133842,
+        "end_byte_offset": 134069,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    /// Find subcommand such that its name or one of aliases equals `name`, returning\n    /// a mutable reference to the subcommand.\n    ///\n    /// This does not recurse through subcommands of subcommands.\n    #[inline]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4001,
+        "end_line": 4022,
+        "start_byte_offset": 134268,
+        "end_byte_offset": 134821,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Iterate through the set of groups.\n    #[inline]\n    pub fn get_groups(&self) -> impl Iterator<Item = &ArgGroup> {\n        self.groups.iter()\n    }\n\n    /// Iterate through the set of arguments.\n    #[inline]\n    pub fn get_arguments(&self) -> impl Iterator<Item = &Arg> {\n        self.args.args()\n    }\n\n    /// Iterate through the *positionals* arguments.\n    #[inline]\n    pub fn get_positionals(&self) -> impl Iterator<Item = &Arg> {\n        self.get_arguments().filter(|a| a.is_positional())\n    }\n\n    /// Iterate through the *options*.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 293,
+        "end_line": 296,
+        "start_byte_offset": 8357,
+        "end_byte_offset": 8492,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn _generate<G: Generator>(generator: G, cmd: &mut Command, buf: &mut dyn Write) {\n    cmd.build();\n    generator.generate(cmd, buf);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/examples/completion.rs",
+      "source_sha256": "a6a4fd141dd2e339d5fc7f3f80b4825eee18f51f7bcb4a2123ddc2b3c942bb28",
+      "range": {
+        "kind": "text",
+        "start_line": 101,
+        "end_line": 109,
+        "start_byte_offset": 3027,
+        "end_byte_offset": 3313,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = build_cli().get_matches();\n\n    if let Some(generator) = matches.get_one::<Shell>(\"generator\") {\n        let mut cmd = build_cli();\n        eprintln!(\"Generating completion file for {generator}...\");\n        print_completions(*generator, &mut cmd);\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 186,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6511,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 250,
+        "start_byte_offset": 6698,
+        "end_byte_offset": 7195,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate_to<G, S, T>(\n    generator: G,\n    cmd: &mut Command,\n    bin_name: S,\n    out_dir: T,\n) -> Result<PathBuf, Error>\nwhere\n    G: Generator,\n    S: Into<String>,\n    T: Into<OsString>,\n{\n    cmd.set_bin_name(bin_name);\n\n    let out_dir = PathBuf::from(out_dir.into());\n    let file_name = generator.file_name(cmd.get_bin_name().unwrap());\n\n    let path = out_dir.join(file_name);\n    let mut file = File::create(&path)?;\n\n    _generate::<G>(generator, cmd, &mut file);\n    Ok(path)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 514,
+        "end_line": 519,
+        "start_byte_offset": 17061,
+        "end_byte_offset": 17349,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 202,
+        "end_line": 204,
+        "start_byte_offset": 6098,
+        "end_byte_offset": 6241,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn insert(&mut self, kind: ContextKind, value: ContextValue) -> Option<ContextValue> {\n        self.inner.context.insert(kind, value)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/lib.rs",
+      "source_sha256": "50fe2254dcb8ae036f675c15add90b23e400af179740e9c7dde36fadb0ffba42",
+      "range": {
+        "kind": "text",
+        "start_line": 99,
+        "end_line": 107,
+        "start_byte_offset": 3556,
+        "end_byte_offset": 3848,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn args(input: TokenStream) -> TokenStream {\n    let input: DeriveInput = parse_macro_input!(input);\n    derives::derive_args(&input)\n        .unwrap_or_else(|err| {\n            let dummy = dummies::args(&input.ident);\n            to_compile_error(err, dummy)\n        })\n        .into()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/04_01_possible.rs",
+      "source_sha256": "3d781b26d257061b55a957744c2dbd99c1d2346c151230fb18fe5f576d19585c",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 26,
+        "start_byte_offset": 27,
+        "end_byte_offset": 656,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = command!() // requires `cargo` feature\n        .arg(\n            arg!(<MODE>)\n                .help(\"What mode to run the program in\")\n                .value_parser([\"fast\", \"slow\"]),\n        )\n        .get_matches();\n\n    // Note, it's safe to call unwrap() because the arg is required\n    match matches\n        .get_one::<String>(\"MODE\")\n        .expect(\"'MODE' is required and parsing will fail if its missing\")\n        .as_str()\n    {\n        \"fast\" => {\n            println!(\"Hare\");\n        }\n        \"slow\" => {\n            println!(\"Tortoise\");\n        }\n        _ => unreachable!(),\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 499,
+        "end_line": 504,
+        "start_byte_offset": 16373,
+        "end_byte_offset": 16661,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/mod.rs",
+      "source_sha256": "b173a23f43e59d0095814c837f7af3b832c665e49db0a2a136a43c8b2c810ce8",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 49,
+        "start_byte_offset": 1457,
+        "end_byte_offset": 1471,
+        "start_byte_column": 0,
+        "end_byte_column": 14
+      },
+      "content": "mod generator;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/examples/completion-derive.rs",
+      "source_sha256": "e3fe06cb39faa5c3c4d46aeb7faab83680702cbf6d0084eac682a8722ef1d88b",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 83,
+        "start_byte_offset": 2539,
+        "end_byte_offset": 2831,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let opt = Opt::parse();\n\n    if let Some(generator) = opt.generator {\n        let mut cmd = Opt::command();\n        eprintln!(\"Generating completion file for {generator:?}...\");\n        print_completions(generator, &mut cmd);\n    } else {\n        println!(\"{opt:#?}\");\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/arg_matcher.rs",
+      "source_sha256": "4d515740dfe1d8875747e191c3bc1a8f5e5ac4e133e294f9d1025fe875c577b3",
+      "range": {
+        "kind": "text",
+        "start_line": 220,
+        "end_line": 225,
+        "start_byte_offset": 7422,
+        "end_byte_offset": 7665,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn start_trailing(&mut self) {\n        if let Some(pending) = &mut self.pending {\n            // Allow asserting its started on subsequent calls\n            pending.trailing_idx.get_or_insert(pending.raw_vals.len());\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/examples/exhaustive.rs",
+      "source_sha256": "fb7279ed457875be2d30f7a938e4cfe4e9cb41b6325b6596f3360428954a5fbb",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 20,
+        "start_byte_offset": 84,
+        "end_byte_offset": 606,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    #[cfg(feature = \"unstable-dynamic\")]\n    clap_complete::CompleteEnv::with_factory(cli)\n        // Avoid tests snapshotting a path into `target/`\n        .completer(\"exhaustive\")\n        .complete();\n\n    let matches = cli().get_matches();\n    if let Some(generator) = matches.get_one::<Shell>(\"generate\") {\n        let mut cmd = cli();\n        eprintln!(\"Generating completion file for {generator}...\");\n        print_completions(*generator, &mut cmd);\n        return;\n    }\n\n    println!(\"{matches:?}\");\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 284,
+        "end_line": 291,
+        "start_byte_offset": 8145,
+        "end_byte_offset": 8355,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate<G, S>(generator: G, cmd: &mut Command, bin_name: S, buf: &mut dyn Write)\nwhere\n    G: Generator,\n    S: Into<String>,\n{\n    cmd.set_bin_name(bin_name);\n    _generate::<G>(generator, cmd, buf);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 101,
+        "end_line": 125,
+        "start_byte_offset": 2689,
+        "end_byte_offset": 3421,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Man {\n    /// Generate the filename of the manual page\n    #[must_use]\n    pub fn get_filename(&self) -> String {\n        format!(\n            \"{}.{}\",\n            self.cmd\n                .get_display_name()\n                .unwrap_or_else(|| self.cmd.get_name()),\n            self.section\n        )\n    }\n\n    /// [Renders](Man::render) the manual page and writes it to a file\n    pub fn generate_to(\n        &self,\n        out_dir: impl AsRef<std::path::Path>,\n    ) -> Result<std::path::PathBuf, std::io::Error> {\n        let filepath = out_dir.as_ref().join(self.get_filename());\n        let mut file = std::fs::File::create(&filepath)?;\n        self.render(&mut file)?;\n        file.flush()?;\n        Ok(filepath)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/nested_subcommands.rs",
+      "source_sha256": "ccfb50714e2d04d145cff3e9f071e8c455e9c8cf3762f8cb5a9c8a5f99b5d89b",
+      "range": {
+        "kind": "text",
+        "start_line": 99,
+        "end_line": 108,
+        "start_byte_offset": 2299,
+        "end_byte_offset": 2701,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn test_badinput() {\n    let result = Opt::try_parse_from([\"test\", \"badcmd\"]);\n    assert!(result.is_err());\n    let result = Opt::try_parse_from([\"test\", \"add\", \"--verbose\"]);\n    assert!(result.is_err());\n    let result = Opt::try_parse_from([\"test\", \"--badopt\", \"add\"]);\n    assert!(result.is_err());\n    let result = Opt::try_parse_from([\"test\", \"add\", \"--badopt\"]);\n    assert!(result.is_err());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/05_01_assert.rs",
+      "source_sha256": "c42469ab8eeaaaab6dcec816459a934fb1380d208b14055d15e3e877b375bb20",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 11,
+        "start_byte_offset": 41,
+        "end_byte_offset": 334,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = cmd().get_matches();\n\n    // Note, it's safe to call unwrap() because the arg is required\n    let port: usize = *matches\n        .get_one::<usize>(\"PORT\")\n        .expect(\"'PORT' is required and parsing will fail if its missing\");\n    println!(\"PORT = {port}\");\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1888,
+        "start_byte_column": 0,
+        "end_byte_column": 70
+      },
+      "content": "//! ## CLI Concepts\n//!\n//! Note: this will be speaking towards the general case.\n//!\n//! ### Environmental context\n//!\n//! When you run a command line application, it is inside a terminal emulator, or terminal.\n//! This handles integration with the rest of your system including user input,\n//! rendering, etc.\n//!\n//! The terminal will run inside of itself an interactive shell.\n//! The shell is responsible for showing the prompt, receiving input including the command you are writing,\n//! letting that command take over until completion, and then repeating.\n//! This is called a read-eval-print loop, or REPL.\n//! Typically the shell will take the command you typed and split it into separate arguments,\n//! including handling of quoting, escaping, and globbing.\n//! The parsing and evaluation of the command is shell specific.\n//! The shell will then determine which application to run and then pass the full command-line as\n//! individual arguments to your program.\n//! These arguments are exposed in Rust as [`std::env::args_os`].\n//!\n//! Windows is an exception in Shell behavior in that the command is passed as an individual\n//! string, verbatim, and the application must split the arguments.\n//! [`std::env::args_os`] will handle the splitting for you but will not handle globs.\n//!\n//! Takeaways:\n//! - Your application will only see quotes that have been escaped within the shell\n//!   - e.g. to receive `message=\"hello world\"`, you may need to type `'message=\"hello world\"'` or `message=\\\"hello world\\\"`\n//! - If your applications needs to parse a string into arguments,\n//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 620,
+        "end_line": 622,
+        "start_byte_offset": 20475,
+        "end_byte_offset": 20534,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn debug_assert(mut self) {\n        self.build();\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/examples/test.rs",
+      "source_sha256": "5e97f0d5550c85c94cff72cc4945033446ec03d6172663cb65ba70c6a82daa67",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 12,
+        "start_byte_offset": 66,
+        "end_byte_offset": 309,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = cli().get_matches();\n    if matches.contains_id(\"generate\") {\n        let mut cmd = cli();\n        generate(Nushell, &mut cmd, \"test\", &mut std::io::stdout());\n    } else {\n        println!(\"{matches:?}\");\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/completion.rs",
+      "source_sha256": "1ddfaba6d2b86a77f9f9d01b97b9088a1c60fdfb170ca63a577e9df82771a502",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 45,
+        "start_byte_offset": 229,
+        "end_byte_offset": 1029,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn completion() {\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<completest_nu::NuRuntimeBuilder>(\"static\", \"test\");\n\n    let input = \"test -\\t\";\n    let expected = r#\"% test -\n--generate    generate\n--global    everywhere\n--help    Print help\n--version    Print version\n-V    Print version\n-h    Print help\n\"#;\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"test action -\\t\";\n    let expected = r#\"% test action -\n--choice    enum\n--count    number\n--global    everywhere\n--help    Print help\n--set    value\n--set-true    bool\n--version    Print version\n-V    Print version\n-h    Print help\n\"#;\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 394,
+        "end_line": 413,
+        "start_byte_offset": 15917,
+        "end_byte_offset": 16560,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static OVERRIDE_HELP: &str = r\"\nOverrides configure rustup to use a specific toolchain when\nrunning in a specific directory.\n\nDirectories can be assigned their own Rust toolchain with\n`rustup override`. When a directory has an override then\nany time `rustc` or `cargo` is run inside that directory,\nor one of its child directories, the override toolchain\nwill be invoked.\n\nTo pin to a specific nightly:\n\n    rustup override set nightly-2014-12-18\n\nOr a specific stable release:\n\n    rustup override set 1.0.0\n\nTo see the active toolchain use `rustup show`. To remove the override\nand use the default toolchain again, `rustup override unset`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/examples/completion-derive.rs",
+      "source_sha256": "e3fe06cb39faa5c3c4d46aeb7faab83680702cbf6d0084eac682a8722ef1d88b",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 71,
+        "start_byte_offset": 2390,
+        "end_byte_offset": 2537,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {\n    generate(generator, cmd, cmd.get_name().to_owned(), &mut io::stdout());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 218,
+        "end_line": 268,
+        "start_byte_offset": 6670,
+        "end_byte_offset": 8143,
+        "start_byte_column": 6,
+        "end_byte_column": 4
+      },
+      "content": "b fn use_stderr(&self) -> bool {\n        self.stream() == Stream::Stderr\n    }\n\n    pub(crate) fn stream(&self) -> Stream {\n        match self.kind() {\n            ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => Stream::Stdout,\n            _ => Stream::Stderr,\n        }\n    }\n\n    /// Returns the exit code that `.exit` will exit the process with.\n    ///\n    /// When the error's kind would print to `stderr` this returns `2`,\n    /// else it returns `0`.\n    pub fn exit_code(&self) -> i32 {\n        if self.use_stderr() {\n            USAGE_CODE\n        } else {\n            SUCCESS_CODE\n        }\n    }\n\n    /// Prints the error and exits.\n    ///\n    /// Depending on the error kind, this either prints to `stderr` and exits with a status of `2`\n    /// or prints to `stdout` and exits with a status of `0`.\n    pub fn exit(&self) -> ! {\n        // Swallow broken pipe errors\n        let _ = self.print();\n        std::process::exit(self.exit_code());\n    }\n\n    /// Prints formatted and colored error to `stdout` or `stderr` according to its error kind\n    ///\n    /// # Example\n    /// ```no_run\n    /// # use clap_builder as clap;\n    /// use clap::Command;\n    ///\n    /// match Command::new(\"Command\").try_get_matches() {\n    ///     Ok(matches) => {\n    ///         // do_something\n    ///     },\n    ///     Err(err) => {\n    ///         err.print().expect(\"Error writing Error\");\n    ///         // do_something\n    ///     },\n    /// };\n    /// ```\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/examples/completion.rs",
+      "source_sha256": "a6a4fd141dd2e339d5fc7f3f80b4825eee18f51f7bcb4a2123ddc2b3c942bb28",
+      "range": {
+        "kind": "text",
+        "start_line": 97,
+        "end_line": 99,
+        "start_byte_offset": 2878,
+        "end_byte_offset": 3025,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {\n    generate(generator, cmd, cmd.get_name().to_owned(), &mut io::stdout());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/03_06_required.rs",
+      "source_sha256": "9c22acc4913e769abf8bd687609c8cb7597412d5906294e4611ff7a2d324a4e9",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 14,
+        "start_byte_offset": 27,
+        "end_byte_offset": 325,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = command!() // requires `cargo` feature\n        .arg(Arg::new(\"name\").required(true))\n        .get_matches();\n\n    println!(\n        \"name: {:?}\",\n        matches\n            .get_one::<String>(\"name\")\n            .expect(\"clap `required` ensures its present\")\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 298,
+        "end_line": 308,
+        "start_byte_offset": 10728,
+        "end_byte_offset": 11194,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_str(input: &str, ignore_case: bool) -> Result<Self, String> {\n        Self::value_variants()\n            .iter()\n            .find(|v| {\n                v.to_possible_value()\n                    .expect(\"ValueEnum::value_variants contains only values with a corresponding ValueEnum::to_possible_value\")\n                    .matches(input, ignore_case)\n            })\n            .cloned()\n            .ok_or_else(|| format!(\"invalid variant: {input}\"))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/bash.rs",
+      "source_sha256": "2c02f014b3fad283e830e336e65a6ec8d46493cbe8d110e2025367c2f4785908",
+      "range": {
+        "kind": "text",
+        "start_line": 84,
+        "end_line": 88,
+        "start_byte_offset": 2225,
+        "end_byte_offset": 2419,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "            name_opts_details = option_details_for_path(cmd, bin_name),\n            subcmds = all_subcommands(cmd, &fn_name),\n            subcmd_details = subcommand_details(cmd)\n        )\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/lib.rs",
+      "source_sha256": "50fe2254dcb8ae036f675c15add90b23e400af179740e9c7dde36fadb0ffba42",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 46,
+        "start_byte_offset": 1232,
+        "end_byte_offset": 1542,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn value_enum(input: TokenStream) -> TokenStream {\n    let input: DeriveInput = parse_macro_input!(input);\n    derives::derive_value_enum(&input)\n        .unwrap_or_else(|err| {\n            let dummy = dummies::value_enum(&input.ident);\n            to_compile_error(err, dummy)\n        })\n        .into()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4254,
+        "end_line": 4260,
+        "start_byte_offset": 144636,
+        "end_byte_offset": 144885,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_short_and_visible_aliases(&self) -> Option<Vec<char>> {\n        let mut shorts = vec![self.short?];\n        if let Some(aliases) = self.get_visible_short_aliases() {\n            shorts.extend(aliases);\n        }\n        Some(shorts)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 246,
+        "start_byte_offset": 4666,
+        "end_byte_offset": 6465,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn complete() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"static\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive --empty-choice\n COMPLETING argument  \n--empty-choice empty-choice                                             \n--generate     generate                                                 \n--help         Print help                                               \n-h             Print help                                               \naction         action                                                   \nalias          alias                                                    \nempty          empty                                                    \nglobal         global                                                   \nhelp           Print this message or the help of the given subcommand(s)\nhint           hint                                                     \nlast           last                                                     \npacman         pacman                                                   \nquote          quote                                                    \nvalue          value                                                    \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive empty \\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\n% exhaustive empty \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\n% exhaustive --empty=\n\"#]];\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 49,
+        "start_byte_offset": 1677,
+        "end_byte_offset": 1907,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_parse() -> Result<Self, Error> {\n        let mut matches = ok!(<Self as CommandFactory>::command().try_get_matches());\n        <Self as FromArgMatches>::from_arg_matches_mut(&mut matches).map_err(format_error::<Self>)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4295,
+        "end_line": 4301,
+        "start_byte_offset": 145855,
+        "end_byte_offset": 146099,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_long_and_visible_aliases(&self) -> Option<Vec<&str>> {\n        let mut longs = vec![self.get_long()?];\n        if let Some(aliases) = self.get_visible_aliases() {\n            longs.extend(aliases);\n        }\n        Some(longs)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 321,
+        "end_line": 323,
+        "start_byte_offset": 11467,
+        "end_byte_offset": 11562,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_parse() -> Result<Self, Error> {\n        <T as Parser>::try_parse().map(Self::new)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4989,
+        "end_line": 4992,
+        "start_byte_offset": 170357,
+        "end_byte_offset": 170541,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn short_flag_aliases_to(&self, flag: char) -> bool {\n        Some(flag) == self.short_flag\n            || self.get_all_short_flag_aliases().any(|alias| flag == alias)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/lib.rs",
+      "source_sha256": "5ea6362c3fe3f140c837446310cc83afe689d7460ecc8533760836b751ab1a83",
+      "range": {
+        "kind": "text",
+        "start_line": 118,
+        "end_line": 118,
+        "start_byte_offset": 3808,
+        "end_byte_offset": 3816,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "mod ext;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

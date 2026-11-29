@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 907,
+        "end_line": 912,
+        "start_byte_offset": 27326,
+        "end_byte_offset": 27452,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl StringValueParser {\n    /// Implementation for [`ValueParser::string`]\n    pub fn new() -> Self {\n        Self {}\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 955,
+        "end_line": 960,
+        "start_byte_offset": 28479,
+        "end_byte_offset": 28610,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl OsStringValueParser {\n    /// Implementation for [`ValueParser::os_string`]\n    pub fn new() -> Self {\n        Self {}\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 997,
+        "end_line": 1002,
+        "start_byte_offset": 29429,
+        "end_byte_offset": 29558,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PathBufValueParser {\n    /// Implementation for [`ValueParser::path_buf`]\n    pub fn new() -> Self {\n        Self {}\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/multicall-busybox.rs",
+      "source_sha256": "84159f60d0cbd1bb498ce4a2ba38ba69eb8eb3bac53d477248f387958ff797b7",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 11,
+        "start_byte_offset": 101,
+        "end_byte_offset": 286,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn applet_commands() -> [Command; 2] {\n    [\n        Command::new(\"true\").about(\"does nothing successfully\"),\n        Command::new(\"false\").about(\"does nothing unsuccessfully\"),\n    ]\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3548,
+        "end_line": 3601,
+        "start_byte_offset": 120835,
+        "end_byte_offset": 122626,
+        "start_byte_column": 37,
+        "end_byte_column": 0
+      },
+      "content": "\")\n    ///             .subcommand_value_name(\"APPLET\")\n    ///             .subcommand_help_heading(\"APPLETS\")\n    ///             .subcommands(applet_commands()),\n    ///     )\n    ///     .subcommands(applet_commands());\n    /// // When called from the executable's canonical name\n    /// // its applets can be matched as subcommands.\n    /// let m = cmd.try_get_matches_from_mut(&[\"/usr/bin/busybox\", \"true\"]).unwrap();\n    /// assert_eq!(m.subcommand_name(), Some(\"busybox\"));\n    /// assert_eq!(m.subcommand().unwrap().1.subcommand_name(), Some(\"true\"));\n    /// // When called from a link named after an applet that applet is matched.\n    /// let m = cmd.get_matches_from(&[\"/usr/bin/true\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"true\"));\n    /// ```\n    ///\n    /// [`no_binary_name`]: crate::Command::no_binary_name\n    /// [`Command::subcommand_value_name`]: crate::Command::subcommand_value_name\n    /// [`Command::subcommand_help_heading`]: crate::Command::subcommand_help_heading\n    #[inline]\n    pub fn multicall(self, yes: bool) -> Self {\n        if yes {\n            self.setting(AppSettings::Multicall)\n        } else {\n            self.unset_setting(AppSettings::Multicall)\n        }\n    }\n\n    /// Sets the value name used for subcommands when printing usage and help.\n    ///\n    /// By default, this is \"COMMAND\".\n    ///\n    /// See also [`Command::subcommand_help_heading`]\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"sub1\"))\n    ///     .print_help()\n    /// # ;\n    /// ```\n    ///\n    /// will produce\n    ///\n    /// ```text\n    /// myprog\n    ///\n    /// Usage: myprog [COMMAND]\n    ///\n    /// Commands:\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2045,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 66090,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1950,
+        "end_line": 1996,
+        "start_byte_offset": 62947,
+        "end_byte_offset": 64355,
+        "start_byte_column": 50,
+        "end_byte_column": 15
+      },
+      "content": "table<Str>) -> Self {\n        self.author = author.into_resettable().into_option();\n        self\n    }\n\n    /// Sets the program's description for the short help (`-h`).\n    ///\n    /// If [`Command::long_about`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// See also [`crate_description!`](crate::crate_description!).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .about(\"Does really amazing things for great people\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn about(mut self, about: impl IntoResettable<StyledStr>) -> Self {\n        self.about = about.into_resettable().into_option();\n        self\n    }\n\n    /// Sets the program's description for the long help (`--help`).\n    ///\n    /// If not set, [`Command::about`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Only [`Command::about`] (short format) is used in completion\n    /// script generation in order to be concise.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .long_about(\n    /// \"Does really amazing things to great people. Now let's talk a little\n    ///  more i"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/multicall-busybox.rs",
+      "source_sha256": "84159f60d0cbd1bb498ce4a2ba38ba69eb8eb3bac53d477248f387958ff797b7",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 47,
+        "start_byte_offset": 288,
+        "end_byte_offset": 1592,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let cmd = Command::new(env!(\"CARGO_CRATE_NAME\"))\n        .multicall(true)\n        .subcommand(\n            Command::new(\"busybox\")\n                .arg_required_else_help(true)\n                .subcommand_value_name(\"APPLET\")\n                .subcommand_help_heading(\"APPLETS\")\n                .arg(\n                    Arg::new(\"install\")\n                        .long(\"install\")\n                        .help(\"Install hardlinks for all subcommands in path\")\n                        .exclusive(true)\n                        .action(ArgAction::Set)\n                        .default_missing_value(\"/usr/local/bin\")\n                        .value_parser(value_parser!(PathBuf)),\n                )\n                .subcommands(applet_commands()),\n        )\n        .subcommands(applet_commands());\n\n    let matches = cmd.get_matches();\n    let mut subcommand = matches.subcommand();\n    if let Some((\"busybox\", cmd)) = subcommand {\n        if cmd.contains_id(\"install\") {\n            unimplemented!(\"Make hardlinks to the executable here\");\n        }\n        subcommand = cmd.subcommand();\n    }\n    match subcommand {\n        Some((\"false\", _)) => exit(1),\n        Some((\"true\", _)) => exit(0),\n        _ => unreachable!(\"parser should ensure only valid subcommand names are used\"),\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3516,
+        "end_line": 3548,
+        "start_byte_offset": 119318,
+        "end_byte_offset": 120835,
+        "start_byte_column": 9,
+        "end_byte_column": 37
+      },
+      "content": "   .subcommand(Command::new(\"hostname\"))\n    ///     .subcommand(Command::new(\"dnsdomainname\"));\n    /// let m = cmd.try_get_matches_from_mut(&[\"/usr/bin/hostname\", \"dnsdomainname\"]);\n    /// assert!(m.is_err());\n    /// assert_eq!(m.unwrap_err().kind(), ErrorKind::UnknownArgument);\n    /// let m = cmd.get_matches_from(&[\"/usr/bin/dnsdomainname\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"dnsdomainname\"));\n    /// ```\n    ///\n    /// Busybox is another common example of a multicall executable\n    /// with a subcommmand for each applet that can be run directly,\n    /// e.g. with the `cat` applet being run by running `busybox cat`,\n    /// or with `cat` as a link to the `busybox` binary.\n    ///\n    /// This is desirable when the launcher program has additional options\n    /// or it is useful to run the applet without installing a symlink\n    /// e.g. to test the applet without installing it\n    /// or there may already be a command of that name installed.\n    ///\n    /// To make an applet usable as both a multicall link and a subcommand\n    /// the subcommands must be defined both in the top-level Command\n    /// and as subcommands of the \"main\" applet.\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// fn applet_commands() -> [Command; 2] {\n    ///     [Command::new(\"true\"), Command::new(\"false\")]\n    /// }\n    /// let mut cmd = Command::new(\"busybox\")\n    ///     .multicall(true)\n    ///     .subcommand(\n    ///         Command::new(\"busybox"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2214,
+        "end_line": 2261,
+        "start_byte_offset": 71489,
+        "end_byte_offset": 73143,
+        "start_byte_column": 78,
+        "end_byte_column": 0
+      },
+      "content": "l\n    /// still be auto-generated unless you specify a [`Command::override_help`] for\n    /// them as well.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// Command::new(\"myapp\")\n    ///     .override_help(\"myapp v1.0\\n\\\n    ///            Does awesome things\\n\\\n    ///            (C) me@mail.com\\n\\n\\\n    ///\n    ///            Usage: myapp <opts> <command>\\n\\n\\\n    ///\n    ///            Options:\\n\\\n    ///            -h, --help       Display this message\\n\\\n    ///            -V, --version    Display version info\\n\\\n    ///            -s <stuff>       Do something with stuff\\n\\\n    ///            -v               Be verbose\\n\\n\\\n    ///\n    ///            Commands:\\n\\\n    ///            help             Print this message\\n\\\n    ///            work             Do some work\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn override_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.help_str = help.into_resettable().into_option();\n        self\n    }\n\n    /// Sets the help template to be used, overriding the default format.\n    ///\n    /// Tags are given inside curly brackets.\n    ///\n    /// Valid tags are:\n    ///\n    ///   * `{name}`                - Display name for the (sub-)command.\n    ///   * `{bin}`                 - Binary name.(deprecated)\n    ///   * `{version}`             - Version number.\n    ///   * `{author}`              - Author information.\n    ///   * `{author-with-newline}` - Author followed by `\\n`.\n    ///   * `{author-section}`      - Author preceded and followed by `\\n`.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/subcommands.rs",
+      "source_sha256": "8504f08d61dbbbba9ec9f083861ec94295c364efded64e754e5e00ab71c2c9b1",
+      "range": {
+        "kind": "text",
+        "start_line": 428,
+        "end_line": 450,
+        "start_byte_offset": 11732,
+        "end_byte_offset": 12565,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn busybox_like_multicall() {\n    fn applet_commands() -> [Command; 2] {\n        [Command::new(\"true\"), Command::new(\"false\")]\n    }\n    let cmd = Command::new(\"busybox\")\n        .multicall(true)\n        .subcommand(Command::new(\"busybox\").defer(|cmd| cmd.subcommands(applet_commands())))\n        .subcommands(applet_commands());\n\n    let m = cmd\n        .clone()\n        .try_get_matches_from([\"busybox\", \"true\"])\n        .unwrap();\n    assert_eq!(m.subcommand_name(), Some(\"busybox\"));\n    assert_eq!(m.subcommand().unwrap().1.subcommand_name(), Some(\"true\"));\n\n    let m = cmd.clone().try_get_matches_from([\"true\"]).unwrap();\n    assert_eq!(m.subcommand_name(), Some(\"true\"));\n\n    let m = cmd.clone().try_get_matches_from([\"a.out\"]);\n    assert!(m.is_err());\n    assert_eq!(m.unwrap_err().kind(), ErrorKind::InvalidSubcommand);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 87,
+        "start_byte_offset": 1163,
+        "end_byte_offset": 1640,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static SIMPLE_TEMPLATE: &str = \"MyApp 1.0\nKevin K. <kbknapp@gmail.com>\nDoes awesome things\n\nUsage: MyApp [OPTIONS] <output> [COMMAND]\n\nCommands:\n  test  does testing things\n  help  Print this message or the help of the given subcommand(s)\n\nArguments:\n  <output>  Sets an optional output file\n\nOptions:\n  -c, --config <FILE>  Sets a custom config file\n  -d...                Turn debugging information on\n  -h, --help           Print help\n  -V, --version        Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 67,
+        "start_byte_offset": 684,
+        "end_byte_offset": 1161,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static CUSTOM_TEMPL_HELP: &str = \"MyApp 1.0\nKevin K. <kbknapp@gmail.com>\nDoes awesome things\n\nUsage: MyApp [OPTIONS] <output> [COMMAND]\n\nOptions:\n  -c, --config <FILE>  Sets a custom config file\n  -d...                Turn debugging information on\n  -h, --help           Print help\n  -V, --version        Print version\nArguments:\n  <output>  Sets an optional output file\nCommands:\n  test  does testing things\n  help  Print this message or the help of the given subcommand(s)\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_predicate.rs",
+      "source_sha256": "4fe55fdd0441acb1577f28188c86f920df4863f451a7dcad8e050dbb6e1e7516",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 13,
+        "start_byte_offset": 267,
+        "end_byte_offset": 412,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub enum ArgPredicate {\n    /// Is the argument present?\n    IsPresent,\n    /// Does the argument match the specified value?\n    Equals(OsStr),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/issues.rs",
+      "source_sha256": "bf47e8e958f95623b7c334b4b1f3d5671948972f16c9e7d6dcdfe5e639619ba2",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 133,
+        "start_byte_offset": 2272,
+        "end_byte_offset": 3101,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_418() {\n    #[derive(Debug, Parser)]\n    struct Opts {\n        #[command(subcommand)]\n        /// The command to run\n        command: Command,\n    }\n\n    #[derive(Debug, Subcommand)]\n    enum Command {\n        /// Reticulate the splines\n        #[command(visible_alias = \"ret\")]\n        Reticulate {\n            /// How many splines\n            num_splines: u8,\n        },\n        /// Frobnicate the rest\n        #[command(visible_alias = \"frob\")]\n        Frobnicate,\n    }\n\n    let help = utils::get_long_help::<Opts>();\n    assert_data_eq!(help, str![[r#\"\nUsage: clap <COMMAND>\n\nCommands:\n  reticulate  Reticulate the splines [alias: ret]\n  frobnicate  Frobnicate the rest [alias: frob]\n  help        Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help\n          Print help\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 148,
+        "end_line": 200,
+        "start_byte_offset": 3308,
+        "end_byte_offset": 4441,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn top_long_doc_comment_both_help_long_help() {\n    /// Lorem ipsumclap\n    #[derive(Parser, Debug)]\n    #[command(name = \"lorem-ipsum\", about = \"Dolor sit amet\")]\n    struct LoremIpsum {\n        #[command(subcommand)]\n        foo: SubCommand,\n    }\n\n    #[derive(Parser, Debug)]\n    pub(crate) enum SubCommand {\n        /// DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n        ///\n        /// Or something else\n        Foo {\n            #[arg(help = \"foo\")]\n            bars: String,\n        },\n    }\n\n    let short_help = utils::get_help::<LoremIpsum>();\n    let long_help = utils::get_subcommand_long_help::<LoremIpsum>(\"foo\");\n\n    assert_data_eq!(short_help, str![[r#\"\nDolor sit amet\n\nUsage: lorem-ipsum <COMMAND>\n\nCommands:\n  foo   DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n  help  Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help  Print help\n\n\"#]].raw());\n    assert_data_eq!(long_help, str![[r#\"\nDO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n\nOr something else\n\nUsage: foo <BARS>\n\nArguments:\n  <BARS>\n          foo\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/repl.rs",
+      "source_sha256": "972ed0b06962f9daf20b7cee5dd6dc873fc31747e84bce646c0e057678c653f3",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 82,
+        "start_byte_offset": 1376,
+        "end_byte_offset": 2262,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn cli() -> Command {\n    // strip out usage\n    const PARSER_TEMPLATE: &str = \"\\\n        {all-args}\n    \";\n    // strip out name/version\n    const APPLET_TEMPLATE: &str = \"\\\n        {about-with-newline}\\n\\\n        {usage-heading}\\n    {usage}\\n\\\n        \\n\\\n        {all-args}{after-help}\\\n    \";\n\n    Command::new(\"repl\")\n        .multicall(true)\n        .arg_required_else_help(true)\n        .subcommand_required(true)\n        .subcommand_value_name(\"APPLET\")\n        .subcommand_help_heading(\"APPLETS\")\n        .help_template(PARSER_TEMPLATE)\n        .subcommand(\n            Command::new(\"ping\")\n                .about(\"Get a response\")\n                .help_template(APPLET_TEMPLATE),\n        )\n        .subcommand(\n            Command::new(\"quit\")\n                .alias(\"exit\")\n                .about(\"Quit the REPL\")\n                .help_template(APPLET_TEMPLATE),\n        )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 470,
+        "end_line": 511,
+        "start_byte_offset": 15312,
+        "end_byte_offset": 16844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_args(&mut self, args: &[&Arg], _category: &str, sort_key: ArgSortKey) {\n        debug!(\"HelpTemplate::write_args {_category}\");\n        // The shortest an arg can legally be is 2 (i.e. '-x')\n        let mut longest = 2;\n        let mut ord_v = BTreeMap::new();\n\n        // Determine the longest\n        for &arg in args.iter().filter(|arg| {\n            // If it's NextLineHelp we don't care to compute how long it is because it may be\n            // NextLineHelp on purpose simply *because* it's so long and would throw off all other\n            // args alignment\n            should_show_arg(self.use_long, arg)\n        }) {\n            let width = display_width(&arg.to_string());\n            let actual_width = if arg.get_long().is_some() {\n                width + SHORT_SIZE\n            } else {\n                width\n            };\n            longest = longest.max(actual_width);\n            debug!(\n                \"HelpTemplate::write_args: arg={:?} longest={}\",\n                arg.get_id(),\n                longest\n            );\n\n            let key = (sort_key)(arg);\n            ord_v.insert(key, arg);\n        }\n\n        let next_line_help = self.will_args_wrap(args, longest);\n\n        for (i, (_, arg)) in ord_v.iter().enumerate() {\n            if i != 0 {\n                self.writer.push_str(\"\\n\");\n                if next_line_help && self.use_long {\n                    self.writer.push_str(\"\\n\");\n                }\n            }\n            self.write_arg(arg, next_line_help, longest);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/issues.rs",
+      "source_sha256": "bf47e8e958f95623b7c334b4b1f3d5671948972f16c9e7d6dcdfe5e639619ba2",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 95,
+        "start_byte_offset": 1605,
+        "end_byte_offset": 2262,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_324() {\n    fn my_version() -> &'static str {\n        \"MY_VERSION\"\n    }\n\n    #[derive(Parser)]\n    #[command(version = my_version())]\n    #[command(help_template = utils::FULL_TEMPLATE)]\n    struct Opt {\n        #[command(subcommand)]\n        _cmd: SubCommand,\n    }\n\n    #[derive(Subcommand)]\n    enum SubCommand {\n        Start,\n    }\n\n    let help = utils::get_long_help::<Opt>();\n    assert_data_eq!(help, str![[r#\"\nclap MY_VERSION\n\nUsage: clap <COMMAND>\n\nCommands:\n  start  \n  help   Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help\n          Print help\n\n  -V, --version\n          Print version\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2388,
+        "end_line": 2407,
+        "start_byte_offset": 64276,
+        "end_byte_offset": 64735,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn show_short_about_issue_897() {\n    let cmd = Command::new(\"ctest\").version(\"0.1\").subcommand(\n        Command::new(\"foo\")\n            .version(\"0.1\")\n            .about(\"About foo\")\n            .long_about(\"Long about foo\"),\n    );\n\n    let expected = str![[r#\"\nAbout foo\n\nUsage: ctest foo\n\nOptions:\n  -h, --help     Print help (see more with '--help')\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest foo -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 168,
+        "start_byte_offset": 4432,
+        "end_byte_offset": 6294,
+        "start_byte_column": 0,
+        "end_byte_column": 46
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.md\")]\n//!\n//! This also shows that any[`Arg`] method may be used as an attribute.\n//!\n//! ### Optional\n//!\n//! By default, arguments are assumed to be [`required`][crate::Arg::required].\n//! To make an argument optional, wrap the field's type in `Option`:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.md\")]\n//!\n//! ### Defaults\n//!\n//! We've previously showed that arguments can be [`required`][crate::Arg::required] or optional.\n//! When optional, you work with a `Option` and can `unwrap_or`.  Alternatively, you can\n//! set [`#[arg(default_value_t)]`][super#arg-attributes].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.md\")]\n//!\n//! ### Subcommands\n//!\n//! Subcommands are derived with `#[derive(Subcommand)]` and be added via\n//! [`#[command(subcommand)]` attribute][super#command-attributes] on the field using that type.\n//! Each instance of a [Subcommand][crate::Subcommand] can have its own version, author(s), Args,\n//! and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.rs\")]\n//! ```\n//! We used a struct-variant to define the `add` subcommand.\n//! Alternatively, you can use a struct for your subcommand's arguments:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands_alt.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/app_name.rs",
+      "source_sha256": "8937264b606303d6c2036792c4970059697f026735c00e7a17a4217f79612392",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 77,
+        "start_byte_offset": 776,
+        "end_byte_offset": 1171,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn app_name_in_short_help_from_enum() {\n    #[derive(Parser)]\n    #[command(name = \"my-cmd\")]\n    enum MyApp {\n        Foo,\n    }\n\n    let help = get_help::<MyApp>();\n\n    assert_data_eq!(\n        help,\n        str![[r#\"\nUsage: my-cmd <COMMAND>\n\nCommands:\n  foo   \n  help  Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help  Print help\n\n\"#]]\n        .raw()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2272,
+        "end_line": 2305,
+        "start_byte_offset": 61227,
+        "end_byte_offset": 62223,
+        "start_byte_column": 19,
+        "end_byte_column": 1
+      },
+      "content": "w(\"speed\")\n                .long(\"speed\")\n                .short('s')\n                .value_name(\"SPEED\")\n                .value_parser([\"fast\", \"slow\"])\n                .help(\"How fast?\")\n                .action(ArgAction::Set),\n        );\n\n    let expected = str![[r#\"\ndoes stuff\n\nUsage: test [OPTIONS] --fake <some> <val> --birthday-song <song> --birthday-song-volume <volume>\n\nOptions:\n  -f, --fake <some> <val>  some help\n      --style <style>      Choose musical style to play the song\n  -s, --speed <SPEED>      How fast? [possible values: fast, slow]\n  -h, --help               Print help\n  -V, --version            Print version\n\nNETWORKING:\n  -n, --no-proxy     Do not use system proxy settings\n  -a, --server-addr  Set server address\n\nOVERRIDE SPECIAL:\n  -b, --birthday-song <song>  Change which song is played for birthdays\n\nSPECIAL:\n  -v, --birthday-song-volume <volume>  Change the volume of the birthday song\n\n\"#]];\n    utils::assert_output(cmd, \"test --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/app_name.rs",
+      "source_sha256": "8937264b606303d6c2036792c4970059697f026735c00e7a17a4217f79612392",
+      "range": {
+        "kind": "text",
+        "start_line": 80,
+        "end_line": 105,
+        "start_byte_offset": 1181,
+        "end_byte_offset": 1589,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn app_name_in_long_help_from_enum() {\n    #[derive(Parser)]\n    #[command(name = \"my-cmd\")]\n    enum MyApp {\n        Foo,\n    }\n\n    let help = get_long_help::<MyApp>();\n\n    assert_data_eq!(\n        help,\n        str![[r#\"\nUsage: my-cmd <COMMAND>\n\nCommands:\n  foo   \n  help  Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help\n          Print help\n\n\"#]]\n        .raw()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2451,
+        "end_line": 2451,
+        "start_byte_offset": 75455,
+        "end_byte_offset": 75501,
+        "start_byte_column": 0,
+        "end_byte_column": 46
+      },
+      "content": "pub struct _AnonymousValueParser(ValueParser);"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/mod.rs",
+      "source_sha256": "660c5d27942993d7331025ddfc29ee4c1d7f3a7f49ae2ee2293624e6b2abd952",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 14,
+        "start_byte_offset": 661,
+        "end_byte_offset": 670,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "mod args;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 68,
+        "start_byte_offset": 2297,
+        "end_byte_offset": 2308,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "mod shells;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

@@ -1,0 +1,578 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateCommand.cs",
+      "source_sha256": "9514c20b9cbcade5a25bf99a774a8ccc3efe9fd28a78e5c9926cc29a4a1d678f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 30,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 36
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.General.DocumentTemplates;\nusing Service.Utility.Components;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public DocumentTemplate DocumentTemplateCommand(DocumentTemplateEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.DocumentTemplates.FirstOrDefault(x => x.Id == model.Id) ?? new DocumentTemplate()\n            {\n                Id = 0\n            };\n            var oldType = d.Type;\n            var oldFilePath = d.FilePath;\n            var oldCB = d.CB;\n            var oldJobTitles = d.JobTitles;\n            var oldBossPoint = d.BossPoint;\n            var oldEmployeePoint = d.EmployeePoint;\n            var oldPdfPath = d.PdfPath;\n            var oldCuPhap = d.CuPhap;\n            d.Type = model.Type;\n            d.FilePath = model.FilePath;\n            d.CB = model.CB;\n            if (model.JobTitles.HasV"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/DocumentTemplate.cs",
+      "source_sha256": "a0fb116e296ce690c335e88768c4725fc6eb123c5f5d0d9aa92776c63d1cbae6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 20,
+        "start_byte_offset": 0,
+        "end_byte_offset": 671,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    public partial class DocumentTemplate\n    {\n        public int Id { get; set; }\n        public int Type { get; set; }\n        public string JobTitles { get; set; }\n        public string FilePath { get; set; }\n        public System.DateTime UpdatedDate { get; set; }\n        public System.Guid UpdatedBy { get; set; }\n        public int Status { get; set; }\n        public string CuPhap { get; set; }\n        public string YearIndex { get; set; }\n        public string EmployeePoint { get; set; }\n        public string BossPoint { get; set; }\n        public string PdfPath { get; set; }\n        public bool CB { get; set; }\n    }\n}\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateCommand.cs",
+      "source_sha256": "9514c20b9cbcade5a25bf99a774a8ccc3efe9fd28a78e5c9926cc29a4a1d678f",
+      "range": {
+        "kind": "text",
+        "start_line": 80,
+        "end_line": 88,
+        "start_byte_offset": 2907,
+        "end_byte_offset": 3263,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public bool DeleteDocumentTemplateByIds(List<int> ids)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\n                \"delete DocumentTemplates where Id in (\" + idStr + \")\");\n            Caching.Delete(\"DocumentTemplate\", \"general\");\n            return true;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateCommand.cs",
+      "source_sha256": "9514c20b9cbcade5a25bf99a774a8ccc3efe9fd28a78e5c9926cc29a4a1d678f",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 80,
+        "start_byte_offset": 1761,
+        "end_byte_offset": 2907,
+        "start_byte_column": 38,
+        "end_byte_column": 8
+      },
+      "content": "dBy;\n            d.UpdatedDate = DateTime.Now;\n            d.EmployeePoint = model.EmployeePoint;\n            d.BossPoint = model.BossPoint;\n\n            if (d.Id == 0)\n            {\n                Context.DocumentTemplates.Add(d);\n            }\n\n            Context.SaveChanges();\n\n            var notes = new List<string>();\n            notes.Add(ChangeCompare(\"loại\", oldType, d.Type));\n            notes.Add(ChangeCompare(\"đường dẫn tệp\", oldFilePath, d.FilePath));\n            notes.Add(ChangeCompare(\"CB\", oldCB, d.CB));\n            notes.Add(ChangeCompare(\"chức danh\", oldJobTitles, d.JobTitles));\n            notes.Add(ChangeCompare(\"điểm sếp\", oldBossPoint, d.BossPoint));\n            notes.Add(ChangeCompare(\"điểm nhân viên\", oldEmployeePoint, d.EmployeePoint));\n            notes.Add(ChangeCompare(\"đường dẫn PDF\", oldPdfPath, d.PdfPath));\n            notes.Add(ChangeCompare(\"cú pháp\", oldCuPhap, d.CuPhap));\n            LogEdit(\"sửa tài liệu mẫu\", \"DocumentTemplate\", d.Id.ToString(), notes);\n\n            Caching.Delete(\"DocumentTemplates\", \"general\");\n            return d;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateCommand.cs",
+      "source_sha256": "9514c20b9cbcade5a25bf99a774a8ccc3efe9fd28a78e5c9926cc29a4a1d678f",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 89,
+        "start_byte_offset": 3263,
+        "end_byte_offset": 3269,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 57,
+        "start_byte_offset": 1781,
+        "end_byte_offset": 2078,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DocumentTemplateEdit(DocumentTemplateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _coreService.DocumentTemplateCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 57,
+        "end_line": 90,
+        "start_byte_offset": 2078,
+        "end_byte_offset": 3600,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteDocumentTemplateByIds(List<int> ids)\n        {\n            var result = _coreService.DeleteDocumentTemplateByIds(ids);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult DocumentTemplatePdfArea(int? id)\n        {\n            ViewData[\"Id\"] = id;\n            var DocumentTemplateData = _coreService.DocumentTemplateOne(id.Value);\n            if (DocumentTemplateData.EmployeePoint == null && DocumentTemplateData.BossPoint == null)\n            {\n                _coreService.DocumentTemplateCommand(new DocumentTemplateEditModel()\n                {\n                    Id = id.Value,\n                    Type = DocumentTemplateData.Type,\n                    FilePath = DocumentTemplateData.FilePath,\n                    UpdatedBy = DocumentTemplateData.UpdatedBy,\n                    UpdatedDate = DocumentTemplateData.UpdatedDate,\n                    JobTitles = DocumentTemplateData.JobTitles,\n                    CuPhap = DocumentTemplateData.CuPhap,\n                    YearIndex = DocumentTemplateData.YearIndex,\n                    BossPoint = \"300, 150\",\n                    EmployeePoint = \"20, 150\",\n                });\n            }\n            // lấy đường dẫn create PDF\n            var pdfPath = \"/media/temp_import/\" + StringComponent.Guid(6) + \".pdf\";\n            var result = FileComponent.GetFullPath(DocumentTemplateData.FilePath);\n            var desc = FileComponent.GetFullPath(pdfPath);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 103,
+        "start_byte_offset": 3600,
+        "end_byte_offset": 4124,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            if (System.IO.File.Exists(desc))\n            {\n                System.IO.File.Delete(desc);\n            }\n            License license = new License();\n            license.SetLicense(\"Aspose.Words.lic\");\n            Aspose.Words.Document doc = new Aspose.Words.Document(result);\n            doc.Save(desc);\n            if (DocumentTemplateData.PdfPath == null)\n            {\n                _coreService.DocumentTemplateCommand(new DocumentTemplateEditModel()\n                {\n                    Id = id.Value,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyModels.cs",
+      "source_sha256": "4844394156cd83154e0a7938b59869262ba00340b2a72ceb1afb6413a5e118a8",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 21,
+        "start_byte_offset": 423,
+        "end_byte_offset": 516,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class DocumentTemplateKeyEditModel : DocumentTemplateKey\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyMany.cs",
+      "source_sha256": "57151be5ee1fc25f1eeb9abf74860694def223d78611ae7880f2d36df724b8ca",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 27,
+        "start_byte_offset": 236,
+        "end_byte_offset": 780,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<DocumentTemplateKey> DocumentTemplateKeyMany(SearchDocumentTemplateKeyModel model)\n        {\n            CheckDbConnect();\n            IQueryable<DocumentTemplateKey> q = Context.DocumentTemplateKeys;\n\n            if (model.Ids != null)\n            {\n                q = q.Where(x => model.Ids.Contains(x.Id));\n            }\n            if (model.Type.HasValue)\n            {\n                q = q.Where(x => x.Type == model.Type.Value);\n            }\n\n            q = q.OrderBy(x => x.Id);\n\n            return q.ToList();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyModels.cs",
+      "source_sha256": "4844394156cd83154e0a7938b59869262ba00340b2a72ceb1afb6413a5e118a8",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 16,
+        "start_byte_offset": 324,
+        "end_byte_offset": 417,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class DocumentTemplateKeyViewModel : DocumentTemplateKey\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyOne.cs",
+      "source_sha256": "fc7973f4a72e0492fcbbcb1d521304f28e81267c2c67f2bd94174e12e7a908d5",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 14,
+        "start_byte_offset": 144,
+        "end_byte_offset": 430,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public DocumentTemplateKey DocumentTemplateKeyOne(int id)\n        {\n            CheckDbConnect();\n\n            var result = Context.Database.SqlQuery<DocumentTemplateKey>(\"select top 1 * from DocumentTemplateKeys where Id = \" + id).FirstOrDefault();\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/WorkController.cs",
+      "source_sha256": "8a2dfe450c6c21cfe7b70ec3b8962a101538418ca942429f7d5569327b744057",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 347,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.General.CbEmployeeTrackings;\nusing Service.Maneuve.Executes.Work.WorkPlanRequestModels;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 88,
+        "start_byte_offset": 6379,
+        "end_byte_offset": 6449,
+        "start_byte_column": 8,
+        "end_byte_column": 78
+      },
+      "content": "public virtual DbSet<DocumentTemplate> DocumentTemplates { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1073,
+        "start_byte_offset": 38515,
+        "end_byte_offset": 40333,
+        "start_byte_column": 49,
+        "end_byte_column": 0
+      },
+      "content": "n, model.Token),\n                };\n                d.Token = model.Token;\n                if (isNewToken)\n                {\n                    Context.EmailTaskTokens.Add(d);\n                }\n                Context.SaveChanges();\n                if (isNewToken)\n                {\n                    LogCreate(\"tạo mới email task token\", \"EmailTaskToken\", d.Id.ToString());\n                }\n                else\n                {\n                    LogEdit(\"sửa email task token\", \"EmailTaskToken\", d.Id.ToString(), notes);\n                }\n\n                return new CommandResult<EmailTaskToken>(true);\n            }\n            catch (DbEntityValidationException e)\n            {\n                var message = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n\n        public CommandResult<bool> TestSendEmailToken(TestEmailTemplateModel model)\n        {\n            var settings = AppSettingMany(true);\n            var token = model.Token;\n            var host = model.Host;\n            var port = model.Port;\n            var name = model.Sender_Name;\n            var key = settings.GetValue(\"general\", \"smtp_client_key\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 89,
+        "end_line": 89,
+        "start_byte_offset": 6458,
+        "end_byte_offset": 6534,
+        "start_byte_column": 8,
+        "end_byte_column": 84
+      },
+      "content": "public virtual DbSet<DocumentTemplateKey> DocumentTemplateKeys { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateModels.cs",
+      "source_sha256": "7f431087fe40f0d25a0c9d7a90548a135792a568ba39c7872455eea182eb4108",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 40,
+        "start_byte_offset": 1054,
+        "end_byte_offset": 1166,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class DocumentTemplateEditModel : DocumentTemplate\n    {\n        public int? EditType { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/DocumentTemplateController.cs",
+      "source_sha256": "eebbcf686a9fe1d50f193fd0f07a883a4c60e259a05070b088c74c9f6c409301",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 36,
+        "start_byte_offset": 968,
+        "end_byte_offset": 1222,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DocumentTemplateList(SearchDocumentTemplateModel model, OptionResult option)\n        {\n            var result = _coreService.DocumentTemplateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Components/Component.cs",
+      "source_sha256": "29ed6c551656e862d03ae71f14c6ea109f17a68be32b5e42be7e1cf21146d7cb",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 21,
+        "start_byte_offset": 253,
+        "end_byte_offset": 628,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public static T ObjectFromDictionary<T>(IDictionary<string, object> dict) where T : class\n        {\n            Type type = typeof(T);\n            T result = (T)Activator.CreateInstance(type);\n            foreach (var item in dict)\n            {\n                type.GetProperty(item.Key).SetValue(result, item.Value, null);\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1227,
+        "end_line": 1244,
+        "start_byte_offset": 46070,
+        "end_byte_offset": 46809,
+        "start_byte_column": 23,
+        "end_byte_column": 5
+      },
+      "content": "sage = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee05Many.cs",
+      "source_sha256": "96630ea873d21d57d7c3a4161b85e8e393c00f79fe5bf7ee74cbee89b8765fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 93,
+        "end_line": 128,
+        "start_byte_offset": 3265,
+        "end_byte_offset": 5011,
+        "start_byte_column": 76,
+        "end_byte_column": 0
+      },
+      "content": "List();\n                    }\n                    break;\n                case \"JobPosition\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.JobPositionId > 0\n                                  group e by new { Id = e.JobPositionId, Name = e.JobPositionName } into g\n                                  select new EmployeeReportGroupItem\n                                  {\n                                      Id = g.Key.Id ?? 0,\n                                      Name = g.Key.Name,\n                                      SoLuong = g.Count()\n                                  }).OrderByDescending(x => x.SoLuong).ToList();\n\n                    }\n                    break;\n                case \"JobTitle\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.JobTitleId > 0\n                                  group e by new { Id = e.JobTitleId, Name = e.JobTitleName } into g\n                                  select new EmployeeReportGroupItem\n                                  {\n                                      Id = g.Key.Id ?? 0,\n                                      Name = g.Key.Name,\n                                      SoLuong = g.Count()\n                                  }).OrderByDescending(x => x.SoLuong).ToList();\n\n                    }\n                    break;\n                case \"Glone\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.GloneId > 0\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 486,
+        "end_line": 491,
+        "start_byte_offset": 15441,
+        "end_byte_offset": 15756,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DocumentTemplateKeyEdit(DocumentTemplateKeyEditModel model)\n        {\n            var result = model.Id == 0 ? _coreService.CreateDocumentTemplateKey(model) : _coreService.EditDocumentTemplateKey(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyCommand.cs",
+      "source_sha256": "9008acc28cdf0e9fa65c00876353377562d23580622389b3e1f4f8a6841f6e1c",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 68,
+        "start_byte_offset": 1457,
+        "end_byte_offset": 2190,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<bool> EditDocumentTemplateKey(DocumentTemplateKeyEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.DocumentTemplateKeys.FirstOrDefault(x => x.Id == model.Id);\n            if (d == null)\n                return new CommandResult<bool>(\"Không tìm thấy thông tin TableTitle\");\n\n            var notes = new List<string>()\n            {\n            };\n\n            d.Type = model.Type;\n            d.K = model.K;\n            d.MoTa = model.MoTa;\n\n            Context.SaveChanges();\n\n            //DeleteCaching\n            LogEdit(\"cập nhật Từ khóa tài liệu\", \"DocumentTemplateKey\", d.Id.ToString(), notes);\n\n            return new CommandResult<bool>(true);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 174,
+        "end_line": 188,
+        "start_byte_offset": 6317,
+        "end_byte_offset": 6798,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "void WriteFields(Stream stream)\n        {\n            if (FieldsToSend.Count == 0)\n                return;\n\n            foreach (var fieldEntry in FieldsToSend)\n            {\n                string content = string.Format(FormDataTemplate, Boundary, fieldEntry.Key, fieldEntry.Value);\n\n                using (var fieldData = new MemoryStream(Encoding.UTF8.GetBytes(content)))\n                {\n                    fieldData.CopyTo(stream);\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 125,
+        "end_line": 174,
+        "start_byte_offset": 4691,
+        "end_byte_offset": 6317,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class MultipartFormBuilder\n    {\n        static readonly string MultipartContentType = \"multipart/form-data; boundary=\";\n        static readonly string FileHeaderTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"; filename=\\\"{1}\\\"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n\";\n        static readonly string FormDataTemplate = \"\\r\\n--{0}\\r\\nContent-Disposition: form-data; name=\\\"{1}\\\";\\r\\n\\r\\n{2}\";\n\n        public string ContentType { get; private set; }\n\n        string Boundary { get; set; }\n\n        Dictionary<string, FileInfo> FilesToSend { get; set; } = new Dictionary<string, FileInfo>();\n        Dictionary<string, string> FieldsToSend { get; set; } = new Dictionary<string, string>();\n\n        public MultipartFormBuilder()\n        {\n            Boundary = \"----------------------------\" + DateTime.Now.Ticks.ToString(\"x\");\n\n            ContentType = MultipartContentType + Boundary;\n        }\n\n        public void AddField(string key, string value)\n        {\n            FieldsToSend.Add(key, value);\n        }\n\n        public void AddFile(FileInfo file)\n        {\n            string key = file.Extension.Substring(1);\n            FilesToSend.Add(key, file);\n        }\n\n        public void AddFile(string key, FileInfo file)\n        {\n            FilesToSend.Add(key, file);\n        }\n\n        public MemoryStream GetStream()\n        {\n            var memStream = new MemoryStream();\n\n            WriteFields(memStream);\n            WriteStreams(memStream);\n            WriteTrailer(memStream);\n\n            memStream.Seek(0, SeekOrigin.Begin);\n\n            return memStream;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/LocalService.cs",
+      "source_sha256": "6e9b1455092381461b7a551f3421b76fe1962e3e8a704e1b1d1f5925e2060252",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 78,
+        "start_byte_offset": 1641,
+        "end_byte_offset": 2250,
+        "start_byte_column": 27,
+        "end_byte_column": 5
+      },
+      "content": "ndLine(string.Format(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name,\n                        eve.Entry.State));\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        sb.AppendLine(string.Format(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName,\n                            ve.ErrorMessage));\n                    }\n                }\n                throw new DbEntityValidationException(sb.ToString(), e);\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 477,
+        "end_line": 484,
+        "start_byte_offset": 15048,
+        "end_byte_offset": 15431,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DocumentTemplateKeyEdit(int? id, int type)\n        {\n            var model = id.HasValue ? _coreService.DocumentTemplateKeyOne(id.Value) : new DocumentTemplateKey()\n            {\n                Type = type\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/DocumentTemplateKeyEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeValidations/EmployeeValidationCommand.cs",
+      "source_sha256": "e63090cb99379aa05b4b13cd02748d63fab9be8b0010a4714081b9ab5181e6cf",
+      "range": {
+        "kind": "text",
+        "start_line": 253,
+        "end_line": 313,
+        "start_byte_offset": 8316,
+        "end_byte_offset": 10170,
+        "start_byte_column": 16,
+        "end_byte_column": 0
+      },
+      "content": "om x in Context.EmployeeWorkProcesses\n\t\t\t\t\t\t  where x.Status >= 0 && x.EndDate == null\n\t\t\t\t\t\t  group x by x.EmployeeId into g\n\t\t\t\t\t\t  select new\n\t\t\t\t\t\t  {\n\t\t\t\t\t\t\t  empId = g.Key,\n\t\t\t\t\t\t\t  count = g.Count()\n\t\t\t\t\t\t  }).Where(x => x.count > 1).Select(x => x.empId).Distinct().ToList();\n\n\t\t\t\tvar emps = Context.Employees.Where(x => x.Status >= 0 && t8.Contains(x.Id)).ToList();\n\t\t\t\tif (emps.Any())\n\t\t\t\t{\n\t\t\t\t\tforeach (var e in emps)\n\t\t\t\t\t{\n\t\t\t\t\t\tlist.Add(new EmployeeValidation()\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tEmployeeId = e.Id,\n\t\t\t\t\t\t\tStatus = 0,\n\t\t\t\t\t\t\tType = 8,\n\t\t\t\t\t\t\tMessage = \"Nhân sự <b>\" + e.StaffCode + \" - \" + e.FullName +\n\t\t\t\t\t\t\t\"</b> có nhiều hơn 1 quá trình công tác không có ngày kết thúc\"\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tif (types.Contains(9))\n\t\t\t{\n\t\t\t\t// 9: nhân sự đang làm việc nhưng quá trình công tác gần nhất đã kết thúc\n\t\t\t\tta = new List<int> { 1, 8 };\n\t\t\t\tvar tts = new List<int>() { 1, 4 };\n\t\t\t\tvar arr = (from x in Context.Employees\n\t\t\t\t\t\t   join y in Context.EmployeeWorkProcesses on x.Id equals y.EmployeeId\n\t\t\t\t\t\t   where tts.Contains(x.TrangThaiCongViec) && x.Status >= 0 && y.Status >= 0\n\t\t\t\t\t\t   group y by x.Id into g\n\t\t\t\t\t\t   select new\n\t\t\t\t\t\t   {\n\t\t\t\t\t\t\t   empId = g.Key,\n\t\t\t\t\t\t\t   w = g.OrderByDescending(x => x.StartDate).FirstOrDefault()\n\t\t\t\t\t\t   }).Where(x => x.w != null && x.w.EndDate != null).ToList();\n\n\t\t\t\tif (arr.Any())\n\t\t\t\t{\n\n\t\t\t\t\tvar t = EmployeeBaseList(new SearchEmployeeModel()\n\t\t\t\t\t{\n\t\t\t\t\t\tIds = arr.Select(x => x.empId).Distinct().ToList()\n\t\t\t\t\t});\n\n\t\t\t\t\tforeach (var a in arr)\n\t\t\t\t\t{\n\t\t\t\t\t\tvar e = t.FirstOrDefault(x => x.Id == a.empId);\n\t\t\t\t\t\tif (e != null)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tlist.Add(new EmployeeValidation()\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tEmployeeId = e.Id,\n\t\t\t\t\t\t\t\tStatus = 0,\n\t\t\t\t\t\t\t\tType = 9,\n\t\t\t\t\t\t\t\tMessage = \"Nhân sự <b>\" + e.StaffCode + \" - \" + e.FullName + \"</b> đang làm việc ,\" +\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplateKeys/DocumentTemplateKeyModels.cs",
+      "source_sha256": "4844394156cd83154e0a7938b59869262ba00340b2a72ceb1afb6413a5e118a8",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte_offset": 79,
+        "end_byte_offset": 129,
+        "start_byte_column": 10,
+        "end_byte_column": 60
+      },
+      "content": "Service.Core.Executes.General.DocumentTemplateKeys"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 472,
+        "end_line": 475,
+        "start_byte_offset": 14949,
+        "end_byte_offset": 15038,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DocumentTemplateKeys()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateModels.cs",
+      "source_sha256": "7f431087fe40f0d25a0c9d7a90548a135792a568ba39c7872455eea182eb4108",
+      "range": {
+        "kind": "text",
+        "start_line": 5,
+        "end_line": 5,
+        "start_byte_offset": 112,
+        "end_byte_offset": 159,
+        "start_byte_column": 10,
+        "end_byte_column": 57
+      },
+      "content": "Service.Core.Executes.General.DocumentTemplates"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Word/ExportController.cs",
+      "source_sha256": "f2724b2bbdd2a3cdac04985dfd9eea98a7ddb8fd7737b755ce5846ac86b56373",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 58,
+        "start_byte_offset": 2169,
+        "end_byte_offset": 2171,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 19
+}

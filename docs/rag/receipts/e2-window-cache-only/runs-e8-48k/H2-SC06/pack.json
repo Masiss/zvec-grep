@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 62,
+        "start_byte_offset": 1140,
+        "end_byte_offset": 2164,
+        "start_byte_column": 0,
+        "end_byte_column": 28
+      },
+      "content": "namespace HRM.Controllers.CB\n{\n    public partial class TimekeepingController : AuthController\n    {\n        #region Timekeeping GENERATE BY BUILDER\n\n        public ActionResult Timekeepings()\n        {\n            return View();\n        }\n\n        public JsonResult TimekeepingList(SearchTimekeepingModel model, OptionResult option)\n        {\n            var result = _cbService.TimekeepingMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TimekeepingRefreshView()\n        {\n            var aa = 1;\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/TimekeepingRefreshView.cshtml\");\n        }\n\n        [HttpPost]\n        public ActionResult RefreshTimekeeping(string dateStr)\n        {\n            try\n            {\n                var arr = dateStr.Split('/');\n                var gid = new Guid(\"72D4999E-FCFC-4E60-8891-129042EA3693\");\n                DataResultModel result;\n                var js = new"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 703,
+        "end_line": 736,
+        "start_byte_offset": 26266,
+        "end_byte_offset": 28042,
+        "start_byte_column": 32,
+        "end_byte_column": 0
+      },
+      "content": "        var link = domain + \"/cb/cbtimekeepingsummarydetail?tab=2&id=\" + model.Id;\n\n                                        eData = eData.Replace(\"##Link##\", link.ToHtmlLink());\n\n                                        eData = eData.Replace(\"##Thang##\", obj.Month + \"/\" + obj.Year);\n\n                                        var mr = _coreService.RequestApprove(new RequestApproveModel() // để sau\n                                        {\n                                            Step = 1,\n                                            ObjectId = model.Id,\n                                            ProcessCode = pCode,\n                                            EmailSubject = email.Subject,\n                                            ModuleCode = ModuleCode.CB.ToString(),\n                                            EmailBody = eData,\n                                            //AlternateViews = eData.Alternates.Any() ? _coreService.Serializer.Serialize(eData.Alternates) : \"\",\n                                            Approvers = new List<EmployeeBaseView>() { a.ObjApprover },\n                                            LanDuyet = ld,\n\n                                        });\n\n                                        if (!mr.Success)\n                                        {\n                                            return Json(new CommandResult<object>(mr.Message), JsonRequestBehavior.AllowGet);\n                                        }\n                                    }\n                                }\n\n                            }\n                        }\n\n                        _cbService.UpdateCbTimekeepingSummaryAttribute(new CbTimekeepingSummaryEditModel()\n                        {\n                            Attr = \"Status\",\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 671,
+        "end_line": 703,
+        "start_byte_offset": 24772,
+        "end_byte_offset": 26266,
+        "start_byte_column": 9,
+        "end_byte_column": 32
+      },
+      "content": "       var obj = _cbService.CbTimekeepingSummaryOne(model.Id);\n                var ld = result.Data;\n                var pCode = \"QT055\";\n                var apps = _coreService.ProcessStateMany(new SearchProcessStateModel()\n                {\n                    ProcessCode = pCode,\n                    ObjectId = model.Id,\n                    Step = 1,\n                    LanDuyet = ld\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                if (apps.Any())\n                {\n                    try\n                    {\n                        var emailCode = \"00118\";\n                        var email = _coreService.EmailTemplateOneByCode(emailCode);\n                        if (email != null)\n                        {\n                            foreach (var a in apps)\n                            {\n                                if (a.ObjApprover.EmailCongTy.HasValue())\n                                {\n                                    var content = email.Detail;\n                                    if (content.HasValue())\n                                    {\n                                        var eData = content;\n\n                                        var domain = _coreService.EmployeeInHrm(a.ObjApprover.JobPositionId) ?\n                                            _settings.GetValue(\"general\", \"domain_hrm\") :\n                                            _settings.GetValue(\"general\", \"domain_portal\");\n\n                                "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 344,
+        "end_line": 406,
+        "start_byte_offset": 12991,
+        "end_byte_offset": 14780,
+        "start_byte_column": 35,
+        "end_byte_column": 0
+      },
+      "content": "equestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region dữ liệu api chấm công\n\n        public ActionResult EmployeeWorkingDays()\n        {\n            return View();\n        }\n\n        #endregion\n\n        #region CA LÀM VIỆC\n\n        public ActionResult WorkShifts()\n        {\n            return View();\n        }\n\n        public ActionResult WorkShiftEdit(int? id)\n        {\n            var model = new CbWorkShift()\n            {\n                BatDauCa = \"06:00\",\n                KetThucCa = \"17:30\",\n                T2 = \"BT\",\n                T3 = \"BT\",\n                T4 = \"BT\",\n                T5 = \"BT\",\n                T6 = \"BT\",\n                T7 = \"NDC\",\n                CN = \"N\",\n                ChamVaoDauCa_Den = \"00:00\",\n                ChamVaoDauCa_Tu = \"00:00\",\n                ChamRaCuoiCa_Tu = \"00:00\",\n                ChamRaCuoiCa_Den = \"00:00\",\n            };\n            if (id.HasValue)\n            {\n                model = _cbService.WorkShiftOne(id.Value);\n            }\n\n            ViewData[\"ListLoaiCaLamViec\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Type = \"LoaiCaLamViec\",\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/WorkShiftEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult WorkShiftEdit(CbWorkShift model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = model.Id == 0 ? _cbService.CreateWorkShift(model) : _cbService.EditWorkShift(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 183,
+        "end_line": 193,
+        "start_byte_offset": 7303,
+        "end_byte_offset": 7781,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult CbTimekeepingSymbolEdit(CbTimekeepingSymbolEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbTimekeepingSymbol(model) : _cbService.EditCbTimekeepingSymbol(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 135,
+        "end_line": 183,
+        "start_byte_offset": 5649,
+        "end_byte_offset": 7303,
+        "start_byte_column": 29,
+        "end_byte_column": 8
+      },
+      "content": "   }\n                            }\n                        }\n                        _cbService.Dispose();\n                    }\n\n                    #endregion\n\n                }\n                return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n            }\n            catch (Exception e)\n            {\n                return Json(new CommandResult<bool>(e.Message), JsonRequestBehavior.AllowGet);\n            }\n        }\n\n        #endregion\n\n        #region CbTimekeepingSymbol GENERATE BY BUILDER\n\n        public ActionResult CbTimekeepingSymbols()\n        {\n            return View();\n        }\n\n        public ActionResult CbTimekeepingSymbolList(SearchCbTimekeepingSymbolModel model, OptionResult option)\n        {\n            var result = _cbService.CbTimekeepingSymbolMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbTimekeepingSymbolOne(int id)\n        {\n            var result = _cbService.CbTimekeepingSymbolOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbTimekeepingSymbolEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbTimekeepingSymbolOne(id.Value) : new CbTimekeepingSymbolViewModel()\n            {\n            };\n            ViewData[\"ListNhomCong\"] = _coreService.OptionValueBaseList(\"NhomCong\");\n            ViewData[\"LoaiKyHieuCong\"] = _coreService.OptionValueBaseList(\"LoaiKyHieuCong\");\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/TimekeepingSymbolEdit.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 193,
+        "end_line": 231,
+        "start_byte_offset": 7781,
+        "end_byte_offset": 8864,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteCbTimekeepingSymbolByIds(List<int> ids)\n        {\n            _cbService.DeleteCbTimekeepingSymbolByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Timekeeping GENERATE BY BUILDER\n\n        public ActionResult TimekeepingSummaries()\n        {\n            return View();\n        }\n\n        #endregion\n\n        #region  Import DU LIEU CHAM CONG\n\n        public ActionResult ImportTimekeepingView()\n        {\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/Timekeeping/TimekeepingImportView.cshtml\");\n        }\n\n        [HttpPost]\n        public ActionResult ImportTimekeeping(HttpPostedFileBase file)\n        {\n            if (file != null)\n            {\n                var ext = Path.GetExtension(file.FileName);\n                var fp = Server.MapPath(\"~/content/temp_upload/\" + Guid.NewGuid() + ext);\n                file.SaveAs(fp);\n\n                var excel = new ExcelComponent(fp);\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 947,
+        "end_line": 996,
+        "start_byte_offset": 36578,
+        "end_byte_offset": 38343,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "    return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/CbTimekeepingOrganizationStatusEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult CbTimekeepingOrganizationStatusEdit(CbTimekeepingOrganizationEditModel model)\n        {\n            var result = _cbService.UpdateCbTimekeepingOrganizationStatus(model.Id, model.Status, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult GetBoPhanChuaLapBangCongPBCT(SearchCbTimekeepingSummaryModel model, OptionResult option)\n        {\n            var result = _cbService.GetBoPhanChuaLapBangCongPBCT(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbTimekeepingOrganizationDetail GENERATE BY BUILDER\n\n        public ActionResult CbTimekeepingOrganizationDetail(int id, int? tab)\n        {\n            if (!tab.HasValue)\n            {\n                tab = 1;\n            }\n\n            ViewData[\"Id\"] = id;\n            ViewData[\"Tab\"] = tab;\n\n            var model = _cbService.CbTimekeepingOrganizationBaseOne(new SearchCbTimekeepingOrganizationModel()\n            {\n                Id = id\n            });\n\n            return View(model);\n        }\n\n        [HttpPost]\n        public ActionResult CreateCbTimekeepingOrganizationDetail(CbTimekeepingOrganizationDetailEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _cbService.CreateCbTimekeepingOrganizationDetail(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbTimekeepingOrganizationDetailByIds(List<int> ids)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 907,
+        "end_line": 947,
+        "start_byte_offset": 35090,
+        "end_byte_offset": 36578,
+        "start_byte_column": 17,
+        "end_byte_column": 8
+      },
+      "content": "   Name = x.Name,\n                    Code = x.Code\n                }).ToList();\n\n            ViewData[\"Organizations\"] = orgs;\n\n            return PartialView(\"~/views/\" + _browser + \"/Timekeeping/Partials/CbTimekeepingOrganizationEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbTimekeepingOrganizationEdit(CbTimekeepingOrganizationEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n\n            if (model.MonthStr.HasValue())\n            {\n                var arr = model.MonthStr.Split('/').Select(Int32.Parse).ToList();\n                model.Month = arr[0];\n                model.Year = arr[1];\n            }\n\n            var result = model.Id == 0 ? _cbService.CreateCbTimekeepingOrganization(model) : _cbService.EditCbTimekeepingOrganization(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbTimekeepingOrganizationByIds(List<int> ids)\n        {\n            _cbService.DeleteCbTimekeepingOrganizationByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbTimekeepingOrganizationStatusEdit(int id)\n        {\n            var model = _cbService.CbTimekeepingOrganizationOne(new SearchCbTimekeepingOrganizationModel() { Id = id });\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 996,
+        "end_line": 1036,
+        "start_byte_offset": 38343,
+        "end_byte_offset": 39774,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            _cbService.DeleteCbTimekeepingOrganizationDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbTimekeepingAdditional GENERATE BY BUILDER\n\n        public ActionResult CbTimekeepingAdditionals()\n        {\n            return View();\n        }\n\n        public ActionResult CbTimekeepingAdditionalEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbTimekeepingAdditionalOne(id.Value) : new CbTimekeepingAdditionalViewModel()\n            {\n\n            };\n\n            ViewData[\"LoaiBuCong\"] = _coreService.OptionValueBaseList(\"LoaiBuCong\");\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/CbTimekeepingAdditionalEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbTimekeepingAdditionalEdit(CbTimekeepingAdditionalEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbTimekeepingAdditional(model) : _cbService.EditCbTimekeepingAdditional(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbTimekeepingAdditionalByIds(List<int> ids)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 442,
+        "end_line": 488,
+        "start_byte_offset": 15912,
+        "end_byte_offset": 17692,
+        "start_byte_column": 20,
+        "end_byte_column": 0
+      },
+      "content": "artialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/CbTimekeepingSummaryOrganizationEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbTimekeepingSummaryOrganizationEdit(CbTimekeepingSummaryOrganizationEditModel model)\n        {\n\n            var result = model.Id == 0 ? _cbService.CreateCbTimekeepingSummaryOrganization(model) : _cbService.EditCbTimekeepingSummaryOrganization(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbTimekeepingSummaryOrganizationByIds(List<int> ids)\n        {\n            _cbService.DeleteCbTimekeepingSummaryOrganizationByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbTimekeepingSummary GENERATE BY BUILDER\n\n        public ActionResult CbTimekeepingSummaries()\n        {\n            return View();\n        }\n\n        public ActionResult CbTimekeepingSummaryOrganizationList(int summaryId)\n        {\n            var result = _cbService.CbTimekeepingSummaryOrganizationMany(summaryId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbTimekeepingSummaryOrganizationOne(int id)\n        {\n            var result = _cbService.CbTimekeepingSummaryOrganizationOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbTimekeepingSummaryOne(int id)\n        {\n            var result = _cbService.CbTimekeepingSummaryOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbTimekeepingSummaryList(SearchCbTimekeepingSummaryModel model, OptionResult option)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 488,
+        "end_line": 524,
+        "start_byte_offset": 17692,
+        "end_byte_offset": 19185,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        {\n            var result = _cbService.CbTimekeepingSummaryMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult CbTimekeepingSummaryDetailMany(SearchCbTimekeepingSummaryDetailModel model)\n        {\n            var result = _cbService.CbTimekeepingSummaryDetailMany(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult CbTimekeepingSummaryDetailLeftMany(SearchCbTimekeepingSummaryDetailModel model)\n        {\n            var result = _cbService.CbTimekeepingSummaryDetailLeftMany(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult CbTimekeepingSummaryDistinctMany(SearchCbTimekeepingSummaryDetailModel model, OptionResult option)\n        {\n            var result = _cbService.CbTimekeepingSummaryDistinctMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult CbTimekeepingSummaryDistinctLeftMany(SearchCbTimekeepingSummaryDetailModel model)\n        {\n            var result = _cbService.CbTimekeepingSummaryDistinctLeftMany(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbTimekeepingSummaryEdit(int? id)\n        {\n            CbTimekeepingSummaryViewModel model;\n\n            if (id.HasValue)\n            {\n                model = _cbService.CbTimekeepingSummaryOne(id.Value);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 268,
+        "end_line": 317,
+        "start_byte_offset": 10026,
+        "end_byte_offset": 11775,
+        "start_byte_column": 36,
+        "end_byte_column": 0
+      },
+      "content": "el model = null;\n\n            if (id.HasValue)\n            {\n                model = _cbService.CbTimekeepingAreaOne(id.Value);\n            }\n            else\n            {\n                if (type == 1)\n                {\n                    if (orgId.HasValue)\n                    {\n                        model = _cbService.CbTimekeepingAreaByOrgId(orgId.Value);\n                        if (model == null)\n                        {\n                            var org = _coreService.OrganizationUniOne(orgId.Value);\n\n                            if (org != null)\n                            {\n                                model = new CbTimekeepingAreaViewModel\n                                {\n                                    ObjOrg = org,\n                                    DiaChi = org.DiaChi,\n                                    Area = 500,\n                                    Type = type\n                                };\n                            }\n                        }\n                    }\n                }\n                else\n                {\n                    model = new CbTimekeepingAreaViewModel\n                    {\n                        Area = 500,\n                        Type = type\n                    };\n                }\n            }\n\n            //id.HasValue? _cbService.CbTimekeepingAreaOne(id.Value) : new CbTimekeepingAreaViewModel()\n            //{\n            //    Code = CodeComponent.Gen(\"CbTimekeepingArea\", null, 7),\n            //    NgayApDung = DateTime.Now\n            //};\n            //ViewData[\"Countries\"] = _coreService.CountryBaseList(80);\n            //ViewData[\"Organizations\"] = _coreService.OrganizationMany().Many;\n            //if (model.CountryId.HasValue)\n            //{\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 317,
+        "end_line": 344,
+        "start_byte_offset": 11775,
+        "end_byte_offset": 12991,
+        "start_byte_column": 0,
+        "end_byte_column": 35
+      },
+      "content": "            //    ViewData[\"Districts\"] = _coreService.DistrictBaseList(model.CountryId.Value);\n            //}\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Timekeeping/Partials/CbTimekeepingAreaEdit.cshtml\", model);\n        }\n\n        public ActionResult TimekeepingAreaList(SearchCbTimekeepingAreaModel model, OptionResult option)\n        {\n            var result = _cbService.CbTimekeepingAreaMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult CbTimekeepingAreaEdit(CbTimekeepingAreaEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbTimekeepingArea(model) : _cbService.EditCbTimekeepingArea(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbTimekeepingAreaByIds(List<int> ids)\n        {\n            _cbService.DeleteCbTimekeepingAreaByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonR"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 81,
+        "start_byte_offset": 2164,
+        "end_byte_offset": 2954,
+        "start_byte_column": 28,
+        "end_byte_column": 0
+      },
+      "content": " JavaScriptSerializer();\n                js.MaxJsonLength = int.MaxValue;\n                // get token\n                var param = new\n                {\n                    user = \"apihrm.gsot\",\n                    password = \"Apihrm!Gsot***@R7596\"\n                };\n                var reStr = HtmlComponent.PostDataToUrl(\"https://chamcong.ricons.vn/api/ApiHRMS/TokenAuth\", js.Serialize(param));\n                var token = js.Deserialize<TokenModel>(reStr);\n                if (token != null)\n                {\n                    //dữ liệu công\n\n                    #region Du lieu cong\n\n                    reStr = HtmlComponent.PostDataToUrl(\"https://chamcong.ricons.vn/api/ApiHRMS/ReportData\", js.Serialize(new\n                    {\n                        token = token.Token,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 552,
+        "end_line": 598,
+        "start_byte_offset": 20339,
+        "end_byte_offset": 22071,
+        "start_byte_column": 2,
+        "end_byte_column": 0
+      },
+      "content": "      [HttpPost]\n        public ActionResult CbTimekeepingSummaryEdit(CbTimekeepingSummaryEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 || model.Renew ? _cbService.CreateCbTimekeepingSummary(model) : _cbService.EditCbTimekeepingSummary(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult UpdateCbTimekeepingSummaryAttribute(CbTimekeepingSummaryEditModel model)\n        {\n            var result = _cbService.UpdateCbTimekeepingSummaryAttribute(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbTimekeepingSummaryByIds(List<int> ids)\n        {\n            _cbService.DeleteCbTimekeepingSummaryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult UpdateCbTimekeepingSummaryDetail(int id, int gid)\n        {\n            var result = _cbService.UpdateCbTimekeepingSummaryDetail(id, gid, false);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult UpdateTimekeepingSummaryOrg(int id, int companyId)\n        {\n            // update cborg\n            _coreService.SyncCbOrgFromOrg(companyId, _authData.EmployeeId);\n\n            // \n            _cbService.UpdateCbTimekeepingSummaryOrgMissing(id, companyId, _authData.EmployeeId);\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 1360,
+        "end_line": 1374,
+        "start_byte_offset": 52836,
+        "end_byte_offset": 53385,
+        "start_byte_column": 103,
+        "end_byte_column": 5
+      },
+      "content": "Loai + \"\");\n                    item.ObjOrg = orgs.FirstOrDefault(x => x.Id == item.OrganizationId);\n                    item.ObjJobPosition = pos.FirstOrDefault(x => x.Id == item.JobPositionId);\n                }\n                ViewData[\"ListCongTac\"] = listCongTac;\n            }\n\n            ViewData[\"NhomHopDong\"] = _coreService.OptionValueBaseList(\"NhomHopDong\");\n            ViewData[\"Emp\"] = emp;\n\n            return PartialView(\"~/Views/2.0/Web/Timekeeping/Partials/CheckEmpTimemingView.cshtml\", model);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 406,
+        "end_line": 442,
+        "start_byte_offset": 14780,
+        "end_byte_offset": 15912,
+        "start_byte_column": 0,
+        "end_byte_column": 20
+      },
+      "content": "        [HttpPost]\n        public ActionResult DeleteWorkShiftByIds(List<int> ids)\n        {\n            _cbService.DeleteWorkShiftByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult WorkShiftList(SearchWorkShiftModel model, OptionResult option)\n        {\n            var result = _cbService.WorkShiftMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbEmployeeWorkShift GENERATE BY BUILDER\n\n        public ActionResult EmployeeWorkShifts()\n        {\n            return View();\n        }\n\n        #endregion\n\n        #region CbTimekeepingSummaryOrganization GENERATE BY BUILDER\n\n        public ActionResult CbTimekeepingSummaryOrganizations()\n        {\n            return View();\n        }\n\n        public ActionResult CbTimekeepingSummaryOrganizationEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbTimekeepingSummaryOrganizationOne(id.Value) : new CbTimekeepingSummaryOrganizationViewModel()\n            {\n            };\n            return P"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 20
+}

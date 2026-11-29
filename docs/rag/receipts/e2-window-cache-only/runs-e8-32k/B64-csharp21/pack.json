@@ -1,0 +1,548 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Base/AuthController.cs",
+      "source_sha256": "63440ec49034f70006b3e4255cf3c46e125651eef44343c0d5838e996e539dca",
+      "range": {
+        "kind": "text",
+        "start_line": 311,
+        "end_line": 362,
+        "start_byte_offset": 14074,
+        "end_byte_offset": 15807,
+        "start_byte_column": 36,
+        "end_byte_column": 5
+      },
+      "content": "tionManager.AppSettings[\"Version\"];\n            }\n\n            base.OnActionExecuting(filterContext);\n        }\n\n        protected override void OnResultExecuting(ResultExecutingContext filterContext)\n        {\n            if (!_version.HasValue() || _version == \"2.1\")\n            {\n                _version = ConfigurationManager.AppSettings[\"Version\"];\n            }\n\n            // disconnect services\n            DisconectServices();\n            if (filterContext.Result is ViewResultBase viewResult)\n            {\n\n                // Default the viewname to the action name\n                if (String.IsNullOrEmpty(viewResult.ViewName))\n                    viewResult.ViewName = filterContext.RouteData.GetRequiredString(\"action\");\n\n                var vn = viewResult.ViewName.ToLower();\n\n                var excetionViews = new[] { \"export\", \"exportcontent\", \"partials\" };\n\n                if (excetionViews.All(x => !vn.Contains(x)))\n                {\n                    // Add suffix according to device type\n\n                    var r = Request.RequestContext.RouteData;\n\n                    viewResult.ViewName = new StringBuilder().AppendFormat(\n                        \"~/Views/{0}/{1}/{2}/{3}.cshtml\", _version, _browser, r.Values[\"controller\"], r.Values[\"action\"]).ToString();\n                }\n            }\n            Session[\"Browser\"] = _browser;\n            Session[\"Version\"] = _version;\n            base.OnResultExecuting(filterContext);\n        }\n\n        public AuthController()\n        {\n        }\n\n        public List<BaseItem> GetCongTyTinhLuong()\n        {\n            var coms = _coreService.CbCompanyBaseList();\n            ViewData[\"CongTyTinhLuong\"] = coms;\n            return coms;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/AuthController.cs",
+      "source_sha256": "c3f2900f7b3307e5401b928dc743d6553cf4fb4570be8f5cb84f1b7f52605da8",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 68,
+        "start_byte_offset": 671,
+        "end_byte_offset": 2475,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class EmployeeController\n    {\n        private static string OidcAuthority = ConfigurationManager.AppSettings[\"oidc:Authority\"];\n        private static string OidcRedirectUrl = ConfigurationManager.AppSettings[\"oidc:RedirectUrl\"];\n        private static string OidcClientId = ConfigurationManager.AppSettings[\"oidc:ClientId\"];\n        private static string OidcClientSecret = ConfigurationManager.AppSettings[\"oidc:ClientSecret\"];\n        private static string OidcScope = ConfigurationManager.AppSettings[\"oidc:Scope\"];\n\n        [AllowAnonymous]\n        public ActionResult Login(string returnUrl = \"\")\n        {\n            if (User.Identity.IsAuthenticated)\n            {\n                return Logoff();\n            }\n            if (returnUrl.HasValue())\n            {\n                returnUrl = Request.Url.Query.Substring(11);\n            }\n            return View(new LoginModel\n            {\n                ReturnUrl = returnUrl\n            });\n        }\n\n        [AllowAnonymous]\n        [HttpPost]\n        public ActionResult Login(LoginModel model)\n        {\n            if (ModelState.IsValid)\n            {\n                var result = _coreService.ValidateEmployeeAuth(model.LoginName, model.Password, Request.Url.AbsoluteUri);\n                if (result.Success)\n                {\n                    var auth = result.Data;\n                    auth.IsAdmin = _coreService.EmployeeIsAdmin(auth.EmployeeId);\n\n                    if (!auth.AllowHrm && !auth.IsAdmin)\n                    {\n                        TempData[\"Message\"] = \"Anh/Chị chưa được cấp quyền truy cập vào cổng HRM.\";\n                    }\n                    else\n                    {\n                        if (auth.OrganizationName.HasValue() && auth.OrganizationName.Length > 50)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/AuthController.cs",
+      "source_sha256": "c3f2900f7b3307e5401b928dc743d6553cf4fb4570be8f5cb84f1b7f52605da8",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 109,
+        "start_byte_offset": 2475,
+        "end_byte_offset": 3999,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                        {\n                            auth.OrganizationName = auth.OrganizationName.Sub(50);\n                        }\n                        var ac = new AuthComponent<EmployeeAuthViewModel>(HttpContext, \"hrm\");\n\n                        auth.Version = ConfigurationManager.AppSettings[\"Version\"];\n\n                        ac.UpdateAuth(auth, auth.Email);\n\n                        _coreService.LogInfo(\"đăng nhập vào hệ thống\", \"Login\", auth.EmployeeId.ToString(), auth.EmployeeId);\n\n                        var featureGroups = new List<FeatureGroupViewModel>();\n\n                        if (_browser == \"Web\")\n                        {\n                            if (!string.IsNullOrEmpty(model.ReturnUrl))\n                            {\n                                // if (ac.IsAllowAccess(featureGroups, model.ReturnUrl))\n                                return Redirect(model.ReturnUrl);\n                            }\n                            return Redirect(\"/dashboard/index\");\n                        }\n                        else\n                        {\n                            return Redirect(\"/employee/index\");\n                        }\n\n                    }\n                }\n                else\n                {\n                    TempData[\"Message\"] = result.Message;\n                }\n            }\n            return View(model);\n        }\n\n        [HttpGet]\n        public ActionResult ActivationAccount(string id)\n        {\n            bool statusAccount = false;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 24,
+        "start_byte_offset": 302,
+        "end_byte_offset": 653,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[AllowAnonymous]\n        public ActionResult Login(string returnUrl = \"\")\n        {\n            if (User.Identity.IsAuthenticated)\n            {\n                return Logoff();\n            }\n            ViewBag.ReturnUrl = returnUrl;\n            return View(new LoginModel\n            {\n                ReturnUrl = returnUrl\n            });\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 59,
+        "start_byte_offset": 663,
+        "end_byte_offset": 2571,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class CoreService\n    {\n        private static readonly Regex WorkLogMessageObjectGuidSuffixRegex = new Regex(\n            @\"\\s+của\\s+[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\",\n            RegexOptions.Compiled);\n\n        private static string NormalizeWorkLogMessage(string message)\n        {\n            if (string.IsNullOrEmpty(message))\n                return message;\n\n            return WorkLogMessageObjectGuidSuffixRegex.Replace(message, \"\").Trim();\n        }\n\n        // Cùng danh sách tiền tố đang lọc bằng NOT LIKE trong EmployeeWorkLogMany (WorkLogMany.cs) —\n        // chuyển sang tính MỘT LẦN lúc ghi, lưu vào cột IsInternal, để lúc đọc lọc bằng \"=\" thay vì\n        // so chuỗi trên toàn bảng mỗi lần load /employee/WorkLogList. Thêm tiền tố mới thì sửa CẢ\n        // HAI chỗ cho tới khi WorkLogMany bỏ hẳn nhánh NOT LIKE (giữ tạm làm lưới an toàn cho các\n        // dòng ghi trước khi cột này tồn tại — xem DB/alter_EmployeeWorkLogs_IsInternal.sql).\n        private static readonly string[] InternalLoginMessagePrefixes =\n        {\n            \"login by: \", \"login by \", \"check local:\", \"user check local:\", \"user org :\",\n            \"AD domain:\", \"AD result:\", \"AD user found\", \"check email:\",\n            \"Check Email Trong Hàm CheckAndGetEmpAuth\", \"Emp Trong Hàm CheckAndGetEmpAuth\",\n            \"Auth Trong Hàm CheckAndGetEmpAuth\", \"Query Strng CheckAndGetEmpAuth\"\n        };\n\n        private static bool IsInternalLoginMessage(string message)\n        {\n            if (string.IsNullOrEmpty(message))\n                return false;\n            foreach (var prefix in InternalLoginMessagePrefixes)\n            {\n                if (message.StartsWith(prefix))\n                    return true;\n            }\n            return false;\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 74,
+        "end_line": 79,
+        "start_byte_offset": 2506,
+        "end_byte_offset": 2735,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Logoff()\n        {\n            var auth = new AuthComponent<EmployeeAuthViewModel>(HttpContext, \"hrs\");\n            auth.SignOut(auth.Data.Email);\n            return Redirect(\"/authdeveloper/login\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/WorkController.cs",
+      "source_sha256": "8a2dfe450c6c21cfe7b70ec3b8962a101538418ca942429f7d5569327b744057",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 347,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.General.CbEmployeeTrackings;\nusing Service.Maneuve.Executes.Work.WorkPlanRequestModels;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Base/AuthController.cs",
+      "source_sha256": "63440ec49034f70006b3e4255cf3c46e125651eef44343c0d5838e996e539dca",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 69,
+        "start_byte_offset": 498,
+        "end_byte_offset": 2287,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "[CustomAuthorize]\n    public class AuthController : AppController\n    {\n        private readonly string[] SqlKeywords = new string[]\n          {\n               \"drop\", \"exec\", \"union select\", \"union all\", \"truncate\", \"--\", \";--\", \"' or\"\n          };\n    \n        protected override void OnActionExecuting(ActionExecutingContext filterContext)\n        {\n\n            string url = filterContext.HttpContext.Request.RawUrl.ToLower();\n\n            foreach (var key in SqlKeywords)\n            {\n                if (url.Contains(key))\n                {\n                    filterContext.Result = new HttpStatusCodeResult(400, \"Invalid request\");\n                    return;\n                }\n            }\n             var request = filterContext.HttpContext.Request;\n\n            // Decode để tránh bypass encode\n            var pathurl = HttpUtility.UrlDecode(\n                request.Url.AbsolutePath\n            ).ToLowerInvariant();\n\n            var fileName = Path.GetFileName(pathurl);\n\n            // Chặn double-extension nguy hiểm\n            if (Regex.IsMatch(\n                    fileName,\n                    @\"\\.(config|txt|jpg|png|pdf|cer)[\\.;].*\\.(aspx|ashx|asp|exe)$\",\n                    RegexOptions.IgnoreCase))\n            {\n                filterContext.Result = new HttpStatusCodeResult(404);\n                return;\n            }\n\n\n            InitServices();\n            _browser = RequestExtensions.IsMobileBrowser(HttpContext) ? \"Wap\" : \"Web\";\n            _secretKey = ConfigurationManager.AppSettings[\"SecretKey\"];\n            _cookieDomain = ConfigurationManager.AppSettings[\"CookieDomain\"];\n            _version = ConfigurationManager.AppSettings[\"Version\"];\n            _openIdConnect = ConfigurationManager.AppSettings[\"owin:OpenIdConnect\"] == \"true\";\n\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 26,
+        "end_line": 71,
+        "start_byte_offset": 663,
+        "end_byte_offset": 2455,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[AllowAnonymous]\n        [HttpPost]\n        public ActionResult Login(LoginModel model, string returnUrl = \"\")\n        {\n            if (ModelState.IsValid)\n            {\n                var result = _coreService.ValidateEmployeeAuth(model.LoginName, model.Password, Request.Url.AbsoluteUri);\n                if (result.Success)\n                {\n                    var auth = result.Data;\n                    var ac = new AuthComponent<EmployeeAuthViewModel>(HttpContext, \"hrm\");\n\n                    auth.Version = ConfigurationManager.AppSettings[\"Version\"];\n\n                    ac.UpdateAuth(auth, auth.Email);\n\n                    _coreService.LogInfo(\"đăng nhập vào hệ thống\", \"Login\", auth.EmployeeId.ToString(), auth.EmployeeId);\n\n                    var allow = true;\n                    if (!allow)\n                    {\n                        TempData[\"Message\"] = \"Anh/Chị chưa được cấp quyền truy cập vào cổng HRM.\";\n                    }\n                    else\n                    {\n                        if (_browser == \"Web\")\n                        {\n                            if (!string.IsNullOrEmpty(model.ReturnUrl))\n                            {\n                                // if (ac.IsAllowAccess(featureGroups, model.ReturnUrl))\n                                return Redirect(model.ReturnUrl);\n                            }\n                            return Redirect(\"/dashboard/index\");\n                        }\n                        else\n                        {\n                            return Redirect(\"/employee/index\");\n                        }\n                    }\n                }\n                else\n                {\n                    TempData[\"Message\"] = result.Message;\n                }\n            }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 13,
+        "start_byte_offset": 302,
+        "end_byte_offset": 350,
+        "start_byte_column": 8,
+        "end_byte_column": 56
+      },
+      "content": "public IList<UserLoginInfo> Logins { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs",
+      "source_sha256": "9efc82e74e77734f7727dbb3f7d5af8f20ce530cd2aee811e292f2872ac2353d",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 501,
+        "start_byte_offset": 20132,
+        "end_byte_offset": 21815,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public CommandResult<EmployeeAuthViewModel> CheckEmployeeAuth(string loginName, string password, string url)\n        {\n            if (loginName.Contains(\"@\"))\n            {\n                loginName = loginName.Substring(0, loginName.IndexOf(\"@\", StringComparison.CurrentCulture));\n            }\n\n            loginName = loginName.RemoveSpecialChars().Optimize();\n\n            loginName = loginName.Replace(\"'\", \"\").Replace(\"=\", \"\");\n\n            if (string.IsNullOrEmpty(loginName) || string.IsNullOrEmpty(password))\n            {\n                return new CommandResult<EmployeeAuthViewModel>(\"Tên đăng nhập hoặc mật khẩu chưa đúng.\");\n            }\n\n            var maxl = 30;\n            if (loginName.Length > maxl)\n            {\n                return new CommandResult<EmployeeAuthViewModel>(\"Tên đăng nhập không được dài quá \" + maxl + \" ký tự\");\n            }\n\n            EmployeeAuthViewModel user = null;\n            var js = new JavaScriptSerializer();\n            CheckDbConnect();\n            var checkLocal = false;\n\n            if (url.HasValue())\n            {\n                if (!url.Contains(\"localhost\"))\n                {\n                    if (loginName != \"admin\")\n                    {\n                        var settings = AppSettingMany(true);\n\n                        var loginAd = settings.GetValue(\"general\", \"loginAD\") == \"true\";\n                        var loginLDAP = settings.GetValue(\"general\", \"loginLDAP\") == \"true\";\n                        if (loginAd || loginLDAP)\n                        {\n                            if (loginAd)\n                            {\n                                //\"ricons.vn\"))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Base/AuthController.cs",
+      "source_sha256": "63440ec49034f70006b3e4255cf3c46e125651eef44343c0d5838e996e539dca",
+      "range": {
+        "kind": "text",
+        "start_line": 168,
+        "end_line": 203,
+        "start_byte_offset": 6537,
+        "end_byte_offset": 8319,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                {\n                    filterContext.Result = new RedirectResult(\"/openid/loggedin?returnurl=\" + Request.Url.PathAndQuery);\n                }\n                else\n                {\n                    var loginSSO = _settings.GetValue(\"general\", \"loginSSO\") == \"true\";\n                    if (loginSSO)\n                    {\n                        var ssoDomain = _settings.GetValue(\"general\", \"SSOUrl\");\n                        var data = Request.QueryString.ToObject<Dictionary<string, object>>();\n                        if (data.ContainsKey(\"loginid\"))\n                        {\n                            // kiem tra thong tin login tu SSO\n                            var result = HtmlComponent.PostDataToUrl(ssoDomain + \"/user/getLoginInfo\",\n                                _coreService.Serializer.Serialize(new\n                                {\n                                    UserId = data[\"loginid\"].ToString(),\n                                    appSecret = _secretKey\n                                }));\n\n                            if (result.HasValue())\n                            {\n                                var userAuth = _coreService.Serializer.Deserialize<CommandResult<SsoUserAuthViewModel>>(result);\n                                if (userAuth.Success)\n                                {\n                                    var v = userAuth.Data;\n\n                                    #region Lay thong tin nhan vien tu HRIS\n\n                                    EmployeeAuthViewModel emp;\n\n                                    if (v.IsAdmin && v.UserId.HasValue)\n                                    {\n                                        emp = _coreService.EmployeeAuthByEmpId(v.UserId.Value);\n                                    }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs",
+      "source_sha256": "9efc82e74e77734f7727dbb3f7d5af8f20ce530cd2aee811e292f2872ac2353d",
+      "range": {
+        "kind": "text",
+        "start_line": 118,
+        "end_line": 161,
+        "start_byte_offset": 4385,
+        "end_byte_offset": 6158,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public CommandResult<EmployeeAuthViewModel> ValidateEmployeeAuth(string loginName, string password, string url)\n        {\n            if (loginName.Contains(\"@\"))\n            {\n                loginName = loginName.Substring(0, loginName.IndexOf(\"@\", StringComparison.CurrentCulture));\n            }\n\n            loginName = loginName.RemoveSpecialChars().Optimize();\n\n            loginName = loginName.Replace(\"'\", \"\").Replace(\"=\", \"\");\n\n            if (string.IsNullOrEmpty(loginName) || string.IsNullOrEmpty(password))\n            {\n                return new CommandResult<EmployeeAuthViewModel>(\"Tên đăng nhập hoặc mật khẩu chưa đúngTên đăng nhập hoặc mật khẩu chưa đúng.\");\n            }\n\n            var maxl = 30;\n            if (loginName.Length > maxl)\n            {\n                return new CommandResult<EmployeeAuthViewModel>(\"Tên đăng nhập không được dài quá \" + maxl + \" ký tự\");\n            }\n\n            //  var defaultPass = ConfigurationManager.AppSettings[\"DefaultPass\"];\n\n            EmployeeAuthViewModel user = null;\n            var js = new JavaScriptSerializer();\n            CheckDbConnect();\n            var checkLocal = false;\n\n            if (url.HasValue())\n            {\n                if (!url.Contains(\"localhost\"))\n                {\n                    if (loginName != \"admin\")\n                    {\n                        var settings = AppSettingMany(true);\n\n                        var loginAd = settings.GetValue(\"general\", \"loginAD\") == \"true\";\n                        var loginLDAP = settings.GetValue(\"general\", \"loginLDAP\") == \"true\";\n                        if (loginAd || loginLDAP)\n                        {\n                            if (loginAd)\n                            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/AuthController.cs",
+      "source_sha256": "c3f2900f7b3307e5401b928dc743d6553cf4fb4570be8f5cb84f1b7f52605da8",
+      "range": {
+        "kind": "text",
+        "start_line": 176,
+        "end_line": 186,
+        "start_byte_offset": 6703,
+        "end_byte_offset": 7097,
+        "start_byte_column": 48,
+        "end_byte_column": 9
+      },
+      "content": "eneral\", \"loginSSO\") == \"true\";\n            if (loginSSO)\n            {\n                var ssoDomain = _settings.GetValue(\"general\", \"SSOUrl\");\n                var d2 = _settings.GetValue(\"general\", \"domain_hrm\");\n                var url = ssoDomain + \"/user/login?returnurl=\" + d2;\n                return Redirect(url);\n            }\n\n            return Redirect(\"/employee/login\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 72,
+        "start_byte_offset": 2455,
+        "end_byte_offset": 2496,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            return View(model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1073,
+        "start_byte_offset": 38515,
+        "end_byte_offset": 40333,
+        "start_byte_column": 49,
+        "end_byte_column": 0
+      },
+      "content": "n, model.Token),\n                };\n                d.Token = model.Token;\n                if (isNewToken)\n                {\n                    Context.EmailTaskTokens.Add(d);\n                }\n                Context.SaveChanges();\n                if (isNewToken)\n                {\n                    LogCreate(\"tạo mới email task token\", \"EmailTaskToken\", d.Id.ToString());\n                }\n                else\n                {\n                    LogEdit(\"sửa email task token\", \"EmailTaskToken\", d.Id.ToString(), notes);\n                }\n\n                return new CommandResult<EmailTaskToken>(true);\n            }\n            catch (DbEntityValidationException e)\n            {\n                var message = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n\n        public CommandResult<bool> TestSendEmailToken(TestEmailTemplateModel model)\n        {\n            var settings = AppSettingMany(true);\n            var token = model.Token;\n            var host = model.Host;\n            var port = model.Port;\n            var name = model.Sender_Name;\n            var key = settings.GetValue(\"general\", \"smtp_client_key\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 12,
+        "start_byte_offset": 226,
+        "end_byte_offset": 302,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class AuthDeveloperController : BaseController\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 26,
+        "start_byte_offset": 653,
+        "end_byte_offset": 663,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs",
+      "source_sha256": "9efc82e74e77734f7727dbb3f7d5af8f20ce530cd2aee811e292f2872ac2353d",
+      "range": {
+        "kind": "text",
+        "start_line": 161,
+        "end_line": 183,
+        "start_byte_offset": 6158,
+        "end_byte_offset": 7577,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                //\"ricons.vn\"))\n                                var domain = settings.GetValue(\"general\", \"AdDomain\");\n                                using (PrincipalContext context = new PrincipalContext(ContextType.Domain, domain))\n                                {\n                                    var valid = context.ValidateCredentials(loginName, password);\n\n                                    if (valid)\n                                    {\n                                        UserPrincipal userAd = UserPrincipal.FindByIdentity(context, IdentityType.SamAccountName, loginName);\n                                        if (userAd != null)\n                                        {\n                                            var email = userAd.EmailAddress;\n\n                                            if (string.IsNullOrEmpty(email))\n                                            {\n                                                return new CommandResult<EmployeeAuthViewModel>(\n                                                    \"Đăng nhập AD thành công, nhưng user \" + loginName + \" không có email trong AD.\"\n                                                );\n                                            }\n                                            email = email.ToLower();\n                                            user = CheckAndGetEmpAuth(loginName, email, password);\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Base/AuthController.cs",
+      "source_sha256": "63440ec49034f70006b3e4255cf3c46e125651eef44343c0d5838e996e539dca",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 204,
+        "start_byte_offset": 8319,
+        "end_byte_offset": 8360,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                    else\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Components/Component.cs",
+      "source_sha256": "29ed6c551656e862d03ae71f14c6ea109f17a68be32b5e42be7e1cf21146d7cb",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 21,
+        "start_byte_offset": 253,
+        "end_byte_offset": 628,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public static T ObjectFromDictionary<T>(IDictionary<string, object> dict) where T : class\n        {\n            Type type = typeof(T);\n            T result = (T)Activator.CreateInstance(type);\n            foreach (var item in dict)\n            {\n                type.GetProperty(item.Key).SetValue(result, item.Value, null);\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeWorkLog.cs",
+      "source_sha256": "1907b46a73b4c20b90cbb938db8828f3cc42f75913560972e364e9e4a4cfeb76",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 34,
+        "start_byte_offset": 525,
+        "end_byte_offset": 1561,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public partial class EmployeeWorkLog\n    {\n        public Guid Id { get; set; }\n        public string Keyword { get; set; }\n        public System.DateTime Date { get; set; }\n        public string Type { get; set; }\n        public Nullable<System.Guid> PerformBy { get; set; }\n        public string ObjectType { get; set; }\n        public string ObjectId { get; set; }\n        public string Message { get; set; }\n        public string IP { get; set; }\n        public string UserAgent { get; set; }\n        public string Note { get; set; }\n\n        // Đánh dấu log chẩn đoán đăng nhập nội bộ (login by/AD domain/check email/...), tính SẴN\n        // lúc ghi (xem WriteLog trong WorkLogCommand.cs) thay vì so 13 điều kiện NOT LIKE trên\n        // Message mỗi lần đọc — điều kiện đó không dùng được index, quét toàn bảng mỗi lần load\n        // /employee/WorkLogList (thêm 20/08/2026, xem DB/alter_EmployeeWorkLogs_IsInternal.sql).\n        public bool IsInternal { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/AuthController.cs",
+      "source_sha256": "c3f2900f7b3307e5401b928dc743d6553cf4fb4570be8f5cb84f1b7f52605da8",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 176,
+        "start_byte_offset": 5178,
+        "end_byte_offset": 6703,
+        "start_byte_column": 8,
+        "end_byte_column": 48
+      },
+      "content": "public ActionResult Logoff(string returnUrl = \"/\")\n        {\n            var auth = new AuthComponent<EmployeeAuthViewModel>(HttpContext, \"hrm\");\n            auth.SignOut(auth.Data.Email);\n\n            if (_openIdConnect)\n            {\n                //var authTypes = HttpContext.GetOwinContext().Authentication.GetAuthenticationTypes();\n                //var types = authTypes.Select(t => t.AuthenticationType).ToArray();\n                var props = new AuthenticationProperties\n                {\n                    RedirectUri = returnUrl\n                };\n                HttpContext.GetOwinContext().Authentication.SignOut(props,\n                    CookieAuthenticationDefaults.AuthenticationType,\n                    OpenIdConnectAuthenticationDefaults.AuthenticationType);\n\n                var authenticationManager = HttpContext.GetOwinContext().Authentication;\n                authenticationManager.SignOut(CookieAuthenticationDefaults.AuthenticationType);\n                authenticationManager.SignOut(OpenIdConnectAuthenticationDefaults.AuthenticationType);\n\n                ClearCookie(\"access_token\");\n                ClearCookie(\"OpenId_Email\");\n\n                var url = OidcAuthority + \"/account/logout?returnurl=\" + OidcRedirectUrl;\n                // Redirect đến nhà cung cấp OpenID Connect để hủy đăng nhập ở đó nếu cần\n                return Redirect(url);\n\n                //return Redirect(\"/employee/logoff\");\n            }\n\n            var loginSSO = _settings.GetValue(\"g"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Components/AuthComponent.cs",
+      "source_sha256": "6f7924ab48385fc34b62a694d0bfdb3c89e5edc9ebb079038799d05e00848104",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 24,
+        "start_byte_offset": 597,
+        "end_byte_offset": 636,
+        "start_byte_column": 8,
+        "end_byte_column": 47
+      },
+      "content": "public string LoginMethod { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1227,
+        "end_line": 1244,
+        "start_byte_offset": 46070,
+        "end_byte_offset": 46809,
+        "start_byte_column": 23,
+        "end_byte_column": 5
+      },
+      "content": "sage = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/AuthController.cs",
+      "source_sha256": "c3f2900f7b3307e5401b928dc743d6553cf4fb4570be8f5cb84f1b7f52605da8",
+      "range": {
+        "kind": "text",
+        "start_line": 186,
+        "end_line": 230,
+        "start_byte_offset": 7097,
+        "end_byte_offset": 8564,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [NonAction]\n        public void VerificationEmail(string email, string activationCode)\n        {\n            var url = string.Format(\"/Account/ActivationAccount/{0}\", activationCode);\n            var link = Request.Url.AbsoluteUri.Replace(Request.Url.PathAndQuery, url);\n\n            var fromEmail = new MailAddress(\"mehdi.rami2012@gmail.com\", \"Activation Account - AKKA\");\n            var toEmail = new MailAddress(email);\n\n            var fromEmailPassword = \"******************\";\n            string subject = \"Activation Account !\";\n\n            string body = \"<br/> Please click on the following link in order to activate your account\" + \"<br/><a href='\" + link + \"'> Activation Account ! </a>\";\n\n            var smtp = new SmtpClient\n            {\n                Host = \"smtp.gmail.com\",\n                Port = 587,\n                EnableSsl = true,\n                DeliveryMethod = SmtpDeliveryMethod.Network,\n                UseDefaultCredentials = false,\n                Credentials = new NetworkCredential(fromEmail.Address, fromEmailPassword)\n            };\n\n            using (var message = new MailMessage(fromEmail, toEmail)\n            {\n                Subject = subject,\n                Body = body,\n                IsBodyHtml = true\n\n            })\n\n                smtp.Send(message);\n\n        }\n\n        public ActionResult Notallowaccess(string path)\n        {\n            ViewData[\"Path\"] = path;\n            return View();\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 174,
+        "end_line": 188,
+        "start_byte_offset": 6317,
+        "end_byte_offset": 6798,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "void WriteFields(Stream stream)\n        {\n            if (FieldsToSend.Count == 0)\n                return;\n\n            foreach (var fieldEntry in FieldsToSend)\n            {\n                string content = string.Format(FormDataTemplate, Boundary, fieldEntry.Key, fieldEntry.Value);\n\n                using (var fieldData = new MemoryStream(Encoding.UTF8.GetBytes(content)))\n                {\n                    fieldData.CopyTo(stream);\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs",
+      "source_sha256": "9efc82e74e77734f7727dbb3f7d5af8f20ce530cd2aee811e292f2872ac2353d",
+      "range": {
+        "kind": "text",
+        "start_line": 501,
+        "end_line": 504,
+        "start_byte_offset": 21815,
+        "end_byte_offset": 22052,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                var domain = settings.GetValue(\"general\", \"AdDomain\");\n                                using (PrincipalContext context = new PrincipalContext(ContextType.Domain, domain))\n                                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 72,
+        "end_line": 74,
+        "start_byte_offset": 2496,
+        "end_byte_offset": 2506,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/AuthDeveloperController.cs",
+      "source_sha256": "28b9841c1aec2c34da5504202ca1636e60886ba5f8756ac1793dc6caa4b36897",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 80,
+        "start_byte_offset": 2735,
+        "end_byte_offset": 2741,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

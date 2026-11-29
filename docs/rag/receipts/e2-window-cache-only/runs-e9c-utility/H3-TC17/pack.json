@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 51,
+        "start_byte_offset": 877,
+        "end_byte_offset": 1901,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "namespace HRM.Controllers.CB\n{\n    public partial class InsuranceHealthController : AuthController\n    {\n        #region CbInsuranceProgram GENERATE BY BUILDER\n\n        public ActionResult CbInsurancePrograms()\n        {\n            return View();\n        }\n\n        public ActionResult CbInsuranceProgramEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbInsuranceProgramOne(id.Value) : new CbInsuranceProgramViewModel()\n            {\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/InsuranceHealth/Partials/CbInsuranceProgramEdit.cshtml\", model);\n        }\n\n        public ActionResult CbInsuranceProgramList(SearchCbInsuranceProgramModel model, OptionResult option)\n        {\n            var result = _cbService.CbInsuranceProgramMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceProgramOne(int id)\n        {\n            var result = _cbService.CbInsuranceProgramOne(id);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 397,
+        "end_line": 445,
+        "start_byte_offset": 15537,
+        "end_byte_offset": 17274,
+        "start_byte_column": 76,
+        "end_byte_column": 0
+      },
+      "content": "althSummaryModel model, OptionResult option)\n        {\n            var result = _cbService.CbInsuranceHealthSummaryMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthSummaryOne(int id)\n        {\n            var result = _cbService.CbInsuranceHealthSummaryOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult CbInsuranceHealthSummaryEdit(CbInsuranceHealthSummaryEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbInsuranceHealthSummary(model) : _cbService.EditCbInsuranceHealthSummary(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbInsuranceHealthSummaryByIds(List<int> ids)\n        {\n            _cbService.DeleteCbInsuranceHealthSummaryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthSummaryDetail(int id, int? tab)\n        {\n            var model = _cbService.CbInsuranceHealthSummaryOne(id);\n\n\n            if (!tab.HasValue)\n            {\n                tab = 1;\n            }\n\n            ViewData[\"Tab\"] = tab;\n            return View(model);\n        }\n\n        public ActionResult SyncCbInsuranceHealthSummaryData(int id, int page, int limit)\n        {\n            var result = _cbService.SyncCbInsuranceHealthSummaryDetailData(id, page, limit, _authData.EmployeeId);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 445,
+        "end_line": 485,
+        "start_byte_offset": 17274,
+        "end_byte_offset": 18737,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult GetTotalEmpForSyncCbInsuranceHealthSummary(int id)\n        {\n            var result = _cbService.GetTotalEmpForSyncCbInsuranceHealthSummary(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthSummaryDetailList(SearchCbInsuranceHealthSummaryDetailModel model, OptionResult option)\n        {\n            var result = _cbService.CbInsuranceHealthSummaryDetailList(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult UpdateInsuranceHealthSummaryAttribute(CbInsuranceHealthSummaryEditModel model)\n        {\n            var result = _cbService.UpdateInsuranceHealthSummaryAttribute(model);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult CbInsuranceEditTinhTrang(int id, int TinhTrang)\n        {\n            var result = _cbService.EditCbInsuranceHealthTinhTrang(id, TinhTrang, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult GroupList()\n        {\n            var list = _coreService.OptionValueBaseListNoCache(\"TinhTrangBHSK\");\n            return Json(list, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbInsuranceHealthRequest\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 135,
+        "end_line": 170,
+        "start_byte_offset": 5316,
+        "end_byte_offset": 7088,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "n CbInsuranceHealthRequestDetail GENERATE BY BUILDER\n\n        public ActionResult CbInsuranceHealthRequestDetail(int id)\n        {\n            ViewData[\"Id\"] = id;\n            return View();\n        }\n\n        public ActionResult CbInsuranceHealthRequestDetailEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbInsuranceHealthRequestDetailOne(id.Value) : new CbInsuranceHealthRequestDetailViewModel()\n            {\n                NgaySinh = DateTime.Now\n            };\n            ViewData[\"ListQuanHeGiaDinh\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Cache = true, Type = \"QuanHeGiaDinh\" }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"CbInsuranceHealthRequests\"] = _cbService.CbInsuranceHealthRequestMany(new SearchCbInsuranceHealthRequestModel() { }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/InsuranceHealth/Partials/CbInsuranceHealthRequestDetailEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbInsuranceHealthRequestDetailEdit(CbInsuranceHealthRequestDetailEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbInsuranceHealthRequestDetail(model) : _cbService.EditCbInsuranceHealthRequestDetail(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbInsuranceHealthRequestDetailByIds(List<int> ids)\n        {\n            _cbService.DeleteCbInsuranceHealthRequestDetailByIds(ids, _authData.EmployeeId);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 70,
+        "start_byte_offset": 1901,
+        "end_byte_offset": 2642,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult CbInsuranceProgramEdit(CbInsuranceProgramEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbInsuranceProgram(model) : _cbService.EditCbInsuranceProgram(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbInsuranceProgramByIds(List<int> ids)\n        {\n            _cbService.DeleteCbInsuranceProgramByIds(ids, _authData.EmployeeId);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 485,
+        "end_line": 524,
+        "start_byte_offset": 18737,
+        "end_byte_offset": 20219,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        public JsonResult ListCbNhanSuChuaDangKyBHSKs(SearchCbInsuranceHealthRequestModel model, OptionResult option)\n        {\n            var result = _cbService.ListCbNhanSuChuaDangKyBHSKs(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthRequestStatusEdit(int id)\n        {\n            var model = _cbService.CbInsuranceHealthRequestOne(id);\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/InsuranceHealth/Partials/CbInsuranceHealthRequestStatusEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult CbInsuranceHealthRequestStatusEdit(CbInsuranceHealthRequestEditModel model)\n        {\n            var result = _cbService.UpdateCbInsuranceHealthRequestAttr(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbInsuranceHealthCard GENERATE BY BUILDER\n\n        public ActionResult CbInsuranceHealthCards()\n        {\n            return View();\n        }\n\n        public ActionResult CbInsuranceHealthCardEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbInsuranceHealthCardOne(id.Value) : new CbInsuranceHealthCardViewModel()\n            {\n                NgaySinh = DateTime.Now\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/CB/Partials/CbInsuranceHealthCardEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 362,
+        "end_line": 397,
+        "start_byte_offset": 14101,
+        "end_byte_offset": 15537,
+        "start_byte_column": 0,
+        "end_byte_column": 76
+      },
+      "content": "            var result = _cbService.SyncCbInsuranceHealthCostDetailData(id, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbInsuranceHealthCostDetailByIds(List<int> ids)\n        {\n            _cbService.DeleteCbInsuranceHealthCostDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthCostDetailList(SearchCbInsuranceHealthCostDetailModel model, OptionResult option)\n        {\n            var result = _cbService.CbInsuranceHealthCostDetailMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion \n\n        #region CbInsuranceHealthSummary GENERATE BY BUILDER\n\n        public ActionResult CbInsuranceHealthSummaries()\n        {\n            return View();\n        }\n\n        public ActionResult CbInsuranceHealthSummaryEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbInsuranceHealthSummaryOne(id.Value) : new CbInsuranceHealthSummaryViewModel()\n            {\n                Year = DateTime.Now.Year\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/InsuranceHealth/Partials/CbInsuranceHealthSummaryEdit.cshtml\", model);\n        }\n\n        public ActionResult CbInsuranceHealthSummaryList(SearchCbInsuranceHe"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 105,
+        "start_byte_offset": 2642,
+        "end_byte_offset": 4113,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbInsuranceHealthCondition GENERATE BY BUILDER\n\n        public ActionResult CbInsuranceHealthConditions()\n        {\n            return View();\n        }\n\n        public ActionResult CbInsuranceHealthConditionEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbInsuranceHealthConditionOne(id.Value) : new CbInsuranceHealthConditionViewModel()\n            {\n            };\n            ViewData[\"JobPositions\"] = _coreService.JobPositionBaseMany(new SearchJobPositionModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"ListCapBac\"] = _coreService.EmployeeLevelMany(new SearchEmployeeLevelModel()\n            {\n                Cache = true\n            },\n                new OptionResult() { Unlimited = true }).Many;\n            var g = _coreService.GloneBaseList();\n            ViewData[\"glones\"] = g;\n            ViewData[\"CbInsurancePrograms\"] = _cbService.CbInsuranceProgramMany(new SearchCbInsuranceProgramModel() { }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/InsuranceHealth/Partials/CbInsuranceHealthConditionEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbInsuranceHealthConditionEdit(CbInsuranceHealthConditionEditModel model)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 280,
+        "end_line": 328,
+        "start_byte_offset": 11194,
+        "end_byte_offset": 12973,
+        "start_byte_column": 22,
+        "end_byte_column": 0
+      },
+      "content": " = model.Id == 0 ? _cbService.CreateCbRevokeHealthCostDetail(model) : _cbService.EditCbRevokeHealthCostDetail(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbRevokeHealthCostByIds(List<int> ids)\n        {\n            _cbService.DeleteCbRevokeHealthCostByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbRevokeHealthCostDetailByIds(List<int> ids)\n        {\n            _cbService.DeleteCbRevokeHealthCostDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbInsuranceHealthCost GENERATE BY BUILDER\n\n        public ActionResult CbInsuranceHealthCosts()\n        {\n            return View();\n        }\n\n        public ActionResult CbInsuranceHealthCostEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbInsuranceHealthCostOne(id.Value) : new CbInsuranceHealthCostViewModel()\n            {\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/InsuranceHealth/Partials/CbInsuranceHealthCostEdit.cshtml\", model);\n        }\n\n        public ActionResult CbInsuranceHealthCostList(SearchCbInsuranceHealthCostModel model, OptionResult option)\n        {\n            var result = _cbService.CbInsuranceHealthCostMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthCostOne(int id)\n        {\n            var result = _cbService.CbInsuranceHealthCostOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 105,
+        "end_line": 135,
+        "start_byte_offset": 4113,
+        "end_byte_offset": 5316,
+        "start_byte_column": 0,
+        "end_byte_column": 14
+      },
+      "content": "            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbInsuranceHealthCondition(model) : _cbService.EditCbInsuranceHealthCondition(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbInsuranceHealthConditionByIds(List<int> ids)\n        {\n            _cbService.DeleteCbInsuranceHealthConditionByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthConditionList(SearchCbInsuranceHealthConditionModel model, OptionResult option)\n        {\n            var result = _cbService.CbInsuranceHealthConditionMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthConditionOne(int id)\n        {\n            var result = _cbService.CbInsuranceHealthConditionOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #regio"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 328,
+        "end_line": 362,
+        "start_byte_offset": 12973,
+        "end_byte_offset": 14101,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        public ActionResult CbInsuranceHealthCostEdit(CbInsuranceHealthCostEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbInsuranceHealthCost(model) : _cbService.EditCbInsuranceHealthCost(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbInsuranceHealthCostByIds(List<int> ids)\n        {\n            _cbService.DeleteCbInsuranceHealthCostByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbInsuranceHealthCostDetail(int id, int? tab)\n        {\n            var model = _cbService.CbInsuranceHealthCostOne(id);\n\n\n            if (!tab.HasValue)\n            {\n                tab = 1;\n            }\n\n            ViewData[\"Tab\"] = tab;\n            return View(model);\n        }\n\n        public ActionResult SyncCbInsuranceHealthCostData(int id)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/Test3Controller.cs",
+      "source_sha256": "20d2d3164fc80d1cf52d8288c180850524c7853a570bac9795639db180827edf",
+      "range": {
+        "kind": "text",
+        "start_line": 380,
+        "end_line": 415,
+        "start_byte_offset": 16252,
+        "end_byte_offset": 17863,
+        "start_byte_column": 41,
+        "end_byte_column": 0
+      },
+      "content": "ervice.GetDefaultInsuranceHealthConditionOne(conditions, conModel);\n                            if (ct != null)\n                            {\n                                result = new InsuranceHealthSummaryProgramModel();\n\n                                result.CT = ct.ProgramId;\n                                result.ChiPhi = ct.ChiPhi;\n                                result.TangPhi = 0;\n                                result.TongPhi_CT = ct.ChiPhi;\n                                result.TongPhi_NLD = 0;\n                                result.TongCong = ct.ChiPhi;\n                            }\n                        }\n                    }\n                }\n                else\n                {\n                    var pro = _coreService.EmployeeWorkProcesseSummaryByDates(e.Id, from, to).OrderByDescending(x => x.StartDate)\n                        .FirstOrDefault();\n                    if (pro != null)\n                    {\n                        var conModel = new ConditionModel()\n                        {\n                            capbac = pro.CapBacMoi,\n                            jobPosId = pro.ViTri_Moi,\n                            orgId = pro.DonVi_Moi,\n                            gloneId = pro.GloneId,\n                            type = 1,\n                            jobTitleId = pro.ChucDanh_Moi,\n                        };\n                        var ct = _cbService.GetDefaultInsuranceHealthConditionOne(conditions, conModel);\n\n                        if (ct != null)\n                        {\n                            result = new InsuranceHealthSummaryProgramModel();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/InsuranceHealthController.cs",
+      "source_sha256": "ee651741b8be86c88a9dcae0323fa09a8e95b51e0829533fdbb45be9aa8322a3",
+      "range": {
+        "kind": "text",
+        "start_line": 170,
+        "end_line": 211,
+        "start_byte_offset": 7088,
+        "end_byte_offset": 8500,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbInsuranceHealthRequest GENERATE BY BUILDER\n\n        public ActionResult CbInsuranceHealthRequests()\n        {\n            return View();\n        }\n\n        public ActionResult CbInsuranceHealthRequestEdit(string idstr)\n        {\n            var model = new CbInsuranceHealthRequestEditModel()\n            {\n                IdStr = idstr\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/InsuranceHealth/Partials/CbInsuranceHealthRequestEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbInsuranceHealthRequestEdit(CbInsuranceHealthRequestEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbInsuranceHealthRequest(model) : _cbService.EditCbInsuranceHealthRequest(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbInsuranceHealthRequestByIds(List<int> ids)\n        {\n            _cbService.DeleteCbInsuranceHealthRequestByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Insurrances/InsurranceController.cs",
+      "source_sha256": "4add906d70f693ce5d9d2b092188f2e3e04177fc3f8366aba42f1badf237812f",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte_offset": 64,
+        "end_byte_offset": 91,
+        "start_byte_column": 10,
+        "end_byte_column": 37
+      },
+      "content": "HRM.Controllers.Insurrances"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Api/ApiController.cs",
+      "source_sha256": "b26969348d24e85762527afa30ed9a44789ae3e63426619a9a98b59cff7864cb",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte_offset": 3,
+        "end_byte_offset": 30,
+        "start_byte_column": 3,
+        "end_byte_column": 30
+      },
+      "content": "using HRM.Controllers.Base;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

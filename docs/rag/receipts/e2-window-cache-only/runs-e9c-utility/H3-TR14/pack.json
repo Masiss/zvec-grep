@@ -1,0 +1,533 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 63,
+        "start_byte_offset": 1585,
+        "end_byte_offset": 3472,
+        "start_byte_column": 0,
+        "end_byte_column": 57
+      },
+      "content": "//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired\n//!   - [`wild`](https://docs.rs/wild) can help with that\n//!\n//! ### Argument Parsing\n//!\n//! The first argument of [`std::env::args_os`] is the [`Command::bin_name`]\n//! which is usually limited to affecting [`Command::render_usage`].\n//! [`Command::no_binary_name`] and [`Command::multicall`] exist for rare cases when this assumption is not valid.\n//!\n//! Command-lines are a context-sensitive grammar,\n//! meaning the interpretation of an argument is based on the arguments that came before.\n//! Arguments come in one of several flavors:\n//! - Values\n//! - Flags\n//! - Subcommands\n//!\n//! When examining the next argument,\n//! 1. If it starts with a `--`,\n//!    then that is a long Flag and all remaining text up to a `=` or the end is\n//!    matched to a [`Arg::long`], [`Command::long_flag`], or alias.\n//!    - Everything after the `=` is taken as a Value and parsing a new argument is examined.\n//!    - If no `=` is present, then Values will be taken according to [`Arg::num_args`]\n//!    - We generally call a Flag that takes a Value an Option\n//! 2. If it starts with a `-`,\n//!    then that is a sequence of short Flags where each character is matched against a [`Arg::short`], [`Command::short_flag`] or\n//!    alias until `=`, the end, or a short Flag takes Values (see [`Arg::num_args`])\n//! 3. If its a `--`, that is an escape and all future arguments are considered to be a Value, even if\n//!    they start with `--` or `-`\n//! 4. If it matches a [`Command::name`],\n//!    then the argument is a subcommand\n//! 5. If there is an [`Arg`] at the next [`Arg::index`],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 30,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1585,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! ## CLI Concepts\n//!\n//! Note: this will be speaking towards the general case.\n//!\n//! ### Environmental context\n//!\n//! When you run a command line application, it is inside a terminal emulator, or terminal.\n//! This handles integration with the rest of your system including user input,\n//! rendering, etc.\n//!\n//! The terminal will run inside of itself an interactive shell.\n//! The shell is responsible for showing the prompt, receiving input including the command you are writing,\n//! letting that command take over until completion, and then repeating.\n//! This is called a read-eval-print loop, or REPL.\n//! Typically the shell will take the command you typed and split it into separate arguments,\n//! including handling of quoting, escaping, and globbing.\n//! The parsing and evaluation of the command is shell specific.\n//! The shell will then determine which application to run and then pass the full command-line as\n//! individual arguments to your program.\n//! These arguments are exposed in Rust as [`std::env::args_os`].\n//!\n//! Windows is an exception in Shell behavior in that the command is passed as an individual\n//! string, verbatim, and the application must split the arguments.\n//! [`std::env::args_os`] will handle the splitting for you but will not handle globs.\n//!\n//! Takeaways:\n//! - Your application will only see quotes that have been escaped within the shell\n//!   - e.g. to receive `message=\"hello world\"`, you may need to type `'message=\"hello world\"'` or `message=\\\"hello world\\\"`\n//! - If your applications needs to parse a string into arguments,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/mod.rs",
+      "source_sha256": "37dd12c2c75d47129ee1213de019b0691f5f64d2389141e3c8e703665cb68669",
+      "range": {
+        "kind": "text",
+        "start_line": 107,
+        "end_line": 114,
+        "start_byte_offset": 3149,
+        "end_byte_offset": 3429,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn issue_99() {\n        // We did not reset the in_whitespace flag correctly and did\n        // not handle single-character words after a line break.\n        assert_eq!(\n            wrap(\"aaabbbccc x yyyzzzwww\", 9),\n            vec![\"aaabbbccc\", \"x\", \"yyyzzzwww\"]\n        );\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 233,
+        "end_line": 248,
+        "start_byte_offset": 6335,
+        "end_byte_offset": 6775,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn wrap_unstyled() {\n        let style = anstyle::Style::new();\n        let input = format!(\n            \"{style}12345{style:#} {style}12345{style:#} {style}12345{style:#} {style}12345{style:#}\"\n        );\n        let mut actual = StyledStr::new();\n        actual.push_string(input);\n        actual.wrap(20);\n        assert_data_eq!(\n            actual.ansi().to_string(),\n            str![[r#\"\n12345 12345 12345\n12345\n\"#]]\n        );\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 225,
+        "end_line": 233,
+        "start_byte_offset": 6193,
+        "end_byte_offset": 6335,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "mod wrap_tests {\n    use super::*;\n\n    use snapbox::assert_data_eq;\n    use snapbox::str;\n\n    #[test]\n    #[cfg(feature = \"wrap_help\")]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styled_str.rs",
+      "source_sha256": "e09663bcbd99b283794618331a8c31cbbf0f321ddd63c1bf5f118c45e084d751",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 268,
+        "start_byte_offset": 6775,
+        "end_byte_offset": 7307,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    #[test]\n    #[cfg(feature = \"wrap_help\")]\n    fn wrap_styled() {\n        let style = anstyle::Style::new().bold();\n        let input = format!(\n            \"{style}12345{style:#} {style}12345{style:#} {style}12345{style:#} {style}12345{style:#}\"\n        );\n        let mut actual = StyledStr::new();\n        actual.push_string(input);\n        actual.wrap(20);\n        assert_data_eq!(\n            actual.ansi().to_string(),\n            str![[r#\"\n\u001b[1m12345\u001b[0m \u001b[1m12345\u001b[0m \u001b[1m12345\u001b[0m \u001b[1m\n12345\u001b[0m\n\"#]]\n        );\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 268,
+        "end_line": 280,
+        "start_byte_offset": 8143,
+        "end_byte_offset": 8602,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn print(&self) -> io::Result<()> {\n        let style = self.formatted();\n        let color_when = if matches!(\n            self.kind(),\n            ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,\n        ) {\n            self.inner.color_help_when\n        } else {\n            self.inner.color_when\n        };\n        let c = Colorizer::new(self.stream(), color_when).with_content(style.into_owned());\n        c.print()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 186,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6511,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 207,
+        "end_line": 215,
+        "start_byte_offset": 5935,
+        "end_byte_offset": 6397,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "fn apply_styles(&mut self) {\n            // Reapplying all, because anstyle doesn't support merging styles\n            // (probably because the ambiguity around colors)\n            // TODO If we decide not to support any colors, we can replace this with\n            // anstyle::Effects and remove the need for applying them all individually.\n            for style in &self.styles {\n                write!(self.output, \"{style}\").unwrap();\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 514,
+        "end_line": 519,
+        "start_byte_offset": 17061,
+        "end_byte_offset": 17349,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 499,
+        "end_line": 504,
+        "start_byte_offset": 16373,
+        "end_byte_offset": 16661,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3967,
+        "end_line": 4022,
+        "start_byte_offset": 133028,
+        "end_byte_offset": 134821,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "line]\n    pub fn get_before_long_help(&self) -> Option<&StyledStr> {\n        self.before_long_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_help(&self) -> Option<&StyledStr> {\n        self.after_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_long_help(&self) -> Option<&StyledStr> {\n        self.after_long_help.as_ref()\n    }\n\n    /// Find subcommand such that its name or one of aliases equals `name`.\n    ///\n    /// This does not recurse through subcommands of subcommands.\n    #[inline]\n    pub fn find_subcommand(&self, name: impl AsRef<std::ffi::OsStr>) -> Option<&Self> {\n        let name = name.as_ref();\n        self.get_subcommands().find(|s| s.aliases_to(name))\n    }\n\n    /// Find subcommand such that its name or one of aliases equals `name`, returning\n    /// a mutable reference to the subcommand.\n    ///\n    /// This does not recurse through subcommands of subcommands.\n    #[inline]\n    pub fn find_subcommand_mut(&mut self, name: impl AsRef<std::ffi::OsStr>) -> Option<&mut Self> {\n        let name = name.as_ref();\n        self.get_subcommands_mut().find(|s| s.aliases_to(name))\n    }\n\n    /// Iterate through the set of groups.\n    #[inline]\n    pub fn get_groups(&self) -> impl Iterator<Item = &ArgGroup> {\n        self.groups.iter()\n    }\n\n    /// Iterate through the set of arguments.\n    #[inline]\n    pub fn get_arguments(&self) -> impl Iterator<Item = &Arg> {\n        self.args.args()\n    }\n\n    /// Iterate through the *positionals* arguments.\n    #[inline]\n    pub fn get_positionals(&self) -> impl Iterator<Item = &Arg> {\n        self.get_arguments().filter(|a| a.is_positional())\n    }\n\n    /// Iterate through the *options*.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 245,
+        "end_byte_offset": 300,
+        "start_byte_column": 4,
+        "end_byte_column": 59
+      },
+      "content": "fn try_str(&self) -> Result<&str, std::str::Utf8Error>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/lib.rs",
+      "source_sha256": "5ea6362c3fe3f140c837446310cc83afe689d7460ecc8533760836b751ab1a83",
+      "range": {
+        "kind": "text",
+        "start_line": 292,
+        "end_line": 352,
+        "start_byte_offset": 8780,
+        "end_byte_offset": 10604,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl<'s> ParsedArg<'s> {\n    fn new(inner: &'s OsStr) -> Self {\n        Self { inner }\n    }\n\n    /// Argument is length of 0\n    pub fn is_empty(&self) -> bool {\n        self.inner.is_empty()\n    }\n\n    /// Does the argument look like a stdio argument (`-`)\n    pub fn is_stdio(&self) -> bool {\n        self.inner == \"-\"\n    }\n\n    /// Does the argument look like an argument escape (`--`)\n    pub fn is_escape(&self) -> bool {\n        self.inner == \"--\"\n    }\n\n    /// Does the argument look like a negative number?\n    ///\n    /// This won't parse the number in full but attempts to see if this looks\n    /// like something along the lines of `-3`, `-0.3`, or `-33.03`\n    pub fn is_negative_number(&self) -> bool {\n        self.to_value()\n            .ok()\n            .and_then(|s| Some(is_number(s.strip_prefix('-')?)))\n            .unwrap_or_default()\n    }\n\n    /// Treat as a long-flag\n    pub fn to_long(&self) -> Option<(Result<&'s str, &'s OsStr>, Option<&'s OsStr>)> {\n        let raw = self.inner;\n        let remainder = raw.strip_prefix(\"--\")?;\n        if remainder.is_empty() {\n            debug_assert!(self.is_escape());\n            return None;\n        }\n\n        let (flag, value) = if let Some((p0, p1)) = remainder.split_once(\"=\") {\n            (p0, Some(p1))\n        } else {\n            (remainder, None)\n        };\n        let flag = flag.to_str().ok_or(flag);\n        Some((flag, value))\n    }\n\n    /// Can treat as a long-flag\n    pub fn is_long(&self) -> bool {\n        self.inner.starts_with(\"--\") && !self.is_escape()\n    }\n\n    /// Treat as a short-flag\n    pub fn to_short(&self) -> Option<ShortFlags<'s>> {\n        if let Some(remainder_os) = self.inner.strip_prefix(\"-\") {\n            if remainder_os.starts_with(\"-\") {\n                None\n            } else if remainder_os.is_empty() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 394,
+        "end_line": 413,
+        "start_byte_offset": 15917,
+        "end_byte_offset": 16560,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static OVERRIDE_HELP: &str = r\"\nOverrides configure rustup to use a specific toolchain when\nrunning in a specific directory.\n\nDirectories can be assigned their own Rust toolchain with\n`rustup override`. When a directory has an override then\nany time `rustc` or `cargo` is run inside that directory,\nor one of its child directories, the override toolchain\nwill be invoked.\n\nTo pin to a specific nightly:\n\n    rustup override set nightly-2014-12-18\n\nOr a specific stable release:\n\n    rustup override set 1.0.0\n\nTo see the active toolchain use `rustup show`. To remove the override\nand use the default toolchain again, `rustup override unset`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 86,
+        "end_line": 141,
+        "start_byte_offset": 2433,
+        "end_byte_offset": 3895,
+        "start_byte_column": 1,
+        "end_byte_column": 1
+      },
+      "content": "       self\n    }\n\n    /// Usage heading\n    #[inline]\n    pub const fn usage(mut self, style: Style) -> Self {\n        self.usage = style;\n        self\n    }\n\n    /// Literal command-line syntax, e.g. `--help`\n    #[inline]\n    pub const fn literal(mut self, style: Style) -> Self {\n        self.literal = style;\n        self\n    }\n\n    /// Descriptions within command-line syntax, e.g. [`value_name`][crate::Arg::value_name]\n    #[inline]\n    pub const fn placeholder(mut self, style: Style) -> Self {\n        self.placeholder = style;\n        self\n    }\n\n    /// Highlight suggested usage\n    #[inline]\n    pub const fn valid(mut self, style: Style) -> Self {\n        self.valid = style;\n        self\n    }\n\n    /// Highlight invalid usage\n    #[inline]\n    pub const fn invalid(mut self, style: Style) -> Self {\n        self.invalid = style;\n        self\n    }\n\n    /// Highlight all specified contexts, e.g. `[default: false]`\n    ///\n    /// To specialize the style of the value within the context, see [`Styles::context_value`]\n    #[inline]\n    pub const fn context(mut self, style: Style) -> Self {\n        self.context = style;\n        self\n    }\n\n    /// Highlight values within all of the context, e.g. the `false` in `[default: false]`\n    ///\n    /// If not explicitly set, falls back to `context`'s style.\n    #[inline]\n    pub const fn context_value(mut self, style: Style) -> Self {\n        self.context_value = Some(style);\n        self\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/examples/man.rs",
+      "source_sha256": "4cae2b77874b70adca7c963af037eaff79064c2ac4a94005576ae428df545b59",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 38,
+        "start_byte_offset": 124,
+        "end_byte_offset": 1301,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() -> Result<(), io::Error> {\n    let cmd = Command::new(\"myapp\")\n        .version(\"1.0\")\n        .author(\"Kevin K. <kbknapp@gmail.com>:Ola Nordmann <old@nordmann.no>\")\n        .about(\"Does awesome things\")\n        .long_about(\n            \"With a longer description to help clarify some things.\n\nAnd a few newlines.\",\n        )\n        .after_help(\"This is an extra section added to the end of the manpage.\")\n        .after_long_help(\"With even more text added.\")\n        .arg(\n            arg!(-c --config <FILE> \"Sets a custom config file\")\n                .long_help(\"Some more text about how to set a custom config file\")\n                .default_value(\"config.toml\")\n                .env(\"CONFIG_FILE\"),\n        )\n        .arg(arg!([output] \"Sets an output file\").default_value(\"result.txt\"))\n        .arg(\n            arg!(-d --debug ... \"Turn debugging information on\")\n                .env(\"DEBUG_ON\")\n                .hide_env(true),\n        )\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"does testing things\")\n                .arg(arg!(-l --list \"Lists test values\")),\n        );\n\n    Man::new(cmd).render(&mut io::stdout())\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 195,
+        "end_line": 201,
+        "start_byte_offset": 5621,
+        "end_byte_offset": 5847,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "fn end_style(&mut self, style: Style) {\n            let last_style = self.styles.pop();\n            debug_assert_eq!(last_style.unwrap(), style);\n\n            write!(self, \"{Reset}\");\n            self.apply_styles();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1085,
+        "start_byte_offset": 34303,
+        "end_byte_offset": 36129,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// use std::io;\n    /// let mut cmd = Command::new(\"myprog\");\n    /// let mut out = io::stdout();\n    /// let help = cmd.render_long_help();\n    /// println!(\"{help}\");\n    /// ```\n    /// [`io::Write`]: std::io::Write\n    /// [`-h` (short)]: Arg::help()\n    /// [`--help` (long)]: Arg::long_help()\n    pub fn render_long_help(&mut self) -> StyledStr {\n        self._build_self(false);\n\n        let mut styled = StyledStr::new();\n        let usage = Usage::new(self);\n        write_help(&mut styled, self, &usage, true);\n        styled\n    }\n\n    #[doc(hidden)]\n    #[cfg_attr(\n        feature = \"deprecated\",\n        deprecated(since = \"4.0.0\", note = \"Replaced with `Command::render_help`\")\n    )]\n    pub fn write_help<W: io::Write>(&mut self, w: &mut W) -> io::Result<()> {\n        self._build_self(false);\n\n        let mut styled = StyledStr::new();\n        let usage = Usage::new(self);\n        write_help(&mut styled, self, &usage, false);\n        ok!(write!(w, \"{styled}\"));\n        w.flush()\n    }\n\n    #[doc(hidden)]\n    #[cfg_attr(\n        feature = \"deprecated\",\n        deprecated(since = \"4.0.0\", note = \"Replaced with `Command::render_long_help`\")\n    )]\n    pub fn write_long_help<W: io::Write>(&mut self, w: &mut W) -> io::Result<()> {\n        self._build_self(false);\n\n        let mut styled = StyledStr::new();\n        let usage = Usage::new(self);\n        write_help(&mut styled, self, &usage, true);\n        ok!(write!(w, \"{styled}\"));\n        w.flush()\n    }\n\n    /// Version message rendered as if the user ran `-V`.\n    ///\n    /// See also [`Command::render_long_version`].\n    ///\n    /// ### Coloring\n    ///\n    /// This function does not try to color the message nor it inserts any [ANSI escape codes].\n    ///\n    /// ### Examples\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/05_01_assert.rs",
+      "source_sha256": "c42469ab8eeaaaab6dcec816459a934fb1380d208b14055d15e3e877b375bb20",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 11,
+        "start_byte_offset": 41,
+        "end_byte_offset": 334,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = cmd().get_matches();\n\n    // Note, it's safe to call unwrap() because the arg is required\n    let port: usize = *matches\n        .get_one::<usize>(\"PORT\")\n        .expect(\"'PORT' is required and parsing will fail if its missing\");\n    println!(\"PORT = {port}\");\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3926,
+        "end_line": 3928,
+        "start_byte_offset": 131763,
+        "end_byte_offset": 131853,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_styles(&self) -> &Styles {\n        self.app_ext.get().unwrap_or_default()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/03_06_required.rs",
+      "source_sha256": "9c22acc4913e769abf8bd687609c8cb7597412d5906294e4611ff7a2d324a4e9",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 14,
+        "start_byte_offset": 27,
+        "end_byte_offset": 325,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = command!() // requires `cargo` feature\n        .arg(Arg::new(\"name\").required(true))\n        .get_matches();\n\n    println!(\n        \"name: {:?}\",\n        matches\n            .get_one::<String>(\"name\")\n            .expect(\"clap `required` ensures its present\")\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4691,
+        "end_line": 4711,
+        "start_byte_offset": 158944,
+        "end_byte_offset": 159840,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn _panic_on_missing_help(&self, help_required_globally: bool) {\n        if self.is_set(AppSettings::HelpExpected) || help_required_globally {\n            let args_missing_help: Vec<Id> = self\n                .args\n                .args()\n                .filter(|arg| arg.get_help().is_none() && arg.get_long_help().is_none())\n                .map(|arg| arg.get_id().clone())\n                .collect();\n\n            debug_assert!(\n                args_missing_help.is_empty(),\n                \"Command::help_expected is enabled for the Command {}, but at least one of its arguments does not have either `help` or `long_help` set. List of such arguments: {}\",\n                self.name,\n                args_missing_help.join(\", \")\n            );\n        }\n\n        for sub_app in &self.subcommands {\n            sub_app._panic_on_missing_help(help_required_globally);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/arg_matcher.rs",
+      "source_sha256": "4d515740dfe1d8875747e191c3bc1a8f5e5ac4e133e294f9d1025fe875c577b3",
+      "range": {
+        "kind": "text",
+        "start_line": 220,
+        "end_line": 225,
+        "start_byte_offset": 7422,
+        "end_byte_offset": 7665,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn start_trailing(&mut self) {\n        if let Some(pending) = &mut self.pending {\n            // Allow asserting its started on subsequent calls\n            pending.trailing_idx.get_or_insert(pending.raw_vals.len());\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 188,
+        "end_line": 195,
+        "start_byte_offset": 5425,
+        "end_byte_offset": 5621,
+        "start_byte_column": 1,
+        "end_byte_column": 8
+      },
+      "content": "           write!(self, \"\\x1B]8;;\\x1B\\\\\");\n        }\n\n        fn start_style(&mut self, style: Style) {\n            self.styles.push(style);\n            write!(self, \"{style}\");\n        }\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 201,
+        "end_line": 207,
+        "start_byte_offset": 5847,
+        "end_byte_offset": 5935,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        fn reset(&mut self) {\n            write!(self, \"{Reset}\");\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 215,
+        "end_line": 238,
+        "start_byte_offset": 6397,
+        "end_byte_offset": 7244,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        fn remove_prefix(&mut self, quote_prefix: &str) {\n            debug_assert!(self.prefix.ends_with(quote_prefix));\n            let new_len = self.prefix.len() - quote_prefix.len();\n            self.prefix.truncate(new_len);\n        }\n\n        fn add_prefix(&mut self, quote_prefix: &str) {\n            if self.hanging_paragraph {\n                self.hanging_paragraph = false;\n                self.newline();\n            }\n            self.prefix += quote_prefix;\n        }\n    }\n\n    pub(super) fn parse_markdown(input: &[String]) -> (String, Option<String>) {\n        // Markdown Configuration\n        let parsing_options = Options::ENABLE_STRIKETHROUGH;\n        // Minimal Styling for now, because we cannot configure it\n        let style_heading = Style::new().bold().underline();\n        let style_emphasis = Style::new().italic();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 215,
+        "end_line": 220,
+        "start_byte_offset": 5688,
+        "end_byte_offset": 5817,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Default for &'_ Styles {\n    fn default() -> Self {\n        const STYLES: Styles = Styles::styled();\n        &STYLES\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 9,
+        "start_byte_offset": 60,
+        "end_byte_offset": 245,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait OsStrExt: private::Sealed {\n    /// Converts to a string slice.\n    ///\n    /// The `Utf8Error` is guaranteed to have a valid UTF8 boundary\n    /// in its `valid_up_to()`\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 61,
+        "start_byte_offset": 300,
+        "end_byte_offset": 1833,
+        "start_byte_column": 59,
+        "end_byte_column": 0
+      },
+      "content": "\n    /// Returns `true` if the given pattern matches a sub-slice of\n    /// this string slice.\n    ///\n    /// Returns `false` if it does not.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// use clap_lex::OsStrExt as _;\n    /// let bananas = std::ffi::OsStr::new(\"bananas\");\n    ///\n    /// assert!(bananas.contains(\"nana\"));\n    /// assert!(!bananas.contains(\"apples\"));\n    /// ```\n    fn contains(&self, needle: &str) -> bool;\n    /// Returns the byte index of the first character of this string slice that\n    /// matches the pattern.\n    ///\n    /// Returns [`None`] if the pattern doesn't match.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// use clap_lex::OsStrExt as _;\n    /// let s = std::ffi::OsStr::new(\"Löwe 老虎 Léopard Gepardi\");\n    ///\n    /// assert_eq!(s.find(\"L\"), Some(0));\n    /// assert_eq!(s.find(\"é\"), Some(14));\n    /// assert_eq!(s.find(\"par\"), Some(17));\n    /// ```\n    ///\n    /// Not finding the pattern:\n    ///\n    /// ```rust\n    /// use clap_lex::OsStrExt as _;\n    /// let s = std::ffi::OsStr::new(\"Löwe 老虎 Léopard\");\n    ///\n    /// assert_eq!(s.find(\"1\"), None);\n    /// ```\n    fn find(&self, needle: &str) -> Option<usize>;\n    /// Returns a string slice with the prefix removed.\n    ///\n    /// If the string starts with the pattern `prefix`, returns substring after the prefix, wrapped\n    /// in `Some`.\n    ///\n    /// If the string does not start with `prefix`, returns `None`.\n    ///\n    /// # Examples\n    ///\n    /// ```\n    /// use std::ffi::OsStr;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 202,
+        "end_line": 204,
+        "start_byte_offset": 6098,
+        "end_byte_offset": 6241,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn insert(&mut self, kind: ContextKind, value: ContextValue) -> Option<ContextValue> {\n        self.inner.context.insert(kind, value)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4254,
+        "end_line": 4260,
+        "start_byte_offset": 144636,
+        "end_byte_offset": 144885,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_short_and_visible_aliases(&self) -> Option<Vec<char>> {\n        let mut shorts = vec![self.short?];\n        if let Some(aliases) = self.get_visible_short_aliases() {\n            shorts.extend(aliases);\n        }\n        Some(shorts)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4295,
+        "end_line": 4301,
+        "start_byte_offset": 145855,
+        "end_byte_offset": 146099,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_long_and_visible_aliases(&self) -> Option<Vec<&str>> {\n        let mut longs = vec![self.get_long()?];\n        if let Some(aliases) = self.get_visible_aliases() {\n            longs.extend(aliases);\n        }\n        Some(longs)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1366,
+        "end_line": 1369,
+        "start_byte_offset": 45193,
+        "end_byte_offset": 45295,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn styles(mut self, styles: Styles) -> Self {\n        self.app_ext.set(styles);\n        self\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

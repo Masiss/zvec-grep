@@ -1,0 +1,878 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/arg_matcher.rs",
+      "source_sha256": "4d515740dfe1d8875747e191c3bc1a8f5e5ac4e133e294f9d1025fe875c577b3",
+      "range": {
+        "kind": "text",
+        "start_line": 147,
+        "end_line": 202,
+        "start_byte_offset": 4992,
+        "end_byte_offset": 6824,
+        "start_byte_column": 26,
+        "end_byte_column": 0
+      },
+      "content": "a.type_id(), None);\n        ma.set_source(source);\n        ma.new_val_group();\n    }\n\n    pub(crate) fn start_occurrence_of_external(&mut self, cmd: &Command) {\n        let id = Id::from_static_ref(Id::EXTERNAL);\n        debug!(\"ArgMatcher::start_occurrence_of_external: id={id:?}\");\n        let ma = self.entry(id).or_insert(MatchedArg::new_external(cmd));\n        debug_assert_eq!(\n            ma.type_id(),\n            Some(\n                cmd.get_external_subcommand_value_parser()\n                    .expect(INTERNAL_ERROR_MSG)\n                    .type_id()\n            )\n        );\n        ma.set_source(ValueSource::CommandLine);\n        ma.new_val_group();\n    }\n\n    pub(crate) fn add_val_to(&mut self, arg: &Id, val: AnyValue, raw_val: OsString) {\n        let ma = self.get_mut(arg).expect(INTERNAL_ERROR_MSG);\n        ma.append_val(val, raw_val);\n    }\n\n    pub(crate) fn add_index_to(&mut self, arg: &Id, idx: usize) {\n        let ma = self.get_mut(arg).expect(INTERNAL_ERROR_MSG);\n        ma.push_index(idx);\n    }\n\n    pub(crate) fn needs_more_vals(&self, o: &Arg) -> bool {\n        let num_pending = self\n            .pending\n            .as_ref()\n            .and_then(|p| (p.id == *o.get_id()).then_some(p.raw_vals.len()))\n            .unwrap_or(0);\n        debug!(\n            \"ArgMatcher::needs_more_vals: o={}, pending={}\",\n            o.get_id(),\n            num_pending\n        );\n        let expected = o.get_num_args().expect(INTERNAL_ERROR_MSG);\n        debug!(\"ArgMatcher::needs_more_vals: expected={expected}, actual={num_pending}\");\n        expected.accepts_more(num_pending)\n    }\n\n    pub(crate) fn pending_arg_id(&self) -> Option<&Id> {\n        self.pending.as_ref().map(|p| &p.id)\n    }\n\n    pub(crate) fn pending_values_mut(\n        &mut self,\n        id: &Id,\n        ident: Option<Identifier>,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 209,
+        "end_line": 221,
+        "start_byte_offset": 5765,
+        "end_byte_offset": 6158,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "mod tests {\n    use super::*;\n\n    #[test]\n    fn test_grouped_vals_first() {\n        let mut m = MatchedArg::new_group();\n        m.new_val_group();\n        m.new_val_group();\n        m.append_val(AnyValue::new(String::from(\"bbb\")), \"bbb\".into());\n        m.append_val(AnyValue::new(String::from(\"ccc\")), \"ccc\".into());\n        assert_eq!(m.first_raw(), Some(&OsString::from(\"bbb\")));\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 169,
+        "end_line": 177,
+        "start_byte_offset": 4616,
+        "end_byte_offset": 4925,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn infer_type_id(&self, expected: AnyValueId) -> AnyValueId {\n        self.type_id()\n            .or_else(|| {\n                self.vals_flatten()\n                    .map(|v| v.type_id())\n                    .find(|actual| *actual != expected)\n            })\n            .unwrap_or(expected)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 855,
+        "end_line": 862,
+        "start_byte_offset": 31744,
+        "end_byte_offset": 31971,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn indices_of(&self, id: &str) -> Option<Indices<'_>> {\n        let arg = some!(self.get_arg(id));\n        let i = Indices {\n            iter: arg.indices(),\n            len: arg.num_vals(),\n        };\n        Some(i)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 86,
+        "end_line": 88,
+        "start_byte_offset": 2118,
+        "end_byte_offset": 2230,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn vals_flatten(&self) -> Flatten<Iter<'_, Vec<AnyValue>>> {\n        self.vals.iter().flatten()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 767,
+        "end_line": 771,
+        "start_byte_offset": 28066,
+        "end_byte_offset": 28223,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn index_of(&self, id: &str) -> Option<usize> {\n        let arg = some!(self.get_arg(id));\n        let i = some!(arg.get_index(0));\n        Some(i)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 100,
+        "start_byte_offset": 2472,
+        "end_byte_offset": 2592,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn raw_vals_flatten(&self) -> Flatten<Iter<'_, Vec<OsString>>> {\n        self.raw_vals.iter().flatten()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/occurrences.rs",
+      "source_sha256": "6ceb60c4687ad6498ca5a6ce679354aa00ce08cd0630567d02c7b01346b694f5",
+      "range": {
+        "kind": "text",
+        "start_line": 120,
+        "end_line": 137,
+        "start_byte_offset": 3359,
+        "end_byte_offset": 3916,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn grouped_value_positional_arg() {\n    let m = Command::new(\"multiple_values\")\n        .arg(\n            Arg::new(\"pos\")\n                .help(\"multiple positionals\")\n                .action(ArgAction::Set)\n                .num_args(1..),\n        )\n        .try_get_matches_from(vec![\n            \"myprog\", \"val1\", \"val2\", \"val3\", \"val4\", \"val5\", \"val6\",\n        ])\n        .unwrap();\n    let grouped_vals = occurrences_as_vec_vec(&m, \"pos\");\n    assert_eq!(\n        grouped_vals,\n        vec![vec![\"val1\", \"val2\", \"val3\", \"val4\", \"val5\", \"val6\"]]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 92,
+        "start_byte_offset": 2236,
+        "end_byte_offset": 2367,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn into_vals_flatten(self) -> Flatten<std::vec::IntoIter<Vec<AnyValue>>> {\n        self.vals.into_iter().flatten()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 773,
+        "end_line": 821,
+        "start_byte_offset": 28275,
+        "end_byte_offset": 30087,
+        "start_byte_column": 50,
+        "end_byte_column": 0
+      },
+      "content": "arsing.\n    ///\n    /// Indices are similar to argv indices, but are not exactly 1:1.\n    ///\n    /// For flags (i.e. those arguments which don't have an associated value), indices refer\n    /// to occurrence of the switch, such as `-f`, or `--flag`. However, for options the indices\n    /// refer to the *values* `-o val` would therefore not represent two distinct indices, only the\n    /// index for `val` would be recorded. This is by design.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// *NOTE:* For more information about how clap indices compared to argv indices, see\n    /// [`ArgMatches::index_of`]\n    ///\n    /// </div>\n    ///\n    /// # Panics\n    ///\n    /// If `id` is not a valid argument or group id (debug builds).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"myapp\")\n    ///     .arg(Arg::new(\"option\")\n    ///         .short('o')\n    ///         .value_delimiter(','))\n    ///     .get_matches_from(vec![\"myapp\", \"-o=val1,val2,val3\"]);\n    ///            // ARGV indices: ^0       ^1\n    ///            // clap indices:             ^2   ^3   ^4\n    ///            //\n    ///            // clap sees the above as 'myapp -o val1 val2 val3'\n    ///            //                         ^0    ^1 ^2   ^3   ^4\n    /// assert_eq!(m.indices_of(\"option\").unwrap().collect::<Vec<_>>(), &[2, 3, 4]);\n    /// ```\n    ///\n    /// Another quick example is when flags and options are used together\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"myapp\")\n    ///     .arg(Arg::new(\"option\")\n    ///         .short('o')\n    ///         .action(ArgAction::Set)\n    ///         .action(ArgAction::Append))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 576,
+        "end_line": 626,
+        "start_byte_offset": 20744,
+        "end_byte_offset": 22563,
+        "start_byte_column": 18,
+        "end_byte_column": 0
+      },
+      "content": "p();\n    /// assert!(! m.args_present());\n    pub fn args_present(&self) -> bool {\n        self.args\n            .values()\n            .any(|v| v.source().map(|s| s.is_explicit()).unwrap_or(false))\n    }\n\n    /// Report where argument value came from\n    ///\n    /// # Panics\n    ///\n    /// If `id` is not a valid argument or group id (debug builds).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// # use clap::parser::ValueSource;\n    /// let m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"debug\")\n    ///         .short('d')\n    ///         .action(ArgAction::SetTrue))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-d\"\n    ///     ]);\n    ///\n    /// assert_eq!(m.value_source(\"debug\"), Some(ValueSource::CommandLine));\n    /// ```\n    ///\n    /// [`default_value`]: crate::Arg::default_value()\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn value_source(&self, id: &str) -> Option<ValueSource> {\n        let value = self.get_arg(id);\n\n        value.and_then(MatchedArg::source)\n    }\n\n    /// The first index of that an argument showed up.\n    ///\n    /// Indices are similar to argv indices, but are not exactly 1:1.\n    ///\n    /// For flags (i.e. those arguments which don't have an associated value), indices refer\n    /// to occurrence of the switch, such as `-f`, or `--flag`. However, for options the indices\n    /// refer to the *values* `-o val` would therefore not represent two distinct indices, only the\n    /// index for `val` would be recorded. This is by design.\n    ///\n    /// Besides the flag/option discrepancy, the primary difference between an argv index and clap\n    /// index, is that clap continues counting once all arguments have properly separated, whereas\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/occurrences.rs",
+      "source_sha256": "6ceb60c4687ad6498ca5a6ce679354aa00ce08cd0630567d02c7b01346b694f5",
+      "range": {
+        "kind": "text",
+        "start_line": 140,
+        "end_line": 158,
+        "start_byte_offset": 3926,
+        "end_byte_offset": 4546,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn grouped_value_multiple_positional_arg() {\n    let m = Command::new(\"multiple_values\")\n        .arg(Arg::new(\"pos1\").help(\"multiple positionals\"))\n        .arg(\n            Arg::new(\"pos2\")\n                .help(\"multiple positionals\")\n                .action(ArgAction::Set)\n                .num_args(1..),\n        )\n        .try_get_matches_from(vec![\n            \"myprog\", \"val1\", \"val2\", \"val3\", \"val4\", \"val5\", \"val6\",\n        ])\n        .unwrap();\n    let grouped_vals = occurrences_as_vec_vec(&m, \"pos2\");\n    assert_eq!(\n        grouped_vals,\n        vec![vec![\"val2\", \"val3\", \"val4\", \"val5\", \"val6\"]]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 86,
+        "start_byte_offset": 519,
+        "end_byte_offset": 2118,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl MatchedArg {\n    pub(crate) fn new_arg(arg: &crate::Arg) -> Self {\n        let ignore_case = arg.is_ignore_case_set();\n        Self {\n            source: None,\n            indices: Vec::new(),\n            type_id: Some(arg.get_value_parser().type_id()),\n            vals: Vec::new(),\n            raw_vals: Vec::new(),\n            ignore_case,\n        }\n    }\n\n    pub(crate) fn new_group() -> Self {\n        let ignore_case = false;\n        Self {\n            source: None,\n            indices: Vec::new(),\n            type_id: None,\n            vals: Vec::new(),\n            raw_vals: Vec::new(),\n            ignore_case,\n        }\n    }\n\n    pub(crate) fn new_external(cmd: &crate::Command) -> Self {\n        let ignore_case = false;\n        Self {\n            source: None,\n            indices: Vec::new(),\n            type_id: Some(\n                cmd.get_external_subcommand_value_parser()\n                    .expect(INTERNAL_ERROR_MSG)\n                    .type_id(),\n            ),\n            vals: Vec::new(),\n            raw_vals: Vec::new(),\n            ignore_case,\n        }\n    }\n\n    pub(crate) fn indices(&self) -> Cloned<Iter<'_, usize>> {\n        self.indices.iter().cloned()\n    }\n\n    pub(crate) fn get_index(&self, index: usize) -> Option<usize> {\n        self.indices.get(index).cloned()\n    }\n\n    pub(crate) fn push_index(&mut self, index: usize) {\n        self.indices.push(index);\n    }\n\n    pub(crate) fn vals(&self) -> Iter<'_, Vec<AnyValue>> {\n        self.vals.iter()\n    }\n\n    pub(crate) fn into_vals(self) -> Vec<Vec<AnyValue>> {\n        self.vals\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 90,
+        "start_byte_offset": 2230,
+        "end_byte_offset": 2236,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1842,
+        "end_line": 1845,
+        "start_byte_offset": 60770,
+        "end_byte_offset": 60847,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub struct Indices<'a> {\n    iter: Cloned<Iter<'a, usize>>,\n    len: usize,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/occurrences.rs",
+      "source_sha256": "6ceb60c4687ad6498ca5a6ce679354aa00ce08cd0630567d02c7b01346b694f5",
+      "range": {
+        "kind": "text",
+        "start_line": 183,
+        "end_line": 203,
+        "start_byte_offset": 5234,
+        "end_byte_offset": 5888,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn grouped_interleaved_positional_values() {\n    let cmd = Command::new(\"foo\")\n        .arg(Arg::new(\"pos\").num_args(1..))\n        .arg(\n            Arg::new(\"flag\")\n                .short('f')\n                .long(\"flag\")\n                .action(ArgAction::Set)\n                .action(ArgAction::Append),\n        );\n\n    let m = cmd\n        .try_get_matches_from([\"foo\", \"1\", \"2\", \"-f\", \"a\", \"3\", \"-f\", \"b\", \"4\"])\n        .unwrap();\n\n    let pos = occurrences_as_vec_vec(&m, \"pos\");\n    assert_eq!(pos, vec![vec![\"1\", \"2\"], vec![\"3\"], vec![\"4\"]]);\n\n    let flag = occurrences_as_vec_vec(&m, \"flag\");\n    assert_eq!(flag, vec![vec![\"a\"], vec![\"b\"]]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/occurrences.rs",
+      "source_sha256": "6ceb60c4687ad6498ca5a6ce679354aa00ce08cd0630567d02c7b01346b694f5",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 117,
+        "start_byte_offset": 2756,
+        "end_byte_offset": 3349,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn grouped_value_short_flag_delimiter() {\n    let m = Command::new(\"myapp\")\n        .arg(\n            Arg::new(\"option\")\n                .short('o')\n                .action(ArgAction::Set)\n                .value_delimiter(',')\n                .num_args(1..)\n                .action(ArgAction::Append),\n        )\n        .try_get_matches_from(vec![\"myapp\", \"-o=foo\", \"-o=val1,val2,val3\", \"-o=bar\"])\n        .unwrap();\n    let grouped_vals = occurrences_as_vec_vec(&m, \"option\");\n    assert_eq!(\n        grouped_vals,\n        vec![vec![\"foo\"], vec![\"val1\", \"val2\", \"val3\"], vec![\"bar\"]]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/occurrences.rs",
+      "source_sha256": "6ceb60c4687ad6498ca5a6ce679354aa00ce08cd0630567d02c7b01346b694f5",
+      "range": {
+        "kind": "text",
+        "start_line": 161,
+        "end_line": 180,
+        "start_byte_offset": 4556,
+        "end_byte_offset": 5224,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn grouped_value_multiple_positional_arg_last_multiple() {\n    let m = Command::new(\"multiple_values\")\n        .arg(Arg::new(\"pos1\").help(\"multiple positionals\"))\n        .arg(\n            Arg::new(\"pos2\")\n                .help(\"multiple positionals\")\n                .action(ArgAction::Set)\n                .num_args(1..)\n                .last(true),\n        )\n        .try_get_matches_from(vec![\n            \"myprog\", \"val1\", \"--\", \"val2\", \"val3\", \"val4\", \"val5\", \"val6\",\n        ])\n        .unwrap();\n    let grouped_vals = occurrences_as_vec_vec(&m, \"pos2\");\n    assert_eq!(\n        grouped_vals,\n        vec![vec![\"val2\", \"val3\", \"val4\", \"val5\", \"val6\"]]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/occurrences.rs",
+      "source_sha256": "6ceb60c4687ad6498ca5a6ce679354aa00ce08cd0630567d02c7b01346b694f5",
+      "range": {
+        "kind": "text",
+        "start_line": 206,
+        "end_line": 226,
+        "start_byte_offset": 5898,
+        "end_byte_offset": 6557,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn grouped_interleaved_positional_occurrences() {\n    let cmd = Command::new(\"foo\")\n        .arg(Arg::new(\"pos\").num_args(1..))\n        .arg(\n            Arg::new(\"flag\")\n                .short('f')\n                .long(\"flag\")\n                .action(ArgAction::Set)\n                .action(ArgAction::Append),\n        );\n\n    let m = cmd\n        .try_get_matches_from([\"foo\", \"1\", \"2\", \"-f\", \"a\", \"3\", \"-f\", \"b\", \"4\"])\n        .unwrap();\n\n    let pos = occurrences_as_vec_vec(&m, \"pos\");\n    assert_eq!(pos, vec![vec![\"1\", \"2\"], vec![\"3\"], vec![\"4\"]]);\n\n    let flag = occurrences_as_vec_vec(&m, \"flag\");\n    assert_eq!(flag, vec![vec![\"a\"], vec![\"b\"]]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 847,
+        "end_line": 855,
+        "start_byte_offset": 31339,
+        "end_byte_offset": 31744,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    ///            // clap indices:             ^2\n    ///            //\n    ///            // clap sees the above as 'myapp -o \"val1,val2,val3\"'\n    ///            //                         ^0    ^1  ^2\n    /// assert_eq!(m.indices_of(\"option\").unwrap().collect::<Vec<_>>(), &[2]);\n    /// ```\n    /// [`ArgMatches::index_of`]: ArgMatches::index_of()\n    #[cfg_attr(debug_assertions, track_caller)]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 862,
+        "end_line": 863,
+        "start_byte_offset": 31971,
+        "end_byte_offset": 31973,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_group.rs",
+      "source_sha256": "d01681d1aaba0a376a92e5e2d1ca89c6be699a06da80365f72d52db5b5f82325",
+      "range": {
+        "kind": "text",
+        "start_line": 607,
+        "end_line": 614,
+        "start_byte_offset": 20807,
+        "end_byte_offset": 21075,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn arg_group_expose_get_args_helper() {\n        let args: Vec<Id> = vec![\"a1\".into(), \"a4\".into()];\n        let grp = ArgGroup::new(\"program\").args(&args);\n\n        for (pos, arg) in grp.get_args().enumerate() {\n            assert_eq!(*arg, args[pos]);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 23,
+        "start_byte_offset": 307,
+        "end_byte_offset": 517,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) struct MatchedArg {\n    source: Option<ValueSource>,\n    indices: Vec<usize>,\n    type_id: Option<AnyValueId>,\n    vals: Vec<Vec<AnyValue>>,\n    raw_vals: Vec<Vec<OsString>>,\n    ignore_case: bool,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 268,
+        "start_byte_offset": 9101,
+        "end_byte_offset": 9307,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<OccurrencesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 485,
+        "end_line": 490,
+        "start_byte_offset": 17804,
+        "end_byte_offset": 18013,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn remove_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Occurrences<T>> {\n        MatchesError::unwrap(id, self.try_remove_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 180,
+        "end_line": 204,
+        "start_byte_offset": 4929,
+        "end_byte_offset": 5723,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq for MatchedArg {\n    fn eq(&self, other: &Self) -> bool {\n        let Self {\n            source: self_source,\n            indices: self_indices,\n            type_id: self_type_id,\n            vals: _,\n            raw_vals: self_raw_vals,\n            ignore_case: self_ignore_case,\n        } = self;\n        let Self {\n            source: other_source,\n            indices: other_indices,\n            type_id: other_type_id,\n            vals: _,\n            raw_vals: other_raw_vals,\n            ignore_case: other_ignore_case,\n        } = other;\n        self_source == other_source\n            && self_indices == other_indices\n            && self_type_id == other_type_id\n            && self_raw_vals == other_raw_vals\n            && self_ignore_case == other_ignore_case\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/occurrences.rs",
+      "source_sha256": "6ceb60c4687ad6498ca5a6ce679354aa00ce08cd0630567d02c7b01346b694f5",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 97,
+        "start_byte_offset": 1997,
+        "end_byte_offset": 2746,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn grouped_value_long_flag_delimiter() {\n    let m = Command::new(\"myapp\")\n        .arg(\n            Arg::new(\"option\")\n                .long(\"option\")\n                .action(ArgAction::Set)\n                .value_delimiter(',')\n                .num_args(1..)\n                .action(ArgAction::Append),\n        )\n        .try_get_matches_from(vec![\n            \"myapp\",\n            \"--option=hmm\",\n            \"--option=val1,val2,val3\",\n            \"--option\",\n            \"alice,bob\",\n        ])\n        .unwrap();\n    let grouped_vals = occurrences_as_vec_vec(&m, \"option\");\n    assert_eq!(\n        grouped_vals,\n        vec![\n            vec![\"hmm\"],\n            vec![\"val1\", \"val2\", \"val3\"],\n            vec![\"alice\", \"bob\"]\n        ]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_group.rs",
+      "source_sha256": "d01681d1aaba0a376a92e5e2d1ca89c6be699a06da80365f72d52db5b5f82325",
+      "range": {
+        "kind": "text",
+        "start_line": 596,
+        "end_line": 604,
+        "start_byte_offset": 20399,
+        "end_byte_offset": 20789,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn arg_group_expose_is_multiple_helper() {\n        let args: Vec<Id> = vec![\"a1\".into(), \"a4\".into()];\n\n        let mut grp_multiple = ArgGroup::new(\"test_multiple\").args(&args).multiple(true);\n        assert!(grp_multiple.is_multiple());\n\n        let mut grp_not_multiple = ArgGroup::new(\"test_multiple\").args(&args).multiple(false);\n        assert!(!grp_not_multiple.is_multiple());\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 626,
+        "end_line": 670,
+        "start_byte_offset": 22563,
+        "end_byte_offset": 24079,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    /// an argv index does not.\n    ///\n    /// The examples should clear this up.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// *NOTE:* If an argument is allowed multiple times, this method will only give the *first*\n    /// index.  See [`ArgMatches::indices_of`].\n    ///\n    /// </div>\n    ///\n    /// # Panics\n    ///\n    /// If `id` is not a valid argument or group id (debug builds).\n    ///\n    /// # Examples\n    ///\n    /// The argv indices are listed in the comments below. See how they correspond to the clap\n    /// indices. Note that if it's not listed in a clap index, this is because it's not saved in\n    /// in an `ArgMatches` struct for querying.\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"myapp\")\n    ///     .arg(Arg::new(\"flag\")\n    ///         .short('f')\n    ///         .action(ArgAction::SetTrue))\n    ///     .arg(Arg::new(\"option\")\n    ///         .short('o')\n    ///         .action(ArgAction::Set))\n    ///     .get_matches_from(vec![\"myapp\", \"-f\", \"-o\", \"val\"]);\n    ///            // ARGV indices: ^0       ^1    ^2    ^3\n    ///            // clap indices:          ^1          ^3\n    ///\n    /// assert_eq!(m.index_of(\"flag\"), Some(1));\n    /// assert_eq!(m.index_of(\"option\"), Some(3));\n    /// ```\n    ///\n    /// Now notice, if we use one of the other styles of options:\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 443,
+        "end_line": 485,
+        "start_byte_offset": 16236,
+        "end_byte_offset": 17804,
+        "start_byte_column": 45,
+        "end_byte_column": 4
+      },
+      "content": ".txt\", \"file3.txt\", \"file4.txt\"]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn remove_many<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Values<T>> {\n        MatchesError::unwrap(id, self.try_remove_many(id))\n    }\n\n    /// Return values for each occurrence of an option.\n    ///\n    /// Each item is itself an iterator containing the arguments passed to a single occurrence of\n    /// the option.\n    ///\n    /// If the option doesn't support multiple occurrences, or there was only a single occurrence,\n    /// the iterator will only contain a single item.\n    ///\n    /// Returns `None` if the option wasn't present.\n    ///\n    /// # Panic\n    ///\n    /// If the argument definition and access mismatch.  To handle this case programmatically, see\n    /// [`ArgMatches::try_remove_occurrences`].\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, value_parser, ArgAction};\n    /// let mut m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"x\")\n    ///         .short('x')\n    ///         .num_args(2)\n    ///         .action(ArgAction::Append)\n    ///         .value_parser(value_parser!(String)))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-x\", \"a\", \"b\", \"-x\", \"c\", \"d\"]);\n    /// let vals: Vec<Vec<String>> = m.remove_occurrences(\"x\").unwrap().map(Iterator::collect).collect();\n    /// assert_eq!(vals, [[\"a\", \"b\"], [\"c\", \"d\"]]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 490,
+        "end_line": 492,
+        "start_byte_offset": 18013,
+        "end_byte_offset": 18015,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/indices.rs",
+      "source_sha256": "a94bd441991f7fdce69646433cd9e9e3b3226e0c4dc58ee911c141d4b427ccc2",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 104,
+        "start_byte_offset": 2776,
+        "end_byte_offset": 3245,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn indices_mult_flags_combined() {\n    let m = Command::new(\"ind\")\n        .args_override_self(true)\n        .arg(Arg::new(\"exclude\").short('e').action(ArgAction::SetTrue))\n        .arg(Arg::new(\"include\").short('i').action(ArgAction::SetTrue))\n        .try_get_matches_from(vec![\"ind\", \"-eieei\"])\n        .unwrap();\n\n    assert_eq!(m.indices_of(\"exclude\").unwrap().collect::<Vec<_>>(), [4]);\n    assert_eq!(m.indices_of(\"include\").unwrap().collect::<Vec<_>>(), [5]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1171,
+        "end_line": 1224,
+        "start_byte_offset": 42816,
+        "end_byte_offset": 44637,
+        "start_byte_column": 2,
+        "end_byte_column": 0
+      },
+      "content": "  ) -> Result<Option<T>, MatchesError> {\n        match ok!(self.try_remove_arg_t::<T>(id)) {\n            Some(values) => Ok(values\n                .into_vals_flatten()\n                // enforced by `try_get_arg_t`\n                .map(unwrap_downcast_into)\n                .next()),\n            None => Ok(None),\n        }\n    }\n\n    /// Non-panicking version of [`ArgMatches::remove_many`]\n    pub fn try_remove_many<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Result<Option<Values<T>>, MatchesError> {\n        let arg = match ok!(self.try_remove_arg_t::<T>(id)) {\n            Some(arg) => arg,\n            None => return Ok(None),\n        };\n        let len = arg.num_vals();\n        let values = arg.into_vals_flatten();\n        let values = Values {\n            // enforced by `try_get_arg_t`\n            iter: values.map(unwrap_downcast_into),\n            len,\n        };\n        Ok(Some(values))\n    }\n\n    /// Non-panicking version of [`ArgMatches::remove_occurrences`]\n    pub fn try_remove_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Result<Option<Occurrences<T>>, MatchesError> {\n        let arg = match ok!(self.try_remove_arg_t::<T>(id)) {\n            Some(arg) => arg,\n            None => return Ok(None),\n        };\n        let values = arg.into_vals();\n        let occurrences = Occurrences {\n            iter: values.into_iter().map(|g| OccurrenceValues {\n                iter: g.into_iter().map(unwrap_downcast_into),\n            }),\n        };\n        Ok(Some(occurrences))\n    }\n\n    /// Non-panicking version of [`ArgMatches::contains_id`]\n    pub fn try_contains_id(&self, id: &str) -> Result<bool, MatchesError> {\n        ok!(self.verify_arg(id));\n\n        let presence = self.args.contains_key(id);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1916,
+        "end_line": 1919,
+        "start_byte_offset": 62457,
+        "end_byte_offset": 62591,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn test_default_indices() {\n        let mut indices: Indices<'_> = Indices::default();\n        assert_eq!(indices.next(), None);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/indices.rs",
+      "source_sha256": "a94bd441991f7fdce69646433cd9e9e3b3226e0c4dc58ee911c141d4b427ccc2",
+      "range": {
+        "kind": "text",
+        "start_line": 107,
+        "end_line": 119,
+        "start_byte_offset": 3255,
+        "end_byte_offset": 3877,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn indices_mult_flags_opt_combined() {\n    let m = Command::new(\"ind\")\n        .args_override_self(true)\n        .arg(Arg::new(\"exclude\").short('e').action(ArgAction::SetTrue))\n        .arg(Arg::new(\"include\").short('i').action(ArgAction::SetTrue))\n        .arg(Arg::new(\"option\").short('o').action(ArgAction::Set))\n        .try_get_matches_from(vec![\"ind\", \"-eieeio\", \"val\"])\n        .unwrap();\n\n    assert_eq!(m.indices_of(\"exclude\").unwrap().collect::<Vec<_>>(), [4]);\n    assert_eq!(m.indices_of(\"include\").unwrap().collect::<Vec<_>>(), [5]);\n    assert_eq!(m.indices_of(\"option\").unwrap().collect::<Vec<_>>(), [7]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/multiple_values.rs",
+      "source_sha256": "7d6611b7b2ad6af34bed104d4b4cb4cc4c576d41fb75709b372868f9924c5a3b",
+      "range": {
+        "kind": "text",
+        "start_line": 2181,
+        "end_line": 2194,
+        "start_byte_offset": 58287,
+        "end_byte_offset": 58741,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn values_per_occurrence_positional() {\n    let mut a = Command::new(\"test\").arg(Arg::new(\"pos\").num_args(2).action(ArgAction::Append));\n\n    let m = a.try_get_matches_from_mut(vec![\"myprog\", \"val1\", \"val2\"]);\n    assert!(m.is_ok(), \"{}\", m.unwrap_err());\n    let m = m.unwrap();\n    assert_eq!(\n        m.get_many::<String>(\"pos\")\n            .unwrap()\n            .map(|v| v.as_str())\n            .collect::<Vec<_>>(),\n        [\"val1\", \"val2\"]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 206,
+        "end_line": 206,
+        "start_byte_offset": 5725,
+        "end_byte_offset": 5750,
+        "start_byte_column": 0,
+        "end_byte_column": 25
+      },
+      "content": "impl Eq for MatchedArg {}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 212,
+        "end_line": 260,
+        "start_byte_offset": 7186,
+        "end_byte_offset": 8985,
+        "start_byte_column": 36,
+        "end_byte_column": 0
+      },
+      "content": "parser!(usize))\n    ///         .short('p')\n    ///         .required(true))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-p\", \"22\", \"-p\", \"80\", \"-p\", \"2020\"\n    ///     ]);\n    /// let vals: Vec<usize> = m.get_many(\"ports\")\n    ///     .expect(\"`port`is required\")\n    ///     .copied()\n    ///     .collect();\n    /// assert_eq!(vals, [22, 80, 2020]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn get_many<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<ValuesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_many(id))\n    }\n\n    /// Iterate over the values passed to each occurrence of an option.\n    ///\n    /// Each item is itself an iterator containing the arguments passed to a single occurrence\n    /// of the option.\n    ///\n    /// If the option doesn't support multiple occurrences, or there was only a single occurrence,\n    /// the iterator will only contain a single item.\n    ///\n    /// Returns `None` if the option wasn't present.\n    ///\n    /// # Panics\n    ///\n    /// If the argument definition and access mismatch (debug builds). To handle this case programmatically, see\n    /// [`ArgMatches::try_get_occurrences`].\n    ///\n    /// # Examples\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command,Arg, ArgAction, value_parser};\n    /// let m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"x\")\n    ///         .short('x')\n    ///         .num_args(2)\n    ///         .action(ArgAction::Append)\n    ///         .value_parser(value_parser!(String)))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-x\", \"a\", \"b\", \"-x\", \"c\", \"d\"]);\n    /// let vals: Vec<Vec<&String>> = m.get_occurrences(\"x\").unwrap().map(Iterator::collect).collect();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/indices.rs",
+      "source_sha256": "a94bd441991f7fdce69646433cd9e9e3b3226e0c4dc58ee911c141d4b427ccc2",
+      "range": {
+        "kind": "text",
+        "start_line": 81,
+        "end_line": 91,
+        "start_byte_offset": 2286,
+        "end_byte_offset": 2766,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn indices_mult_flags() {\n    let m = Command::new(\"ind\")\n        .args_override_self(true)\n        .arg(Arg::new(\"exclude\").short('e').action(ArgAction::SetTrue))\n        .arg(Arg::new(\"include\").short('i').action(ArgAction::SetTrue))\n        .try_get_matches_from(vec![\"ind\", \"-e\", \"-i\", \"-e\", \"-e\", \"-i\"])\n        .unwrap();\n\n    assert_eq!(m.indices_of(\"exclude\").unwrap().collect::<Vec<_>>(), [4]);\n    assert_eq!(m.indices_of(\"include\").unwrap().collect::<Vec<_>>(), [5]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/indices.rs",
+      "source_sha256": "a94bd441991f7fdce69646433cd9e9e3b3226e0c4dc58ee911c141d4b427ccc2",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 134,
+        "start_byte_offset": 3887,
+        "end_byte_offset": 4509,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn indices_mult_flags_opt_combined_eq() {\n    let m = Command::new(\"ind\")\n        .args_override_self(true)\n        .arg(Arg::new(\"exclude\").short('e').action(ArgAction::SetTrue))\n        .arg(Arg::new(\"include\").short('i').action(ArgAction::SetTrue))\n        .arg(Arg::new(\"option\").short('o').action(ArgAction::Set))\n        .try_get_matches_from(vec![\"ind\", \"-eieeio=val\"])\n        .unwrap();\n\n    assert_eq!(m.indices_of(\"exclude\").unwrap().collect::<Vec<_>>(), [4]);\n    assert_eq!(m.indices_of(\"include\").unwrap().collect::<Vec<_>>(), [5]);\n    assert_eq!(m.indices_of(\"option\").unwrap().collect::<Vec<_>>(), [7]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1123,
+        "end_line": 1171,
+        "start_byte_offset": 41283,
+        "end_byte_offset": 42816,
+        "start_byte_column": 7,
+        "end_byte_column": 2
+      },
+      "content": "     Some(arg) => arg,\n            None => return Ok(None),\n        };\n        let values = arg.vals();\n        Ok(Some(OccurrencesRef {\n            iter: values.map(|g| OccurrenceValuesRef {\n                iter: g.iter().map(unwrap_downcast_ref),\n            }),\n        }))\n    }\n\n    /// Non-panicking version of [`ArgMatches::get_raw`]\n    pub fn try_get_raw(&self, id: &str) -> Result<Option<RawValues<'_>>, MatchesError> {\n        let arg = match ok!(self.try_get_arg(id)) {\n            Some(arg) => arg,\n            None => return Ok(None),\n        };\n        let len = arg.num_vals();\n        let values = arg.raw_vals_flatten();\n        let values = RawValues {\n            iter: values.map(OsString::as_os_str),\n            len,\n        };\n        Ok(Some(values))\n    }\n\n    /// Non-panicking version of [`ArgMatches::get_raw_occurrences`]\n    pub fn try_get_raw_occurrences(\n        &self,\n        id: &str,\n    ) -> Result<Option<RawOccurrences<'_>>, MatchesError> {\n        let arg = match ok!(self.try_get_arg(id)) {\n            Some(arg) => arg,\n            None => return Ok(None),\n        };\n        let values = arg.raw_vals();\n        let occurrences = RawOccurrences {\n            iter: values.map(|g| RawOccurrenceValues {\n                iter: g.iter().map(OsString::as_os_str),\n            }),\n        };\n        Ok(Some(occurrences))\n    }\n\n    /// Non-panicking version of [`ArgMatches::remove_one`]\n    pub fn try_remove_one<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n  "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1922,
+        "end_line": 1926,
+        "start_byte_offset": 62609,
+        "end_byte_offset": 62821,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn test_default_indices_with_shorter_lifetime() {\n        let matches = ArgMatches::default();\n        let mut indices = matches.indices_of(\"\").unwrap_or_default();\n        assert_eq!(indices.next(), None);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/flatten.rs",
+      "source_sha256": "1746485ed28f4c76079bdf3b81d55ae973d360887d2bb2e52ba9510a2b766251",
+      "range": {
+        "kind": "text",
+        "start_line": 328,
+        "end_line": 343,
+        "start_byte_offset": 7494,
+        "end_byte_offset": 7801,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_skipped_group() {\n    #[derive(clap::Parser, Debug)]\n    struct Cli {\n        #[clap(flatten)]\n        args: Option<Args>,\n    }\n\n    #[derive(clap::Args, Debug)]\n    #[group(skip)]\n    struct Args {\n        #[clap(short)]\n        param: bool,\n    }\n\n    Cli::try_parse_from([\"test\"]).unwrap();\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/flatten.rs",
+      "source_sha256": "1746485ed28f4c76079bdf3b81d55ae973d360887d2bb2e52ba9510a2b766251",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 62,
+        "start_byte_offset": 1323,
+        "end_byte_offset": 1700,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_twice() {\n    #[derive(Args, PartialEq, Debug)]\n    struct Common {\n        arg: i32,\n    }\n\n    #[derive(Parser, PartialEq, Debug)]\n    struct Opt {\n        #[command(flatten)]\n        c1: Common,\n        // Defines \"arg\" twice, so this should not work.\n        #[command(flatten)]\n        c2: Common,\n    }\n    Opt::try_parse_from([\"test\", \"42\", \"43\"]).unwrap();\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_group.rs",
+      "source_sha256": "d01681d1aaba0a376a92e5e2d1ca89c6be699a06da80365f72d52db5b5f82325",
+      "range": {
+        "kind": "text",
+        "start_line": 584,
+        "end_line": 596,
+        "start_byte_offset": 20111,
+        "end_byte_offset": 20399,
+        "start_byte_column": 12,
+        "end_byte_column": 4
+      },
+      "content": "rt_eq!(g2.requires, reqs);\n        assert_eq!(g2.conflicts, confs);\n    }\n\n    // This test will *fail to compile* if ArgGroup is not Send + Sync\n    #[test]\n    fn arg_group_send_sync() {\n        fn foo<T: Send + Sync>(_: T) {}\n        foo(ArgGroup::new(\"test\"));\n    }\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_group.rs",
+      "source_sha256": "d01681d1aaba0a376a92e5e2d1ca89c6be699a06da80365f72d52db5b5f82325",
+      "range": {
+        "kind": "text",
+        "start_line": 604,
+        "end_line": 607,
+        "start_byte_offset": 20789,
+        "end_byte_offset": 20807,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    #[test]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_group.rs",
+      "source_sha256": "d01681d1aaba0a376a92e5e2d1ca89c6be699a06da80365f72d52db5b5f82325",
+      "range": {
+        "kind": "text",
+        "start_line": 614,
+        "end_line": 615,
+        "start_byte_offset": 21075,
+        "end_byte_offset": 21077,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/indices.rs",
+      "source_sha256": "a94bd441991f7fdce69646433cd9e9e3b3226e0c4dc58ee911c141d4b427ccc2",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 28,
+        "start_byte_offset": 46,
+        "end_byte_offset": 780,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn indices_mult_opts() {\n    let m = Command::new(\"ind\")\n        .args_override_self(true)\n        .arg(\n            Arg::new(\"exclude\")\n                .short('e')\n                .action(ArgAction::Set)\n                .num_args(1..)\n                .action(ArgAction::Append),\n        )\n        .arg(\n            Arg::new(\"include\")\n                .short('i')\n                .action(ArgAction::Set)\n                .num_args(1..),\n        )\n        .try_get_matches_from(vec![\"ind\", \"-e\", \"A\", \"B\", \"-i\", \"B\", \"C\", \"-e\", \"C\"])\n        .unwrap();\n\n    assert_eq!(\n        m.indices_of(\"exclude\").unwrap().collect::<Vec<_>>(),\n        [2, 3, 8]\n    );\n    assert_eq!(m.indices_of(\"include\").unwrap().collect::<Vec<_>>(), [5, 6]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 92,
+        "end_line": 98,
+        "start_byte_offset": 2367,
+        "end_byte_offset": 2472,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    pub(crate) fn raw_vals(&self) -> Iter<'_, Vec<OsString>> {\n        self.raw_vals.iter()\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/matched_arg.rs",
+      "source_sha256": "a871fab7815e35dac1a021f5ac85a5226a3552cf3dbfa0363f15a821a2f858a5",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 143,
+        "start_byte_offset": 2592,
+        "end_byte_offset": 3844,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    pub(crate) fn first(&self) -> Option<&AnyValue> {\n        self.vals_flatten().next()\n    }\n\n    #[cfg(test)]\n    pub(crate) fn first_raw(&self) -> Option<&OsString> {\n        self.raw_vals_flatten().next()\n    }\n\n    pub(crate) fn new_val_group(&mut self) {\n        self.vals.push(vec![]);\n        self.raw_vals.push(vec![]);\n    }\n\n    pub(crate) fn append_val(&mut self, val: AnyValue, raw_val: OsString) {\n        // We assume there is always a group created before.\n        self.vals.last_mut().expect(INTERNAL_ERROR_MSG).push(val);\n        self.raw_vals\n            .last_mut()\n            .expect(INTERNAL_ERROR_MSG)\n            .push(raw_val);\n    }\n\n    pub(crate) fn num_vals(&self) -> usize {\n        self.vals.iter().map(|v| v.len()).sum()\n    }\n\n    // Will be used later\n    #[allow(dead_code)]\n    pub(crate) fn num_vals_last_group(&self) -> usize {\n        self.vals.last().map(|x| x.len()).unwrap_or(0)\n    }\n\n    pub(crate) fn check_explicit(&self, predicate: &ArgPredicate) -> bool {\n        if self.source.map(|s| !s.is_explicit()).unwrap_or(false) {\n            return false;\n        }\n\n        match predicate {\n            ArgPredicate::Equals(val) => self.raw_vals_flatten().any(|v| {\n                if self.ignore_case {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/arg_matcher.rs",
+      "source_sha256": "4d515740dfe1d8875747e191c3bc1a8f5e5ac4e133e294f9d1025fe875c577b3",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 67,
+        "start_byte_offset": 485,
+        "end_byte_offset": 2285,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl ArgMatcher {\n    pub(crate) fn new(_cmd: &Command) -> Self {\n        Self {\n            matches: ArgMatches {\n                #[cfg(debug_assertions)]\n                valid_args: {\n                    let args = _cmd.get_arguments().map(|a| a.get_id().clone());\n                    let groups = _cmd.get_groups().map(|g| g.get_id().clone());\n                    args.chain(groups).collect()\n                },\n                #[cfg(debug_assertions)]\n                valid_subcommands: _cmd\n                    .get_subcommands()\n                    .map(|sc| sc.get_name_str().clone())\n                    .collect(),\n                ..Default::default()\n            },\n            pending: None,\n        }\n    }\n\n    pub(crate) fn into_inner(self) -> ArgMatches {\n        self.matches\n    }\n\n    pub(crate) fn propagate_globals(&mut self, global_arg_vec: &[Id]) {\n        debug!(\"ArgMatcher::get_global_values: global_arg_vec={global_arg_vec:?}\");\n        let mut vals_map = FlatMap::new();\n        self.fill_in_global_values(global_arg_vec, &mut vals_map);\n    }\n\n    fn fill_in_global_values(\n        &mut self,\n        global_arg_vec: &[Id],\n        vals_map: &mut FlatMap<Id, MatchedArg>,\n    ) {\n        for global_arg in global_arg_vec {\n            if let Some(ma) = self.get(global_arg) {\n                // We have to check if the parent's global arg wasn't used but still exists\n                // such as from a default value.\n                //\n                // For example, `myprog subcommand --global-arg=value` where `--global-arg` defines\n                // a default value of `other` myprog would have an existing MatchedArg for\n                // `--global-arg` where the value is `other`\n                let to_update = if let Some(parent_ma) = vals_map.get(global_arg) {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 468,
+        "end_line": 471,
+        "start_byte_offset": 15206,
+        "end_byte_offset": 15325,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn group(mut self, group: impl Into<ArgGroup>) -> Self {\n        self.groups.push(group.into());\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/indices.rs",
+      "source_sha256": "a94bd441991f7fdce69646433cd9e9e3b3226e0c4dc58ee911c141d4b427ccc2",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 181,
+        "start_byte_offset": 5452,
+        "end_byte_offset": 5948,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn indices_mult_opt_mult_flag() {\n    let m = Command::new(\"myapp\")\n        .args_override_self(true)\n        .arg(Arg::new(\"option\").short('o').action(ArgAction::Append))\n        .arg(Arg::new(\"flag\").short('f').action(ArgAction::SetTrue))\n        .try_get_matches_from(vec![\"myapp\", \"-o\", \"val1\", \"-f\", \"-o\", \"val2\", \"-f\"])\n        .unwrap();\n\n    assert_eq!(m.indices_of(\"option\").unwrap().collect::<Vec<_>>(), [2, 5]);\n    assert_eq!(m.indices_of(\"flag\").unwrap().collect::<Vec<_>>(), [6]);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1118,
+        "end_line": 1123,
+        "start_byte_offset": 41053,
+        "end_byte_offset": 41283,
+        "start_byte_column": 4,
+        "end_byte_column": 7
+      },
+      "content": "pub fn try_get_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Result<Option<OccurrencesRef<'_, T>>, MatchesError> {\n        let arg = match ok!(self.try_get_arg_t::<T>(id)) {\n       "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 75,
+        "end_line": 77,
+        "start_byte_offset": 2349,
+        "end_byte_offset": 2492,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn complete_at(&self, arg_index: usize, current: &OsStr) -> Vec<CompletionCandidate> {\n        self.0.complete_at(arg_index, current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1241,
+        "end_line": 1243,
+        "start_byte_offset": 45222,
+        "end_byte_offset": 45258,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl ArgMatches {\n    #[inline]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/mod.rs",
+      "source_sha256": "5578335f4b9103cc4060546621e5664d5e92c43848ec48c2d95a4b045373de1f",
+      "range": {
+        "kind": "text",
+        "start_line": 2,
+        "end_line": 2,
+        "start_byte_offset": 17,
+        "end_byte_offset": 33,
+        "start_byte_column": 0,
+        "end_byte_column": 16
+      },
+      "content": "mod matched_arg;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 77,
+        "end_line": 78,
+        "start_byte_offset": 2492,
+        "end_byte_offset": 2494,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

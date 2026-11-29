@@ -1,0 +1,548 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 28,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 112
+      },
+      "content": "using DBContext.Maneuve.Entities;\nusing HRM.Controllers.Base;\nusing Service.Maneuve.Executes;\nusing Service.Utility.Variables;\nusing System.Collections.Generic;\nusing System.Web.Mvc;\n\nnamespace HRM.Controllers.Maneuve\n{\n    public partial class ManeuveController : AuthController\n    {\n        #region ManeuveSalaryCoefficient \n\n        public ActionResult ManeuveSalaryCoefficients()\n        {\n            return View();\n        }\n\n        public ActionResult ManeuveSalaryCoefficientGroupList(SearchManeuveSalaryCoefficientModel model)\n        {\n            var result = _manService.ManeuveSalaryCoefficientGroupList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ManeuveSalaryCoefficientEdit(int? id)\n        {\n            var model = id.HasValue ? _manService.ManeuveSalaryCoefficientOne(id.Value) : new ManeuveSalaryCoefficientViewModel() { };\n            return PartialView(\"~/Views/\" + _browser + \"/ManeuveSalaryCoefficient/Partials/ManeuveSalaryCoeffici"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 39,
+        "start_byte_offset": 1071,
+        "end_byte_offset": 1451,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult InsertManeuveSalaryCoefficientRow(ManeuveSalaryCoefficientEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n\n            var result = _manService.InsertManeuveSalaryCoefficientRow(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 28,
+        "end_line": 31,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 1071,
+        "start_byte_column": 112,
+        "end_byte_column": 8
+      },
+      "content": "entEdit.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 39,
+        "end_line": 52,
+        "start_byte_offset": 1451,
+        "end_byte_offset": 2020,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult ManeuveSalaryCoefficientEditRow(ManeuveSalaryCoefficientEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n\n            var result = _manService.ManeuveSalaryCoefficientEditRow(model);\n            if (result.Success)\n            {\n                var dataResult = _manService.ManeuveSalaryCoefficientGroupList(new SearchManeuveSalaryCoefficientModel { });\n                return Json(new CommandResult<List<ManeuveSalaryCoefficient>>(dataResult), JsonRequestBehavior.AllowGet);\n            }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 1152,
+        "end_line": 1172,
+        "start_byte_offset": 44783,
+        "end_byte_offset": 45440,
+        "start_byte_column": 34,
+        "end_byte_column": 9
+      },
+      "content": "essage,\n                    State = er.Success\n                };\n\n                _manService.UpdateManeuveAdvertiseStatus(result.Data.Id, 2, new SendEmailState()\n                {\n                    EmailId = er.Data.Id,\n                    State = er.Success\n                });\n\n                result.Success = true;\n                result.Message = !er.Success ? \"Đã xử lý thông báo điều động nhưng chưa thể gửi email vì lý do \" + er.Message : \"\";\n\n            }\n            catch (Exception e)\n            {\n                _coreService.LogError(e.Message, \"CreateEmailTask\");\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 53,
+        "start_byte_offset": 2020,
+        "end_byte_offset": 2092,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 63,
+        "start_byte_offset": 2092,
+        "end_byte_offset": 2408,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteManeuveSalaryCoefficientByIds(List<int> ids)\n        {\n            var result = _manService.DeleteManeuveSalaryCoefficientByIds(ids, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion       \n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 13,
+        "start_byte_offset": 49,
+        "end_byte_offset": 476,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "{\n    /// <summary>\n    /// Đánh dấu tên tiếng Việt cho một entity class, để hệ thống logging tự nhận diện\n    /// mà không cần cập nhật từ điển trong WorkLogResource.cs.\n    /// Dùng cho entity mới; entity cũ vẫn map qua từ điển.\n    /// </summary>\n    /// <example>\n    /// [LogDisplay(\"Phiếu yêu cầu mới\")]\n    /// public partial class NewRequest { }\n    /// </example>"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 1007,
+        "end_line": 1049,
+        "start_byte_offset": 38190,
+        "end_byte_offset": 39969,
+        "start_byte_column": 62,
+        "end_byte_column": 0
+      },
+      "content": "x)).ToList();\n\n                result.Receivers = receivers;\n                result.Attachs = attachs;\n                result.Cc = cc;\n                result.Subject = template.Subject;\n                result.Body = body;\n                result.ModuleCode = ModuleCode.DD.ToString();\n                result.AlternateViews = alternateViews;\n\n            }\n\n            return result;\n        }\n\n        public ActionResult ManeuveAdvertiseEmailView(ManeuveAdvertiseEditModel model)\n        {\n            var result = model.OnlyView ?\n                new CommandResult<ManeuveAdvertiseViewModel>(true, _manService.ManeuveAdvertiseOne(model.Id)) :\n                _manService.SendManeuveAdvertiseReview(model);\n\n            var em = CreateManeuveAdvertiseEmail(result);\n            // cc thêm cho người khai báo mặc định trong setting\n            var setting = _coreService.AppSettingOne(\"maneuve\", \"email_cc_defaul\");\n            if (setting != null && setting.Value.HasValue())\n            {\n                var defaulCC = setting.Value.Split(';').Where(x => x != \"\").ToList();\n                foreach (var item in defaulCC)\n                {\n                    em.Cc.Add(item);\n                }\n            }\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Email/Partials/SendMailForm.cshtml\", em);\n        }\n\n        public ActionResult CancerManeuveAdvertiseEmailView(ManeuveAdvertiseEditModel model, int Type = 0)\n        {\n            var result = _manService.ManeuveAdvertiseOne(model.Id);\n\n            var em = CreateCancerManeuveAdvertiseEmail(result, model.detailId, Type);\n            // cc thêm cho người khai báo mặc định trong setting\n            var setting = _coreService.AppSettingOne(\"maneuve\", \"email_cc_defaul\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 1049,
+        "end_line": 1058,
+        "start_byte_offset": 39969,
+        "end_byte_offset": 40389,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            if (setting != null && setting.Value.HasValue())\n            {\n                var defaulCC = setting.Value.Split(';').Where(x => x != \"\").ToList();\n                foreach (var item in defaulCC)\n                {\n                    em.Cc.Add(item);\n                }\n            }\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Email/Partials/SendMailForm.cshtml\", em);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 23,
+        "start_byte_offset": 481,
+        "end_byte_offset": 789,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]\n    public sealed class LogDisplayAttribute : Attribute\n    {\n        public string DisplayName { get; }\n\n        public LogDisplayAttribute(string displayName)\n        {\n            DisplayName = displayName;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 1058,
+        "end_line": 1078,
+        "start_byte_offset": 40389,
+        "end_byte_offset": 41505,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult CheckProcess(int Id)\n        {\n            var result = _manService.ManeuveAdvertiseEmployeeOne(new SearcManeuveAdvertiseEmployeeModel() { Id = Id });\n            if (result != null)\n            {\n                var processes = _coreService.EmployeeWorkProcessMany(new Service.Core.Executes.Employees.WorkProcesses.SearchEmployeeWorkProcessModel() { EmployeeId = result.EmployeeId }, new OptionResult() { Unlimited = true }).Many;\n                if (processes != null && processes.Count > 0)\n                {\n                    var lastP = processes[0];\n                    if (lastP.DonVi_Cu == result.DonVi_HienTai && lastP.OrganizationId == result.DonVi_Moi)\n                    {\n                        return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n                    }\n                    else\n                    {\n                        return Json(new CommandResult<bool>(\"Quá trình công tác gần nhất không khớp với lệnh điều động này, vui lòng kiểm tra lại.\"), JsonRequestBehavior.AllowGet);\n\n                    }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 158,
+        "end_line": 202,
+        "start_byte_offset": 5413,
+        "end_byte_offset": 7209,
+        "start_byte_column": 50,
+        "end_byte_column": 0
+      },
+      "content": "m.Id + \"\";\n                        checkModify.RelateDates.Add(new CbWarningDateValue\n                        {\n                            Moi = stage.NgayDieuDong\n                        });\n                        var isLocked = _cbService.CheckCbWarningModifyLocked(checkModify);\n                        if (isLocked)\n                        {\n                            _cbService.CreateCbWarningModify(checkModify);\n                            return Json(new CommandResult<bool>(\"Bảng lương tháng liên quan của nhân sự đã khóa, vui lòng liên hệ bộ phận CB để được hỗ trợ.\"), JsonRequestBehavior.AllowGet);\n                        }\n                    }\n\n                }\n                var cmd = _manService.ManeuveStageEmployeeCommand(item);\n            }\n\n            return Json(new CommandResult<object>(true), JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteManeuveStageEmployeeByIds(List<int> ids)\n        {\n            _manService.DeleteManeuveStageEmployeeByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ManeuveStageEmployeeEdit(int id)\n        {\n            var model = _manService.ManeuveStageEmployeeOne(id);\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Maneuve/Partials/ManeuveStageEmployeeEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult UpdateManeuveStageEmployeeSoQuyetDinh(int id, string soQuyetDinh)\n        {\n            var result = _manService.UpdateManeuveStageEmployeeSoQuyetDinh(id, soQuyetDinh);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region THÔNG BÁO ĐIỀU ĐỘNG\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 89,
+        "start_byte_offset": 877,
+        "end_byte_offset": 2686,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ManeuveController : AuthController\n    {\n        #region  KẾ HOẠCH NĂM\n\n        public ActionResult YearPlans()\n        {\n            ViewData[\"ModuleId\"] = 2;\n            return View();\n        }\n\n        public ActionResult YearFinances()\n        {\n            ViewData[\"ModuleId\"] = 2;\n            return View();\n        }\n\n        #endregion\n\n        #region NHÂN SỰ CHUYỂN BỊ ĐIỀU ĐỘNG\n\n        public ActionResult Employees()\n        {\n            var employees = _manService.ManeuveEmployeeMany(new SearchManeuveEmployeeModel()\n            {\n                Status = 0\n            }, new OptionResult() { Unlimited = true }).Many;\n            return View(employees);\n        }\n\n        #endregion\n\n        #region PHIẾU ĐIỀU ĐỘNG\n\n        public ActionResult ManeuveStages()\n        {\n            return View();\n        }\n\n        public ActionResult ManeuveStageList(SearchManeuveStageModel model, OptionResult option)\n        {\n            var result = _manService.ManeuveStageMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ManeuveStageEdit(int? id)\n        {\n            var model = new ManeuveStageViewModel();\n            if (id.HasValue)\n            {\n                model = _manService.ManeuveStageOne(id.Value);\n            }\n            else\n            {\n                model.NgayDieuDong = DateTime.Now;\n                model.Code = _coreService.GetLastCodeSyntax(new GetCodeSyntaxModel { code = \"07\" });\n                if (!model.Code.HasValue())\n                {\n                    model.Code = _manService.GetNewManeuveStageCode(7);\n                }\n            }\n\n            ViewData[\"LstLoaiQuyetDinh\"] = _coreService.OptionValueBaseList(\"LoaiQuyetDinh\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1509,
+        "end_line": 1529,
+        "start_byte_offset": 58167,
+        "end_byte_offset": 59581,
+        "start_byte_column": 59,
+        "end_byte_column": 0
+      },
+      "content": "NION ALL SELECT N'{0}', {1}\", lbl, sort);\n                }\n            }\n\n            int lastSort = buckets.Count + 1;\n            caseLevel.AppendFormat(\"\\r\\n                ELSE N'{0}'\", lastLabel);\n            caseSort.AppendFormat( \"\\r\\n                ELSE {0}\",    lastSort);\n            fullBuckets.AppendFormat(\"\\r\\n        UNION ALL SELECT N'{0}', {1}\", lastLabel, lastSort);\n\n            // --- WHERE conditions ---\n            string wOrg      = orgStr.HasValue()      ? string.Format(\"AND w.OrganizationId IN  (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", orgStr)       : \"\";\n            string wExcOrg   = excludeOrg.HasValue()  ? string.Format(\"AND w.OrganizationId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", excludeOrg) : \"\";\n            string wUncntPos = uncountPos.HasValue()  ? string.Format(\"AND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos)  : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)    : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1506,
+        "end_line": 1509,
+        "start_byte_offset": 57824,
+        "end_byte_offset": 58167,
+        "start_byte_column": 15,
+        "end_byte_column": 59
+      },
+      "content": " {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n                    caseSort.AppendFormat( \"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN {2}\",    fromM, toM, sort);\n                    fullBuckets.AppendFormat(\"\\r\\n        U"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1529,
+        "end_line": 1530,
+        "start_byte_offset": 59581,
+        "end_byte_offset": 59594,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        CASE\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 137,
+        "end_line": 158,
+        "start_byte_offset": 4428,
+        "end_byte_offset": 5413,
+        "start_byte_column": 8,
+        "end_byte_column": 50
+      },
+      "content": "[HttpPost]\n        public ActionResult AddManeuveStageEmployees(ManeuveStageEmployeeEditModel model)\n        {\n            var checkLock = _coreService.AppSettingMany(true).GetValue(\"cb\", \"cong_thc_lockprofile\");\n            foreach (var item in model.Employees)\n            {\n\n                if (checkLock.HasValue() && bool.Parse(checkLock))\n                {\n                    var stage = _manService.ManeuveStageOne(item.ManeuveStageId);\n                    if (stage != null)\n                    {\n                        var checkModify = new CbWarningModifyEditModel\n                        {\n                            RelateDates = new List<CbWarningDateValue>()\n                        };\n                        var giatricu = new List<string>();\n                        var giatrimoi = new List<string>();\n\n                        checkModify.Type = 3;\n                        checkModify.EmployeeId = item.EmployeeId;\n                        checkModify.ObjectId = ite"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 137,
+        "start_byte_offset": 3911,
+        "end_byte_offset": 4428,
+        "start_byte_column": 50,
+        "end_byte_column": 8
+      },
+      "content": "r.AllowGet);\n        }\n\n        public ActionResult ManeuveEmployeeList(SearchManeuveEmployeeModel model, OptionResult option)\n        {\n            var result = _manService.ManeuveEmployeeMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult DeleteManeuveStageByIds(List<int> ids)\n        {\n            _manService.DeleteManeuveStageByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Startup.cs",
+      "source_sha256": "7b5fbdd1e0ec04555996a5ad0f59753ebc1f71636a0f5afc31b92617bb06f4a5",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 63,
+        "start_byte_offset": 479,
+        "end_byte_offset": 2313,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "public class Startup\n\t{\n\t\tprivate static string OidcAuthority = ConfigurationManager.AppSettings[\"oidc:Authority\"];\n\t\tprivate static string OidcRedirectUrl = ConfigurationManager.AppSettings[\"oidc:RedirectUrl\"];\n\t\tprivate static string OidcClientId = ConfigurationManager.AppSettings[\"oidc:ClientId\"];\n\t\tprivate static string OidcClientSecret = ConfigurationManager.AppSettings[\"oidc:ClientSecret\"];\n\t\tprivate static string OidcScope = ConfigurationManager.AppSettings[\"oidc:Scope\"];\n\n\t\tpublic void Configuration(IAppBuilder app)\n\t\t{\n\t\t\tapp.UseCookieAuthentication(new CookieAuthenticationOptions()\n\t\t\t{\n\t\t\t\tAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t});\n\n\t\t\t//Required:\n\t\t\t//Microsoft.Owin.Host.SystemWeb\n\t\t\t//Microsoft.Owin.Security.Cookies\n\t\t\t//Microsoft.Owin.Security.OpenIdConnect\n\t\t\t//IdentityModel 3.10.10\n\n\t\t\tapp.UseOpenIdConnectAuthentication(new OpenIdConnectAuthenticationOptions\n\t\t\t{\n\t\t\t\tSignInAsAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t\tAuthority = OidcAuthority, // link login do cty đối tác cung cấp\n\t\t\t\tClientId = OidcClientId, // do cty đối tác cung cấp\n\t\t\t\tClientSecret = OidcClientSecret, // do cty đối tác cung cấp\n\t\t\t\tRedirectUri = OidcRedirectUrl, // link web project\n\t\t\t\tResponseType = \"code\",\n\t\t\t\tResponseMode = \"query\",\n\t\t\t\tScope = OidcScope,\n\t\t\t\tUseTokenLifetime = false,\n\t\t\t\tRedeemCode = true,\n\t\t\t\tCookieManager = new SystemWebCookieManager(),\n\t\t\t\tNotifications = new OpenIdConnectAuthenticationNotifications\n\t\t\t\t{\n\t\t\t\t\tSecurityTokenValidated = async n =>\n\t\t\t\t\t{\n\t\t\t\t\t\tif (n.ProtocolMessage.AccessToken != null)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t//Nếu không sử dụng IdentityModel có thể xài HttpClient để call api UserInfo và lấy claims \n\t\t\t\t\t\t\tvar userInfoClient = new UserInfoClient(n.Options.Authority + \"/connect/userinfo\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationCriterias/TalentEvaluationCriteriaModels.cs",
+      "source_sha256": "9646a4bba734d05565bb68554283de9cf3b707af87864a4addcb400ae342763d",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 42,
+        "start_byte_offset": 1356,
+        "end_byte_offset": 1421,
+        "start_byte_column": 8,
+        "end_byte_column": 73
+      },
+      "content": "public List<TalentCriteriaCoefficient> Coefficients { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveAdvanceController.cs",
+      "source_sha256": "fa121336ce1709f3434b0a719ba0eba851397edb6c7657ee24fb62ef0e282e1d",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 51,
+        "start_byte_offset": 1621,
+        "end_byte_offset": 1932,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult AddManeuveAdvanceEmployees(ManeuveAdvanceEmployeeEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            var result = _manService.AddManeuveAdvanceEmployees(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 252,
+        "start_byte_offset": 9973,
+        "end_byte_offset": 9979,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 10
+}

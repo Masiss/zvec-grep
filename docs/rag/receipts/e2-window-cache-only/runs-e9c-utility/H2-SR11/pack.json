@@ -1,0 +1,668 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/format.rs",
+      "source_sha256": "4d6ebf19760331de05cabcedffe33a297fab82c9252949d904e2fe88620ec50e",
+      "range": {
+        "kind": "text",
+        "start_line": 39,
+        "end_line": 56,
+        "start_byte_offset": 1050,
+        "end_byte_offset": 1648,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl ErrorFormatter for KindFormatter {\n    fn format_error(error: &crate::error::Error<Self>) -> StyledStr {\n        use std::fmt::Write as _;\n        let styles = &error.inner.styles;\n\n        let mut styled = StyledStr::new();\n        start_error(&mut styled, styles);\n        if let Some(msg) = error.kind().as_str() {\n            styled.push_str(msg);\n        } else if let Some(source) = error.inner.source.as_ref() {\n            let _ = write!(styled, \"{source}\");\n        } else {\n            styled.push_str(\"unknown cause\");\n        }\n        styled.push_str(\"\\n\");\n        styled\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 793,
+        "end_line": 816,
+        "start_byte_offset": 24931,
+        "end_byte_offset": 25630,
+        "start_byte_column": 21,
+        "end_byte_column": 1
+      },
+      "content": "extKind::InvalidArg, ContextValue::String(arg)),\n                (\n                    ContextKind::Suggested,\n                    ContextValue::StyledStrs(vec![styled_suggestion]),\n                ),\n            ]);\n            if let Some(usage) = usage {\n                err = err\n                    .insert_context_unchecked(ContextKind::Usage, ContextValue::StyledStr(usage));\n            }\n        }\n\n        err\n    }\n\n    fn formatted(&self) -> Cow<'_, StyledStr> {\n        if let Some(message) = self.inner.message.as_ref() {\n            message.formatted(&self.inner.styles)\n        } else {\n            let styled = F::format_error(self);\n            Cow::Owned(styled)\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/format.rs",
+      "source_sha256": "4d6ebf19760331de05cabcedffe33a297fab82c9252949d904e2fe88620ec50e",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 113,
+        "start_byte_offset": 1934,
+        "end_byte_offset": 3713,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl ErrorFormatter for RichFormatter {\n    fn format_error(error: &crate::error::Error<Self>) -> StyledStr {\n        use std::fmt::Write as _;\n        let styles = &error.inner.styles;\n        let valid = &styles.get_valid();\n\n        let mut styled = StyledStr::new();\n        start_error(&mut styled, styles);\n\n        if !write_dynamic_context(error, &mut styled, styles) {\n            if let Some(msg) = error.kind().as_str() {\n                styled.push_str(msg);\n            } else if let Some(source) = error.inner.source.as_ref() {\n                let _ = write!(styled, \"{source}\");\n            } else {\n                styled.push_str(\"unknown cause\");\n            }\n        }\n\n        let mut suggested = false;\n        if let Some(valid) = error.get(ContextKind::SuggestedSubcommand) {\n            styled.push_str(\"\\n\");\n            if !suggested {\n                styled.push_str(\"\\n\");\n                suggested = true;\n            }\n            did_you_mean(&mut styled, styles, \"subcommand\", valid);\n        }\n        if let Some(valid) = error.get(ContextKind::SuggestedArg) {\n            styled.push_str(\"\\n\");\n            if !suggested {\n                styled.push_str(\"\\n\");\n                suggested = true;\n            }\n            did_you_mean(&mut styled, styles, \"argument\", valid);\n        }\n        if let Some(valid) = error.get(ContextKind::SuggestedValue) {\n            styled.push_str(\"\\n\");\n            if !suggested {\n                styled.push_str(\"\\n\");\n                suggested = true;\n            }\n            did_you_mean(&mut styled, styles, \"value\", valid);\n        }\n        let suggestions = error.get(ContextKind::Suggested);\n        if let Some(ContextValue::StyledStrs(suggestions)) = suggestions {\n            if !suggested {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 49,
+        "start_byte_offset": 1677,
+        "end_byte_offset": 1907,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_parse() -> Result<Self, Error> {\n        let mut matches = ok!(<Self as CommandFactory>::command().try_get_matches());\n        <Self as FromArgMatches>::from_arg_matches_mut(&mut matches).map_err(format_error::<Self>)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 268,
+        "end_line": 280,
+        "start_byte_offset": 8143,
+        "end_byte_offset": 8602,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn print(&self) -> io::Result<()> {\n        let style = self.formatted();\n        let color_when = if matches!(\n            self.kind(),\n            ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,\n        ) {\n            self.inner.color_help_when\n        } else {\n            self.inner.color_when\n        };\n        let c = Colorizer::new(self.stream(), color_when).with_content(style.into_owned());\n        c.print()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/format.rs",
+      "source_sha256": "4d6ebf19760331de05cabcedffe33a297fab82c9252949d904e2fe88620ec50e",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 24,
+        "start_byte_offset": 618,
+        "end_byte_offset": 765,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait ErrorFormatter: Sized {\n    /// Stylize the error for the terminal\n    fn format_error(error: &crate::error::Error<Self>) -> StyledStr;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 387,
+        "end_line": 390,
+        "start_byte_offset": 13531,
+        "end_byte_offset": 13647,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn format_error<I: CommandFactory>(err: Error) -> Error {\n    let mut cmd = I::command();\n    err.format(&mut cmd)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 245,
+        "end_byte_offset": 300,
+        "start_byte_column": 4,
+        "end_byte_column": 59
+      },
+      "content": "fn try_str(&self) -> Result<&str, std::str::Utf8Error>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 218,
+        "end_line": 268,
+        "start_byte_offset": 6670,
+        "end_byte_offset": 8143,
+        "start_byte_column": 6,
+        "end_byte_column": 4
+      },
+      "content": "b fn use_stderr(&self) -> bool {\n        self.stream() == Stream::Stderr\n    }\n\n    pub(crate) fn stream(&self) -> Stream {\n        match self.kind() {\n            ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => Stream::Stdout,\n            _ => Stream::Stderr,\n        }\n    }\n\n    /// Returns the exit code that `.exit` will exit the process with.\n    ///\n    /// When the error's kind would print to `stderr` this returns `2`,\n    /// else it returns `0`.\n    pub fn exit_code(&self) -> i32 {\n        if self.use_stderr() {\n            USAGE_CODE\n        } else {\n            SUCCESS_CODE\n        }\n    }\n\n    /// Prints the error and exits.\n    ///\n    /// Depending on the error kind, this either prints to `stderr` and exits with a status of `2`\n    /// or prints to `stdout` and exits with a status of `0`.\n    pub fn exit(&self) -> ! {\n        // Swallow broken pipe errors\n        let _ = self.print();\n        std::process::exit(self.exit_code());\n    }\n\n    /// Prints formatted and colored error to `stdout` or `stderr` according to its error kind\n    ///\n    /// # Example\n    /// ```no_run\n    /// # use clap_builder as clap;\n    /// use clap::Command;\n    ///\n    /// match Command::new(\"Command\").try_get_matches() {\n    ///     Ok(matches) => {\n    ///         // do_something\n    ///     },\n    ///     Err(err) => {\n    ///         err.print().expect(\"Error writing Error\");\n    ///         // do_something\n    ///     },\n    /// };\n    /// ```\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 78,
+        "start_byte_offset": 2623,
+        "end_byte_offset": 2962,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn try_parse_from<I, T>(itr: I) -> Result<Self, Error>\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        let mut matches = ok!(<Self as CommandFactory>::command().try_get_matches_from(itr));\n        <Self as FromArgMatches>::from_arg_matches_mut(&mut matches).map_err(format_error::<Self>)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/format.rs",
+      "source_sha256": "4d6ebf19760331de05cabcedffe33a297fab82c9252949d904e2fe88620ec50e",
+      "range": {
+        "kind": "text",
+        "start_line": 397,
+        "end_line": 413,
+        "start_byte_offset": 14460,
+        "end_byte_offset": 14913,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn format_error_message(\n    message: &str,\n    styles: &Styles,\n    cmd: Option<&Command>,\n    usage: Option<&StyledStr>,\n) -> StyledStr {\n    let mut styled = StyledStr::new();\n    start_error(&mut styled, styles);\n    styled.push_str(message);\n    if let Some(usage) = usage {\n        put_usage(&mut styled, usage);\n    }\n    if let Some(cmd) = cmd {\n        try_help(&mut styled, styles, get_help_flag(cmd).as_deref());\n    }\n    styled\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 863,
+        "end_line": 880,
+        "start_byte_offset": 26852,
+        "end_byte_offset": 27395,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn format(&mut self, cmd: &Command, usage: Option<StyledStr>) {\n        match self {\n            Self::Raw(s) => {\n                let mut message = String::new();\n                std::mem::swap(s, &mut message);\n\n                let styled = format::format_error_message(\n                    &message,\n                    cmd.get_styles(),\n                    Some(cmd),\n                    usage.as_ref(),\n                );\n\n                *self = Self::Formatted(styled);\n            }\n            Self::Formatted(_) => {}\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 46,
+        "start_byte_offset": 991,
+        "end_byte_offset": 1677,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait Parser: FromArgMatches + CommandFactory + Sized {\n    /// Parse from `std::env::args_os()`, [exit][Error::exit] on error.\n    fn parse() -> Self {\n        let mut matches = <Self as CommandFactory>::command().get_matches();\n        let res = <Self as FromArgMatches>::from_arg_matches_mut(&mut matches)\n            .map_err(format_error::<Self>);\n        match res {\n            Ok(s) => s,\n            Err(e) => {\n                // Since this is more of a development-time error, we aren't doing as fancy of a quit\n                // as `get_matches`\n                e.exit()\n            }\n        }\n    }\n\n    /// Parse from `std::env::args_os()`, return Err on error.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 63,
+        "start_byte_offset": 1907,
+        "end_byte_offset": 2370,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Parse from iterator, [exit][Error::exit] on error.\n    fn parse_from<I, T>(itr: I) -> Self\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        let mut matches = <Self as CommandFactory>::command().get_matches_from(itr);\n        let res = <Self as FromArgMatches>::from_arg_matches_mut(&mut matches)\n            .map_err(format_error::<Self>);\n        match res {\n            Ok(s) => s,\n            Err(e) => {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 186,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6511,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3967,
+        "end_line": 4022,
+        "start_byte_offset": 133028,
+        "end_byte_offset": 134821,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "line]\n    pub fn get_before_long_help(&self) -> Option<&StyledStr> {\n        self.before_long_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_help(&self) -> Option<&StyledStr> {\n        self.after_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_long_help(&self) -> Option<&StyledStr> {\n        self.after_long_help.as_ref()\n    }\n\n    /// Find subcommand such that its name or one of aliases equals `name`.\n    ///\n    /// This does not recurse through subcommands of subcommands.\n    #[inline]\n    pub fn find_subcommand(&self, name: impl AsRef<std::ffi::OsStr>) -> Option<&Self> {\n        let name = name.as_ref();\n        self.get_subcommands().find(|s| s.aliases_to(name))\n    }\n\n    /// Find subcommand such that its name or one of aliases equals `name`, returning\n    /// a mutable reference to the subcommand.\n    ///\n    /// This does not recurse through subcommands of subcommands.\n    #[inline]\n    pub fn find_subcommand_mut(&mut self, name: impl AsRef<std::ffi::OsStr>) -> Option<&mut Self> {\n        let name = name.as_ref();\n        self.get_subcommands_mut().find(|s| s.aliases_to(name))\n    }\n\n    /// Iterate through the set of groups.\n    #[inline]\n    pub fn get_groups(&self) -> impl Iterator<Item = &ArgGroup> {\n        self.groups.iter()\n    }\n\n    /// Iterate through the set of arguments.\n    #[inline]\n    pub fn get_arguments(&self) -> impl Iterator<Item = &Arg> {\n        self.args.args()\n    }\n\n    /// Iterate through the *positionals* arguments.\n    #[inline]\n    pub fn get_positionals(&self) -> impl Iterator<Item = &Arg> {\n        self.get_arguments().filter(|a| a.is_positional())\n    }\n\n    /// Iterate through the *options*.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 514,
+        "end_line": 519,
+        "start_byte_offset": 17061,
+        "end_byte_offset": 17349,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 499,
+        "end_line": 504,
+        "start_byte_offset": 16373,
+        "end_byte_offset": 16661,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1888,
+        "start_byte_column": 0,
+        "end_byte_column": 70
+      },
+      "content": "//! ## CLI Concepts\n//!\n//! Note: this will be speaking towards the general case.\n//!\n//! ### Environmental context\n//!\n//! When you run a command line application, it is inside a terminal emulator, or terminal.\n//! This handles integration with the rest of your system including user input,\n//! rendering, etc.\n//!\n//! The terminal will run inside of itself an interactive shell.\n//! The shell is responsible for showing the prompt, receiving input including the command you are writing,\n//! letting that command take over until completion, and then repeating.\n//! This is called a read-eval-print loop, or REPL.\n//! Typically the shell will take the command you typed and split it into separate arguments,\n//! including handling of quoting, escaping, and globbing.\n//! The parsing and evaluation of the command is shell specific.\n//! The shell will then determine which application to run and then pass the full command-line as\n//! individual arguments to your program.\n//! These arguments are exposed in Rust as [`std::env::args_os`].\n//!\n//! Windows is an exception in Shell behavior in that the command is passed as an individual\n//! string, verbatim, and the application must split the arguments.\n//! [`std::env::args_os`] will handle the splitting for you but will not handle globs.\n//!\n//! Takeaways:\n//! - Your application will only see quotes that have been escaped within the shell\n//!   - e.g. to receive `message=\"hello world\"`, you may need to type `'message=\"hello world\"'` or `message=\\\"hello world\\\"`\n//! - If your applications needs to parse a string into arguments,\n//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 53,
+        "start_byte_offset": 1398,
+        "end_byte_offset": 1446,
+        "start_byte_column": 0,
+        "end_byte_column": 48
+      },
+      "content": "pub type Result<T, E = Error> = StdResult<T, E>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 831,
+        "end_line": 833,
+        "start_byte_offset": 25959,
+        "end_byte_offset": 26055,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), fmt::Error> {\n        self.inner.fmt(f)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 394,
+        "end_line": 413,
+        "start_byte_offset": 15917,
+        "end_byte_offset": 16560,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static OVERRIDE_HELP: &str = r\"\nOverrides configure rustup to use a specific toolchain when\nrunning in a specific directory.\n\nDirectories can be assigned their own Rust toolchain with\n`rustup override`. When a directory has an override then\nany time `rustc` or `cargo` is run inside that directory,\nor one of its child directories, the override toolchain\nwill be invoked.\n\nTo pin to a specific nightly:\n\n    rustup override set nightly-2014-12-18\n\nOr a specific stable release:\n\n    rustup override set 1.0.0\n\nTo see the active toolchain use `rustup show`. To remove the override\nand use the default toolchain again, `rustup override unset`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/examples/man.rs",
+      "source_sha256": "4cae2b77874b70adca7c963af037eaff79064c2ac4a94005576ae428df545b59",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 38,
+        "start_byte_offset": 124,
+        "end_byte_offset": 1301,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() -> Result<(), io::Error> {\n    let cmd = Command::new(\"myapp\")\n        .version(\"1.0\")\n        .author(\"Kevin K. <kbknapp@gmail.com>:Ola Nordmann <old@nordmann.no>\")\n        .about(\"Does awesome things\")\n        .long_about(\n            \"With a longer description to help clarify some things.\n\nAnd a few newlines.\",\n        )\n        .after_help(\"This is an extra section added to the end of the manpage.\")\n        .after_long_help(\"With even more text added.\")\n        .arg(\n            arg!(-c --config <FILE> \"Sets a custom config file\")\n                .long_help(\"Some more text about how to set a custom config file\")\n                .default_value(\"config.toml\")\n                .env(\"CONFIG_FILE\"),\n        )\n        .arg(arg!([output] \"Sets an output file\").default_value(\"result.txt\"))\n        .arg(\n            arg!(-d --debug ... \"Turn debugging information on\")\n                .env(\"DEBUG_ON\")\n                .hide_env(true),\n        )\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"does testing things\")\n                .arg(arg!(-l --list \"Lists test values\")),\n        );\n\n    Man::new(cmd).render(&mut io::stdout())\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/05_01_assert.rs",
+      "source_sha256": "c42469ab8eeaaaab6dcec816459a934fb1380d208b14055d15e3e877b375bb20",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 11,
+        "start_byte_offset": 41,
+        "end_byte_offset": 334,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = cmd().get_matches();\n\n    // Note, it's safe to call unwrap() because the arg is required\n    let port: usize = *matches\n        .get_one::<usize>(\"PORT\")\n        .expect(\"'PORT' is required and parsing will fail if its missing\");\n    println!(\"PORT = {port}\");\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 83,
+        "end_line": 111,
+        "start_byte_offset": 3133,
+        "end_byte_offset": 4307,
+        "start_byte_column": 19,
+        "end_byte_column": 1
+      },
+      "content": "ion is that all required fields are already provided and any [`Args`] or\n    /// [`Subcommand`]s provided by the user will modify only what is specified.\n    fn update_from<I, T>(&mut self, itr: I)\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        let mut matches = <Self as CommandFactory>::command_for_update().get_matches_from(itr);\n        let res = <Self as FromArgMatches>::update_from_arg_matches_mut(self, &mut matches)\n            .map_err(format_error::<Self>);\n        if let Err(e) = res {\n            // Since this is more of a development-time error, we aren't doing as fancy of a quit\n            // as `get_matches_from`\n            e.exit()\n        }\n    }\n\n    /// Update from iterator, return Err on error.\n    fn try_update_from<I, T>(&mut self, itr: I) -> Result<(), Error>\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        let mut matches =\n            ok!(<Self as CommandFactory>::command_for_update().try_get_matches_from(itr));\n        <Self as FromArgMatches>::update_from_arg_matches_mut(self, &mut matches)\n            .map_err(format_error::<Self>)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 882,
+        "end_line": 891,
+        "start_byte_offset": 27401,
+        "end_byte_offset": 27712,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn formatted(&self, styles: &Styles) -> Cow<'_, StyledStr> {\n        match self {\n            Self::Raw(s) => {\n                let styled = format::format_error_message(s, styles, None, None);\n\n                Cow::Owned(styled)\n            }\n            Self::Formatted(s) => Cow::Borrowed(s),\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/custom_string_parsers.rs",
+      "source_sha256": "3364e66b14f4b1bb48cd54f27113adb6d0e85fb53028cbe4000d17daab13f8aa",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 65,
+        "start_byte_offset": 1760,
+        "end_byte_offset": 1854,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn parse_hex(input: &str) -> Result<u64, ParseIntError> {\n    u64::from_str_radix(input, 16)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 824,
+        "end_line": 828,
+        "start_byte_offset": 25768,
+        "end_byte_offset": 25908,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl<F: ErrorFormatter> From<fmt::Error> for Error<F> {\n    fn from(e: fmt::Error) -> Self {\n        Self::raw(ErrorKind::Format, e)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_builder/03_06_required.rs",
+      "source_sha256": "9c22acc4913e769abf8bd687609c8cb7597412d5906294e4611ff7a2d324a4e9",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 14,
+        "start_byte_offset": 27,
+        "end_byte_offset": 325,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn main() {\n    let matches = command!() // requires `cargo` feature\n        .arg(Arg::new(\"name\").required(true))\n        .get_matches();\n\n    println!(\n        \"name: {:?}\",\n        matches\n            .get_one::<String>(\"name\")\n            .expect(\"clap `required` ensures its present\")\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4691,
+        "end_line": 4711,
+        "start_byte_offset": 158944,
+        "end_byte_offset": 159840,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn _panic_on_missing_help(&self, help_required_globally: bool) {\n        if self.is_set(AppSettings::HelpExpected) || help_required_globally {\n            let args_missing_help: Vec<Id> = self\n                .args\n                .args()\n                .filter(|arg| arg.get_help().is_none() && arg.get_long_help().is_none())\n                .map(|arg| arg.get_id().clone())\n                .collect();\n\n            debug_assert!(\n                args_missing_help.is_empty(),\n                \"Command::help_expected is enabled for the Command {}, but at least one of its arguments does not have either `help` or `long_help` set. List of such arguments: {}\",\n                self.name,\n                args_missing_help.join(\", \")\n            );\n        }\n\n        for sub_app in &self.subcommands {\n            sub_app._panic_on_missing_help(help_required_globally);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 153,
+        "end_line": 155,
+        "start_byte_offset": 4150,
+        "end_byte_offset": 4217,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub const fn get_error(&self) -> &Style {\n        &self.error\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/arg_matcher.rs",
+      "source_sha256": "4d515740dfe1d8875747e191c3bc1a8f5e5ac4e133e294f9d1025fe875c577b3",
+      "range": {
+        "kind": "text",
+        "start_line": 220,
+        "end_line": 225,
+        "start_byte_offset": 7422,
+        "end_byte_offset": 7665,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn start_trailing(&mut self) {\n        if let Some(pending) = &mut self.pending {\n            // Allow asserting its started on subsequent calls\n            pending.trailing_idx.get_or_insert(pending.raw_vals.len());\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/error.rs",
+      "source_sha256": "2481eba112fddc31d58079e9101fd8f12e33834a6ee91473cf86cf23b26792f9",
+      "range": {
+        "kind": "text",
+        "start_line": 102,
+        "end_line": 117,
+        "start_byte_offset": 2724,
+        "end_byte_offset": 3149,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn rich_formats_validation_error() {\n    let cmd = Command::new(\"test\");\n    let res = cmd.try_get_matches_from([\"test\", \"unused\"]);\n    assert!(res.is_err());\n    let err = res.unwrap_err();\n    let expected_kind = ErrorKind::UnknownArgument;\n    let message = str![[r#\"\nerror: unexpected argument 'unused' found\n\nUsage: test\n\nFor more information, try '--help'.\n\n\"#]];\n    assert_error(err, expected_kind, message, true);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 202,
+        "end_line": 204,
+        "start_byte_offset": 6098,
+        "end_byte_offset": 6241,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn insert(&mut self, kind: ContextKind, value: ContextValue) -> Option<ContextValue> {\n        self.inner.context.insert(kind, value)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 71,
+        "start_byte_offset": 2370,
+        "end_byte_offset": 2623,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "                // Since this is more of a development-time error, we aren't doing as fancy of a quit\n                // as `get_matches_from`\n                e.exit()\n            }\n        }\n    }\n\n    /// Parse from iterator, return Err on error.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 78,
+        "end_line": 83,
+        "start_byte_offset": 2962,
+        "end_byte_offset": 3133,
+        "start_byte_column": 5,
+        "end_byte_column": 19
+      },
+      "content": "\n\n    /// Update from iterator, [exit][Error::exit] on error.\n    ///\n    /// Unlike [`Parser::parse`], this works with an existing instance of `self`.\n    /// The assumpt"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 298,
+        "end_line": 308,
+        "start_byte_offset": 10728,
+        "end_byte_offset": 11194,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_str(input: &str, ignore_case: bool) -> Result<Self, String> {\n        Self::value_variants()\n            .iter()\n            .find(|v| {\n                v.to_possible_value()\n                    .expect(\"ValueEnum::value_variants contains only values with a corresponding ValueEnum::to_possible_value\")\n                    .matches(input, ignore_case)\n            })\n            .cloned()\n            .ok_or_else(|| format!(\"invalid variant: {input}\"))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/lib.rs",
+      "source_sha256": "782ce3795f8becb3a69c322aca5a8d3b75f22247a6aa587875393483400d9cd2",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 30,
+        "start_byte_offset": 1113,
+        "end_byte_offset": 1168,
+        "start_byte_column": 0,
+        "end_byte_column": 55
+      },
+      "content": "pub type Error = error::Error<error::DefaultFormatter>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 9,
+        "start_byte_offset": 60,
+        "end_byte_offset": 245,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait OsStrExt: private::Sealed {\n    /// Converts to a string slice.\n    ///\n    /// The `Utf8Error` is guaranteed to have a valid UTF8 boundary\n    /// in its `valid_up_to()`\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4254,
+        "end_line": 4260,
+        "start_byte_offset": 144636,
+        "end_byte_offset": 144885,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_short_and_visible_aliases(&self) -> Option<Vec<char>> {\n        let mut shorts = vec![self.short?];\n        if let Some(aliases) = self.get_visible_short_aliases() {\n            shorts.extend(aliases);\n        }\n        Some(shorts)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 818,
+        "end_line": 822,
+        "start_byte_offset": 25632,
+        "end_byte_offset": 25766,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl<F: ErrorFormatter> From<io::Error> for Error<F> {\n    fn from(e: io::Error) -> Self {\n        Self::raw(ErrorKind::Io, e)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/error.rs",
+      "source_sha256": "3b5d9cd00d37b62b9185ed264676993d28591112cdfe3475f89b1e476696da4d",
+      "range": {
+        "kind": "text",
+        "start_line": 36,
+        "end_line": 36,
+        "start_byte_offset": 1082,
+        "end_byte_offset": 1124,
+        "start_byte_column": 0,
+        "end_byte_column": 42
+      },
+      "content": "impl std::error::Error for MatchesError {}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 891,
+        "end_line": 892,
+        "start_byte_offset": 27712,
+        "end_byte_offset": 27714,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

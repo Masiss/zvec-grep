@@ -176,3 +176,23 @@ or summarised from them, so the path stays cache-only until someone writes the v
   numbers were spot-checked while building this index (`E5-PREREG.md` line 50–52: T19 0/0, whole set +14/−10;
   `e6-symbol-anchor-20261128/RECEIPT.md` line 77: T19 0/0) and agree with the ledger; the remaining rows were
   not checked, and this index does not certify any figure.
+
+## Amendments after the first mirror (2026-11-29, parent session)
+
+The rows above describe the **document** mirror and its totals (98 source directories, 168 documents,
+926,996 bytes). Three additions and one deletion happened after it, on owner instruction; they are
+recorded here rather than folded into the totals, because none of them is a receipt document.
+
+| path | bytes | what it is | why it is here |
+|---|---|---|---|
+| `e2-window-cache-only/runs-e8-32k/`, `runs-e8-48k/`, `runs-e9c-utility/` | 38,584,000 (723 files) | the per-case `pack.json` bodies of the E8 (32k/48k budget) and E9c (utility selector) arms | the handoff listed these three run trees as **cache-only** ("⚠ copy before pruning", packs are large). They are delivered pack bytes, i.e. the evidence for the ledger rows `E8`/`E9c`, so they are copied byte-identically; their size is why they are a separate tree and not counted in the document totals. |
+| `e11-entity-alloc-20261129/E11-PREREG.md` | 3,752 | prereg for E11, frozen **before** implementation | written by the parent session; `sha256 c8fb446be67666512e6f87c00fa95e96d687a89cdb754379c2bcfb3f9e342cdb`, identical to the copy in `~/.cache/zvec-grep/e11-entity-alloc-20261129/`. Ledger row is added only after the run. |
+| `e11-entity-alloc-20261129/` | 256 KB in-repo (packs stay in the cache) | `E11-PREREG.md` (v3 `0994eff2…`, v1/v2 withdrawn before code), `RECEIPT.md` (`116f00e7…`), `COMPARE.json`, `diag-on.jsonl`, `run.log`, `binary.sha256`, `arm-{off,on}/RESULTS.json`, `e11-entity-alloc.patch` | E11 verdict **NEGATIVE**: net(T19) 0, loss(221) 1 (B64/rust29 2→0), total −2; 84 swaps in 68/240 packs, 1,221/1,305 density-eligible swaps refused by the no-growth invariant. Arm commit `c6181e0a`, reverted `893832e3`; patch also at `patches/e11-entity-alloc.patch`. |
+
+**Deletion, same session:** `~/.cache/zvec-grep/rag-arch-20261128/target` (12 GB of Cargo build
+artefacts, including `target/release/zg`) was removed to free disk (the host was at 99 %). Everything
+that is evidence — receipts, preregs, `RESULTS*.json`, `runs-*` pack trees, `nodrift/SUMMARY.json` —
+was outside `target/` and is untouched. Consequence to carry forward: `nodrift_gate.py` hardcodes
+`BIN = ~/.cache/zvec-grep/rag-arch-20261128/target/release/zg`, so it must be pointed at the exact
+binary hash of the arm being gated; it was never the provenance anchor anyway (ADR 0004: provenance is
+the pack bytes plus the measured binary's `sha256`).

@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 838,
+        "end_line": 891,
+        "start_byte_offset": 29199,
+        "end_byte_offset": 30961,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "t\n    /// # use clap_builder as clap;\n    /// # use clap::Arg;\n    /// Arg::new(\"config\")\n    ///     .exclusive(true)\n    /// # ;\n    /// ```\n    ///\n    /// Setting an exclusive argument and having any other arguments present at runtime\n    /// is an error.\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, error::ErrorKind, ArgAction};\n    /// let res = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"exclusive\")\n    ///         .action(ArgAction::Set)\n    ///         .exclusive(true)\n    ///         .long(\"exclusive\"))\n    ///     .arg(Arg::new(\"debug\")\n    ///         .long(\"debug\"))\n    ///     .arg(Arg::new(\"input\"))\n    ///     .try_get_matches_from(vec![\n    ///         \"prog\", \"--exclusive\", \"file.conf\", \"file.txt\"\n    ///     ]);\n    ///\n    /// assert!(res.is_err());\n    /// assert_eq!(res.unwrap_err().kind(), ErrorKind::ArgumentConflict);\n    /// ```\n    #[inline]\n    #[must_use]\n    pub fn exclusive(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::Exclusive)\n        } else {\n            self.unset_setting(ArgSettings::Exclusive)\n        }\n    }\n\n    /// Specifies that an argument can be matched to all child [`Subcommand`]s.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Global arguments *only* propagate down, **not** up (to parent commands), however\n    /// their values once a user uses them will be propagated back up to parents. In effect, this\n    /// means one should *define* all global arguments at the top level, however it doesn't matter\n    /// where the user *uses* the global argument.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// Assume an application with two subcommands, and you'd like to define a\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1701,
+        "end_line": 1754,
+        "start_byte_offset": 55231,
+        "end_byte_offset": 56912,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    /// Command::new(\"myprog\")\n    ///     .help_expected(true)\n    ///     .arg(\n    ///         Arg::new(\"foo\").help(\"It does foo stuff\")\n    ///         // As required via `help_expected`, a help message was supplied\n    ///      )\n    /// #    .get_matches();\n    /// ```\n    ///\n    /// # Panics\n    ///\n    /// On debug builds:\n    /// ```rust,no_run\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// Command::new(\"myapp\")\n    ///     .help_expected(true)\n    ///     .arg(\n    ///         Arg::new(\"foo\")\n    ///         // Someone forgot to put .about(\"...\") here\n    ///         // Since the setting `help_expected` is activated, this will lead to\n    ///         // a panic (if you are in debug mode)\n    ///     )\n    /// #   .get_matches();\n    ///```\n    #[inline]\n    pub fn help_expected(self, yes: bool) -> Self {\n        if yes {\n            self.global_setting(AppSettings::HelpExpected)\n        } else {\n            self.unset_global_setting(AppSettings::HelpExpected)\n        }\n    }\n\n    #[doc(hidden)]\n    #[cfg_attr(\n        feature = \"deprecated\",\n        deprecated(since = \"4.0.0\", note = \"This is now the default\")\n    )]\n    pub fn dont_collapse_args_in_usage(self, _yes: bool) -> Self {\n        self\n    }\n\n    /// Tells `clap` *not* to print possible values when displaying help information.\n    ///\n    /// This can be useful if there are many values, or they are explained elsewhere.\n    ///\n    /// To set this per argument, see\n    /// [`Arg::hide_possible_values`][crate::Arg::hide_possible_values].\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This choice is propagated to all child subcommands.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 324,
+        "end_line": 363,
+        "start_byte_offset": 9833,
+        "end_byte_offset": 11242,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn get_args_of(parent: &Command, p_global: Option<&Command>) -> String {\n    debug!(\"get_args_of\");\n\n    let mut segments = vec![String::from(\"_arguments \\\"${_arguments_options[@]}\\\" : \\\\\")];\n    let opts = write_opts_of(parent, p_global);\n    let flags = write_flags_of(parent, p_global);\n    let positionals = write_positionals_of(parent);\n\n    if !opts.is_empty() {\n        segments.push(opts);\n    }\n\n    if !flags.is_empty() {\n        segments.push(flags);\n    }\n\n    if !positionals.is_empty() {\n        segments.push(positionals);\n    }\n\n    if parent.has_subcommands() {\n        let parent_bin_name = parent\n            .get_bin_name()\n            .expect(\"crate::generate should have set the bin_name\");\n        let subcommand_bin_name = format!(\n            \"\\\":: :_{name}_commands\\\" \\\\\",\n            name = parent_bin_name.replace(' ', CMD_SEP)\n        );\n        segments.push(subcommand_bin_name);\n\n        let subcommand_text = format!(\"\\\"*::: :->{name}\\\" \\\\\", name = parent.get_name());\n        segments.push(subcommand_text);\n    } else if parent.is_allow_external_subcommands_set() {\n        // If the command has an external subcommand value parser, we need to\n        // add a catch-all for the subcommand. Otherwise there would be no autocompletion whatsoever.\n        segments.push(String::from(\"\\\"*::external_command:_default\\\" \\\\\"));\n    }\n\n    segments.push(String::from(\"&& ret=0\"));\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3658,
+        "end_line": 3691,
+        "start_byte_offset": 95055,
+        "end_byte_offset": 95878,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_with_global() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .arg(Arg::new(\"parent\").long(\"parent\").global(true))\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"test command\")\n                .arg(Arg::new(\"child\").long(\"child\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent [OPTIONS]\n       parent test [OPTIONS]\n       parent help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent test:\ntest command\n      --child <child>  \n  -h, --help           Print help\n\nparent help:\nPrint this message or the help of the given subcommand(s)\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 917,
+        "end_line": 923,
+        "start_byte_offset": 31920,
+        "end_byte_offset": 32108,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn global(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::Global)\n        } else {\n            self.unset_setting(ArgSettings::Global)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3694,
+        "end_line": 3727,
+        "start_byte_offset": 95888,
+        "end_byte_offset": 96815,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_arg_required() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .arg(Arg::new(\"parent\").long(\"parent\").required(true))\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"test command\")\n                .arg(Arg::new(\"child\").long(\"child\").required(true)),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent --parent <parent>\n       parent --parent <parent> test --child <child>\n       parent --parent <parent> help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent --parent <parent> test:\ntest command\n      --child <child>  \n  -h, --help           Print help\n\nparent --parent <parent> help:\nPrint this message or the help of the given subcommand(s)\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3730,
+        "end_line": 3764,
+        "start_byte_offset": 96825,
+        "end_byte_offset": 97690,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_with_external_subcommand() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .allow_external_subcommands(true)\n        .arg(Arg::new(\"parent\").long(\"parent\"))\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"test command\")\n                .arg(Arg::new(\"child\").long(\"child\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent [OPTIONS]\n       parent test [OPTIONS]\n       parent help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent test:\ntest command\n      --child <child>  \n  -h, --help           Print help\n\nparent help:\nPrint this message or the help of the given subcommand(s)\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3823,
+        "end_line": 3858,
+        "start_byte_offset": 98947,
+        "end_byte_offset": 99864,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_with_args_conflicts_with_subcommands() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .subcommand_required(true)\n        .args_conflicts_with_subcommands(true)\n        .arg(Arg::new(\"parent\").long(\"parent\"))\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"test command\")\n                .arg(Arg::new(\"child\").long(\"child\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent [OPTIONS]\n       parent test [OPTIONS]\n       parent help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent test:\ntest command\n      --child <child>  \n  -h, --help           Print help\n\nparent help:\nPrint this message or the help of the given subcommand(s)\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3787,
+        "end_line": 3820,
+        "start_byte_offset": 98103,
+        "end_byte_offset": 98937,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_with_subcommand_required() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .subcommand_required(true)\n        .arg(Arg::new(\"parent\").long(\"parent\"))\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"test command\")\n                .arg(Arg::new(\"child\").long(\"child\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent test [OPTIONS]\n       parent help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent test:\ntest command\n      --child <child>  \n  -h, --help           Print help\n\nparent help:\nPrint this message or the help of the given subcommand(s)\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/app_settings.rs",
+      "source_sha256": "05143ef7a7d318f5d56025e1633174c2d0e3fccb1918aee7fac77b453cc3a82e",
+      "range": {
+        "kind": "text",
+        "start_line": 48,
+        "end_line": 82,
+        "start_byte_offset": 1091,
+        "end_byte_offset": 1841,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) enum AppSettings {\n    IgnoreErrors,\n    AllowHyphenValues,\n    AllowNegativeNumbers,\n    AllArgsOverrideSelf,\n    AllowMissingPositional,\n    TrailingVarArg,\n    DontDelimitTrailingValues,\n    InferLongArgs,\n    InferSubcommands,\n    SubcommandRequired,\n    AllowExternalSubcommands,\n    Multicall,\n    SubcommandsNegateReqs,\n    ArgsNegateSubcommands,\n    SubcommandPrecedenceOverArg,\n    FlattenHelp,\n    ArgRequiredElseHelp,\n    NextLineHelp,\n    DisableColoredHelp,\n    DisableHelpFlag,\n    DisableHelpSubcommand,\n    DisableVersionFlag,\n    PropagateVersion,\n    Hidden,\n    HidePossibleValues,\n    HelpExpected,\n    NoBinaryName,\n    #[allow(dead_code)]\n    ColorAuto,\n    ColorAlways,\n    ColorNever,\n    Built,\n    BinNameBuilt,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1754,
+        "end_line": 1798,
+        "start_byte_offset": 56912,
+        "end_byte_offset": 58304,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    ///\n    /// </div>\n    #[inline]\n    pub fn hide_possible_values(self, yes: bool) -> Self {\n        if yes {\n            self.global_setting(AppSettings::HidePossibleValues)\n        } else {\n            self.unset_global_setting(AppSettings::HidePossibleValues)\n        }\n    }\n\n    /// Allow partial matches of long arguments or their [aliases].\n    ///\n    /// For example, to match an argument named `--test`, one could use `--t`, `--te`, `--tes`, and\n    /// `--test`.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** The match *must not* be ambiguous at all in order to succeed. i.e. to match\n    /// `--te` to `--test` there could not also be another argument or alias `--temp` because both\n    /// start with `--te`\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This choice is propagated to all child subcommands.\n    ///\n    /// </div>\n    ///\n    /// [aliases]: crate::Command::aliases()\n    #[inline]\n    pub fn infer_long_args(self, yes: bool) -> Self {\n        if yes {\n            self.global_setting(AppSettings::InferLongArgs)\n        } else {\n            self.unset_global_setting(AppSettings::InferLongArgs)\n        }\n    }\n\n    /// Allow partial matches of [subcommand] names and their [aliases].\n    ///\n    /// For example, to match a subcommand named `test`, one could use `t`, `te`, `tes`, and\n    /// `test`.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 981,
+        "end_line": 1036,
+        "start_byte_offset": 36513,
+        "end_byte_offset": 38336,
+        "start_byte_column": 34,
+        "end_byte_column": 0
+      },
+      "content": "nd::subcommand\n    pub fn remove_subcommand(&mut self) -> Option<(String, Self)> {\n        self.subcommand.take().map(|sc| (sc.name, sc.matches))\n    }\n\n    /// The `ArgMatches` for the current [subcommand].\n    ///\n    /// Subcommand values are put in a child [`ArgMatches`]\n    ///\n    /// Returns `None` if the subcommand wasn't present at runtime,\n    ///\n    /// # Panics\n    ///\n    /// If `id` is not a valid subcommand (debug builds).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let app_m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"debug\")\n    ///         .short('d')\n    ///         .action(ArgAction::SetTrue)\n    ///     )\n    ///     .subcommand(Command::new(\"test\")\n    ///         .arg(Arg::new(\"opt\")\n    ///             .long(\"option\")\n    ///             .action(ArgAction::Set)))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-d\", \"test\", \"--option\", \"val\"\n    ///     ]);\n    ///\n    /// // Both parent commands, and child subcommands can have arguments present at the same times\n    /// assert!(app_m.get_flag(\"debug\"));\n    ///\n    /// // Get the subcommand's ArgMatches instance\n    /// if let Some(sub_m) = app_m.subcommand_matches(\"test\") {\n    ///     // Use the struct like normal\n    ///     assert_eq!(sub_m.get_one::<String>(\"opt\").map(|s| s.as_str()), Some(\"val\"));\n    /// }\n    /// ```\n    ///\n    /// [subcommand]: crate::Command::subcommand\n    /// [`Command`]: crate::Command\n    pub fn subcommand_matches(&self, name: &str) -> Option<&Self> {\n        self.get_subcommand(name).map(|sc| &sc.matches)\n    }\n\n    /// The name of the current [subcommand].\n    ///\n    /// Returns `None` if the subcommand wasn't present at runtime,\n    ///\n    /// # Examples\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3482,
+        "end_line": 3515,
+        "start_byte_offset": 91036,
+        "end_byte_offset": 91840,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_basic() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .arg(Arg::new(\"parent\").long(\"parent\"))\n        .subcommand(\n            Command::new(\"test\")\n                .about(\"test command\")\n                .arg(Arg::new(\"child\").long(\"child\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent [OPTIONS]\n       parent test [OPTIONS]\n       parent help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent test:\ntest command\n      --child <child>  \n  -h, --help           Print help\n\nparent help:\nPrint this message or the help of the given subcommand(s)\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/arg_matcher.rs",
+      "source_sha256": "4d515740dfe1d8875747e191c3bc1a8f5e5ac4e133e294f9d1025fe875c577b3",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 91,
+        "start_byte_offset": 1561,
+        "end_byte_offset": 3103,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn fill_in_global_values(\n        &mut self,\n        global_arg_vec: &[Id],\n        vals_map: &mut FlatMap<Id, MatchedArg>,\n    ) {\n        for global_arg in global_arg_vec {\n            if let Some(ma) = self.get(global_arg) {\n                // We have to check if the parent's global arg wasn't used but still exists\n                // such as from a default value.\n                //\n                // For example, `myprog subcommand --global-arg=value` where `--global-arg` defines\n                // a default value of `other` myprog would have an existing MatchedArg for\n                // `--global-arg` where the value is `other`\n                let to_update = if let Some(parent_ma) = vals_map.get(global_arg) {\n                    if parent_ma.source() > ma.source() {\n                        parent_ma\n                    } else {\n                        ma\n                    }\n                } else {\n                    ma\n                }\n                .clone();\n                vals_map.insert(global_arg.clone(), to_update);\n            }\n        }\n        if let Some(ref mut sc) = self.matches.subcommand {\n            let mut am = Self {\n                matches: mem::take(&mut sc.matches),\n                pending: None,\n            };\n            am.fill_in_global_values(global_arg_vec, vals_map);\n            mem::swap(&mut am.matches, &mut sc.matches);\n        }\n\n        for (name, matched_arg) in vals_map.iter_mut() {\n            self.matches.args.insert(name.clone(), matched_arg.clone());\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1247,
+        "end_line": 1300,
+        "start_byte_offset": 41497,
+        "end_byte_offset": 43119,
+        "start_byte_column": 45,
+        "end_byte_column": 0
+      },
+      "content": "::Arg::overrides_with()\n    #[inline]\n    pub fn args_override_self(self, yes: bool) -> Self {\n        if yes {\n            self.global_setting(AppSettings::AllArgsOverrideSelf)\n        } else {\n            self.unset_global_setting(AppSettings::AllArgsOverrideSelf)\n        }\n    }\n\n    /// Disables the automatic [delimiting of values][Arg::value_delimiter] after `--` or when [`Arg::trailing_var_arg`]\n    /// was used.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** The same thing can be done manually by setting the final positional argument to\n    /// [`Arg::value_delimiter(None)`]. Using this setting is safer, because it's easier to locate\n    /// when making changes.\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This choice is propagated to all child subcommands.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```no_run\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// Command::new(\"myprog\")\n    ///     .dont_delimit_trailing_values(true)\n    ///     .get_matches();\n    /// ```\n    ///\n    /// [`Arg::value_delimiter(None)`]: crate::Arg::value_delimiter()\n    #[inline]\n    pub fn dont_delimit_trailing_values(self, yes: bool) -> Self {\n        if yes {\n            self.global_setting(AppSettings::DontDelimitTrailingValues)\n        } else {\n            self.unset_global_setting(AppSettings::DontDelimitTrailingValues)\n        }\n    }\n\n    /// Sets when to color output.\n    ///\n    /// To customize how the output is styled, see [`Command::styles`].\n    ///\n    /// <div class=\"warning\">\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 922,
+        "end_line": 924,
+        "start_byte_offset": 34179,
+        "end_byte_offset": 34304,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand(&self) -> Option<(&str, &Self)> {\n        self.subcommand.as_ref().map(|sc| (&*sc.name, &sc.matches))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 222,
+        "end_line": 271,
+        "start_byte_offset": 6398,
+        "end_byte_offset": 7802,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn get_subcommands_of(parent: &Command) -> String {\n    debug!(\n        \"get_subcommands_of: Has subcommands...{:?}\",\n        parent.has_subcommands()\n    );\n\n    if !parent.has_subcommands() {\n        return String::new();\n    }\n\n    let subcommand_names = utils::subcommands(parent);\n    let mut all_subcommands = vec![];\n\n    for (name, bin_name) in &subcommand_names {\n        debug!(\n            \"get_subcommands_of:iter: parent={}, name={name}, bin_name={bin_name}\",\n            parent.get_name(),\n        );\n        let mut segments = vec![format!(\"({name})\")];\n        let subcommand_args = get_args_of(\n            parser_of(parent, bin_name).expect(INTERNAL_ERROR_MSG),\n            Some(parent),\n        );\n\n        if !subcommand_args.is_empty() {\n            segments.push(subcommand_args);\n        }\n\n        // Get the help text of all child subcommands.\n        let children = get_subcommands_of(parser_of(parent, bin_name).expect(INTERNAL_ERROR_MSG));\n\n        if !children.is_empty() {\n            segments.push(children);\n        }\n\n        segments.push(String::from(\";;\"));\n        all_subcommands.push(segments.join(\"\\n\"));\n    }\n\n    let parent_bin_name = parent\n        .get_bin_name()\n        .expect(\"crate::generate should have set the bin_name\");\n\n    format!(\n        \"\n    case $state in\n    ({name})\n        words=($line[{pos}] \\\"${{words[@]}}\\\")\n        (( CURRENT += 1 ))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 4100,
+        "end_line": 4160,
+        "start_byte_offset": 107706,
+        "end_byte_offset": 109515,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn flatten_not_recursive() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .arg(Arg::new(\"parent\").long(\"parent\"))\n        .subcommand(\n            Command::new(\"child1\")\n                .about(\"child1 command\")\n                .arg(Arg::new(\"child\").long(\"child1\"))\n                .subcommand(\n                    Command::new(\"grandchild1\")\n                        .about(\"grandchild1 command\")\n                        .arg(Arg::new(\"grandchild\").long(\"grandchild1\")),\n                )\n                .subcommand(\n                    Command::new(\"grandchild2\")\n                        .about(\"grandchild2 command\")\n                        .arg(Arg::new(\"grandchild\").long(\"grandchild2\")),\n                )\n                .subcommand(\n                    Command::new(\"grandchild3\")\n                        .about(\"grandchild3 command\")\n                        .arg(Arg::new(\"grandchild\").long(\"grandchild3\")),\n                ),\n        )\n        .subcommand(\n            Command::new(\"child2\")\n                .about(\"child2 command\")\n                .arg(Arg::new(\"child\").long(\"child2\")),\n        )\n        .subcommand(\n            Command::new(\"child3\")\n                .about(\"child3 command\")\n                .arg(Arg::new(\"child\").long(\"child3\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent [OPTIONS]\n       parent child1 [OPTIONS] [COMMAND]\n       parent child2 [OPTIONS]\n       parent child3 [OPTIONS]\n       parent help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent child1:\nchild1 command\n      --child1 <child>  \n  -h, --help            Print help\n\nparent child2:\nchild2 command\n      --child2 <child>  \n  -h, --help            Print help\n\nparent child3:\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3887,
+        "end_line": 3937,
+        "start_byte_offset": 100470,
+        "end_byte_offset": 101772,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_hidden_command() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .arg(Arg::new(\"parent\").long(\"parent\"))\n        .subcommand(\n            Command::new(\"child1\")\n                .about(\"child1 command\")\n                .arg(Arg::new(\"child\").long(\"child1\")),\n        )\n        .subcommand(\n            Command::new(\"child2\")\n                .about(\"child2 command\")\n                .arg(Arg::new(\"child\").long(\"child2\")),\n        )\n        .subcommand(\n            Command::new(\"child3\")\n                .hide(true)\n                .about(\"child3 command\")\n                .arg(Arg::new(\"child\").long(\"child3\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent [OPTIONS]\n       parent child1 [OPTIONS]\n       parent child2 [OPTIONS]\n       parent help [COMMAND]...\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\nparent child1:\nchild1 command\n      --child1 <child>  \n  -h, --help            Print help\n\nparent child2:\nchild2 command\n      --child2 <child>  \n  -h, --help            Print help\n\nparent help:\nPrint this message or the help of the given subcommand(s)\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3861,
+        "end_line": 3884,
+        "start_byte_offset": 99874,
+        "end_byte_offset": 100460,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flatten_single_hidden_command() {\n    let cmd = Command::new(\"parent\")\n        .flatten_help(true)\n        .about(\"parent command\")\n        .arg(Arg::new(\"parent\").long(\"parent\"))\n        .subcommand(\n            Command::new(\"child1\")\n                .hide(true)\n                .about(\"child1 command\")\n                .arg(Arg::new(\"child\").long(\"child1\")),\n        );\n\n    let expected = str![[r#\"\nparent command\n\nUsage: parent [OPTIONS]\n\nOptions:\n      --parent <parent>  \n  -h, --help             Print help\n\n\"#]];\n    utils::assert_output(cmd, \"parent -h\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 905,
+        "end_line": 922,
+        "start_byte_offset": 33501,
+        "end_byte_offset": 34179,
+        "start_byte_column": 21,
+        "end_byte_column": 4
+      },
+      "content": "og\", \"subcmd\", \"--option\", \"value\", \"-fff\", \"--flag\"\n    ///     ]);\n    ///\n    /// // All trailing arguments will be stored under the subcommand's sub-matches using an empty\n    /// // string argument name\n    /// match app_m.subcommand() {\n    ///     Some((external, sub_m)) => {\n    ///          let ext_args: Vec<&OsStr> = sub_m.get_many::<OsString>(\"\")\n    ///             .unwrap().map(|s| s.as_os_str()).collect();\n    ///          assert_eq!(external, \"subcmd\");\n    ///          assert_eq!(ext_args, [\"--option\", \"value\", \"-fff\", \"--flag\"]);\n    ///     },\n    ///     _ => {},\n    /// }\n    /// ```\n    /// [subcommand]: crate::Command::subcommand\n    #[inline]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 924,
+        "end_line": 953,
+        "start_byte_offset": 34304,
+        "end_byte_offset": 35280,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Return the name and `ArgMatches` of the current [subcommand].\n    ///\n    /// Subcommand values are put in a child [`ArgMatches`]\n    ///\n    /// Returns `None` if the subcommand wasn't present at runtime,\n    ///\n    /// # Examples\n    ///\n    /// ```no_run\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    ///  let mut app_m = Command::new(\"git\")\n    ///      .subcommand(Command::new(\"clone\"))\n    ///      .subcommand(Command::new(\"push\"))\n    ///      .subcommand(Command::new(\"commit\"))\n    ///      .subcommand_required(true)\n    ///      .get_matches();\n    ///\n    /// let (name, sub_m) = app_m.remove_subcommand().expect(\"required\");\n    /// match (name.as_str(), sub_m) {\n    ///     (\"clone\",  sub_m) => {}, // clone was used\n    ///     (\"push\",   sub_m) => {}, // push was used\n    ///     (\"commit\", sub_m) => {}, // commit was used\n    ///     (name, _)         => unimplemented!(\"{name}\"),\n    /// }\n    /// ```\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4109,
+        "end_line": 4118,
+        "start_byte_offset": 138145,
+        "end_byte_offset": 138495,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn get_subcommands_containing(&self, arg: &Arg) -> Vec<&Self> {\n        let mut vec = Vec::new();\n        for sub in &self.subcommands {\n            if sub.args.args().any(|ar| ar.get_id() == arg.get_id()) {\n                vec.push(sub);\n                vec.append(&mut sub.get_subcommands_containing(arg));\n            }\n        }\n        vec\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

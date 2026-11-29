@@ -1,0 +1,608 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrOne.cs",
+      "source_sha256": "638e59083bb7fdfe393dee623a97ffd9bcc478e3f8b53209234be0054ae0593c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 31,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.Talent.TalentEvaluationHrs;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public TalentEvaluationHrViewModel TalentEvaluationHrOne(int id)\n        {\n            CheckDbConnect();\n            var item = Context.Database.SqlQuery<TalentEvaluationHrViewModel>(\"select top 1 * from TalentEvaluationHrs where Id = \" + id).FirstOrDefault();\n            if (item != null)\n            {\n\n            }\n            return item;\n        }\n\n        public TalentEvaluationHrCriteria TalentEvaluationHrCriteriaOne(SearchTalentEvaluationHrModel model)\n        {\n            IQueryable<TalentEvaluationHrCriteria> q = Context.TalentEvaluationHrCriterias.Where(x => x.Status >= 0);\n\n            if (model.EmployeeId.HasValue)\n            {\n                q = q.Where(x => x.EmployeeId == model.EmployeeId);\n            }\n\n            if (model.Year.HasValue)\n            {\n                q = q.Where(x => x.Year =="
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrOne.cs",
+      "source_sha256": "638e59083bb7fdfe393dee623a97ffd9bcc478e3f8b53209234be0054ae0593c",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 36,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 1110,
+        "start_byte_column": 42,
+        "end_byte_column": 5
+      },
+      "content": " model.Year);\n            }\n\n            return q.FirstOrDefault();\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1073,
+        "start_byte_offset": 38515,
+        "end_byte_offset": 40333,
+        "start_byte_column": 49,
+        "end_byte_column": 0
+      },
+      "content": "n, model.Token),\n                };\n                d.Token = model.Token;\n                if (isNewToken)\n                {\n                    Context.EmailTaskTokens.Add(d);\n                }\n                Context.SaveChanges();\n                if (isNewToken)\n                {\n                    LogCreate(\"tạo mới email task token\", \"EmailTaskToken\", d.Id.ToString());\n                }\n                else\n                {\n                    LogEdit(\"sửa email task token\", \"EmailTaskToken\", d.Id.ToString(), notes);\n                }\n\n                return new CommandResult<EmailTaskToken>(true);\n            }\n            catch (DbEntityValidationException e)\n            {\n                var message = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n\n        public CommandResult<bool> TestSendEmailToken(TestEmailTemplateModel model)\n        {\n            var settings = AppSettingMany(true);\n            var token = model.Token;\n            var host = model.Host;\n            var port = model.Port;\n            var name = model.Sender_Name;\n            var key = settings.GetValue(\"general\", \"smtp_client_key\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 206,
+        "end_line": 206,
+        "start_byte_offset": 15902,
+        "end_byte_offset": 15976,
+        "start_byte_column": 8,
+        "end_byte_column": 82
+      },
+      "content": "public virtual DbSet<TalentEvaluationHr> TalentEvaluationHrs { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/WorkController.cs",
+      "source_sha256": "8a2dfe450c6c21cfe7b70ec3b8962a101538418ca942429f7d5569327b744057",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 347,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.General.CbEmployeeTrackings;\nusing Service.Maneuve.Executes.Work.WorkPlanRequestModels;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrModels.cs",
+      "source_sha256": "c8e9e3dd88baba3c623bfe1571703de3d01e545995cd06225a39764fefd8c2b5",
+      "range": {
+        "kind": "text",
+        "start_line": 28,
+        "end_line": 31,
+        "start_byte_offset": 901,
+        "end_byte_offset": 992,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class TalentEvaluationHrEditModel : TalentEvaluationHr\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrCommand.cs",
+      "source_sha256": "7d4895a8f8a033769b11be51f126fab1b423f62dca8164b1302956c58c0f6b66",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 56,
+        "start_byte_offset": 371,
+        "end_byte_offset": 2094,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<TalentEvaluationHr> CreateTalentEvaluationHr(TalentEvaluationHrEditModel model)\n        {\n            CheckDbConnect();\n            try\n            {\n                var e = Context.TalentEvaluationHrs.FirstOrDefault(x =>\n                    x.Year == model.Year && x.OrganizationId == model.OrganizationId);\n                if (e == null)\n                {\n                    var os = Context.Organizations.FirstOrDefault(x => x.Id == model.OrganizationId);\n                    if (os != null)\n                    {\n                        e = new TalentEvaluationHr()\n                        {\n                            OrganizationId = model.OrganizationId,\n                            Year = model.Year,\n                            SL_NhanSu = os.TotalEmployee\n                        };\n                        Context.TalentEvaluationHrs.Add(e);\n                        Context.SaveChanges();\n\n                        return new CommandResult<TalentEvaluationHr>(e);\n                    }\n                }\n\n                return new CommandResult<TalentEvaluationHr>(e);\n            }\n            catch (DbEntityValidationException e)\n            {\n                StringBuilder sb = new StringBuilder();\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        sb.AppendLine(string.Format(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName,\n                            ve.ErrorMessage));\n                    }\n                }\n                return new CommandResult<TalentEvaluationHr>(sb.ToString());\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Components/Component.cs",
+      "source_sha256": "29ed6c551656e862d03ae71f14c6ea109f17a68be32b5e42be7e1cf21146d7cb",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 21,
+        "start_byte_offset": 253,
+        "end_byte_offset": 628,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public static T ObjectFromDictionary<T>(IDictionary<string, object> dict) where T : class\n        {\n            Type type = typeof(T);\n            T result = (T)Activator.CreateInstance(type);\n            foreach (var item in dict)\n            {\n                type.GetProperty(item.Key).SetValue(result, item.Value, null);\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrModels.cs",
+      "source_sha256": "c8e9e3dd88baba3c623bfe1571703de3d01e545995cd06225a39764fefd8c2b5",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 6,
+        "start_byte_offset": 126,
+        "end_byte_offset": 174,
+        "start_byte_column": 10,
+        "end_byte_column": 58
+      },
+      "content": "Service.Core.Executes.Talent.TalentEvaluationHrs"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1227,
+        "end_line": 1244,
+        "start_byte_offset": 46070,
+        "end_byte_offset": 46809,
+        "start_byte_column": 23,
+        "end_byte_column": 5
+      },
+      "content": "sage = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluations/TalentEvaluationOne.cs",
+      "source_sha256": "3eb3e10ff479c96ff311ae11ecbecda0ac65089017ebdb6ff9659910a2cbe673",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 43,
+        "start_byte_offset": 1700,
+        "end_byte_offset": 2052,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public TalentEvaluationView TalentEvaluationSummaryOne(int id)\n        {\n            CheckDbConnect();\n            var item = Context.Database.SqlQuery<TalentEvaluationViewModel>(\"select top 1 * from TalentEvaluationViews where Id = \" + id).FirstOrDefault();\n            if (item != null)\n            {\n\n            }\n            return item;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeValidations/EmployeeValidationCommand.cs",
+      "source_sha256": "e63090cb99379aa05b4b13cd02748d63fab9be8b0010a4714081b9ab5181e6cf",
+      "range": {
+        "kind": "text",
+        "start_line": 253,
+        "end_line": 313,
+        "start_byte_offset": 8316,
+        "end_byte_offset": 10170,
+        "start_byte_column": 16,
+        "end_byte_column": 0
+      },
+      "content": "om x in Context.EmployeeWorkProcesses\n\t\t\t\t\t\t  where x.Status >= 0 && x.EndDate == null\n\t\t\t\t\t\t  group x by x.EmployeeId into g\n\t\t\t\t\t\t  select new\n\t\t\t\t\t\t  {\n\t\t\t\t\t\t\t  empId = g.Key,\n\t\t\t\t\t\t\t  count = g.Count()\n\t\t\t\t\t\t  }).Where(x => x.count > 1).Select(x => x.empId).Distinct().ToList();\n\n\t\t\t\tvar emps = Context.Employees.Where(x => x.Status >= 0 && t8.Contains(x.Id)).ToList();\n\t\t\t\tif (emps.Any())\n\t\t\t\t{\n\t\t\t\t\tforeach (var e in emps)\n\t\t\t\t\t{\n\t\t\t\t\t\tlist.Add(new EmployeeValidation()\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tEmployeeId = e.Id,\n\t\t\t\t\t\t\tStatus = 0,\n\t\t\t\t\t\t\tType = 8,\n\t\t\t\t\t\t\tMessage = \"Nhân sự <b>\" + e.StaffCode + \" - \" + e.FullName +\n\t\t\t\t\t\t\t\"</b> có nhiều hơn 1 quá trình công tác không có ngày kết thúc\"\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tif (types.Contains(9))\n\t\t\t{\n\t\t\t\t// 9: nhân sự đang làm việc nhưng quá trình công tác gần nhất đã kết thúc\n\t\t\t\tta = new List<int> { 1, 8 };\n\t\t\t\tvar tts = new List<int>() { 1, 4 };\n\t\t\t\tvar arr = (from x in Context.Employees\n\t\t\t\t\t\t   join y in Context.EmployeeWorkProcesses on x.Id equals y.EmployeeId\n\t\t\t\t\t\t   where tts.Contains(x.TrangThaiCongViec) && x.Status >= 0 && y.Status >= 0\n\t\t\t\t\t\t   group y by x.Id into g\n\t\t\t\t\t\t   select new\n\t\t\t\t\t\t   {\n\t\t\t\t\t\t\t   empId = g.Key,\n\t\t\t\t\t\t\t   w = g.OrderByDescending(x => x.StartDate).FirstOrDefault()\n\t\t\t\t\t\t   }).Where(x => x.w != null && x.w.EndDate != null).ToList();\n\n\t\t\t\tif (arr.Any())\n\t\t\t\t{\n\n\t\t\t\t\tvar t = EmployeeBaseList(new SearchEmployeeModel()\n\t\t\t\t\t{\n\t\t\t\t\t\tIds = arr.Select(x => x.empId).Distinct().ToList()\n\t\t\t\t\t});\n\n\t\t\t\t\tforeach (var a in arr)\n\t\t\t\t\t{\n\t\t\t\t\t\tvar e = t.FirstOrDefault(x => x.Id == a.empId);\n\t\t\t\t\t\tif (e != null)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tlist.Add(new EmployeeValidation()\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tEmployeeId = e.Id,\n\t\t\t\t\t\t\t\tStatus = 0,\n\t\t\t\t\t\t\t\tType = 9,\n\t\t\t\t\t\t\t\tMessage = \"Nhân sự <b>\" + e.StaffCode + \" - \" + e.FullName + \"</b> đang làm việc ,\" +\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 196,
+        "end_line": 196,
+        "start_byte_offset": 14952,
+        "end_byte_offset": 15022,
+        "start_byte_column": 8,
+        "end_byte_column": 78
+      },
+      "content": "public virtual DbSet<TalentEvaluation> TalentEvaluations { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee05Many.cs",
+      "source_sha256": "96630ea873d21d57d7c3a4161b85e8e393c00f79fe5bf7ee74cbee89b8765fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 93,
+        "end_line": 128,
+        "start_byte_offset": 3265,
+        "end_byte_offset": 5011,
+        "start_byte_column": 76,
+        "end_byte_column": 0
+      },
+      "content": "List();\n                    }\n                    break;\n                case \"JobPosition\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.JobPositionId > 0\n                                  group e by new { Id = e.JobPositionId, Name = e.JobPositionName } into g\n                                  select new EmployeeReportGroupItem\n                                  {\n                                      Id = g.Key.Id ?? 0,\n                                      Name = g.Key.Name,\n                                      SoLuong = g.Count()\n                                  }).OrderByDescending(x => x.SoLuong).ToList();\n\n                    }\n                    break;\n                case \"JobTitle\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.JobTitleId > 0\n                                  group e by new { Id = e.JobTitleId, Name = e.JobTitleName } into g\n                                  select new EmployeeReportGroupItem\n                                  {\n                                      Id = g.Key.Id ?? 0,\n                                      Name = g.Key.Name,\n                                      SoLuong = g.Count()\n                                  }).OrderByDescending(x => x.SoLuong).ToList();\n\n                    }\n                    break;\n                case \"Glone\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.GloneId > 0\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 174,
+        "end_line": 188,
+        "start_byte_offset": 6317,
+        "end_byte_offset": 6798,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "void WriteFields(Stream stream)\n        {\n            if (FieldsToSend.Count == 0)\n                return;\n\n            foreach (var fieldEntry in FieldsToSend)\n            {\n                string content = string.Format(FormDataTemplate, Boundary, fieldEntry.Key, fieldEntry.Value);\n\n                using (var fieldData = new MemoryStream(Encoding.UTF8.GetBytes(content)))\n                {\n                    fieldData.CopyTo(stream);\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Talent/TalentController.cs",
+      "source_sha256": "fef3a285e1f96ffcfa1ddb8bb3e5903cb40d537c551b977ed8a2c433e2c7b3a6",
+      "range": {
+        "kind": "text",
+        "start_line": 211,
+        "end_line": 215,
+        "start_byte_offset": 7811,
+        "end_byte_offset": 8071,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult TalentEvaluationHrMany(SearchTalentEvaluationHrModel model, OptionResult option)\n        {\n            var result = _coreService.TalentEvaluationHrMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 208,
+        "end_line": 208,
+        "start_byte_offset": 16086,
+        "end_byte_offset": 16176,
+        "start_byte_column": 8,
+        "end_byte_column": 98
+      },
+      "content": "public virtual DbSet<TalentEvaluationHrCriteria> TalentEvaluationHrCriterias { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/LocalService.cs",
+      "source_sha256": "6e9b1455092381461b7a551f3421b76fe1962e3e8a704e1b1d1f5925e2060252",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 78,
+        "start_byte_offset": 1641,
+        "end_byte_offset": 2250,
+        "start_byte_column": 27,
+        "end_byte_column": 5
+      },
+      "content": "ndLine(string.Format(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name,\n                        eve.Entry.State));\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        sb.AppendLine(string.Format(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName,\n                            ve.ErrorMessage));\n                    }\n                }\n                throw new DbEntityValidationException(sb.ToString(), e);\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 211,
+        "end_line": 211,
+        "start_byte_offset": 16369,
+        "end_byte_offset": 16463,
+        "start_byte_column": 8,
+        "end_byte_column": 102
+      },
+      "content": "public virtual DbSet<TalentEvaluationEmployeeView> TalentEvaluationEmployeeViews { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationCriterias/TalentEvaluationCriteriaOne.cs",
+      "source_sha256": "88fd2ae23f833a2cad72f6f9e59e0b656e3d823a48e7fefbf72e6e43c2fb4b7a",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 15,
+        "start_byte_offset": 176,
+        "end_byte_offset": 496,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public TalentEvaluationCriteriaViewModel TalentEvaluationCriteriaOne(int id)\n        {\n            CheckDbConnect();\n            var item = Context.Database.SqlQuery<TalentEvaluationCriteriaViewModel>(\"select top 1 * from TalentEvaluationCriterias where Id = \" + id).FirstOrDefault();\n\n            return item;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/EmailController.cs",
+      "source_sha256": "a7bf110951a247e91c436e2df2323213a8c144e3bf52250ef9f78cf7f6625198",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 69,
+        "start_byte_offset": 1138,
+        "end_byte_offset": 2854,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public string HttpUploadFile(string url, List<string> files, NameValueCollection nvc, string token)\n        {\n            //log.Debug(string.Format(\"Uploading {0} to {1}\", file, url));\n            string boundary = \"---------------------------\" + DateTime.Now.Ticks.ToString(\"x\");\n            byte[] boundarybytes = System.Text.Encoding.ASCII.GetBytes(\"\\r\\n--\" + boundary + \"\\r\\n\");\n\n            HttpWebRequest wr = (HttpWebRequest)WebRequest.Create(url);\n            wr.ContentType = \"multipart/form-data; boundary=\" + boundary;\n            wr.Method = \"POST\";\n            wr.KeepAlive = true;\n            wr.Credentials = System.Net.CredentialCache.DefaultCredentials;\n            wr.Headers.Add(\"Authorization\", \"Bearer \" + token);\n\n            Stream rs = wr.GetRequestStream();\n\n            string formdataTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"\\r\\n\\r\\n{1}\";\n            foreach (string key in nvc.Keys)\n            {\n                rs.Write(boundarybytes, 0, boundarybytes.Length);\n                string formitem = string.Format(formdataTemplate, key, nvc[key]);\n                byte[] formitembytes = System.Text.Encoding.UTF8.GetBytes(formitem);\n                rs.Write(formitembytes, 0, formitembytes.Length);\n            }\n            rs.Write(boundarybytes, 0, boundarybytes.Length);\n\n            string headerTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"; filename=\\\"{1}\\\"\\r\\nContent-Type: {2}\\r\\n\\r\\n\";\n\n            foreach (var file in files)\n            {\n                var ext = Path.GetExtension(file);\n                string header = string.Format(headerTemplate, \"file\", file, ext);\n                byte[] headerbytes = System.Text.Encoding.UTF8.GetBytes(header);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Talent/TalentController.cs",
+      "source_sha256": "fef3a285e1f96ffcfa1ddb8bb3e5903cb40d537c551b977ed8a2c433e2c7b3a6",
+      "range": {
+        "kind": "text",
+        "start_line": 163,
+        "end_line": 169,
+        "start_byte_offset": 6046,
+        "end_byte_offset": 6407,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult TalentEvaluationOwnerEdit(int? id)\n        {\n            var model = id.HasValue ? _coreService.TalentEvaluationOwnerOne(id.Value) : new TalentEvaluationOwnerViewModel()\n            {\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Talent/Partials/TalentEvaluationOwnerEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrModels.cs",
+      "source_sha256": "c8e9e3dd88baba3c623bfe1571703de3d01e545995cd06225a39764fefd8c2b5",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 26,
+        "start_byte_offset": 718,
+        "end_byte_offset": 895,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class TalentEvaluationHrViewModel : TalentEvaluationHr\n    {\n        public BaseItem ObjOrg { get; set; }\n        public EmployeeBaseView ObjUpdatedBy { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrModels.cs",
+      "source_sha256": "c8e9e3dd88baba3c623bfe1571703de3d01e545995cd06225a39764fefd8c2b5",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 59,
+        "start_byte_offset": 1768,
+        "end_byte_offset": 1875,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class TalentEvaluationHrCriteriaEditModel : TalentEvaluationHrCriteria\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationOwners/TalentEvaluationOwnerModels.cs",
+      "source_sha256": "b4109544a110a8613c432fcd6d44ebcc30ac0160413f56ce34ce31c976d432ad",
+      "range": {
+        "kind": "text",
+        "start_line": 28,
+        "end_line": 31,
+        "start_byte_offset": 862,
+        "end_byte_offset": 959,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class TalentEvaluationOwnerEditModel : TalentEvaluationOwner\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthModels.cs",
+      "source_sha256": "4ebaa42c5399f2a05083ec80945ecc51612b5885830fc6a63372c28849f3dbd2",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 171,
+        "start_byte_offset": 6092,
+        "end_byte_offset": 6127,
+        "start_byte_column": 2,
+        "end_byte_column": 37
+      },
+      "content": "public int expires_in { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrCommand.cs",
+      "source_sha256": "7d4895a8f8a033769b11be51f126fab1b423f62dca8164b1302956c58c0f6b66",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 58,
+        "start_byte_offset": 2094,
+        "end_byte_offset": 2096,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthModels.cs",
+      "source_sha256": "4ebaa42c5399f2a05083ec80945ecc51612b5885830fc6a63372c28849f3dbd2",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 172,
+        "start_byte_offset": 6127,
+        "end_byte_offset": 6130,
+        "start_byte_column": 37,
+        "end_byte_column": 2
+      },
+      "content": "\n\t}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 5
+}

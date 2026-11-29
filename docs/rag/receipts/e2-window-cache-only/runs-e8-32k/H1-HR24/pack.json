@@ -1,0 +1,728 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "use std::ffi::OsStr;\nuse std::ffi::OsString;\n\nuse clap_lex::OsStrExt as _;\n\nuse super::ArgValueCandidates;\nuse super::ArgValueCompleter;\nuse super::CompletionCandidate;\nuse super::SubcommandCandidates;\nuse super::ValueCandidates;\nuse super::custom::complete_path;\nuse super::custom::possible_value_candidates;\n\n/// Complete the given command, shell-agnostic\npub fn complete(\n    cmd: &mut clap::Command,\n    args: Vec<OsString>,\n    arg_index: usize,\n    current_dir: Option<&std::path::Path>,\n) -> Result<Vec<CompletionCandidate>, std::io::Error> {\n    debug!(\"complete: args={args:?}, arg_index={arg_index:?}, current_dir={current_dir:?}\");\n    cmd.build();\n\n    let raw_args = clap_lex::RawArgs::new(args);\n    let mut cursor = raw_args.cursor();\n    let mut target_cursor = raw_args.cursor();\n    raw_args.seek(\n        &mut target_cursor,\n        clap_lex::SeekFrom::Start(arg_index as u64),\n    );\n    // As we loop, `cursor` will always be pointing to the next item\n    raw_args.next_os(&mut target_cursor);\n    debug"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/shell.rs",
+      "source_sha256": "158d862dc33be0307e191cb7b108f656382069d090142a763171500e96be32d2",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 57,
+        "start_byte_offset": 314,
+        "end_byte_offset": 1338,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "pub enum Shell {\n    /// Bourne Again `SHell` (bash)\n    Bash,\n    /// Elvish shell\n    Elvish,\n    /// Friendly Interactive `SHell` (fish)\n    Fish,\n    /// `PowerShell`\n    PowerShell,\n    /// Z `SHell` (zsh)\n    Zsh,\n}\n\nimpl Display for Shell {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        self.to_possible_value()\n            .expect(\"no values are skipped\")\n            .get_name()\n            .fmt(f)\n    }\n}\n\nimpl FromStr for Shell {\n    type Err = String;\n\n    fn from_str(s: &str) -> Result<Self, Self::Err> {\n        for variant in Self::value_variants() {\n            if variant.to_possible_value().unwrap().matches(s, false) {\n                return Ok(*variant);\n            }\n        }\n        Err(format!(\"invalid variant: {s}\"))\n    }\n}\n\n// Hand-rolled so it can work even when `derive` feature is disabled\nimpl ValueEnum for Shell {\n    fn value_variants<'a>() -> &'a [Self] {\n        &[\n            Self::Bash,\n            Self::Elvish,\n            Self::Fish,\n         "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 137,
+        "end_line": 187,
+        "start_byte_offset": 4904,
+        "end_byte_offset": 6508,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn complete_arg(\n    arg: &clap_lex::ParsedArg<'_>,\n    cmd: &clap::Command,\n    current_dir: Option<&std::path::Path>,\n    pos_index: usize,\n    is_escaped: bool,\n    state: ParseState<'_>,\n) -> Result<Vec<CompletionCandidate>, std::io::Error> {\n    debug!(\n        \"complete_arg: arg={:?}, cmd={:?}, current_dir={:?}, pos_index={:?}, state={:?}\",\n        arg,\n        cmd.get_name(),\n        current_dir,\n        pos_index,\n        state\n    );\n    let mut completions = Vec::<CompletionCandidate>::new();\n\n    match state {\n        ParseState::ValueDone => {\n            if let Ok(value) = arg.to_value() {\n                completions.extend(complete_subcommand(value, cmd));\n            }\n\n            if let Some(positional) = cmd\n                .get_positionals()\n                .find(|p| p.get_index() == Some(pos_index))\n            {\n                completions.extend(complete_arg_value(\n                    arg.to_value(),\n                    positional,\n                    current_dir,\n                    0,\n                ));\n            }\n            if !is_escaped {\n                completions.extend(complete_option(arg, cmd, current_dir));\n            }\n        }\n        ParseState::Pos((_, num_arg)) => {\n            if let Some(positional) = cmd\n                .get_positionals()\n                .find(|p| p.get_index() == Some(pos_index))\n            {\n                completions.extend(complete_arg_value(\n                    arg.to_value(),\n                    positional,\n                    current_dir,\n                    num_arg.saturating_sub(1),\n                ));\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 63,
+        "start_byte_offset": 1024,
+        "end_byte_offset": 1923,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "!(\"complete: target_cursor={target_cursor:?}\");\n\n    // TODO: Multicall support\n    if !cmd.is_no_binary_name_set() {\n        raw_args.next_os(&mut cursor);\n    }\n\n    let mut current_cmd = &*cmd;\n    let mut pos_index = 1;\n    let mut is_escaped = false;\n    let mut next_state = ParseState::ValueDone;\n    while let Some(arg) = raw_args.next(&mut cursor) {\n        let current_state = next_state;\n        next_state = ParseState::ValueDone;\n        debug!(\n            \"complete::next: arg={:?}, current_state={current_state:?}, cursor={cursor:?}\",\n            arg.to_value_os(),\n        );\n        if cursor == target_cursor {\n            return complete_arg(\n                &arg,\n                current_cmd,\n                current_dir,\n                pos_index,\n                is_escaped,\n                current_state,\n            );\n        }\n\n        if let Ok(value) = arg.to_value() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 445,
+        "end_line": 454,
+        "start_byte_offset": 15574,
+        "end_byte_offset": 15890,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_value_candidates(\n    value: &OsStr,\n    completer: &dyn ValueCandidates,\n) -> Vec<CompletionCandidate> {\n    debug!(\"complete_value_candidates: value={value:?}\");\n\n    let mut values = completer.candidates();\n    values.retain(|comp| comp.get_value().starts_with(&value.to_string_lossy()));\n    values\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 466,
+        "end_line": 473,
+        "start_byte_offset": 16145,
+        "end_byte_offset": 16388,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_value_candidates_str(\n    value: &str,\n    completer: &dyn ValueCandidates,\n) -> Vec<CompletionCandidate> {\n    debug!(\"complete_value_candidates_str: value={value:?}\");\n\n    complete_candidates_str(value, completer.candidates())\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 347,
+        "end_line": 387,
+        "start_byte_offset": 10689,
+        "end_byte_offset": 12133,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub trait EnvCompleter {\n    /// Canonical name for this shell\n    ///\n    /// **Post-conditions:**\n    /// ```rust,ignore\n    /// assert!(completer.is(completer.name()));\n    /// ```\n    fn name(&self) -> &'static str;\n    /// Whether the name matches this shell\n    ///\n    /// This should match [`EnvCompleter::name`] and any alternative names, particularly used by\n    /// `$SHELL`.\n    fn is(&self, name: &str) -> bool;\n    /// Register for completions\n    ///\n    /// Write the `buf` the logic needed for calling into `<VAR>=<shell> <cmd> --`, passing needed\n    /// arguments to [`EnvCompleter::write_complete`] through the environment.\n    ///\n    /// - `var`: see [`CompleteEnv::var`]\n    /// - `name`: an identifier to use in the script\n    /// - `bin`: see [`CompleteEnv::bin`]\n    /// - `completer`: see [`CompleteEnv::completer`]\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **WARNING:** There are no stability guarantees between the call to\n    /// [`EnvCompleter::write_complete`] that this generates and actually calling [`EnvCompleter::write_complete`].\n    /// Caching the results of this call may result in invalid or no completions to be generated.\n    ///\n    /// </div>\n    fn write_registration(\n        &self,\n        var: &str,\n        name: &str,\n        bin: &str,\n        completer: &str,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n    /// Complete the given command\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 456,
+        "end_line": 464,
+        "start_byte_offset": 15892,
+        "end_byte_offset": 16143,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_candidates_str(\n    value: &str,\n    mut values: Vec<CompletionCandidate>,\n) -> Vec<CompletionCandidate> {\n    debug!(\"complete_candidates_str: value={value:?}\");\n\n    values.retain(|comp| comp.get_value().starts_with(value));\n    values\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 109,
+        "end_line": 112,
+        "start_byte_offset": 3787,
+        "end_byte_offset": 3937,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete_at(&self, arg_index: usize, current: &OsStr) -> Vec<CompletionCandidate> {\n        let _ = arg_index;\n        self.complete(current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 91,
+        "end_line": 109,
+        "start_byte_offset": 2862,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait ValueCompleter: Send + Sync {\n    /// All potential candidates for an argument.\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate>;\n\n    /// All potential candidates for the value at `arg_index` within the current occurrence.\n    ///\n    /// `arg_index` is the position of the value being completed within an\n    /// argument's [`num_args`][clap::Arg::num_args] range, starting at `0`.\n    /// This lets a completer return different candidates for each value of a\n    /// multi-value argument (for example, a remote name first and a branch\n    /// name second for `--set-upstream <REMOTE> <BRANCH>`).\n    ///\n    /// `arg_index` is unaffected by [`value_delimiter`][clap::Arg::value_delimiter]:\n    /// it counts shell arguments, not delimiter-separated values.\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 112,
+        "end_line": 113,
+        "start_byte_offset": 3937,
+        "end_byte_offset": 3939,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 387,
+        "end_line": 398,
+        "start_byte_offset": 12133,
+        "end_byte_offset": 12659,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "    /// Adapt information from arguments and [`EnvCompleter::write_registration`]-defined env\n    /// variables to what is needed for [`completer`][crate::engine::complete()].\n    ///\n    /// Write out the [`CompletionCandidate`][crate::engine::CompletionCandidate]s in a way the shell will understand.\n    fn write_complete(\n        &self,\n        cmd: &mut clap::Command,\n        args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 75,
+        "end_line": 77,
+        "start_byte_offset": 2349,
+        "end_byte_offset": 2492,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn complete_at(&self, arg_index: usize, current: &OsStr) -> Vec<CompletionCandidate> {\n        self.0.complete_at(arg_index, current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 75,
+        "start_byte_offset": 1213,
+        "end_byte_offset": 2349,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl ArgValueCompleter {\n    /// Create a new `ArgValueCompleter` with a custom completer\n    pub fn new<C>(completer: C) -> Self\n    where\n        C: ValueCompleter + 'static,\n    {\n        Self(Arc::new(completer))\n    }\n\n    /// Candidates that match `current`\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    pub fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate> {\n        self.0.complete(current)\n    }\n\n    /// Candidates that match `current` at `arg_index` within the current occurrence.\n    ///\n    /// `arg_index` is the position of the value being completed within an\n    /// argument's [`num_args`][clap::Arg::num_args] range, starting at `0`.\n    /// This lets a completer return different candidates for each value of a\n    /// multi-value argument (for example, a remote name first and a branch\n    /// name second for `--set-upstream <REMOTE> <BRANCH>`).\n    ///\n    /// `arg_index` is unaffected by [`value_delimiter`][clap::Arg::value_delimiter]:\n    /// it counts shell arguments, not delimiter-separated values.\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 77,
+        "end_line": 78,
+        "start_byte_offset": 2492,
+        "end_byte_offset": 2494,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 456,
+        "end_line": 463,
+        "start_byte_offset": 14197,
+        "end_byte_offset": 14499,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn complete_possible_values(\n    value: &OsStr,\n    values: impl IntoIterator<Item = clap::builder::PossibleValue>,\n) -> Vec<CompletionCandidate> {\n    let mut values = possible_value_candidates(values);\n    values.retain(|comp| comp.get_value().starts_with(&value.to_string_lossy()));\n    values\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 436,
+        "end_line": 447,
+        "start_byte_offset": 13381,
+        "end_byte_offset": 13748,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn possible_value_candidates(\n    values: impl IntoIterator<Item = clap::builder::PossibleValue>,\n) -> Vec<CompletionCandidate> {\n    values\n        .into_iter()\n        .map(|p| {\n            CompletionCandidate::new(OsString::from(p.get_name()))\n                .help(p.get_help().cloned())\n                .hide(p.is_hide_set())\n        })\n        .collect()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 346,
+        "end_line": 390,
+        "start_byte_offset": 12268,
+        "end_byte_offset": 13955,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn complete_arg_value(\n    value: Result<&str, &OsStr>,\n    arg: &clap::Arg,\n    current_dir: Option<&std::path::Path>,\n    arg_index: usize,\n) -> Vec<CompletionCandidate> {\n    let mut values = Vec::new();\n    debug!(\"complete_arg_value: arg={arg:?}, value={value:?}, arg_index={arg_index:?}\");\n\n    let (prefix, value) =\n        rsplit_delimiter(value, arg.get_value_delimiter()).unwrap_or((None, value));\n\n    let value_os = match value {\n        Ok(value) => OsStr::new(value),\n        Err(value_os) => value_os,\n    };\n\n    if let Some(completer) = arg.get::<ArgValueCompleter>() {\n        values.extend(completer.complete_at(arg_index, value_os));\n    } else if let Some(completer) = arg.get::<ArgValueCandidates>() {\n        values.extend(complete_value_candidates(\n            value_os,\n            completer.value_candidates(),\n        ));\n    } else if let Some(possible_values) = possible_values(arg) {\n        if let Ok(value) = value {\n            values.extend(complete_candidates_str(\n                value,\n                possible_value_candidates(possible_values),\n            ));\n        }\n    } else {\n        match arg.get_value_hint() {\n            clap::ValueHint::Unknown | clap::ValueHint::Other => {\n                // Should not complete\n            }\n            clap::ValueHint::AnyPath => {\n                values.extend(complete_path(value_os, current_dir, &|_| true));\n            }\n            clap::ValueHint::FilePath => {\n                values.extend(complete_path(value_os, current_dir, &|p| p.is_file()));\n            }\n            clap::ValueHint::DirPath => {\n                values.extend(complete_path(value_os, current_dir, &|p| p.is_dir()));\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 312,
+        "end_line": 324,
+        "start_byte_offset": 9067,
+        "end_byte_offset": 9667,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate> {\n        let filter = self.filter.as_deref().unwrap_or(&|_| true);\n        let mut current_dir_actual = None;\n        let current_dir = self.current_dir.as_deref().or_else(|| {\n            current_dir_actual = std::env::current_dir().ok();\n            current_dir_actual.as_deref()\n        });\n        let mut candidates = complete_path(current, current_dir, filter);\n        if self.stdio && current.is_empty() {\n            candidates.push(CompletionCandidate::new(\"-\").help(Some(\"stdio\".into())));\n        }\n        candidates\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/features/suggestions.rs",
+      "source_sha256": "53bc28bfcf16695a2c47a0f5e23ff1e17a0122b01a578058770b27d9559be4ad",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 37,
+        "start_byte_offset": 294,
+        "end_byte_offset": 1313,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn did_you_mean<T, I>(v: &str, possible_values: I) -> Vec<String>\nwhere\n    T: AsRef<str>,\n    I: IntoIterator<Item = T>,\n{\n    use std::cmp::Ordering;\n\n    let mut candidates: Vec<(f64, String)> = Vec::new();\n    for pv in possible_values {\n        // GH #4660: using `jaro` because `jaro_winkler` implementation in `strsim-rs` is wrong\n        // causing strings with common prefix >=10 to be considered perfectly similar\n        let confidence = strsim::jaro(v, pv.as_ref());\n\n        if confidence > 0.7 {\n            let new_elem = (confidence, pv.as_ref().to_owned());\n            let pos = candidates\n                .binary_search_by(|probe| {\n                    if probe.0 > confidence {\n                        Ordering::Greater\n                    } else {\n                        Ordering::Less\n                    }\n                })\n                .unwrap_or_else(|e| e);\n            candidates.insert(pos, new_elem);\n        }\n    }\n\n    candidates.into_iter().map(|(_, pv)| pv).collect()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 234,
+        "end_line": 248,
+        "start_byte_offset": 6181,
+        "end_byte_offset": 6563,
+        "start_byte_column": 27,
+        "end_byte_column": 1
+      },
+      "content": ":str![[r#\"\nerror: no candidates\n% exhaustive empty \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\n% exhaustive --empty=\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 460,
+        "end_line": 467,
+        "start_byte_offset": 15213,
+        "end_byte_offset": 15704,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete(&mut self, input: &str, term: &completest::Term) -> std::io::Result<String> {\n        let output = self.runtime.complete(input, term)?;\n        // HACK: elvish prints and clears this message when a completer takes too long which is\n        // dependent on a lot of factors, making this show up or no sometimes (especially if we\n        // aren't clearing the screen properly for fish)\n        let output = output.replace(\"\\nCOMPLETING argument\\n\", \"\\n\");\n        Ok(output)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 202,
+        "end_line": 208,
+        "start_byte_offset": 5811,
+        "end_byte_offset": 6082,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn try_complete(\n        self,\n        args: impl IntoIterator<Item = impl Into<OsString>>,\n        current_dir: Option<&std::path::Path>,\n    ) -> clap::error::Result<bool> {\n        self.try_complete_(args.into_iter().map(|a| a.into()).collect(), current_dir)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 445,
+        "end_line": 452,
+        "start_byte_offset": 14525,
+        "end_byte_offset": 15016,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete(&mut self, input: &str, term: &completest::Term) -> std::io::Result<String> {\n        let output = self.runtime.complete(input, term)?;\n        // HACK: elvish prints and clears this message when a completer takes too long which is\n        // dependent on a lot of factors, making this show up or no sometimes (especially if we\n        // aren't clearing the screen properly for fish)\n        let output = output.replace(\"\\nCOMPLETING argument\\n\", \"\\n\");\n        Ok(output)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 311,
+        "end_line": 312,
+        "start_byte_offset": 9023,
+        "end_byte_offset": 9067,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl ValueCompleter for PathCompleter {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 324,
+        "end_line": 325,
+        "start_byte_offset": 9667,
+        "end_byte_offset": 9669,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/candidate.rs",
+      "source_sha256": "1ae7dba851bc3cc3a79943e6dae6036a4b14e1fb6195daa2db5e3ca8fccda95a",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 74,
+        "start_byte_offset": 367,
+        "end_byte_offset": 2083,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl CompletionCandidate {\n    /// Create a new completion candidate\n    pub fn new(value: impl Into<OsString>) -> Self {\n        let value = value.into();\n        Self {\n            value,\n            ..Default::default()\n        }\n    }\n\n    /// Set the help message of the completion candidate\n    pub fn help(mut self, help: Option<StyledStr>) -> Self {\n        self.help = help;\n        self\n    }\n\n    /// Only first for a given Id is shown\n    ///\n    /// To reduce the risk of conflicts, this should likely contain a namespace.\n    pub fn id(mut self, id: Option<String>) -> Self {\n        self.id = id;\n        self\n    }\n\n    /// Group candidates by tag\n    ///\n    /// Future: these may become user-visible\n    pub fn tag(mut self, tag: Option<StyledStr>) -> Self {\n        self.tag = tag;\n        self\n    }\n\n    /// Sort weight within a [`CompletionCandidate::tag`]\n    pub fn display_order(mut self, order: Option<usize>) -> Self {\n        self.display_order = order;\n        self\n    }\n\n    /// Set the visibility of the completion candidate\n    ///\n    /// Only shown when there is no visible candidate for completing the current argument.\n    pub fn hide(mut self, hidden: bool) -> Self {\n        self.hidden = hidden;\n        self\n    }\n\n    /// Add a prefix to the value of completion candidate\n    ///\n    /// This is generally used for post-process by [`complete`][crate::engine::complete()] for\n    /// things like prepending flags, merging delimiter-separated values, etc.\n    pub fn add_prefix(mut self, prefix: impl Into<OsString>) -> Self {\n        let suffix = self.value;\n        let mut value = prefix.into();\n        value.push(&suffix);\n        self.value = value;\n        self\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 250,
+        "start_byte_offset": 6698,
+        "end_byte_offset": 7195,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate_to<G, S, T>(\n    generator: G,\n    cmd: &mut Command,\n    bin_name: S,\n    out_dir: T,\n) -> Result<PathBuf, Error>\nwhere\n    G: Generator,\n    S: Into<String>,\n    T: Into<OsString>,\n{\n    cmd.set_bin_name(bin_name);\n\n    let out_dir = PathBuf::from(out_dir.into());\n    let file_name = generator.file_name(cmd.get_bin_name().unwrap());\n\n    let path = out_dir.join(file_name);\n    let mut file = File::create(&path)?;\n\n    _generate::<G>(generator, cmd, &mut file);\n    Ok(path)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 156,
+        "end_line": 158,
+        "start_byte_offset": 5046,
+        "end_byte_offset": 5134,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn candidates(&self) -> Vec<CompletionCandidate> {\n        self.0.candidates()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 68,
+        "start_byte_offset": 2297,
+        "end_byte_offset": 2308,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "mod shells;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 230,
+        "start_byte_offset": 7214,
+        "end_byte_offset": 7263,
+        "start_byte_column": 4,
+        "end_byte_column": 53
+      },
+      "content": "fn candidates(&self) -> Vec<CompletionCandidate>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 204,
+        "end_line": 206,
+        "start_byte_offset": 6378,
+        "end_byte_offset": 6466,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn candidates(&self) -> Vec<CompletionCandidate> {\n        self.0.candidates()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 365,
+        "end_line": 381,
+        "start_byte_offset": 10123,
+        "end_byte_offset": 10599,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_empty_subcommand() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive empty \\t\\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\nerror: no candidates\n% exhaustive empty \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 475,
+        "end_line": 499,
+        "start_byte_offset": 16390,
+        "end_byte_offset": 17113,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_subcommand(value: &str, cmd: &clap::Command) -> Vec<CompletionCandidate> {\n    debug!(\n        \"complete_subcommand: cmd={:?}, value={:?}\",\n        cmd.get_name(),\n        value\n    );\n\n    let mut scs: Vec<CompletionCandidate> = subcommands(cmd)\n        .into_iter()\n        .filter(|x| x.get_value().starts_with(value))\n        .collect();\n    if cmd.is_allow_external_subcommands_set() {\n        let external_completer = cmd.get::<SubcommandCandidates>();\n        if let Some(completer) = external_completer {\n            scs.extend(complete_value_candidates_str(\n                value,\n                completer.value_candidates(),\n            ));\n        }\n    }\n\n    scs.sort();\n    scs.dedup();\n    scs\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 226,
+        "end_line": 230,
+        "start_byte_offset": 7053,
+        "end_byte_offset": 7214,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait ValueCandidates: Send + Sync {\n    /// All potential candidates for an argument.\n    ///\n    /// See [`CompletionCandidate`] for more information.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 231,
+        "start_byte_offset": 7263,
+        "end_byte_offset": 7265,
+        "start_byte_column": 53,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 237,
+        "end_line": 239,
+        "start_byte_offset": 7364,
+        "end_byte_offset": 7435,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn candidates(&self) -> Vec<CompletionCandidate> {\n        self()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 180,
+        "end_line": 202,
+        "start_byte_offset": 5041,
+        "end_byte_offset": 5811,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl<'s, F: Fn() -> clap::Command> CompleteEnv<'s, F> {\n    /// Process the completion request and exit\n    ///\n    /// **Warning:** `stdout` should not be written to before this has had a\n    /// chance to run.\n    pub fn complete(self) {\n        let args = std::env::args_os();\n        let current_dir = std::env::current_dir().ok();\n        if self\n            .try_complete(args, current_dir.as_deref())\n            .unwrap_or_else(|e| e.exit())\n        {\n            std::process::exit(0)\n        }\n    }\n\n    /// Process the completion request\n    ///\n    /// **Warning:** `stdout` should not be written to before or after this has run.\n    ///\n    /// Returns `true` if a command was completed and `false` if this is a regular run of your\n    /// application\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 208,
+        "end_line": 232,
+        "start_byte_offset": 6082,
+        "end_byte_offset": 6832,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    fn try_complete_(\n        self,\n        mut args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n    ) -> clap::error::Result<bool> {\n        let Some(name) = std::env::var_os(self.var) else {\n            return Ok(false);\n        };\n        if name.is_empty() || name == \"0\" {\n            return Ok(false);\n        }\n\n        // Ensure any child processes called for custom completers don't activate their own\n        // completion logic.\n        // SAFETY: should only be called during application initialization.  Yeah, this is a weak\n        // argument but the choice is that or staying on the old edition.\n        unsafe {\n            std::env::remove_var(self.var);\n        }\n\n        let shell = self\n            .shells\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/zsh.rs",
+      "source_sha256": "aeff492fb1eff2a42edb8053132d707aa65813e858e90d55f2d046c1d8a9baca",
+      "range": {
+        "kind": "text",
+        "start_line": 413,
+        "end_line": 437,
+        "start_byte_offset": 12845,
+        "end_byte_offset": 13831,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_dir_no_trailing_space() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    // First, complete to the directory name with slash.\n    // A trailing slash should not be added after the slash.\n    let input = \"exhaustive hint --file tes\\t\\t\";\n    let expected = snapbox::str![\"% exhaustive hint --file tests/\"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    // Verify hitting tab again shows the directory contents.\n    // This only works if there is no trailing space after the slash.\n    let input = \"exhaustive hint --file tests/\\t\\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive hint --file tests/\ntests/snapshots    tests/testsuite    tests/examples.rs\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 451,
+        "end_line": 460,
+        "start_byte_offset": 14956,
+        "end_byte_offset": 15213,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl completest::Runtime for ScratchRuntime {\n    fn home(&self) -> &std::path::Path {\n        self.runtime.home()\n    }\n\n    fn register(&mut self, name: &str, content: &str) -> std::io::Result<()> {\n        self.runtime.register(name, content)\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 467,
+        "end_line": 468,
+        "start_byte_offset": 15704,
+        "end_byte_offset": 15706,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 386,
+        "end_line": 401,
+        "start_byte_offset": 10698,
+        "end_byte_offset": 11157,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_empty_option_value() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\n% exhaustive --empty=\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 436,
+        "end_line": 445,
+        "start_byte_offset": 14268,
+        "end_byte_offset": 14525,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl completest::Runtime for ScratchRuntime {\n    fn home(&self) -> &std::path::Path {\n        self.runtime.home()\n    }\n\n    fn register(&mut self, name: &str, content: &str) -> std::io::Result<()> {\n        self.runtime.register(name, content)\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 452,
+        "end_line": 453,
+        "start_byte_offset": 15016,
+        "end_byte_offset": 15018,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 121,
+        "end_line": 122,
+        "start_byte_offset": 4136,
+        "end_byte_offset": 4138,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 239,
+        "end_line": 240,
+        "start_byte_offset": 7435,
+        "end_byte_offset": 7437,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 21
+}

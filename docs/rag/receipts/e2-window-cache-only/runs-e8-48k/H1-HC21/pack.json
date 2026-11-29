@@ -1,0 +1,398 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ApproveProcesses/ApproveCommand.cs",
+      "source_sha256": "8d2b4a655502ae291a47e5df10a94c33945f91f239f20c75b1a053bfc1a054aa",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 31,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 13
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Components;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.Email;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.General.ApproveProcesses;\nusing Service.Core.Executes.General.Processes;\nusing Service.MobileApp.Executes.General.FirebaseTokens;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Text;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public ApproveResult<object> RequestApprove(RequestApproveModel model)\n        {\n            var process = ProcessMany(new SearchProcessModel()\n            {\n                Cache = false,\n            }, new OptionResult() { Unlimited = true }).Many.FirstOrDefault(x => x.Code == model.ProcessCode);\n\n            if (process != null)\n            {\n                if (!model.KhongGioiHanSoCap)\n                {\n             "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ApproveProcesses/ApproveCommand.cs",
+      "source_sha256": "8d2b4a655502ae291a47e5df10a94c33945f91f239f20c75b1a053bfc1a054aa",
+      "range": {
+        "kind": "text",
+        "start_line": 235,
+        "end_line": 257,
+        "start_byte_offset": 11456,
+        "end_byte_offset": 12452,
+        "start_byte_column": 31,
+        "end_byte_column": 9
+      },
+      "content": "ing.Join(\";\", receivers),\n                CC = process.CC,\n                Note = model.ProcessCode + \" - \" + model.ObjectId + \" - \" + model.ModuleCode + \" - \" + model.Step + \" - \" + model.OrganizationId\n            });\n\n            foreach (var emp in model.Approvers)\n            {\n                ProcessStateCommand(new ProcessState()\n                {\n                    NgayGuiEmailGanNhat = DateTime.Now,\n                    ObjectId = model.ObjectId,\n                    Approver = emp.Id,\n                    ProcessCode = model.ProcessCode,\n                    Status = 1,\n                    Step = model.Step\n                });\n            }\n\n            var str = string.Join(\", \", model.Approvers.Select(x => x.FullName).ToList());\n\n            LogEdit(\"gửi duyệt quy trình\", \"ProcessState\", model.ObjectId.ToString());\n            return new ApproveResult<object>(true, \"Đã gửi yêu cầu duyệt quy trình bước tiếp theo đến Anh/Chị \" + str, null);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ApproveProcesses/ApproveCommand.cs",
+      "source_sha256": "8d2b4a655502ae291a47e5df10a94c33945f91f239f20c75b1a053bfc1a054aa",
+      "range": {
+        "kind": "text",
+        "start_line": 653,
+        "end_line": 671,
+        "start_byte_offset": 30455,
+        "end_byte_offset": 31192,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ApproveResult<object> ApproveProcessWithoutEmail(ApproveModel model)\n        {\n            ProcessStateCommand(new ProcessState()\n            {\n                ProcessCode = model.ProcessCode,\n                ObjectId = model.ObjectId,\n                Step = model.Step,\n                Status = 2,\n                DongY = model.DongY,\n                YKien = model.YKien,\n                LyDoKhongDuyet = model.LyDoKhongDuyet,\n                Approver = model.Approver,\n                ApproveDate = DateTime.Now,\n                NgayGuiEmailGanNhat = DateTime.Now\n            });\n\n            LogEdit(\"duyệt quy trình\", \"ProcessState\", model.ObjectId.ToString());\n            return new ApproveResult<object>(true);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessStateMany.cs",
+      "source_sha256": "a40763745cce273936c08d5268ee5c266f17a656fe712ebe40e2cc1924590293",
+      "range": {
+        "kind": "text",
+        "start_line": 1285,
+        "end_line": 1315,
+        "start_byte_offset": 62172,
+        "end_byte_offset": 63936,
+        "start_byte_column": 97,
+        "end_byte_column": 0
+      },
+      "content": "code + \"' \" +\n                                    \"and p.Status = 1 \" + (model.IsAdmin ? \"\" : \" and p.Approver = '\" + model.Approver + \"'\"), code, model.Approver.ToString());\n                                var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = count\n                                });\n                            }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = 0,\n                                    Error = e.Message\n                                });\n                                LogError(\"ProcessStatusMany \" + code + \" : \" + e.Message, \"ProcessStatus\");\n                            }\n                        }\n                        break;\n                    case \"QT035\":\n                        {\n                            try\n                            {\n                                var sql = new StringBuilder().AppendFormat(\n                                    \"select count(*) from ProcessStates p \" +\n                                    \"join ContractResignEvaluations r on r.Id = p.ObjectId \" +\n                                    \"where r.Expired = 0 and r.Status >= 0 and p.ProcessCode = '\" + code + \"' \" +\n                                    \"and p.Status = 1 \" + (model.IsAdmin ? \"\" : \" and p.Approver = '\" + model.Approver + \"'\"), code, model.Approver.ToString());\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DataControls/DataControlCommand.cs",
+      "source_sha256": "ed447c7f0a7b4730ee3aa017213741825c8df56c75b556eb7aaaf27bc24a0531",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 42,
+        "start_byte_offset": 1607,
+        "end_byte_offset": 2005,
+        "start_byte_column": 35,
+        "end_byte_column": 9
+      },
+      "content": ".Database.ExecuteSqlCommand(sql);\n                            LogEdit(\"gộp phòng ban / tổ chức\", \"Organization\", model.FromId.ToString());\n                        }\n                        break;\n                }\n                return new CommandResult<object>(true);\n            }\n            catch (Exception e) { LogException(e); return new CommandResult<object>(e.Message); }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessStateMany.cs",
+      "source_sha256": "a40763745cce273936c08d5268ee5c266f17a656fe712ebe40e2cc1924590293",
+      "range": {
+        "kind": "text",
+        "start_line": 580,
+        "end_line": 614,
+        "start_byte_offset": 24459,
+        "end_byte_offset": 26279,
+        "start_byte_column": 108,
+        "end_byte_column": 0
+      },
+      "content": "l.Approver + \"' \"));\n                                var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = count\n                                });\n                            }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = 0,\n                                    Error = e.Message\n                                });\n                                LogError(\"ProcessStatusMany \" + code + \" : \" + e.Message, \"ProcessStatus\");\n                            }\n\n                        }\n                        break;\n                    case \"QT010\":\n                        {\n                            try\n                            {\n                                var sql = new StringBuilder().AppendFormat(\n                                    \"select count(*) from ProcessStates p \" +\n                                    \"join PreferSuccessorRequests r on r.Id = p.ObjectId \" +\n                                    \"where r.Status >= 0 and p.ProcessCode = '\" + code + \"' \" +\n                                    \"and p.Status = 1 \" + (model.IsAdmin ? \"\" : \"and p.Approver = '\" + model.Approver + \"'\"));\n                                var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessStateMany.cs",
+      "source_sha256": "a40763745cce273936c08d5268ee5c266f17a656fe712ebe40e2cc1924590293",
+      "range": {
+        "kind": "text",
+        "start_line": 1315,
+        "end_line": 1345,
+        "start_byte_offset": 63936,
+        "end_byte_offset": 65443,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = count\n                                });\n                            }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = 0,\n                                    Error = e.Message\n                                });\n                                LogError(\"ProcessStatusMany \" + code + \" : \" + e.Message, \"ProcessStatus\");\n                            }\n\n                        }\n                        break;\n                    case \"QT036\":\n                        {\n                            try\n                            {\n                                var sql = new StringBuilder().AppendFormat(\n                                    \"SELECT [dbo].[func_TotalContractProbationReportSuccessful] ()\");\n                                var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessStateMany.cs",
+      "source_sha256": "a40763745cce273936c08d5268ee5c266f17a656fe712ebe40e2cc1924590293",
+      "range": {
+        "kind": "text",
+        "start_line": 385,
+        "end_line": 421,
+        "start_byte_offset": 13854,
+        "end_byte_offset": 15654,
+        "start_byte_column": 25,
+        "end_byte_column": 0
+      },
+      "content": "   }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = 0,\n                                    Error = e.Message\n                                });\n                            }\n\n                        }\n                        break;\n                    case \"QT002\":\n                        {\n                            try\n                            {\n                                var sql = new StringBuilder().AppendFormat(\n                                    \"select count(*) from ContractProbationReports p \" +\n                                    \"join ProcessStates s on p.Id = s.ObjectId \" +\n                                    \"where p.Status = 1 and p.Expired = 0 and ((s.Status = 1 and s.IsPreview = 0 ) or (s.IsPreview = 1 and s.Status = 0)) \" +\n                                    \"and s.Status = 1 and ProcessCode = '\" + code + \"' \" +\n                                    (model.IsAdmin ? \"\" : \" and s.Approver = '\" + model.Approver + \"' \"));\n\n                                var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = count\n                                });\n                            }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessStateMany.cs",
+      "source_sha256": "a40763745cce273936c08d5268ee5c266f17a656fe712ebe40e2cc1924590293",
+      "range": {
+        "kind": "text",
+        "start_line": 614,
+        "end_line": 643,
+        "start_byte_offset": 26279,
+        "end_byte_offset": 27798,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                    Count = count\n                                });\n                            }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = 0,\n                                    Error = e.Message\n                                });\n                                LogError(\"ProcessStatusMany \" + code + \" : \" + e.Message, \"ProcessStatus\");\n                            }\n\n                        }\n                        break;\n                    case \"QT011\":\n                        {\n                            try\n                            {\n                                var sql = new StringBuilder().AppendFormat(\n                                    \"select count(*) from PreferPersonalEvaluates p \" +\n                                    \"join PreferPersonals r on r.Id = p.PreferPersonalId \" +\n                                    \"where r.Status >= 0 \" +\n                                    \"and p.TrangThai = 1 \" + (model.IsAdmin ? \"\" : \" and p.NguoiDanhGia = '\" + model.Approver + \"'\"));\n                                var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessStateMany.cs",
+      "source_sha256": "a40763745cce273936c08d5268ee5c266f17a656fe712ebe40e2cc1924590293",
+      "range": {
+        "kind": "text",
+        "start_line": 550,
+        "end_line": 580,
+        "start_byte_offset": 22932,
+        "end_byte_offset": 24459,
+        "start_byte_column": 49,
+        "end_byte_column": 108
+      },
+      "content": "ontext.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                    result.Add(new ApproveStateViewModel()\n                                    {\n                                        Code = code,\n                                        Count = count\n                                    });\n                                }\n\n                            }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n                                    Code = code,\n                                    Count = 0,\n                                    Error = e.Message\n                                });\n                                LogError(\"ProcessStatusMany \" + code + \" : \" + e.Message, \"ProcessStatus\");\n                            }\n\n                        }\n                        break;\n                    case \"QT009\":\n                        {\n                            try\n                            {\n                                var sql = new StringBuilder().AppendFormat(\n                                    \"select count(*) from ProcessStates p \" +\n                                    \"join PreferSuccessorGenerals r on r.Id = p.ObjectId \" +\n                                    \"where r.Status >= 0 and p.ProcessCode = '\" + code + \"' \" +\n                                    \"and p.Status = 1 \" + (model.IsAdmin ? \"\" : \" and p.Approver = '\" + mode"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProcessStates/ProcessStateMany.cs",
+      "source_sha256": "a40763745cce273936c08d5268ee5c266f17a656fe712ebe40e2cc1924590293",
+      "range": {
+        "kind": "text",
+        "start_line": 1713,
+        "end_line": 1742,
+        "start_byte_offset": 84817,
+        "end_byte_offset": 86597,
+        "start_byte_column": 35,
+        "end_byte_column": 0
+      },
+      "content": " var sql = new StringBuilder().AppendFormat(\n                                        \"SELECT count(*) FROM CbAllowanceRequests where Status = 1 and BPCB_TrangThai = 0\");\n\n                                    var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                    result.Add(new ApproveStateViewModel()\n                                    {\n                                        Code = code,\n                                        Count = count\n                                    });\n                                }\n                                else\n                                {\n                                    var sql = new StringBuilder().AppendFormat(\n                                        \"select count(*) from ProcessStates p \" +\n                                        \"join CbAllowanceRequests r on r.Id = p.ObjectId \" +\n                                        \"where r.Status >= 0 and p.DisableNotify = 0 and p.ProcessCode = '\" + code + \"' \" +\n                                        \"and p.Status = 1\" + (model.IsAdmin ? \"\" : \" and p.Approver = '\" + model.Approver + \"' \"));\n                                    var count = Context.Database.SqlQuery<int>(sql.ToString()).FirstOrDefault();\n                                    result.Add(new ApproveStateViewModel()\n                                    {\n                                        Code = code,\n                                        Count = count\n                                    });\n                                }\n                            }\n                            catch (Exception e)\n                            {\n                                result.Add(new ApproveStateViewModel()\n                                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractProbationReports/ProbationReportCommand.cs",
+      "source_sha256": "ac4e506bc15cfb794b83df3a4c134985f5b379f7e9b76c1cdeea33771897084b",
+      "range": {
+        "kind": "text",
+        "start_line": 397,
+        "end_line": 427,
+        "start_byte_offset": 17268,
+        "end_byte_offset": 18412,
+        "start_byte_column": 25,
+        "end_byte_column": 9
+      },
+      "content": "   t.ApproveDate = st.ApproveDate;\n                            t.Approver = st.Approver;\n                            t.Status = st.Status;\n                            t.IsHr = st.IsHr;\n                            Context.SaveChanges();\n                        }\n                    }\n                    else\n                    {\n                        t = new ProcessState()\n                        {\n                            Step = st.Step,\n                            YKien = st.YKien,\n                            DongY = st.DongY,\n                            LyDoKhongDuyet = st.LyDoKhongDuyet,\n                            Approver = st.Approver,\n                            ApproveDate = st.ApproveDate,\n                            ProcessCode = \"QT002\",\n                            ObjectId = r.Id,\n                            Status = st.Status,\n                            IsHr = st.IsHr\n                        };\n                        Context.ProcessStates.Add(t);\n                        Context.SaveChanges();\n\n                    }\n                }\n\n            }\n            return new CommandResult<bool>(true);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ApproveModels.cs",
+      "source_sha256": "3ea14f0f9af20fd859e48a004c67879aa7f367e34960bffd6e627c5b2464c98b",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 217,
+        "end_byte_offset": 263,
+        "start_byte_column": 8,
+        "end_byte_column": 54
+      },
+      "content": "public ApproveModel ApproveModel { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DataControls/DataControlCommand.cs",
+      "source_sha256": "ed447c7f0a7b4730ee3aa017213741825c8df56c75b556eb7aaaf27bc24a0531",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 43,
+        "start_byte_offset": 2005,
+        "end_byte_offset": 2011,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 32
+}

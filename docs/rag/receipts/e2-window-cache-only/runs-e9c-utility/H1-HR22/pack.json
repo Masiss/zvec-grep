@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 34,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "use crate::builder::IntoResettable;\nuse crate::builder::Str;\nuse crate::builder::StyledStr;\n#[cfg(feature = \"help\")]\nuse crate::util::Escape;\nuse crate::util::eq_ignore_case;\n\n/// A possible value of an argument.\n///\n/// This is used for specifying [possible values] of [Args].\n///\n/// See also [`PossibleValuesParser`][crate::builder::PossibleValuesParser]\n///\n/// <div class=\"warning\">\n///\n/// **NOTE:** Most likely you can use strings, rather than `PossibleValue` as it is only required\n/// to [hide] single values from help messages and shell completions or to attach [help] to\n/// possible values.\n///\n/// </div>\n///\n/// # Examples\n///\n/// ```rust\n/// # use clap_builder as clap;\n/// # use clap::{Arg, builder::PossibleValue, ArgAction};\n/// let cfg = Arg::new(\"config\")\n///     .action(ArgAction::Set)\n///     .value_name(\"FILE\")\n///     .value_parser([\n///         PossibleValue::new(\"fast\"),\n///         PossibleValue::new(\"slow\").help(\"slower than fast\"),\n///         PossibleValue::new(\"secret speed\").hide(true)\n/"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/str.rs",
+      "source_sha256": "4d77e812cc5ea783f7065d239bad050ef340045a0dc50ded012b2c67241f7d11",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 64,
+        "start_byte_offset": 285,
+        "end_byte_offset": 1309,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "pub struct Str {\n    name: Inner,\n}\n\nimpl Str {\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_string(name: String) -> Self {\n        Self {\n            name: Inner::from_string(name),\n        }\n    }\n\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_ref(name: &str) -> Self {\n        Self {\n            name: Inner::from_ref(name),\n        }\n    }\n\n    pub(crate) fn from_static_ref(name: &'static str) -> Self {\n        Self {\n            name: Inner::from_static_ref(name),\n        }\n    }\n\n    pub(crate) fn into_inner(self) -> Inner {\n        self.name\n    }\n\n    /// Get the raw string of the `Str`\n    pub fn as_str(&self) -> &str {\n        self.name.as_str()\n    }\n}\n\nimpl From<&'_ Self> for Str {\n    fn from(id: &'_ Self) -> Self {\n        id.clone()\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<String> for Str {\n    fn from(name: String) -> Self {\n        Self::from_string(name)\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<&'_ String> for Str {\n    fn from(name: &'_ String) -> Self {\n        Sel"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 47,
+        "start_byte_offset": 1254,
+        "end_byte_offset": 1384,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub struct PossibleValue {\n    name: Str,\n    help: Option<StyledStr>,\n    aliases: Vec<Str>, // (name, visible)\n    hide: bool,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 231,
+        "end_line": 235,
+        "start_byte_offset": 6737,
+        "end_byte_offset": 6840,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl<S: Into<Str>> From<S> for PossibleValue {\n    fn from(s: S) -> Self {\n        Self::new(s)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 212,
+        "end_line": 229,
+        "start_byte_offset": 6097,
+        "end_byte_offset": 6735,
+        "start_byte_column": 2,
+        "end_byte_column": 1
+      },
+      "content": "  /// # use clap::builder::PossibleValue;\n    /// let arg_value = PossibleValue::new(\"fast\").alias(\"not-slow\");\n    ///\n    /// assert!(arg_value.matches(\"fast\", false));\n    /// assert!(arg_value.matches(\"not-slow\", false));\n    ///\n    /// assert!(arg_value.matches(\"FAST\", true));\n    /// assert!(!arg_value.matches(\"FAST\", false));\n    /// ```\n    pub fn matches(&self, value: &str, ignore_case: bool) -> bool {\n        if ignore_case {\n            self.get_name_and_aliases()\n                .any(|name| eq_ignore_case(name, value))\n        } else {\n            self.get_name_and_aliases().any(|name| name == value)\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 159,
+        "start_byte_offset": 2903,
+        "end_byte_offset": 4593,
+        "start_byte_column": 43,
+        "end_byte_column": 1
+      },
+      "content": "into_option();\n        self\n    }\n\n    /// Hides this value from help and shell completions.\n    ///\n    /// This is an alternative to hiding through [`Arg::hide_possible_values(true)`], if you only\n    /// want to hide some values.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"secret\")\n    ///     .hide(true)\n    /// # ;\n    /// ```\n    /// [`Arg::hide_possible_values(true)`]: crate::Arg::hide_possible_values()\n    #[inline]\n    #[must_use]\n    pub fn hide(mut self, yes: bool) -> Self {\n        self.hide = yes;\n        self\n    }\n\n    /// Sets a *hidden* alias for this argument value.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"slow\")\n    ///     .alias(\"not-fast\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push(name);\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }\n\n    /// Sets multiple *hidden* aliases for this argument value.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"slow\")\n    ///     .aliases([\"not-fast\", \"snake-like\"])\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases.extend(names.into_iter().map(|a| a.into()));\n        self\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 162,
+        "end_line": 212,
+        "start_byte_offset": 4610,
+        "end_byte_offset": 6097,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "impl PossibleValue {\n    /// Get the name of the argument value\n    #[inline]\n    pub fn get_name(&self) -> &str {\n        self.name.as_str()\n    }\n\n    /// Get the help specified for this argument, if any\n    #[inline]\n    pub fn get_help(&self) -> Option<&StyledStr> {\n        self.help.as_ref()\n    }\n\n    /// Report if [`PossibleValue::hide`] is set\n    #[inline]\n    pub fn is_hide_set(&self) -> bool {\n        self.hide\n    }\n\n    /// Report if `PossibleValue` is not hidden and has a help message\n    pub(crate) fn should_show_help(&self) -> bool {\n        !self.hide && self.help.is_some()\n    }\n\n    /// Get the name if argument value is not hidden, `None` otherwise,\n    /// but wrapped in quotes if it contains whitespace\n    #[cfg(feature = \"help\")]\n    pub(crate) fn get_visible_quoted_name(&self) -> Option<std::borrow::Cow<'_, str>> {\n        if !self.hide {\n            Some(Escape(self.name.as_str()).to_cow())\n        } else {\n            None\n        }\n    }\n\n    /// Returns all valid values of the argument value.\n    ///\n    /// Namely the name and all aliases.\n    pub fn get_name_and_aliases(&self) -> impl Iterator<Item = &str> + '_ {\n        std::iter::once(self.get_name()).chain(self.aliases.iter().map(|s| s.as_str()))\n    }\n\n    /// Tests if the value is valid for this argument value\n    ///\n    /// The value is valid if it is either the name or one of the aliases.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n  "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 313,
+        "end_line": 313,
+        "start_byte_offset": 11296,
+        "end_byte_offset": 11349,
+        "start_byte_column": 4,
+        "end_byte_column": 57
+      },
+      "content": "fn to_possible_value(&self) -> Option<PossibleValue>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 293,
+        "end_line": 313,
+        "start_byte_offset": 10548,
+        "end_byte_offset": 11296,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub trait ValueEnum: Sized + Clone {\n    /// All possible argument values, in display order.\n    fn value_variants<'a>() -> &'a [Self];\n\n    /// Parse an argument into `Self`.\n    fn from_str(input: &str, ignore_case: bool) -> Result<Self, String> {\n        Self::value_variants()\n            .iter()\n            .find(|v| {\n                v.to_possible_value()\n                    .expect(\"ValueEnum::value_variants contains only values with a corresponding ValueEnum::to_possible_value\")\n                    .matches(input, ignore_case)\n            })\n            .cloned()\n            .ok_or_else(|| format!(\"invalid variant: {input}\"))\n    }\n\n    /// The canonical argument value.\n    ///\n    /// The value is `None` for skipped variants.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 313,
+        "end_line": 314,
+        "start_byte_offset": 11349,
+        "end_byte_offset": 11351,
+        "start_byte_column": 57,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 456,
+        "end_line": 463,
+        "start_byte_offset": 14197,
+        "end_byte_offset": 14499,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn complete_possible_values(\n    value: &OsStr,\n    values: impl IntoIterator<Item = clap::builder::PossibleValue>,\n) -> Vec<CompletionCandidate> {\n    let mut values = possible_value_candidates(values);\n    values.retain(|comp| comp.get_value().starts_with(&value.to_string_lossy()));\n    values\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4285,
+        "end_line": 4348,
+        "start_byte_offset": 145567,
+        "end_byte_offset": 147380,
+        "start_byte_column": 13,
+        "end_byte_column": 0
+      },
+      "content": "t_all_aliases(&self) -> Option<Vec<&str>> {\n        if self.aliases.is_empty() {\n            None\n        } else {\n            Some(self.aliases.iter().map(|(s, _)| s.as_str()).collect())\n        }\n    }\n\n    /// Get the long option name and its visible aliases, if any\n    #[inline]\n    pub fn get_long_and_visible_aliases(&self) -> Option<Vec<&str>> {\n        let mut longs = vec![self.get_long()?];\n        if let Some(aliases) = self.get_visible_aliases() {\n            longs.extend(aliases);\n        }\n        Some(longs)\n    }\n\n    /// Get hidden aliases for this argument, if any\n    #[inline]\n    pub fn get_aliases(&self) -> Option<Vec<&str>> {\n        if self.aliases.is_empty() {\n            None\n        } else {\n            Some(\n                self.aliases\n                    .iter()\n                    .filter_map(|(s, v)| if !*v { Some(s.as_str()) } else { None })\n                    .collect(),\n            )\n        }\n    }\n\n    /// Get the names of possible values for this argument. Only useful for user\n    /// facing applications, such as building help messages or man files\n    pub fn get_possible_values(&self) -> Vec<PossibleValue> {\n        if !self.is_takes_value_set() {\n            vec![]\n        } else {\n            self.get_value_parser()\n                .possible_values()\n                .map(|pvs| pvs.collect())\n                .unwrap_or_default()\n        }\n    }\n\n    /// Get the names of values for this argument.\n    #[inline]\n    pub fn get_value_names(&self) -> Option<&[Str]> {\n        if self.val_names.is_empty() {\n            None\n        } else {\n            Some(&self.val_names)\n        }\n    }\n\n    /// Get the number of values for this argument.\n    #[inline]\n    pub fn get_num_args(&self) -> Option<ValueRange> {\n        self.num_vals\n    }\n\n    #[inline]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/powershell.rs",
+      "source_sha256": "db202dba067bc3ce2138eb79fff64a5beee7ba563214812dfbaeaf04371e1bae",
+      "range": {
+        "kind": "text",
+        "start_line": 132,
+        "end_line": 155,
+        "start_byte_offset": 3912,
+        "end_byte_offset": 4876,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generate_aliases(completions: &mut String, preamble: &String, arg: &Arg) {\n    use std::fmt::Write as _;\n\n    if let Some(aliases) = arg.get_short_and_visible_aliases() {\n        let tooltip = escape_help(arg.get_help(), aliases[0]);\n        for alias in aliases {\n            let _ = write!(\n                completions,\n                \"{preamble}'-{alias}', '-{alias}{}', [CompletionResultType]::ParameterName, '{tooltip}')\",\n                // make PowerShell realize there is a difference between `-s` and `-S`\n                if alias.is_uppercase() { \" \" } else { \"\" },\n            );\n        }\n    }\n    if let Some(aliases) = arg.get_long_and_visible_aliases() {\n        let tooltip = escape_help(arg.get_help(), aliases[0]);\n        for alias in aliases {\n            let _ = write!(\n                completions,\n                \"{preamble}'--{alias}', '--{alias}', [CompletionResultType]::ParameterName, '{tooltip}')\"\n            );\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 83,
+        "start_byte_offset": 3847,
+        "end_byte_offset": 5698,
+        "start_byte_column": 0,
+        "end_byte_column": 98
+      },
+      "content": "//!  * In addition to the point above, you don't want to sacrifice performance to get all those nice features.\n//!  * You have complex requirements/conflicts between your various valid args.\n//!  * You want to use subcommands (although other libraries also support subcommands, they are not nearly as feature rich as those provided by `clap`).\n//!  * You want some sort of custom validation built into the argument parsing process, instead of as part of your application (which allows for earlier failures, better error messages, more cohesive experience, etc.).\n//!\n//! ### How many approaches are there to create a parser?\n//!\n//! The following APIs are supported:\n//! - [Derive][crate::_derive::_tutorial]\n//! - [Builder][crate::_tutorial]\n//!\n//! Previously, we supported:\n//! - [YAML](https://github.com/clap-rs/clap/issues/3087)\n//! - [docopt](http://docopt.org/)-inspired [usage parser](https://github.com/clap-rs/clap/issues/3086)\n//! - [`clap_app!`](https://github.com/clap-rs/clap/issues/2835)\n//!\n//! There are also experiments with other APIs:\n//! - [fncmd](https://github.com/yuhr/fncmd): function attribute\n//! - [clap-serde](https://github.com/aobatact/clap-serde): create a `Command` from a deserializer\n//!\n//! ### When should I use the builder vs derive APIs?\n//!\n//! Our default answer is to use the [Derive API][crate::_derive::_tutorial]:\n//! - Easier to read, write, and modify\n//! - Easier to keep the argument declaration and reading of argument in sync\n//! - Easier to reuse, e.g. [clap-verbosity-flag](https://crates.io/crates/clap-verbosity-flag)\n//!\n//! The [Builder API][crate::_tutorial] is a lower-level API that someone might want to use for\n//! - Faster compile times if you aren't already using other procedural macros\n//! - More flexibility, e.g. you can look up the [argument's values][crate::ArgMatches::get_many],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2045,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 66090,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 347,
+        "end_line": 387,
+        "start_byte_offset": 10689,
+        "end_byte_offset": 12133,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub trait EnvCompleter {\n    /// Canonical name for this shell\n    ///\n    /// **Post-conditions:**\n    /// ```rust,ignore\n    /// assert!(completer.is(completer.name()));\n    /// ```\n    fn name(&self) -> &'static str;\n    /// Whether the name matches this shell\n    ///\n    /// This should match [`EnvCompleter::name`] and any alternative names, particularly used by\n    /// `$SHELL`.\n    fn is(&self, name: &str) -> bool;\n    /// Register for completions\n    ///\n    /// Write the `buf` the logic needed for calling into `<VAR>=<shell> <cmd> --`, passing needed\n    /// arguments to [`EnvCompleter::write_complete`] through the environment.\n    ///\n    /// - `var`: see [`CompleteEnv::var`]\n    /// - `name`: an identifier to use in the script\n    /// - `bin`: see [`CompleteEnv::bin`]\n    /// - `completer`: see [`CompleteEnv::completer`]\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **WARNING:** There are no stability guarantees between the call to\n    /// [`EnvCompleter::write_complete`] that this generates and actually calling [`EnvCompleter::write_complete`].\n    /// Caching the results of this call may result in invalid or no completions to be generated.\n    ///\n    /// </div>\n    fn write_registration(\n        &self,\n        var: &str,\n        name: &str,\n        bin: &str,\n        completer: &str,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n    /// Complete the given command\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 1094,
+        "end_line": 1137,
+        "start_byte_offset": 32373,
+        "end_byte_offset": 33903,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn parse_ref(\n        &self,\n        cmd: &crate::Command,\n        arg: Option<&crate::Arg>,\n        value: &std::ffi::OsStr,\n    ) -> Result<Self::Value, crate::Error> {\n        let ignore_case = arg.map(|a| a.is_ignore_case_set()).unwrap_or(false);\n        let possible_vals = || {\n            E::value_variants()\n                .iter()\n                .filter_map(|v| v.to_possible_value())\n                .filter(|v| !v.is_hide_set())\n                .map(|v| v.get_name().to_owned())\n                .collect::<Vec<_>>()\n        };\n\n        let value = ok!(value.to_str().ok_or_else(|| {\n            crate::Error::invalid_value(\n                cmd,\n                value.to_string_lossy().into_owned(),\n                &possible_vals(),\n                arg.map(ToString::to_string)\n                    .unwrap_or_else(|| \"...\".to_owned()),\n            )\n        }));\n        let value = ok!(E::value_variants()\n            .iter()\n            .find(|v| {\n                v.to_possible_value()\n                    .expect(\"ValueEnum::value_variants contains only values with a corresponding ValueEnum::to_possible_value\")\n                    .matches(value, ignore_case)\n            })\n            .ok_or_else(|| {\n            crate::Error::invalid_value(\n                cmd,\n                value.to_owned(),\n                &possible_vals(),\n                arg.map(ToString::to_string)\n                    .unwrap_or_else(|| \"...\".to_owned()),\n            )\n            }))\n            .clone();\n        Ok(value)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 96,
+        "start_byte_offset": 1386,
+        "end_byte_offset": 2903,
+        "start_byte_column": 0,
+        "end_byte_column": 43
+      },
+      "content": "impl PossibleValue {\n    /// Create a [`PossibleValue`] with its name.\n    ///\n    /// The name will be used to decide whether this value was provided by the user to an argument.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** In case it is not [hidden] it will also be shown in help messages for arguments\n    /// that use it as a [possible value] and have not hidden them through [`Arg::hide_possible_values(true)`].\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"fast\")\n    /// # ;\n    /// ```\n    /// [hidden]: PossibleValue::hide\n    /// [possible value]: crate::builder::PossibleValuesParser\n    /// [`Arg::hide_possible_values(true)`]: crate::Arg::hide_possible_values()\n    pub fn new(name: impl Into<Str>) -> Self {\n        Self {\n            name: name.into(),\n            ..Default::default()\n        }\n    }\n\n    /// Sets the help description of the value.\n    ///\n    /// This is typically displayed in completions (where supported) and should be a short, one-line\n    /// description.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"slow\")\n    ///     .help(\"not fast\")\n    /// # ;\n    /// ```\n    #[inline]\n    #[must_use]\n    pub fn help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.help = help.into_resettable()."
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 250,
+        "start_byte_offset": 6698,
+        "end_byte_offset": 7195,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate_to<G, S, T>(\n    generator: G,\n    cmd: &mut Command,\n    bin_name: S,\n    out_dir: T,\n) -> Result<PathBuf, Error>\nwhere\n    G: Generator,\n    S: Into<String>,\n    T: Into<OsString>,\n{\n    cmd.set_bin_name(bin_name);\n\n    let out_dir = PathBuf::from(out_dir.into());\n    let file_name = generator.file_name(cmd.get_bin_name().unwrap());\n\n    let path = out_dir.join(file_name);\n    let mut file = File::create(&path)?;\n\n    _generate::<G>(generator, cmd, &mut file);\n    Ok(path)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4981,
+        "end_line": 4984,
+        "start_byte_offset": 169954,
+        "end_byte_offset": 170155,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn aliases_to(&self, name: impl AsRef<std::ffi::OsStr>) -> bool {\n        let name = name.as_ref();\n        self.get_name() == name || self.get_all_aliases().any(|alias| alias == name)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 436,
+        "end_line": 447,
+        "start_byte_offset": 13381,
+        "end_byte_offset": 13748,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn possible_value_candidates(\n    values: impl IntoIterator<Item = clap::builder::PossibleValue>,\n) -> Vec<CompletionCandidate> {\n    values\n        .into_iter()\n        .map(|p| {\n            CompletionCandidate::new(OsString::from(p.get_name()))\n                .help(p.get_help().cloned())\n                .hide(p.is_hide_set())\n        })\n        .collect()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 168,
+        "start_byte_offset": 4432,
+        "end_byte_offset": 6294,
+        "start_byte_column": 0,
+        "end_byte_column": 46
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.md\")]\n//!\n//! This also shows that any[`Arg`] method may be used as an attribute.\n//!\n//! ### Optional\n//!\n//! By default, arguments are assumed to be [`required`][crate::Arg::required].\n//! To make an argument optional, wrap the field's type in `Option`:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.md\")]\n//!\n//! ### Defaults\n//!\n//! We've previously showed that arguments can be [`required`][crate::Arg::required] or optional.\n//! When optional, you work with a `Option` and can `unwrap_or`.  Alternatively, you can\n//! set [`#[arg(default_value_t)]`][super#arg-attributes].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.md\")]\n//!\n//! ### Subcommands\n//!\n//! Subcommands are derived with `#[derive(Subcommand)]` and be added via\n//! [`#[command(subcommand)]` attribute][super#command-attributes] on the field using that type.\n//! Each instance of a [Subcommand][crate::Subcommand] can have its own version, author(s), Args,\n//! and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.rs\")]\n//! ```\n//! We used a struct-variant to define the `add` subcommand.\n//! Alternatively, you can use a struct for your subcommand's arguments:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands_alt.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/arg_aliases.rs",
+      "source_sha256": "8f30848b5753314faabcccdc6f04ccabcb1345a4a26fa5bf0bdf8c00860715f8",
+      "range": {
+        "kind": "text",
+        "start_line": 89,
+        "end_line": 117,
+        "start_byte_offset": 2344,
+        "end_byte_offset": 3286,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn get_aliases() {\n    let a = Arg::new(\"aliases\")\n        .long(\"aliases\")\n        .action(ArgAction::Set)\n        .help(\"multiple aliases\")\n        .aliases([\"alias1\", \"alias2\", \"alias3\"])\n        .short_aliases(['a', 'b', 'c'])\n        .visible_aliases([\"alias4\", \"alias5\", \"alias6\"])\n        .visible_short_aliases(['d', 'e', 'f']);\n\n    assert!(a.get_short_and_visible_aliases().is_none());\n    assert_eq!(\n        a.get_long_and_visible_aliases().unwrap(),\n        [\"aliases\", \"alias4\", \"alias5\", \"alias6\"]\n    );\n    assert_eq!(\n        a.get_visible_aliases().unwrap(),\n        [\"alias4\", \"alias5\", \"alias6\"]\n    );\n    assert_eq!(\n        a.get_all_aliases().unwrap(),\n        [\"alias1\", \"alias2\", \"alias3\", \"alias4\", \"alias5\", \"alias6\"]\n    );\n    assert_eq!(a.get_visible_short_aliases().unwrap(), vec!['d', 'e', 'f']);\n    assert_eq!(\n        a.get_all_short_aliases().unwrap(),\n        vec!['a', 'b', 'c', 'd', 'e', 'f']\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/util/color.rs",
+      "source_sha256": "bb30d024f4d4af0de21d3d790d08ca8002c9ef97d4db1137d7db0179ebf75632",
+      "range": {
+        "kind": "text",
+        "start_line": 81,
+        "end_line": 88,
+        "start_byte_offset": 2080,
+        "end_byte_offset": 2361,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_str(s: &str) -> Result<Self, Self::Err> {\n        for variant in Self::value_variants() {\n            if variant.to_possible_value().unwrap().matches(s, false) {\n                return Ok(*variant);\n            }\n        }\n        Err(format!(\"invalid variant: {s}\"))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/shell.rs",
+      "source_sha256": "158d862dc33be0307e191cb7b108f656382069d090142a763171500e96be32d2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 47,
+        "start_byte_offset": 819,
+        "end_byte_offset": 1100,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_str(s: &str) -> Result<Self, Self::Err> {\n        for variant in Self::value_variants() {\n            if variant.to_possible_value().unwrap().matches(s, false) {\n                return Ok(*variant);\n            }\n        }\n        Err(format!(\"invalid variant: {s}\"))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/shell.rs",
+      "source_sha256": "158d862dc33be0307e191cb7b108f656382069d090142a763171500e96be32d2",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 48,
+        "start_byte_offset": 1100,
+        "end_byte_offset": 1102,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/util/color.rs",
+      "source_sha256": "bb30d024f4d4af0de21d3d790d08ca8002c9ef97d4db1137d7db0179ebf75632",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 89,
+        "start_byte_offset": 2361,
+        "end_byte_offset": 2363,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/lib.rs",
+      "source_sha256": "5ea6362c3fe3f140c837446310cc83afe689d7460ecc8533760836b751ab1a83",
+      "range": {
+        "kind": "text",
+        "start_line": 118,
+        "end_line": 118,
+        "start_byte_offset": 3808,
+        "end_byte_offset": 3816,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "mod ext;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 1
+}

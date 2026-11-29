@@ -132,3 +132,29 @@ per byte.
   `~/.cache/zvec-grep/e7-entity-unit-20261129/e7-entity-unit.patch`,
   `~/.cache/zvec-grep/e9a-fit-by-clip-20261129/e9a-fit-by-clip.patch`.
 - Holdout: `~/.cache/zvec-grep/holdout-l2-20261128/` (FREEZE.json, EVAL-RESULTS.md; reserve untouched).
+
+---
+
+## Addendum — E11 measured, 2026-11-29 (after §4.1 was executed)
+
+E11 as specified here was **rewritten twice before any run** because the frozen rule was vacuous, then
+confounded; only v3 was implemented. Read the prereg's two amendment blocks before trusting any sentence
+above about E11:
+
+- `docs/rag/receipts/e11-entity-alloc-20261129/E11-PREREG.md` (v3 `0994eff2…`),
+- `docs/rag/receipts/e11-entity-alloc-20261129/RECEIPT.md`,
+- `~/.cache/zvec-grep/e10-per-file-cap-20261129/PRIOR-EVIDENCE.md` (the prior-evidence pass that killed v2).
+
+**Verdict NEGATIVE at the dose that was actually legal.** `net(T19) = 0`, loss(221) = 1 (`B64/rust29`
+2 → 0), total −2 hits over 240. The local choice is real and cheap (8,147 delivered entities, 1,305
+density-eligible replacements, every case has candidates, 84 swaps in 68 packs, item count and bytes
+never grow) — but **1,221/1,305 eligible swaps were refused by the "incoming window must not be larger"
+invariant**. So this round falsifies *byte-neutral* local choice; it does not falsify local choice when
+bytes may trade, and it does not make §3b's entity-budget idea dead — it makes the **exchange rule** the
+open problem.
+
+Consequences for §4, in order: (1) E10 next but **only as a constant-bytes arm** — a plain cap evicts
+13.0 items / 6,612 B (27.3 %) per pack with ~9 candidates left, which is the under-fill parameter failure,
+not a negative; (2) E9b's eviction-by-density must be framed as a byte **exchange** (denser-in for
+less-dense-out, budget constant), never as `score + coverage − overlap − size`; (3) the `rust29` 2 → 0
+regression is a named case to inspect first; (4) E8's budget run and the 20-case reserve stay untouched.

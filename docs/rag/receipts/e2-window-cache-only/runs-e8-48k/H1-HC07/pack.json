@@ -1,0 +1,908 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigMany.cs",
+      "source_sha256": "38818cb38a6c754f89f633b4eee94060055b01b9c31afec21c0fea044c0d0a89",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 2
+      },
+      "content": "using DBContext.CB.Entities;\nusing Service.Core.Executes.General.CbOrgTypeConfigs;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public List<OrgTypeConfigViewModel> OrgTypeConfigList(bool cache)\n        {\n            if (cache)\n            {\n                var arr = new List<string> { \"CbOrgTypeConfig\" };\n\n                var name = string.Join(\"_\", arr);\n                var dataStr = Caching.Load(name, \"CB\");\n                if (!string.IsNullOrEmpty(dataStr))\n                {\n                    return Serializer.Deserialize<List<OrgTypeConfigViewModel>>(dataStr);\n                }\n                var data = OrgTypeConfigData();\n                Caching.Save(name, \"CB\", Serializer.Serialize(data));\n                return data;\n            }\n            return OrgTypeConfigData();\n        }\n\n        private List<OrgTypeConfigViewModel> OrgTypeConfigData()\n        {\n            CheckDbConnect();\n  "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigMany.cs",
+      "source_sha256": "38818cb38a6c754f89f633b4eee94060055b01b9c31afec21c0fea044c0d0a89",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 76,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 2284,
+        "start_byte_column": 2,
+        "end_byte_column": 9
+      },
+      "content": "          IQueryable<CbOrgTypeConfig> q = CbContext.CbOrgTypeConfigs;\n\n            var r = q.Select(x => new OrgTypeConfigViewModel\n            {\n                Id = x.Id,\n                OrgType = x.OrgType,\n                Code = x.Code,\n                Value = x.Value,\n            });\n\n\n            var result = r.OrderBy(x => x.OrgType).ToList();\n\n\n\n            if (result.Any())\n            {\n                foreach (var item in result)\n                {\n                }\n            }\n            else\n            {\n                var opts = OptionValueBaseList(\"LoaiBoPhan\");\n                result = new List<OrgTypeConfigViewModel>();\n                foreach (var o in opts)\n                {\n                    result.Add(new OrgTypeConfigViewModel\n                    {\n                        OrgType = Int32.Parse(o.Code),\n                        Code = \"CongThu7\",\n                        Value = \"0\"\n                    });\n                    result.Add(new OrgTypeConfigViewModel\n                    {\n                        OrgType = Int32.Parse(o.Code),\n                        Code = \"ApDungCom\",\n                        Value = \"false\"\n                    });\n                }\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigModels.cs",
+      "source_sha256": "3ae99585e746f5d0f5b88745b132813d59d4addd65445b85dc1051da13fca03a",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 18,
+        "start_byte_offset": 386,
+        "end_byte_offset": 500,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class OrgTypeConfigViewModel : CbOrgTypeConfig\n    {\n        public BaseItem ObjOrgType { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigModels.cs",
+      "source_sha256": "3ae99585e746f5d0f5b88745b132813d59d4addd65445b85dc1051da13fca03a",
+      "range": {
+        "kind": "text",
+        "start_line": 5,
+        "end_line": 5,
+        "start_byte_offset": 110,
+        "end_byte_offset": 156,
+        "start_byte_column": 10,
+        "end_byte_column": 56
+      },
+      "content": "Service.Core.Executes.General.CbOrgTypeConfigs"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigOne.cs",
+      "source_sha256": "44bb6b82159c694560c71f5391b0a6e980d64a14e446827a59f376aa417d7073",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 2,
+        "start_byte_offset": 3,
+        "end_byte_offset": 75,
+        "start_byte_column": 3,
+        "end_byte_column": 18
+      },
+      "content": "using Service.Core.Executes.General.CbOrgTypeConfigs;\nusing System.Linq;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigOne.cs",
+      "source_sha256": "44bb6b82159c694560c71f5391b0a6e980d64a14e446827a59f376aa417d7073",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 23,
+        "start_byte_offset": 167,
+        "end_byte_offset": 677,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public string OrgTypeConfigValueByCode(int orgType, string code)\n        {\n            var list = OrgTypeConfigList(true);\n\n            var result = list.FirstOrDefault(x => x.OrgType == orgType && x.Code == code);\n            if (result == null)\n            {\n                result = new OrgTypeConfigViewModel\n                {\n                    OrgType = orgType,\n                    Code = code,\n                    Value = \"0\"\n                };\n            }\n            return result.Value;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/CbController.cs",
+      "source_sha256": "759d84ffa83b7e59cde04c8aba3198bab0ddbdf21d8e7f3a802e2e9fc64b2157",
+      "range": {
+        "kind": "text",
+        "start_line": 41,
+        "end_line": 46,
+        "start_byte_offset": 1515,
+        "end_byte_offset": 1807,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public JsonResult CbOrganizationSalaryConfigCommand(CbOrganizationSalaryConfigEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            _cbService.CbOrganizationSalaryConfigCommand(model);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 13,
+        "start_byte_offset": 49,
+        "end_byte_offset": 476,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "{\n    /// <summary>\n    /// Đánh dấu tên tiếng Việt cho một entity class, để hệ thống logging tự nhận diện\n    /// mà không cần cập nhật từ điển trong WorkLogResource.cs.\n    /// Dùng cho entity mới; entity cũ vẫn map qua từ điển.\n    /// </summary>\n    /// <example>\n    /// [LogDisplay(\"Phiếu yêu cầu mới\")]\n    /// public partial class NewRequest { }\n    /// </example>"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/CbController.cs",
+      "source_sha256": "759d84ffa83b7e59cde04c8aba3198bab0ddbdf21d8e7f3a802e2e9fc64b2157",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 41,
+        "start_byte_offset": 271,
+        "end_byte_offset": 1515,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class SettingController\n    {\n        public void Cb(string tab, string section)\n        {\n            var orgs = _coreService.OrganizationMany().Many;\n            var orgConfigs = _cbService.CbOrganizationSalaryConfigMany(new SearchCbOrganizationSalaryConfigModel()\n            { }, new OptionResult() { Unlimited = true }).Many;\n            if (!orgConfigs.Any())\n            {\n                orgConfigs = orgs.Select(x => new CbOrganizationSalaryConfigViewModel()\n                {\n                    ObjOrganization = x,\n                    OrganizationId = x.Id,\n                    Accept = true\n                }).ToList();\n            }\n\n            ViewData[\"OrgConfigs\"] = orgConfigs;\n            ViewData[\"Processes\"] = _coreService.ProcessMany(new SearchProcessModel()\n            {\n                ModuleCode = \"CB\"\n            }, new OptionResult()).Many;\n            ViewData[\"JobPositions\"] = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"Organizations\"] = orgs;\n            ViewData[\"LoaiBoPhan\"] = _coreService.OptionValueBaseList(\"LoaiBoPhan\");\n\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/CbController.cs",
+      "source_sha256": "759d84ffa83b7e59cde04c8aba3198bab0ddbdf21d8e7f3a802e2e9fc64b2157",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 53,
+        "start_byte_offset": 1807,
+        "end_byte_offset": 2035,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        public ActionResult CbTimekeepingPropertyConfigList()\n        {\n            var result = _cbService.CbTimekeepingPropertyConfigList(false);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigOne.cs",
+      "source_sha256": "44bb6b82159c694560c71f5391b0a6e980d64a14e446827a59f376aa417d7073",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 8,
+        "start_byte_offset": 120,
+        "end_byte_offset": 167,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigOne.cs",
+      "source_sha256": "44bb6b82159c694560c71f5391b0a6e980d64a14e446827a59f376aa417d7073",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 24,
+        "start_byte_offset": 677,
+        "end_byte_offset": 683,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 23,
+        "start_byte_offset": 481,
+        "end_byte_offset": 789,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]\n    public sealed class LogDisplayAttribute : Attribute\n    {\n        public string DisplayName { get; }\n\n        public LogDisplayAttribute(string displayName)\n        {\n            DisplayName = displayName;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeModels.cs",
+      "source_sha256": "37ec5c3d66627ee6c87c74b4fa6ceef4fb08774c1efff99d6468e3346e3f1896",
+      "range": {
+        "kind": "text",
+        "start_line": 477,
+        "end_line": 477,
+        "start_byte_offset": 20476,
+        "end_byte_offset": 20509,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluations/TalentEvaluationModels.cs",
+      "source_sha256": "1e8803f40043a111a4f6f4f86204ecfcfb340266d908fd2604f310c7d81557e5",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 31,
+        "start_byte_offset": 1137,
+        "end_byte_offset": 1170,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1509,
+        "end_line": 1529,
+        "start_byte_offset": 58167,
+        "end_byte_offset": 59581,
+        "start_byte_column": 59,
+        "end_byte_column": 0
+      },
+      "content": "NION ALL SELECT N'{0}', {1}\", lbl, sort);\n                }\n            }\n\n            int lastSort = buckets.Count + 1;\n            caseLevel.AppendFormat(\"\\r\\n                ELSE N'{0}'\", lastLabel);\n            caseSort.AppendFormat( \"\\r\\n                ELSE {0}\",    lastSort);\n            fullBuckets.AppendFormat(\"\\r\\n        UNION ALL SELECT N'{0}', {1}\", lastLabel, lastSort);\n\n            // --- WHERE conditions ---\n            string wOrg      = orgStr.HasValue()      ? string.Format(\"AND w.OrganizationId IN  (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", orgStr)       : \"\";\n            string wExcOrg   = excludeOrg.HasValue()  ? string.Format(\"AND w.OrganizationId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", excludeOrg) : \"\";\n            string wUncntPos = uncountPos.HasValue()  ? string.Format(\"AND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos)  : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)    : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigModels.cs",
+      "source_sha256": "3ae99585e746f5d0f5b88745b132813d59d4addd65445b85dc1051da13fca03a",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 11,
+        "start_byte_offset": 300,
+        "end_byte_offset": 333,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1506,
+        "end_line": 1509,
+        "start_byte_offset": 57824,
+        "end_byte_offset": 58167,
+        "start_byte_column": 15,
+        "end_byte_column": 59
+      },
+      "content": " {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n                    caseSort.AppendFormat( \"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN {2}\",    fromM, toM, sort);\n                    fullBuckets.AppendFormat(\"\\r\\n        U"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1529,
+        "end_line": 1530,
+        "start_byte_offset": 59581,
+        "end_byte_offset": 59594,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        CASE\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationStages/TalentEvaluationStageModels.cs",
+      "source_sha256": "33de4183fe4bf7ed7f15e5569635eca7c2a2da01cf06b1595256510a9ebccfeb",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 52,
+        "start_byte_offset": 1897,
+        "end_byte_offset": 1930,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrganizations/CbOrganizationModels.cs",
+      "source_sha256": "17f05d7c267dc8d29da960ef8d0290424e239e5e0abbfbb13a11fe5499d6e607",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 49,
+        "start_byte_offset": 1635,
+        "end_byte_offset": 1668,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeOrganizationViews/EmployeeOrganizationViewModels.cs",
+      "source_sha256": "d0a0349b5ee7ff3fee73c879da56c88f342566043204695988dafa265d6b6241",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 16,
+        "start_byte_offset": 533,
+        "end_byte_offset": 566,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Startup.cs",
+      "source_sha256": "7b5fbdd1e0ec04555996a5ad0f59753ebc1f71636a0f5afc31b92617bb06f4a5",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 63,
+        "start_byte_offset": 479,
+        "end_byte_offset": 2313,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "public class Startup\n\t{\n\t\tprivate static string OidcAuthority = ConfigurationManager.AppSettings[\"oidc:Authority\"];\n\t\tprivate static string OidcRedirectUrl = ConfigurationManager.AppSettings[\"oidc:RedirectUrl\"];\n\t\tprivate static string OidcClientId = ConfigurationManager.AppSettings[\"oidc:ClientId\"];\n\t\tprivate static string OidcClientSecret = ConfigurationManager.AppSettings[\"oidc:ClientSecret\"];\n\t\tprivate static string OidcScope = ConfigurationManager.AppSettings[\"oidc:Scope\"];\n\n\t\tpublic void Configuration(IAppBuilder app)\n\t\t{\n\t\t\tapp.UseCookieAuthentication(new CookieAuthenticationOptions()\n\t\t\t{\n\t\t\t\tAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t});\n\n\t\t\t//Required:\n\t\t\t//Microsoft.Owin.Host.SystemWeb\n\t\t\t//Microsoft.Owin.Security.Cookies\n\t\t\t//Microsoft.Owin.Security.OpenIdConnect\n\t\t\t//IdentityModel 3.10.10\n\n\t\t\tapp.UseOpenIdConnectAuthentication(new OpenIdConnectAuthenticationOptions\n\t\t\t{\n\t\t\t\tSignInAsAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t\tAuthority = OidcAuthority, // link login do cty đối tác cung cấp\n\t\t\t\tClientId = OidcClientId, // do cty đối tác cung cấp\n\t\t\t\tClientSecret = OidcClientSecret, // do cty đối tác cung cấp\n\t\t\t\tRedirectUri = OidcRedirectUrl, // link web project\n\t\t\t\tResponseType = \"code\",\n\t\t\t\tResponseMode = \"query\",\n\t\t\t\tScope = OidcScope,\n\t\t\t\tUseTokenLifetime = false,\n\t\t\t\tRedeemCode = true,\n\t\t\t\tCookieManager = new SystemWebCookieManager(),\n\t\t\t\tNotifications = new OpenIdConnectAuthenticationNotifications\n\t\t\t\t{\n\t\t\t\t\tSecurityTokenValidated = async n =>\n\t\t\t\t\t{\n\t\t\t\t\t\tif (n.ProtocolMessage.AccessToken != null)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t//Nếu không sử dụng IdentityModel có thể xài HttpClient để call api UserInfo và lấy claims \n\t\t\t\t\t\t\tvar userInfoClient = new UserInfoClient(n.Options.Authority + \"/connect/userinfo\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1357,
+        "end_line": 1411,
+        "start_byte_offset": 51819,
+        "end_byte_offset": 53643,
+        "start_byte_column": 72,
+        "end_byte_column": 0
+      },
+      "content": "ND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos) : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)   : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr): \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n            WHEN {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy)) < 0 THEN 0\n            ELSE {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e ON e.Id = w.EmployeeId\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status >= 0\n        AND w.Status >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND e.NgayVaoCongTy IS NOT NULL\n        AND e.NgayVaoCongTy <= DATEFROMPARTS({1}, 12, 31)\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Talent/TalentEvaluation.cs",
+      "source_sha256": "0d4e22601f2b46b33facbb8b843214778321be816de722044d538b0cef1469c0",
+      "range": {
+        "kind": "text",
+        "start_line": 125,
+        "end_line": 125,
+        "start_byte_offset": 4263,
+        "end_byte_offset": 4296,
+        "start_byte_column": 2,
+        "end_byte_column": 35
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeSuggestion.cs",
+      "source_sha256": "c57152e31ad417999780dabdbad884208fa515e4fa083a82f2541b1e7cc6ed49",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 43,
+        "start_byte_offset": 490,
+        "end_byte_offset": 1503,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<EmployeeSuggestion> Do()\n        {\n            if (Cache.HasValue && Cache.Value)\n            {\n                var cachename = new List<string> { \"user_suggestions\" };\n                if (!string.IsNullOrEmpty(Keyword))\n                {\n                    Keyword = Keyword.Optimize().RemoveNewLine();\n                    cachename.Add(\"key_\" + Keyword);\n                }\n                if (Limit.HasValue)\n                {\n                    cachename.Add(\"limit_\" + Limit.Value);\n                }\n                var name = string.Join(\"_\", cachename);\n                var dataStr = Caching.Load(name, \"suggestions\");\n                if (!string.IsNullOrEmpty(dataStr))\n                {\n                    return Serializer.Deserialize<List<EmployeeSuggestion>>(dataStr);\n                }\n                var data = GetData();\n                Caching.Save(name, \"suggestions\", Serializer.Serialize(data));\n                return data;\n            }\n            return GetData();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Report/ReportEmployeeView.cs",
+      "source_sha256": "5b8a6941b5b5ca3b63ab1282a5435ceaca069fdf8a51f60dea3e29eb7baae382",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 30,
+        "start_byte_offset": 1170,
+        "end_byte_offset": 1203,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/CbOrganization.cs",
+      "source_sha256": "e65ad4cd58954c328b0c5dae78f235dfb33a07337d5e5d1e55c5a4a63243bf72",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 40,
+        "start_byte_offset": 1421,
+        "end_byte_offset": 1454,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Startup.cs",
+      "source_sha256": "7b5fbdd1e0ec04555996a5ad0f59753ebc1f71636a0f5afc31b92617bb06f4a5",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 71,
+        "start_byte_offset": 2313,
+        "end_byte_offset": 2762,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "\t\t\t\t\t\t\tvar userInfoResponse = await userInfoClient.GetAsync(n.ProtocolMessage.AccessToken);\n\n\t\t\t\t\t\t\tvar id = new ClaimsIdentity(n.AuthenticationTicket.Identity.AuthenticationType);\n\t\t\t\t\t\t\tid.AddClaims(userInfoResponse.Claims);\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"access_token\", n.ProtocolMessage.AccessToken));\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"id_token\", n.ProtocolMessage.IdToken));\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"exp_token\", n.ProtocolMessage.ExpiresIn));\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 98,
+        "start_byte_offset": 2388,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/Employee.cs",
+      "source_sha256": "670fab2cbb0ed34751fff10b80aecb641839c367f57b1300699bd3923884006e",
+      "range": {
+        "kind": "text",
+        "start_line": 581,
+        "end_line": 581,
+        "start_byte_offset": 27152,
+        "end_byte_offset": 27185,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/Employee.cs",
+      "source_sha256": "670fab2cbb0ed34751fff10b80aecb641839c367f57b1300699bd3923884006e",
+      "range": {
+        "kind": "text",
+        "start_line": 548,
+        "end_line": 548,
+        "start_byte_offset": 25734,
+        "end_byte_offset": 25767,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/CbEmployee.cs",
+      "source_sha256": "8c7128d05f629185c6450ce327504e622380e4a28912fdbc09eced981525c924",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 42,
+        "start_byte_offset": 1531,
+        "end_byte_offset": 1564,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public int? OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkProcesses/WorkProcessCommand.cs",
+      "source_sha256": "679874e7f8aeedb01a4fb02a553ec5cff921b4088f648421b7c7865d18f1baa2",
+      "range": {
+        "kind": "text",
+        "start_line": 381,
+        "end_line": 387,
+        "start_byte_offset": 16074,
+        "end_byte_offset": 16534,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteWorkProcessByEnmployeeId(Guid EmployeeId)\n        {\n            CheckDbConnect();\n            Context.Database.ExecuteSqlCommand(\"update EmployeeWorkProcesses set Status = -2 where EmployeeId ='\" + EmployeeId.ToString() + \"'\");\n            LogDelete(\"xóa quá trình công tác do quyết định tái tuyển dụng\", \"EmployeeWorkProcesses\", EmployeeId.ToString());\n            Caching.Delete(\"OrganizationsForChart\", \"general\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigMany.cs",
+      "source_sha256": "38818cb38a6c754f89f633b4eee94060055b01b9c31afec21c0fea044c0d0a89",
+      "range": {
+        "kind": "text",
+        "start_line": 76,
+        "end_line": 77,
+        "start_byte_offset": 2284,
+        "end_byte_offset": 2290,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigModels.cs",
+      "source_sha256": "3ae99585e746f5d0f5b88745b132813d59d4addd65445b85dc1051da13fca03a",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 11,
+        "start_byte_offset": 163,
+        "end_byte_offset": 300,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class SearchCbOrgTypeConfigModel\n    {\n        public List<int> Ids { get; set; }\n        public bool Cache { get; set; }\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigModels.cs",
+      "source_sha256": "3ae99585e746f5d0f5b88745b132813d59d4addd65445b85dc1051da13fca03a",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 13,
+        "start_byte_offset": 333,
+        "end_byte_offset": 380,
+        "start_byte_column": 41,
+        "end_byte_column": 5
+      },
+      "content": "\n        public string Code { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/CbEmployee.cs",
+      "source_sha256": "8c7128d05f629185c6450ce327504e622380e4a28912fdbc09eced981525c924",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 7,
+        "start_byte_offset": 99,
+        "end_byte_offset": 131,
+        "start_byte_column": 8,
+        "end_byte_column": 40
+      },
+      "content": "public int OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Talent/TalentEvaluationStage.cs",
+      "source_sha256": "616a07e4f5f05359fe1b2fdbaaba722991c26d257dd3d60df02d5d69c6727847",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 59,
+        "start_byte_offset": 2164,
+        "end_byte_offset": 2196,
+        "start_byte_column": 8,
+        "end_byte_column": 40
+      },
+      "content": "public int OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeOrganizationView.cs",
+      "source_sha256": "0c22b311b599f87424022795ab72bbc9e02b0baeb1d412712d930dead22af21d",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 66,
+        "start_byte_offset": 2817,
+        "end_byte_offset": 2849,
+        "start_byte_column": 8,
+        "end_byte_column": 40
+      },
+      "content": "public int OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 252,
+        "start_byte_offset": 9973,
+        "end_byte_offset": 9979,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Talent/TalentEvaluation.cs",
+      "source_sha256": "0d4e22601f2b46b33facbb8b843214778321be816de722044d538b0cef1469c0",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 229,
+        "start_byte_offset": 7723,
+        "end_byte_offset": 7758,
+        "start_byte_column": 8,
+        "end_byte_column": 43
+      },
+      "content": "public string OrgType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeUnion.cs",
+      "source_sha256": "42a8bc15773c7288a262fd4188143a362b3245f71abcefe928d7f4f12a7bf69b",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 19,
+        "start_byte_offset": 602,
+        "end_byte_offset": 643,
+        "start_byte_column": 8,
+        "end_byte_column": 49
+      },
+      "content": "public bool CanBoCongTyDong { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeUnion.cs",
+      "source_sha256": "42a8bc15773c7288a262fd4188143a362b3245f71abcefe928d7f4f12a7bf69b",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 44,
+        "start_byte_offset": 1618,
+        "end_byte_offset": 1659,
+        "start_byte_column": 8,
+        "end_byte_column": 49
+      },
+      "content": "public bool CanBoCongTyDong { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/SearchEmployeeModel.cs",
+      "source_sha256": "7a273221ce10d5b0a1b70433f295af1b6f9b654795a5e7c9bd95c2967ca949c4",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 32,
+        "start_byte_offset": 1118,
+        "end_byte_offset": 1164,
+        "start_byte_column": 2,
+        "end_byte_column": 48
+      },
+      "content": "public DateTime? NgayVaoCongTyTo { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 270,
+        "end_line": 271,
+        "start_byte_offset": 10721,
+        "end_byte_offset": 10727,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 38
+}

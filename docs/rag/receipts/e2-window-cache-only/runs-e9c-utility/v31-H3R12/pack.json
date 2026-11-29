@@ -1,0 +1,533 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 34,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "use crate::builder::IntoResettable;\nuse crate::builder::Str;\nuse crate::builder::StyledStr;\n#[cfg(feature = \"help\")]\nuse crate::util::Escape;\nuse crate::util::eq_ignore_case;\n\n/// A possible value of an argument.\n///\n/// This is used for specifying [possible values] of [Args].\n///\n/// See also [`PossibleValuesParser`][crate::builder::PossibleValuesParser]\n///\n/// <div class=\"warning\">\n///\n/// **NOTE:** Most likely you can use strings, rather than `PossibleValue` as it is only required\n/// to [hide] single values from help messages and shell completions or to attach [help] to\n/// possible values.\n///\n/// </div>\n///\n/// # Examples\n///\n/// ```rust\n/// # use clap_builder as clap;\n/// # use clap::{Arg, builder::PossibleValue, ArgAction};\n/// let cfg = Arg::new(\"config\")\n///     .action(ArgAction::Set)\n///     .value_name(\"FILE\")\n///     .value_parser([\n///         PossibleValue::new(\"fast\"),\n///         PossibleValue::new(\"slow\").help(\"slower than fast\"),\n///         PossibleValue::new(\"secret speed\").hide(true)\n/"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/str.rs",
+      "source_sha256": "4d77e812cc5ea783f7065d239bad050ef340045a0dc50ded012b2c67241f7d11",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 64,
+        "start_byte_offset": 285,
+        "end_byte_offset": 1309,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "pub struct Str {\n    name: Inner,\n}\n\nimpl Str {\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_string(name: String) -> Self {\n        Self {\n            name: Inner::from_string(name),\n        }\n    }\n\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_ref(name: &str) -> Self {\n        Self {\n            name: Inner::from_ref(name),\n        }\n    }\n\n    pub(crate) fn from_static_ref(name: &'static str) -> Self {\n        Self {\n            name: Inner::from_static_ref(name),\n        }\n    }\n\n    pub(crate) fn into_inner(self) -> Inner {\n        self.name\n    }\n\n    /// Get the raw string of the `Str`\n    pub fn as_str(&self) -> &str {\n        self.name.as_str()\n    }\n}\n\nimpl From<&'_ Self> for Str {\n    fn from(id: &'_ Self) -> Self {\n        id.clone()\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<String> for Str {\n    fn from(name: String) -> Self {\n        Self::from_string(name)\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<&'_ String> for Str {\n    fn from(name: &'_ String) -> Self {\n        Sel"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 47,
+        "start_byte_offset": 1254,
+        "end_byte_offset": 1384,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub struct PossibleValue {\n    name: Str,\n    help: Option<StyledStr>,\n    aliases: Vec<Str>, // (name, visible)\n    hide: bool,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 221,
+        "end_line": 228,
+        "start_byte_offset": 6449,
+        "end_byte_offset": 6733,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn matches(&self, value: &str, ignore_case: bool) -> bool {\n        if ignore_case {\n            self.get_name_and_aliases()\n                .any(|name| eq_ignore_case(name, value))\n        } else {\n            self.get_name_and_aliases().any(|name| name == value)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 159,
+        "start_byte_offset": 2903,
+        "end_byte_offset": 4593,
+        "start_byte_column": 43,
+        "end_byte_column": 1
+      },
+      "content": "into_option();\n        self\n    }\n\n    /// Hides this value from help and shell completions.\n    ///\n    /// This is an alternative to hiding through [`Arg::hide_possible_values(true)`], if you only\n    /// want to hide some values.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"secret\")\n    ///     .hide(true)\n    /// # ;\n    /// ```\n    /// [`Arg::hide_possible_values(true)`]: crate::Arg::hide_possible_values()\n    #[inline]\n    #[must_use]\n    pub fn hide(mut self, yes: bool) -> Self {\n        self.hide = yes;\n        self\n    }\n\n    /// Sets a *hidden* alias for this argument value.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"slow\")\n    ///     .alias(\"not-fast\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push(name);\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }\n\n    /// Sets multiple *hidden* aliases for this argument value.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// PossibleValue::new(\"slow\")\n    ///     .aliases([\"not-fast\", \"snake-like\"])\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases.extend(names.into_iter().map(|a| a.into()));\n        self\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2893,
+        "end_line": 2900,
+        "start_byte_offset": 96593,
+        "end_byte_offset": 96857,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, true));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 375,
+        "end_line": 382,
+        "start_byte_offset": 13429,
+        "end_byte_offset": 13693,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, true));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2691,
+        "end_line": 2698,
+        "start_byte_offset": 88744,
+        "end_byte_offset": 89001,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, false));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 404,
+        "end_line": 412,
+        "start_byte_offset": 14407,
+        "end_byte_offset": 14764,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_short_alias(mut self, name: impl IntoResettable<char>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            debug_assert!(name != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((name, true));\n        } else {\n            self.short_aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2923,
+        "end_line": 2931,
+        "start_byte_offset": 97751,
+        "end_byte_offset": 98123,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_short_flag_alias(mut self, name: impl IntoResettable<char>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            debug_assert!(name != '-', \"short alias name cannot be `-`\");\n            self.short_flag_aliases.push((name, true));\n        } else {\n            self.short_flag_aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/possible_value.rs",
+      "source_sha256": "3c174a11e4e893adb0912084ea2f0432258e773871f8c41813df176917cace08",
+      "range": {
+        "kind": "text",
+        "start_line": 162,
+        "end_line": 219,
+        "start_byte_offset": 4610,
+        "end_byte_offset": 6381,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl PossibleValue {\n    /// Get the name of the argument value\n    #[inline]\n    pub fn get_name(&self) -> &str {\n        self.name.as_str()\n    }\n\n    /// Get the help specified for this argument, if any\n    #[inline]\n    pub fn get_help(&self) -> Option<&StyledStr> {\n        self.help.as_ref()\n    }\n\n    /// Report if [`PossibleValue::hide`] is set\n    #[inline]\n    pub fn is_hide_set(&self) -> bool {\n        self.hide\n    }\n\n    /// Report if `PossibleValue` is not hidden and has a help message\n    pub(crate) fn should_show_help(&self) -> bool {\n        !self.hide && self.help.is_some()\n    }\n\n    /// Get the name if argument value is not hidden, `None` otherwise,\n    /// but wrapped in quotes if it contains whitespace\n    #[cfg(feature = \"help\")]\n    pub(crate) fn get_visible_quoted_name(&self) -> Option<std::borrow::Cow<'_, str>> {\n        if !self.hide {\n            Some(Escape(self.name.as_str()).to_cow())\n        } else {\n            None\n        }\n    }\n\n    /// Returns all valid values of the argument value.\n    ///\n    /// Namely the name and all aliases.\n    pub fn get_name_and_aliases(&self) -> impl Iterator<Item = &str> + '_ {\n        std::iter::once(self.get_name()).chain(self.aliases.iter().map(|s| s.as_str()))\n    }\n\n    /// Tests if the value is valid for this argument value\n    ///\n    /// The value is valid if it is either the name or one of the aliases.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::builder::PossibleValue;\n    /// let arg_value = PossibleValue::new(\"fast\").alias(\"not-slow\");\n    ///\n    /// assert!(arg_value.matches(\"fast\", false));\n    /// assert!(arg_value.matches(\"not-slow\", false));\n    ///\n    /// assert!(arg_value.matches(\"FAST\", true));\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2954,
+        "end_line": 2961,
+        "start_byte_offset": 99029,
+        "end_byte_offset": 99323,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_long_flag_alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.long_flag_aliases.push((name, true));\n        } else {\n            self.long_flag_aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 909,
+        "end_line": 953,
+        "start_byte_offset": 25153,
+        "end_byte_offset": 26936,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn setup_aliases() -> Command {\n    Command::new(\"ctest\")\n        .version(\"0.1\")\n        .arg(\n            Arg::new(\"dest\")\n                .short('d')\n                .long(\"destination\")\n                .value_name(\"FILE\")\n                .help(\"File to save into\")\n                .long_help(\"The Filepath to save into the result\")\n                .short_alias('q')\n                .short_aliases(['w', 'e'])\n                .alias(\"arg-alias\")\n                .aliases([\"do-stuff\", \"do-tests\"])\n                .visible_short_alias('t')\n                .visible_short_aliases(['i', 'o'])\n                .visible_alias(\"file\")\n                .visible_aliases([\"into\", \"to\"])\n                .action(ArgAction::Set),\n        )\n        .subcommand(\n            Command::new(\"rev\")\n                .short_flag('r')\n                .long_flag(\"inplace\")\n                .about(\"In place\")\n                .long_about(\"Change mode to work in place on source\")\n                .alias(\"subc-alias\")\n                .aliases([\"subc-do-stuff\", \"subc-do-tests\"])\n                .short_flag_alias('j')\n                .short_flag_aliases(['k', 'l'])\n                .long_flag_alias(\"subc-long-flag-alias\")\n                .long_flag_aliases([\"subc-long-do-stuff\", \"subc-long-do-tests\"])\n                .visible_alias(\"source\")\n                .visible_aliases([\"from\", \"onsource\"])\n                .visible_short_flag_alias('s')\n                .visible_short_flag_aliases(['f', 'g'])\n                .visible_long_flag_alias(\"origin\")\n                .visible_long_flag_aliases([\"path\", \"tryfrom\"])\n                .arg(\n                    Arg::new(\"input\")\n                        .value_name(\"INPUT\")\n                        .help(\"The source file\"),\n                ),\n        )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2858,
+        "end_line": 2893,
+        "start_byte_offset": 95256,
+        "end_byte_offset": 96593,
+        "start_byte_column": 7,
+        "end_byte_column": 4
+      },
+      "content": " This allows the subcommand to be accessed via *either* the\n    /// original name or the given alias. This is more efficient and easier\n    /// than creating hidden subcommands as one only needs to check for\n    /// the existence of this command and not all aliased variants.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** The alias defined with this method is *visible* from the help\n    /// message and displayed as if it were just another regular subcommand. If\n    /// looking for an alias that will not be displayed in the help message, see\n    /// [`Command::alias`].\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** When using aliases and checking for the existence of a\n    /// particular subcommand within an [`ArgMatches`] struct, one only needs to\n    /// search for the original name and not all aliases.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\")\n    ///         .visible_alias(\"do-stuff\"))\n    ///     .get_matches_from(vec![\"myprog\", \"do-stuff\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::alias`]: Command::alias()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2900,
+        "end_line": 2905,
+        "start_byte_offset": 96857,
+        "end_byte_offset": 97038,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Add an alias, which functions as  \"visible\" short flag subcommand\n    ///\n    /// This will automatically dispatch as if this subcommand was used. This is more efficient,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3000,
+        "end_line": 3004,
+        "start_byte_offset": 100769,
+        "end_byte_offset": 100966,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), true)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/powershell.rs",
+      "source_sha256": "db202dba067bc3ce2138eb79fff64a5beee7ba563214812dfbaeaf04371e1bae",
+      "range": {
+        "kind": "text",
+        "start_line": 132,
+        "end_line": 155,
+        "start_byte_offset": 3912,
+        "end_byte_offset": 4876,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generate_aliases(completions: &mut String, preamble: &String, arg: &Arg) {\n    use std::fmt::Write as _;\n\n    if let Some(aliases) = arg.get_short_and_visible_aliases() {\n        let tooltip = escape_help(arg.get_help(), aliases[0]);\n        for alias in aliases {\n            let _ = write!(\n                completions,\n                \"{preamble}'-{alias}', '-{alias}{}', [CompletionResultType]::ParameterName, '{tooltip}')\",\n                // make PowerShell realize there is a difference between `-s` and `-S`\n                if alias.is_uppercase() { \" \" } else { \"\" },\n            );\n        }\n    }\n    if let Some(aliases) = arg.get_long_and_visible_aliases() {\n        let tooltip = escape_help(arg.get_help(), aliases[0]);\n        for alias in aliases {\n            let _ = write!(\n                completions,\n                \"{preamble}'--{alias}', '--{alias}', [CompletionResultType]::ParameterName, '{tooltip}')\"\n            );\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 346,
+        "end_line": 375,
+        "start_byte_offset": 12434,
+        "end_byte_offset": 13429,
+        "start_byte_column": 37,
+        "end_byte_column": 4
+      },
+      "content": "mes: impl IntoIterator<Item = char>) -> Self {\n        for s in names {\n            debug_assert!(s != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((s, false));\n        }\n        self\n    }\n\n    /// Add an alias, which functions as a visible long flag.\n    ///\n    /// Like [`Arg::alias`], except that they are visible inside the help message.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///                 .visible_alias(\"something-awesome\")\n    ///                 .long(\"test\")\n    ///                 .action(ArgAction::Set))\n    ///        .get_matches_from(vec![\n    ///             \"prog\", \"--something-awesome\", \"coffee\"\n    ///         ]);\n    /// assert_eq!(m.get_one::<String>(\"test\").unwrap(), \"coffee\");\n    /// ```\n    /// [`Command::alias`]: Arg::alias()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 382,
+        "end_line": 399,
+        "start_byte_offset": 13693,
+        "end_byte_offset": 14244,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Add an alias, which functions as a visible short flag.\n    ///\n    /// Like [`Arg::short_alias`], except that they are visible inside the help message.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"prog\")\n    ///             .arg(Arg::new(\"test\")\n    ///                 .long(\"test\")\n    ///                 .visible_short_alias('t')\n    ///                 .action(ArgAction::Set))\n    ///        .get_matches_from(vec![\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2660,
+        "end_line": 2691,
+        "start_byte_offset": 87655,
+        "end_byte_offset": 88744,
+        "start_byte_column": 15,
+        "end_byte_column": 4
+      },
+      "content": "eds to check for the existence of this command, and not all aliased variants.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Aliases defined with this method are *hidden* from the help\n    /// message. If you're looking for aliases that will be displayed in the help\n    /// message, see [`Command::visible_alias`].\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** When using aliases and checking for the existence of a\n    /// particular subcommand within an [`ArgMatches`] struct, one only needs to\n    /// search for the original name and not all aliases.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\")\n    ///         .alias(\"do-stuff\"))\n    ///     .get_matches_from(vec![\"myprog\", \"do-stuff\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::visible_alias`]: Command::visible_alias()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2698,
+        "end_line": 2711,
+        "start_byte_offset": 89001,
+        "end_byte_offset": 89459,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Add an alias, which functions as  \"hidden\" short flag subcommand\n    ///\n    /// This will automatically dispatch as if this subcommand was used. This is more efficient,\n    /// and easier than creating multiple hidden subcommands as one only needs to check for the\n    /// existence of this command, and not all variants.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/engine.rs",
+      "source_sha256": "8e4e5fc614c463cb44b903060ec7be2708c5744c143a5c2177560e915033d4d7",
+      "range": {
+        "kind": "text",
+        "start_line": 137,
+        "end_line": 166,
+        "start_byte_offset": 3702,
+        "end_byte_offset": 4676,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn suggest_hidden_long_flag_aliases() {\n    let mut cmd = Command::new(\"exhaustive\")\n        .arg(\n            clap::Arg::new(\"test_visible\")\n                .long(\"test_visible\")\n                .visible_alias(\"test_visible-alias_visible\")\n                .alias(\"test_visible-alias_hidden\"),\n        )\n        .arg(\n            clap::Arg::new(\"test_hidden\")\n                .long(\"test_hidden\")\n                .visible_alias(\"test_hidden-alias_visible\")\n                .alias(\"test_hidden-alias_hidden\")\n                .hide(true),\n        );\n\n    assert_data_eq!(complete!(cmd, \"--test\"), snapbox::str![\"--test_visible\"]);\n\n    assert_data_eq!(complete!(cmd, \"--test_h\"), snapbox::str![\"--test_hidden\"]);\n\n    assert_data_eq!(\n        complete!(cmd, \"--test_visible-alias_h\"),\n        snapbox::str![\"--test_visible-alias_hidden\"]\n    );\n\n    assert_data_eq!(\n        complete!(cmd, \"--test_hidden-alias_h\"),\n        snapbox::str![\"--test_hidden-alias_hidden\"]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/engine.rs",
+      "source_sha256": "8e4e5fc614c463cb44b903060ec7be2708c5744c143a5c2177560e915033d4d7",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 84,
+        "start_byte_offset": 1568,
+        "end_byte_offset": 2338,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn suggest_hidden_subcommand_and_aliases() {\n    let mut cmd = Command::new(\"exhaustive\")\n        .subcommand(\n            Command::new(\"test_visible\")\n                .visible_alias(\"test_visible-alias_visible\")\n                .alias(\"test_visible-alias_hidden\"),\n        )\n        .subcommand(\n            Command::new(\"test_hidden\")\n                .visible_alias(\"test_hidden-alias_visible\")\n                .alias(\"test_hidden-alias_hidden\")\n                .hide(true),\n        );\n\n    assert_data_eq!(complete!(cmd, \"test\"), snapbox::str![\"test_visible\"]);\n\n    assert_data_eq!(complete!(cmd, \"test_h\"), snapbox::str![\"test_hidden\"]);\n\n    assert_data_eq!(\n        complete!(cmd, \"test_hidden-alias_h\"),\n        snapbox::str![\"test_hidden-alias_hidden\"]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/utils.rs",
+      "source_sha256": "40365e7d748293f51ac25449c56c3088f5bc92fe7802865903e111ab45a605e6",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 91,
+        "start_byte_offset": 2050,
+        "end_byte_offset": 2881,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn shorts_and_visible_aliases(p: &Command) -> Vec<char> {\n    debug!(\"shorts: name={}\", p.get_name());\n\n    p.get_arguments()\n        .filter_map(|a| {\n            if !a.is_positional() {\n                if a.get_visible_short_aliases().is_some() && a.get_short().is_some() {\n                    let mut shorts_and_visible_aliases = a.get_visible_short_aliases().unwrap();\n                    shorts_and_visible_aliases.push(a.get_short().unwrap());\n                    Some(shorts_and_visible_aliases)\n                } else if a.get_visible_short_aliases().is_none() && a.get_short().is_some() {\n                    Some(vec![a.get_short().unwrap()])\n                } else {\n                    None\n                }\n            } else {\n                None\n            }\n        })\n        .flatten()\n        .collect()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2935,
+        "end_line": 2954,
+        "start_byte_offset": 98280,
+        "end_byte_offset": 99029,
+        "start_byte_column": 72,
+        "end_byte_column": 4
+      },
+      "content": " This is more efficient,\n    /// and easier than creating multiple hidden subcommands as one only needs to check for the\n    /// existence of this command, and not all variants.\n    ///\n    /// See also [`Command::long_flag_alias`].\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    /// let m = Command::new(\"myprog\")\n    ///             .subcommand(Command::new(\"test\").long_flag(\"test\")\n    ///                 .visible_long_flag_alias(\"testing\"))\n    ///             .get_matches_from(vec![\"myprog\", \"--testing\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::long_flag_alias`]: Command::long_flag_alias()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2961,
+        "end_line": 2981,
+        "start_byte_offset": 99323,
+        "end_byte_offset": 100076,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Sets multiple visible aliases to this subcommand.\n    ///\n    /// This allows the subcommand to be accessed via *either* the\n    /// original name or any of the given aliases. This is more efficient and easier\n    /// than creating multiple hidden subcommands as one only needs to check for\n    /// the existence of this command and not all aliased variants.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** The alias defined with this method is *visible* from the help\n    /// message and displayed as if it were just another regular subcommand. If\n    /// looking for an alias that will not be displayed in the help message, see\n    /// [`Command::alias`].\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 461,
+        "end_line": 467,
+        "start_byte_offset": 16410,
+        "end_byte_offset": 16670,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_short_aliases(mut self, names: impl IntoIterator<Item = char>) -> Self {\n        for n in names {\n            debug_assert!(n != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((n, true));\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2905,
+        "end_line": 2923,
+        "start_byte_offset": 97038,
+        "end_byte_offset": 97751,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    /// and easier than creating multiple hidden subcommands as one only needs to check for the\n    /// existence of this command, and not all variants.\n    ///\n    /// See also [`Command::short_flag_alias`].\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    /// let m = Command::new(\"myprog\")\n    ///             .subcommand(Command::new(\"test\").short_flag('t')\n    ///                 .visible_short_flag_alias('d'))\n    ///             .get_matches_from(vec![\"myprog\", \"-d\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::short_flag_alias`]: Command::short_flag_alias()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2931,
+        "end_line": 2935,
+        "start_byte_offset": 98123,
+        "end_byte_offset": 98280,
+        "start_byte_column": 5,
+        "end_byte_column": 72
+      },
+      "content": "\n\n    /// Add an alias, which functions as a \"visible\" long flag subcommand.\n    ///\n    /// This will automatically dispatch as if this subcommand was used."
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/arg_aliases_short.rs",
+      "source_sha256": "167081fa648979b5d4b6054e3e6c2c930a5646dba205bdb63a7b86d31d9f2ba1",
+      "range": {
+        "kind": "text",
+        "start_line": 189,
+        "end_line": 224,
+        "start_byte_offset": 5491,
+        "end_byte_offset": 6566,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn visible_short_arg_aliases_help_output() {\n    static SC_VISIBLE_ALIAS_HELP: &str = \"\\\nSome help\n\nUsage: ct test [OPTIONS]\n\nOptions:\n  -o, --opt <opt>  [alias: -v]\n  -f, --flag       [aliases: -a, -b, -🦆, --flag1]\n  -h, --help       Print help\n  -V, --version    Print version\n\";\n\n    let cmd = Command::new(\"ct\").author(\"Salim Afiune\").subcommand(\n        Command::new(\"test\")\n            .about(\"Some help\")\n            .version(\"1.2\")\n            .arg(\n                Arg::new(\"opt\")\n                    .long(\"opt\")\n                    .short('o')\n                    .action(ArgAction::Set)\n                    .short_alias('i')\n                    .visible_short_alias('v'),\n            )\n            .arg(\n                Arg::new(\"flg\")\n                    .long(\"flag\")\n                    .short('f')\n                    .action(ArgAction::SetTrue)\n                    .visible_alias(\"flag1\")\n                    .visible_short_aliases(['a', 'b', '🦆']),\n            ),\n    );\n    utils::assert_output(cmd, \"ct test --help\", SC_VISIBLE_ALIAS_HELP, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2740,
+        "end_line": 2788,
+        "start_byte_offset": 90696,
+        "end_byte_offset": 92497,
+        "start_byte_column": 70,
+        "end_byte_column": 0
+      },
+      "content": "\n    ///                 .long_flag_alias(\"testing\"))\n    ///             .get_matches_from(vec![\"myprog\", \"--testing\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    #[must_use]\n    pub fn long_flag_alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.long_flag_aliases.push((name, false));\n        } else {\n            self.long_flag_aliases.clear();\n        }\n        self\n    }\n\n    /// Sets multiple hidden aliases to this subcommand.\n    ///\n    /// This allows the subcommand to be accessed via *either* the original name or any of the\n    /// given aliases. This is more efficient, and easier than creating multiple hidden subcommands\n    /// as one only needs to check for the existence of this command and not all aliased variants.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Aliases defined with this method are *hidden* from the help\n    /// message. If looking for aliases that will be displayed in the help\n    /// message, see [`Command::visible_aliases`].\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** When using aliases and checking for the existence of a\n    /// particular subcommand within an [`ArgMatches`] struct, one only needs to\n    /// search for the original name and not all aliases.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\")\n    ///         .aliases([\"do-stuff\", \"do-tests\", \"tests\"]))\n    ///         .arg(Arg::new(\"input\")\n    ///             .help(\"the file to add\")\n    ///             .required(false))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3023,
+        "end_line": 3029,
+        "start_byte_offset": 101606,
+        "end_byte_offset": 101876,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_short_flag_aliases(mut self, names: impl IntoIterator<Item = char>) -> Self {\n        for s in names {\n            debug_assert!(s != '-', \"short alias name cannot be `-`\");\n            self.short_flag_aliases.push((s, true));\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 284,
+        "end_line": 292,
+        "start_byte_offset": 10049,
+        "end_byte_offset": 10399,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn short_alias(mut self, name: impl IntoResettable<char>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            debug_assert!(name != '-', \"short alias name cannot be `-`\");\n            self.short_aliases.push((name, false));\n        } else {\n            self.short_aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4981,
+        "end_line": 4984,
+        "start_byte_offset": 169954,
+        "end_byte_offset": 170155,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn aliases_to(&self, name: impl AsRef<std::ffi::OsStr>) -> bool {\n        let name = name.as_ref();\n        self.get_name() == name || self.get_all_aliases().any(|alias| alias == name)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 1
+}

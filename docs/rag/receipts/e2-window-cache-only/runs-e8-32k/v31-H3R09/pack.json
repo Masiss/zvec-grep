@@ -1,0 +1,758 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1433,
+        "end_line": 1455,
+        "start_byte_offset": 53154,
+        "end_byte_offset": 54052,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl CasingStyle {\n    fn from_lit(name: &LitStr) -> Result<Sp<Self>, syn::Error> {\n        use self::CasingStyle::{\n            Camel, Kebab, Lower, Pascal, ScreamingSnake, Snake, Upper, Verbatim,\n        };\n\n        let normalized = name.value().to_upper_camel_case().to_lowercase();\n        let cs = |kind| Sp::new(kind, name.span());\n\n        let s = match normalized.as_ref() {\n            \"camel\" | \"camelcase\" => cs(Camel),\n            \"kebab\" | \"kebabcase\" => cs(Kebab),\n            \"pascal\" | \"pascalcase\" => cs(Pascal),\n            \"screamingsnake\" | \"screamingsnakecase\" => cs(ScreamingSnake),\n            \"snake\" | \"snakecase\" => cs(Snake),\n            \"lower\" | \"lowercase\" => cs(Lower),\n            \"upper\" | \"uppercase\" => cs(Upper),\n            \"verbatim\" | \"verbatimcase\" => cs(Verbatim),\n            s => abort!(name, \"unsupported casing: `{s}`\"),\n        };\n        Ok(s)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 362,
+        "end_line": 419,
+        "start_byte_offset": 11447,
+        "end_byte_offset": 13276,
+        "start_byte_column": 60,
+        "end_byte_column": 0
+      },
+      "content": "bar\", \"--help\"]);\n    ///\n    /// // Since we disabled the help flag on the \"bar\" subcommand, this should err.\n    ///\n    /// assert!(res.is_err());\n    ///\n    /// let res = cmd.try_get_matches_from_mut(vec![\"foo\", \"bar\"]);\n    /// assert!(res.is_ok());\n    /// ```\n    #[must_use]\n    pub fn mut_subcommand<F>(mut self, name: impl AsRef<str>, f: F) -> Self\n    where\n        F: FnOnce(Self) -> Self,\n    {\n        let name = name.as_ref();\n        let pos = self.subcommands.iter().position(|s| s.name == name);\n\n        let subcmd = if let Some(idx) = pos {\n            self.subcommands.remove(idx)\n        } else {\n            panic!(\"Command `{name}` is undefined\")\n        };\n\n        self.subcommands.push(f(subcmd));\n        self\n    }\n\n    /// Allows one to mutate all [`Command`]s after they've been added as subcommands.\n    ///\n    /// This does not affect the built-in `--help` or `--version` arguments.\n    ///\n    /// # Examples\n    ///\n    #[cfg_attr(feature = \"string\", doc = \"```\")]\n    #[cfg_attr(not(feature = \"string\"), doc = \"```ignore\")]\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    ///\n    /// let mut cmd = Command::new(\"foo\")\n    ///     .subcommands([\n    ///         Command::new(\"fetch\"),\n    ///         Command::new(\"push\"),\n    ///     ])\n    ///     // Allow title-case subcommands\n    ///     .mut_subcommands(|sub| {\n    ///         let name = sub.get_name();\n    ///         let alias = name.chars().enumerate().map(|(i, c)| {\n    ///             if i == 0 {\n    ///                 c.to_ascii_uppercase()\n    ///             } else {\n    ///                 c\n    ///             }\n    ///         }).collect::<String>();\n    ///         sub.alias(alias)\n    ///     });\n    ///\n    /// let res = cmd.try_get_matches_from_mut(vec![\"foo\", \"fetch\"]);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 97,
+        "end_line": 145,
+        "start_byte_offset": 2167,
+        "end_byte_offset": 3298,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn field_long_doc_comment_both_help_long_help() {\n    /// Lorem ipsumclap\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(name = \"lorem-ipsum\", about = \"Dolor sit amet\")]\n    struct LoremIpsum {\n        /// Dot is removed from multiline comments.\n        ///\n        /// Long help\n        #[arg(long)]\n        foo: bool,\n\n        /// Dot is removed from one short comment.\n        #[arg(long)]\n        bar: bool,\n    }\n\n    let short_help = utils::get_help::<LoremIpsum>();\n    let long_help = utils::get_long_help::<LoremIpsum>();\n\n    assert_data_eq!(short_help, str![[r#\"\nDolor sit amet\n\nUsage: lorem-ipsum [OPTIONS]\n\nOptions:\n      --foo   Dot is removed from multiline comments\n      --bar   Dot is removed from one short comment\n  -h, --help  Print help (see more with '--help')\n\n\"#]].raw());\n    assert_data_eq!(long_help, str![[r#\"\nDolor sit amet\n\nUsage: lorem-ipsum [OPTIONS]\n\nOptions:\n      --foo\n          Dot is removed from multiline comments.\n          \n          Long help\n\n      --bar\n          Dot is removed from one short comment\n\n  -h, --help\n          Print help (see a summary with '-h')\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 47,
+        "start_byte_offset": 821,
+        "end_byte_offset": 1255,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn doc_comments() {\n    /// Lorem ipsum\n    #[derive(Parser, PartialEq, Debug)]\n    struct LoremIpsum {\n        /// Fooify a bar\n        /// and a baz\n        #[arg(short, long)]\n        foo: bool,\n    }\n\n    let help = utils::get_long_help::<LoremIpsum>();\n    assert_data_eq!(help, str![[r#\"\nLorem ipsum\n\nUsage: clap [OPTIONS]\n\nOptions:\n  -f, --foo\n          Fooify a bar and a baz\n\n  -h, --help\n          Print help\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 909,
+        "end_line": 947,
+        "start_byte_offset": 37482,
+        "end_byte_offset": 39002,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn push_doc_comment(&mut self, attrs: &[Attribute], short_name: &str, long_name: Option<&str>) {\n        let lines = extract_doc_comment(attrs);\n\n        if !lines.is_empty() {\n            let (short_help, long_help) =\n                format_doc_comment(&lines, !self.verbatim_doc_comment, self.force_long_help);\n            let short_name = format_ident!(\"{short_name}\");\n\n            let is_value_kind = matches!(self.kind.get(), Kind::Value);\n            let short_method = if is_value_kind && cfg!(feature = \"unstable-v5\") {\n                Method::new(\n                    short_name,\n                    long_help\n                        .clone()\n                        .or(short_help)\n                        .map(|h| quote!(#h))\n                        .unwrap_or_else(|| quote!(None)),\n                )\n            } else {\n                Method::new(\n                    short_name,\n                    short_help\n                        .map(|h| quote!(#h))\n                        .unwrap_or_else(|| quote!(None)),\n                )\n            };\n            self.doc_comment.push(short_method);\n            if let Some(long_name) = long_name {\n                let long_name = format_ident!(\"{long_name}\");\n                let long = Method::new(\n                    long_name,\n                    long_help\n                        .map(|h| quote!(#h))\n                        .unwrap_or_else(|| quote!(None)),\n                );\n                self.doc_comment.push(long);\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 74,
+        "start_byte_offset": 1265,
+        "end_byte_offset": 1837,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn help_is_better_than_comments() {\n    /// Lorem ipsum\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(name = \"lorem-ipsum\", about = \"Dolor sit amet\")]\n    struct LoremIpsum {\n        /// Fooify a bar\n        #[arg(short, long, help = \"DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\")]\n        foo: bool,\n    }\n\n    let help = utils::get_long_help::<LoremIpsum>();\n    assert_data_eq!(help, str![[r#\"\nDolor sit amet\n\nUsage: lorem-ipsum [OPTIONS]\n\nOptions:\n  -f, --foo\n          DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n\n  -h, --help\n          Print help\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/mod.rs",
+      "source_sha256": "d7fd1c1a8f45816b49d22c224546dcd11939c7c5fe7d38944e76abe1d78e13d6",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 3,
+        "start_byte_offset": 23,
+        "end_byte_offset": 40,
+        "start_byte_column": 0,
+        "end_byte_column": 17
+      },
+      "content": "mod doc_comments;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3167,
+        "end_line": 3175,
+        "start_byte_offset": 82818,
+        "end_byte_offset": 83121,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn disabled_help_flag() {\n    let res = Command::new(\"foo\")\n        .subcommand(Command::new(\"sub\"))\n        .disable_help_flag(true)\n        .try_get_matches_from(\"foo a\".split(' '));\n    assert!(res.is_err());\n    let err = res.unwrap_err();\n    assert_eq!(err.kind(), ErrorKind::InvalidSubcommand);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3178,
+        "end_line": 3192,
+        "start_byte_offset": 83131,
+        "end_byte_offset": 83635,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn disabled_help_flag_and_subcommand() {\n    let res = Command::new(\"foo\")\n        .subcommand(Command::new(\"sub\"))\n        .disable_help_flag(true)\n        .disable_help_subcommand(true)\n        .try_get_matches_from(\"foo help\".split(' '));\n    assert!(res.is_err());\n    let err = res.unwrap_err();\n    assert_eq!(err.kind(), ErrorKind::InvalidSubcommand);\n    assert!(\n        err.to_string().ends_with('\\n'),\n        \"Errors should have a trailing newline, got {:?}\",\n        err.to_string()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/skip.rs",
+      "source_sha256": "d5dcf76d33db10a979974aae32506bb7b31092cbddb5ea6382ad15ce3571798c",
+      "range": {
+        "kind": "text",
+        "start_line": 101,
+        "end_line": 129,
+        "start_byte_offset": 2003,
+        "end_byte_offset": 2603,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn skip_help_doc_comments() {\n    #[derive(Parser, Debug, PartialEq, Eq)]\n    pub(crate) struct Opt {\n        #[arg(skip, help = \"internal_stuff\")]\n        a: u32,\n\n        #[arg(skip, long_help = \"internal_stuff\\ndo not touch\")]\n        b: u32,\n\n        /// Not meant to be used by clap.\n        ///\n        /// I want a default here.\n        #[arg(skip)]\n        c: u32,\n\n        #[arg(short)]\n        n: u32,\n    }\n\n    assert_eq!(\n        Opt::try_parse_from([\"test\", \"-n\", \"10\"]).unwrap(),\n        Opt {\n            n: 10,\n            a: 0,\n            b: 0,\n            c: 0,\n        }\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 367,
+        "end_line": 397,
+        "start_byte_offset": 7656,
+        "end_byte_offset": 8322,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn value_enum_multiline_doc_comment() {\n    #[derive(Parser, Debug)]\n    struct Command {\n        x: LoremIpsum,\n    }\n\n    #[derive(ValueEnum, Clone, PartialEq, Debug)]\n    enum LoremIpsum {\n        /// Doc comment summary\n        ///\n        /// The doc comment body is ignored\n        Bar,\n    }\n\n    let help = utils::get_long_help::<Command>();\n\n    // There is no long help text for possible values. The long help only contains the summary.\n    assert_data_eq!(help, str![[r#\"\nUsage: clap <X>\n\nArguments:\n  <X>\n          Possible values:\n          - bar: Doc comment summary\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 74,
+        "start_byte_offset": 1721,
+        "end_byte_offset": 2392,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn format_doc_comment(\n    lines: &[String],\n    preprocess: bool,\n    force_long: bool,\n) -> (Option<String>, Option<String>) {\n    if preprocess {\n        let (short, long) = parse_markdown(lines);\n        let long = long.or_else(|| force_long.then(|| short.clone()));\n\n        (Some(remove_period(short)), long)\n    } else if let Some(first_blank) = lines.iter().position(|s| is_blank(s)) {\n        let short = lines[..first_blank].join(\"\\n\");\n        let long = lines.join(\"\\n\");\n\n        (Some(short), Some(long))\n    } else {\n        let short = lines.join(\"\\n\");\n        let long = force_long.then(|| short.clone());\n\n        (Some(short), long)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 148,
+        "end_line": 200,
+        "start_byte_offset": 3308,
+        "end_byte_offset": 4441,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn top_long_doc_comment_both_help_long_help() {\n    /// Lorem ipsumclap\n    #[derive(Parser, Debug)]\n    #[command(name = \"lorem-ipsum\", about = \"Dolor sit amet\")]\n    struct LoremIpsum {\n        #[command(subcommand)]\n        foo: SubCommand,\n    }\n\n    #[derive(Parser, Debug)]\n    pub(crate) enum SubCommand {\n        /// DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n        ///\n        /// Or something else\n        Foo {\n            #[arg(help = \"foo\")]\n            bars: String,\n        },\n    }\n\n    let short_help = utils::get_help::<LoremIpsum>();\n    let long_help = utils::get_subcommand_long_help::<LoremIpsum>(\"foo\");\n\n    assert_data_eq!(short_help, str![[r#\"\nDolor sit amet\n\nUsage: lorem-ipsum <COMMAND>\n\nCommands:\n  foo   DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n  help  Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help  Print help\n\n\"#]].raw());\n    assert_data_eq!(long_help, str![[r#\"\nDO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n\nOr something else\n\nUsage: foo <BARS>\n\nArguments:\n  <BARS>\n          foo\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/ripgrep.rs",
+      "source_sha256": "479a8266c4e0633a2e56858d36a5c74e463e165bafd90edb5f191bea28eebc29",
+      "range": {
+        "kind": "text",
+        "start_line": 288,
+        "end_line": 308,
+        "start_byte_offset": 19029,
+        "end_byte_offset": 19762,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn cmd<F>(_next_line_help: bool, doc: F) -> Command\nwhere\n    F: Fn(&'static str) -> &'static str,\n{\n    let arg = |name| Arg::new(name).help(doc(name));\n    let flag = |name| arg(name).long(name).action(ArgAction::SetTrue);\n\n    Command::new(\"ripgrep\")\n        .author(\"BurntSushi\") // simulating since it's only a bench\n        .version(\"0.4.0\") // Simulating\n        .about(ABOUT)\n        .max_term_width(100)\n        .override_usage(USAGE)\n        .help_template(TEMPLATE)\n        // Handle help/version manually to make their output formatting\n        // consistent with short/long views.\n        .disable_help_flag(true)\n        .disable_version_flag(true)\n        .arg(arg(\"help-short\").short('h'))\n        .arg(flag(\"help\"))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 261,
+        "end_line": 288,
+        "start_byte_offset": 5572,
+        "end_byte_offset": 6130,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn verbatim_doc_comment_field() {\n    #[derive(Parser, Debug)]\n    struct Command {\n        /// This help ends in a period.\n        #[arg(long, verbatim_doc_comment)]\n        foo: bool,\n        /// This help does not end in a period.\n        #[arg(long)]\n        bar: bool,\n    }\n\n    let help = utils::get_long_help::<Command>();\n\n    assert_data_eq!(help, str![[r#\"\nUsage: clap [OPTIONS]\n\nOptions:\n      --foo\n          This help ends in a period.\n\n      --bar\n          This help does not end in a period\n\n  -h, --help\n          Print help\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2045,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 66090,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 332,
+        "end_line": 363,
+        "start_byte_offset": 6974,
+        "end_byte_offset": 7609,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn value_enum_multiline_doc_comment() {\n    #[derive(Parser, Debug)]\n    struct Command {\n        x: LoremIpsum,\n    }\n\n    #[derive(ValueEnum, Clone, PartialEq, Debug)]\n    enum LoremIpsum {\n        /// Doc comment summary\n        ///\n        /// The doc comment body is not ignored\n        Bar,\n    }\n\n    let help = utils::get_long_help::<Command>();\n\n    assert_data_eq!(help, str![[r#\"\nUsage: clap <X>\n\nArguments:\n  <X>\n          Possible values:\n          - bar: Doc comment summary\n            \n            The doc comment body is not ignored\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2092,
+        "end_line": 2095,
+        "start_byte_offset": 67642,
+        "end_byte_offset": 67812,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn before_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.before_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 291,
+        "end_line": 328,
+        "start_byte_offset": 6140,
+        "end_byte_offset": 6932,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn multiline_separates_default() {\n    #[derive(Parser, Debug)]\n    struct Command {\n        /// Multiline\n        ///\n        /// Doc comment\n        #[arg(long, default_value = \"x\")]\n        x: String,\n    }\n\n    let help = utils::get_long_help::<Command>();\n    assert_data_eq!(help, str![[r#\"\nUsage: clap [OPTIONS]\n\nOptions:\n      --x <X>\n          Multiline\n          \n          Doc comment\n          \n          [default: x]\n\n  -h, --help\n          Print help (see a summary with '-h')\n\n\"#]].raw());\n\n    // The short help should still have the default on the same line\n    let help = utils::get_help::<Command>();\n    assert_data_eq!(help, str![[r#\"\nUsage: clap [OPTIONS]\n\nOptions:\n      --x <X>  Multiline [default: x]\n  -h, --help   Print help (see more with '--help')\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2045,
+        "end_line": 2049,
+        "start_byte_offset": 66090,
+        "end_byte_offset": 66203,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    ///                      like, for real, be careful with this!\")\n    /// # ;\n    /// ```\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2052,
+        "end_line": 2088,
+        "start_byte_offset": 66371,
+        "end_byte_offset": 67498,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Free-form help text for before auto-generated short help (`-h`).\n    ///\n    /// This is often used for header, copyright, or license information.\n    ///\n    /// If [`Command::before_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .before_help(\"Some info I'd like to appear before the help info\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn before_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.before_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for before auto-generated long help (`--help`).\n    ///\n    /// This is often used for header, copyright, or license information.\n    ///\n    /// If not set, [`Command::before_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 902,
+        "end_line": 909,
+        "start_byte_offset": 37417,
+        "end_byte_offset": 37482,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "           );\n            }\n        }\n\n        Ok(())\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 947,
+        "end_line": 954,
+        "start_byte_offset": 39002,
+        "end_byte_offset": 39266,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    fn set_kind(&mut self, kind: Sp<Kind>) -> Result<(), syn::Error> {\n        match (self.kind.get(), kind.get()) {\n            (Kind::Arg(_), Kind::FromGlobal(_))\n            | (Kind::Arg(_), Kind::Subcommand(_))\n            | (Kind::Arg(_), Kind::Flatten(_))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2278,
+        "end_line": 2281,
+        "start_byte_offset": 79421,
+        "end_byte_offset": 79561,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn help(mut self, h: impl IntoResettable<StyledStr>) -> Self {\n        self.help = h.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2346,
+        "end_line": 2349,
+        "start_byte_offset": 81687,
+        "end_byte_offset": 81837,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn long_help(mut self, h: impl IntoResettable<StyledStr>) -> Self {\n        self.long_help = h.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 182,
+        "end_line": 190,
+        "start_byte_offset": 6381,
+        "end_byte_offset": 6687,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn short(mut self, s: impl IntoResettable<char>) -> Self {\n        if let Some(s) = s.into_resettable().into_option() {\n            debug_assert!(s != '-', \"short option name cannot be `-`\");\n            self.short = Some(s);\n        } else {\n            self.short = None;\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2227,
+        "end_line": 2278,
+        "start_byte_offset": 77770,
+        "end_byte_offset": 79421,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Arg {\n    /// Sets the description of the argument for short help (`-h`).\n    ///\n    /// Typically, this is a short (one line) description of the arg.\n    ///\n    /// If [`Arg::long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Only `Arg::help` is used in completion script generation in order to be concise\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// Any valid UTF-8 is allowed in the help text. The one exception is when one wishes to\n    /// include a newline in the help text and have the following text be properly aligned with all\n    /// the other help text.\n    ///\n    /// Setting `help` displays a short message to the side of the argument when the user passes\n    /// `-h` or `--help` (by default).\n    ///\n    /// ```rust\n    /// # #[cfg(feature = \"help\")] {\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"cfg\")\n    ///         .long(\"config\")\n    ///         .help(\"Some help text describing the --config arg\"))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"--help\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// The above example displays\n    ///\n    /// ```notrust\n    /// helptest\n    ///\n    /// Usage: helptest [OPTIONS]\n    ///\n    /// Options:\n    ///     --config     Some help text describing the --config arg\n    /// -h, --help       Print help information\n    /// -V, --version    Print version information\n    /// ```\n    /// [`Arg::long_help`]: Arg::long_help()\n    #[inline]\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2281,
+        "end_line": 2283,
+        "start_byte_offset": 79561,
+        "end_byte_offset": 79563,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2283,
+        "end_line": 2329,
+        "start_byte_offset": 79563,
+        "end_byte_offset": 81122,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    /// Sets the description of the argument for long help (`--help`).\n    ///\n    /// Typically this a more detailed (multi-line) message\n    /// that describes the arg.\n    ///\n    /// If [`Arg::help`] is not specified, this message will be displayed for `-h`.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Only [`Arg::help`] is used in completion script generation in order to be concise\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// Any valid UTF-8 is allowed in the help text. The one exception is when one wishes to\n    /// include a newline in the help text and have the following text be properly aligned with all\n    /// the other help text.\n    ///\n    /// Setting `help` displays a short message to the side of the argument when the user passes\n    /// `-h` or `--help` (by default).\n    ///\n    /// ```rust\n    /// # #[cfg(feature = \"help\")] {\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"cfg\")\n    ///         .long(\"config\")\n    ///         .long_help(\n    /// \"The config file used by the myprog must be in JSON format\n    /// with only valid keys and may not contain other nonsense\n    /// that cannot be read by this program. Obviously I'm going on\n    /// and on, so I'll stop now.\"))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"--help\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// The above example displays\n    ///\n    /// ```text\n    /// prog\n    ///\n    /// Usage: prog [OPTIONS]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2710,
+        "end_line": 2781,
+        "start_byte_offset": 93207,
+        "end_byte_offset": 95051,
+        "start_byte_column": 20,
+        "end_byte_column": 0
+      },
+      "content": "ches_from(vec![\n    ///         \"prog\", \"-h\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// The above example displays\n    ///\n    /// ```text\n    /// helptest\n    ///\n    /// Usage: helptest [OPTIONS]\n    ///\n    /// Options:\n    /// -h, --help       Print help information\n    /// -V, --version    Print version information\n    /// ```\n    ///\n    /// However, when --help is called\n    ///\n    /// ```rust\n    /// # #[cfg(feature = \"help\")] {\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg};\n    /// let m = Command::new(\"prog\")\n    ///     .arg(Arg::new(\"cfg\")\n    ///         .long(\"config\")\n    ///         .hide_short_help(true)\n    ///         .help(\"Some help text describing the --config arg\"))\n    ///     .get_matches_from(vec![\n    ///         \"prog\", \"--help\"\n    ///     ]);\n    /// # }\n    /// ```\n    ///\n    /// Then the following would be displayed\n    ///\n    /// ```text\n    /// helptest\n    ///\n    /// Usage: helptest [OPTIONS]\n    ///\n    /// Options:\n    ///     --config     Some help text describing the --config arg\n    /// -h, --help       Print help information\n    /// -V, --version    Print version information\n    /// ```\n    #[inline]\n    #[must_use]\n    pub fn hide_short_help(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::HiddenShortHelp)\n        } else {\n            self.unset_setting(ArgSettings::HiddenShortHelp)\n        }\n    }\n\n    /// Hides an argument from long help (`--help`).\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This does **not** hide the argument from usage strings on error\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Setting this option will cause next-line-help output style to be used\n    /// when long help (`--help`) is called.\n    ///\n    /// </div>\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1950,
+        "end_line": 1996,
+        "start_byte_offset": 62947,
+        "end_byte_offset": 64355,
+        "start_byte_column": 50,
+        "end_byte_column": 15
+      },
+      "content": "table<Str>) -> Self {\n        self.author = author.into_resettable().into_option();\n        self\n    }\n\n    /// Sets the program's description for the short help (`-h`).\n    ///\n    /// If [`Command::long_about`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// See also [`crate_description!`](crate::crate_description!).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .about(\"Does really amazing things for great people\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn about(mut self, about: impl IntoResettable<StyledStr>) -> Self {\n        self.about = about.into_resettable().into_option();\n        self\n    }\n\n    /// Sets the program's description for the long help (`--help`).\n    ///\n    /// If not set, [`Command::about`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Only [`Command::about`] (short format) is used in completion\n    /// script generation in order to be concise.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .long_about(\n    /// \"Does really amazing things to great people. Now let's talk a little\n    ///  more i"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 77,
+        "end_line": 94,
+        "start_byte_offset": 1847,
+        "end_byte_offset": 2157,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn empty_line_in_doc_comment_is_double_linefeed() {\n    /// Foo.\n    ///\n    /// Bar\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(name = \"lorem-ipsum\")]\n    struct LoremIpsum {}\n\n    let help = utils::get_long_help::<LoremIpsum>();\n    assert!(help.starts_with(\n        \"\\\nFoo.\n\nBar\n\nUsage:\"\n    ));\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3968,
+        "end_line": 3970,
+        "start_byte_offset": 133038,
+        "end_byte_offset": 133141,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_before_long_help(&self) -> Option<&StyledStr> {\n        self.before_long_help.as_ref()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3980,
+        "end_line": 3982,
+        "start_byte_offset": 133388,
+        "end_byte_offset": 133489,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_after_long_help(&self) -> Option<&StyledStr> {\n        self.after_long_help.as_ref()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 5153,
+        "end_line": 5176,
+        "start_byte_offset": 175973,
+        "end_byte_offset": 177144,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn long_help_exists_(&self) -> bool {\n        debug!(\"Command::long_help_exists\");\n        // In this case, both must be checked. This allows the retention of\n        // original formatting, but also ensures that the actual -h or --help\n        // specified by the user is sent through. If hide_short_help is not included,\n        // then items specified with hidden_short_help will also be hidden.\n        let should_long = |v: &Arg| {\n            !v.is_hide_set()\n                && (v.get_long_help().is_some()\n                    || v.is_hide_long_help_set()\n                    || v.is_hide_short_help_set()\n                    || (!v.is_hide_possible_values_set()\n                        && v.get_possible_values()\n                            .iter()\n                            .any(PossibleValue::should_show_help)))\n        };\n\n        // Subcommands aren't checked because we prefer short help for them, deferring to\n        // `cmd subcmd --help` for more.\n        self.get_long_about().is_some()\n            || self.get_before_long_help().is_some()\n            || self.get_after_long_help().is_some()\n            || self.get_arguments().any(should_long)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/flatten.rs",
+      "source_sha256": "1746485ed28f4c76079bdf3b81d55ae973d360887d2bb2e52ba9510a2b766251",
+      "range": {
+        "kind": "text",
+        "start_line": 260,
+        "end_line": 295,
+        "start_byte_offset": 6057,
+        "end_byte_offset": 6880,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flattened_enum_parent_doc_comments() {\n    use clap::CommandFactory;\n\n    /// Parent summary\n    ///\n    /// Parent details.\n    #[derive(Parser)]\n    enum Parent {\n        #[command(flatten)]\n        Child(Child),\n    }\n\n    /// Child summary\n    ///\n    /// Child details.\n    #[derive(Subcommand)]\n    enum Child {\n        Run {\n            #[arg(long)]\n            flag: bool,\n        },\n    }\n\n    for mut cmd in [Parent::command(), Parent::command_for_update()] {\n        for build in [false, true] {\n            if build {\n                cmd.build();\n            }\n            assert_eq!(cmd.get_about().unwrap().to_string(), \"Parent summary\");\n            assert_eq!(\n                cmd.get_long_about().unwrap().to_string(),\n                \"Parent summary\\n\\nParent details.\"\n            );\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2088,
+        "end_line": 2092,
+        "start_byte_offset": 67498,
+        "end_byte_offset": 67642,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    ///     .before_long_help(\"Some verbose and long info I'd like to appear before the help info\")\n    /// # ;\n    /// ```\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2095,
+        "end_line": 2131,
+        "start_byte_offset": 67812,
+        "end_byte_offset": 68908,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Sets the version for the short version (`-V`) and help messages.\n    ///\n    /// If [`Command::long_version`] is not specified, this message will be displayed for `--version`.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **TIP:** Use `clap`s convenience macro [`crate_version!`] to\n    /// automatically set your application's version to the same thing as your\n    /// crate at compile time.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .version(\"v0.1.24\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn version(mut self, ver: impl IntoResettable<Str>) -> Self {\n        self.version = ver.into_resettable().into_option();\n        self\n    }\n\n    /// Sets the version for the long version (`--version`) and help messages.\n    ///\n    /// If [`Command::version`] is not specified, this message will be displayed for `-V`.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **TIP:** Use `clap`s convenience macro [`crate_version!`] to\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2844,
+        "end_line": 2850,
+        "start_byte_offset": 96757,
+        "end_byte_offset": 96969,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn hide_long_help(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::HiddenLongHelp)\n        } else {\n            self.unset_setting(ArgSettings::HiddenLongHelp)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3962,
+        "end_line": 3964,
+        "start_byte_offset": 132867,
+        "end_byte_offset": 132960,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_before_help(&self) -> Option<&StyledStr> {\n        self.before_help.as_ref()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 51,
+        "start_byte_offset": 290,
+        "end_byte_offset": 1719,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn extract_doc_comment(attrs: &[syn::Attribute]) -> Vec<String> {\n    // multiline comments (`/** ... */`) may have LFs (`\\n`) in them,\n    // we need to split so we could handle the lines correctly\n    //\n    // we also need to remove leading and trailing blank lines\n    let mut lines: Vec<_> = attrs\n        .iter()\n        .filter(|attr| attr.path().is_ident(\"doc\"))\n        .filter_map(|attr| {\n            // non #[doc = \"...\"] attributes are not our concern\n            // we leave them for rustc to handle\n            match &attr.meta {\n                syn::Meta::NameValue(syn::MetaNameValue {\n                    value:\n                        syn::Expr::Lit(syn::ExprLit {\n                            lit: syn::Lit::Str(s),\n                            ..\n                        }),\n                    ..\n                }) => Some(s.value()),\n                _ => None,\n            }\n        })\n        .skip_while(|s| is_blank(s))\n        .flat_map(|s| {\n            let lines = s\n                .split('\\n')\n                .map(|s| {\n                    // remove one leading space no matter what\n                    let s = s.strip_prefix(' ').unwrap_or(s);\n                    s.to_owned()\n                })\n                .collect::<Vec<_>>();\n            lines\n        })\n        .collect();\n\n    while let Some(true) = lines.last().map(|s| is_blank(s)) {\n        lines.pop();\n    }\n\n    lines\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/hidden_args.rs",
+      "source_sha256": "66af5390fc43414dcf3fc9351db8641ce009ce42c757759ab732e21fda6edd42",
+      "range": {
+        "kind": "text",
+        "start_line": 149,
+        "end_line": 159,
+        "start_byte_offset": 3686,
+        "end_byte_offset": 3972,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "static HIDDEN_LONG_ARGS_SHORT_HELP: &str = \"\\\nhides long args\n\nUsage: test [OPTIONS]\n\nOptions:\n  -c, --config   Some help text describing the --config arg\n  -v, --visible  This text should be visible\n  -h, --help     Print help (see more with '--help')\n  -V, --version  Print version\n\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2417,
+        "end_line": 2420,
+        "start_byte_offset": 84156,
+        "end_byte_offset": 84309,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn display_order(mut self, ord: impl IntoResettable<usize>) -> Self {\n        self.disp_ord = ord.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 426,
+        "end_line": 438,
+        "start_byte_offset": 13232,
+        "end_byte_offset": 13546,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn option_help(opt: &Arg) -> Option<&clap::builder::StyledStr> {\n    if !opt.is_hide_long_help_set() {\n        let long_help = opt.get_long_help();\n        if long_help.is_some() {\n            return long_help;\n        }\n    }\n    if !opt.is_hide_short_help_set() {\n        return opt.get_help();\n    }\n\n    None\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 5176,
+        "end_line": 5187,
+        "start_byte_offset": 177144,
+        "end_byte_offset": 177396,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    // Should we color the help?\n    pub(crate) fn color_help(&self) -> ColorChoice {\n        #[cfg(feature = \"color\")]\n        if self.is_disable_colored_help_set() {\n            return ColorChoice::Never;\n        }\n\n        self.get_color()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2850,
+        "end_line": 2851,
+        "start_byte_offset": 96969,
+        "end_byte_offset": 96971,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4152,
+        "end_line": 4154,
+        "start_byte_offset": 139679,
+        "end_byte_offset": 139783,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn is_disable_help_flag_set(&self) -> bool {\n        self.is_set(AppSettings::DisableHelpFlag)\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

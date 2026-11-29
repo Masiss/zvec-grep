@@ -1,0 +1,398 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 29,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 33
+      },
+      "content": "//! This module contains traits that are usable with the `#[derive(...)]`\n//! macros in `clap_derive`.\n\nuse crate::builder::PossibleValue;\nuse crate::{ArgMatches, Command, Error};\nuse std::convert::Infallible;\n\nuse std::ffi::OsString;\n\n/// Parse command-line arguments into `Self`.\n///\n/// The primary one-stop-shop trait used to create an instance of a `clap`\n/// [`Command`], conduct the parsing, and turn the resulting [`ArgMatches`] back\n/// into concrete instance of the user struct.\n///\n/// This trait is primarily a convenience on top of [`FromArgMatches`] +\n/// [`CommandFactory`] which uses those two underlying traits to build the two\n/// fundamental functions `parse` which uses the `std::env::args_os` iterator,\n/// and `parse_from` which allows the consumer to supply the iterator (along\n/// with fallible options for each).\n///\n/// See also [`Subcommand`] and [`Args`].\n///\n/// <div class=\"warning\">\n///\n/// **NOTE:** Deriving requires the `derive` feature flag\n///\n/// </div>\npub trait Parser: FromArgMatches "
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/arguments.rs",
+      "source_sha256": "fcb2ec2042e6a3b87be93f288c2b189b77427681288c7334fb87e81dbb90722e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 27
+      },
+      "content": "// Copyright 2018 Guillaume Pinot (@TeXitoi) <texitoi@texitoi.eu>,\n// Kevin Knapp (@kbknapp) <kbknapp@gmail.com>, and\n// Ana Hobden (@hoverbear) <operator@hoverbear.org>\n//\n// Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or\n// http://www.apache.org/licenses/LICENSE-2.0> or the MIT license\n// <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your\n// option. This file may not be copied, modified, or distributed\n// except according to those terms.\n//\n// This work was derived from Structopt (https://github.com/TeXitoi/structopt)\n// commit#ea76fa1b1b273e65e3b0b1046643715b49bec51f which is licensed under the\n// MIT/Apache 2.0 license.\n\nuse crate::utils::get_help;\n\nuse clap::Parser;\nuse snapbox::assert_data_eq;\nuse snapbox::prelude::*;\nuse snapbox::str;\n\n#[test]\nfn required_argument() {\n    #[derive(Parser, PartialEq, Debug)]\n    struct Opt {\n        arg: i32,\n    }\n    assert_eq!(\n        Opt { arg: 42 },\n        Opt::try_parse_from([\"test\", \"42\"]).unwrap()\n    );\n    assert!(Opt::try_parse_"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 90,
+        "start_byte_offset": 2086,
+        "end_byte_offset": 3417,
+        "start_byte_column": 33,
+        "end_byte_column": 0
+      },
+      "content": ",\n    {\n        let mut matches = <Self as CommandFactory>::command().get_matches_from(itr);\n        let res = <Self as FromArgMatches>::from_arg_matches_mut(&mut matches)\n            .map_err(format_error::<Self>);\n        match res {\n            Ok(s) => s,\n            Err(e) => {\n                // Since this is more of a development-time error, we aren't doing as fancy of a quit\n                // as `get_matches_from`\n                e.exit()\n            }\n        }\n    }\n\n    /// Parse from iterator, return Err on error.\n    fn try_parse_from<I, T>(itr: I) -> Result<Self, Error>\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        let mut matches = ok!(<Self as CommandFactory>::command().try_get_matches_from(itr));\n        <Self as FromArgMatches>::from_arg_matches_mut(&mut matches).map_err(format_error::<Self>)\n    }\n\n    /// Update from iterator, [exit][Error::exit] on error.\n    ///\n    /// Unlike [`Parser::parse`], this works with an existing instance of `self`.\n    /// The assumption is that all required fields are already provided and any [`Args`] or\n    /// [`Subcommand`]s provided by the user will modify only what is specified.\n    fn update_from<I, T>(&mut self, itr: I)\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 55,
+        "start_byte_offset": 1024,
+        "end_byte_offset": 2086,
+        "start_byte_column": 33,
+        "end_byte_column": 33
+      },
+      "content": "+ CommandFactory + Sized {\n    /// Parse from `std::env::args_os()`, [exit][Error::exit] on error.\n    fn parse() -> Self {\n        let mut matches = <Self as CommandFactory>::command().get_matches();\n        let res = <Self as FromArgMatches>::from_arg_matches_mut(&mut matches)\n            .map_err(format_error::<Self>);\n        match res {\n            Ok(s) => s,\n            Err(e) => {\n                // Since this is more of a development-time error, we aren't doing as fancy of a quit\n                // as `get_matches`\n                e.exit()\n            }\n        }\n    }\n\n    /// Parse from `std::env::args_os()`, return Err on error.\n    fn try_parse() -> Result<Self, Error> {\n        let mut matches = ok!(<Self as CommandFactory>::command().try_get_matches());\n        <Self as FromArgMatches>::from_arg_matches_mut(&mut matches).map_err(format_error::<Self>)\n    }\n\n    /// Parse from iterator, [exit][Error::exit] on error.\n    fn parse_from<I, T>(itr: I) -> Self\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 446,
+        "end_line": 448,
+        "start_byte_offset": 14909,
+        "end_byte_offset": 14987,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn augment_subcommands_for_update(cmd: Command) -> Command {\n        cmd\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 441,
+        "end_line": 446,
+        "start_byte_offset": 14799,
+        "end_byte_offset": 14909,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Subcommand for Infallible {\n    fn augment_subcommands(cmd: Command) -> Command {\n        cmd\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 448,
+        "end_line": 453,
+        "start_byte_offset": 14987,
+        "end_byte_offset": 15055,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    fn has_subcommand(_name: &str) -> bool {\n        false\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 262,
+        "end_line": 279,
+        "start_byte_offset": 9369,
+        "end_byte_offset": 10115,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait Subcommand: FromArgMatches + Sized {\n    /// Append to [`Command`] so it can instantiate `Self` via\n    /// [`FromArgMatches::from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command`].\n    fn augment_subcommands(cmd: Command) -> Command;\n    /// Append to [`Command`] so it can instantiate `self` via\n    /// [`FromArgMatches::update_from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command_for_update`].\n    fn augment_subcommands_for_update(cmd: Command) -> Command;\n    /// Test whether `Self` can parse a specific subcommand\n    fn has_subcommand(name: &str) -> bool;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 116,
+        "end_line": 125,
+        "start_byte_offset": 4412,
+        "end_byte_offset": 4801,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait CommandFactory: Sized {\n    /// Build a [`Command`] that can instantiate `Self`.\n    ///\n    /// See [`FromArgMatches::from_arg_matches_mut`] for instantiating `Self`.\n    fn command() -> Command;\n    /// Build a [`Command`] that can update `self`.\n    ///\n    /// See [`FromArgMatches::update_from_arg_matches_mut`] for updating `self`.\n    fn command_for_update() -> Command;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 227,
+        "end_line": 246,
+        "start_byte_offset": 8076,
+        "end_byte_offset": 8842,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait Args: FromArgMatches + Sized {\n    /// Report the [`ArgGroup::id`][crate::ArgGroup::id] for this set of arguments\n    fn group_id() -> Option<crate::Id> {\n        None\n    }\n    /// Append to [`Command`] so it can instantiate `Self` via\n    /// [`FromArgMatches::from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command`].\n    fn augment_args(cmd: Command) -> Command;\n    /// Append to [`Command`] so it can instantiate `self` via\n    /// [`FromArgMatches::update_from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command_for_update`].\n    fn augment_args_for_update(cmd: Command) -> Command;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 342,
+        "end_line": 349,
+        "start_byte_offset": 11965,
+        "end_byte_offset": 12194,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl<T: CommandFactory> CommandFactory for Box<T> {\n    fn command() -> Command {\n        <T as CommandFactory>::command()\n    }\n    fn command_for_update() -> Command {\n        <T as CommandFactory>::command_for_update()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 168,
+        "start_byte_offset": 4432,
+        "end_byte_offset": 6294,
+        "start_byte_column": 0,
+        "end_byte_column": 46
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.md\")]\n//!\n//! This also shows that any[`Arg`] method may be used as an attribute.\n//!\n//! ### Optional\n//!\n//! By default, arguments are assumed to be [`required`][crate::Arg::required].\n//! To make an argument optional, wrap the field's type in `Option`:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.md\")]\n//!\n//! ### Defaults\n//!\n//! We've previously showed that arguments can be [`required`][crate::Arg::required] or optional.\n//! When optional, you work with a `Option` and can `unwrap_or`.  Alternatively, you can\n//! set [`#[arg(default_value_t)]`][super#arg-attributes].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.md\")]\n//!\n//! ### Subcommands\n//!\n//! Subcommands are derived with `#[derive(Subcommand)]` and be added via\n//! [`#[command(subcommand)]` attribute][super#command-attributes] on the field using that type.\n//! Each instance of a [Subcommand][crate::Subcommand] can have its own version, author(s), Args,\n//! and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.rs\")]\n//! ```\n//! We used a struct-variant to define the `add` subcommand.\n//! Alternatively, you can use a struct for your subcommand's arguments:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands_alt.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 198,
+        "end_line": 244,
+        "start_byte_offset": 7509,
+        "end_byte_offset": 9394,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/04_02_parse.md\")]\n//!\n//! A [custom parser][TypedValueParser] can be used to improve the error messages or provide additional validation:\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_validate.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_validate.md\")]\n//!\n//! See [`Arg::value_parser`][crate::Arg::value_parser] for more details.\n//!\n//! ### Argument Relations\n//!\n//! You can declare dependencies or conflicts between [`Arg`]s or even\n//! [`ArgGroup`]s.\n//!\n//! [`ArgGroup`]s  make it easier to declare relations instead of having to list\n//! each individually, or when you want a rule to apply \"any but not all\" arguments.\n//!\n//! Perhaps the most common use of [`ArgGroup`]s is to require one and *only* one\n//! argument to be present out of a given set. Imagine that you had multiple arguments, and you\n//! want one of them to be required, but making all of them required isn't feasible because perhaps\n//! they conflict with each other.\n//!\n//! [`ArgGroup`]s are automatically created for a `struct` with its\n//! [`ArgGroup::id`] being the struct's name.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_03_relations.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_03_relations.md\")]\n//!\n//! ### Custom Validation\n//!\n//! As a last resort, you can create custom errors with the basics of clap's formatting.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_04_custom.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_04_custom.md\")]\n//!\n//! ## Testing\n//!\n//! clap reports most development errors as `debug_assert!`s.  Rather than checking every\n//! subcommand, you should have a test that calls\n//! [`Command::debug_assert`][crate::Command::debug_assert]:\n//! ```rust,no_run"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 111,
+        "start_byte_offset": 3417,
+        "end_byte_offset": 4307,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "        let mut matches = <Self as CommandFactory>::command_for_update().get_matches_from(itr);\n        let res = <Self as FromArgMatches>::update_from_arg_matches_mut(self, &mut matches)\n            .map_err(format_error::<Self>);\n        if let Err(e) = res {\n            // Since this is more of a development-time error, we aren't doing as fancy of a quit\n            // as `get_matches_from`\n            e.exit()\n        }\n    }\n\n    /// Update from iterator, return Err on error.\n    fn try_update_from<I, T>(&mut self, itr: I) -> Result<(), Error>\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        let mut matches =\n            ok!(<Self as CommandFactory>::command_for_update().try_get_matches_from(itr));\n        <Self as FromArgMatches>::update_from_arg_matches_mut(self, &mut matches)\n            .map_err(format_error::<Self>)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 168,
+        "end_line": 198,
+        "start_byte_offset": 6294,
+        "end_byte_offset": 7509,
+        "start_byte_column": 46,
+        "end_byte_column": 0
+      },
+      "content": "\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! For example, if you have arguments of specific values you want to test for, you can derive\n//! [`ValueEnum`][super#valueenum-attributes]\n//! (any [`PossibleValue`] builder function can be used as a `#[value]` attribute on enum variants).\n//!\n//! This allows you specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!\n//! More generally, you can validate and parse into any data type with [`Arg::value_parser`].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/04_02_parse.rs\")]\n//! ```\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 527,
+        "end_line": 530,
+        "start_byte_offset": 17335,
+        "end_byte_offset": 17476,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand(self, subcmd: impl Into<Self>) -> Self {\n        let subcmd = subcmd.into();\n        self.subcommand_internal(subcmd)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1852,
+        "end_line": 1911,
+        "start_byte_offset": 60136,
+        "end_byte_offset": 61844,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl Command {\n    /// (Re)Sets the program's name.\n    ///\n    /// See [`Command::new`] for more details.\n    ///\n    /// # Examples\n    ///\n    /// ```ignore\n    /// let cmd = clap::command!()\n    ///     .name(\"foo\");\n    ///\n    /// // continued logic goes here, such as `cmd.get_matches()` etc.\n    /// ```\n    #[must_use]\n    pub fn name(mut self, name: impl Into<Str>) -> Self {\n        self.name = name.into();\n        self\n    }\n\n    /// Overrides the runtime-determined name of the binary for help and error messages.\n    ///\n    /// This should only be used when absolutely necessary, such as when the binary name for your\n    /// application is misleading, or perhaps *not* how the user should invoke your program.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **TIP:** When building things such as third party `cargo`\n    /// subcommands, this setting **should** be used!\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This *does not* change or set the name of the binary file on\n    /// disk. It only changes what clap thinks the name is for the purposes of\n    /// error or help messages.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"My Program\")\n    ///      .bin_name(\"my_binary\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn bin_name(mut self, name: impl IntoResettable<String>) -> Self {\n        self.bin_name = name.into_resettable().into_option();\n        self\n    }\n\n    /// Overrides the runtime-determined display name of the program for help and error messages.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 336,
+        "end_line": 345,
+        "start_byte_offset": 13652,
+        "end_byte_offset": 14079,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static UPDATE_HELP: &str = r\"\nWith no toolchain specified, the `update` command updates each of the\ninstalled toolchains from the official release channels, then updates\nrustup itself.\n\nIf given a toolchain argument then `update` updates that toolchain,\nthe same as `rustup toolchain install`.\n\n'toolchain' specifies a toolchain name, such as 'stable', 'nightly',\nor '1.8.0'. For more information see `rustup help toolchain`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 96,
+        "start_byte_offset": 5325,
+        "end_byte_offset": 6466,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! - Easier to reuse, e.g. [clap-verbosity-flag](https://crates.io/crates/clap-verbosity-flag)\n//!\n//! The [Builder API][crate::_tutorial] is a lower-level API that someone might want to use for\n//! - Faster compile times if you aren't already using other procedural macros\n//! - More flexibility, e.g. you can look up the [argument's values][crate::ArgMatches::get_many],\n//!   their [ordering with other arguments][crate::ArgMatches::indices_of], and [what set\n//!   them][crate::ArgMatches::value_source].  The Derive API can only report values and not\n//!   indices of or other data.\n//!\n//! You can [interop between Derive and Builder APIs][crate::_derive#mixing-builder-and-derive-apis].\n//!\n//! ### Why is there a default subcommand of help?\n//!\n//! There is only a default subcommand of `help` when other subcommands have been defined manually. So it's opt-in(ish), being that you only get a `help` subcommand if you're actually using subcommands.\n//!\n//! Also, if the user defined a `help` subcommand themselves, the auto-generated one wouldn't be added (meaning it's only generated if the user hasn't defined one themselves).\n//!\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3367,
+        "end_line": 3416,
+        "start_byte_offset": 113315,
+        "end_byte_offset": 115113,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    ///     &[\"1\", \"2\", \"3\"]\n    /// );\n    /// assert!(matches.subcommand_matches(\"sub\").is_some());\n    /// ```\n    pub fn subcommand_precedence_over_arg(self, yes: bool) -> Self {\n        if yes {\n            self.setting(AppSettings::SubcommandPrecedenceOverArg)\n        } else {\n            self.unset_setting(AppSettings::SubcommandPrecedenceOverArg)\n        }\n    }\n\n    /// Allows [`subcommands`] to override all requirements of the parent command.\n    ///\n    /// For example, if you had a subcommand or top level application with a required argument\n    /// that is only required as long as there is no subcommand present,\n    /// using this setting would allow you to set those arguments to [`Arg::required(true)`]\n    /// and yet receive no error so long as the user uses a valid subcommand instead.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This defaults to false (using subcommand does *not* negate requirements)\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// This first example shows that it is an error to not use a required argument\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, error::ErrorKind};\n    /// let err = Command::new(\"myprog\")\n    ///     .subcommand_negates_reqs(true)\n    ///     .arg(Arg::new(\"opt\").required(true))\n    ///     .subcommand(Command::new(\"test\"))\n    ///     .try_get_matches_from(vec![\n    ///         \"myprog\"\n    ///     ]);\n    /// assert!(err.is_err());\n    /// assert_eq!(err.unwrap_err().kind(), ErrorKind::MissingRequiredArgument);\n    /// # ;\n    /// ```\n    ///\n    /// This next example shows that it is no longer error to not use a required argument if a\n    /// valid subcommand is used.\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 603,
+        "end_line": 641,
+        "start_byte_offset": 18619,
+        "end_byte_offset": 20394,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn write_positionals_of(p: &Command) -> String {\n    debug!(\"write_positionals_of;\");\n\n    let mut ret = vec![];\n\n    // Completions for commands that end with two Vec arguments require special care.\n    // - You can have two Vec args separated with a custom value terminator.\n    // - You can have two Vec args with the second one set to last (raw sets last)\n    //   which will require a '--' separator to be used before the second argument\n    //   on the command-line.\n    //\n    // We use the '-S' _arguments option to disable completion after '--'. Thus, the\n    // completion for the second argument in scenario (B) does not need to be emitted\n    // because it is implicitly handled by the '-S' option.\n    // We only need to emit the first catch-all.\n    //\n    // Have we already emitted a catch-all multi-valued positional argument\n    // without a custom value terminator?\n    let mut catch_all_emitted = false;\n\n    for arg in p.get_positionals() {\n        debug!(\"write_positionals_of:iter: arg={}\", arg.get_id());\n\n        let num_args = arg.get_num_args().expect(\"built\");\n        let is_multi_valued = num_args.max_values() > 1;\n\n        if catch_all_emitted && (arg.is_last_set() || is_multi_valued) {\n            // This is the final argument and it also takes multiple arguments.\n            // We've already emitted a catch-all positional argument so we don't need\n            // to emit anything for this argument because it is implicitly handled by\n            // the use of the '-S' _arguments option.\n            continue;\n        }\n\n        let cardinality_value;\n        // If we have any subcommands, we'll emit a catch-all argument, so we shouldn't\n        // emit one here.\n        let cardinality = if is_multi_valued && !p.has_subcommands() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 51,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1735,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "// Contributing\n//\n// New example code:\n// - Please update the corresponding section in the derive tutorial\n// - Building: They must be added to `Cargo.toml` with the appropriate `required-features`.\n// - Testing: Ensure there is a markdown file with [trycmd](https://docs.rs/trycmd) syntax\n//\n// See also the general CONTRIBUTING\n\n//! ## Tutorial for the Derive API\n//!\n//! *See the side bar for the Table of Contents*\n//!\n//! ## Quick Start\n//!\n//! You can create an application declaratively with a `struct` and some\n//! attributes.\n//!\n//! First, ensure `clap` is available with the [`derive` feature flag][crate::_features]:\n//! ```console\n//! $ cargo add clap --features derive\n//! ```\n//!\n//! Here is a preview of the type of application you can make:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/01_quick.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/01_quick.md\")]\n//!\n//! See also\n//! - [FAQ: When should I use the builder vs derive APIs?][crate::_faq#when-should-i-use-the-builder-vs-derive-apis]\n//! - The [cookbook][crate::_cookbook] for more application-focused examples\n//!\n//! ## Configuring the Parser\n//!\n//! You use derive [`Parser`][crate::Parser] to start building a parser.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/02_apps.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/02_apps.md\")]\n//!\n//! You can use [`#[command(version, about)]` attribute defaults][super#command-attributes] on the struct to fill these fields in from your `Cargo.toml` file.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/02_crate.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/02_crate.md\")]\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 412,
+        "end_line": 424,
+        "start_byte_offset": 14048,
+        "end_byte_offset": 14296,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Subcommand for () {\n    fn augment_subcommands(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn augment_subcommands_for_update(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn has_subcommand(_name: &str) -> bool {\n        false\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/help.rs",
+      "source_sha256": "dc3c6c92e309e31ed2f294da20be59505a4881bf7a4478fb17735e41027d95e4",
+      "range": {
+        "kind": "text",
+        "start_line": 204,
+        "end_line": 240,
+        "start_byte_offset": 5590,
+        "end_byte_offset": 6489,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn derive_generated_error_has_full_context() {\n    #[derive(Debug, Parser)]\n    #[command(subcommand_negates_reqs = true)]\n    struct Opts {\n        #[arg(long)]\n        req_str: String,\n\n        #[command(subcommand)]\n        cmd: Option<SubCommands>,\n    }\n\n    #[derive(Debug, Parser)]\n    enum SubCommands {\n        Sub {\n            #[arg(short, long, action = clap::ArgAction::Count)]\n            verbose: u8,\n        },\n    }\n\n    let result = Opts::try_parse_from([\"test\", \"sub\"]);\n    assert!(\n        result.is_err(),\n        \"`SubcommandsNegateReqs` with non-optional `req_str` should fail: {:?}\",\n        result.unwrap()\n    );\n\n    let expected = str![[r#\"\nerror: the following required argument was not provided: req_str\n\nUsage: clap --req-str <REQ_STR>\n       clap <COMMAND>\n\nFor more information, try '--help'.\n\n\"#]];\n    assert_data_eq!(result.unwrap_err().to_string(), expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 402,
+        "end_line": 410,
+        "start_byte_offset": 13884,
+        "end_byte_offset": 14046,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Args for () {\n    fn augment_args(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn augment_args_for_update(cmd: Command) -> Command {\n        cmd\n    }\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 2
+}

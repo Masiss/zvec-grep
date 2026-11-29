@@ -1,0 +1,998 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/WorkLogController.cs",
+      "source_sha256": "94d8d40190379e2cd5b1f16ae2c96f4049a4f21e919989fd579c5ff7d7d35df6",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 30,
+        "start_byte_offset": 781,
+        "end_byte_offset": 1319,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult WorkLogList(SearchEmployeeWorkLogModel model, OptionResult option)\n        {\n            // Ép phạm vi loại log để không lộ \"Error\" dù client có truyền Type/Types khác.\n            // (Trang /setting/index?type=worklogs là trang quản trị nên vẫn hiển thị IP/UserAgent.)\n            model.Type = null;\n            model.Types = _userLogTypes;\n\n            var result = _coreService.EmployeeWorkLogMany(model, option);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/WorkLogController.cs",
+      "source_sha256": "94d8d40190379e2cd5b1f16ae2c96f4049a4f21e919989fd579c5ff7d7d35df6",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 20,
+        "start_byte_offset": 179,
+        "end_byte_offset": 781,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class EmployeeController\n    {\n        #region NHAT KY HOAT DONG\n\n        // Các loại log nghiệp vụ được phép hiển thị cho người dùng cuối (KHÔNG bao gồm \"Error\").\n        private static readonly List<string> _userLogTypes =\n            new List<string>() { \"Create\", \"Edit\", \"Delete\", \"Info\" };\n\n        /// <summary>\n        /// Nhật ký hoạt động dành cho NGƯỜI DÙNG: chỉ trả log nghiệp vụ (Create/Edit/Delete/Info),\n        /// ẩn hoàn toàn log lỗi (Error) và thông tin kỹ thuật (IP/UserAgent).\n        /// </summary>\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/WorkLogController.cs",
+      "source_sha256": "94d8d40190379e2cd5b1f16ae2c96f4049a4f21e919989fd579c5ff7d7d35df6",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 49,
+        "start_byte_offset": 1319,
+        "end_byte_offset": 2128,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        /// <summary>\n        /// Nhật ký hoạt động dành cho QUẢN TRỊ: chỉ xem log nghiệp vụ và thông tin kỹ thuật.\n        /// Log lỗi hệ thống (Error) bị chặn ở tầng service, không load lên màn hình.\n        /// </summary>\n        public ActionResult WorkLogAdminList(SearchEmployeeWorkLogModel model, OptionResult option)\n        {\n            if (_authData == null || !_authData.IsAdmin)\n            {\n                return Json(new { Success = false, Message = \"Bạn không có quyền xem nhật ký quản trị.\" },\n                    JsonRequestBehavior.AllowGet);\n            }\n\n            var result = _coreService.EmployeeWorkLogMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 71,
+        "start_byte_offset": 1694,
+        "end_byte_offset": 3497,
+        "start_byte_column": 32,
+        "end_byte_column": 0
+      },
+      "content": "rks = EmployeeChangeRequestHisWorkProcessList(result.Id);\n\n                result.Documents = EmployeeChangeRequestDocumentList(result.Id);\n                result.HistoryDocuments = EmployeeChangeRequestHisDocumentList(result.Id);\n            }\n\n            return result;\n        }\n\n        public EmployeeChangeRequestDetailViewModel EmployeeChangeRequestDetailOne(int id)\n        {\n            CheckDbConnect();\n            var sql = \"select * from EmployeeChangeRequestDetails where ChangeRequestId = \" + id + \" \";\n            var result = Context.Database.SqlQuery<EmployeeChangeRequestDetailViewModel>(sql).FirstOrDefault();\n            if (result != null)\n            {\n                result.ThuongTru_Address = GetAddress(result.ThuongTru_Tinh, result.ThuongTru_Quan, result.ThuongTru_Phuong, result.ThuongTru_Duong);\n                result.QueQuan_Address = GetAddress(result.QueQuan_Tinh, result.QueQuan_Quan, result.QueQuan_Phuong, result.QueQuan_Duong);\n                result.TamTru_Address = GetAddress(result.TamTru_Tinh, result.TamTru_Quan, result.TamTru_Phuong, result.TamTru_Duong);\n                result.NoiCapKhaiSinh_Address = GetAddress(result.NoiCapKhaiSinh_Tinh, result.NoiCapKhaiSinh_Quan, result.NoiCapKhaiSinh_Phuong, \"\");\n\n                var opt1 = OptionValueBaseList(\"DanToc\");\n                var opt2 = OptionValueBaseList(\"TonGiao\");\n                var opt3 = OptionValueBaseList(\"TrinhDoDaoTao\");\n                var opt4 = OptionValueBaseList(\"KhuVuc\");\n                var opt7 = OptionValueBaseList(\"TinhTrangHonNhan\");\n                var opt8 = OptionValueBaseList(\"HinhThucDaoTao\");\n                var opt10 = OptionValueBaseList(\"ChuyenNganh\");\n                var opt11 = OptionValueBaseList(\"NoiCapCMND\");\n\n                var schools = SchoolBaseList();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/TestController.cs",
+      "source_sha256": "ef331600e8ec6b6291bca9aa6fc19f4bdc4b14ac7301439a755663cc6e75f72e",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 23,
+        "start_byte_offset": 616,
+        "end_byte_offset": 641,
+        "start_byte_column": 28,
+        "end_byte_column": 53
+      },
+      "content": "Logs = new List<string>()"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 98,
+        "start_byte_offset": 2388,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 231,
+        "end_line": 231,
+        "start_byte_offset": 9160,
+        "end_byte_offset": 9215,
+        "start_byte_column": 8,
+        "end_byte_column": 63
+      },
+      "content": "public IList<UserLoginInfo> CurrentLogins { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 13,
+        "start_byte_offset": 302,
+        "end_byte_offset": 350,
+        "start_byte_column": 8,
+        "end_byte_column": 56
+      },
+      "content": "public IList<UserLoginInfo> Logins { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 99,
+        "start_byte_offset": 3787,
+        "end_byte_offset": 3891,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OrganizationViewMany(new SearchOrganizationModel\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 116,
+        "start_byte_offset": 4900,
+        "end_byte_offset": 6625,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public EmployeeChangeRequestHistoryDetailViewModel EmployeeChangeRequestHistoryDetailOne(int id)\n        {\n            CheckDbConnect();\n            var sql = \"select * from EmployeeChangeRequestHistoryDetails where ChangeRequestId = \" + id + \" \";\n            var result = Context.Database.SqlQuery<EmployeeChangeRequestHistoryDetailViewModel>(sql).FirstOrDefault();\n            if (result != null)\n            {\n                result.ThuongTru_Address = GetAddress(result.ThuongTru_Tinh, result.ThuongTru_Quan, result.ThuongTru_Phuong, result.ThuongTru_Duong);\n                result.QueQuan_Address = GetAddress(result.QueQuan_Tinh, result.QueQuan_Quan, result.QueQuan_Phuong, result.QueQuan_Duong);\n                result.TamTru_Address = GetAddress(result.TamTru_Tinh, result.TamTru_Quan, result.TamTru_Phuong, result.TamTru_Duong);\n                result.NoiCapKhaiSinh_Address = GetAddress(result.NoiCapKhaiSinh_Tinh, result.NoiCapKhaiSinh_Quan, result.NoiCapKhaiSinh_Phuong, \"\");\n\n                var opt1 = OptionValueBaseList(\"DanToc\");\n                var opt2 = OptionValueBaseList(\"TonGiao\");\n                var opt3 = OptionValueBaseList(\"TrinhDoDaoTao\");\n                var opt4 = OptionValueBaseList(\"KhuVuc\");\n                var opt7 = OptionValueBaseList(\"TinhTrangHonNhan\");\n                var opt8 = OptionValueBaseList(\"HinhThucDaoTao\");\n                var opt10 = OptionValueBaseList(\"ChuyenNganh\");\n                var opt11 = OptionValueBaseList(\"NoiCapCMND\");\n\n                var schools = SchoolBaseList();\n                var countries = CountryBaseList(80);\n                var nations = NationBaseList();\n\n                result.ObjDanToc = opt1.FirstOrDefault(x => x.Id == result.DanToc);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogQueue.cs",
+      "source_sha256": "ac5aa6979c80bc06304d1a23b425c1c7cefdc84e53bd161fac46cfb437037a0c",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 29,
+        "start_byte_offset": 876,
+        "end_byte_offset": 1101,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "static WorkLogQueue()\n        {\n            var thread = new Thread(BackgroundLoop)\n            {\n                IsBackground = true,\n                Name = \"WorkLogFlush\"\n            };\n            thread.Start();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ImportController.cs",
+      "source_sha256": "0b65217ffcbdb9062b1a4d6cde90ae9c5fe60d5c807aeb88217c0bbeb51865d8",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 97,
+        "start_byte_offset": 1977,
+        "end_byte_offset": 3703,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public JsonResult OptimizeImportFileModel(OptimizeImportFileModel model)\n        {\n            switch (model.Step)\n            {\n                case 1:\n                    {\n                        var srclist = new List<BaseItem>();\n                        var result = new List<string>();\n                        switch (model.Type)\n                        {\n                            case 1:\n                                {\n                                    srclist = _coreService.CountryBaseList(80);\n                                }\n                                break;\n                            case 2:\n                                {\n                                    srclist = _coreService.Context.Districts.Select(x => new BaseItem\n                                    {\n                                        Id = x.Id,\n                                        Name = x.Name\n                                    }).ToList();\n                                }\n                                break;\n                            case 3:\n                                {\n                                    srclist = _coreService.Context.Wards.Select(x => new BaseItem()\n                                    {\n                                        Id = x.Id,\n                                        Name = x.Name\n                                    }).ToList();\n                                }\n                                break;\n                            case 4:\n                                {\n                                    srclist = _coreService.Context.OptionValues.Where(x => x.Type == \"NoiCapCMND\").Select(x => new BaseItem()\n                                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 591,
+        "end_line": 617,
+        "start_byte_offset": 25804,
+        "end_byte_offset": 27557,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "                                   var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n                                        }\n                                    }\n                                }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/OtherCategoryController.cs",
+      "source_sha256": "9f7ddfa32559550fa9fc2123d6075d38061f4c308068e1880898bdcc4f8e4d6c",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 31,
+        "start_byte_offset": 657,
+        "end_byte_offset": 890,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ProcedureList(SearchProcedureModel model, OptionResult option)\n        {\n            var result = _coreService.ProcedureMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 486,
+        "start_byte_offset": 18552,
+        "end_byte_offset": 20308,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "                          {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n                                    var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Processes/ProcessMany.cs",
+      "source_sha256": "417578882d6569e535a829775063f231981373f4e50f4b0043e14094c7374783",
+      "range": {
+        "kind": "text",
+        "start_line": 74,
+        "end_line": 114,
+        "start_byte_offset": 2518,
+        "end_byte_offset": 4224,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "           AllowModify = x.AllowModify,\n                UseModify = x.UseModify\n            });\n            var result = new QueryResult<ProcessViewModel>(r, optionResult);\n\n            if (result.Many.Any())\n            {\n                var modules = OptionValueBaseList(\"PhanHe\");\n                var opt = OptionValueBaseList(\"LoaiDoiTuongPheDuyet\");\n                var ids = result.Many.Select(x => x.Id).ToList();\n\n                var steps = Context.ProcessSteps.Where(x => ids.Contains(x.ProcessId)).OrderBy(x => x.Step).ToList();\n                var empIds = steps.Where(x => x.Preview && x.EmployeeId.HasValue).Select(x => x.EmployeeId.Value)\n                    .Distinct().ToList();\n\n                var emps = EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    Ids = empIds\n                });\n\n                foreach (var item in result.Many)\n                {\n                    item.StepNames = new List<string>();\n                    item.PreviewNames = new List<string>();\n                    item.Module = modules.FirstOrDefault(x => x.Code == item.ModuleCode);\n                    var st = steps.Where(x => x.ProcessId == item.Id && !x.Preview).ToList();\n\n                    foreach (var s in st)\n                    {\n                        var o = opt.FirstOrDefault(x => x.Code == s.Type + \"\");\n                        if (o != null)\n                        {\n                            item.StepNames.Add(\"Bước \" + s.Step + \": \" + o.Name);\n                        }\n                    }\n\n                    st = steps.Where(x => x.ProcessId == item.Id && x.Preview).ToList();\n\n                    foreach (var s in st)\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 564,
+        "end_line": 591,
+        "start_byte_offset": 24354,
+        "end_byte_offset": 25804,
+        "start_byte_column": 77,
+        "end_byte_column": 1
+      },
+      "content": "\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n\n                                        }\n\n                                        if (i.ObjInterviewer != null)\n                                        {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ProcessController.cs",
+      "source_sha256": "b293740cd2b19a96993aac178c54b39d68430669a4d1da68c24cab4a1cfd206a",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 23,
+        "start_byte_offset": 432,
+        "end_byte_offset": 659,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ProcessList(SearchProcessModel model, OptionResult option)\n        {\n            var result = _coreService.ProcessMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 486,
+        "end_line": 488,
+        "start_byte_offset": 20308,
+        "end_byte_offset": 20464,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 454,
+        "end_line": 461,
+        "start_byte_offset": 17726,
+        "end_byte_offset": 18098,
+        "start_byte_column": 32,
+        "end_byte_column": 9
+      },
+      "content": "eeId);\n\n            CheckAndInsertOrgs(result.Where(x => x.BoPhan.HasValue()).Select(x => x.BoPhan).Distinct().ToList(), _authData.EmployeeId, false);\n            CheckAndInsertJobPositions(result.Where(x => x.ViTriCongTac.HasValue()).Select(x => x.ViTriCongTac).Distinct().ToList(),\n                _authData.EmployeeId, true);\n\n            return result.Count;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProcessController.cs",
+      "source_sha256": "447f51a61715d79071317a015360413452f2aa56903ae1a3f3803b9369ce8b85",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 23,
+        "start_byte_offset": 426,
+        "end_byte_offset": 653,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ProcessList(SearchProcessModel model, OptionResult option)\n        {\n            var result = _coreService.ProcessMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 22,
+        "start_byte_offset": 396,
+        "end_byte_offset": 629,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult WarehouseList(SearchWarehouseModel model, OptionResult option)\n        {\n            var result = _coreService.WarehouseMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/DocumentController.cs",
+      "source_sha256": "a3b4d9991289a390289e521a63d8012094ffa8f2071f4c7666693d2903cf6eab",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 37,
+        "start_byte_offset": 993,
+        "end_byte_offset": 1188,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult TrainingDocumentBaseList()\n        {\n            var result = _tranService.TrainingDocumentBaseList();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogMany.cs",
+      "source_sha256": "bf56c2789fbd0b0ab1000f45d310519d9d80bd81bccfffe686578c415d390be3",
+      "range": {
+        "kind": "text",
+        "start_line": 76,
+        "end_line": 119,
+        "start_byte_offset": 3452,
+        "end_byte_offset": 5188,
+        "start_byte_column": 61,
+        "end_byte_column": 0
+      },
+      "content": "cả ObjectType lẫn ObjectId đều rỗng/null).\n            if (model.IgnoreEmptyObject)\n            {\n                query = query.Where(x =>\n                    (x.ObjectType != null && x.ObjectType != \"\") ||\n                    (x.ObjectId != null && x.ObjectId != \"\"));\n            }\n            // Loại bỏ log do hệ thống tự ghi (không có người thực hiện).\n            if (model.IgnoreSystem)\n            {\n                query = query.Where(x => x.PerformBy != null);\n            }\n            var r = query.Select(x => new EmployeeWorkLogViewModel()\n            {\n                Id = x.Id,\n                Date = x.Date,\n                Message = x.Message,\n                Type = x.Type,\n                PerformBy = x.PerformBy,\n                ObjectId = x.ObjectId,\n                ObjectType = x.ObjectType,\n                IP = x.IP,\n                UserAgent = x.UserAgent,\n                Note = x.Note\n            });\n            r = r.OrderByDescending(x => x.Date);\n            var result = new QueryResult<EmployeeWorkLogViewModel>(r, option);\n\n            if (result.Many.Any())\n            {\n                var users = EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    Ids = result.Many.Where(x => x.PerformBy.HasValue).Select(x => x.PerformBy.Value).Distinct().ToList(),\n                    HasAdmin = true\n                });\n\n                foreach (var item in result.Many)\n                {\n                    item.Message = NormalizeWorkLogMessage(item.Message);\n                    item.Note = FormatNoteNumbersForDisplay(item.Note);\n\n                    var u = users.FirstOrDefault(x => x.Id == item.PerformBy);\n                    if (u != null)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 540,
+        "end_line": 564,
+        "start_byte_offset": 21259,
+        "end_byte_offset": 22910,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              format = PictureType.GIF;\n                                                }\n                                                break;\n                                            case \".bmp\":\n                                                {\n                                                    resave = true;\n                                                    var image = Image.FromFile(fp);\n                                                    fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                    image.Save(fp);\n                                                    image.Dispose();\n                                                    format = PictureType.JPEG;\n                                                }\n                                                break;\n                                        }\n\n                                        byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                        int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                        //Add a picture shape and set its position \n                                        IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                        IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                        anchor.Dx1 = 0;\n                                        anchor.Dy1 = 0;\n                                        anchor.Col1 = 0;\n                                        anchor.Row1 = i + 1;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/TimekeepingController.cs",
+      "source_sha256": "10da3b8d4cb350d5b99fc757fb6c49887d3e4dfa7425ae8d6872f74bcc07e16e",
+      "range": {
+        "kind": "text",
+        "start_line": 413,
+        "end_line": 417,
+        "start_byte_offset": 15025,
+        "end_byte_offset": 15256,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult WorkShiftList(SearchWorkShiftModel model, OptionResult option)\n        {\n            var result = _cbService.WorkShiftMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 587,
+        "end_line": 608,
+        "start_byte_offset": 25189,
+        "end_byte_offset": 26817,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              case \".bmp\":\n                                                        {\n                                                            resave = true;\n                                                            var image = Image.FromFile(fp);\n                                                            fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                            image.Save(fp);\n                                                            image.Dispose();\n                                                            format = PictureType.JPEG;\n                                                        }\n                                                        break;\n                                                }\n\n                                                byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                                int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                                //Add a picture shape and set its position \n                                                IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                                IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                                anchor.Dx1 = 0;\n                                                anchor.Dy1 = 0;\n                                                anchor.Col1 = 1;\n                                                anchor.Row1 = i + 7;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Mapi/EmployeeController.cs",
+      "source_sha256": "e456c6a30be3c1b441dda1fee10815e931834ae6443749656ef56e98084bef31",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 104,
+        "start_byte_offset": 3463,
+        "end_byte_offset": 4232,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[Route(\"WordProcessList\")]\n        [HttpGet]\n        public List<WorkProcessModel> WordProcessList(SearchEmployeeWorkProcessModel model, OptionResult option)\n        {\n            var data =\n                _coreService.EmployeeWorkProcessMany(model, option);\n\n            var result = data.Many.Select(x => new WorkProcessModel\n            {\n                TuNgay = x.StartDate.FormatDate(),\n                DenNgay = x.EndDate.HasValue ? x.EndDate.Value.FormatDate() : \"\",\n                PhongBanCongTruong = x.ObjOrganization.IfNotNull(y => y.Name, \"\"),\n                ViTriCongTac = x.ObjJobPosition.IfNotNull(y => y.Name, \"\"),\n                QuanLyTrucTiep = x.Owner.IfNotNull(y => y.FullName, \"\")\n            }).ToList();\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeWorkLog.cs",
+      "source_sha256": "1907b46a73b4c20b90cbb938db8828f3cc42f75913560972e364e9e4a4cfeb76",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 34,
+        "start_byte_offset": 525,
+        "end_byte_offset": 1561,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public partial class EmployeeWorkLog\n    {\n        public Guid Id { get; set; }\n        public string Keyword { get; set; }\n        public System.DateTime Date { get; set; }\n        public string Type { get; set; }\n        public Nullable<System.Guid> PerformBy { get; set; }\n        public string ObjectType { get; set; }\n        public string ObjectId { get; set; }\n        public string Message { get; set; }\n        public string IP { get; set; }\n        public string UserAgent { get; set; }\n        public string Note { get; set; }\n\n        // Đánh dấu log chẩn đoán đăng nhập nội bộ (login by/AD domain/check email/...), tính SẴN\n        // lúc ghi (xem WriteLog trong WorkLogCommand.cs) thay vì so 13 điều kiện NOT LIKE trên\n        // Message mỗi lần đọc — điều kiện đó không dùng được index, quét toàn bảng mỗi lần load\n        // /employee/WorkLogList (thêm 20/08/2026, xem DB/alter_EmployeeWorkLogs_IsInternal.sql).\n        public bool IsInternal { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 379,
+        "end_line": 416,
+        "start_byte_offset": 14916,
+        "end_byte_offset": 16602,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public JsonResult ImportCbFamilyReduce(ImporterEditModel model)\n        {\n\n            var a = DateTime.Now.AddMonths(-720);\n            switch (model.Step)\n            {\n                case 1: // đọc danh sách\n                    {\n                        if (model.File.HasValue())\n                        {\n                            var fp = FileComponent.GetFullPath(model.File);\n                            if (System.IO.File.Exists(fp))\n                            {\n                                var excel = new ExcelComponent(fp);\n                                var rows = excel.GetDataRows(1, 27, null);\n                                var list = new List<List<string>>();\n                                foreach (var row in rows)\n                                {\n                                    list.Add(((IEnumerable)row).Cast<object>().Select(x => x.ToString()).ToList());\n                                }\n\n                                list = list.Skip(1).ToList();\n\n                                var result = new List<ImportCbFamilyReduceModel>();\n\n                                for (int i = 0; i < list.Count; i++)\n                                {\n                                    var item = list[i];\n                                    if (item[2] != \"NULL\")\n                                    {\n                                        var r = new ImportCbFamilyReduceModel { };\n                                        r.STT = item[0];\n                                        r.NNT_HoTen = item[1];\n                                        r.NNT_MST = item[2];\n                                        r.NPT_Hoten = item[3];\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 564,
+        "end_line": 569,
+        "start_byte_offset": 22910,
+        "end_byte_offset": 23178,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                        IPicture picture = drawing.CreatePicture(anchor, pictureIdx);\n\n                                        //Automatically adjust the image size \n                                        try\n                                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryCategoryController.cs",
+      "source_sha256": "60f9ba917d2d816a5d2f4610e459c46d600d11c77dcb89d52bddc31f82befe18",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 256,
+        "start_byte_offset": 9245,
+        "end_byte_offset": 9489,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult FamilyReduceList(SearchCbFamilyReduceModel model, OptionResult option)\n        {\n            var result = _cbService.CbFamilyReduceMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ImportController.cs",
+      "source_sha256": "0b65217ffcbdb9062b1a4d6cde90ae9c5fe60d5c807aeb88217c0bbeb51865d8",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 23,
+        "start_byte_offset": 439,
+        "end_byte_offset": 690,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ImportStructureList(SearchImportStructureModel model, OptionResult option)\n        {\n            var result = _coreService.ImportStructureMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 438,
+        "end_line": 459,
+        "start_byte_offset": 17233,
+        "end_byte_offset": 18552,
+        "start_byte_column": 2,
+        "end_byte_column": 14
+      },
+      "content": "                                      body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n\n                                        }\n\n                                        if (i.ObjInterviewer != null)\n              "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 584,
+        "end_line": 590,
+        "start_byte_offset": 21882,
+        "end_byte_offset": 22208,
+        "start_byte_column": 13,
+        "end_byte_column": 9
+      },
+      "content": "ystem.IO.File.WriteAllText(fp, _coreService.Serializer.Serialize(result), Encoding.UTF8);\n\n            CheckAndInsertOptionValues(result.Where(x => x.HinhThuc.HasValue()).Select(x => x.HinhThuc).Distinct().ToList(),\n                \"HinhThucKhenThuongKyLuat\", _authData.EmployeeId);\n\n            return result.Count;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 608,
+        "end_line": 618,
+        "start_byte_offset": 26817,
+        "end_byte_offset": 27437,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                                IPicture picture = drawing.CreatePicture(anchor, pictureIdx);\n\n                                                //Automatically adjust the image size \n                                                try\n                                                {\n                                                    picture.Resize((double)1, 1);\n                                                }\n                                                catch (Exception e)\n                                                {\n                                                    picture.Resize();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 59,
+        "start_byte_offset": 663,
+        "end_byte_offset": 2571,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class CoreService\n    {\n        private static readonly Regex WorkLogMessageObjectGuidSuffixRegex = new Regex(\n            @\"\\s+của\\s+[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\",\n            RegexOptions.Compiled);\n\n        private static string NormalizeWorkLogMessage(string message)\n        {\n            if (string.IsNullOrEmpty(message))\n                return message;\n\n            return WorkLogMessageObjectGuidSuffixRegex.Replace(message, \"\").Trim();\n        }\n\n        // Cùng danh sách tiền tố đang lọc bằng NOT LIKE trong EmployeeWorkLogMany (WorkLogMany.cs) —\n        // chuyển sang tính MỘT LẦN lúc ghi, lưu vào cột IsInternal, để lúc đọc lọc bằng \"=\" thay vì\n        // so chuỗi trên toàn bảng mỗi lần load /employee/WorkLogList. Thêm tiền tố mới thì sửa CẢ\n        // HAI chỗ cho tới khi WorkLogMany bỏ hẳn nhánh NOT LIKE (giữ tạm làm lưới an toàn cho các\n        // dòng ghi trước khi cột này tồn tại — xem DB/alter_EmployeeWorkLogs_IsInternal.sql).\n        private static readonly string[] InternalLoginMessagePrefixes =\n        {\n            \"login by: \", \"login by \", \"check local:\", \"user check local:\", \"user org :\",\n            \"AD domain:\", \"AD result:\", \"AD user found\", \"check email:\",\n            \"Check Email Trong Hàm CheckAndGetEmpAuth\", \"Emp Trong Hàm CheckAndGetEmpAuth\",\n            \"Auth Trong Hàm CheckAndGetEmpAuth\", \"Query Strng CheckAndGetEmpAuth\"\n        };\n\n        private static bool IsInternalLoginMessage(string message)\n        {\n            if (string.IsNullOrEmpty(message))\n                return false;\n            foreach (var prefix in InternalLoginMessagePrefixes)\n            {\n                if (message.StartsWith(prefix))\n                    return true;\n            }\n            return false;\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 71,
+        "start_byte_offset": 3374,
+        "end_byte_offset": 3413,
+        "start_byte_column": 8,
+        "end_byte_column": 47
+      },
+      "content": "public string WorkingList { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmployeeOptions/EmployeeOptionModels.cs",
+      "source_sha256": "7fcac5ef3c67e5db1eb54d18c841a042c023473d8f80377eee3d955e98d536be",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 24,
+        "start_byte_offset": 871,
+        "end_byte_offset": 913,
+        "start_byte_column": 30,
+        "end_byte_column": 72
+      },
+      "content": "ObjOrganizationList = new List<BaseItem>()"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationOne.cs",
+      "source_sha256": "4c7472623699c6e6f2a32ca9a2e4a698a5e9423c4c8c1b3bd3d6c363107a81e6",
+      "range": {
+        "kind": "text",
+        "start_line": 178,
+        "end_line": 220,
+        "start_byte_offset": 6556,
+        "end_byte_offset": 8344,
+        "start_byte_column": 31,
+        "end_byte_column": 0
+      },
+      "content": "op 1 * from OrganizationViews where Status >= 0 and Code ='\" + Code + \"'\";\n\n            var result = Context.Database.SqlQuery<OrganizationViewModel>(sql).FirstOrDefault();\n\n            if (result != null)\n            {\n                var ctcs = OptionValueBaseList(\"LoaiHinhDuAn\");\n                var opt = OptionValueBaseList(\"KhuVuc\");\n                var orgLevels = OptionValueBaseList(\"CapToChuc\");\n                result.ObjLoaiHinhDuAn = ctcs.FirstOrDefault(x => x.Id == result.LoaiHinhDuAn);\n                result.Positions = OrganizationPositionMany(result.Id);\n                result.ObjKhuVuc = opt.FirstOrDefault(x => x.Code == result.KhuVuc.ToString());\n                result.ListIndirectManagers = new List<EmployeeBaseView>();\n                var pos = result.IndirectManagers.HasValue()\n                    ? result.IndirectManagers.Split(';').Where(x => x != \"\").Select(Int32.Parse).ToList()\n                    : new List<int>();\n\n                var emps = EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    JobPositions = pos,\n                });\n\n                foreach (var p in pos)\n                {\n                    var ep = emps.FirstOrDefault(x => x.JobPositionId == p);\n                    if (ep != null)\n                    {\n                        result.ListIndirectManagers.Add(ep);\n                    }\n                }\n                var ids = new List<Guid>();\n                if (result.OwnerId.HasValue)\n                {\n                    ids.Add(result.OwnerId.Value);\n                }\n                if (result.SecretaryId.HasValue)\n                {\n                    ids.Add(result.SecretaryId.Value);\n                }\n\n                if (result.ConcurrentlyManager.HasValue)\n                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 40,
+        "start_byte_offset": 224,
+        "end_byte_offset": 1694,
+        "start_byte_column": 8,
+        "end_byte_column": 32
+      },
+      "content": "public EmployeeChangeRequestViewModel EmployeeChangeRequestOne(int id)\n        {\n            CheckDbConnect();\n            var sql = \"select top 1 l.* \" +\n                      \"from EmployeeChangeRequests l \" +\n                      \"where l.Id = \" + id;\n\n            CheckDbConnect();\n            var result = Context.Database.SqlQuery<EmployeeChangeRequestViewModel>(sql).FirstOrDefault();\n\n            if (result != null)\n            {\n                result.ObjCreatedBy = EmployeeBaseViewOne(new SearchEmployeeModel()\n                {\n                    Id = result.CreatedBy\n                });\n\n                result.Detail = EmployeeChangeRequestDetailOne(result.Id);\n                result.HistoryDetail = EmployeeChangeRequestHistoryDetailOne(result.Id);\n\n                result.Experiences = EmployeeChangeRequestExperienceList(result.Id);\n                result.HistoryExperiences = EmployeeChangeRequestHistoryExperienceList(result.Id);\n\n                result.FamilyRelations = EmployeeChangeRequestFamilyRelationList(result.Id);\n                result.HistoryFamilyRelations = EmployeeChangeRequestHistoryFamilyRelationList(result.Id);\n\n\n                result.EducationLevels = EmployeeChangeRequestEducationLevelList(result.Id);\n                result.HistoryEducationLevels = EmployeeChangeRequestHistoryEducationLevelList(result.Id);\n\n                result.Works = EmployeeChangeRequestWorkProcessList(result.Id);\n                result.HistoryWo"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMonthlyReports/EmployeeMonthlyReportMany.cs",
+      "source_sha256": "b82151a4bdd6eeec5ec13ea2d648100a7aa35d4fe2fea1a85fcba9bd17816e0b",
+      "range": {
+        "kind": "text",
+        "start_line": 280,
+        "end_line": 314,
+        "start_byte_offset": 14188,
+        "end_byte_offset": 15847,
+        "start_byte_column": 78,
+        "end_byte_column": 0
+      },
+      "content": "Id == item).ToList(),\n                                listTotal = listTotal,\n                                objLocation = JobPositionBaseList().FirstOrDefault(a => a.Id == item),\n                            };\n                            dataResult.Add(x);\n                        }\n                        if (dataResult.Count() > 0)\n                        {\n                            for (int x = 0; x < listMonth.Count(); x++)\n                            {\n                                var S = 0;\n                                for (int y = 0; y < dataResult.Count(); y++)\n                                {\n                                    S += dataResult[y].listTotal[x];\n                                }\n                                listS.Add(S);\n                            }\n                            var tong = new EmployeeReportMonthModel\n                            {\n                                location = 0,\n                                detail = null,\n                                listTotal = listS,\n                                objLocation = new BaseItem { Id = 0, Name = \"Tổng cộng\" },\n                            };\n                            dataResult.Add(tong);\n                        }\n                    }\n                    break;\n                case 3:\n                    {\n                        var arr = model.TuThang.Split('/').Select(Int32.Parse).ToList();\n                        var arr1 = model.DenThang.Split('/').Select(Int32.Parse).ToList();\n                        var listS = new List<int>();\n                        foreach (var item in listLocation) //lấy dataResult chức vụ\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageController.cs",
+      "source_sha256": "7bc14ac5de8b9948bef951c5397a17cb812d945838bb8d5281f64c1400354549",
+      "range": {
+        "kind": "text",
+        "start_line": 269,
+        "end_line": 273,
+        "start_byte_offset": 10856,
+        "end_byte_offset": 11037,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public JsonResult StageBaseList()\n        {\n            var result = _recService.RecruitmentStageBaseList();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 9,
+        "start_byte_offset": 177,
+        "end_byte_offset": 224,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmployeeOptions/EmployeeOptionModels.cs",
+      "source_sha256": "7fcac5ef3c67e5db1eb54d18c841a042c023473d8f80377eee3d955e98d536be",
+      "range": {
+        "kind": "text",
+        "start_line": 26,
+        "end_line": 26,
+        "start_byte_offset": 1014,
+        "end_byte_offset": 1052,
+        "start_byte_column": 30,
+        "end_byte_column": 68
+      },
+      "content": "ObjJobTitleList = new List<BaseItem>()"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SettingController.cs",
+      "source_sha256": "e8d9a25d23e5cbb1d166a597398417be5826561432c9c6b31c97782f37fbd280",
+      "range": {
+        "kind": "text",
+        "start_line": 129,
+        "end_line": 133,
+        "start_byte_offset": 4124,
+        "end_byte_offset": 4307,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ConsoleControlList()\n        {\n            var result = _coreService.ConsoleControlList();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 88,
+        "start_byte_offset": 3497,
+        "end_byte_offset": 4890,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                var nations = NationBaseList();\n                var countries = CountryBaseList(80);\n                result.ObjVungMien = opt4.FirstOrDefault(x => x.Code == result.VungMien + \"\");\n                result.ObjDanToc = opt1.FirstOrDefault(x => x.Id == result.DanToc);\n                result.ObjTonGiao = opt2.FirstOrDefault(x => x.Id == result.TonGiao);\n                result.ObjTruongHoc = schools.FirstOrDefault(x => x.Id == result.NoiDaoTao);\n                result.ObjChuyenNganh = opt10.FirstOrDefault(x => x.Id == result.ChuyenNganh);\n                result.ObjTrinhDoDaoTao = opt3.FirstOrDefault(x => x.Id == result.TrinhDoDaoTao);\n                result.ObjDiemGoc = opt4.FirstOrDefault(x => x.Code == result.DiemGoc + \"\");\n                result.ObjTinhTrangHonNhan = opt7.FirstOrDefault(x => x.Id == result.TinhTrangHonNhan);\n                result.ObjNoiSinh = countries.FirstOrDefault(x => x.Id == result.NoiSinh);\n                result.ObjHinhThucDaoTao = opt8.FirstOrDefault(x => x.Id == result.HinhThucDaoTao);\n                result.ObjCMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.CMND_NoiCap + \"\");\n                result.ObjQuocTich = nations.FirstOrDefault(x => x.Id == result.QuocTich);\n                result.ObjMST_CMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.MST_CMND_NoiCap + \"\");\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 219,
+        "end_line": 223,
+        "start_byte_offset": 7071,
+        "end_byte_offset": 7354,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public JsonResult CbWorkHolidayRequestSummaryList(SearchCbWorkHolidayRequestSummaryModel model, OptionResult option)\n        {\n            var result = _cbService.CbWorkHolidayRequestSummaryList(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 116,
+        "end_line": 131,
+        "start_byte_offset": 6625,
+        "end_byte_offset": 7834,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                result.ObjTonGiao = opt2.FirstOrDefault(x => x.Id == result.TonGiao);\n                result.ObjTruongHoc = schools.FirstOrDefault(x => x.Id == result.NoiDaoTao);\n                result.ObjChuyenNganh = opt10.FirstOrDefault(x => x.Id == result.ChuyenNganh);\n                result.ObjTrinhDoDaoTao = opt3.FirstOrDefault(x => x.Id == result.TrinhDoDaoTao);\n                result.ObjDiemGoc = opt4.FirstOrDefault(x => x.Code == result.DiemGoc + \"\");\n                result.ObjTinhTrangHonNhan = opt7.FirstOrDefault(x => x.Id == result.TinhTrangHonNhan);\n                result.ObjNoiSinh = countries.FirstOrDefault(x => x.Id == result.NoiSinh);\n                result.ObjHinhThucDaoTao = opt8.FirstOrDefault(x => x.Id == result.HinhThucDaoTao);\n                result.ObjCMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.CMND_NoiCap + \"\");\n                result.ObjQuocTich = nations.FirstOrDefault(x => x.Id == result.QuocTich);\n                result.ObjVungMien = opt4.FirstOrDefault(x => x.Code == result.VungMien + \"\");\n\n                result.ObjMST_CMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.MST_CMND_NoiCap + \"\");\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ToolAllocationController.cs",
+      "source_sha256": "0143e85ad98df56dd1f7f6204069aad9dce9b10a0b5cb27a7ef02f3f6c8477d7",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 20,
+        "start_byte_offset": 335,
+        "end_byte_offset": 583,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ToolAllocationList(SearchToolAllocationModel model, OptionResult option)\n        {\n            var result = _coreService.ToolAllocationMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 367,
+        "end_line": 371,
+        "start_byte_offset": 13041,
+        "end_byte_offset": 13224,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ConsoleControlList()\n        {\n            var result = _coreService.ConsoleControlList();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 918,
+        "end_line": 923,
+        "start_byte_offset": 39623,
+        "end_byte_offset": 39863,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult TestComputeProcessState(ProcessStateEditModel model)\n        {\n            var result = _coreService.ComputeProcessState(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeDetailOne.cs",
+      "source_sha256": "a7487f02a1fe22ffbce5ac2473c89e46968c88bdc4ca792834241c59263030f3",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 45,
+        "start_byte_offset": 285,
+        "end_byte_offset": 2059,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public EmployeeDetailViewModel EmployeeDetailOne(Guid employeeid)\n        {\n            CheckDbConnect();\n\n            var sql = \"Select * From EmployeeDetails Where EmployeeId = '\" + employeeid + \"'\";\n            var result = Context.Database.SqlQuery<EmployeeDetailViewModel>(sql).FirstOrDefault();\n\n            if (result == null)\n            {\n                var d = new EmployeeDetail()\n                {\n                    EmployeeId = employeeid\n                };\n                Context.EmployeeDetails.Add(d);\n                Context.SaveChanges();\n                result = Context.Database.SqlQuery<EmployeeDetailViewModel>(sql).FirstOrDefault();\n            }\n\n            if (result != null)\n            {\n                var countries = CountryBaseList(80);\n\n                result.ObjQueQuan_Tinh = countries.FirstOrDefault(x => x.Id == result.QueQuan_Tinh);\n                result.ObjThuongTru_Tinh = countries.FirstOrDefault(x => x.Id == result.ThuongTru_Tinh);\n                result.ObjTamTru_Tinh = countries.FirstOrDefault(x => x.Id == result.TamTru_Tinh);\n\n                result.ThuongTru_Address = GetAddress(result.ThuongTru_Tinh, result.ThuongTru_Quan, result.ThuongTru_Phuong, result.ThuongTru_Duong);\n                result.QueQuan_Address = GetAddress(result.QueQuan_Tinh, result.QueQuan_Quan, result.QueQuan_Phuong, result.QueQuan_Duong);\n                result.TamTru_Address = GetAddress(result.TamTru_Tinh, result.TamTru_Quan, result.TamTru_Phuong, result.TamTru_Duong);\n                result.NoiCapKhaiSinh_Address = GetAddress(result.NoiCapKhaiSinh_Tinh, result.NoiCapKhaiSinh_Quan, result.NoiCapKhaiSinh_Phuong, \"\");\n\n                var opt1 = OptionValueBaseList(\"DanToc\");\n                var opt2 = OptionValueBaseList(\"TonGiao\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ImportController.cs",
+      "source_sha256": "935a7e4d6ed1066b7ced3a873ff084cf2942c393d407df97fc8edc963fdefd9b",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 115,
+        "start_byte_offset": 1721,
+        "end_byte_offset": 3482,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "        if (item[7] != \"NULL\")\n                {\n                    r.NhomNhanSu = item[7];\n                }\n\n                result.Add(r);\n            }\n\n            if (!System.IO.File.Exists(fp))\n            {\n                System.IO.File.Create(fp).Dispose();\n            }\n\n            System.IO.File.WriteAllText(fp, _coreService.Serializer.Serialize(result), Encoding.UTF8);\n\n            return result.Count;\n        }\n\n        private ImporterResultModel ImportEmpData(ImportDataModel model)\n        {\n            var result = new ImporterResultModel()\n            {\n                Errors = new List<ImportErrorModel>()\n            };\n            if (model.File.HasValue())\n            {\n                var fp = Server.MapPath(model.File);\n                var data = System.IO.File.ReadAllText(fp, Encoding.UTF8);\n                var now = DateTime.Now;\n\n                switch (model.Type)\n                {\n                    case 1: // vị trí công tác\n                        {\n                            var list = _coreService.Serializer.Deserialize<List<ImportJobPositionItemModel>>(data);\n                            list = list.Skip(model.Page * model.Limit).Take(model.Limit).ToList();\n\n                            var empGroups = _coreService.OptionValueBaseList(\"GroupEmployee\");\n\n                            for (int i = 0; i < list.Count; i++)\n                            {\n                                var r = list[i];\n                                if (r.Code.HasValue() && r.Code != \"NULL\")\n                                {\n                                    var e = _coreService.Context.JobPositions.FirstOrDefault(x =>\n                                              x.Code == r.Code && x.Status >= 0 && x.Active) ??\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeDetailOne.cs",
+      "source_sha256": "a7487f02a1fe22ffbce5ac2473c89e46968c88bdc4ca792834241c59263030f3",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 12,
+        "start_byte_offset": 238,
+        "end_byte_offset": 285,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/HelpController.cs",
+      "source_sha256": "35a60c1788ed3eac981b8d9bb4e3ae15391e05bc3060e969381f58d4c42b36fe",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 46,
+        "start_byte_offset": 1257,
+        "end_byte_offset": 1467,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult HelpList(SearchHelpModel model, OptionResult option)\n        {\n            var result = _coreService.HelpMany(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 131,
+        "end_line": 132,
+        "start_byte_offset": 7834,
+        "end_byte_offset": 7840,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/Test3Controller.cs",
+      "source_sha256": "20d2d3164fc80d1cf52d8288c180850524c7853a570bac9795639db180827edf",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 69,
+        "start_byte_offset": 641,
+        "end_byte_offset": 2407,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult ImportCongTyTinhLuong()\n        {\n            var fp = Server.MapPath(\"~/content/temp_upload/BoPhanTinhLuong.xls\");\n            var list = new List<List<string>>();\n\n            _coreService.CheckDbConnect();\n\n            if (System.IO.File.Exists(fp))\n            {\n                var excel = new ExcelComponent(fp);\n                var rows = excel.GetDataRows(1, 15, null);\n\n                foreach (var row in rows)\n                {\n                    list.Add(((IEnumerable)row).Cast<object>().Select(x => x.ToString()).ToList());\n                }\n\n                list = list.Skip(4).ToList();\n\n                var countries = _coreService.CountriesAllBaseList();\n                var khuvuc = _coreService.OptionValueBaseList(\"KhuVuc\");\n                for (int i = 0; i < list.Count; i++)\n                {\n                    var item = list[i];\n                    if (item[4] != \"NULL\")\n                    {\n                        var orgId = Int32.Parse(item[4]);\n\n                        var cbo = _coreService.Context.CbOrganizations.FirstOrDefault(x => x.OrganizationId == orgId);\n                        if (cbo != null)\n                        {\n                            if (item[1] != \"NULL\")\n                            {\n                                cbo.Code = item[1];\n                            }\n                            if (item[3] != \"NULL\")\n                            {\n                                cbo.MaHachToan = item[3];\n                            }\n\n                            _coreService.Context.SaveChanges();\n\n                            var o = _coreService.Context.Organizations.FirstOrDefault(x => x.Id == orgId);\n                            if (o != null)\n                            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 90,
+        "start_byte_offset": 4890,
+        "end_byte_offset": 4900,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 429,
+        "end_line": 433,
+        "start_byte_offset": 13432,
+        "end_byte_offset": 13656,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult SchoolList(SearchSchoolModel model, OptionResult option)\n        {\n            var result = _coreService.SchoolMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 55,
+        "start_byte_offset": 1435,
+        "end_byte_offset": 1665,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult WorkToolList(SearchWorkToolModel model, OptionResult option)\n        {\n            var result = _coreService.WorkToolMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

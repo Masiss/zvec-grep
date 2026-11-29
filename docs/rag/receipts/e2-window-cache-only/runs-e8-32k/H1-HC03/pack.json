@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 8
+      },
+      "content": "using DBContext.CB.Entities;\nusing Service.CB.Executes.Salary.CbSalaryImports;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.IO;\nusing System.Linq;\nusing System.Text;\nusing System.Web.Mvc;\n\nnamespace HRM.Controllers.CB\n{\n    public partial class SalaryController\n    {\n        #region CbSalaryImport GENERATE BY BUILDER\n        public ActionResult CbSalaryImports()\n        {\n            return View();\n        }\n\n        public ActionResult CbSalaryImportView(int type)\n        {\n            ViewData[\"Type\"] = type;\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Salary/Partials/CbSalaryImportView.cshtml\");\n        }\n\n        public ActionResult CbSalaryImportList(SearchCbSalaryImportModel model, OptionResult option)\n        {\n            var result = _cbService.CbSalaryImportViewMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 562,
+        "end_line": 580,
+        "start_byte_offset": 27952,
+        "end_byte_offset": 28427,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "private double GetSumDoubleCell(string arr)\n        {\n            double v = 0;\n            if (arr.HasValue() && arr.Length > 0)\n            {\n                var list = arr.Split(',').ToList();\n\n                foreach (var item in list)\n                {\n                    if (item.Length > 0 && item != \"NULL\")\n                    {\n                        v += double.Parse(item);\n                    }\n                }\n\n            }\n\n            return v;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 472,
+        "end_line": 536,
+        "start_byte_offset": 25545,
+        "end_byte_offset": 27355,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                      }\n                            return Json(result, JsonRequestBehavior.AllowGet);\n                        }\n                    }\n                    break;\n            }\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult DeleteCbSalaryImportByIds(List<int> ids)\n        {\n            var result = _cbService.DeleteCbSalaryImportByIds(ids, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n\n\n        #endregion\n\n        #region Excel\n\n        private string GetCellValue(List<string> item, int col, bool clearTime = false)\n        {\n\n            if (item[col] != \"NULL\")\n            {\n                var str = item[col];\n                str = str.Replace(\"\\t\", \" \").Replace(\"  \", \" \");\n\n                if (clearTime)\n                {\n                    if (str.Contains(\" \"))\n                    {\n                        str = str.Substring(0, str.IndexOf(\" \", StringComparison.CurrentCulture));\n                    }\n                }\n\n                return str;\n            }\n\n            return \"\";\n        }\n\n        private string GetCellValue(List<string> item, List<int> cols, bool clearTime = false)\n        {\n            var arr = new System.Collections.Generic.List<string>();\n            foreach (var c in cols)\n            {\n                if (item[c] != \"NULL\")\n                {\n                    var str = item[c].Optimize();\n                    arr.Add(str);\n                }\n            }\n\n            return string.Join(\",\", arr);\n        }\n\n        private string GetDateValue(List<string> item, int c1, int c2, int c3)\n        {\n            if (item[c1] != \"NULL\" && item[c2] != \"NULL\" && item[c3] != \"NULL\" && item[c3] != \"1900\")\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 97,
+        "end_line": 134,
+        "start_byte_offset": 3924,
+        "end_byte_offset": 5632,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult CbSalaryImportEdit(CbSalaryImportEditModel model)\n        {\n            switch (model.Step)\n            {\n                case 1: // đọc danh sách\n                    {\n                        if (model.File.HasValue())\n                        {\n                            var fp = FileComponent.GetFullPath(model.File);\n                            if (System.IO.File.Exists(fp))\n                            {\n                                var excel = new ExcelComponent(fp);\n                                var rows = excel.GetDataRows(1, 117, null);\n                                var list = new List<List<string>>();\n                                foreach (var row in rows)\n                                {\n                                    list.Add(((IEnumerable)row).Cast<object>().Select(x => x.ToString()).ToList());\n                                }\n\n                                list = list.Skip(12).ToList();\n\n                                var result = new List<CbSalaryImportItem>();\n\n                                for (int i = 0; i < list.Count; i++)\n                                {\n                                    var item = list[i];\n                                    if (item[4] != \"NULL\")\n                                    {\n                                        var r = new CbSalaryImportItem { };\n\n                                        r.StaffCode = GetCellValue(item, 4);\n\n                                        if (item[15] != \"NULL\" && item[15] != \"0\")\n                                        {\n                                            r.MucLuong = item[15].Optimize();\n                                        }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 146,
+        "end_line": 172,
+        "start_byte_offset": 6300,
+        "end_byte_offset": 8061,
+        "start_byte_column": 35,
+        "end_byte_column": 0
+      },
+      "content": "     r.NghiBu = GetCellValue(item, 24);\n                                        r.NghiHieuHi = GetCellValue(item, 25);\n                                        r.NghiKhongLuong = GetCellValue(item, 26);\n                                        r.NghiCheDoBHXH = GetCellValue(item, 27);\n                                        r.NgayCongDieuChinh = GetCellValue(item, 28);\n\n                                        r.LuongThucTe = GetCellValue(item, 32);\n\n                                        r.PC_DiLai = GetCellValue(item, 33);\n                                        r.PC_Xang = GetCellValue(item, 34);\n                                        r.PC_TrachNhiem = GetCellValue(item, 35);\n                                        r.PC_Khac1 = GetCellValue(item, 36);\n                                        r.PC_Com = GetCellValue(item, 37);\n                                        r.PC_DienThoai = GetCellValue(item, 38);\n                                        r.PC_TrangPhuc = GetCellValue(item, 39);\n                                        r.PC_Khac2 = GetCellValue(item, 40);\n\n                                        r.HuongThem_TinhThue = GetCellValue(item, 41);\n                                        r.HuongThem_KhongThue = GetCellValue(item, 42);\n\n                                        r.Thuong_HieuQua = GetCellValue(item, 43);\n                                        r.Thuong_BoSung1 = GetCellValue(item, 44);\n                                        r.Thuong_TruyenThong = GetCellValue(item, 45);\n                                        r.Thuong_HoanThanh = GetCellValue(item, 46);\n                                        r.Thuong_DoanhSo = GetCellValue(item, 47);\n                                        r.Thuong_TetAmLich = GetCellValue(item, 48);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 346,
+        "end_line": 379,
+        "start_byte_offset": 12886,
+        "end_byte_offset": 14608,
+        "start_byte_column": 49,
+        "end_byte_column": 0
+      },
+      "content": "lue(item, ci); ci++;\n                    r.BHXH_TinhTrang = GetCellValue(item, ci); ci++;\n                    r.BHXH_So = GetCellValue(item, ci); ci++;\n\n                    r.BHYT = GetCellValue(item, ci); ci++;\n\n                    r.ThuongTru_DiaChi = GetCellValue(item, ci); ci++;\n                    r.ThuongTru_Phuong = GetCellValue(item, ci); ci++;\n                    r.ThuongTru_Quan = GetCellValue(item, ci); ci++;\n                    r.ThuongTru_Tinh = GetCellValue(item, ci); ci++;\n\n                    r.TamTru_Duong = GetCellValue(item, ci); ci++;\n                    r.TamTru_Phuong = GetCellValue(item, ci); ci++;\n                    r.TamTru_Quan = GetCellValue(item, ci); ci++;\n                    r.TamTru_Tinh = GetCellValue(item, ci); ci++;\n\n                    r.QueQuan_Duong = GetCellValue(item, ci); ci++;\n                    r.QueQuan_Phuong = GetCellValue(item, ci); ci++;\n                    r.QueQuan_Quan = GetCellValue(item, ci); ci++;\n                    r.QueQuan_Tinh = GetCellValue(item, ci); ci++;\n\n                    r.KhaiSinh_Phuong = GetCellValue(item, ci); ci++;\n                    r.KhaiSinh_Quan = GetCellValue(item, ci); ci++;\n                    r.KhaiSinh_Tinh = GetCellValue(item, ci); ci++;\n\n                    r.DinhHuongNgheNghiep = GetCellValue(item, ci); ci++;\n                    r.SoTruong = GetCellValue(item, ci); ci++;\n                    r.SoDoan = GetCellValue(item, ci); ci++;\n                    r.NgachChucDanh = GetCellValueClearSpace(item, ci); ci++;\n\n                    r.NgayVaoCongTyChinhThuc = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3; ci++;\n                    r.NgayVaoGroupChinhThuc = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3; ci++;\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 175,
+        "end_line": 204,
+        "start_byte_offset": 8260,
+        "end_byte_offset": 10017,
+        "start_byte_column": 38,
+        "end_byte_column": 0
+      },
+      "content": "  // r.Thuong = GetCellValue(item, new System.Collections.Generic.List<int>() { 43, 44, 45, 46, 47, 48, 50, 51, 52 });\n\n                                        r.TroCap_NghiViec = GetCellValue(item, 53);\n                                        r.TroCap_Khac = GetCellValue(item, 54);\n                                        r.HoTro = GetCellValue(item, 55);\n\n                                        r.DCTT_Cong = GetCellValue(item, 56);\n                                        r.DCTT_Tru = GetCellValue(item, 57);\n\n                                        r.TuThien = GetCellValue(item, 58);\n\n                                        r.BHXH = GetCellValue(item, 61);\n                                        r.CDBHXH = GetCellValue(item, 62);\n                                        r.BHYT = GetCellValue(item, 63);\n                                        r.CDBHYT = GetCellValue(item, 64);\n                                        r.BHTN = GetCellValue(item, 65);\n                                        r.CDBHTN = GetCellValue(item, 66);\n\n                                        r.SoNPT = GetCellValue(item, 69);\n                                        r.TongGTGC = GetCellValue(item, 71);\n                                        r.ThuNhapTinhThue = GetCellValue(item, 72);\n                                        r.ThueTNCN = GetCellValue(item, 75);\n\n                                        r.CST_QTT = GetCellValue(item, 77);\n                                        r.CST_CheDoBHXH = GetCellValue(item, 78);\n                                        r.CST_TroCapThoiViec = GetCellValue(item, 79);\n                                        r.CST_Khac = GetCellValue(item, 80);\n\n                                        r.TST_PhiCongDoan = GetCellValue(item, 81);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 172,
+        "end_line": 175,
+        "start_byte_offset": 8061,
+        "end_byte_offset": 8260,
+        "start_byte_column": 0,
+        "end_byte_column": 38
+      },
+      "content": "                                        r.Thuong_DuAn = GetCellValue(item, 49);\n                                        r.Thuong_Khac = GetCellValue(item, 50);\n\n                                      "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 331,
+        "end_line": 346,
+        "start_byte_offset": 12107,
+        "end_byte_offset": 12886,
+        "start_byte_column": 38,
+        "end_byte_column": 49
+      },
+      "content": "tCellValue(item, ci); ci++; //60\n\n                    r.LienHe_HoTen = item[ci]; ci++;\n                    r.LienHe_DienThoai = GetCellValue(item, ci); ci++;\n                    r.TK_So = GetCellValue(item, ci); ci++;\n                    r.TK_NganHang = GetCellValue(item, ci); ci++;\n                    r.TK_ChiNhanh = GetCellValue(item, ci); ci++;\n\n                    var MSTStr = GetCellValue(item, ci).Trim(); //66\n                    int d;\n                    var isNumber = MSTStr.All(char.IsDigit);\n                    r.MST = isNumber ? MSTStr : \"\"; ci++;//66\n\n                    r.MST_CMND = GetCellValue(item, ci); ci++; ci++;\n                    r.MST_CMND_NgayCap = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3;\n                    r.MST_CMND_NoiCap = GetCellVa"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 134,
+        "end_line": 146,
+        "start_byte_offset": 5632,
+        "end_byte_offset": 6300,
+        "start_byte_column": 0,
+        "end_byte_column": 35
+      },
+      "content": "                                        if (item[16] != \"NULL\" && item[16] != \"0\")\n                                        {\n                                            r.MucLuong = item[16].Optimize();\n                                        }\n\n                                        r.CongChuan = GetCellValue(item, 19);\n\n                                        r.Cong_TV = GetCellValue(item, 20);\n                                        r.Cong_TT = GetCellValue(item, 21);\n\n                                        r.NghiPhepNam = GetCellValue(item, 22);\n                                        r.NghiLe = GetCellValue(item, 23);\n                                   "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 302,
+        "start_byte_offset": 8656,
+        "end_byte_offset": 10354,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "private int ReadImportEmpProfileFile(List<List<string>> list, string path)\n        {\n            var fp = Server.MapPath(path);\n\n            var result = new List<ImportEmployeeProfileItemModel>();\n\n            var ci = 1;\n\n            for (int i = 0; i < list.Count; i++)\n            {\n                var item = list[i];\n                var r = new ImportEmployeeProfileItemModel { };\n                if (item[1] != \"NULL\")\n                {\n                    ci = 1;\n\n                    r.StaffCode = GetCellValue(item, ci); ci++; // 1\n                    r.FullName = item[ci]; ci++;\n                    r.EmailCaNhan = GetCellValue(item, ci); ci++;\n                    r.EmailCongTy = GetCellValue(item, ci); ci++;\n\n                    r.ViTriCongTac = GetCellValue(item, ci); ci++;\n                    r.BoPhan = GetCellValue(item, ci); ci++;\n\n                    r.DienThoai = GetCellValue(item, ci); ci++;\n                    r.TinhTrangHonNhan = GetCellValue(item, ci); ci++;\n                    r.GioiTinh = GetCellValue(item, ci); ci += 2; // 10\n\n                    r.NgaySinh = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3; //13\n\n                    r.NoiSinh = GetCellValue(item, ci); ci++;\n                    r.DanToc = GetCellValue(item, ci); ci++;\n                    r.TonGiao = GetCellValue(item, ci); ci++;\n                    r.TruongTotNghiep = GetCellValue(item, ci); ci++;\n                    r.TrinhDoDaoTao = GetCellValue(item, ci); ci++;\n                    r.ChuyenNganh = GetCellValue(item, ci); ci++;\n                    r.HinhThucDaoTao = GetCellValue(item, ci); ci++;\n\n                    //   r.TinhTrangNhanSu =  GetCellValue(item, ci); ci += 1; ci++;// 19\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 379,
+        "end_line": 399,
+        "start_byte_offset": 14608,
+        "end_byte_offset": 15378,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    r.BHSK_HoTen = GetCellValue(item, ci); ci++;\n                    r.BHSK_So = GetCellValue(item, ci); ci++;\n                    r.BHSK_Pin = GetCellValue(item, ci); ci++;\n\n                    result.Add(r);\n                }\n\n            }\n\n            if (!System.IO.File.Exists(fp))\n            {\n                System.IO.File.Create(fp).Dispose();\n            }\n\n            System.IO.File.WriteAllText(fp, _coreService.Serializer.Serialize(result), Encoding.UTF8);\n\n            var arr = result.Where(x => x.ViTriCongTac != \"\").Select(x => x.ViTriCongTac).Distinct().ToList();\n            CheckAndInsertJobPositions(arr, _authData.EmployeeId, true);\n\n            arr = result.Where(x => x.BoPhan != \"\").Select(x => x.BoPhan).Distinct().ToList();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 302,
+        "end_line": 311,
+        "start_byte_offset": 10354,
+        "end_byte_offset": 10914,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    r.TinhTrangNhanSu = item[ci]; ci += 1; ci++;// 19\n\n                    r.NgayVaoCongTy = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3; ci++;\n                    r.NgayVaoGroup = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3; ci++;\n                    r.NgayNghiViec = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3; //31\n\n                    r.NoiTuyenDung = GetCellValue(item, ci); ci++;\n                    r.CongTyChuyenDen = GetCellValue(item, ci); ci++;\n                    r.CongTyChuyenDi = GetCellValue(item, ci); ci++; ci++;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 204,
+        "end_line": 227,
+        "start_byte_offset": 10017,
+        "end_byte_offset": 10976,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                        r.TST_ThuHoBHBV = GetCellValue(item, 82);\n                                        r.TST_TamUng = GetCellValue(item, 83);\n\n                                        r.TST_QTT = GetCellValue(item, 84);\n                                        r.TST_Khac = GetCellValue(item, 85);\n\n                                        r.ThucNhan = GetCellValue(item, 86);\n\n                                        r.GhiChu = GetCellValue(item, 99);\n\n                                        result.Add(r);\n                                    }\n                                }\n\n                                var path = \"/Content/temp_import/\" + Guid.NewGuid() + \".txt\";\n\n                                fp = Server.MapPath(path);\n\n                                if (!System.IO.File.Exists(fp))\n                                {\n                                    System.IO.File.Create(fp).Dispose();\n                                }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 311,
+        "end_line": 331,
+        "start_byte_offset": 10914,
+        "end_byte_offset": 12107,
+        "start_byte_column": 0,
+        "end_byte_column": 38
+      },
+      "content": "                    r.NgayChuyenDi = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3; // 38\n\n                    r.DiemGoc = GetCellValue(item, ci); ci++;\n                    r.ChieuCao = GetCellValue(item, ci); ci++;\n                    r.CanNang = GetCellValue(item, ci); ci++;\n                    r.TinhTrangNhaO = GetCellValue(item, ci); ci++;\n                    r.Facebook = GetCellValue(item, ci); ci++;\n                    r.QuocTich = GetCellValue(item, ci); ci++;\n                    r.NamTotNghiep = GetCellValue(item, ci); ci++; ci++; //45\n\n                    r.NamBatDauDiLam = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3;\n                    r.PhuongTienDiLai = GetCellValue(item, ci); ci++;\n                    r.MEP = GetCellValue(item, ci); ci++; //50\n\n                    r.CMND_So = GetCellValue(item, ci); ci++; ci++;\n                    r.CMND_NgayCap = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3;\n                    r.CMND_NoiCap = GetCellValue(item, ci); ci++; //55\n\n                    r.CCCD_So = GetCellValue(item, ci); ci++; ci++;\n                    r.CCCD_NgayCap = GetDateValue(item, ci, ci + 1, ci + 2); ci += 3;\n                    r.CCCD_NoiCap = Ge"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 507,
+        "end_line": 534,
+        "start_byte_offset": 19534,
+        "end_byte_offset": 20399,
+        "start_byte_column": 24,
+        "end_byte_column": 9
+      },
+      "content": "item[12] != \"NULL\")\n                    {\n                        arr.Add(item[12]);\n                    }\n\n                    r.DenNgay = string.Join(\"/\", arr);\n\n                    r.MucLuong = GetCellValue(item, 13);\n                    r.LoaiHinhCongTy = GetCellValue(item, 14);\n                    r.QuyMoCongTy = GetCellValue(item, 15);\n                    r.MoTaCongViec = GetCellValue(item, 16);\n                    r.LyDoThoiViec = GetCellValue(item, 17);\n                    r.LyDoKhac = GetCellValue(item, 18);\n\n                    result.Add(r);\n                }\n\n            }\n\n            if (!System.IO.File.Exists(fp))\n            {\n                System.IO.File.Create(fp).Dispose();\n            }\n\n            System.IO.File.WriteAllText(fp, _coreService.Serializer.Serialize(result), Encoding.UTF8);\n\n            return result.Count;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryImportController.cs",
+      "source_sha256": "a0f86c361a4cca413b6210bc08046509b7d132e229f054198593ee7d50d49a36",
+      "range": {
+        "kind": "text",
+        "start_line": 227,
+        "end_line": 238,
+        "start_byte_offset": 10976,
+        "end_byte_offset": 11500,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                System.IO.File.WriteAllText(fp, _coreService.Serializer.Serialize(result), Encoding.UTF8);\n\n                                excel.Dispose();\n\n                                return Json(new ImporterResultModel\n                                {\n                                    Path = path,\n                                    Step = 1,\n                                    Total = result.Count\n                                }, JsonRequestBehavior.AllowGet);\n                            }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/TestController.cs",
+      "source_sha256": "ef331600e8ec6b6291bca9aa6fc19f4bdc4b14ac7301439a755663cc6e75f72e",
+      "range": {
+        "kind": "text",
+        "start_line": 460,
+        "end_line": 501,
+        "start_byte_offset": 19781,
+        "end_byte_offset": 21506,
+        "start_byte_column": 74,
+        "end_byte_column": 0
+      },
+      "content": ")\n                                    {\n                                        ci = 1;\n                                        r.Cap = int.Parse(item.GetCellValue(1) != \"\" ? item.GetCellValue(1) : \"1\");\n                                        r.NoiDungDaotao = item.GetCellValue(2);\n                                        r.ThoiLuong = int.Parse(item.GetCellValue(3) != \"\" ? item.GetCellValue(3) : \"0\");\n\n                                        rowData.Add(r);\n                                    }\n                                }\n\n                                count = rowData.Count;\n\n                                if (!System.IO.File.Exists(fp))\n                                {\n                                    System.IO.File.Create(fp).Dispose();\n                                }\n\n                                System.IO.File.WriteAllText(fp, _coreService.Serializer.Serialize(rowData), Encoding.UTF8);\n\n                                excel.Dispose();\n\n                                return Json(new ImporterResultModel\n                                {\n                                    Path = path,\n                                    Step = 1,\n                                    Total = count,\n\n                                }, JsonRequestBehavior.AllowGet);\n                            }\n                        }\n                    }\n                    break;\n                case 2: // kiểm tra dữ liệu\n                    {\n                        if (model.File.HasValue())\n                        {\n                            _manService.CheckDbConnect();\n                            _coreService.CheckDbConnect();\n\n                            var fp = Server.MapPath(model.File);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Salary/SalaryController.cs",
+      "source_sha256": "21d4e9dd2a60c7f523fd8fe33e62fbda0e5d1324ff6216dab3eac5c356fab256",
+      "range": {
+        "kind": "text",
+        "start_line": 89,
+        "end_line": 119,
+        "start_byte_offset": 3466,
+        "end_byte_offset": 5210,
+        "start_byte_column": 75,
+        "end_byte_column": 0
+      },
+      "content": "null);\n                                var list = new List<List<string>>();\n                                foreach (var row in rows)\n                                {\n                                    list.Add(((IEnumerable)row).Cast<object>().Select(x => x.ToString()).ToList());\n                                }\n                                list = list.Skip(1).ToList();\n                                var path = \"/Content/temp_import/\" + Guid.NewGuid() + \".txt\";\n                                var count = 0;\n                                fp = Server.MapPath(path);\n                                var rowData = new List<ImportCbJobPositionSalaryItemModel>();\n                                var ci = 0;\n                                for (int i = 0; i < list.Count; i++)\n                                {\n                                    var item = list[i];\n                                    var r = new ImportCbJobPositionSalaryItemModel { };\n                                    if (item[1] != null)\n                                    {\n                                        ci = 0;\n\n                                        r.STT = item.GetCellValue(ci); ci++;\n                                        r.JobPositionCode = item.GetCellValue(ci); ci++;\n                                        r.JobPositionName = item.GetCellValue(ci); ci++;\n                                        r.MucLuongTrungBinh = item.GetCellValue(ci); ci++;\n\n                                        rowData.Add(r);\n                                    }\n                                }\n                                count = rowData.Count;\n                                if (!System.IO.File.Exists(fp)) { System.IO.File.Create(fp).Dispose(); }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/Import02Controller.cs",
+      "source_sha256": "b47457cd6501f68b3e054c4e5c71788181d2afe4f6b3770899027d671c2f9a21",
+      "range": {
+        "kind": "text",
+        "start_line": 415,
+        "end_line": 424,
+        "start_byte_offset": 16250,
+        "end_byte_offset": 16568,
+        "start_byte_column": 8,
+        "end_byte_column": 15
+      },
+      "content": "private int ReadImportWorkProcessFile(List<List<string>> list, string path)\n        {\n            var fp = Server.MapPath(path);\n\n            var result = new List<ImportEmployeeWorkProcessItemModel>();\n\n            for (int i = 0; i < list.Count; i++)\n            {\n                var item = list[i];\n               "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/TestController.cs",
+      "source_sha256": "ef331600e8ec6b6291bca9aa6fc19f4bdc4b14ac7301439a755663cc6e75f72e",
+      "range": {
+        "kind": "text",
+        "start_line": 453,
+        "end_line": 460,
+        "start_byte_offset": 19423,
+        "end_byte_offset": 19781,
+        "start_byte_column": 0,
+        "end_byte_column": 74
+      },
+      "content": "                                var ci = 1;\n\n                                for (int i = 0; i < list.Count; i++)\n                                {\n                                    var item = list[i];\n                                    var r = new ImportPhanBoCongViecModel { };\n\n                                    if (item != null && item[1].HasValue()"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 8
+}

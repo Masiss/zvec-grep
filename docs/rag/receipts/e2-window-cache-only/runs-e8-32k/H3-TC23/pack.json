@@ -1,0 +1,578 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/WorkCategoryController.cs",
+      "source_sha256": "95df78b8480f7fb548435fbf9d942cfe7c5acc9e7d91cb2c45e6566e7b6ee25c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 37
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.Category.JobPositionProcedures;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.General.CodeSyntaxs;\nusing Service.Core.Executes.General.EmployeeLevels;\nusing Service.Core.Executes.General.Groups;\nusing Service.Core.Executes.General.JobTitles;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System.Collections.Generic;\nusing System.Web.Mvc;\n\nnamespace HRM.Controllers.Categories\n{\n    public partial class CategoryController\n    {\n        #region VỊ TRÍ CÔNG VIỆC\n\n        public ActionResult JobPositions()\n        {\n            return View();\n        }\n\n        public ActionResult JobPositionList(SearchJobPositionModel model, OptionResult option)\n        {\n            var result = _coreService.JobPositionViewMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult JobPositionView()\n        {\n            return PartialView(\"~/vie"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/CategoryController.cs",
+      "source_sha256": "57bf89184a5954da023ec2c34f8b757d4e60ada8e7747aece872cfb0726857d4",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 10,
+        "start_byte_offset": 32,
+        "end_byte_offset": 189,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "namespace HRM.Controllers.Categories\n{\n    public partial class CategoryController : AuthController\n    {\n        #region Payrolls\n        #endregion\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/WorkCategoryController.cs",
+      "source_sha256": "95df78b8480f7fb548435fbf9d942cfe7c5acc9e7d91cb2c45e6566e7b6ee25c",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 61,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 2230,
+        "start_byte_column": 37,
+        "end_byte_column": 0
+      },
+      "content": "ws/\" + _version + \"/\" + _browser + \"/Category/Partials/JobPositionView.cshtml\");\n        }\n\n        public ActionResult JobPositionEdit(int? id)\n        {\n            var model = new JobPositionViewModel()\n            {\n                DayOfLeaves = 0,\n                Code = _coreService.GetLastCodeSyntax(new GetCodeSyntaxModel { code = \"03\" })\n            };\n            if (id.HasValue)\n            {\n                model = _coreService.JobPositionOne(id.Value);\n            }\n\n            if (!model.Code.HasValue())\n            {\n                model.Code = _coreService.GetNewJobPositionCode();\n            }\n\n            ViewData[\"JobTitles\"] = _coreService.JobTitleMany(new SearchJobTitleModel() { Cache = true },\n                new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"Groups\"] = _coreService.GroupMany(new SearchGroupModel() { Cache = true },\n                new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"Levels\"] = _coreService.EmployeeLevelSuggestionList(new SearchEmployeeLevelModel()\n            {\n                Cache = true\n            });\n            ViewData[\"GroupEmployee\"] = _coreService.OptionValueBaseList(\"GroupEmployee\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/WorkCategoryController.cs",
+      "source_sha256": "95df78b8480f7fb548435fbf9d942cfe7c5acc9e7d91cb2c45e6566e7b6ee25c",
+      "range": {
+        "kind": "text",
+        "start_line": 101,
+        "end_line": 105,
+        "start_byte_offset": 3781,
+        "end_byte_offset": 3970,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult GetNewJobPositionCode()\n        {\n            var result = _coreService.GetNewJobPositionCode();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 26,
+        "end_line": 64,
+        "start_byte_offset": 767,
+        "end_byte_offset": 2499,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public string GetLastCodeSyntax(GetCodeSyntaxModel model)\n        {\n            CheckDbConnect();\n\n            var str = \"\";\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == model.code && x.Status >= 0);\n            if (s != null)\n            {\n                var now = DateTime.Now;\n\n                if (s.Syntax.HasValue())\n                {\n                    var coms = Serializer.Deserialize<List<CodeSyntaxComponent>>(s.Syntax).ToList();\n                    foreach (var c in coms)\n                    {\n                        switch (c.T)\n                        {\n                            case 1:\n                                {\n                                    str += c.V;\n                                }\n                                break;\n                            case 2:\n                                {\n                                    if (c.V.HasValue())\n                                    {\n                                        var v = StringComponent.ToAid(s.CurrentIndex + 1, \"\", Int32.Parse(c.V));\n                                        str += v;\n                                    }\n                                }\n                                break;\n                            case 3:\n                                {\n                                    var detail = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id\n                                                                                               && x.Year == now.Year) ??\n                                                 new CodeSyntaxDetail()\n                                                 {\n                                                     CodeSyntaxId = s.Id,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 130,
+        "end_line": 169,
+        "start_byte_offset": 5798,
+        "end_byte_offset": 7575,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public string GetLastCodeSyntax(string code)\n        {\n            CheckDbConnect();\n\n            var str = \"\";\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                var now = DateTime.Now;\n\n                if (s.Syntax.HasValue())\n                {\n                    var coms = Serializer.Deserialize<List<CodeSyntaxComponent>>(s.Syntax).ToList();\n                    foreach (var c in coms)\n                    {\n                        switch (c.T)\n                        {\n                            case 1:\n                                {\n                                    str += c.V;\n                                }\n                                break;\n                            case 2:\n                                {\n                                    if (c.V.HasValue())\n                                    {\n                                        var v = StringComponent.ToAid(s.CurrentIndex + 1, \"\", Int32.Parse(c.V));\n                                        str += v;\n                                    }\n                                }\n                                break;\n                            case 3:\n                                {\n                                    var detail = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id\n                                                                                               && x.Year == now.Year) ??\n                                                 new CodeSyntaxDetail()\n                                                 {\n                                                     CodeSyntaxId = s.Id,\n                                                     Index = 0,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 618,
+        "end_line": 670,
+        "start_byte_offset": 20149,
+        "end_byte_offset": 21874,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "           return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/General/Partials/CodeSyntaxEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CodeSyntaxEdit(CodeSyntaxEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _coreService.EditCodeSyntax(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCodeSyntaxByIds(List<int> ids)\n        {\n            _coreService.DeleteCodeSyntaxByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CodeSyntaxList(SearchCodeSyntaxModel model, OptionResult option)\n        {\n            var result = _coreService.CodeSyntaxMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CodeSyntaxOne(int id)\n        {\n            var result = _coreService.CodeSyntaxOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult GetSoHopDong(string code, string contractTypeCode, Guid? empId)\n        {\n\n            var model = new GetCodeSyntaxModel\n            {\n                code = code.ToString(),\n                contractTypeCode = contractTypeCode.ToString(),\n                empId = empId.Value\n            };\n            var nameStr = _coreService.GetLastCodeSyntax(model);\n            return Json(nameStr, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region ProfileProperty GENERATE BY BUILDER\n\n        public ActionResult ProfileProperties()\n        {\n            return View();\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 228,
+        "start_byte_offset": 8744,
+        "end_byte_offset": 9851,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public string GetLastCodeSyntaxAndUpdate(string code, string contractTypeCode)\n        {\n            CheckDbConnect();\n            var model = new GetCodeSyntaxModel { code = code, contractTypeCode = contractTypeCode };\n            var str = GetLastCodeSyntax(model);\n\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                var now = DateTime.Now;\n\n                s.CurrentIndex++;\n                Context.SaveChanges();\n\n                var d = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id && x.Year == now.Year) ??\n                        new CodeSyntaxDetail()\n                        {\n                            CodeSyntaxId = s.Id,\n                            Year = now.Year,\n                            Index = 0\n                        };\n                d.Index++;\n\n                if (d.Id == 0)\n                {\n                    Context.CodeSyntaxDetails.Add(d);\n                }\n\n                Context.SaveChanges();\n            }\n            return str;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 113,
+        "end_line": 128,
+        "start_byte_offset": 5105,
+        "end_byte_offset": 5788,
+        "start_byte_column": 23,
+        "end_byte_column": 9
+      },
+      "content": "     case 9: //tong tat ca hop dong cua nhan su\n                                {\n                                    if (model.empId.HasValue)\n                                    {\n                                        var total = CountContractLaborByEmp(model.empId.Value, null);\n                                        var v = StringComponent.ToAid(total + 1, \"\", c.V.HasValue() ? Int32.Parse(c.V) : 1);\n                                        str += v;\n                                    }\n                                }\n                                break;\n                        }\n                    }\n                }\n            }\n            return str;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 261,
+        "start_byte_offset": 9861,
+        "end_byte_offset": 10906,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public string GetLastCodeSyntaxAndUpdate(string code)\n        {\n            CheckDbConnect();\n            var model = new GetCodeSyntaxModel { code = code };\n            var str = GetLastCodeSyntax(model);\n\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                var now = DateTime.Now;\n\n                s.CurrentIndex++;\n                Context.SaveChanges();\n\n                var d = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id && x.Year == now.Year) ??\n                        new CodeSyntaxDetail()\n                        {\n                            CodeSyntaxId = s.Id,\n                            Year = now.Year,\n                            Index = 0\n                        };\n                d.Index++;\n\n                if (d.Id == 0)\n                {\n                    Context.CodeSyntaxDetails.Add(d);\n                }\n\n                Context.SaveChanges();\n            }\n            return str;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxCommand.cs",
+      "source_sha256": "d5f5b2ff6afc69d98aac27b1b98b3adce4744810a8e82b997cd19897589d0d24",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 61,
+        "start_byte_offset": 1757,
+        "end_byte_offset": 2219,
+        "start_byte_column": 10,
+        "end_byte_column": 9
+      },
+      "content": "                       };\n                    cd.Index = item.Index;\n                    if (cd.Id == 0)\n                    {\n                        Context.CodeSyntaxDetails.Add(cd);\n                    }\n\n                    Context.SaveChanges();\n                }\n            }\n            //DeleteCaching\n            LogEdit(\"cập nhật CodeSyntaxs\", \"CodeSyntax\", d.Id.ToString(), notes);\n\n            return new CommandResult<CodeSyntax>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxModels.cs",
+      "source_sha256": "67e87ad77022e4b0d1c09fdf8b30a582bd6c1c104526b08586d6ecf78ab10782",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 28,
+        "start_byte_offset": 759,
+        "end_byte_offset": 876,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class CodeSyntaxEditModel : CodeSyntax\n    {\n        public List<CodeSyntaxDetail> Details { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 26,
+        "start_byte_offset": 228,
+        "end_byte_offset": 767,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        public CodeSyntaxViewModel CodeSyntaxOne(int id)\n        {\n            CheckDbConnect();\n\n            var item = Context.Database.SqlQuery<CodeSyntaxViewModel>(\"Select Top 1 * From CodeSyntaxes  Where Id = \" + id).FirstOrDefault();\n            if (item != null)\n            {\n                item.Details = Context.CodeSyntaxDetails.Where(x => x.CodeSyntaxId == item.Id)\n                    .OrderByDescending(x => x.Year).ToList();\n            }\n\n            return item;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 197,
+        "start_byte_offset": 7822,
+        "end_byte_offset": 8744,
+        "start_byte_column": 126,
+        "end_byte_column": 8
+      },
+      "content": ";\n                                    str += v;\n                                    if (detail.Id == 0)\n                                    {\n                                        Context.CodeSyntaxDetails.Add(detail);\n                                        Context.SaveChanges();\n                                    }\n                                }\n                                break;\n                            case 5:\n                                {\n                                    str += now.Year;\n                                }\n                                break;\n                            case 6:\n                                {\n                                    str += now.FormatDate(\"yy\");\n                                }\n                                break;\n                        }\n                    }\n                }\n            }\n            return str;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 228,
+        "end_line": 230,
+        "start_byte_offset": 9851,
+        "end_byte_offset": 9861,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 261,
+        "end_line": 271,
+        "start_byte_offset": 10906,
+        "end_byte_offset": 11174,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public void UpdateCodeSyntaxIndex(string code)\n        {\n            CheckDbConnect();\n\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                s.CurrentIndex++;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 189,
+        "end_line": 189,
+        "start_byte_offset": 14343,
+        "end_byte_offset": 14402,
+        "start_byte_column": 8,
+        "end_byte_column": 67
+      },
+      "content": "public virtual DbSet<CodeSyntax> CodeSyntaxes { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorkingExport.cs",
+      "source_sha256": "6aeea7b3756b7929ed159ba465bbadf811dc894288cda6acf7dbc5ba5b9ec1d5",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeAuth.cs",
+      "source_sha256": "1532a89a086a0ffb4d2050265afd7cf63f367b249c96c25a1db8a2d85012802c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 64,
+        "end_line": 94,
+        "start_byte_offset": 2499,
+        "end_byte_offset": 3988,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                                     Index = 0,\n                                                     Year = now.Year\n                                                 };\n                                    var v = StringComponent.ToAid(detail.Index + 1, \"\", c.V.HasValue() ? Int32.Parse(c.V) : 1);\n                                    str += v;\n                                    if (detail.Id == 0)\n                                    {\n                                        Context.CodeSyntaxDetails.Add(detail);\n                                        Context.SaveChanges();\n                                    }\n                                }\n                                break;\n                            case 4: // ky hieu hd\n                                {\n                                    if (model.contractTypeCode.HasValue())\n                                    {\n                                        str += model.contractTypeCode;\n                                    }\n                                }\n                                break;\n                            case 5:\n                                {\n                                    str += now.Year;\n                                }\n                                break;\n                            case 6:\n                                {\n                                    str += now.FormatDate(\"yy\");\n                                }\n                                break;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeBirthdayPostRemindView.cs",
+      "source_sha256": "2022d1e2bc9881d139b4e00e7f700a56c05cca5469e3b25e5bd34791819a592d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 611,
+        "end_line": 618,
+        "start_byte_offset": 19846,
+        "end_byte_offset": 20149,
+        "start_byte_column": 8,
+        "end_byte_column": 1
+      },
+      "content": "public ActionResult CodeSyntaxEdit(int? id)\n        {\n            var model = id.HasValue ? _coreService.CodeSyntaxOne(id.Value) : new CodeSyntaxViewModel()\n            {\n            };\n            var list = _coreService.OptionValueBaseList(\"ThanhPhanMaSo\");\n            ViewData[\"ThanhPhan\"] = list;\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 190,
+        "end_line": 190,
+        "start_byte_offset": 14411,
+        "end_byte_offset": 14481,
+        "start_byte_column": 8,
+        "end_byte_column": 78
+      },
+      "content": "public virtual DbSet<CodeSyntaxDetail> CodeSyntaxDetails { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 606,
+        "end_line": 609,
+        "start_byte_offset": 19756,
+        "end_byte_offset": 19836,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CodeSyntaxs()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 128,
+        "end_line": 130,
+        "start_byte_offset": 5788,
+        "end_byte_offset": 5798,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 19
+}

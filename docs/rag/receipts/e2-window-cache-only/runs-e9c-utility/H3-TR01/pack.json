@@ -1,0 +1,623 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 40,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 20
+      },
+      "content": "// HACK: for rust 1.64 (1.68 doesn't need this since this is in lib.rs)\n//\n// Wanting consistency in our calls\n#![allow(clippy::write_with_newline)]\n\n// Std\nuse std::borrow::Cow;\nuse std::cmp;\nuse std::collections::BTreeMap;\n\n// Internal\nuse crate::builder::PossibleValue;\nuse crate::builder::Str;\nuse crate::builder::StyledStr;\nuse crate::builder::Styles;\nuse crate::builder::{Arg, Command};\nuse crate::output::TAB;\nuse crate::output::TAB_WIDTH;\nuse crate::output::Usage;\nuse crate::output::display_width;\nuse crate::output::wrap;\nuse crate::util::Escape;\nuse crate::util::FlatSet;\n\n/// `clap` auto-generated help writer\npub(crate) struct AutoHelp<'cmd, 'writer> {\n    template: HelpTemplate<'cmd, 'writer>,\n}\n\n// Public Functions\nimpl<'cmd, 'writer> AutoHelp<'cmd, 'writer> {\n    /// Create a new `HelpTemplate` instance.\n    pub(crate) fn new(\n        writer: &'writer mut StyledStr,\n        cmd: &'cmd Command,\n        usage: &'cmd Usage<'cmd>,\n        use_long: bool,\n    ) -> Self {\n        Self {\n            template"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/str.rs",
+      "source_sha256": "4d77e812cc5ea783f7065d239bad050ef340045a0dc50ded012b2c67241f7d11",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 64,
+        "start_byte_offset": 285,
+        "end_byte_offset": 1309,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "pub struct Str {\n    name: Inner,\n}\n\nimpl Str {\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_string(name: String) -> Self {\n        Self {\n            name: Inner::from_string(name),\n        }\n    }\n\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_ref(name: &str) -> Self {\n        Self {\n            name: Inner::from_ref(name),\n        }\n    }\n\n    pub(crate) fn from_static_ref(name: &'static str) -> Self {\n        Self {\n            name: Inner::from_static_ref(name),\n        }\n    }\n\n    pub(crate) fn into_inner(self) -> Inner {\n        self.name\n    }\n\n    /// Get the raw string of the `Str`\n    pub fn as_str(&self) -> &str {\n        self.name.as_str()\n    }\n}\n\nimpl From<&'_ Self> for Str {\n    fn from(id: &'_ Self) -> Self {\n        id.clone()\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<String> for Str {\n    fn from(name: String) -> Self {\n        Self::from_string(name)\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<&'_ String> for Str {\n    fn from(name: &'_ String) -> Self {\n        Sel"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 63,
+        "start_byte_offset": 1096,
+        "end_byte_offset": 1743,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn write_help(&mut self) {\n        let pos = self\n            .template\n            .cmd\n            .get_positionals()\n            .any(|arg| should_show_arg(self.template.use_long, arg));\n        let non_pos = self\n            .template\n            .cmd\n            .get_non_positionals()\n            .any(|arg| should_show_arg(self.template.use_long, arg));\n        let subcmds = self.template.cmd.has_visible_subcommands();\n\n        let template = if non_pos || pos || subcmds {\n            DEFAULT_TEMPLATE\n        } else {\n            DEFAULT_NO_ARGS_TEMPLATE\n        };\n        self.template.write_templated_help(template);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 333,
+        "end_line": 349,
+        "start_byte_offset": 10570,
+        "end_byte_offset": 11156,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_before_help(&mut self) {\n        debug!(\"HelpTemplate::write_before_help\");\n        let before_help = if self.use_long {\n            self.cmd\n                .get_before_long_help()\n                .or_else(|| self.cmd.get_before_help())\n        } else {\n            self.cmd.get_before_help()\n        };\n        if let Some(output) = before_help {\n            let mut output = output.clone();\n            output.replace_newline_var();\n            output.wrap(self.term_w);\n            self.writer.push_styled(&output);\n            self.writer.push_str(\"\\n\\n\");\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 44,
+        "start_byte_offset": 1024,
+        "end_byte_offset": 1096,
+        "start_byte_column": 20,
+        "end_byte_column": 4
+      },
+      "content": ": HelpTemplate::new(writer, cmd, usage, use_long),\n        }\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 64,
+        "start_byte_offset": 1743,
+        "end_byte_offset": 1745,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 143,
+        "end_line": 194,
+        "start_byte_offset": 3906,
+        "end_byte_offset": 5656,
+        "start_byte_column": 18,
+        "end_byte_column": 0
+      },
+      "content": "> {\n                let (current_width, _h) = dimensions();\n                current_width.unwrap_or(usize::MAX)\n            }\n        };\n\n        let max_term_w = match cmd.get_max_term_width() {\n            Some(0) => usize::MAX,\n            Some(mw) => mw,\n            None => 100,\n        };\n\n        cmp::min(term_w, max_term_w)\n    }\n\n    /// Write help to stream for the parser in the format defined by the template.\n    ///\n    /// For details about the template language see [`Command::help_template`].\n    ///\n    /// [`Command::help_template`]: Command::help_template()\n    pub(crate) fn write_templated_help(&mut self, template: &str) {\n        debug!(\"HelpTemplate::write_templated_help\");\n        use std::fmt::Write as _;\n\n        let mut parts = template.split('{');\n        if let Some(first) = parts.next() {\n            self.writer.push_str(first);\n        }\n        for part in parts {\n            if let Some((tag, rest)) = part.split_once('}') {\n                match tag {\n                    \"name\" => {\n                        self.write_display_name();\n                    }\n                    #[cfg(not(feature = \"unstable-v5\"))]\n                    \"bin\" => {\n                        self.write_bin_name();\n                    }\n                    \"version\" => {\n                        self.write_version();\n                    }\n                    \"author\" => {\n                        self.write_author(false, false);\n                    }\n                    \"author-with-newline\" => {\n                        self.write_author(false, true);\n                    }\n                    \"author-section\" => {\n                        self.write_author(true, true);\n                    }\n                    \"about\" => {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 259,
+        "end_line": 271,
+        "start_byte_offset": 8167,
+        "end_byte_offset": 8546,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_display_name(&mut self) {\n        debug!(\"HelpTemplate::write_display_name\");\n\n        let display_name = wrap(\n            &self\n                .cmd\n                .get_display_name()\n                .unwrap_or_else(|| self.cmd.get_name())\n                .replace(\"{n}\", \"\\n\"),\n            self.term_w,\n        );\n        self.writer.push_string(display_name);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 93,
+        "start_byte_offset": 1650,
+        "end_byte_offset": 1799,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn with_template() {\n    let cmd = get_app().help_template(EXAMPLE1_TMPL_S);\n    utils::assert_output(cmd, \"MyApp --help\", SIMPLE_TEMPLATE, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 194,
+        "end_line": 203,
+        "start_byte_offset": 5656,
+        "end_byte_offset": 6015,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                        self.write_about(false, false);\n                    }\n                    \"about-with-newline\" => {\n                        self.write_about(false, true);\n                    }\n                    \"about-section\" => {\n                        self.write_about(true, true);\n                    }\n                    \"usage-heading\" => {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 102,
+        "end_line": 109,
+        "start_byte_offset": 1972,
+        "end_byte_offset": 2229,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn template_empty() {\n    let cmd = Command::new(\"MyApp\")\n        .version(\"1.0\")\n        .author(\"Kevin K. <kbknapp@gmail.com>\")\n        .about(\"Does awesome things\")\n        .help_template(\"\");\n    utils::assert_output(cmd, \"MyApp --help\", \"\\n\", false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/mod.rs",
+      "source_sha256": "74ea52be8981c30d10fda3f6c80cf51aafb15700de99aa73bc94700bca25ae11",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 3,
+        "start_byte_offset": 35,
+        "end_byte_offset": 53,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "mod help_template;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 257,
+        "end_line": 259,
+        "start_byte_offset": 8066,
+        "end_byte_offset": 8167,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl HelpTemplate<'_, '_> {\n    /// Writes binary name of a Parser Object to the wrapped stream.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 271,
+        "end_line": 308,
+        "start_byte_offset": 8546,
+        "end_byte_offset": 9836,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Writes binary name of a Parser Object to the wrapped stream.\n    #[cfg(not(feature = \"unstable-v5\"))]\n    fn write_bin_name(&mut self) {\n        debug!(\"HelpTemplate::write_bin_name\");\n\n        let bin_name = if let Some(bn) = self.cmd.get_bin_name() {\n            if bn.contains(' ') {\n                // In case we're dealing with subcommands i.e. git mv is translated to git-mv\n                bn.replace(' ', \"-\")\n            } else {\n                wrap(&self.cmd.get_name().replace(\"{n}\", \"\\n\"), self.term_w)\n            }\n        } else {\n            wrap(&self.cmd.get_name().replace(\"{n}\", \"\\n\"), self.term_w)\n        };\n        self.writer.push_string(bin_name);\n    }\n\n    fn write_version(&mut self) {\n        let version = self\n            .cmd\n            .get_version()\n            .or_else(|| self.cmd.get_long_version());\n        if let Some(output) = version {\n            self.writer.push_string(wrap(output, self.term_w));\n        }\n    }\n\n    fn write_author(&mut self, before_new_line: bool, after_new_line: bool) {\n        if let Some(author) = self.cmd.get_author() {\n            if before_new_line {\n                self.writer.push_str(\"\\n\");\n            }\n            self.writer.push_string(wrap(author, self.term_w));\n            if after_new_line {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 230,
+        "start_byte_offset": 6015,
+        "end_byte_offset": 7245,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                        let _ = write!(\n                            self.writer,\n                            \"{}Usage:{}\",\n                            self.styles.get_usage().render(),\n                            self.styles.get_usage().render_reset()\n                        );\n                    }\n                    \"usage\" => {\n                        self.writer.push_styled(\n                            &self.usage.create_usage_no_title(&[]).unwrap_or_default(),\n                        );\n                    }\n                    \"all-args\" => {\n                        self.write_all_args();\n                    }\n                    \"options\" => {\n                        // Include even those with a heading as we don't have a good way of\n                        // handling help_heading in the template.\n                        self.write_args(\n                            &self.cmd.get_non_positionals().collect::<Vec<_>>(),\n                            \"options\",\n                            option_sort_key,\n                        );\n                    }\n                    \"positionals\" => {\n                        self.write_args(\n                            &self.cmd.get_positionals().collect::<Vec<_>>(),\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 99,
+        "start_byte_offset": 1809,
+        "end_byte_offset": 1962,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn custom_template() {\n    let cmd = get_app().help_template(EXAMPLE1_TMPS_F);\n    utils::assert_output(cmd, \"MyApp --help\", CUSTOM_TEMPL_HELP, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/cargo.rs",
+      "source_sha256": "e8e0802b095317ed8d9df1555478b61e790b4d42d285e888fe8b78ea79fea27c",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 93,
+        "start_byte_offset": 1588,
+        "end_byte_offset": 2042,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn crate_authors_with_sep() {\n    let res = Command::new(\"prog\")\n        .version(\"1\")\n        .author(crate_authors!(\", \"))\n        .help_template(utils::FULL_TEMPLATE)\n        .try_get_matches_from(vec![\"prog\", \"--help\"]);\n\n    assert!(res.is_err());\n    let err = res.unwrap_err();\n    utils::assert_error(err, ErrorKind::DisplayHelp, str![[r#\"\nprog 1\n\n\nUsage: prog\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]], false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 253,
+        "start_byte_offset": 7245,
+        "end_byte_offset": 8035,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "                            \"positionals\",\n                            positional_sort_key,\n                        );\n                    }\n                    \"subcommands\" => {\n                        self.write_subcommands(self.cmd);\n                    }\n                    \"tab\" => {\n                        self.writer.push_str(TAB);\n                    }\n                    \"after-help\" => {\n                        self.write_after_help();\n                    }\n                    \"before-help\" => {\n                        self.write_before_help();\n                    }\n                    _ => {\n                        let _ = write!(self.writer, \"{{{tag}}}\");\n                    }\n                }\n                self.writer.push_str(rest);\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/ripgrep.rs",
+      "source_sha256": "479a8266c4e0633a2e56858d36a5c74e463e165bafd90edb5f191bea28eebc29",
+      "range": {
+        "kind": "text",
+        "start_line": 288,
+        "end_line": 308,
+        "start_byte_offset": 19029,
+        "end_byte_offset": 19762,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn cmd<F>(_next_line_help: bool, doc: F) -> Command\nwhere\n    F: Fn(&'static str) -> &'static str,\n{\n    let arg = |name| Arg::new(name).help(doc(name));\n    let flag = |name| arg(name).long(name).action(ArgAction::SetTrue);\n\n    Command::new(\"ripgrep\")\n        .author(\"BurntSushi\") // simulating since it's only a bench\n        .version(\"0.4.0\") // Simulating\n        .about(ABOUT)\n        .max_term_width(100)\n        .override_usage(USAGE)\n        .help_template(TEMPLATE)\n        // Handle help/version manually to make their output formatting\n        // consistent with short/long views.\n        .disable_help_flag(true)\n        .disable_version_flag(true)\n        .arg(arg(\"help-short\").short('h'))\n        .arg(flag(\"help\"))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4314,
+        "end_line": 4316,
+        "start_byte_offset": 144894,
+        "end_byte_offset": 144993,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn get_help_template(&self) -> Option<&StyledStr> {\n        self.template.as_ref()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2313,
+        "end_line": 2316,
+        "start_byte_offset": 75300,
+        "end_byte_offset": 75453,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn help_template(mut self, s: impl IntoResettable<StyledStr>) -> Self {\n        self.template = s.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/repl.rs",
+      "source_sha256": "972ed0b06962f9daf20b7cee5dd6dc873fc31747e84bce646c0e057678c653f3",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 82,
+        "start_byte_offset": 1376,
+        "end_byte_offset": 2262,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn cli() -> Command {\n    // strip out usage\n    const PARSER_TEMPLATE: &str = \"\\\n        {all-args}\n    \";\n    // strip out name/version\n    const APPLET_TEMPLATE: &str = \"\\\n        {about-with-newline}\\n\\\n        {usage-heading}\\n    {usage}\\n\\\n        \\n\\\n        {all-args}{after-help}\\\n    \";\n\n    Command::new(\"repl\")\n        .multicall(true)\n        .arg_required_else_help(true)\n        .subcommand_required(true)\n        .subcommand_value_name(\"APPLET\")\n        .subcommand_help_heading(\"APPLETS\")\n        .help_template(PARSER_TEMPLATE)\n        .subcommand(\n            Command::new(\"ping\")\n                .about(\"Get a response\")\n                .help_template(APPLET_TEMPLATE),\n        )\n        .subcommand(\n            Command::new(\"quit\")\n                .alias(\"exit\")\n                .about(\"Quit the REPL\")\n                .help_template(APPLET_TEMPLATE),\n        )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/debug_asserts.rs",
+      "source_sha256": "20dd51b8294080ea2854e535cbf3bb1317a23afeccf428f18e30e5bf9b9c407f",
+      "range": {
+        "kind": "text",
+        "start_line": 360,
+        "end_line": 397,
+        "start_byte_offset": 12256,
+        "end_byte_offset": 13447,
+        "start_byte_column": 19,
+        "end_byte_column": 1
+      },
+      "content": "(\n                subs.insert(alias),\n                \"Command {}: command `{}` alias `{}` is duplicated\",\n                cmd.get_name(),\n                sc.get_name(),\n                alias\n            );\n        }\n    }\n\n    _verify_positionals(cmd);\n\n    #[cfg(feature = \"help\")]\n    if let Some(help_template) = cmd.get_help_template() {\n        assert!(\n            !help_template.to_string().contains(\"{flags}\"),\n            \"Command {}: {}\",\n            cmd.get_name(),\n            \"`{flags}` template variable was removed in clap3, they are now included in `{options}`\",\n        );\n        assert!(\n            !help_template.to_string().contains(\"{unified}\"),\n            \"Command {}: {}\",\n            cmd.get_name(),\n            \"`{unified}` template variable was removed in clap3, use `{options}` instead\"\n        );\n        #[cfg(feature = \"unstable-v5\")]\n        assert!(\n            !help_template.to_string().contains(\"{bin}\"),\n            \"Command {}: {}\",\n            cmd.get_name(),\n            \"`{bin}` template variable was removed in clap5, use `{name}` instead\"\n        );\n    }\n\n    cmd._panic_on_missing_help(cmd.is_help_expected_set());\n    assert_app_flags(cmd);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/author_version_about.rs",
+      "source_sha256": "c584e3f6a95c3901868e813538d952af5b2aa51116af4e0b3c53b1c390958867",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 31,
+        "start_byte_offset": 780,
+        "end_byte_offset": 1052,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn no_author_version_about() {\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(name = \"foo\")]\n    #[command(help_template = utils::FULL_TEMPLATE)]\n    struct Opt {}\n\n    let output = utils::get_long_help::<Opt>();\n    assert!(output.starts_with(\"foo \\n\\nUsage:\"));\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help.rs",
+      "source_sha256": "b3bb6cfffe9c1113d377f1f4951a22b6ad2ba2813dcc55a146899c808cd393d3",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 39,
+        "start_byte_offset": 211,
+        "end_byte_offset": 1233,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn write_help(writer: &mut StyledStr, cmd: &Command, usage: &Usage<'_>, use_long: bool) {\n    debug!(\"write_help\");\n\n    if let Some(h) = cmd.get_override_help() {\n        writer.push_styled(h);\n    } else {\n        #[cfg(feature = \"help\")]\n        {\n            use super::AutoHelp;\n            use super::HelpTemplate;\n            if let Some(tmpl) = cmd.get_help_template() {\n                HelpTemplate::new(writer, cmd, usage, use_long)\n                    .write_templated_help(tmpl.as_styled_str());\n            } else {\n                AutoHelp::new(writer, cmd, usage, use_long).write_help();\n            }\n        }\n\n        #[cfg(not(feature = \"help\"))]\n        {\n            debug!(\"write_help: no help, `Command::override_help` and `help` is missing\");\n        }\n    }\n\n    // Remove any lines from unused sections\n    writer.trim_start_lines();\n    // Remove any whitespace caused by book keeping\n    writer.trim_end();\n    // Ensure there is still a trailing newline\n    writer.push_str(\"\\n\");\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 186,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6511,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/cargo.rs",
+      "source_sha256": "e8e0802b095317ed8d9df1555478b61e790b4d42d285e888fe8b78ea79fea27c",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 70,
+        "start_byte_offset": 1137,
+        "end_byte_offset": 1578,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn crate_authors() {\n    let res = Command::new(\"prog\")\n        .version(\"1\")\n        .author(crate_authors!())\n        .help_template(utils::FULL_TEMPLATE)\n        .try_get_matches_from(vec![\"prog\", \"--help\"]);\n\n    assert!(res.is_err());\n    let err = res.unwrap_err();\n    utils::assert_error(err, ErrorKind::DisplayHelp, str![[r#\"\nprog 1\n\n\nUsage: prog\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]], false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1697,
+        "end_line": 1721,
+        "start_byte_offset": 46032,
+        "end_byte_offset": 46715,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_777_wrap_all_things() {\n    let cmd = Command::new(\"A cmd with a crazy very long long long name hahaha\")\n        .version(\"1.0\")\n        .author(\"Some Very Long Name and crazy long email <email@server.com>\")\n        .about(\"Show how the about text is not wrapped\")\n        .help_template(utils::FULL_TEMPLATE)\n        .term_width(35);\n\n    let expected = str![[r#\"\nA cmd with a crazy very long long\nlong name hahaha 1.0\nSome Very Long Name and crazy long\nemail <email@server.com>\nShow how the about text is not\nwrapped\n\nUsage: ctest\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2244,
+        "end_line": 2247,
+        "start_byte_offset": 72426,
+        "end_byte_offset": 72585,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn override_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.help_str = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/author_version_about.rs",
+      "source_sha256": "c584e3f6a95c3901868e813538d952af5b2aa51116af4e0b3c53b1c390958867",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 58,
+        "start_byte_offset": 1062,
+        "end_byte_offset": 1528,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn use_env() {\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(author, about, version)]\n    #[command(help_template = utils::FULL_TEMPLATE)]\n    struct Opt {}\n\n    let output = utils::get_long_help::<Opt>();\n    assert_data_eq!(\n        output,\n        str![[r#\"\nclap [..]\nA simple to use, efficient, and full-featured Command Line Argument Parser\n\nUsage: clap\n\nOptions:\n  -h, --help\n          Print help\n\n  -V, --version\n          Print version\n\n\"#]]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 148,
+        "end_line": 200,
+        "start_byte_offset": 3308,
+        "end_byte_offset": 4441,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn top_long_doc_comment_both_help_long_help() {\n    /// Lorem ipsumclap\n    #[derive(Parser, Debug)]\n    #[command(name = \"lorem-ipsum\", about = \"Dolor sit amet\")]\n    struct LoremIpsum {\n        #[command(subcommand)]\n        foo: SubCommand,\n    }\n\n    #[derive(Parser, Debug)]\n    pub(crate) enum SubCommand {\n        /// DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n        ///\n        /// Or something else\n        Foo {\n            #[arg(help = \"foo\")]\n            bars: String,\n        },\n    }\n\n    let short_help = utils::get_help::<LoremIpsum>();\n    let long_help = utils::get_subcommand_long_help::<LoremIpsum>(\"foo\");\n\n    assert_data_eq!(short_help, str![[r#\"\nDolor sit amet\n\nUsage: lorem-ipsum <COMMAND>\n\nCommands:\n  foo   DO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n  help  Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help  Print help\n\n\"#]].raw());\n    assert_data_eq!(long_help, str![[r#\"\nDO NOT PASS A BAR UNDER ANY CIRCUMSTANCES\n\nOr something else\n\nUsage: foo <BARS>\n\nArguments:\n  <BARS>\n          foo\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/cargo.rs",
+      "source_sha256": "e8e0802b095317ed8d9df1555478b61e790b4d42d285e888fe8b78ea79fea27c",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 47,
+        "start_byte_offset": 605,
+        "end_byte_offset": 1127,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn crate_description() {\n    let res = Command::new(\"prog\")\n        .version(\"1\")\n        .about(crate_description!())\n        .help_template(utils::FULL_TEMPLATE)\n        .try_get_matches_from(vec![\"prog\", \"--help\"]);\n\n    assert!(res.is_err());\n    let err = res.unwrap_err();\n    utils::assert_error(err, ErrorKind::DisplayHelp, str![[r#\"\nprog 1\nA simple to use, efficient, and full-featured Command Line Argument Parser\n\nUsage: prog\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]], false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 48,
+        "start_byte_offset": 1861,
+        "end_byte_offset": 3061,
+        "start_byte_column": 59,
+        "end_byte_column": 3
+      },
+      "content": "\n//! - Easier cross-linking in documentation\n//! - Documentation parity\n//! - Tighter design feedback loop, ensuring all new features are designed with\n//!   derives in mind and easier to change `clap` in response to `structopt` bugs.\n//! - Clearer endorsement of `structopt`\n//!\n//! See also\n//! - [`clap` v3 CHANGELOG](https://github.com/clap-rs/clap/blob/v3-main/CHANGELOG.md#300---2021-12-31)\n//! - [`structopt` migration guide](https://github.com/clap-rs/clap/blob/v3-main/CHANGELOG.md#migrate-structopt)\n//!\n//! #### What are some reasons to use `clap`? (The Pitch)\n//!\n//! `clap` is as fast, and as lightweight as possible while still giving all the features you'd expect from a modern argument parser. In fact, for the amount and type of features `clap` offers it remains about as fast as `getopts`. If you use `clap`, when you just need some simple arguments parsed, you'll find it's a walk in the park. `clap` also makes it possible to represent extremely complex and advanced requirements without too much thought. `clap` aims to be intuitive, easy to use, and fully capable for wide variety use cases and needs.\n//!\n//! #### What are some reasons *not* to use `clap`? (The Anti Pitch)\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 112,
+        "end_line": 119,
+        "start_byte_offset": 2239,
+        "end_byte_offset": 2528,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn template_notag() {\n    let cmd = Command::new(\"MyApp\")\n        .version(\"1.0\")\n        .author(\"Kevin K. <kbknapp@gmail.com>\")\n        .about(\"Does awesome things\")\n        .help_template(\"test no tag test\");\n    utils::assert_output(cmd, \"MyApp --help\", \"test no tag test\\n\", false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 129,
+        "start_byte_offset": 2538,
+        "end_byte_offset": 2846,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn template_unknowntag() {\n    let cmd = Command::new(\"MyApp\")\n        .version(\"1.0\")\n        .author(\"Kevin K. <kbknapp@gmail.com>\")\n        .about(\"Does awesome things\")\n        .help_template(\"test {unknown_tag} test\");\n    utils::assert_output(cmd, \"MyApp --help\", \"test {unknown_tag} test\\n\", false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/template_help.rs",
+      "source_sha256": "7aa6d21093c8aca3c30139e5a1abfa043cfad406738e357378b8b6ca34ecf54b",
+      "range": {
+        "kind": "text",
+        "start_line": 132,
+        "end_line": 153,
+        "start_byte_offset": 2856,
+        "end_byte_offset": 3546,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn template_author_version() {\n    #[cfg(not(feature = \"unstable-v5\"))]\n    let cmd = Command::new(\"MyApp\")\n        .version(\"1.0\")\n        .author(\"Kevin K. <kbknapp@gmail.com>\")\n        .about(\"Does awesome things\")\n        .help_template(\"{author}\\n{version}\\n{about}\\n{bin}\");\n\n    #[cfg(feature = \"unstable-v5\")]\n    let cmd = Command::new(\"MyApp\")\n        .version(\"1.0\")\n        .author(\"Kevin K. <kbknapp@gmail.com>\")\n        .about(\"Does awesome things\")\n        .help_template(\"{author}\\n{version}\\n{about}\\n{name}\");\n\n    utils::assert_output(\n        cmd,\n        \"MyApp --help\",\n        \"Kevin K. <kbknapp@gmail.com>\\n1.0\\nDoes awesome things\\nMyApp\\n\",\n        false,\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/mod.rs",
+      "source_sha256": "37dd12c2c75d47129ee1213de019b0691f5f64d2389141e3c8e703665cb68669",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 7,
+        "start_byte_offset": 239,
+        "end_byte_offset": 259,
+        "start_byte_column": 0,
+        "end_byte_column": 20
+      },
+      "content": "pub(crate) mod core;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/mod.rs",
+      "source_sha256": "74ea52be8981c30d10fda3f6c80cf51aafb15700de99aa73bc94700bca25ae11",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte_offset": 0,
+        "end_byte_offset": 9,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "mod help;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 253,
+        "end_line": 254,
+        "start_byte_offset": 8035,
+        "end_byte_offset": 8037,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 3
+}

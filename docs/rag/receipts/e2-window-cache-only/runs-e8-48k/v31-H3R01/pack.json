@@ -1,0 +1,968 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 44,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 28
+      },
+      "content": "use crate::builder::Str;\n#[cfg(feature = \"string\")]\nuse std::borrow::Cow;\n\n/// A UTF-8-encoded fixed string\n///\n/// <div class=\"warning\">\n///\n/// **NOTE:** To support dynamic values (i.e. `OsString`), enable the `string`\n/// feature\n///\n/// </div>\n#[derive(Default, Clone, Eq, PartialEq, PartialOrd, Ord, Hash)]\npub struct OsStr {\n    name: Inner,\n}\n\nimpl OsStr {\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_string(name: std::ffi::OsString) -> Self {\n        Self {\n            name: Inner::from_string(name),\n        }\n    }\n\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_ref(name: &std::ffi::OsStr) -> Self {\n        Self {\n            name: Inner::from_ref(name),\n        }\n    }\n\n    pub(crate) fn from_static_ref(name: &'static std::ffi::OsStr) -> Self {\n        Self {\n            name: Inner::from_static_ref(name),\n        }\n    }\n\n    /// Get the raw string as an `std::ffi::OsStr`\n    pub fn as_os_str(&self) -> &std::ffi::OsStr {\n        self.name.as_os_str()\n    }\n\n    /// Get the raw string a"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/str.rs",
+      "source_sha256": "4d77e812cc5ea783f7065d239bad050ef340045a0dc50ded012b2c67241f7d11",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 64,
+        "start_byte_offset": 285,
+        "end_byte_offset": 1309,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "pub struct Str {\n    name: Inner,\n}\n\nimpl Str {\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_string(name: String) -> Self {\n        Self {\n            name: Inner::from_string(name),\n        }\n    }\n\n    #[cfg(feature = \"string\")]\n    pub(crate) fn from_ref(name: &str) -> Self {\n        Self {\n            name: Inner::from_ref(name),\n        }\n    }\n\n    pub(crate) fn from_static_ref(name: &'static str) -> Self {\n        Self {\n            name: Inner::from_static_ref(name),\n        }\n    }\n\n    pub(crate) fn into_inner(self) -> Inner {\n        self.name\n    }\n\n    /// Get the raw string of the `Str`\n    pub fn as_str(&self) -> &str {\n        self.name.as_str()\n    }\n}\n\nimpl From<&'_ Self> for Str {\n    fn from(id: &'_ Self) -> Self {\n        id.clone()\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<String> for Str {\n    fn from(name: String) -> Self {\n        Self::from_string(name)\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<&'_ String> for Str {\n    fn from(name: &'_ String) -> Self {\n        Sel"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 337,
+        "end_line": 342,
+        "start_byte_offset": 7819,
+        "end_byte_offset": 7969,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl std::hash::Hash for Inner {\n    #[inline]\n    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {\n        self.as_os_str().hash(state);\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 132,
+        "end_line": 139,
+        "start_byte_offset": 3077,
+        "end_byte_offset": 3292,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<Cow<'static, str>> for OsStr {\n    fn from(cow: Cow<'static, str>) -> Self {\n        match cow {\n            Cow::Borrowed(s) => Self::from(s),\n            Cow::Owned(s) => Self::from(s),\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 148,
+        "end_line": 150,
+        "start_byte_offset": 3461,
+        "end_byte_offset": 3543,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from(name: OsStr) -> Self {\n        std::ffi::OsString::from(name).into()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 47,
+        "start_byte_offset": 1044,
+        "end_byte_offset": 1136,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn to_os_string(&self) -> std::ffi::OsString {\n        self.as_os_str().to_owned()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 45,
+        "start_byte_offset": 1024,
+        "end_byte_offset": 1044,
+        "start_byte_column": 28,
+        "end_byte_column": 4
+      },
+      "content": "s an `OsString`\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 48,
+        "start_byte_offset": 1136,
+        "end_byte_offset": 1138,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 283,
+        "end_line": 285,
+        "start_byte_offset": 6656,
+        "end_byte_offset": 6764,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "pub(crate) fn into_os_string(self) -> std::ffi::OsString {\n            self.as_os_str().to_owned()\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 303,
+        "end_line": 305,
+        "start_byte_offset": 7136,
+        "end_byte_offset": 7244,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "pub(crate) fn into_os_string(self) -> std::ffi::OsString {\n            self.as_os_str().to_owned()\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 91,
+        "start_byte_offset": 2027,
+        "end_byte_offset": 2173,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<&'_ std::ffi::OsString> for OsStr {\n    fn from(name: &'_ std::ffi::OsString) -> Self {\n        Self::from_ref(name.as_os_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 242,
+        "end_line": 247,
+        "start_byte_offset": 5527,
+        "end_byte_offset": 5709,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<std::ffi::OsString> for OsStr {\n    #[inline]\n    fn eq(&self, other: &std::ffi::OsString) -> bool {\n        PartialEq::eq(self.as_os_str(), other.as_os_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 253,
+        "start_byte_offset": 5710,
+        "end_byte_offset": 5879,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<OsStr> for std::ffi::OsString {\n    #[inline]\n    fn eq(&self, other: &OsStr) -> bool {\n        PartialEq::eq(self.as_os_str(), other.as_os_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/default_vals.rs",
+      "source_sha256": "8ea4f7f594a1a71f063de3282ac9a9884e81b1c00a435d9f0a1dcd7a81bb849e",
+      "range": {
+        "kind": "text",
+        "start_line": 918,
+        "end_line": 943,
+        "start_byte_offset": 28206,
+        "end_byte_offset": 29097,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn default_value_ifs_os() {\n    let cmd = Command::new(\"my_cargo\")\n        .arg(\n            Arg::new(\"flag\")\n                .long(\"flag\")\n                .value_parser(value_parser!(OsString))\n                .action(ArgAction::Set),\n        )\n        .arg(\n            Arg::new(\"other\")\n                .long(\"other\")\n                .value_parser(value_parser!(OsString))\n                .default_value_ifs([(\"flag\", \"标记2\", OsStr::new(\"flag=标记2\"))]),\n        );\n    let result = cmd.try_get_matches_from([\"my_cargo\", \"--flag\", \"标记2\"]);\n    assert!(result.is_ok(), \"{}\", result.unwrap_err());\n    let m = result.unwrap();\n    assert_eq!(\n        m.get_one::<OsString>(\"flag\").map(OsString::as_os_str),\n        Some(OsStr::new(\"标记2\"))\n    );\n    assert_eq!(\n        m.get_one::<OsString>(\"other\").map(OsString::as_os_str),\n        Some(OsStr::new(\"flag=标记2\")),\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 283,
+        "start_byte_offset": 6070,
+        "end_byte_offset": 6656,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "impl Inner {\n        pub(crate) fn from_string(name: std::ffi::OsString) -> Self {\n            Self::Owned(name.into_boxed_os_str())\n        }\n\n        pub(crate) fn from_ref(name: &std::ffi::OsStr) -> Self {\n            Self::Owned(Box::from(name))\n        }\n\n        pub(crate) fn from_static_ref(name: &'static std::ffi::OsStr) -> Self {\n            Self::Static(name)\n        }\n\n        pub(crate) fn as_os_str(&self) -> &std::ffi::OsStr {\n            match self {\n                Self::Static(s) => s,\n                Self::Owned(s) => s.as_ref(),\n            }\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 285,
+        "end_line": 286,
+        "start_byte_offset": 6764,
+        "end_byte_offset": 6770,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 294,
+        "end_line": 303,
+        "start_byte_offset": 6910,
+        "end_byte_offset": 7136,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "impl Inner {\n        pub(crate) fn from_static_ref(name: &'static std::ffi::OsStr) -> Self {\n            Self(name)\n        }\n\n        pub(crate) fn as_os_str(&self) -> &std::ffi::OsStr {\n            self.0\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 305,
+        "end_line": 306,
+        "start_byte_offset": 7244,
+        "end_byte_offset": 7250,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/default_vals.rs",
+      "source_sha256": "8ea4f7f594a1a71f063de3282ac9a9884e81b1c00a435d9f0a1dcd7a81bb849e",
+      "range": {
+        "kind": "text",
+        "start_line": 946,
+        "end_line": 973,
+        "start_byte_offset": 29107,
+        "end_byte_offset": 30118,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn default_values_ifs_os() {\n    let cmd = Command::new(\"my_cargo\")\n        .arg(\n            Arg::new(\"flag\")\n                .long(\"flag\")\n                .value_parser(value_parser!(OsString))\n                .action(ArgAction::Set),\n        )\n        .arg(\n            Arg::new(\"args\")\n                .long(\"args\")\n                .num_args(2)\n                .value_parser(value_parser!(OsString))\n                .default_values([\"默认1\", \"默认2\"])\n                .default_values_ifs([(\"flag\", \"标记1\", [OsStr::new(\"标记2\"),OsStr::new(\"标记3\")])])\n        );\n    let result = cmd.try_get_matches_from([\"my_cargo\", \"--flag\", \"标记1\"]);\n    assert!(result.is_ok(), \"{}\", result.unwrap_err());\n    let m = result.unwrap();\n    assert_eq!(\n        m.get_one::<OsString>(\"flag\").map(OsString::as_os_str),\n        Some(OsStr::new(\"标记1\"))\n    );\n    assert_eq!(\n        m.get_many::<OsString>(\"args\").unwrap().map(OsString::as_os_str).collect::<Vec<_>>(),\n        [\"标记2\",\"标记3\"]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 256,
+        "end_line": 263,
+        "start_byte_offset": 5908,
+        "end_byte_offset": 6070,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub(crate) mod inner {\n    #[derive(Clone)]\n    pub(crate) enum Inner {\n        Static(&'static std::ffi::OsStr),\n        Owned(Box<std::ffi::OsStr>),\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 286,
+        "end_line": 287,
+        "start_byte_offset": 6770,
+        "end_byte_offset": 6772,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 169,
+        "end_line": 174,
+        "start_byte_offset": 3885,
+        "end_byte_offset": 4014,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl AsRef<std::ffi::OsStr> for OsStr {\n    #[inline]\n    fn as_ref(&self) -> &std::ffi::OsStr {\n        self.as_os_str()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 80,
+        "end_line": 84,
+        "start_byte_offset": 1869,
+        "end_byte_offset": 1998,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<std::ffi::OsString> for OsStr {\n    fn from(name: std::ffi::OsString) -> Self {\n        Self::from_string(name)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 290,
+        "end_line": 294,
+        "start_byte_offset": 6806,
+        "end_byte_offset": 6910,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "pub(crate) mod inner {\n    #[derive(Clone)]\n    pub(crate) struct Inner(&'static std::ffi::OsStr);\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 306,
+        "end_line": 307,
+        "start_byte_offset": 7250,
+        "end_byte_offset": 7252,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 98,
+        "start_byte_offset": 2202,
+        "end_byte_offset": 2314,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<String> for OsStr {\n    fn from(name: String) -> Self {\n        Self::from_string(name.into())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2644,
+        "end_line": 2647,
+        "start_byte_offset": 82189,
+        "end_byte_offset": 82384,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "impl<FromOsString> _impls_From_OsStringSealed for &&&&_infer_ValueParser_for<FromOsString> where\n        FromOsString: From<std::ffi::OsString> + std::any::Any + Send + Sync + 'static\n    {\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 141,
+        "end_line": 145,
+        "start_byte_offset": 3294,
+        "end_byte_offset": 3413,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<OsStr> for std::ffi::OsString {\n    fn from(name: OsStr) -> Self {\n        name.name.into_os_string()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 235,
+        "end_line": 240,
+        "start_byte_offset": 5371,
+        "end_byte_offset": 5525,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<OsStr> for String {\n    #[inline]\n    fn eq(&self, other: &OsStr) -> bool {\n        PartialEq::eq(self.as_str(), other.as_os_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 234,
+        "start_byte_offset": 5215,
+        "end_byte_offset": 5370,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<String> for OsStr {\n    #[inline]\n    fn eq(&self, other: &String) -> bool {\n        PartialEq::eq(self.as_os_str(), other.as_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 77,
+        "start_byte_offset": 1741,
+        "end_byte_offset": 1840,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<&'_ Str> for OsStr {\n    fn from(id: &'_ Str) -> Self {\n        id.clone().into()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/lib.rs",
+      "source_sha256": "5ea6362c3fe3f140c837446310cc83afe689d7460ecc8533760836b751ab1a83",
+      "range": {
+        "kind": "text",
+        "start_line": 210,
+        "end_line": 212,
+        "start_byte_offset": 6450,
+        "end_byte_offset": 6588,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn peek_os<'s>(&'s self, cursor: &ArgCursor) -> Option<&'s OsStr> {\n        self.items.get(cursor.cursor).map(|s| s.as_os_str())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 190,
+        "end_line": 195,
+        "start_byte_offset": 4302,
+        "end_byte_offset": 4442,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<str> for OsStr {\n    #[inline]\n    fn eq(&self, other: &str) -> bool {\n        PartialEq::eq(self.as_os_str(), other)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 101,
+        "end_line": 105,
+        "start_byte_offset": 2343,
+        "end_byte_offset": 2471,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<&'_ String> for OsStr {\n    fn from(name: &'_ String) -> Self {\n        Self::from_ref(name.as_str().as_ref())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 196,
+        "end_line": 201,
+        "start_byte_offset": 4443,
+        "end_byte_offset": 4585,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<OsStr> for str {\n    #[inline]\n    fn eq(&self, other: &OsStr) -> bool {\n        PartialEq::eq(self, other.as_os_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 208,
+        "start_byte_offset": 4587,
+        "end_byte_offset": 4733,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<&'_ str> for OsStr {\n    #[inline]\n    fn eq(&self, other: &&str) -> bool {\n        PartialEq::eq(self.as_os_str(), *other)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 222,
+        "end_line": 227,
+        "start_byte_offset": 5054,
+        "end_byte_offset": 5213,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<OsStr> for &'_ std::ffi::OsStr {\n    #[inline]\n    fn eq(&self, other: &OsStr) -> bool {\n        PartialEq::eq(*self, other.as_os_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 160,
+        "end_line": 167,
+        "start_byte_offset": 3726,
+        "end_byte_offset": 3883,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl std::ops::Deref for OsStr {\n    type Target = std::ffi::OsStr;\n\n    #[inline]\n    fn deref(&self) -> &std::ffi::OsStr {\n        self.as_os_str()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 209,
+        "end_line": 214,
+        "start_byte_offset": 4734,
+        "end_byte_offset": 4881,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<OsStr> for &'_ str {\n    #[inline]\n    fn eq(&self, other: &OsStr) -> bool {\n        PartialEq::eq(*self, other.as_os_str())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 216,
+        "end_line": 221,
+        "start_byte_offset": 4883,
+        "end_byte_offset": 5053,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl PartialEq<&'_ std::ffi::OsStr> for OsStr {\n    #[inline]\n    fn eq(&self, other: &&std::ffi::OsStr) -> bool {\n        PartialEq::eq(self.as_os_str(), *other)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 71,
+        "start_byte_offset": 1603,
+        "end_byte_offset": 1739,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<Str> for OsStr {\n    fn from(id: Str) -> Self {\n        Self::from_static_ref(std::ffi::OsStr::new(id.into_inner().0))\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2492,
+        "end_line": 2503,
+        "start_byte_offset": 76666,
+        "end_byte_offset": 77109,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "impl<FromOsString> _impls_From_OsString for &&&&_infer_ValueParser_for<FromOsString>\n    where\n        FromOsString: From<std::ffi::OsString> + std::any::Any + Clone + Send + Sync + 'static,\n    {\n        fn value_parser(&self) -> _AnonymousValueParser {\n            _AnonymousValueParser(\n                OsStringValueParser::new()\n                    .map(|s| FromOsString::from(s))\n                    .into(),\n            )\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 185,
+        "end_line": 187,
+        "start_byte_offset": 4229,
+        "end_byte_offset": 4298,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn borrow(&self) -> &std::ffi::OsStr {\n        self.as_os_str()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 183,
+        "end_line": 185,
+        "start_byte_offset": 4157,
+        "end_byte_offset": 4229,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl std::borrow::Borrow<std::ffi::OsStr> for OsStr {\n    #[inline]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 187,
+        "end_line": 188,
+        "start_byte_offset": 4298,
+        "end_byte_offset": 4300,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2002,
+        "end_line": 2005,
+        "start_byte_offset": 64557,
+        "end_byte_offset": 64727,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/str.rs",
+      "source_sha256": "4d77e812cc5ea783f7065d239bad050ef340045a0dc50ded012b2c67241f7d11",
+      "range": {
+        "kind": "text",
+        "start_line": 102,
+        "end_line": 106,
+        "start_byte_offset": 2044,
+        "end_byte_offset": 2158,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<Str> for std::ffi::OsString {\n    fn from(name: Str) -> Self {\n        String::from(name).into()\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2002,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 64557,
+        "start_byte_column": 15,
+        "end_byte_column": 4
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2005,
+        "end_line": 2045,
+        "start_byte_offset": 64727,
+        "end_byte_offset": 66090,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2489,
+        "end_line": 2491,
+        "start_byte_offset": 76529,
+        "end_byte_offset": 76661,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub trait _impls_From_OsString: private::_impls_From_OsStringSealed {\n        fn value_parser(&self) -> _AnonymousValueParser;\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 99,
+        "start_byte_offset": 1549,
+        "end_byte_offset": 3289,
+        "start_byte_column": 51,
+        "end_byte_column": 0
+      },
+      "content": "ved.\n    ///\n    /// If the string starts with the pattern `prefix`, returns substring after the prefix, wrapped\n    /// in `Some`.\n    ///\n    /// If the string does not start with `prefix`, returns `None`.\n    ///\n    /// # Examples\n    ///\n    /// ```\n    /// use std::ffi::OsStr;\n    /// use clap_lex::OsStrExt as _;\n    /// assert_eq!(OsStr::new(\"foo:bar\").strip_prefix(\"foo:\"), Some(OsStr::new(\"bar\")));\n    /// assert_eq!(OsStr::new(\"foo:bar\").strip_prefix(\"bar\"), None);\n    /// assert_eq!(OsStr::new(\"foofoo\").strip_prefix(\"foo\"), Some(OsStr::new(\"foo\")));\n    /// ```\n    fn strip_prefix(&self, prefix: &str) -> Option<&OsStr>;\n    /// Returns `true` if the given pattern matches a prefix of this\n    /// string slice.\n    ///\n    /// Returns `false` if it does not.\n    ///\n    /// # Examples\n    ///\n    /// ```\n    /// use clap_lex::OsStrExt as _;\n    /// let bananas = std::ffi::OsStr::new(\"bananas\");\n    ///\n    /// assert!(bananas.starts_with(\"bana\"));\n    /// assert!(!bananas.starts_with(\"nana\"));\n    /// ```\n    fn starts_with(&self, prefix: &str) -> bool;\n    /// An iterator over substrings of this string slice, separated by\n    /// characters matched by a pattern.\n    ///\n    /// # Examples\n    ///\n    /// Simple patterns:\n    ///\n    /// ```\n    /// use std::ffi::OsStr;\n    /// use clap_lex::OsStrExt as _;\n    /// let v: Vec<_> = OsStr::new(\"Mary had a little lamb\").split(\" \").collect();\n    /// assert_eq!(v, [OsStr::new(\"Mary\"), OsStr::new(\"had\"), OsStr::new(\"a\"), OsStr::new(\"little\"), OsStr::new(\"lamb\")]);\n    ///\n    /// let v: Vec<_> = OsStr::new(\"\").split(\"X\").collect();\n    /// assert_eq!(v, [OsStr::new(\"\")]);\n    ///\n    /// let v: Vec<_> = OsStr::new(\"lionXXtigerXleopard\").split(\"X\").collect();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 128,
+        "end_line": 177,
+        "start_byte_offset": 4482,
+        "end_byte_offset": 6238,
+        "start_byte_column": 53,
+        "end_byte_column": 0
+      },
+      "content": "e neighbored\n    /// by empty strings.\n    ///\n    /// ```\n    /// use std::ffi::OsStr;\n    /// use clap_lex::OsStrExt as _;\n    /// let d: Vec<_> = OsStr::new(\"010\").split(\"0\").collect();\n    /// assert_eq!(d, &[OsStr::new(\"\"), OsStr::new(\"1\"), OsStr::new(\"\")]);\n    /// ```\n    ///\n    /// When the empty string is used as a separator, it panics\n    ///\n    /// ```should_panic\n    /// use std::ffi::OsStr;\n    /// use clap_lex::OsStrExt as _;\n    /// let f: Vec<_> = OsStr::new(\"rust\").split(\"\").collect();\n    /// assert_eq!(f, &[OsStr::new(\"\"), OsStr::new(\"r\"), OsStr::new(\"u\"), OsStr::new(\"s\"), OsStr::new(\"t\"), OsStr::new(\"\")]);\n    /// ```\n    ///\n    /// Contiguous separators can lead to possibly surprising behavior\n    /// when whitespace is used as the separator. This code is correct:\n    ///\n    /// ```\n    /// use std::ffi::OsStr;\n    /// use clap_lex::OsStrExt as _;\n    /// let x = OsStr::new(\"    a  b c\");\n    /// let d: Vec<_> = x.split(\" \").collect();\n    ///\n    /// assert_eq!(d, &[OsStr::new(\"\"), OsStr::new(\"\"), OsStr::new(\"\"), OsStr::new(\"\"), OsStr::new(\"a\"), OsStr::new(\"\"), OsStr::new(\"b\"), OsStr::new(\"c\")]);\n    /// ```\n    ///\n    /// It does _not_ give you:\n    ///\n    /// ```,ignore\n    /// assert_eq!(d, &[OsStr::new(\"a\"), OsStr::new(\"b\"), OsStr::new(\"c\")]);\n    /// ```\n    ///\n    /// Use [`split_whitespace`] for this behavior.\n    ///\n    /// [`split_whitespace`]: str::split_whitespace\n    fn split<'s, 'n>(&'s self, needle: &'n str) -> Split<'s, 'n>;\n    /// Splits the string on the first occurrence of the specified delimiter and\n    /// returns prefix before delimiter and suffix after delimiter.\n    ///\n    /// # Examples\n    ///\n    /// ```\n    /// use std::ffi::OsStr;\n    /// use clap_lex::OsStrExt as _;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1697,
+        "end_line": 1721,
+        "start_byte_offset": 46032,
+        "end_byte_offset": 46715,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_777_wrap_all_things() {\n    let cmd = Command::new(\"A cmd with a crazy very long long long name hahaha\")\n        .version(\"1.0\")\n        .author(\"Some Very Long Name and crazy long email <email@server.com>\")\n        .about(\"Show how the about text is not wrapped\")\n        .help_template(utils::FULL_TEMPLATE)\n        .term_width(35);\n\n    let expected = str![[r#\"\nA cmd with a crazy very long long\nlong name hahaha 1.0\nSome Very Long Name and crazy long\nemail <email@server.com>\nShow how the about text is not\nwrapped\n\nUsage: ctest\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 119,
+        "end_line": 123,
+        "start_byte_offset": 2775,
+        "end_byte_offset": 2905,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<&'static str> for OsStr {\n    fn from(name: &'static str) -> Self {\n        Self::from_static_ref(name.as_ref())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 200,
+        "end_line": 202,
+        "start_byte_offset": 6187,
+        "end_byte_offset": 6268,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub const fn os_string() -> Self {\n        Self(ValueParserInner::OsString)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2304,
+        "end_line": 2309,
+        "start_byte_offset": 70731,
+        "end_byte_offset": 70994,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl ValueParserFactory for Box<std::ffi::OsStr> {\n    type Parser = MapValueParser<OsStringValueParser, fn(std::ffi::OsString) -> Self>;\n    fn value_parser() -> Self::Parser {\n        OsStringValueParser::new().map(std::ffi::OsString::into_boxed_os_str)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 125,
+        "end_line": 129,
+        "start_byte_offset": 2907,
+        "end_byte_offset": 3048,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl From<&'_ &'static str> for OsStr {\n    fn from(name: &'_ &'static str) -> Self {\n        Self::from_static_ref((*name).as_ref())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/os_str.rs",
+      "source_sha256": "d962afab42772b0429f6a570bd0fc8c1b47fc3c3073bb2ca2303474061f67e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 153,
+        "end_line": 158,
+        "start_byte_offset": 3547,
+        "end_byte_offset": 3724,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl std::fmt::Debug for OsStr {\n    #[inline]\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        std::fmt::Debug::fmt(self.as_os_str(), f)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2651,
+        "end_line": 2654,
+        "start_byte_offset": 82466,
+        "end_byte_offset": 82657,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "impl<FromOsStr> _impls_From_OsStrSealed for &&&_infer_ValueParser_for<FromOsStr> where\n        FromOsStr: for<'s> From<&'s std::ffi::OsStr> + std::any::Any + Send + Sync + 'static\n    {\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1901,
+        "end_line": 1904,
+        "start_byte_offset": 61542,
+        "end_byte_offset": 61693,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn bin_name(mut self, name: impl IntoResettable<String>) -> Self {\n        self.bin_name = name.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 182,
+        "end_line": 182,
+        "start_byte_offset": 6632,
+        "end_byte_offset": 6698,
+        "start_byte_column": 4,
+        "end_byte_column": 70
+      },
+      "content": "fn split_once(&self, needle: &'_ str) -> Option<(&OsStr, &OsStr)>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 621,
+        "end_line": 670,
+        "start_byte_offset": 22279,
+        "end_byte_offset": 24079,
+        "start_byte_column": 84,
+        "end_byte_column": 0
+      },
+      "content": "dices, only the\n    /// index for `val` would be recorded. This is by design.\n    ///\n    /// Besides the flag/option discrepancy, the primary difference between an argv index and clap\n    /// index, is that clap continues counting once all arguments have properly separated, whereas\n    /// an argv index does not.\n    ///\n    /// The examples should clear this up.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// *NOTE:* If an argument is allowed multiple times, this method will only give the *first*\n    /// index.  See [`ArgMatches::indices_of`].\n    ///\n    /// </div>\n    ///\n    /// # Panics\n    ///\n    /// If `id` is not a valid argument or group id (debug builds).\n    ///\n    /// # Examples\n    ///\n    /// The argv indices are listed in the comments below. See how they correspond to the clap\n    /// indices. Note that if it's not listed in a clap index, this is because it's not saved in\n    /// in an `ArgMatches` struct for querying.\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n    /// let m = Command::new(\"myapp\")\n    ///     .arg(Arg::new(\"flag\")\n    ///         .short('f')\n    ///         .action(ArgAction::SetTrue))\n    ///     .arg(Arg::new(\"option\")\n    ///         .short('o')\n    ///         .action(ArgAction::Set))\n    ///     .get_matches_from(vec![\"myapp\", \"-f\", \"-o\", \"val\"]);\n    ///            // ARGV indices: ^0       ^1    ^2    ^3\n    ///            // clap indices:          ^1          ^3\n    ///\n    /// assert_eq!(m.index_of(\"flag\"), Some(1));\n    /// assert_eq!(m.index_of(\"option\"), Some(3));\n    /// ```\n    ///\n    /// Now notice, if we use one of the other styles of options:\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, ArgAction};\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 66
+}

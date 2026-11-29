@@ -1,0 +1,653 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 49,
+        "start_byte_offset": 584,
+        "end_byte_offset": 1608,
+        "start_byte_column": 0,
+        "end_byte_column": 33
+      },
+      "content": "pub(crate) struct Usage<'cmd> {\n    cmd: &'cmd Command,\n    styles: &'cmd Styles,\n    required: Option<&'cmd ChildGraph<Id>>,\n}\n\nimpl<'cmd> Usage<'cmd> {\n    pub(crate) fn new(cmd: &'cmd Command) -> Self {\n        Usage {\n            cmd,\n            styles: cmd.get_styles(),\n            required: None,\n        }\n    }\n\n    pub(crate) fn required(mut self, required: &'cmd ChildGraph<Id>) -> Self {\n        self.required = Some(required);\n        self\n    }\n\n    // Creates a usage string for display. This happens just after all arguments were parsed, but before\n    // any subcommands have been parsed (so as to give subcommands their own usage recursively)\n    pub(crate) fn create_usage_with_title(&self, used: &[Id]) -> Option<StyledStr> {\n        debug!(\"Usage::create_usage_with_title\");\n        use std::fmt::Write as _;\n        let mut styled = StyledStr::new();\n        let _ = write!(\n            styled,\n            \"{}Usage:{} \",\n            self.styles.get_usage().render(),\n            self.styles.get_usage"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/util/id.rs",
+      "source_sha256": "7fa7378e3183bbf0bf6970a57bd8baebc79ba235f030856637059689a6294b92",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 64,
+        "start_byte_offset": 427,
+        "end_byte_offset": 1451,
+        "start_byte_column": 0,
+        "end_byte_column": 7
+      },
+      "content": "pub struct Id(Str);\n\nimpl Id {\n    pub(crate) const HELP: &'static str = \"help\";\n    pub(crate) const VERSION: &'static str = \"version\";\n    pub(crate) const EXTERNAL: &'static str = \"\";\n\n    pub(crate) fn from_static_ref(name: &'static str) -> Self {\n        Self(Str::from_static_ref(name))\n    }\n\n    /// Get the raw string of the `Id`\n    pub fn as_str(&self) -> &str {\n        self.0.as_str()\n    }\n\n    pub(crate) fn as_internal_str(&self) -> &Str {\n        &self.0\n    }\n}\n\nimpl From<&'_ Self> for Id {\n    fn from(id: &'_ Self) -> Self {\n        id.clone()\n    }\n}\n\nimpl From<Str> for Id {\n    fn from(name: Str) -> Self {\n        Self(name)\n    }\n}\n\nimpl From<&'_ Str> for Id {\n    fn from(name: &'_ Str) -> Self {\n        Self(name.into())\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<String> for Id {\n    fn from(name: String) -> Self {\n        Self(name.into())\n    }\n}\n\n#[cfg(feature = \"string\")]\nimpl From<&'_ String> for Id {\n    fn from(name: &'_ String) -> Self {\n        Self(name.into())\n    }\n}\n\nimpl Fr"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 209,
+        "end_line": 255,
+        "start_byte_offset": 7670,
+        "end_byte_offset": 9488,
+        "start_byte_column": 12,
+        "end_byte_column": 0
+      },
+      "content": "// Don't print `[OPTIONS]` just for help or version\n            if f.get_long() == Some(\"help\") || f.get_long() == Some(\"version\") {\n                debug!(\"Usage::needs_options_tag:iter Option is built-in\");\n                continue;\n            }\n            match f.get_action() {\n                ArgAction::Set\n                | ArgAction::Append\n                | ArgAction::SetTrue\n                | ArgAction::SetFalse\n                | ArgAction::Count => {}\n                ArgAction::Help\n                | ArgAction::HelpShort\n                | ArgAction::HelpLong\n                | ArgAction::Version => {\n                    debug!(\"Usage::needs_options_tag:iter Option is built-in\");\n                    continue;\n                }\n            }\n\n            if f.is_hide_set() {\n                debug!(\"Usage::needs_options_tag:iter Option is hidden\");\n                continue;\n            }\n            if f.is_required_set() {\n                debug!(\"Usage::needs_options_tag:iter Option is required\");\n                continue;\n            }\n            for grp_s in self.cmd.groups_for_arg(f.get_id()) {\n                debug!(\"Usage::needs_options_tag:iter:iter: grp_s={grp_s:?}\");\n                if self.cmd.get_groups().any(|g| g.id == grp_s && g.required) {\n                    debug!(\"Usage::needs_options_tag:iter:iter: Group is required\");\n                    continue 'outer;\n                }\n            }\n\n            debug!(\"Usage::needs_options_tag:iter: [OPTIONS] required\");\n            return true;\n        }\n\n        debug!(\"Usage::needs_options_tag: [OPTIONS] not required\");\n        false\n    }\n\n    // Returns the required args in usage string form by fully unrolling all groups\n    pub(crate) fn write_args(&self, styled: &mut StyledStr, incls: &[Id], force_optional: bool) {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 378,
+        "end_line": 424,
+        "start_byte_offset": 14287,
+        "end_byte_offset": 15954,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "pub(crate) fn get_required_usage_from(\n        &self,\n        incls: &[Id],\n        matcher: Option<&ArgMatcher>,\n        incl_last: bool,\n    ) -> Vec<StyledStr> {\n        debug!(\n            \"Usage::get_required_usage_from: incls={:?}, matcher={:?}, incl_last={:?}\",\n            incls,\n            matcher.is_some(),\n            incl_last\n        );\n\n        let required_owned;\n        let required = if let Some(required) = self.required {\n            required\n        } else {\n            required_owned = self.cmd.required_graph();\n            &required_owned\n        };\n\n        let mut unrolled_reqs = Vec::new();\n        for a in required.iter() {\n            let is_relevant = |(val, req_arg): &(ArgPredicate, Id)| -> Option<Id> {\n                let required = match val {\n                    ArgPredicate::Equals(_) => {\n                        if let Some(matcher) = matcher {\n                            matcher.check_explicit(a, val)\n                        } else {\n                            false\n                        }\n                    }\n                    ArgPredicate::IsPresent => true,\n                };\n                required.then(|| req_arg.clone())\n            };\n\n            for aa in self.cmd.unroll_arg_requires(is_relevant, a) {\n                // if we don't check for duplicates here this causes duplicate error messages\n                // see https://github.com/clap-rs/clap/issues/2770\n                unrolled_reqs.push(aa);\n            }\n            // always include the required arg itself. it will not be enumerated\n            // by unroll_requirements_for_arg.\n            unrolled_reqs.push(a.clone());\n        }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 75,
+        "start_byte_offset": 1608,
+        "end_byte_offset": 2468,
+        "start_byte_column": 33,
+        "end_byte_column": 0
+      },
+      "content": "().render_reset()\n        );\n        if self.write_usage_no_title(&mut styled, used) {\n            styled.trim_end();\n        } else {\n            return None;\n        }\n        debug!(\"Usage::create_usage_with_title: usage={styled}\");\n        Some(styled)\n    }\n\n    // Creates a usage string (*without title*) if one was not provided by the user manually.\n    pub(crate) fn create_usage_no_title(&self, used: &[Id]) -> Option<StyledStr> {\n        debug!(\"Usage::create_usage_no_title\");\n\n        let mut styled = StyledStr::new();\n        if self.write_usage_no_title(&mut styled, used) {\n            styled.trim_end();\n            debug!(\"Usage::create_usage_no_title: usage={styled}\");\n            Some(styled)\n        } else {\n            None\n        }\n    }\n\n    // Creates a usage string (*without title*) if one was not provided by the user manually.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 151,
+        "end_line": 168,
+        "start_byte_offset": 5009,
+        "end_byte_offset": 5764,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_arg_usage(&self, styled: &mut StyledStr, used: &[Id], incl_reqs: bool) {\n        debug!(\"Usage::write_arg_usage; incl_reqs={incl_reqs:?}\");\n        use std::fmt::Write as _;\n        let literal = &self.styles.get_literal();\n        let placeholder = &self.styles.get_placeholder();\n\n        let bin_name = self.cmd.get_usage_name_fallback();\n        if !bin_name.is_empty() {\n            // the trim won't properly remove a leading space due to the formatting\n            let _ = write!(styled, \"{literal}{bin_name}{literal:#} \",);\n        }\n\n        if used.is_empty() && self.needs_options_tag() {\n            let _ = write!(styled, \"{placeholder}[OPTIONS]{placeholder:#} \",);\n        }\n\n        self.write_args(styled, used, !incl_reqs);\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/util/mod.rs",
+      "source_sha256": "ff57dfec6b3a71fc31d165a0d20b13cb772f3fe1f825ed478e9fda04cf85b6fc",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 32,
+        "start_byte_offset": 886,
+        "end_byte_offset": 923,
+        "start_byte_column": 0,
+        "end_byte_column": 37
+      },
+      "content": "pub(crate) const USAGE_CODE: i32 = 2;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 176,
+        "end_line": 209,
+        "start_byte_offset": 6126,
+        "end_byte_offset": 7670,
+        "start_byte_column": 41,
+        "end_byte_column": 12
+      },
+      "content": "t_literal();\n            let placeholder = &self.styles.get_placeholder();\n            let value_name = self\n                .cmd\n                .get_subcommand_value_name()\n                .unwrap_or(DEFAULT_SUB_VALUE_NAME);\n            if self.cmd.is_subcommand_negates_reqs_set()\n                || self.cmd.is_args_conflicts_with_subcommands_set()\n            {\n                styled.trim_end();\n                let _ = write!(styled, \"{USAGE_SEP}\");\n                if self.cmd.is_args_conflicts_with_subcommands_set() {\n                    let bin_name = self.cmd.get_usage_name_fallback();\n                    // Short-circuit full usage creation since no args will be relevant\n                    let _ = write!(styled, \"{literal}{bin_name}{literal:#} \",);\n                } else {\n                    self.write_arg_usage(styled, &[], false);\n                }\n                let _ = write!(styled, \"{placeholder}<{value_name}>{placeholder:#}\",);\n            } else if self.cmd.is_subcommand_required_set() {\n                let _ = write!(styled, \"{placeholder}<{value_name}>{placeholder:#}\",);\n            } else {\n                let _ = write!(styled, \"{placeholder}[{value_name}]{placeholder:#}\",);\n            }\n        }\n    }\n\n    // Determines if we need the `[OPTIONS]` tag in the usage string\n    fn needs_options_tag(&self) -> bool {\n        debug!(\"Usage::needs_options_tag\");\n        'outer: for f in self.cmd.get_non_positionals() {\n            debug!(\"Usage::needs_options_tag:iter: f={}\", f.get_id());\n\n            "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2202,
+        "end_line": 2205,
+        "start_byte_offset": 70957,
+        "end_byte_offset": 71120,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn override_usage(mut self, usage: impl IntoResettable<StyledStr>) -> Self {\n        self.usage_str = usage.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 138,
+        "end_line": 151,
+        "start_byte_offset": 4621,
+        "end_byte_offset": 5009,
+        "start_byte_column": 29,
+        "end_byte_column": 4
+      },
+      "content": "lf.styles.get_placeholder();\n\n        self.write_arg_usage(styled, used, true);\n\n        if self.cmd.is_subcommand_required_set() {\n            let value_name = self\n                .cmd\n                .get_subcommand_value_name()\n                .unwrap_or(DEFAULT_SUB_VALUE_NAME);\n            let _ = write!(styled, \"{placeholder}<{value_name}>{placeholder:#}\",);\n        }\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 168,
+        "end_line": 176,
+        "start_byte_offset": 5764,
+        "end_byte_offset": 6126,
+        "start_byte_column": 5,
+        "end_byte_column": 41
+      },
+      "content": "\n\n    fn write_subcommand_usage(&self, styled: &mut StyledStr) {\n        debug!(\"Usage::write_subcommand_usage\");\n        use std::fmt::Write as _;\n\n        // incl_reqs is only false when this function is called recursively\n        if self.cmd.has_visible_subcommands() || self.cmd.is_allow_external_subcommands_set() {\n            let literal = &self.styles.ge"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 161,
+        "start_byte_offset": 4267,
+        "end_byte_offset": 4334,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub const fn get_usage(&self) -> &Style {\n        &self.usage\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 75,
+        "end_line": 96,
+        "start_byte_offset": 2472,
+        "end_byte_offset": 3111,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_usage_no_title(&self, styled: &mut StyledStr, used: &[Id]) -> bool {\n        debug!(\"Usage::create_usage_no_title\");\n        if let Some(u) = self.cmd.get_overridden_usage() {\n            styled.push_styled(u);\n            true\n        } else {\n            #[cfg(feature = \"usage\")]\n            {\n                if used.is_empty() {\n                    self.write_help_usage(styled);\n                } else {\n                    self.write_smart_usage(styled, used);\n                }\n                true\n            }\n\n            #[cfg(not(feature = \"usage\"))]\n            {\n                false\n            }\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2002,
+        "end_line": 2005,
+        "start_byte_offset": 64557,
+        "end_byte_offset": 64727,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/ripgrep.rs",
+      "source_sha256": "479a8266c4e0633a2e56858d36a5c74e463e165bafd90edb5f191bea28eebc29",
+      "range": {
+        "kind": "text",
+        "start_line": 288,
+        "end_line": 308,
+        "start_byte_offset": 19029,
+        "end_byte_offset": 19762,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn cmd<F>(_next_line_help: bool, doc: F) -> Command\nwhere\n    F: Fn(&'static str) -> &'static str,\n{\n    let arg = |name| Arg::new(name).help(doc(name));\n    let flag = |name| arg(name).long(name).action(ArgAction::SetTrue);\n\n    Command::new(\"ripgrep\")\n        .author(\"BurntSushi\") // simulating since it's only a bench\n        .version(\"0.4.0\") // Simulating\n        .about(ABOUT)\n        .max_term_width(100)\n        .override_usage(USAGE)\n        .help_template(TEMPLATE)\n        // Handle help/version manually to make their output formatting\n        // consistent with short/long views.\n        .disable_help_flag(true)\n        .disable_version_flag(true)\n        .arg(arg(\"help-short\").short('h'))\n        .arg(flag(\"help\"))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 75,
+        "end_line": 75,
+        "start_byte_offset": 2468,
+        "end_byte_offset": 2472,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 97,
+        "start_byte_offset": 3111,
+        "end_byte_offset": 3113,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3713,
+        "end_line": 3715,
+        "start_byte_offset": 125459,
+        "end_byte_offset": 125553,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn get_usage_name(&self) -> Option<&str> {\n        self.usage_name.as_deref()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2002,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 64557,
+        "start_byte_column": 15,
+        "end_byte_column": 4
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2005,
+        "end_line": 2045,
+        "start_byte_offset": 64727,
+        "end_byte_offset": 66090,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 138,
+        "start_byte_offset": 3141,
+        "end_byte_offset": 4621,
+        "start_byte_column": 0,
+        "end_byte_column": 29
+      },
+      "content": "impl Usage<'_> {\n    // Creates a usage string for display in help messages (i.e. not for errors)\n    fn write_help_usage(&self, styled: &mut StyledStr) {\n        debug!(\"Usage::write_help_usage\");\n        use std::fmt::Write;\n\n        if self.cmd.has_visible_subcommands() && self.cmd.is_flatten_help_set() {\n            if !self.cmd.is_subcommand_required_set()\n                || self.cmd.is_args_conflicts_with_subcommands_set()\n            {\n                self.write_arg_usage(styled, &[], true);\n                styled.trim_end();\n                let _ = write!(styled, \"{USAGE_SEP}\");\n            }\n            let mut cmd = self.cmd.clone();\n            cmd.build();\n            for (i, sub) in cmd\n                .get_subcommands()\n                .filter(|c| !c.is_hide_set())\n                .enumerate()\n            {\n                if i != 0 {\n                    styled.trim_end();\n                    let _ = write!(styled, \"{USAGE_SEP}\");\n                }\n                Usage::new(sub).write_usage_no_title(styled, &[]);\n            }\n        } else {\n            self.write_arg_usage(styled, &[], true);\n            self.write_subcommand_usage(styled);\n        }\n    }\n\n    // Creates a context aware usage string, or \"smart usage\" from currently used\n    // args, and requirements\n    fn write_smart_usage(&self, styled: &mut StyledStr, used: &[Id]) {\n        debug!(\"Usage::create_smart_usage\");\n        use std::fmt::Write;\n        let placeholder = &se"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2346,
+        "end_line": 2349,
+        "start_byte_offset": 81687,
+        "end_byte_offset": 81837,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn long_help(mut self, h: impl IntoResettable<StyledStr>) -> Self {\n        self.long_help = h.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3719,
+        "end_line": 3722,
+        "start_byte_offset": 125603,
+        "end_byte_offset": 125754,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn get_usage_name_fallback(&self) -> &str {\n        self.get_usage_name()\n            .unwrap_or_else(|| self.get_bin_name_fallback())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2278,
+        "end_line": 2281,
+        "start_byte_offset": 79421,
+        "end_byte_offset": 79561,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn help(mut self, h: impl IntoResettable<StyledStr>) -> Self {\n        self.help = h.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 195,
+        "end_line": 230,
+        "start_byte_offset": 5731,
+        "end_byte_offset": 7245,
+        "start_byte_column": 19,
+        "end_byte_column": 0
+      },
+      "content": " }\n                    \"about-with-newline\" => {\n                        self.write_about(false, true);\n                    }\n                    \"about-section\" => {\n                        self.write_about(true, true);\n                    }\n                    \"usage-heading\" => {\n                        let _ = write!(\n                            self.writer,\n                            \"{}Usage:{}\",\n                            self.styles.get_usage().render(),\n                            self.styles.get_usage().render_reset()\n                        );\n                    }\n                    \"usage\" => {\n                        self.writer.push_styled(\n                            &self.usage.create_usage_no_title(&[]).unwrap_or_default(),\n                        );\n                    }\n                    \"all-args\" => {\n                        self.write_all_args();\n                    }\n                    \"options\" => {\n                        // Include even those with a heading as we don't have a good way of\n                        // handling help_heading in the template.\n                        self.write_args(\n                            &self.cmd.get_non_positionals().collect::<Vec<_>>(),\n                            \"options\",\n                            option_sort_key,\n                        );\n                    }\n                    \"positionals\" => {\n                        self.write_args(\n                            &self.cmd.get_positionals().collect::<Vec<_>>(),\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2124,
+        "end_line": 2180,
+        "start_byte_offset": 68624,
+        "end_byte_offset": 70352,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "ets the version for the long version (`--version`) and help messages.\n    ///\n    /// If [`Command::version`] is not specified, this message will be displayed for `-V`.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **TIP:** Use `clap`s convenience macro [`crate_version!`] to\n    /// automatically set your application's version to the same thing as your\n    /// crate at compile time.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .long_version(\n    /// \"v0.1.24\n    ///  commit: abcdef89726d\n    ///  revision: 123\n    ///  release: 2\n    ///  binary: myprog\")\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn long_version(mut self, ver: impl IntoResettable<Str>) -> Self {\n        self.long_version = ver.into_resettable().into_option();\n        self\n    }\n\n    /// Overrides the `clap` generated usage string for help and error messages.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Using this setting disables `clap`s \"context-aware\" usage\n    /// strings. After this setting is set, this will be *the only* usage string\n    /// displayed to the user!\n    ///\n    /// </div>\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** Multiple usage lines may be present in the usage argument, but\n    /// some rules need to be followed to ensure the usage lines are formatted\n    /// correctly by the default help formatter:\n    ///\n    /// - Do not indent the first usage line.\n    /// - Indent all subsequent usage lines with seven spaces.\n    /// - The last line must not end with a newline.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3727,
+        "end_line": 3729,
+        "start_byte_offset": 125833,
+        "end_byte_offset": 125930,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn get_usage_name_fallback(&self) -> &str {\n        self.get_bin_name_fallback()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 83,
+        "start_byte_offset": 3847,
+        "end_byte_offset": 5698,
+        "start_byte_column": 0,
+        "end_byte_column": 98
+      },
+      "content": "//!  * In addition to the point above, you don't want to sacrifice performance to get all those nice features.\n//!  * You have complex requirements/conflicts between your various valid args.\n//!  * You want to use subcommands (although other libraries also support subcommands, they are not nearly as feature rich as those provided by `clap`).\n//!  * You want some sort of custom validation built into the argument parsing process, instead of as part of your application (which allows for earlier failures, better error messages, more cohesive experience, etc.).\n//!\n//! ### How many approaches are there to create a parser?\n//!\n//! The following APIs are supported:\n//! - [Derive][crate::_derive::_tutorial]\n//! - [Builder][crate::_tutorial]\n//!\n//! Previously, we supported:\n//! - [YAML](https://github.com/clap-rs/clap/issues/3087)\n//! - [docopt](http://docopt.org/)-inspired [usage parser](https://github.com/clap-rs/clap/issues/3086)\n//! - [`clap_app!`](https://github.com/clap-rs/clap/issues/2835)\n//!\n//! There are also experiments with other APIs:\n//! - [fncmd](https://github.com/yuhr/fncmd): function attribute\n//! - [clap-serde](https://github.com/aobatact/clap-serde): create a `Command` from a deserializer\n//!\n//! ### When should I use the builder vs derive APIs?\n//!\n//! Our default answer is to use the [Derive API][crate::_derive::_tutorial]:\n//! - Easier to read, write, and modify\n//! - Easier to keep the argument declaration and reading of argument in sync\n//! - Easier to reuse, e.g. [clap-verbosity-flag](https://crates.io/crates/clap-verbosity-flag)\n//!\n//! The [Builder API][crate::_tutorial] is a lower-level API that someone might want to use for\n//! - Faster compile times if you aren't already using other procedural macros\n//! - More flexibility, e.g. you can look up the [argument's values][crate::ArgMatches::get_many],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3829,
+        "end_line": 3831,
+        "start_byte_offset": 128551,
+        "end_byte_offset": 128647,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_overridden_usage(&self) -> Option<&StyledStr> {\n        self.usage_str.as_ref()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 144,
+        "end_line": 159,
+        "start_byte_offset": 3912,
+        "end_byte_offset": 4267,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Styles {\n    /// General Heading style, e.g. [`help_heading`][crate::Arg::help_heading]\n    #[inline(always)]\n    pub const fn get_header(&self) -> &Style {\n        &self.header\n    }\n\n    /// Error heading\n    #[inline(always)]\n    pub const fn get_error(&self) -> &Style {\n        &self.error\n    }\n\n    /// Usage heading\n    #[inline(always)]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/styling.rs",
+      "source_sha256": "e9b5de80b697e5386a2d6ebccadb737bccee37545f7b2840e66e6bc9a04495f7",
+      "range": {
+        "kind": "text",
+        "start_line": 161,
+        "end_line": 205,
+        "start_byte_offset": 4334,
+        "end_byte_offset": 5567,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    /// Literal command-line syntax, e.g. `--help`\n    #[inline(always)]\n    pub const fn get_literal(&self) -> &Style {\n        &self.literal\n    }\n\n    /// Descriptions within command-line syntax, e.g. [`value_name`][crate::Arg::value_name]\n    #[inline(always)]\n    pub const fn get_placeholder(&self) -> &Style {\n        &self.placeholder\n    }\n\n    /// Highlight suggested usage\n    #[inline(always)]\n    pub const fn get_valid(&self) -> &Style {\n        &self.valid\n    }\n\n    /// Highlight invalid usage\n    #[inline(always)]\n    pub const fn get_invalid(&self) -> &Style {\n        &self.invalid\n    }\n\n    /// Highlight all specified contexts, e.g. `[default: false]`\n    ///\n    /// To specialize the style of the value within the context, see [`Styles::context_value`]\n    #[inline(always)]\n    pub const fn get_context(&self) -> &Style {\n        &self.context\n    }\n\n    /// Highlight values within all of the context, e.g. the `false` in `[default: false]`\n    ///\n    /// If not explicitly set, falls back to `context`'s style.\n    #[inline(always)]\n    pub const fn get_context_value(&self) -> &Style {\n        match &self.context_value {\n            Some(s) => s,\n            None => &self.context,\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3703,
+        "end_line": 3706,
+        "start_byte_offset": 125196,
+        "end_byte_offset": 125375,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand_help_heading(mut self, heading: impl IntoResettable<Str>) -> Self {\n        self.subcommand_heading = heading.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/mod.rs",
+      "source_sha256": "74ea52be8981c30d10fda3f6c80cf51aafb15700de99aa73bc94700bca25ae11",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte_offset": 54,
+        "end_byte_offset": 64,
+        "start_byte_column": 0,
+        "end_byte_column": 10
+      },
+      "content": "mod usage;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3637,
+        "end_line": 3640,
+        "start_byte_offset": 123528,
+        "end_byte_offset": 123714,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand_value_name(mut self, value_name: impl IntoResettable<Str>) -> Self {\n        self.subcommand_value_name = value_name.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2273,
+        "end_line": 2278,
+        "start_byte_offset": 79279,
+        "end_byte_offset": 79421,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "    /// -V, --version    Print version information\n    /// ```\n    /// [`Arg::long_help`]: Arg::long_help()\n    #[inline]\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 17,
+        "start_byte_offset": 546,
+        "end_byte_offset": 582,
+        "start_byte_column": 0,
+        "end_byte_column": 36
+      },
+      "content": "const USAGE_SEP: &str = \"\\n       \";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 284,
+        "end_line": 291,
+        "start_byte_offset": 8145,
+        "end_byte_offset": 8355,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate<G, S>(generator: G, cmd: &mut Command, bin_name: S, buf: &mut dyn Write)\nwhere\n    G: Generator,\n    S: Into<String>,\n{\n    cmd.set_bin_name(bin_name);\n    _generate::<G>(generator, cmd, buf);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/ripgrep.rs",
+      "source_sha256": "479a8266c4e0633a2e56858d36a5c74e463e165bafd90edb5f191bea28eebc29",
+      "range": {
+        "kind": "text",
+        "start_line": 466,
+        "end_line": 469,
+        "start_byte_offset": 24936,
+        "end_byte_offset": 25001,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "struct Usage {\n    short: &'static str,\n    long: &'static str,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/usage.rs",
+      "source_sha256": "bc163453080573e8c9065ad69e0e5a5d89ed31af88f6b7444379f4696f5aef02",
+      "range": {
+        "kind": "text",
+        "start_line": 493,
+        "end_line": 494,
+        "start_byte_offset": 18782,
+        "end_byte_offset": 18784,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_group.rs",
+      "source_sha256": "d01681d1aaba0a376a92e5e2d1ca89c6be699a06da80365f72d52db5b5f82325",
+      "range": {
+        "kind": "text",
+        "start_line": 318,
+        "end_line": 320,
+        "start_byte_offset": 10855,
+        "end_byte_offset": 10857,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3706,
+        "end_line": 3707,
+        "start_byte_offset": 125375,
+        "end_byte_offset": 125377,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 36
+}

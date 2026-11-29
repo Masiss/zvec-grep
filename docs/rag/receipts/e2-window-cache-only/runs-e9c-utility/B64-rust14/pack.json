@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 136,
+        "end_line": 197,
+        "start_byte_offset": 3877,
+        "end_byte_offset": 5709,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "mod markdown {\n    use anstyle::{Reset, Style};\n    use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};\n    use std::fmt;\n    use std::fmt::Write;\n    use std::ops::AddAssign;\n\n    #[derive(Default)]\n    struct MarkdownWriter {\n        output: String,\n        /// Prefix inserted for each line.\n        prefix: String,\n        /// Should an empty line be inserted before the next anything.\n        hanging_paragraph: bool,\n        /// Are we in an empty line\n        dirty_line: bool,\n        styles: Vec<Style>,\n    }\n\n    impl MarkdownWriter {\n        fn newline(&mut self) {\n            self.reset();\n            self.output.push('\\n');\n            self.dirty_line = false;\n        }\n        fn endline(&mut self) {\n            if self.dirty_line {\n                self.newline();\n            }\n        }\n        fn new_paragraph(&mut self) {\n            self.endline();\n            self.hanging_paragraph = true;\n        }\n\n        fn write_fmt(&mut self, arguments: fmt::Arguments<'_>) {\n            if self.hanging_paragraph {\n                self.hanging_paragraph = false;\n                self.newline();\n            }\n            if !self.dirty_line {\n                self.output.push_str(&self.prefix);\n                self.apply_styles();\n                self.dirty_line = true;\n            }\n            self.output.write_fmt(arguments).unwrap();\n        }\n\n        fn start_link(&mut self, dest_url: pulldown_cmark::CowStr<'_>) {\n            write!(self, \"\\x1B]8;;{dest_url}\\x1B\\\\\");\n        }\n        fn end_link(&mut self) {\n            write!(self, \"\\x1B]8;;\\x1B\\\\\");\n        }\n\n        fn start_style(&mut self, style: Style) {\n            self.styles.push(style);\n            write!(self, \"{style}\");\n        }\n        fn end_style(&mut self, style: Style) {\n            let last_style = self.styles.pop();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4898,
+        "end_line": 4932,
+        "start_byte_offset": 167279,
+        "end_byte_offset": 168455,
+        "start_byte_column": 8,
+        "end_byte_column": 1
+      },
+      "content": "        .unwrap_or_default()\n        } else {\n            self.version\n                .as_deref()\n                .or(self.long_version.as_deref())\n                .unwrap_or_default()\n        };\n        let display_name = self.get_display_name().unwrap_or_else(|| self.get_name());\n        format!(\"{display_name} {ver}\\n\")\n    }\n\n    pub(crate) fn format_group(&self, g: &Id) -> StyledStr {\n        use std::fmt::Write as _;\n\n        let g_string = self\n            .unroll_args_in_group(g)\n            .iter()\n            .filter_map(|x| self.find(x))\n            .map(|x| {\n                if x.is_positional() {\n                    // Print val_name for positional arguments. e.g. <file_name>\n                    x.name_no_brackets()\n                } else {\n                    // Print usage string for flags arguments, e.g. <--help>\n                    x.to_string()\n                }\n            })\n            .collect::<Vec<_>>()\n            .join(\"|\");\n        let placeholder = self.get_styles().get_placeholder();\n        let mut styled = StyledStr::new();\n        write!(&mut styled, \"{placeholder}<{g_string}>{placeholder:#}\").unwrap();\n        styled\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/context.rs",
+      "source_sha256": "156d2611a349ce826378476c9dcb3242a01ad834a095baad096a10cc2f73e1ed",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 70,
+        "start_byte_offset": 2232,
+        "end_byte_offset": 2355,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        self.as_str().unwrap_or_default().fmt(f)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 485,
+        "end_line": 490,
+        "start_byte_offset": 17804,
+        "end_byte_offset": 18013,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn remove_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Occurrences<T>> {\n        MatchesError::unwrap(id, self.try_remove_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 443,
+        "end_line": 485,
+        "start_byte_offset": 16236,
+        "end_byte_offset": 17804,
+        "start_byte_column": 45,
+        "end_byte_column": 4
+      },
+      "content": ".txt\", \"file3.txt\", \"file4.txt\"]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn remove_many<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Values<T>> {\n        MatchesError::unwrap(id, self.try_remove_many(id))\n    }\n\n    /// Return values for each occurrence of an option.\n    ///\n    /// Each item is itself an iterator containing the arguments passed to a single occurrence of\n    /// the option.\n    ///\n    /// If the option doesn't support multiple occurrences, or there was only a single occurrence,\n    /// the iterator will only contain a single item.\n    ///\n    /// Returns `None` if the option wasn't present.\n    ///\n    /// # Panic\n    ///\n    /// If the argument definition and access mismatch.  To handle this case programmatically, see\n    /// [`ArgMatches::try_remove_occurrences`].\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, value_parser, ArgAction};\n    /// let mut m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"x\")\n    ///         .short('x')\n    ///         .num_args(2)\n    ///         .action(ArgAction::Append)\n    ///         .value_parser(value_parser!(String)))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-x\", \"a\", \"b\", \"-x\", \"c\", \"d\"]);\n    /// let vals: Vec<Vec<String>> = m.remove_occurrences(\"x\").unwrap().map(Iterator::collect).collect();\n    /// assert_eq!(vals, [[\"a\", \"b\"], [\"c\", \"d\"]]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 490,
+        "end_line": 492,
+        "start_byte_offset": 18013,
+        "end_byte_offset": 18015,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3914,
+        "end_line": 3978,
+        "start_byte_offset": 131517,
+        "end_byte_offset": 133312,
+        "start_byte_column": 28,
+        "end_byte_column": 0
+      },
+      "content": ":Always\n            } else {\n                debug!(\"Auto\");\n                ColorChoice::Auto\n            }\n        } else {\n            ColorChoice::Never\n        }\n    }\n\n    /// Return the current `Styles` for the `Command`\n    #[inline]\n    pub fn get_styles(&self) -> &Styles {\n        self.app_ext.get().unwrap_or_default()\n    }\n\n    /// Iterate through the set of subcommands, getting a reference to each.\n    #[inline]\n    pub fn get_subcommands(&self) -> impl Iterator<Item = &Self> {\n        self.subcommands.iter()\n    }\n\n    /// Iterate through the set of subcommands, getting a mutable reference to each.\n    #[inline]\n    pub fn get_subcommands_mut(&mut self) -> impl Iterator<Item = &mut Self> {\n        self.subcommands.iter_mut()\n    }\n\n    /// Returns `true` if this `Command` has subcommands.\n    #[inline]\n    pub fn has_subcommands(&self) -> bool {\n        !self.subcommands.is_empty()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_subcommand_help_heading(&self) -> Option<&str> {\n        self.subcommand_heading.as_deref()\n    }\n\n    /// Returns the subcommand value name.\n    #[inline]\n    pub fn get_subcommand_value_name(&self) -> Option<&str> {\n        self.subcommand_value_name.as_deref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_before_help(&self) -> Option<&StyledStr> {\n        self.before_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_before_long_help(&self) -> Option<&StyledStr> {\n        self.before_long_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_help(&self) -> Option<&StyledStr> {\n        self.after_help.as_ref()\n    }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 268,
+        "start_byte_offset": 9101,
+        "end_byte_offset": 9307,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<OccurrencesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2045,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 66090,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/default_vals.rs",
+      "source_sha256": "8ea4f7f594a1a71f063de3282ac9a9884e81b1c00a435d9f0a1dcd7a81bb849e",
+      "range": {
+        "kind": "text",
+        "start_line": 1190,
+        "end_line": 1233,
+        "start_byte_offset": 35724,
+        "end_byte_offset": 36891,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn default_independent_of_trailing() {\n    let cmd = Command::new(\"test\")\n        .dont_delimit_trailing_values(true)\n        .arg(Arg::new(\"pos\").required(true))\n        .arg(\n            Arg::new(\"flag\")\n                .long(\"flag\")\n                .default_value(\"one,two\")\n                .value_delimiter(','),\n        );\n\n    // Baseline behavior\n    let m = cmd\n        .clone()\n        .try_get_matches_from(vec![\"program\", \"here\"])\n        .unwrap();\n    assert_eq!(\n        m.get_one::<String>(\"pos\").map(|v| v.as_str()).unwrap(),\n        \"here\"\n    );\n    assert_eq!(\n        m.get_many::<String>(\"flag\")\n            .unwrap()\n            .map(|v| v.as_str())\n            .collect::<Vec<_>>(),\n        [\"one\", \"two\"]\n    );\n\n    // Trailing-values behavior should match the baseline\n    let m = cmd\n        .try_get_matches_from(vec![\"program\", \"--\", \"here\"])\n        .unwrap();\n    assert_eq!(\n        m.get_one::<String>(\"pos\").map(|v| v.as_str()).unwrap(),\n        \"here\"\n    );\n    assert_eq!(\n        m.get_many::<String>(\"flag\")\n            .unwrap()\n            .map(|v| v.as_str())\n            .collect::<Vec<_>>(),\n        [\"one\", \"two\"]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/options.rs",
+      "source_sha256": "848a93f1f1f9b18efcf56bf0f43ef6a08c864ec8b584ee2fb27d3b5b66b06244",
+      "range": {
+        "kind": "text",
+        "start_line": 455,
+        "end_line": 480,
+        "start_byte_offset": 11229,
+        "end_byte_offset": 11902,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn option_vec_type_structopt_behavior() {\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(args_override_self = true)]\n    struct Opt {\n        #[arg(short, long, num_args(0..))]\n        arg: Option<Vec<i32>>,\n    }\n    assert_eq!(\n        Opt { arg: Some(vec![1]) },\n        Opt::try_parse_from([\"test\", \"-a\", \"1\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt {\n            arg: Some(vec![1, 2])\n        },\n        Opt::try_parse_from([\"test\", \"-a\", \"1\", \"2\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt { arg: Some(vec![]) },\n        Opt::try_parse_from([\"test\", \"-a\"]).unwrap()\n    );\n\n    assert_eq!(Opt { arg: None }, Opt::try_parse_from([\"test\"]).unwrap());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 1135,
+        "end_line": 1158,
+        "start_byte_offset": 34954,
+        "end_byte_offset": 35708,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_1643_args_mutually_require_each_other() {\n    use clap::*;\n\n    let cmd = Command::new(\"test\")\n        .arg(\n            Arg::new(\"relation_id\")\n                .help(\"The relation id to get the data from\")\n                .long(\"relation-id\")\n                .short('r')\n                .action(ArgAction::Set)\n                .requires(\"remote_unit_name\"),\n        )\n        .arg(\n            Arg::new(\"remote_unit_name\")\n                .help(\"The name of the remote unit to get data from\")\n                .long(\"remote-unit\")\n                .short('u')\n                .action(ArgAction::Set)\n                .requires(\"relation_id\"),\n        );\n\n    cmd.try_get_matches_from([\"test\", \"-u\", \"hello\", \"-r\", \"farewell\"])\n        .unwrap();\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1697,
+        "end_line": 1721,
+        "start_byte_offset": 46032,
+        "end_byte_offset": 46715,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_777_wrap_all_things() {\n    let cmd = Command::new(\"A cmd with a crazy very long long long name hahaha\")\n        .version(\"1.0\")\n        .author(\"Some Very Long Name and crazy long email <email@server.com>\")\n        .about(\"Show how the about text is not wrapped\")\n        .help_template(utils::FULL_TEMPLATE)\n        .term_width(35);\n\n    let expected = str![[r#\"\nA cmd with a crazy very long long\nlong name hahaha 1.0\nSome Very Long Name and crazy long\nemail <email@server.com>\nShow how the about text is not\nwrapped\n\nUsage: ctest\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n\n\"#]];\n    utils::assert_output(cmd, \"ctest --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/multiple_values.rs",
+      "source_sha256": "7d6611b7b2ad6af34bed104d4b4cb4cc4c576d41fb75709b372868f9924c5a3b",
+      "range": {
+        "kind": "text",
+        "start_line": 1786,
+        "end_line": 1843,
+        "start_byte_offset": 47551,
+        "end_byte_offset": 49326,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn escape_like_value_terminator() {\n    let mut cmd = Command::new(\"do\")\n        .arg(\n            Arg::new(\"cmd1\")\n                .action(ArgAction::Set)\n                .num_args(1..)\n                .value_terminator(\"--\"),\n        )\n        .arg(Arg::new(\"cmd2\").action(ArgAction::Set).num_args(1..));\n\n    let res = cmd.try_get_matches_from_mut(vec![\"do\"]);\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n    let m = res.unwrap();\n    assert!(!m.contains_id(\"cmd1\"));\n    assert!(!m.contains_id(\"cmd2\"));\n\n    let res = cmd.try_get_matches_from_mut(vec![\"do\", \"--\"]);\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n    let m = res.unwrap();\n    assert!(!m.contains_id(\"cmd1\"));\n    assert!(!m.contains_id(\"cmd2\"));\n\n    let res = cmd.try_get_matches_from_mut(vec![\"do\", \"--\", \"after\"]);\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n    let m = res.unwrap();\n    assert!(!m.contains_id(\"cmd1\"));\n    assert_eq!(\n        m.get_many::<String>(\"cmd2\")\n            .unwrap()\n            .map(|v| v.as_str())\n            .collect::<Vec<_>>(),\n        [\"after\"]\n    );\n\n    let res = cmd.try_get_matches_from_mut(vec![\"do\", \"before\", \"--\"]);\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n    let m = res.unwrap();\n    assert_eq!(\n        m.get_many::<String>(\"cmd1\")\n            .unwrap()\n            .map(|v| v.as_str())\n            .collect::<Vec<_>>(),\n        [\"before\"]\n    );\n    assert!(!m.contains_id(\"cmd2\"));\n\n    let res = cmd.try_get_matches_from_mut(vec![\"do\", \"before\", \"--\", \"after\"]);\n    assert!(res.is_ok(), \"{}\", res.unwrap_err());\n    let m = res.unwrap();\n    assert_eq!(\n        m.get_many::<String>(\"cmd1\")\n            .unwrap()\n            .map(|v| v.as_str())\n            .collect::<Vec<_>>(),\n        [\"before\"]\n    );\n    assert_eq!(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 470,
+        "end_line": 511,
+        "start_byte_offset": 15312,
+        "end_byte_offset": 16844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_args(&mut self, args: &[&Arg], _category: &str, sort_key: ArgSortKey) {\n        debug!(\"HelpTemplate::write_args {_category}\");\n        // The shortest an arg can legally be is 2 (i.e. '-x')\n        let mut longest = 2;\n        let mut ord_v = BTreeMap::new();\n\n        // Determine the longest\n        for &arg in args.iter().filter(|arg| {\n            // If it's NextLineHelp we don't care to compute how long it is because it may be\n            // NextLineHelp on purpose simply *because* it's so long and would throw off all other\n            // args alignment\n            should_show_arg(self.use_long, arg)\n        }) {\n            let width = display_width(&arg.to_string());\n            let actual_width = if arg.get_long().is_some() {\n                width + SHORT_SIZE\n            } else {\n                width\n            };\n            longest = longest.max(actual_width);\n            debug!(\n                \"HelpTemplate::write_args: arg={:?} longest={}\",\n                arg.get_id(),\n                longest\n            );\n\n            let key = (sort_key)(arg);\n            ord_v.insert(key, arg);\n        }\n\n        let next_line_help = self.will_args_wrap(args, longest);\n\n        for (i, (_, arg)) in ord_v.iter().enumerate() {\n            if i != 0 {\n                self.writer.push_str(\"\\n\");\n                if next_line_help && self.use_long {\n                    self.writer.push_str(\"\\n\");\n                }\n            }\n            self.write_arg(arg, next_line_help, longest);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 336,
+        "end_line": 345,
+        "start_byte_offset": 13652,
+        "end_byte_offset": 14079,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static UPDATE_HELP: &str = r\"\nWith no toolchain specified, the `update` command updates each of the\ninstalled toolchains from the official release channels, then updates\nrustup itself.\n\nIf given a toolchain argument then `update` updates that toolchain,\nthe same as `rustup toolchain install`.\n\n'toolchain' specifies a toolchain name, such as 'stable', 'nightly',\nor '1.8.0'. For more information see `rustup help toolchain`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 212,
+        "end_line": 260,
+        "start_byte_offset": 7186,
+        "end_byte_offset": 8985,
+        "start_byte_column": 36,
+        "end_byte_column": 0
+      },
+      "content": "parser!(usize))\n    ///         .short('p')\n    ///         .required(true))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-p\", \"22\", \"-p\", \"80\", \"-p\", \"2020\"\n    ///     ]);\n    /// let vals: Vec<usize> = m.get_many(\"ports\")\n    ///     .expect(\"`port`is required\")\n    ///     .copied()\n    ///     .collect();\n    /// assert_eq!(vals, [22, 80, 2020]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn get_many<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<ValuesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_many(id))\n    }\n\n    /// Iterate over the values passed to each occurrence of an option.\n    ///\n    /// Each item is itself an iterator containing the arguments passed to a single occurrence\n    /// of the option.\n    ///\n    /// If the option doesn't support multiple occurrences, or there was only a single occurrence,\n    /// the iterator will only contain a single item.\n    ///\n    /// Returns `None` if the option wasn't present.\n    ///\n    /// # Panics\n    ///\n    /// If the argument definition and access mismatch (debug builds). To handle this case programmatically, see\n    /// [`ArgMatches::try_get_occurrences`].\n    ///\n    /// # Examples\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command,Arg, ArgAction, value_parser};\n    /// let m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"x\")\n    ///         .short('x')\n    ///         .num_args(2)\n    ///         .action(ArgAction::Append)\n    ///         .value_parser(value_parser!(String)))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-x\", \"a\", \"b\", \"-x\", \"c\", \"d\"]);\n    /// let vals: Vec<Vec<&String>> = m.get_occurrences(\"x\").unwrap().map(Iterator::collect).collect();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/tests/testsuite/shorts.rs",
+      "source_sha256": "d30455af380d1ad26612a2ff34d64f643ede5f2b393cb00749198371d2f35e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 30,
+        "start_byte_offset": 387,
+        "end_byte_offset": 1056,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn next_flag() {\n    let raw = clap_lex::RawArgs::new([\"bin\", \"-short\"]);\n    let mut cursor = raw.cursor();\n    assert_eq!(raw.next_os(&mut cursor), Some(std::ffi::OsStr::new(\"bin\")));\n    let next = raw.next(&mut cursor).unwrap();\n    let mut shorts = next.to_short().unwrap();\n\n    let mut actual = String::new();\n    actual.push(shorts.next_flag().unwrap().unwrap());\n    actual.push(shorts.next_flag().unwrap().unwrap());\n    actual.push(shorts.next_flag().unwrap().unwrap());\n    actual.push(shorts.next_flag().unwrap().unwrap());\n    actual.push(shorts.next_flag().unwrap().unwrap());\n    assert_eq!(shorts.next_flag(), None);\n\n    assert_eq!(actual, \"short\");\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2134,
+        "end_line": 2144,
+        "start_byte_offset": 57293,
+        "end_byte_offset": 57631,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn prefer_user_subcmd_help_long_1112() {\n    let m = issue_1112_setup().try_get_matches_from(vec![\"test\", \"foo\", \"--help\"]);\n\n    assert!(m.is_ok(), \"{}\", m.unwrap_err());\n    let m = m.unwrap();\n    assert!(*m\n        .subcommand_matches(\"foo\")\n        .unwrap()\n        .get_one::<bool>(\"help1\")\n        .expect(\"defaulted by clap\"));\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1894,
+        "end_line": 1896,
+        "start_byte_offset": 61947,
+        "end_byte_offset": 62089,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn unwrap_downcast_into<T: Any + Clone + Send + Sync + 'static>(value: AnyValue) -> T {\n    value.downcast_into().expect(INTERNAL_ERROR_MSG)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_predicate.rs",
+      "source_sha256": "4fe55fdd0441acb1577f28188c86f920df4863f451a7dcad8e050dbb6e1e7516",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 13,
+        "start_byte_offset": 267,
+        "end_byte_offset": 412,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub enum ArgPredicate {\n    /// Is the argument present?\n    IsPresent,\n    /// Does the argument match the specified value?\n    Equals(OsStr),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2147,
+        "end_line": 2157,
+        "start_byte_offset": 57641,
+        "end_byte_offset": 57975,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn prefer_user_subcmd_help_short_1112() {\n    let m = issue_1112_setup().try_get_matches_from(vec![\"test\", \"foo\", \"-h\"]);\n\n    assert!(m.is_ok(), \"{}\", m.unwrap_err());\n    let m = m.unwrap();\n    assert!(m\n        .subcommand_matches(\"foo\")\n        .unwrap()\n        .get_one::<bool>(\"help1\")\n        .expect(\"defaulted by clap\"));\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/tests.rs",
+      "source_sha256": "4855771d1f390e1788ff1a901f33b353c0315caf027ada2a00e1c553fad8c2f3",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 144,
+        "start_byte_offset": 2140,
+        "end_byte_offset": 3890,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub(crate) fn check_complex_output(args: &str, out: impl snapbox::data::IntoData) {\n    let mut w = vec![];\n    let matches = utils::complex_app()\n        .try_get_matches_from(args.split(' ').collect::<Vec<_>>())\n        .unwrap();\n    match matches.get_one::<u8>(\"flag\").unwrap() {\n        0 => {\n            writeln!(w, \"flag NOT present\").unwrap();\n        }\n        n => {\n            writeln!(w, \"flag present {n} times\").unwrap();\n        }\n    }\n\n    if matches.contains_id(\"option\") {\n        if let Some(v) = matches.get_one::<String>(\"option\").map(|v| v.as_str()) {\n            writeln!(w, \"option present with value: {v}\").unwrap();\n        }\n        if let Some(ov) = matches.get_many::<String>(\"option\") {\n            for o in ov {\n                writeln!(w, \"An option: {o}\").unwrap();\n            }\n        }\n    } else {\n        writeln!(w, \"option NOT present\").unwrap();\n    }\n\n    if let Some(p) = matches.get_one::<String>(\"positional\").map(|v| v.as_str()) {\n        writeln!(w, \"positional present with value: {p}\").unwrap();\n    } else {\n        writeln!(w, \"positional NOT present\").unwrap();\n    }\n\n    if *matches.get_one::<bool>(\"flag2\").expect(\"defaulted by clap\") {\n        writeln!(w, \"flag2 present\").unwrap();\n        writeln!(\n            w,\n            \"option2 present with value of: {}\",\n            matches\n                .get_one::<String>(\"long-option-2\")\n                .map(|v| v.as_str())\n                .unwrap()\n        )\n        .unwrap();\n        writeln!(\n            w,\n            \"positional2 present with value of: {}\",\n            matches\n                .get_one::<String>(\"positional2\")\n                .map(|v| v.as_str())\n                .unwrap()\n        )\n        .unwrap();\n    } else {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 219,
+        "start_byte_offset": 6042,
+        "end_byte_offset": 6858,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn override_synopsis(roff: &mut Roff, name: &str, usage: &str) {\n    let mut first = true;\n\n    for form in usage.lines().map(str::trim).filter(|l| !l.is_empty()) {\n        // Each form is rendered as its own text line, separated by an explicit\n        // break, rather than as a single line holding `Inline::LineBreak`s: a\n        // form starting with a control character is only escaped by `roff` when\n        // it starts the line it is rendered on.\n        if !first {\n            roff.control(\"br\", []);\n        }\n        first = false;\n\n        match form.strip_prefix(name) {\n            Some(rest) if rest.is_empty() || rest.starts_with(' ') => {\n                roff.text([bold(name), roman(rest)]);\n            }\n            _ => {\n                roff.text([roman(form)]);\n            }\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/tests/testsuite/shorts.rs",
+      "source_sha256": "d30455af380d1ad26612a2ff34d64f643ede5f2b393cb00749198371d2f35e9b",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 74,
+        "start_byte_offset": 1927,
+        "end_byte_offset": 2565,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn next_flag_with_no_value() {\n    let raw = clap_lex::RawArgs::new([\"bin\", \"-short\"]);\n    let mut cursor = raw.cursor();\n    assert_eq!(raw.next_os(&mut cursor), Some(std::ffi::OsStr::new(\"bin\")));\n    let next = raw.next(&mut cursor).unwrap();\n    let mut shorts = next.to_short().unwrap();\n\n    assert_eq!(shorts.next_flag().unwrap().unwrap(), 's');\n    assert_eq!(shorts.next_flag().unwrap().unwrap(), 'h');\n    assert_eq!(shorts.next_flag().unwrap().unwrap(), 'o');\n    assert_eq!(shorts.next_flag().unwrap().unwrap(), 'r');\n    assert_eq!(shorts.next_flag().unwrap().unwrap(), 't');\n\n    assert_eq!(shorts.next_value_os(), None);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1889,
+        "end_line": 1891,
+        "start_byte_offset": 61787,
+        "end_byte_offset": 61929,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn unwrap_downcast_ref<T: Any + Clone + Send + Sync + 'static>(value: &AnyValue) -> &T {\n    value.downcast_ref().expect(INTERNAL_ERROR_MSG)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/mkeymap.rs",
+      "source_sha256": "7911271311ef9ab092069fe93e6b9d6b86d2637c50655f335a81361694c2edc9",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 12,
+        "start_byte_offset": 161,
+        "end_byte_offset": 222,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) struct Key {\n    key: KeyType,\n    index: usize,\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

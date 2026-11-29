@@ -1,0 +1,608 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 29,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 59
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public QueryResult<OptionValueViewModel> OptionValueMany(SearchOptionValueModel model, OptionResult optionResult)\n        {\n            CheckDbConnect();\n            IQueryable<OptionValue> query = Context.OptionValues.Where(x => x.Status >= 0);\n\n            if (model.Ids != null && model.Ids.Any())\n            {\n                query = query.Where(x => model.Ids.Contains(x.Id));\n            }\n            if (!string.IsNullOrEmpty(model.Keyword))\n            {\n                query = query.Where(x => x.Keyword.Contains(model.Keyword.ToLower()));\n            }\n            if (model.Minute.HasValue)\n            {\n                var now = DateTime.Now;\n                var sd = now.AddMinutes(-model.Minute.Value"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/OptionValue.cs",
+      "source_sha256": "2d7a74b3b8e5475883f746c8e8fc92eaf204542f5d99d23503125280bdbfb295",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 36,
+        "start_byte_offset": 424,
+        "end_byte_offset": 1448,
+        "start_byte_column": 0,
+        "end_byte_column": 35
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class OptionValue\n    {\n        public int Id { get; set; }\n        public string Keyword { get; set; }\n        public string Code { get; set; }\n        public string Name { get; set; }\n        public string Type { get; set; }\n        public string MoRong1 { get; set; }\n        public string MoRong2 { get; set; }\n        public string MoRong3 { get; set; }\n        public string MoRong4 { get; set; }\n        public string MoRong5 { get; set; }\n        public string Note { get; set; }\n        public System.Guid CreatedBy { get; set; }\n        public System.DateTime CreatedDate { get; set; }\n        public System.Guid UpdatedBy { get; set; }\n        public System.DateTime UpdatedDate { get; set; }\n        public int Status { get; set; }\n        public int Priority { get; set; }\n        public bool AllowChange { get; set; }\n        public bool Import { get; set; }\n        public DateTime? Import_Dat"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 145,
+        "start_byte_offset": 3295,
+        "end_byte_offset": 5058,
+        "start_byte_column": 71,
+        "end_byte_column": 0
+      },
+      "content": "pe)\n        {\n            var names = new List<string> { \"OptionValueSearchBaseList\" };\n\n            names.Add(type);\n\n            var str = string.Join(\"_\", names);\n            var dataStr = Caching.Load(str, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseSearchItem>>(dataStr);\n            }\n            CheckDbConnect();\n            var data = Context.OptionValues.Where(x => x.Status == 1 && x.Type == type).Select(x => new BaseSearchItem\n            {\n                Id = x.Id,\n                Code = x.Code,\n                Name = x.Name,\n                Keyword = x.Keyword,\n                MoRong = x.MoRong1\n            }).ToList();\n            Caching.Save(str, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        public List<BaseItem> OptionValueBaseListNoCache(string type)\n        {\n            CheckDbConnect();\n            return Context.OptionValues.Where(x => x.Status >= 0\n            && x.Type == type).Select(x => new BaseItem\n            {\n                Id = x.Id,\n                Code = x.Code,\n                Name = x.Name\n            }).ToList();\n        }\n\n        public List<OptionValue> OptionValueSummaryList(string type)\n        {\n            var names = new List<string> { \"OptionValueSummaryList\" };\n\n            names.Add(type);\n\n            var str = string.Join(\"_\", names);\n            var dataStr = Caching.Load(str, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<OptionValue>>(dataStr);\n            }\n            CheckDbConnect();\n            var data = Context.OptionValues.Where(x => x.Status >= 0 && x.Type == type).ToList();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 94,
+        "start_byte_offset": 3232,
+        "end_byte_offset": 3295,
+        "start_byte_column": 8,
+        "end_byte_column": 71
+      },
+      "content": "public List<BaseSearchItem> OptionValueSearchBaseList(string ty"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 94,
+        "start_byte_offset": 1782,
+        "end_byte_offset": 3232,
+        "start_byte_column": 43,
+        "end_byte_column": 8
+      },
+      "content": "onValue>(query, optionResult);\n\n            var result = new QueryResult<OptionValueViewModel>();\n            result.Count = data.Count;\n            result.Many = data.Many.Select(x => new OptionValueViewModel()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                Keyword = x.Keyword,\n                AllowChange = x.AllowChange,\n                Note = x.Note,\n                Type = x.Type,\n                Priority = x.Priority,\n                Status = x.Status,\n                UpdatedBy = x.UpdatedBy,\n                CreatedBy = x.CreatedBy,\n                Code = x.Code,\n                MoRong1 = x.MoRong1,\n                MoRong2 = x.MoRong2,\n                MoRong3 = x.MoRong3,\n                MoRong4 = x.MoRong4,\n                MoRong5 = x.MoRong5\n            }).ToList();\n\n            return result;\n        }\n\n        public List<BaseItem> OptionValueBaseList(string type)\n        {\n            var names = new List<string> { \"OptionValueBaseList\" };\n\n            names.Add(type);\n\n            var str = string.Join(\"_\", names);\n            var dataStr = Caching.Load(str, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<BaseItem>>(dataStr);\n            }\n            var data = OptionValueBaseData(type);\n            Caching.Save(str, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 166,
+        "end_line": 175,
+        "start_byte_offset": 5677,
+        "end_byte_offset": 6018,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<OptionValue> OptionValueBaseListByTypes(List<string> types)\n        {\n            CheckDbConnect();\n            IQueryable<OptionValue> query = Context.OptionValues\n                .Where(x => x.Status == 1 && types.Contains(x.Type));\n\n            var r = query.OrderBy(x => x.Priority).ToList();\n\n            return r;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 24,
+        "start_byte_offset": 541,
+        "end_byte_offset": 780,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValueList(SearchOptionValueModel model, OptionResult option)\n        {\n            var result = _coreService.OptionValueMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 355,
+        "end_line": 359,
+        "start_byte_offset": 11076,
+        "end_byte_offset": 11313,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public JsonResult OptionValueList(SearchOptionValueModel model, OptionResult option)\n        {\n            var result = _coreService.OptionValueMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 58,
+        "end_line": 98,
+        "start_byte_offset": 2004,
+        "end_byte_offset": 3787,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "                var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 99,
+        "start_byte_offset": 3787,
+        "end_byte_offset": 3891,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OrganizationViewMany(new SearchOrganizationModel\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/TemplateController.cs",
+      "source_sha256": "856c7b0c86a9cd42a8345898b875c4b7405575b801818f5777e798996a12877c",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 31,
+        "start_byte_offset": 496,
+        "end_byte_offset": 845,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValue(string type)\n        {\n            var lst = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = type\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"OptionValues\"] = lst;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/ReportController.cs",
+      "source_sha256": "69afafd2f2663adfa872971b7de4c3c7ce16166846d78614642eee3d6517b1be",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 52,
+        "start_byte_offset": 547,
+        "end_byte_offset": 2340,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult GeneralReport(int? tab = 1)\n        {\n            ViewData[\"Tab\"] = tab;\n            switch (tab)\n            {\n                case 3:\n                    {\n                        ViewData[\"JobTitles\"] = _coreService.JobTitleMany(new SearchJobTitleModel()\n                        {\n                            Cache = true\n                        }, new OptionResult() { Unlimited = true }).Many;\n\n                    }\n                    break;\n                case 5:\n                    {\n                        var option = new OptionResult() { Unlimited = true };\n\n                        ViewData[\"LstGioiTinh\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"GioiTinh\" }, option).Many;\n\n                        ViewData[\"LstKhuVuc\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"KhuVuc\" }, option).Many;\n\n                        ViewData[\"JobPositions\"] = _coreService.JobPositionMany(new SearchJobPositionModel(), option).Many;\n\n                        ViewData[\"LstLoaiHinhDaoTao\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"LoaiHinhDaoTao\" }, option).Many;\n\n                        ViewData[\"LstHinhThucDaoTao\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"HinhThucDaoTao\" }, option).Many;\n\n                        ViewData[\"Units\"] = _tranService.TrainingUnitMany(new SearchTrainingUnitModel() { }, option).Many;\n\n                        ViewData[\"Teachers\"] = _tranService.TrainingTeacherViewMany(new SearchTrainingTeacherModel() { }, option).Many;\n\n                        ViewData[\"LstKetQuaDaoTao\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"KetQuaBaiTestDaoTao\" }, option).Many;\n                    }\n                    break;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiReportController.cs",
+      "source_sha256": "c77b1411be2f3571aa6dd301b69f1a778c348d9fb8eae5ef31ba5ad77f87b798",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 68,
+        "start_byte_offset": 1661,
+        "end_byte_offset": 3428,
+        "start_byte_column": 177,
+        "end_byte_column": 0
+      },
+      "content": "onResult() { Unlimited = true }).Many;\n                                    ViewData[\"Organizations\"] = _coreService.OrganizationMany().Many;\n                                }\n                                break;\n                            case 5:\n                                {\n                                    ViewData[\"LstGioiTinh\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"GioiTinh\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"LstKhuVuc\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"KhuVuc\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"JobPositions\"] = _coreService.JobPositionMany(new SearchJobPositionModel(), new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"LstTrangThaiCongViec\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"TrangThaiCongViec\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n\n                                    ViewData[\"LstBacLD\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"BacLD\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"LstTrangThaiKPIs\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"TrangThaiKpiCaNhan\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                }\n                                break;\n                        }\n                    }\n                    break;\n                case \"result\":\n                    {\n                        if (!cap.HasValue)\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiReportController.cs",
+      "source_sha256": "c77b1411be2f3571aa6dd301b69f1a778c348d9fb8eae5ef31ba5ad77f87b798",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 69,
+        "start_byte_offset": 3428,
+        "end_byte_offset": 3465,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            cap = 1;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 44,
+        "start_byte_offset": 1052,
+        "end_byte_offset": 1618,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValueEdit(int? id)\n        {\n            ViewData[\"ListLoaiDanhMuc\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Type = \"LoaiDanhMuc\"\n            }, new OptionResult() { Unlimited = true }).Many;\n            var model = id.HasValue ? _coreService.OptionValueOne(id.Value) : new OptionValue()\n            {\n                Priority = 2130000000\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/OptionValueEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 148,
+        "end_line": 192,
+        "start_byte_offset": 7340,
+        "end_byte_offset": 9124,
+        "start_byte_column": 71,
+        "end_byte_column": 0
+      },
+      "content": "ionValueMany(new SearchOptionValueModel()\n                        {\n                            Cache = true,\n                            Type = \"TrinhDoDaoTao\"\n                        }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case 6:\n                    {\n\n                    }\n                    break;\n                case 7:\n                    {\n                        ViewData[\"LstQuanHeGiaDinh\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n                        {\n                            Cache = true,\n                            Type = \"QuanHeGiaDinh\"\n                        }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case 8:\n                    {\n                        ViewData[\"LstTuyChonThoiGian\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n                        {\n                            Cache = true,\n                            Type = \"TuyChonThoiGian\"\n                        }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case 9:\n                    {\n\n                        ViewData[\"LstTrangThaiCongViec\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n                        {\n                            Cache = true,\n                            Type = \"TrangThaiCongViec\"\n                        }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case 10:\n                    {\n                        ViewData[\"LstTuyChonThoiGian\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 20,
+        "start_byte_offset": 216,
+        "end_byte_offset": 541,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class DeveloperController\n    {\n        #region OptionValue\n\n        public ActionResult OptionValues()\n        {\n            ViewData[\"Countries\"] = _coreService.CountryBaseList(80);\n            ViewData[\"AllowNew\"]= _coreService.CheckSettingForAddressMapping();\n            return View();\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 33,
+        "start_byte_offset": 780,
+        "end_byte_offset": 1052,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult OptionValueEditAttr(int id, string attr, string value)\n        {\n            var result = _coreService.EditAttrOptionValue(id, attr, value);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 58,
+        "start_byte_offset": 1618,
+        "end_byte_offset": 2014,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult OptionValueEdit(OptionValue model)\n        {\n            var result = new OptionValue();\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                result = _coreService.CreateOptionValue(model);\n            }\n            else\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 136,
+        "end_line": 148,
+        "start_byte_offset": 6939,
+        "end_byte_offset": 7340,
+        "start_byte_column": 2,
+        "end_byte_column": 71
+      },
+      "content": "                      {\n                            Cache = true\n                        }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case 4:\n                    {\n\n                    }\n                    break;\n                case 5:\n                    {\n                        ViewData[\"LstTrinhDoDaoTao\"] = _coreService.Opt"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Procedures/ProcedureMany.cs",
+      "source_sha256": "46d7f710f892c6e0d5010e4886cdbdb617d47712ec841fe08a2bca04b791cbbd",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 94,
+        "start_byte_offset": 2371,
+        "end_byte_offset": 3269,
+        "start_byte_column": 7,
+        "end_byte_column": 9
+      },
+      "content": "         default:\n                    {\n                        r = r.OrderBy(x => x.Priority);\n                    }\n                    break;\n            }\n\n\n            var result = new QueryResult<ProcedureViewModel>(r, option);\n\n            if (result.Many.Any())\n            {\n                var lst1 = OptionValueMany(new SearchOptionValueModel() { Type = \"LoaiThuTuc\" }, new OptionResult() { Unlimited = true }).Many;\n                var lst2 = OptionValueMany(new SearchOptionValueModel() { Type = \"NhomThuTuc\" }, new OptionResult() { Unlimited = true }).Many;\n\n                foreach (var item in result.Many)\n                {\n                    item.ObjLoaiThuTuc = lst1.FirstOrDefault(x => x.Code == item.LoaiThuTuc);\n                    item.ObjNhomThuTuc = lst2.FirstOrDefault(x => x.Code == item.NhomThuTuc);\n                }\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 166,
+        "start_byte_offset": 5058,
+        "end_byte_offset": 5677,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "            Caching.Save(str, \"general\", Serializer.Serialize(data));\n            return data;\n        }\n\n        private List<BaseItem> OptionValueBaseData(string type)\n        {\n            CheckDbConnect();\n            IQueryable<OptionValue> query = Context.OptionValues\n                .Where(x => x.Status == 1 && x.Type == type);\n\n            var r = query.OrderBy(x => x.Priority).Select(x => new BaseItem\n            {\n                Id = x.Id,\n                Code = x.Code,\n                Name = x.Name,\n                MoRong = x.MoRong1\n            }).ToList();\n\n            return r;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 175,
+        "end_line": 193,
+        "start_byte_offset": 6018,
+        "end_byte_offset": 6591,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public List<string> GetEmailsByGroup(int groupCode, Guid empId, int orgId, int posId, string email)\n        {\n            CheckDbConnect();\n\n            var result = new List<string>();\n\n            switch (groupCode)\n            {\n                case 1:\n                    {\n                        var owner = GetOwner(new Employees.Employees.SearchOwnerModel\n                        {\n                            EmpId = empId,\n                            OrganizationId = orgId,\n                            JobPositionId = posId\n                        });\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/ReportController.cs",
+      "source_sha256": "69afafd2f2663adfa872971b7de4c3c7ce16166846d78614642eee3d6517b1be",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 17,
+        "start_byte_offset": 462,
+        "end_byte_offset": 547,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class TrainingController\n    {\n        #region GeneralReport\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractAppendixs/ContractAppendixMany.cs",
+      "source_sha256": "6337ca4fce702bd7299d987b4f62c66af02f4b116348865c31e838de6a3ddf2e",
+      "range": {
+        "kind": "text",
+        "start_line": 129,
+        "end_line": 151,
+        "start_byte_offset": 4659,
+        "end_byte_offset": 6305,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "               var ids = new List<Guid>();\n                ids.AddRange(result.Many.Select(x => x.CreatedBy).ToList());\n                ids.AddRange(result.Many.Where(x => x.MaNguoiKy.HasValue).Select(x => x.MaNguoiKy.Value).ToList());\n                ids = ids.Distinct().ToList();\n\n                var lstlhd = OptionValueMany(new SearchOptionValueModel() { Cache = true, Type = \"LoaiHopDong\" }, new OptionResult() {Unlimited = true}).Many;\n                var lstthhd = OptionValueMany(new SearchOptionValueModel() { Cache = true, Type = \"ThoiHanHopDong\" }, new OptionResult() { Unlimited = true }).Many;\n                var lsthtlv = OptionValueMany(new SearchOptionValueModel() { Cache = true, Type = \"HinhThucLamViec\" }, new OptionResult() { Unlimited = true }).Many;\n\n                var jobPositions = JobPositionViewMany(new SearchJobPositionModel() {Cache = true}, new OptionResult() {Unlimited = true}).Many;\n                var Organizations = OrganizationViewMany(new SearchOrganizationModel() {Cache = true}, new OptionResult() {Unlimited = true}).Many;\n\n                var emps = EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    Ids = ids\n                });\n                foreach (var item in result.Many)\n                {\n                    item.Creator = emps.FirstOrDefault(x => x.Id == item.CreatedBy);\n                    item.NguoiKy = emps.FirstOrDefault(x => x.Id == item.MaNguoiKy);\n                    item.ObjHinhThucLamViec = lsthtlv.FirstOrDefault(x => x.Id == item.HinhThucLamViec);\n                    item.ObjLoaiHopDong = lstlhd.FirstOrDefault(x => x.Id == item.LoaiHopDong);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/RestoreController.cs",
+      "source_sha256": "2c268d6d1ef6756f934041d252b582a0fc8f38c0857857152fcb492418dd0b3b",
+      "range": {
+        "kind": "text",
+        "start_line": 336,
+        "end_line": 360,
+        "start_byte_offset": 14080,
+        "end_byte_offset": 15174,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ManeuveExpectedReturns()\n        {\n            ViewData[\"Organizations\"] = _coreService.OrganizationBaseList();\n            ViewData[\"JobPositions\"] = _coreService.JobPositionMany(new SearchJobPositionModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"ListKhuVuc\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"KhuVuc\"\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            ViewData[\"ListTrinhDoDaoTao\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"TrinhDoDaoTao\"\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"ListChuyenNganh\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"ChuyenNganh\"\n            }, new OptionResult() { Unlimited = true }).Many;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 50,
+        "start_byte_offset": 1751,
+        "end_byte_offset": 1782,
+        "start_byte_column": 12,
+        "end_byte_column": 43
+      },
+      "content": "var data = new QueryResult<Opti"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectMany.cs",
+      "source_sha256": "7814da916b1de996b5eace0a6d2ee057360c2fb11b9938a2488a420f58dc1ff9",
+      "range": {
+        "kind": "text",
+        "start_line": 57,
+        "end_line": 68,
+        "start_byte_offset": 1747,
+        "end_byte_offset": 2269,
+        "start_byte_column": 13,
+        "end_byte_column": 9
+      },
+      "content": "ar result = new QueryResult<MasterSearchObjectViewModel>(r, optionResult);\n\n            if (result.Many.Any())\n            {\n                var optModule = OptionValueMany(new SearchOptionValueModel() { Type = \"PhanHe\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                foreach (var item in result.Many)\n                {\n                    item.ObjModule = optModule.FirstOrDefault(x => x.Code == item.Module.ToString());\n                }\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 58,
+        "start_byte_offset": 583,
+        "end_byte_offset": 2004,
+        "start_byte_column": 8,
+        "end_byte_column": 4
+      },
+      "content": "public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/RepairEmpDataModels.cs",
+      "source_sha256": "0c41e1db97e52a619342d40d5cbe63fee1f483d7268647a473d24013df98800f",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 13,
+        "start_byte_offset": 254,
+        "end_byte_offset": 297,
+        "start_byte_column": 2,
+        "end_byte_column": 45
+      },
+      "content": "public string OptionValueType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/MasterSearchObject.cs",
+      "source_sha256": "03fe376c40f06c0cd2beb5cf8a8abc9b288cb18675bb9b724a3b723f9f9e00c2",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 43,
+        "start_byte_offset": 1525,
+        "end_byte_offset": 1568,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "public string OptionValueType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 21,
+        "start_byte_offset": 499,
+        "end_byte_offset": 583,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/MasterSearchObject.cs",
+      "source_sha256": "03fe376c40f06c0cd2beb5cf8a8abc9b288cb18675bb9b724a3b723f9f9e00c2",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 42,
+        "start_byte_offset": 1479,
+        "end_byte_offset": 1516,
+        "start_byte_column": 8,
+        "end_byte_column": 45
+      },
+      "content": "public bool OptionValue { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 13,
+        "start_byte_offset": 49,
+        "end_byte_offset": 476,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "{\n    /// <summary>\n    /// Đánh dấu tên tiếng Việt cho một entity class, để hệ thống logging tự nhận diện\n    /// mà không cần cập nhật từ điển trong WorkLogResource.cs.\n    /// Dùng cho entity mới; entity cũ vẫn map qua từ điển.\n    /// </summary>\n    /// <example>\n    /// [LogDisplay(\"Phiếu yêu cầu mới\")]\n    /// public partial class NewRequest { }\n    /// </example>"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 113,
+        "end_line": 113,
+        "start_byte_offset": 8237,
+        "end_byte_offset": 8297,
+        "start_byte_column": 8,
+        "end_byte_column": 68
+      },
+      "content": "public virtual DbSet<OptionValue> OptionValues { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/ReportController.cs",
+      "source_sha256": "69afafd2f2663adfa872971b7de4c3c7ce16166846d78614642eee3d6517b1be",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 54,
+        "start_byte_offset": 2340,
+        "end_byte_offset": 2390,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            }\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1529,
+        "end_line": 1530,
+        "start_byte_offset": 59581,
+        "end_byte_offset": 59594,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        CASE\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 27
+}

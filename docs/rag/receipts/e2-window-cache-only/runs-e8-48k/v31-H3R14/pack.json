@@ -1,0 +1,953 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_hint.rs",
+      "source_sha256": "94edd8bb17a898959a92b12d7556286b13612a25832dfe56de914c79d0d21f4f",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 61,
+        "start_byte_offset": 1264,
+        "end_byte_offset": 2678,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub enum ValueHint {\n    /// Default value if hint is not specified. Follows shell default behavior, which is usually\n    /// auto-completing filenames.\n    #[default]\n    Unknown,\n    /// None of the hints below apply. Disables shell completion for this argument.\n    Other,\n    /// Any existing path.\n    AnyPath,\n    /// Path to a file.\n    FilePath,\n    /// Path to a directory.\n    DirPath,\n    /// Path to an executable file.\n    ExecutablePath,\n    /// Name of a command, without arguments. May be relative to PATH, or full path to executable.\n    CommandName,\n    /// A single string containing a command and its arguments.\n    CommandString,\n    /// Capture the remaining arguments as a command name and arguments for that command. This is\n    /// common when writing shell wrappers that execute another command, for example `sudo` or `env`.\n    ///\n    /// This hint is special, the argument must be a positional argument and have\n    /// [`.num_args(1..)`] and Command must use [`Command::trailing_var_arg(true)`]. The result is that the\n    /// command line `my_app ls -la /` will be parsed as `[\"ls\", \"-la\", \"/\"]` and clap won't try to\n    /// parse the `-la` argument itself.\n    ///\n    /// [`Command::trailing_var_arg(true)`]: crate::Command::trailing_var_arg\n    /// [`.num_args(1..)`]: crate::Arg::num_args()\n    CommandWithArguments,\n    /// Name of a local operating system user.\n    Username,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 84,
+        "end_line": 130,
+        "start_byte_offset": 2944,
+        "end_byte_offset": 4774,
+        "start_byte_column": 0,
+        "end_byte_column": 79
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/03_03_positional_mult.md\")]\n//!\n//! ### Options\n//!\n//! You can name your arguments with a flag:\n//! - Intent of the value is clearer\n//! - Order doesn't matter\n//!\n//! To specify the flags for an argument, you can use [`#[arg(short = 'n')]`][Arg::short] and/or\n//! [`#[arg(long = \"name\")]`][Arg::long] attributes on a field.  When no value is given (e.g.\n//! `#[arg(short)]`), the flag is inferred from the field's name.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_02_option.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_02_option.md\")]\n//!\n//! Note that the [default `ArgAction` is `Set`][super#arg-types].  To\n//! accept multiple occurrences, override the [action][Arg::action] with [`Append`][crate::ArgAction::Append] via `Vec`:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_02_option_mult.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_02_option_mult.md\")]\n//!\n//! ### Flags\n//!\n//! Flags can also be switches that can be on/off:\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_bool.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_bool.md\")]\n//!\n//! Note that the [default `ArgAction` for a `bool` field is\n//! `SetTrue`][super#arg-types].  To accept multiple flags, override the [action][Arg::action] with\n//! [`Count`][crate::ArgAction::Count]:\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.md\")]\n//!\n//! This also shows that any[`Arg`] method may be used as an attribute.\n//!\n//! ### Optional\n//!\n//! By default, arguments are assumed to be [`required`][crate::Arg::required]."
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 58,
+        "end_line": 71,
+        "start_byte_offset": 1517,
+        "end_byte_offset": 2012,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn inner_type(field_ty: &Type) -> &Type {\n    let ty = Ty::from_syn_ty(field_ty);\n    match *ty {\n        Ty::Vec | Ty::Option => sub_type(field_ty).unwrap_or(field_ty),\n        Ty::OptionOption | Ty::OptionVec | Ty::VecVec => {\n            sub_type(field_ty).and_then(sub_type).unwrap_or(field_ty)\n        }\n        Ty::OptionVecVec => sub_type(field_ty)\n            .and_then(sub_type)\n            .and_then(sub_type)\n            .unwrap_or(field_ty),\n        _ => field_ty,\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 479,
+        "end_line": 518,
+        "start_byte_offset": 17939,
+        "end_byte_offset": 19635,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "                       quote_spanned! { kind.span()=>\n                            #field_name: {\n                                <#subcmd_type as clap::FromArgMatches>::from_arg_matches_mut(#arg_matches)?\n                            }\n                        }\n                    },\n                    Ty::Unit |\n                    Ty::Vec |\n                    Ty::OptionOption |\n                    Ty::OptionVec |\n                    Ty::VecVec |\n                    Ty::OptionVecVec => {\n                        abort!(\n                            ty.span(),\n                            \"`{}` is an invalid `#[command(subcommand)]` type\",\n                            ty.as_str()\n                        );\n                    }\n                }\n            }\n\n            Kind::Flatten(ty) => {\n                let inner_type = match (**ty, sub_type(&field.ty)) {\n                    (Ty::Option, Some(sub_type)) => sub_type,\n                    _ => &field.ty,\n                };\n                match **ty {\n                    Ty::Other => {\n                        quote_spanned! { kind.span()=>\n                            #field_name: <#inner_type as clap::FromArgMatches>::from_arg_matches_mut(#arg_matches)?\n                        }\n                    },\n                    Ty::Option => {\n                        quote_spanned! { kind.span()=>\n                            #field_name: {\n                                let group_id = <#inner_type as clap::Args>::group_id()\n                                    .expect(\"asserted during `Arg` creation\");\n                                if #arg_matches.contains_id(group_id.as_str()) {\n                                    Some(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 75,
+        "start_byte_offset": 2014,
+        "end_byte_offset": 2095,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn sub_type(ty: &Type) -> Option<&Type> {\n    subty_if(ty, |_| true)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 743,
+        "end_line": 779,
+        "start_byte_offset": 29820,
+        "end_byte_offset": 31627,
+        "start_byte_column": 3,
+        "end_byte_column": 0
+      },
+      "content": "                     abort!(\n                            attr.name.clone(),\n                            \"#[arg(default_values_os_t)] (without an argument) can be used \\\n                            only on field level\\n\\n= note: {note}\\n\\n\",\n\n                            note = \"see \\\n                                https://docs.rs/clap/latest/clap/_derive/index.html#arg-attributes\")\n                    };\n                    let expr = attr.value_or_abort()?;\n\n                    let container_type = Ty::from_syn_ty(ty);\n                    if *container_type != Ty::Vec {\n                        abort!(\n                            attr.name.clone(),\n                            \"#[arg(default_values_os_t)] can be used only on Vec types\\n\\n= note: {note}\\n\\n\",\n\n                            note = \"see \\\n                                https://docs.rs/clap/latest/clap/_derive/index.html#arg-attributes\")\n                    }\n                    let inner_type = inner_type(ty);\n\n                    // Use `Borrow<#inner_type>` so we accept `&Vec<#inner_type>` and\n                    // `Vec<#inner_type>`.\n                    let val = if attrs\n                        .iter()\n                        .any(|a| a.magic == Some(MagicAttrName::ValueEnum))\n                    {\n                        quote_spanned!(attr.name.span()=> {\n                            {\n                                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item=::std::ffi::OsString>\n                                where\n                                    T: ::std::borrow::Borrow<#inner_type>\n                                {\n                                    iterable\n                                        .into_iter()\n                                        .map(|val| {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 621,
+        "end_line": 656,
+        "start_byte_offset": 23698,
+        "end_byte_offset": 25487,
+        "start_byte_column": 42,
+        "end_byte_column": 0
+      },
+      "content": "cs.rs/clap/latest/clap/_derive/index.html#arg-attributes\")\n                    };\n                    let expr = attr.value_or_abort()?;\n\n                    let container_type = Ty::from_syn_ty(ty);\n                    if *container_type != Ty::Vec {\n                        abort!(\n                            attr.name.clone(),\n                            \"#[arg(default_values_t)] can be used only on Vec types\\n\\n= note: {note}\\n\\n\",\n\n                            note = \"see \\\n                                https://docs.rs/clap/latest/clap/_derive/index.html#arg-attributes\")\n                    }\n                    let inner_type = inner_type(ty);\n\n                    // Use `Borrow<#inner_type>` so we accept `&Vec<#inner_type>` and\n                    // `Vec<#inner_type>`.\n                    let val = if attrs\n                        .iter()\n                        .any(|a| a.magic == Some(MagicAttrName::ValueEnum))\n                    {\n                        quote_spanned!(attr.name.span()=> {\n                            {\n                                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item=String>\n                                where\n                                    T: ::std::borrow::Borrow<#inner_type>\n                                {\n                                    iterable\n                                        .into_iter()\n                                        .map(|val| {\n                                            clap::ValueEnum::to_possible_value(val.borrow()).unwrap().get_name().to_owned()\n                                        })\n                                }\n\n                                static DEFAULT_STRINGS: ::std::sync::OnceLock<Vec<String>> = ::std::sync::OnceLock::new();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 211,
+        "end_line": 250,
+        "start_byte_offset": 7699,
+        "end_byte_offset": 9298,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    }\n                };\n\n                let override_methods = if override_required {\n                    quote_spanned! { kind.span()=>\n                        .subcommand_required(false)\n                        .arg_required_else_help(false)\n                    }\n                } else {\n                    quote!()\n                };\n\n                Some(quote! {\n                    #app_var = <#subcmd_type as clap::Subcommand>::augment_subcommands( #app_var );\n                    #app_var = #app_var\n                        #implicit_methods\n                        #override_methods;\n                })\n            }\n            Kind::Flatten(ty) => {\n                let inner_type = match (**ty, sub_type(&field.ty)) {\n                    (Ty::Option, Some(sub_type)) => sub_type,\n                    _ => &field.ty,\n                };\n\n                let next_help_heading = item.next_help_heading();\n                let next_display_order = item.next_display_order();\n                let flatten_group_assert = if matches!(**ty, Ty::Option) {\n                    quote_spanned! { kind.span()=>\n                        let _ = <#inner_type as clap::Args>::group_id().expect(\"cannot `#[flatten]` an `Option<Args>` with `#[group(skip)]`\");\n                    }\n                } else {\n                    quote! {}\n                };\n                if override_required {\n                    Some(quote_spanned! { kind.span()=>\n                        #flatten_group_assert\n                        #app_var = #app_var\n                            #next_help_heading\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1038,
+        "end_line": 1059,
+        "start_byte_offset": 41932,
+        "end_byte_offset": 42762,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn value_parser(&self, field_type: &Type) -> Method {\n        self.value_parser\n            .clone()\n            .map(|p| {\n                let inner_type = inner_type(field_type);\n                p.resolve(inner_type)\n            })\n            .unwrap_or_else(|| {\n                let inner_type = inner_type(field_type);\n                if let Some(action) = self.action.as_ref() {\n                    let span = action.span();\n                    default_value_parser(inner_type, span)\n                } else {\n                    let span = self\n                        .action\n                        .as_ref()\n                        .map(|a| a.span())\n                        .unwrap_or_else(|| self.kind.span());\n                    default_value_parser(inner_type, span)\n                }\n            })\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 779,
+        "end_line": 783,
+        "start_byte_offset": 31627,
+        "end_byte_offset": 31836,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                            clap::ValueEnum::to_possible_value(val.borrow()).unwrap().get_name().to_owned().into()\n                                        })\n                                }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 597,
+        "end_line": 645,
+        "start_byte_offset": 22423,
+        "end_byte_offset": 24166,
+        "start_byte_column": 23,
+        "end_byte_column": 0
+      },
+      "content": "     #updater\n                        } else {\n                            *#field_name = Some(<#subcmd_type as clap::FromArgMatches>::from_arg_matches_mut(\n                                #arg_matches\n                            )?);\n                        }\n                    },\n                    _ => quote_spanned! { kind.span()=>\n                        #updater\n                    },\n                };\n\n                quote_spanned! { kind.span()=>\n                    {\n                        #access\n                        #updater\n                    }\n                }\n            }\n\n            Kind::Flatten(ty) => {\n                let inner_type = match (**ty, sub_type(&field.ty)) {\n                    (Ty::Option, Some(sub_type)) => sub_type,\n                    _ => &field.ty,\n                };\n\n                let updater = quote_spanned! { ty.span()=>\n                    <#inner_type as clap::FromArgMatches>::update_from_arg_matches_mut(#field_name, #arg_matches)?;\n                };\n\n                let updater = match **ty {\n                    Ty::Option => quote_spanned! { kind.span()=>\n                        if let Some(#field_name) = #field_name.as_mut() {\n                            #updater\n                        } else {\n                            *#field_name = Some(<#inner_type as clap::FromArgMatches>::from_arg_matches_mut(\n                                #arg_matches\n                            )?);\n                        }\n                    },\n                    _ => quote_spanned! { kind.span()=>\n                        #updater\n                    },\n                };\n\n                quote_spanned! { kind.span()=>\n                    {\n                        #access\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 153,
+        "end_line": 161,
+        "start_byte_offset": 3949,
+        "end_byte_offset": 4177,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn get_vec_ty(ty: &Type, vec_ty: Ty, vecvec_ty: Ty) -> Option<Ty> {\n    subty_if_name(ty, \"Vec\").map(|subty| {\n        if is_generic_ty(subty, \"Vec\") {\n            vecvec_ty\n        } else {\n            vec_ty\n        }\n    })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/generic.rs",
+      "source_sha256": "eb7de6597d8e4e4044d6eaf8c8b9ee4ee4bdea23249acc30d1113f1d87bd0418",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 22,
+        "start_byte_offset": 35,
+        "end_byte_offset": 432,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generic_struct_flatten() {\n    #[derive(Args, PartialEq, Debug)]\n    struct Inner {\n        pub(crate) answer: isize,\n    }\n\n    #[derive(Parser, PartialEq, Debug)]\n    struct Outer<T: Args> {\n        #[command(flatten)]\n        pub(crate) inner: T,\n    }\n\n    assert_eq!(\n        Outer {\n            inner: Inner { answer: 42 }\n        },\n        Outer::parse_from([\"--answer\", \"42\"])\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 42,
+        "start_byte_offset": 380,
+        "end_byte_offset": 1071,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn from_syn_ty(ty: &Type) -> Sp<Self> {\n        use self::Ty::{Option, OptionOption, OptionVec, OptionVecVec, Other, Unit, Vec, VecVec};\n        let t = |kind| Sp::new(kind, ty.span());\n\n        if is_unit_ty(ty) {\n            t(Unit)\n        } else if let Some(vt) = get_vec_ty(ty, Vec, VecVec) {\n            t(vt)\n        } else if let Some(subty) = subty_if_name(ty, \"Option\") {\n            if is_generic_ty(subty, \"Option\") {\n                t(OptionOption)\n            } else if let Some(vt) = get_vec_ty(subty, OptionVec, OptionVecVec) {\n                t(vt)\n            } else {\n                t(Option)\n            }\n        } else {\n            t(Other)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 164,
+        "end_line": 166,
+        "start_byte_offset": 4216,
+        "end_byte_offset": 4333,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn get_vec_ty(ty: &Type, vec_ty: Ty, _vecvec_ty: Ty) -> Option<Ty> {\n    is_generic_ty(ty, \"Vec\").then_some(vec_ty)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/defer.rs",
+      "source_sha256": "6d6a8bcb8dfe695140bfd56b464a1839da1b6b98811dfe1345a4e3028de3cda1",
+      "range": {
+        "kind": "text",
+        "start_line": 117,
+        "end_line": 145,
+        "start_byte_offset": 3201,
+        "end_byte_offset": 3887,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flattened_and_nested_subcommands() {\n    #[derive(Parser)]\n    #[command(defer = true)]\n    enum Cli {\n        #[command(flatten)]\n        Flat(Commands),\n        #[command(subcommand)]\n        Nested(Commands),\n    }\n\n    #[derive(Subcommand)]\n    #[command(defer = true)]\n    enum Commands {\n        Run {\n            #[arg(long)]\n            flag: bool,\n        },\n    }\n\n    let cmd = Cli::command();\n    let flat = cmd.find_subcommand(\"run\").unwrap();\n    let nested = cmd\n        .find_subcommand(\"nested\")\n        .unwrap()\n        .find_subcommand(\"run\")\n        .unwrap();\n    assert_eq!(flat.get_arguments().count(), 0);\n    assert_eq!(nested.get_arguments().count(), 0);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 598,
+        "end_line": 621,
+        "start_byte_offset": 22758,
+        "end_byte_offset": 23698,
+        "start_byte_column": 40,
+        "end_byte_column": 42
+      },
+      "content": "tring::ToString::to_string(&val)\n                            });\n                            let s: &'static str = &*s;\n                            s\n                        })\n                    };\n\n                    let raw_ident = Ident::new(\"default_value\", attr.name.span());\n                    self.methods.push(Method::new(raw_ident, val));\n                }\n\n                Some(MagicAttrName::DefaultValuesT) => {\n                    assert_attr_kind(attr, &[AttrKind::Arg])?;\n\n                    let ty = if let Some(ty) = self.ty.as_ref() {\n                        ty\n                    } else {\n                        abort!(\n                            attr.name.clone(),\n                            \"#[arg(default_values_t)] (without an argument) can be used \\\n                            only on field level\\n\\n= note: {note}\\n\\n\",\n\n                            note = \"see \\\n                                https://do"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1131,
+        "end_line": 1136,
+        "start_byte_offset": 44588,
+        "end_byte_offset": 44805,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn resolve(self, _inner_type: &Type) -> Method {\n        match self {\n            Self::Explicit(method) => method,\n            Self::Implicit(ident) => default_value_parser(_inner_type, ident.span()),\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1146,
+        "end_line": 1154,
+        "start_byte_offset": 44985,
+        "end_byte_offset": 45227,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn default_value_parser(inner_type: &Type, span: Span) -> Method {\n    let func = Ident::new(\"value_parser\", span);\n    Method::new(\n        func,\n        quote_spanned! { span=>\n            clap::value_parser!(#inner_type)\n        },\n    )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/generic.rs",
+      "source_sha256": "eb7de6597d8e4e4044d6eaf8c8b9ee4ee4bdea23249acc30d1113f1d87bd0418",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 46,
+        "start_byte_offset": 442,
+        "end_byte_offset": 879,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generic_struct_flatten_w_where_clause() {\n    #[derive(Args, PartialEq, Debug)]\n    struct Inner {\n        pub(crate) answer: isize,\n    }\n\n    #[derive(Parser, PartialEq, Debug)]\n    struct Outer<T>\n    where\n        T: Args,\n    {\n        #[command(flatten)]\n        pub(crate) inner: T,\n    }\n\n    assert_eq!(\n        Outer {\n            inner: Inner { answer: 42 }\n        },\n        Outer::parse_from([\"--answer\", \"42\"])\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 558,
+        "end_line": 597,
+        "start_byte_offset": 20964,
+        "end_byte_offset": 22423,
+        "start_byte_column": 0,
+        "end_byte_column": 23
+      },
+      "content": "pub(crate) fn gen_updater(\n    fields: &[(&Field, Item)],\n    use_self: bool,\n) -> Result<TokenStream, syn::Error> {\n    let mut genned_fields = Vec::new();\n    for (field, item) in fields {\n        let field_name = field.ident.as_ref().unwrap();\n        let kind = item.kind();\n\n        let access = if use_self {\n            quote! {\n                #[allow(non_snake_case)]\n                let #field_name = &mut self.#field_name;\n            }\n        } else {\n            quote!()\n        };\n        let arg_matches = format_ident!(\"__clap_arg_matches\");\n\n        let genned = match &*kind {\n            Kind::Command(_) | Kind::Value | Kind::ExternalSubcommand => {\n                abort! { kind.span(),\n                    \"`{}` cannot be used with `#[arg]`\",\n                    kind.name(),\n                }\n            }\n            Kind::Subcommand(ty) => {\n                let subcmd_type = match (**ty, sub_type(&field.ty)) {\n                    (Ty::Option, Some(sub_type)) => sub_type,\n                    _ => &field.ty,\n                };\n\n                let updater = quote_spanned! { ty.span()=>\n                    <#subcmd_type as clap::FromArgMatches>::update_from_arg_matches_mut(#field_name, #arg_matches)?;\n                };\n\n                let updater = match **ty {\n                    Ty::Option => quote_spanned! { kind.span()=>\n                        if let Some(#field_name) = #field_name.as_mut() {\n                       "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 176,
+        "end_line": 211,
+        "start_byte_offset": 6405,
+        "end_byte_offset": 7699,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub(crate) fn gen_augment(\n    fields: &[(&Field, Item)],\n    app_var: &Ident,\n    parent_item: &Item,\n    override_required: bool,\n) -> Result<TokenStream, syn::Error> {\n    let mut subcommand_specified = false;\n    let mut args = Vec::new();\n    for (field, item) in fields {\n        let kind = item.kind();\n        let genned = match &*kind {\n            Kind::Command(_)\n            | Kind::Value\n            | Kind::Skip(_, _)\n            | Kind::FromGlobal(_)\n            | Kind::ExternalSubcommand => None,\n            Kind::Subcommand(ty) => {\n                if subcommand_specified {\n                    abort!(\n                        field.span(),\n                        \"`#[command(subcommand)]` can only be used once per container\"\n                    );\n                }\n                subcommand_specified = true;\n\n                let subcmd_type = match (**ty, sub_type(&field.ty)) {\n                    (Ty::Option, Some(sub_type)) => sub_type,\n                    _ => &field.ty,\n                };\n                let implicit_methods = if **ty == Ty::Option {\n                    quote!()\n                } else {\n                    quote_spanned! { kind.span()=>\n                        .subcommand_required(true)\n                        .arg_required_else_help(true)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 23,
+        "start_byte_offset": 366,
+        "end_byte_offset": 380,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Ty {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 56,
+        "start_byte_offset": 1071,
+        "end_byte_offset": 1515,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    pub(crate) fn as_str(&self) -> &'static str {\n        match self {\n            Self::Unit => \"()\",\n            Self::Vec => \"Vec<T>\",\n            Self::Option => \"Option<T>\",\n            Self::OptionOption => \"Option<Option<T>>\",\n            Self::OptionVec => \"Option<Vec<T>>\",\n            Self::VecVec => \"Vec<Vec<T>>\",\n            Self::OptionVecVec => \"Option<Vec<Vec<T>>>\",\n            Self::Other => \"...other...\",\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 133,
+        "end_line": 135,
+        "start_byte_offset": 3555,
+        "end_byte_offset": 3644,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_generic_ty(ty: &Type, name: &str) -> bool {\n    subty_if_name(ty, name).is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1059,
+        "end_line": 1100,
+        "start_byte_offset": 42762,
+        "end_byte_offset": 43943,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    pub(crate) fn action(&self, field_type: &Type) -> Method {\n        self.action\n            .clone()\n            .map(|p| p.resolve(field_type))\n            .unwrap_or_else(|| {\n                if let Some(value_parser) = self.value_parser.as_ref() {\n                    let span = value_parser.span();\n                    default_action(field_type, span)\n                } else {\n                    let span = self\n                        .value_parser\n                        .as_ref()\n                        .map(|a| a.span())\n                        .unwrap_or_else(|| self.kind.span());\n                    default_action(field_type, span)\n                }\n            })\n    }\n\n    pub(crate) fn kind(&self) -> Sp<Kind> {\n        self.kind.clone()\n    }\n\n    pub(crate) fn is_positional(&self) -> bool {\n        self.is_positional\n    }\n\n    pub(crate) fn casing(&self) -> Sp<CasingStyle> {\n        self.casing\n    }\n\n    pub(crate) fn env_casing(&self) -> Sp<CasingStyle> {\n        self.env_casing\n    }\n\n    pub(crate) fn has_explicit_methods(&self) -> bool {\n        self.methods\n            .iter()\n            .any(|m| m.name != \"help\" && m.name != \"long_help\")\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 447,
+        "end_line": 479,
+        "start_byte_offset": 16468,
+        "end_byte_offset": 17939,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn gen_constructor(fields: &[(&Field, Item)]) -> Result<TokenStream, syn::Error> {\n    let fields = fields.iter().map(|(field, item)| {\n        let field_name = field.ident.as_ref().unwrap();\n        let kind = item.kind();\n        let arg_matches = format_ident!(\"__clap_arg_matches\");\n        let genned = match &*kind {\n            Kind::Command(_)\n            | Kind::Value\n            | Kind::ExternalSubcommand => {\n                abort! { kind.span(),\n                    \"`{}` cannot be used with `#[arg]`\",\n                    kind.name(),\n                }\n            }\n            Kind::Subcommand(ty) => {\n                let subcmd_type = match (**ty, sub_type(&field.ty)) {\n                    (Ty::Option, Some(sub_type)) => sub_type,\n                    _ => &field.ty,\n                };\n                match **ty {\n                    Ty::Option => {\n                        quote_spanned! { kind.span()=>\n                            #field_name: {\n                                if #arg_matches.subcommand_name().map(<#subcmd_type as clap::Subcommand>::has_subcommand).unwrap_or(false) {\n                                    Some(<#subcmd_type as clap::FromArgMatches>::from_arg_matches_mut(#arg_matches)?)\n                                } else {\n                                    None\n                                }\n                            }\n                        }\n                    },\n                    Ty::Other => {\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/generic.rs",
+      "source_sha256": "eb7de6597d8e4e4044d6eaf8c8b9ee4ee4bdea23249acc30d1113f1d87bd0418",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 65,
+        "start_byte_offset": 889,
+        "end_byte_offset": 1249,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generic_enum() {\n    #[derive(Args, PartialEq, Debug)]\n    struct Inner {\n        pub(crate) answer: isize,\n    }\n\n    #[derive(Parser, PartialEq, Debug)]\n    enum GenericEnum<T: Args> {\n        Start(T),\n        Stop,\n    }\n\n    assert_eq!(\n        GenericEnum::Start(Inner { answer: 42 }),\n        GenericEnum::parse_from([\"test\", \"start\", \"42\"])\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/options.rs",
+      "source_sha256": "848a93f1f1f9b18efcf56bf0f43ef6a08c864ec8b584ee2fb27d3b5b66b06244",
+      "range": {
+        "kind": "text",
+        "start_line": 483,
+        "end_line": 522,
+        "start_byte_offset": 11912,
+        "end_byte_offset": 12804,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn two_option_vec_types() {\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(args_override_self = true)]\n    struct Opt {\n        #[arg(short)]\n        arg: Option<Vec<i32>>,\n\n        #[arg(short)]\n        b: Option<Vec<i32>>,\n    }\n\n    assert_eq!(\n        Opt {\n            arg: Some(vec![1]),\n            b: None,\n        },\n        Opt::try_parse_from([\"test\", \"-a\", \"1\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt {\n            arg: Some(vec![1]),\n            b: Some(vec![1])\n        },\n        Opt::try_parse_from([\"test\", \"-a\", \"1\", \"-b\", \"1\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt {\n            arg: Some(vec![1, 2]),\n            b: Some(vec![1, 2])\n        },\n        Opt::try_parse_from([\"test\", \"-a\", \"1\", \"-a\", \"2\", \"-b\", \"1\", \"-b\", \"2\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt { arg: None, b: None },\n        Opt::try_parse_from([\"test\"]).unwrap()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/generic.rs",
+      "source_sha256": "eb7de6597d8e4e4044d6eaf8c8b9ee4ee4bdea23249acc30d1113f1d87bd0418",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 87,
+        "start_byte_offset": 1259,
+        "end_byte_offset": 1659,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generic_enum_w_where_clause() {\n    #[derive(Args, PartialEq, Debug)]\n    struct Inner {\n        pub(crate) answer: isize,\n    }\n\n    #[derive(Parser, PartialEq, Debug)]\n    enum GenericEnum<T>\n    where\n        T: Args,\n    {\n        Start(T),\n        Stop,\n    }\n\n    assert_eq!(\n        GenericEnum::Start(Inner { answer: 42 }),\n        GenericEnum::parse_from([\"test\", \"start\", \"42\"])\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 664,
+        "end_line": 719,
+        "start_byte_offset": 24547,
+        "end_byte_offset": 26229,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn gen_parsers(\n    item: &Item,\n    ty: &Sp<Ty>,\n    field_name: &Ident,\n    field: &Field,\n    update: Option<&TokenStream>,\n) -> Result<TokenStream, syn::Error> {\n    let span = ty.span();\n    let convert_type = inner_type(&field.ty);\n    let id = item.id();\n    let get_one = quote_spanned!(span=> remove_one::<#convert_type>);\n    let get_many = quote_spanned!(span=> remove_many::<#convert_type>);\n    let get_occurrences = quote_spanned!(span=> remove_occurrences::<#convert_type>);\n\n    // Give this identifier the same hygiene\n    // as the `arg_matches` parameter definition. This\n    // allows us to refer to `arg_matches` within a `quote_spanned` block\n    let arg_matches = format_ident!(\"__clap_arg_matches\");\n\n    let field_value = match **ty {\n        Ty::Unit => {\n            quote_spanned! { ty.span()=>\n                ()\n            }\n        }\n\n        Ty::Option => {\n            quote_spanned! { ty.span()=>\n                #arg_matches.#get_one(#id)\n            }\n        }\n\n        Ty::OptionOption => quote_spanned! { ty.span()=>\n            if #arg_matches.contains_id(#id) {\n                Some(\n                    #arg_matches.#get_one(#id)\n                )\n            } else {\n                None\n            }\n        },\n\n        Ty::OptionVec => quote_spanned! { ty.span()=>\n            if #arg_matches.contains_id(#id) {\n                Some(#arg_matches.#get_many(#id)\n                    .map(|v| v.collect::<Vec<_>>())\n                    .unwrap_or_else(Vec::new))\n            } else {\n                None\n            }\n        },\n\n        Ty::Vec => {\n            quote_spanned! { ty.span()=>\n                #arg_matches.#get_many(#id)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 656,
+        "end_line": 663,
+        "start_byte_offset": 25487,
+        "end_byte_offset": 25958,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                static DEFAULT_VALUES: ::std::sync::OnceLock<Vec<&str>> = ::std::sync::OnceLock::new();\n                                DEFAULT_VALUES.get_or_init(|| {\n                                    DEFAULT_STRINGS.get_or_init(|| iter_to_vals(#expr).collect()).iter().map(::std::string::String::as_str).collect()\n                                }).iter().copied()\n                            }\n                        })\n                    } else {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/generic.rs",
+      "source_sha256": "eb7de6597d8e4e4044d6eaf8c8b9ee4ee4bdea23249acc30d1113f1d87bd0418",
+      "range": {
+        "kind": "text",
+        "start_line": 109,
+        "end_line": 126,
+        "start_byte_offset": 2082,
+        "end_byte_offset": 2442,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generic_wo_trait_bound() {\n    use std::time::Duration;\n\n    #[derive(Parser, PartialEq, Debug)]\n    struct Opt<T> {\n        answer: isize,\n        #[arg(skip)]\n        took: Option<T>,\n    }\n\n    assert_eq!(\n        Opt::<Duration> {\n            answer: 42,\n            took: None\n        },\n        Opt::<Duration>::parse_from([\"--answer\", \"42\"])\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/fish.rs",
+      "source_sha256": "a27b6b2d94af329cd605794dab1297c9921a4f77958b44b4382f53093f56605d",
+      "range": {
+        "kind": "text",
+        "start_line": 111,
+        "end_line": 158,
+        "start_byte_offset": 3572,
+        "end_byte_offset": 5242,
+        "start_byte_column": 66,
+        "end_byte_column": 0
+      },
+      "content": "s);\n                for name in subcommands {\n                    out.push_str(&format!(\" {name}\"));\n                }\n            }\n            [command, subcommand] => out.push_str(&format!(\n                \" {command}; and __fish_seen_subcommand_from {subcommand}\"\n            )),\n            // HACK: Assuming subcommands are only nested less than 3 levels as more than that is\n            // unwieldy and takes more effort to support.\n            // For example, `rustup toolchain help install` is the longest valid command line of `rustup`\n            // that uses nested subcommands, and it cannot receive any flags to it.\n            _ => return,\n        }\n        basic_template.push_str(format!(\" -n \\\"{out}\\\"\").as_str());\n    }\n\n    debug!(\"gen_fish_inner: parent_commands={parent_commands:?}\");\n\n    for option in cmd.get_opts() {\n        let mut template = basic_template.clone();\n\n        if let Some(shorts) = option.get_short_and_visible_aliases() {\n            for short in shorts {\n                template.push_str(format!(\" -s {short}\").as_str());\n            }\n        }\n\n        if let Some(longs) = option.get_long_and_visible_aliases() {\n            for long in longs {\n                template.push_str(format!(\" -l {}\", escape_string(long, false)).as_str());\n            }\n        }\n\n        if let Some(data) = option.get_help() {\n            template.push_str(&format!(\" -d '{}'\", escape_help(data)));\n        }\n\n        template.push_str(value_completion(option).as_str());\n\n        buffer.push_str(template.as_str());\n        buffer.push('\\n');\n    }\n\n    for flag in utils::flags(cmd) {\n        let mut template = basic_template.clone();\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 518,
+        "end_line": 556,
+        "start_byte_offset": 19635,
+        "end_byte_offset": 20962,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "                                        <#inner_type as clap::FromArgMatches>::from_arg_matches_mut(#arg_matches)?\n                                    )\n                                } else {\n                                    None\n                                }\n                            }\n                        }\n                    },\n                    Ty::Unit |\n                    Ty::Vec |\n                    Ty::OptionOption |\n                    Ty::OptionVec |\n                    Ty::VecVec |\n                    Ty::OptionVecVec => {\n                        abort!(\n                            ty.span(),\n                            \"`{}` is an invalid `#[command(flatten)]` type\",\n                            ty.as_str()\n                        );\n                    }\n                }\n            },\n\n            Kind::Skip(val, _) => match val {\n                None => quote_spanned!(kind.span()=> #field_name: Default::default()),\n                Some(val) => quote_spanned!(kind.span()=> #field_name: (#val).into()),\n            },\n\n            Kind::Arg(ty) | Kind::FromGlobal(ty) => {\n                gen_parsers(item, ty, field_name, field, None)?\n            }\n        };\n        Ok(genned)\n    }).collect::<Result<Vec<_>, syn::Error>>()?;\n\n    Ok(quote! {{\n        #( #fields ),*\n    }})\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/options.rs",
+      "source_sha256": "848a93f1f1f9b18efcf56bf0f43ef6a08c864ec8b584ee2fb27d3b5b66b06244",
+      "range": {
+        "kind": "text",
+        "start_line": 299,
+        "end_line": 351,
+        "start_byte_offset": 7353,
+        "end_byte_offset": 8638,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn two_option_option_types() {\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(args_override_self = true)]\n    struct Opt {\n        #[arg(short)]\n        arg: Option<Option<i32>>,\n\n        #[arg(long)]\n        field: Option<Option<String>>,\n    }\n    assert_eq!(\n        Opt {\n            arg: Some(Some(42)),\n            field: Some(Some(\"f\".into()))\n        },\n        Opt::try_parse_from([\"test\", \"-a42\", \"--field\", \"f\"]).unwrap()\n    );\n    assert_eq!(\n        Opt {\n            arg: Some(Some(42)),\n            field: Some(None)\n        },\n        Opt::try_parse_from([\"test\", \"-a42\", \"--field\"]).unwrap()\n    );\n    assert_eq!(\n        Opt {\n            arg: Some(None),\n            field: Some(None)\n        },\n        Opt::try_parse_from([\"test\", \"-a\", \"--field\"]).unwrap()\n    );\n    assert_eq!(\n        Opt {\n            arg: Some(None),\n            field: Some(Some(\"f\".into()))\n        },\n        Opt::try_parse_from([\"test\", \"-a\", \"--field\", \"f\"]).unwrap()\n    );\n    assert_eq!(\n        Opt {\n            arg: None,\n            field: Some(None)\n        },\n        Opt::try_parse_from([\"test\", \"--field\"]).unwrap()\n    );\n    assert_eq!(\n        Opt {\n            arg: None,\n            field: None\n        },\n        Opt::try_parse_from([\"test\"]).unwrap()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/generic.rs",
+      "source_sha256": "eb7de6597d8e4e4044d6eaf8c8b9ee4ee4bdea23249acc30d1113f1d87bd0418",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 106,
+        "start_byte_offset": 1669,
+        "end_byte_offset": 2072,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generic_w_fromstr_trait_bound() {\n    use std::str::FromStr;\n\n    #[derive(Parser, PartialEq, Debug)]\n    struct Opt<T>\n    where\n        T: FromStr + Send + Sync + Clone + 'static,\n        <T as FromStr>::Err: std::error::Error + Sync + Send + 'static,\n    {\n        answer: T,\n    }\n\n    assert_eq!(\n        Opt::<isize> { answer: 42 },\n        Opt::<isize>::parse_from([\"--answer\", \"42\"])\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/flags.rs",
+      "source_sha256": "c4bdfcb70df8cb1e06ecc2fa709974169166e924cd1da39de5323b3984d90edf",
+      "range": {
+        "kind": "text",
+        "start_line": 216,
+        "end_line": 242,
+        "start_byte_offset": 5686,
+        "end_byte_offset": 6324,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn ignore_qualified_bool_type() {\n    mod inner {\n        #[allow(non_camel_case_types)]\n        #[derive(PartialEq, Eq, Debug, Clone)]\n        pub(crate) struct bool(pub(crate) String);\n\n        impl std::str::FromStr for bool {\n            type Err = String;\n\n            fn from_str(s: &str) -> Result<Self, Self::Err> {\n                Ok(Self(s.into()))\n            }\n        }\n    }\n\n    #[derive(Parser, PartialEq, Eq, Debug)]\n    struct Opt {\n        arg: inner::bool,\n    }\n\n    assert_eq!(\n        Opt {\n            arg: inner::bool(\"success\".into())\n        },\n        Opt::try_parse_from([\"test\", \"success\"]).unwrap()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 117,
+        "end_line": 119,
+        "start_byte_offset": 3123,
+        "end_byte_offset": 3246,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn subty_if_name<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {\n    subty_if(ty, |seg| seg.ident == name)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1130,
+        "end_line": 1131,
+        "start_byte_offset": 44565,
+        "end_byte_offset": 44588,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl ValueParser {\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1136,
+        "end_line": 1144,
+        "start_byte_offset": 44805,
+        "end_byte_offset": 44983,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n\n    fn span(&self) -> Span {\n        match self {\n            Self::Explicit(method) => method.name.span(),\n            Self::Implicit(ident) => ident.span(),\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/options.rs",
+      "source_sha256": "848a93f1f1f9b18efcf56bf0f43ef6a08c864ec8b584ee2fb27d3b5b66b06244",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 169,
+        "start_byte_offset": 3679,
+        "end_byte_offset": 4283,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn option_vec_from_str() {\n    #[derive(Clone, Debug, PartialEq)]\n    struct A;\n\n    impl std::str::FromStr for A {\n        type Err = std::convert::Infallible;\n\n        fn from_str(_: &str) -> Result<Self, Self::Err> {\n            Ok(Self)\n        }\n    }\n\n    #[derive(Debug, Parser, PartialEq)]\n    #[command(args_override_self = true)]\n    struct Opt {\n        #[arg(short)]\n        a: Option<Vec<A>>,\n    }\n\n    assert_eq!(Opt { a: None }, Opt::try_parse_from([\"test\"]).unwrap());\n    assert_eq!(\n        Opt { a: Some(vec![A]) },\n        Opt::try_parse_from([\"test\", \"-a\", \"foo\"]).unwrap()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2767,
+        "end_line": 2787,
+        "start_byte_offset": 73560,
+        "end_byte_offset": 74201,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn global_args_should_show_on_help_message_for_nested_subcommand() {\n    let cmd = Command::new(\"myapp\")\n        .arg(\n            Arg::new(\"someglobal\")\n                .short('g')\n                .long(\"some-global\")\n                .global(true),\n        )\n        .subcommand(Command::new(\"subcmd\").subcommand(Command::new(\"multi\").version(\"1.0\")));\n\n    let expected = str![[r#\"\nUsage: myapp subcmd multi [OPTIONS]\n\nOptions:\n  -g, --some-global <someglobal>  \n  -h, --help                      Print help\n  -V, --version                   Print version\n\n\"#]];\n    utils::assert_output(cmd, \"myapp help subcmd multi\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2631,
+        "end_line": 2678,
+        "start_byte_offset": 81718,
+        "end_byte_offset": 83506,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "mod private {\n    use super::*;\n\n    #[allow(non_camel_case_types)]\n    pub trait _impls_ValueParserFactorySealed {}\n    impl<P: ValueParserFactory> _impls_ValueParserFactorySealed for &&&&&&_infer_ValueParser_for<P> {}\n\n    #[allow(non_camel_case_types)]\n    pub trait _impls_ValueEnumSealed {}\n    impl<E: crate::ValueEnum> _impls_ValueEnumSealed for &&&&&_infer_ValueParser_for<E> {}\n\n    #[allow(non_camel_case_types)]\n    pub trait _impls_From_OsStringSealed {}\n    impl<FromOsString> _impls_From_OsStringSealed for &&&&_infer_ValueParser_for<FromOsString> where\n        FromOsString: From<std::ffi::OsString> + std::any::Any + Send + Sync + 'static\n    {\n    }\n\n    #[allow(non_camel_case_types)]\n    pub trait _impls_From_OsStrSealed {}\n    impl<FromOsStr> _impls_From_OsStrSealed for &&&_infer_ValueParser_for<FromOsStr> where\n        FromOsStr: for<'s> From<&'s std::ffi::OsStr> + std::any::Any + Send + Sync + 'static\n    {\n    }\n\n    #[allow(non_camel_case_types)]\n    pub trait _impls_From_StringSealed {}\n    impl<FromString> _impls_From_StringSealed for &&_infer_ValueParser_for<FromString> where\n        FromString: From<String> + std::any::Any + Send + Sync + 'static\n    {\n    }\n\n    #[allow(non_camel_case_types)]\n    pub trait _impls_From_strSealed {}\n    impl<FromStr> _impls_From_strSealed for &_infer_ValueParser_for<FromStr> where\n        FromStr: for<'s> From<&'s str> + std::any::Any + Send + Sync + 'static\n    {\n    }\n\n    #[allow(non_camel_case_types)]\n    pub trait _impls_FromStrSealed {}\n    impl<Parse> _impls_FromStrSealed for _infer_ValueParser_for<Parse>\n    where\n        Parse: std::str::FromStr + std::any::Any + Send + Sync + 'static,\n        <Parse as std::str::FromStr>::Err: Into<Box<dyn std::error::Error + Send + Sync + 'static>>,\n    {\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/ty.rs",
+      "source_sha256": "8e9a298c7b990a1d067ad9a883f3ffbf27cd0adb05cc7e348eafb7a4d46dbb79",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 115,
+        "start_byte_offset": 2539,
+        "end_byte_offset": 3121,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn subty_if<F>(ty: &Type, f: F) -> Option<&Type>\nwhere\n    F: FnOnce(&PathSegment) -> bool,\n{\n    only_last_segment(ty)\n        .filter(|segment| f(segment))\n        .and_then(|segment| {\n            if let AngleBracketed(args) = &segment.arguments {\n                only_one(args.args.iter()).and_then(|genneric| {\n                    if let GenericArgument::Type(ty) = genneric {\n                        Some(ty)\n                    } else {\n                        None\n                    }\n                })\n            } else {\n                None\n            }\n        })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/args.rs",
+      "source_sha256": "da5f8db6b6a92f971fa1328a15d4bf9ffaf6be8fd1984d190386f89237bd0ceb",
+      "range": {
+        "kind": "text",
+        "start_line": 250,
+        "end_line": 279,
+        "start_byte_offset": 9298,
+        "end_byte_offset": 10576,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            #next_display_order;\n                        #app_var = <#inner_type as clap::Args>::augment_args_for_update(#app_var);\n                    })\n                } else {\n                    Some(quote_spanned! { kind.span()=>\n                        #flatten_group_assert\n                        #app_var = #app_var\n                            #next_help_heading\n                            #next_display_order;\n                        #app_var = <#inner_type as clap::Args>::augment_args(#app_var);\n                    })\n                }\n            }\n            Kind::Arg(ty) => {\n                let value_parser = item.value_parser(&field.ty);\n                let action = item.action(&field.ty);\n                let value_name = item.value_name();\n\n                let implicit_methods = match **ty {\n                    Ty::Unit => {\n                        // Leaving out `value_parser` as it will always fail\n                        quote_spanned! { ty.span()=>\n                            .value_name(#value_name)\n                            #action\n                        }\n                    }\n                    Ty::Option => {\n                        quote_spanned! { ty.span()=>\n                            .value_name(#value_name)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/occurrences.rs",
+      "source_sha256": "72cc87c20dbdce136794ba3b0503ca0cadf1218e63048b70c0361ffa5e40dcb3",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 68,
+        "start_byte_offset": 1223,
+        "end_byte_offset": 1578,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn test_option_vec_vec() {\n    #[derive(Parser, Debug, PartialEq)]\n    struct Opt {\n        #[arg(short = 'p', num_args = 2)]\n        points: Option<Vec<Vec<i32>>>,\n    }\n\n    assert_eq!(\n        Opt {\n            points: Some(vec![vec![1, 2], vec![3, 4]])\n        },\n        Opt::try_parse_from([\"test\", \"-p\", \"1\", \"2\", \"-p\", \"3\", \"4\"]).unwrap()\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/tests/testsuite/common.rs",
+      "source_sha256": "66ececc940ae6e7665d010d0e2e38280e553364b8eec380d36a1776871a29543",
+      "range": {
+        "kind": "text",
+        "start_line": 287,
+        "end_line": 304,
+        "start_byte_offset": 9391,
+        "end_byte_offset": 10006,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn override_usage_command(name: &'static str) -> clap::Command {\n    clap::Command::new(name)\n        .about(\"Check file types and compare values\")\n        .override_usage(format!(\n            \"{name} [OPTION]... EXPRESSION\\n       \\\n             {name}\\n       \\\n             [ EXPRESSION ]\\n       \\\n             [ ]\\n       \\\n             ./{name} EXPRESSION\"\n        ))\n        .arg(\n            clap::Arg::new(\"all\")\n                .short('a')\n                .long(\"all\")\n                .help(\"Do not ignore entries starting with .\")\n                .action(clap::ArgAction::SetTrue),\n        )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 4308,
+        "end_line": 4363,
+        "start_byte_offset": 144741,
+        "end_byte_offset": 146547,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl Command {\n    pub(crate) fn get_override_help(&self) -> Option<&StyledStr> {\n        self.help_str.as_ref()\n    }\n\n    #[cfg(feature = \"help\")]\n    pub(crate) fn get_help_template(&self) -> Option<&StyledStr> {\n        self.template.as_ref()\n    }\n\n    #[cfg(feature = \"help\")]\n    pub(crate) fn get_term_width(&self) -> Option<usize> {\n        self.app_ext.get::<TermWidth>().map(|e| e.0)\n    }\n\n    #[cfg(feature = \"help\")]\n    pub(crate) fn get_max_term_width(&self) -> Option<usize> {\n        self.app_ext.get::<MaxTermWidth>().map(|e| e.0)\n    }\n\n    pub(crate) fn get_keymap(&self) -> &MKeyMap {\n        &self.args\n    }\n\n    fn get_used_global_args(&self, matches: &ArgMatches, global_arg_vec: &mut Vec<Id>) {\n        global_arg_vec.extend(\n            self.args\n                .args()\n                .filter(|a| a.is_global_set())\n                .map(|ga| ga.id.clone()),\n        );\n        if let Some((id, matches)) = matches.subcommand() {\n            if let Some(used_sub) = self.find_subcommand(id) {\n                used_sub.get_used_global_args(matches, global_arg_vec);\n            }\n        }\n    }\n\n    fn _do_parse(\n        &mut self,\n        raw_args: &mut clap_lex::RawArgs,\n        args_cursor: clap_lex::ArgCursor,\n    ) -> ClapResult<ArgMatches> {\n        debug!(\"Command::_do_parse\");\n\n        // If there are global arguments, or settings we need to propagate them down to subcommands\n        // before parsing in case we run into a subcommand\n        self._build_self(false);\n\n        let mut matcher = ArgMatcher::new(self);\n\n        // do the real parsing\n        let mut parser = Parser::new(self);\n        if let Err(error) = parser.get_matches_with(&mut matcher, raw_args, args_cursor) {\n            if self.is_set(AppSettings::IgnoreErrors) && error.use_stderr() {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/help.rs",
+      "source_sha256": "dc3c6c92e309e31ed2f294da20be59505a4881bf7a4478fb17735e41027d95e4",
+      "range": {
+        "kind": "text",
+        "start_line": 64,
+        "end_line": 134,
+        "start_byte_offset": 1672,
+        "end_byte_offset": 3432,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn app_help_heading_flattened() {\n    // Used to help track the cause in tests\n    #![allow(clippy::enum_variant_names)]\n\n    #[derive(Debug, Clone, Parser)]\n    struct CliOptions {\n        #[command(flatten)]\n        options_a: OptionsA,\n\n        #[command(flatten)]\n        options_b: OptionsB,\n\n        #[command(subcommand)]\n        sub_a: SubA,\n\n        #[arg(long)]\n        should_be_in_default_section: u32,\n    }\n\n    #[derive(Debug, Clone, Args)]\n    #[command(next_help_heading = \"HEADING A\")]\n    struct OptionsA {\n        #[arg(long)]\n        should_be_in_section_a: u32,\n    }\n\n    #[derive(Debug, Clone, Args)]\n    #[command(next_help_heading = \"HEADING B\")]\n    struct OptionsB {\n        #[arg(long)]\n        should_be_in_section_b: u32,\n    }\n\n    #[derive(Debug, Clone, Subcommand)]\n    enum SubA {\n        #[command(flatten)]\n        SubB(SubB),\n        #[command(subcommand)]\n        SubC(SubC),\n        SubAOne,\n        #[command(next_help_heading = \"SUB A\")]\n        SubATwo {\n            should_be_in_sub_a: u32,\n        },\n    }\n\n    #[derive(Debug, Clone, Subcommand)]\n    enum SubB {\n        #[command(next_help_heading = \"SUB B\")]\n        SubBOne { should_be_in_sub_b: u32 },\n    }\n\n    #[derive(Debug, Clone, Subcommand)]\n    enum SubC {\n        #[command(next_help_heading = \"SUB C\")]\n        SubCOne { should_be_in_sub_c: u32 },\n    }\n\n    let cmd = CliOptions::command();\n\n    let should_be_in_section_a = cmd\n        .get_arguments()\n        .find(|a| a.get_id() == \"should_be_in_section_a\")\n        .unwrap();\n    assert_eq!(should_be_in_section_a.get_help_heading(), Some(\"HEADING A\"));\n\n    let should_be_in_section_b = cmd\n        .get_arguments()\n        .find(|a| a.get_id() == \"should_be_in_section_b\")\n        .unwrap();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/subcommand.rs",
+      "source_sha256": "3d4babd00dcd9dd54ee960a2b370c44fa8a13b3729f882f825ae1177ac3f587e",
+      "range": {
+        "kind": "text",
+        "start_line": 441,
+        "end_line": 480,
+        "start_byte_offset": 16788,
+        "end_byte_offset": 18523,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn gen_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStream, syn::Error> {\n    use syn::Fields::{Named, Unit, Unnamed};\n\n    let subcommand_name_var = format_ident!(\"__clap_name\");\n    let sub_arg_matches_var = format_ident!(\"__clap_arg_matches\");\n\n    let mut ext_subcmd = None;\n    let mut flatten_variants = Vec::new();\n    let mut unflatten_variants = Vec::new();\n    for (variant, item) in variants {\n        let kind = item.kind();\n        match &*kind {\n            Kind::Skip(_, _) | Kind::Arg(_) | Kind::FromGlobal(_) | Kind::Value => {}\n\n            Kind::ExternalSubcommand => {\n                if ext_subcmd.is_some() {\n                    abort!(\n                        item.kind().span(),\n                        \"`#[command(external_subcommand)] can only be specified once and has already been specified\"\n                    );\n                }\n\n                let ty = match variant.fields {\n                    Unnamed(ref fields) if fields.unnamed.len() == 1 => &fields.unnamed[0].ty,\n\n                    _ => abort!(\n                        variant,\n                        \"invalid type for `#[command(external_subcommand)]`, expected a newtype variant with either a `Vec<String>` or `Vec<OsString>`\"\n                    ),\n                };\n\n                let (span, str_ty) = match subty_if_name(ty, \"Vec\") {\n                    Some(subty) => {\n                        if is_simple_ty(subty, \"String\") {\n                            (subty.span(), quote!(::std::string::String))\n                        } else if is_simple_ty(subty, \"OsString\") {\n                            (subty.span(), quote!(::std::ffi::OsString))\n                        } else {\n                            abort!(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2276,
+        "end_line": 2285,
+        "start_byte_offset": 69734,
+        "end_byte_offset": 70096,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait ValueParserFactory {\n    /// Generated parser, usually [`ValueParser`].\n    ///\n    /// It should at least be a type that supports `Into<ValueParser>`.  A non-`ValueParser` type\n    /// allows the caller to do further initialization on the parser.\n    type Parser;\n\n    /// Create the specified [`Self::Parser`]\n    fn value_parser() -> Self::Parser;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/generic.rs",
+      "source_sha256": "eb7de6597d8e4e4044d6eaf8c8b9ee4ee4bdea23249acc30d1113f1d87bd0418",
+      "range": {
+        "kind": "text",
+        "start_line": 129,
+        "end_line": 145,
+        "start_byte_offset": 2452,
+        "end_byte_offset": 2874,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn generic_where_clause_w_trailing_comma() {\n    use std::str::FromStr;\n\n    #[derive(Parser, PartialEq, Debug)]\n    struct Opt<T>\n    where\n        T: FromStr + Send + Sync + Clone + 'static,\n        <T as FromStr>::Err: std::error::Error + Sync + Send + 'static,\n    {\n        pub(crate) answer: T,\n    }\n\n    assert_eq!(\n        Opt::<isize> { answer: 42 },\n        Opt::<isize>::parse_from([\"--answer\", \"42\"])\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1210,
+        "end_line": 1219,
+        "start_byte_offset": 46635,
+        "end_byte_offset": 46840,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) enum Kind {\n    Arg(Sp<Ty>),\n    Command(Sp<Ty>),\n    Value,\n    FromGlobal(Sp<Ty>),\n    Subcommand(Sp<Ty>),\n    Flatten(Sp<Ty>),\n    Skip(Option<AttrValue>, AttrKind),\n    ExternalSubcommand,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 2272,
+        "end_line": 2305,
+        "start_byte_offset": 61227,
+        "end_byte_offset": 62223,
+        "start_byte_column": 19,
+        "end_byte_column": 1
+      },
+      "content": "w(\"speed\")\n                .long(\"speed\")\n                .short('s')\n                .value_name(\"SPEED\")\n                .value_parser([\"fast\", \"slow\"])\n                .help(\"How fast?\")\n                .action(ArgAction::Set),\n        );\n\n    let expected = str![[r#\"\ndoes stuff\n\nUsage: test [OPTIONS] --fake <some> <val> --birthday-song <song> --birthday-song-volume <volume>\n\nOptions:\n  -f, --fake <some> <val>  some help\n      --style <style>      Choose musical style to play the song\n  -s, --speed <SPEED>      How fast? [possible values: fast, slow]\n  -h, --help               Print help\n  -V, --version            Print version\n\nNETWORKING:\n  -n, --no-proxy     Do not use system proxy settings\n  -a, --server-addr  Set server address\n\nOVERRIDE SPECIAL:\n  -b, --birthday-song <song>  Change which song is played for birthdays\n\nSPECIAL:\n  -v, --birthday-song-volume <volume>  Change the volume of the birthday song\n\n\"#]];\n    utils::assert_output(cmd, \"test --help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/options.rs",
+      "source_sha256": "848a93f1f1f9b18efcf56bf0f43ef6a08c864ec8b584ee2fb27d3b5b66b06244",
+      "range": {
+        "kind": "text",
+        "start_line": 455,
+        "end_line": 480,
+        "start_byte_offset": 11229,
+        "end_byte_offset": 11902,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn option_vec_type_structopt_behavior() {\n    #[derive(Parser, PartialEq, Debug)]\n    #[command(args_override_self = true)]\n    struct Opt {\n        #[arg(short, long, num_args(0..))]\n        arg: Option<Vec<i32>>,\n    }\n    assert_eq!(\n        Opt { arg: Some(vec![1]) },\n        Opt::try_parse_from([\"test\", \"-a\", \"1\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt {\n            arg: Some(vec![1, 2])\n        },\n        Opt::try_parse_from([\"test\", \"-a\", \"1\", \"2\"]).unwrap()\n    );\n\n    assert_eq!(\n        Opt { arg: Some(vec![]) },\n        Opt::try_parse_from([\"test\", \"-a\"]).unwrap()\n    );\n\n    assert_eq!(Opt { arg: None }, Opt::try_parse_from([\"test\"]).unwrap());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/occurrences.rs",
+      "source_sha256": "72cc87c20dbdce136794ba3b0503ca0cadf1218e63048b70c0361ffa5e40dcb3",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 79,
+        "start_byte_offset": 1588,
+        "end_byte_offset": 1845,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn test_option_vec_vec_empty() {\n    #[derive(Parser, Debug, PartialEq)]\n    struct Opt {\n        #[arg(short = 'p', num_args = 2)]\n        points: Option<Vec<Vec<i32>>>,\n    }\n\n    assert_eq!(Opt { points: None }, Opt::try_parse_from([\"test\"]).unwrap());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/attr.rs",
+      "source_sha256": "94861c00bc57d3b063d6042673752b6b708fbfa12f75aa02f2e414fa5da64bbf",
+      "range": {
+        "kind": "text",
+        "start_line": 128,
+        "end_line": 166,
+        "start_byte_offset": 4814,
+        "end_byte_offset": 6084,
+        "start_byte_column": 44,
+        "end_byte_column": 1
+      },
+      "content": "bout),\n            \"long_about\" => Some(MagicAttrName::LongAbout),\n            \"long_help\" => Some(MagicAttrName::LongHelp),\n            \"author\" => Some(MagicAttrName::Author),\n            \"version\" => Some(MagicAttrName::Version),\n            \"defer\" => Some(MagicAttrName::Defer),\n            _ => None,\n        };\n\n        let value = if input.peek(Token![=]) {\n            // `name = value` attributes.\n            let assign_token = input.parse::<Token![=]>()?; // skip '='\n            match input.parse::<Expr>() {\n                Ok(expr) => Some(AttrValue::Expr(expr)),\n\n                Err(_) => abort! {\n                    assign_token,\n                    \"expected `string literal` or `expression` after `=`\"\n                },\n            }\n        } else if input.peek(syn::token::Paren) {\n            // `name(...)` attributes.\n            let nested;\n            parenthesized!(nested in input);\n\n            let method_args: Punctuated<_, _> = nested.parse_terminated(Expr::parse, Token![,])?;\n            Some(AttrValue::Call(Vec::from_iter(method_args)))\n        } else {\n            None\n        };\n\n        Ok(Self {\n            kind: Sp::new(AttrKind::Clap, name.span()),\n            name,\n            magic,\n            value,\n        })\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/macros.rs",
+      "source_sha256": "2d09d13edddb3fb9be698a4a5008393190c887269dbb94df4a7f2b02b536f987",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 33,
+        "start_byte_offset": 789,
+        "end_byte_offset": 1103,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn use_option() {\n    macro_rules! expand_ty {\n        ($name:ident: $ty:ty) => {\n            #[derive(Parser)]\n            struct Outer {\n                #[arg(short, long)]\n                #[allow(dead_code)]\n                $name: $ty,\n            }\n        };\n    }\n\n    expand_ty!(my_field: Option<String>);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 986,
+        "end_line": 989,
+        "start_byte_offset": 33821,
+        "end_byte_offset": 33975,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn action(mut self, action: impl IntoResettable<ArgAction>) -> Self {\n        self.action = action.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/boxed.rs",
+      "source_sha256": "49481e9fbee058547bf309e31f2a5633c6c8f261bc648cedf7560e4f08eab022",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 7,
+        "start_byte_offset": 75,
+        "end_byte_offset": 135,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "struct Opt {\n    #[command(subcommand)]\n    sub: Box<Sub>,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 63,
+        "start_byte_offset": 1900,
+        "end_byte_offset": 1941,
+        "start_byte_column": 0,
+        "end_byte_column": 41
+      },
+      "content": "pub struct ValueParser(ValueParserInner);"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

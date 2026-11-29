@@ -1,0 +1,728 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 690,
+        "end_line": 737,
+        "start_byte_offset": 23345,
+        "end_byte_offset": 25138,
+        "start_byte_column": 13,
+        "end_byte_column": 0
+      },
+      "content": "\n                FrameworkId = frameworkId ?? 0\n            };\n\n            var groups = _coreService.OptionValueBaseList(\"NhomKhungDaoTao\");\n\n            ViewData[\"Groups\"] = groups;\n            ViewData[\"HinhThucDaoTao\"] = _coreService.OptionValueBaseList(\"HinhThucKeHoachDaoTao\");\n            ViewData[\"GiangVien\"] = _tranService.TrainingTeacherList(new SearchTrainingTeacherModel()\n            {\n                Cache = true\n            });\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Training/Partials/TrainingFrameworkDetailEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult TrainingFrameworkDetailEdit(TrainingFrameworkDetailEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _tranService.CreateTrainingFrameworkDetail(model) : _tranService.EditTrainingFrameworkDetail(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteTrainingFrameworkDetailByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingFrameworkDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region TrainingNeedsProposalDetail GENERATE BY BUILDER \n\n        public ActionResult TrainingNeedsProposalDetail()\n        {\n            return View();\n        }\n\n        public ActionResult TrainingNeedsProposalDetailSummaryList(SearchTrainingNeedProposalDetailModel model, OptionResult option)\n        {\n            var result = _tranService.TrainingNeedProposalDetailViewMany(model, option);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/RequestController.cs",
+      "source_sha256": "76516b9ce213e924d78e12dcdd36ff66bb0c4e79ec76404c300e4bbb791104df",
+      "range": {
+        "kind": "text",
+        "start_line": 189,
+        "end_line": 222,
+        "start_byte_offset": 8229,
+        "end_byte_offset": 9588,
+        "start_byte_column": 10,
+        "end_byte_column": 5
+      },
+      "content": "              {\n                            template = \"DeNghiDaoTao_TPQTNNL_KhongDuyet\";\n                        }\n                        break;\n                }\n                string body = RenderPartialToString(\"~/Views/EmailTemplates/Training/\" + template + \".cshtml\", model);\n                model.EmailBody = body;\n                model.EmailSubject = \"Không duyệt phiếu đề nghị đào tạo\";\n                model.Followers = followers;\n                var r = _coreService.UnApproveProcess(model);\n                model.ApproveDate = DateTime.Now;\n                _tranService.UpdateTrainingRequestStatus(model.ObjectId, 3, model.LyDoKhongDuyet);\n                return Json(model, JsonRequestBehavior.AllowGet);\n            }\n\n            return Json(results, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult TrainingRequestBPDTPreview(TrainingRequestEditModel model)\n        {\n            var result = _tranService.TrainingRequestPDDPreview(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult DeleteTrainingRequestByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingRequestByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/RequestController.cs",
+      "source_sha256": "c2e2f34ee0fc8e42ff586d34b367647d5948e1536d12769cd3f5ee269ae88298",
+      "range": {
+        "kind": "text",
+        "start_line": 538,
+        "end_line": 551,
+        "start_byte_offset": 23857,
+        "end_byte_offset": 24372,
+        "start_byte_column": 62,
+        "end_byte_column": 9
+      },
+      "content": " == 2 ? \"QT004\" : \"QT005\";\n                model.EmailSubject = title;\n                model.ApproveDate = DateTime.Now;\n                model.MobileParams = new Dictionary<string, string>()\n                {\n                    { \"RequestType\" , model.Type + \"\" }\n                };\n                results.Add(_coreService.UnApproveProcess(model));\n                _manService.UpdateManeuveRequestStatus(model.ObjectId, 4);\n\n            }\n\n            return Json(results, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/StageController.cs",
+      "source_sha256": "be96597cff70afc47b63469a5866ebf13787ccabb5f39d0a76d764052f710098",
+      "range": {
+        "kind": "text",
+        "start_line": 177,
+        "end_line": 182,
+        "start_byte_offset": 6794,
+        "end_byte_offset": 7005,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DeleteStageByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingStageByIds(ids, _authData.EmployeeId);\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 24,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1028,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.Training.Entities;\nusing HRM.Controllers.Base;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Training.Executes.Categories;\nusing Service.Training.Executes.JobTitleForTrainingViews;\nusing Service.Training.Executes.Training;\nusing Service.Training.Executes.TrainingAppraisalBoards;\nusing Service.Training.Executes.TrainingDocuments;\nusing Service.Training.Executes.TrainingFrames;\nusing Service.Training.Executes.TrainingFrameworks;\nusing Service.Training.Executes.TrainingNeedProposalByYears;\nusing Service.Training.Executes.TrainingQuestionSets;\nusing Service.Training.Executes.TrainingRoadMapPrograms;\nusing Service.Training.Executes.TrainingSuppliers;\nusing Service.Training.Executes.TrainingTeachers;\nusing Service.Training.Executes.TrainingUnits;\nusing Service.Training.Executes.V2025.TrainingCourseCates;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/ReportController.cs",
+      "source_sha256": "69afafd2f2663adfa872971b7de4c3c7ce16166846d78614642eee3d6517b1be",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 9,
+        "start_byte_offset": 3,
+        "end_byte_offset": 419,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.General.JobTitles;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Recruitment.Executes.RecruitmentStageCandidates;\nusing Service.Recruitment.Executes.RecruitmentStages;\nusing Service.Training.Executes.TrainingTeachers;\nusing Service.Training.Executes.TrainingUnits;\nusing Service.Utility.Variables;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 103,
+        "start_byte_offset": 3155,
+        "end_byte_offset": 3378,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DeleteTrainingTeacherByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingTeacherByIds(ids, _authData.EmployeeId);\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 71,
+        "start_byte_offset": 1825,
+        "end_byte_offset": 2080,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult TrainingTeacherList(SearchTrainingTeacherModel model, OptionResult option)\n        {\n            var result = _tranService.TrainingTeacherViewMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/EducationLevelController.cs",
+      "source_sha256": "87881b235bc8e533377f7b055d778f221b3cf9c8108905d4c497748d875a9303",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 49,
+        "start_byte_offset": 1419,
+        "end_byte_offset": 1699,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteEmployeeEducationLeveles(List<int> ids)\n        {\n            _coreService.DeleteEmployeeEducationLevelByIds(ids, _authData.EmployeeId);\n\n            return Json(new CommandResult<object>(true), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/SurveyController.cs",
+      "source_sha256": "91d8907e067e04781cf2fc871c0bc753df66396a8f164bac3391bdbfa67be06e",
+      "range": {
+        "kind": "text",
+        "start_line": 112,
+        "end_line": 124,
+        "start_byte_offset": 3253,
+        "end_byte_offset": 3720,
+        "start_byte_column": 36,
+        "end_byte_column": 5
+      },
+      "content": " 0 ? _tranService.CreateTrainingSurveyCriteria(model) : _tranService.EditTrainingSurveyCriteria(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteTrainingSurveyCriteriaByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingSurveyCriteriaByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 900,
+        "end_line": 911,
+        "start_byte_offset": 31432,
+        "end_byte_offset": 31950,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult DeleteTrainingCourseCateByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingCourseCateByIds(ids, _authData.EmployeeId);\n            var data = _tranService.TrainingCourseCateTreeList(new SearchTrainingCourseCateModel { });\n            var result = new CommandResult<List<TrainingCourseCateTreeItem>>()\n            {\n                Data = data,\n                Success = true\n            };\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/DocumentController.cs",
+      "source_sha256": "a3b4d9991289a390289e521a63d8012094ffa8f2071f4c7666693d2903cf6eab",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 271,
+        "start_byte_offset": 9795,
+        "end_byte_offset": 10423,
+        "start_byte_column": 15,
+        "end_byte_column": 5
+      },
+      "content": " model.ProcessCode = pCode;\n                model.EmailSubject = title;\n                model.ApproveDate = DateTime.Now;\n\n                results.Add(_coreService.UnApproveProcess(model));\n\n                _tranService.UpdateTrainingDocumentStatus(model.ObjectId, 3);\n            }\n\n            return Json(results, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteDocumentByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingDocumentByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 43,
+        "start_byte_offset": 1287,
+        "end_byte_offset": 1536,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteTrainingCertificateByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingCertificateByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 89,
+        "end_line": 96,
+        "start_byte_offset": 2743,
+        "end_byte_offset": 3145,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult TrainingTeacherEdit(TrainingTeacherEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = model.Id > 0 ? _tranService.EditTrainingTeacher(model) : _tranService.CreateTrainingTeacher(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 913,
+        "end_line": 918,
+        "start_byte_offset": 31960,
+        "end_byte_offset": 32235,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult DeleteTrainingCourseCateGroupByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingCourseCateByIds(ids, _authData.EmployeeId);\n            return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 796,
+        "end_line": 801,
+        "start_byte_offset": 27380,
+        "end_byte_offset": 27668,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteTrainingEvaluationCriteriaByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingEvaluationCriteriaByIds(ids, _authData.EmployeeId);\n            return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 84,
+        "end_line": 89,
+        "start_byte_offset": 2560,
+        "end_byte_offset": 2743,
+        "start_byte_column": 20,
+        "end_byte_column": 8
+      },
+      "content": "ptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Training/Partials/TeacherEdit.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 98,
+        "start_byte_offset": 3145,
+        "end_byte_offset": 3155,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 103,
+        "end_line": 138,
+        "start_byte_offset": 3378,
+        "end_byte_offset": 4343,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        #endregion\n\n        #region ĐƠN VỊ ĐÀO TẠO\n\n        public ActionResult Units()\n        {\n            return View();\n        }\n\n        public ActionResult UnitList(SearchTrainingUnitModel model, OptionResult option)\n        {\n            var result = _tranService.TrainingUnitMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingUnitBaseList()\n        {\n            var result = _tranService.TrainingUnitBaseList();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingUnitEdit(int? id)\n        {\n            var model = new TrainingUnit();\n            if (id.HasValue)\n            {\n                model = _tranService.TrainingUnitOne(id.Value);\n            }\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Training/Partials/UnitEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 68,
+        "start_byte_offset": 1673,
+        "end_byte_offset": 2286,
+        "start_byte_column": 58,
+        "end_byte_column": 5
+      },
+      "content": "TrainingCertificateModel model, OptionResult option)\n        {\n            var result = _tranService.TrainingCertificateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingCertificateOne(int id)\n        {\n            var result = _tranService.TrainingCertificateOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region TrainingCertificateDetail GENERATE BY BUILDER\n        #endregion\n\n        #region TrainingCertificateDetail GENERATE BY BUILDER \n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 188,
+        "end_line": 193,
+        "start_byte_offset": 6129,
+        "end_byte_offset": 6354,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DeleteTrainingSupplierByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingSupplierByIds(ids, _authData.EmployeeId);\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/V2025Controller.cs",
+      "source_sha256": "3c9603c6daa2d784a92eec224558d6da174d69846cb821f4cf5a1641f7075243",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 409,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.Core.Executes.General.JobTitles;\nusing Service.Training.Executes.Training.TrainingV2Frames;\nusing Service.Training.Executes.TrainingNecessitySurveys;\nusing Service.Training.Executes.V2025.TrainingCourseCates;\nusing Service.Training.Executes.V2025.TrainingV2FrameDetails;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DeveloperController.cs",
+      "source_sha256": "c29fec7d0e4d64733dda47935b3dac33d75e84b1cd9ecb51637f6cc43f553505",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 99,
+        "start_byte_offset": 2734,
+        "end_byte_offset": 2919,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteFeature(int id)\n        {\n            _coreService.DeleteFeature(id);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Api/ApiMediaController.cs",
+      "source_sha256": "3b5e6138f0da0ba6e952ddea3bc0923f6a5e266a9c6e4ac648fb54377753277d",
+      "range": {
+        "kind": "text",
+        "start_line": 500,
+        "end_line": 531,
+        "start_byte_offset": 18598,
+        "end_byte_offset": 20349,
+        "start_byte_column": 10,
+        "end_byte_column": 0
+      },
+      "content": "      // the resized result bitmap\n                using (Bitmap result = new Bitmap(newWidth, newHeight))\n                {\n                    // get the graphics and draw the passed image to the result bitmap\n                    using (Graphics grphs = Graphics.FromImage(result))\n                    {\n                        grphs.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;\n                        grphs.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;\n                        grphs.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;\n                        grphs.DrawImage(image, 0, 0, result.Width, result.Height);\n                    }\n\n                    long quality = 100;\n                    EncoderParameter qualityParam = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);\n                    //create a collection of EncoderParameters and set the quality parameter\n                    var encoderParams = new EncoderParameters(1);\n                    encoderParams.Param[0] = qualityParam;\n                    //save the image using the codec and the encoder parameter\n\n                    switch (ext)\n                    {\n                        case \".jpg\":\n                        case \".jpeg\":\n                            {\n                                var codec = ImageCodecInfo.GetImageEncoders().FirstOrDefault(i => i.MimeType.Equals(\"image/jpeg\"));\n                                result.Save(outPath, codec, encoderParams);\n                            }\n                            break;\n                        case \".png\":\n                            {\n                                var codec = ImageCodecInfo\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/FelicitationController.cs",
+      "source_sha256": "12a48f5d9dcc0005dc883aac0d589f82b95f811cd5ae52c0bb3c1d84e2608237",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 49,
+        "start_byte_offset": 1726,
+        "end_byte_offset": 1977,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteEmployeeFelicitationByIds(List<int> ids)\n        {\n            _coreService.DeleteEmployeeFelicitationByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 38,
+        "start_byte_offset": 216,
+        "end_byte_offset": 1287,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class TrainingController : AuthController\n    {\n        #region TrainingCertificate GENERATE BY BUILDER\n\n        public ActionResult TrainingCertificates()\n        {\n            return View();\n        }\n\n        public ActionResult TrainingCertificateEdit(int? id)\n        {\n            var model = id.HasValue ? _tranService.TrainingCertificateOne(id.Value) : new TrainingCertificateViewModel()\n            {\n            };\n            return PartialView(\"~/Views/2.0/\" + _browser + \"/Training/Partials/TrainingCertificateEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult TrainingCertificateEdit(TrainingCertificateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _tranService.CreateTrainingCertificate(model) : _tranService.EditTrainingCertificate(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 49,
+        "start_byte_offset": 1536,
+        "end_byte_offset": 1673,
+        "start_byte_column": 9,
+        "end_byte_column": 58
+      },
+      "content": "\n\n        #endregion\n\n        #region TrainingCertificate GENERATE BY BUILDER\n\n        public ActionResult TrainingCertificateList(Search"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/EmpPlanController.cs",
+      "source_sha256": "56d0e39008aa29be40d6b40215f4989de4c3ab606bb6a5914cf79226d27458f7",
+      "range": {
+        "kind": "text",
+        "start_line": 124,
+        "end_line": 129,
+        "start_byte_offset": 4874,
+        "end_byte_offset": 5112,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteManeuveEmpPlanByIds(List<int> ids)\n        {\n            _manService.DeleteManeuveEmpPlanByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 881,
+        "end_line": 900,
+        "start_byte_offset": 30723,
+        "end_byte_offset": 31432,
+        "start_byte_column": 3,
+        "end_byte_column": 8
+      },
+      "content": "     [HttpPost]\n        public ActionResult TrainingCourseCateGroupEdit(TrainingCourseCateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = _tranService.TrainingCourseCateGroupCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteTrainingRoadMapProgramlByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingRoadMapProgramByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 911,
+        "end_line": 913,
+        "start_byte_offset": 31950,
+        "end_byte_offset": 31960,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 918,
+        "end_line": 926,
+        "start_byte_offset": 32235,
+        "end_byte_offset": 32495,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult TrainingRoadMapProgramEditRow(TrainingRoadMapProgramEditRowModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _tranService.TrainingRoadMapProgramEditRow(model);\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 196,
+        "end_line": 201,
+        "start_byte_offset": 7397,
+        "end_byte_offset": 7657,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteAttitudeEvaluationCriteriaByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiAttitudeEvaluationCriteria(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 771,
+        "end_line": 796,
+        "start_byte_offset": 26359,
+        "end_byte_offset": 27380,
+        "start_byte_column": 51,
+        "end_byte_column": 8
+      },
+      "content": "TrainingEvaluationCriteriaViewModel>>(data), JsonRequestBehavior.AllowGet);\n            }\n\n            return Json(a, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult TrainingEvaluationCriteriaEditRow(TrainingEvaluationCriteriaEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            model.UpdatedDate = DateTime.Now;\n            var result = model.Id == 0 ? _tranService.CreateTrainingEvaluationCriteria(model) : _tranService.EditTrainingEvaluationCriteria(model);\n            if (result.Success)\n            {\n                var data = _tranService.TrainingEvaluationCriteriaMany(new SearchTrainingEvaluationCriteriaModel\n                {\n                    Id = model.Id,\n                }, null).Many;\n\n                return Json(new CommandResult<List<TrainingEvaluationCriteriaViewModel>>(data), JsonRequestBehavior.AllowGet);\n            }\n            ;\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 801,
+        "end_line": 819,
+        "start_byte_offset": 27668,
+        "end_byte_offset": 28094,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        #endregion\n\n        #region  TrainingRoadMapPrograms\n\n        public ActionResult TrainingRoadMapPrograms()\n        {\n            return View();\n        }\n\n        public ActionResult TrainingRoadMapProgramList(SearchTrainingCourseCateModel model)\n        {\n\n            var result = _tranService.TrainingCourseCateTreeListForRoadMap(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 178,
+        "end_line": 183,
+        "start_byte_offset": 6322,
+        "end_byte_offset": 6572,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteManeuveStageEmployeeByIds(List<int> ids)\n        {\n            _manService.DeleteManeuveStageEmployeeByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiPersonalController.cs",
+      "source_sha256": "0c31eff8e001ff8e9ce511e34e22675242d181840fcdd4946a93e0eac20ac959",
+      "range": {
+        "kind": "text",
+        "start_line": 417,
+        "end_line": 421,
+        "start_byte_offset": 16186,
+        "end_byte_offset": 16413,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DeleteExceptionByIds(List<int> ids)\n        {\n            var result = _kpiService.DeleteKpiExceptionByIds(ids, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/StageController.cs",
+      "source_sha256": "be96597cff70afc47b63469a5866ebf13787ccabb5f39d0a76d764052f710098",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 25,
+        "start_byte_offset": 3,
+        "end_byte_offset": 909,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.Training.Entities;\nusing HRM.Controllers.Base;\nusing HRM.Models;\nusing NPOI.SS.UserModel;\nusing Service.Core.Components;\nusing Service.Core.Executes.Email;\nusing Service.Core.Executes.General.ApproveProcesses;\nusing Service.Core.Executes.General.EmailTemplates;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Core.Executes.General.ProcessStates;\nusing Service.Training.Executes.TrainingDocuments;\nusing Service.Training.Executes.TrainingQuestionSets;\nusing Service.Training.Executes.TrainingStageEvaluates;\nusing Service.Training.Executes.TrainingStages;\nusing Service.Training.Executes.TrainingSuppliers;\nusing Service.Training.Executes.TrainingUnits;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Drawing;\nusing System.IO;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Termination/TerminationController.cs",
+      "source_sha256": "dbd986bb1d7ca41d8d5738de0114a06b8a773b3f7d2e5a39cfe632a83a1cce68",
+      "range": {
+        "kind": "text",
+        "start_line": 316,
+        "end_line": 321,
+        "start_byte_offset": 12118,
+        "end_byte_offset": 12377,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult DeleteTerminationDecisionByIds(List<int> ids)\n        {\n            var result = _terService.DeleteTerminationDecisionByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 270,
+        "end_line": 271,
+        "start_byte_offset": 10721,
+        "end_byte_offset": 10727,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 252,
+        "start_byte_offset": 9973,
+        "end_byte_offset": 9979,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

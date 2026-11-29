@@ -1,0 +1,383 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs",
+      "source_sha256": "2a2fa44fb493d052c81695fd9e5d114b40675fe8e7897a70ad8b26c08104afdc",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 29,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 59
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public QueryResult<OptionValueViewModel> OptionValueMany(SearchOptionValueModel model, OptionResult optionResult)\n        {\n            CheckDbConnect();\n            IQueryable<OptionValue> query = Context.OptionValues.Where(x => x.Status >= 0);\n\n            if (model.Ids != null && model.Ids.Any())\n            {\n                query = query.Where(x => model.Ids.Contains(x.Id));\n            }\n            if (!string.IsNullOrEmpty(model.Keyword))\n            {\n                query = query.Where(x => x.Keyword.Contains(model.Keyword.ToLower()));\n            }\n            if (model.Minute.HasValue)\n            {\n                var now = DateTime.Now;\n                var sd = now.AddMinutes(-model.Minute.Value"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/OptionValue.cs",
+      "source_sha256": "2d7a74b3b8e5475883f746c8e8fc92eaf204542f5d99d23503125280bdbfb295",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 36,
+        "start_byte_offset": 424,
+        "end_byte_offset": 1448,
+        "start_byte_column": 0,
+        "end_byte_column": 35
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class OptionValue\n    {\n        public int Id { get; set; }\n        public string Keyword { get; set; }\n        public string Code { get; set; }\n        public string Name { get; set; }\n        public string Type { get; set; }\n        public string MoRong1 { get; set; }\n        public string MoRong2 { get; set; }\n        public string MoRong3 { get; set; }\n        public string MoRong4 { get; set; }\n        public string MoRong5 { get; set; }\n        public string Note { get; set; }\n        public System.Guid CreatedBy { get; set; }\n        public System.DateTime CreatedDate { get; set; }\n        public System.Guid UpdatedBy { get; set; }\n        public System.DateTime UpdatedDate { get; set; }\n        public int Status { get; set; }\n        public int Priority { get; set; }\n        public bool AllowChange { get; set; }\n        public bool Import { get; set; }\n        public DateTime? Import_Dat"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 394,
+        "end_line": 422,
+        "start_byte_offset": 14067,
+        "end_byte_offset": 15049,
+        "start_byte_column": 45,
+        "end_byte_column": 5
+      },
+      "content": "umnOne(int id)\n        {\n            var result = _kpiService.KpiYearDefaultColumnOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult KpiYearDefaultColumnEdit(KpiYearDefaultColumnEditModel model)\n        {\n            var result = _kpiService.KpiYearDefaultColumnCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteKpiYearDefaultColumnByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiYearDefaultColumnByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult KpiYearDefaultColumnEditAttr(KpiYearDefaultColumnEditModel model)\n        {\n            var result = _kpiService.KpiYearDefaultColumnEditAttr(model);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 18,
+        "start_byte_offset": 3,
+        "end_byte_offset": 709,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.Core.Entities;\nusing DBContext.Kpi.Entities;\nusing HRM.Controllers.Base;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Kpi.Executes.KpiApprovalLevels;\nusing Service.Kpi.Executes.KpiAttitudeEvaluationCriterias;\nusing Service.Kpi.Executes.KpiEvaluationCriterias;\nusing Service.Kpi.Executes.KpiExceptionApprovals;\nusing Service.Kpi.Executes.KpiPersonals;\nusing Service.Kpi.Executes.KpiPersonalTrackings;\nusing Service.Kpi.Executes.KpiYearDefaultColumns;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 93,
+        "end_line": 141,
+        "start_byte_offset": 3708,
+        "end_byte_offset": 5425,
+        "start_byte_column": 52,
+        "end_byte_column": 0
+      },
+      "content": "wser + \"/Kpi/Partials/EvaluationCriteriaEdit.cshtml\";\n\n            return PartialView(partial, model);\n        }\n\n        [HttpPost]\n        public ActionResult EvaluationCriteriaEdit(KpiEvaluationCriteriaEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.KpiEvaluationCriteriaCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult InsertEvaluationCriteriaRow(KpiEvaluationCriteriaEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            var d = _kpiService.InsertEvaluationCriteriaRow(model);\n\n            return Json(d, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CopyEvaluationCriteria(int type)\n        {\n            ViewData[\"ListLoaiKPI\"] = _coreService.OptionValueBaseList(\"LoaiKPI\");\n            ViewData[\"Type\"] = type;\n            return PartialView(\"~/Views/\" + _version + \"/web/kpi/partials/CopyEvaluationCriteriaEdit.cshtml\");\n        }\n\n        [HttpPost]\n        public ActionResult CopyEvaluationCriteria(CopyKpiEvaluationCriteriaModel model)\n        {\n            model.EmpId = _authData.EmployeeId;\n            var result = _kpiService.CopyEvaluationCriteria(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteEvaluationCriteriaByIds(List<int> ids)\n        {\n            foreach (var id in ids)\n            {\n                _kpiService.DeleteKpiEvaluationCriteria(id);\n            }\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 93,
+        "start_byte_offset": 2201,
+        "end_byte_offset": 3708,
+        "start_byte_column": 21,
+        "end_byte_column": 52
+      },
+      "content": " = group ?? 0,\n                Year = DateTime.Now.Year\n            };\n            _kpiService.CheckDbConnect();\n\n            if (id.HasValue && id > 0)\n            {\n                model = _kpiService.KpiEvaluationCriteriaOne(id.Value);\n            }\n            else\n            {\n                model.STT = _kpiService.Context.KpiEvaluationCriterias\n                    .Count(x => x.Type == model.Type && x.Status >= 0 && x.ParentId == model.ParentId) + 1;\n                if (model.ParentId.HasValue)\n                {\n                    var parent =\n                        _kpiService.Context.KpiEvaluationCriterias.FirstOrDefault(x => x.Id == model.ParentId.Value);\n                    if (parent != null)\n                    {\n                        model.Group = parent.Group;\n                    }\n                }\n            }\n\n            var formulas = _kpiService.KpiFormulaMany();\n            ViewData[\"KpiFormulas\"] = formulas;\n\n            ViewData[\"ListLoaiKPI\"] = _coreService.OptionValueBaseList(\"LoaiKPI\");\n            ViewData[\"ListDonViTinhKPI\"] = _coreService.OptionValueBaseList(\"DonViTinhKPI\");\n            ViewData[\"ListNhomMucTieuKPI\"] = _coreService.OptionValueBaseList(\"NhomMucTieuKPI\");\n            ViewData[\"JobPositions\"] = _coreService.JobPositionBaseList();\n\n            var partial = typeStr == \"5\"\n                ? \"~/Views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/EvaluationCriteriaPersonalEdit.cshtml\"\n                : \"~/Views/\" + _version + \"/\" + _bro"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 59,
+        "start_byte_offset": 747,
+        "end_byte_offset": 2201,
+        "start_byte_column": 4,
+        "end_byte_column": 21
+      },
+      "content": "public partial class KpiController : AuthController\n    {\n        #region Tiêu chí đánh giá\n\n        public ActionResult EvaluationCriterias()\n        {\n            ViewData[\"ListLoaiKPI\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"LoaiKPI\"\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"JobPositions\"] = _coreService.JobPositionMany(new SearchJobPositionModel\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            return View();\n        }\n\n        public ActionResult EvaluationCriteriaList(SearchKpiEvaluationCriteriaModel model, OptionResult option)\n        {\n            var result = _kpiService.KpiEvaluationCriteriaMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult EvaluationCriteriaLevelList(SearchKpiEvaluationCriteriaModel model)\n        {\n            var result = _kpiService.KpiEvaluationCriteriaLevelList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult EvaluationCriteriaEdit(int? id, int? parentId, int? type, int? group, string typeStr)\n        {\n            var model = new KpiEvaluationCriteriaViewModel()\n            {\n                ParentId = parentId,\n                Type = type ?? 0,\n                Group"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 315,
+        "end_line": 365,
+        "start_byte_offset": 12728,
+        "end_byte_offset": 14552,
+        "start_byte_column": 24,
+        "end_byte_column": 0
+      },
+      "content": "ult KpiYearStatusEdit(int id)\n        {\n            var model = _kpiService.KpiYearOne(new SearchKpiYearModel()\n            {\n                Id = id\n            });\n            ViewData[\"ListTrangThaiKpiNam\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Type = \"TrangThaiKpiNam\",\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/Views/\" + _version + \"/Web/Kpi/Partials/KpiYearStatusEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult KpiYearAllocationCommand(KpiYearDetailEditModel model, int kpiStatus, int mode = 0)\n        {\n            _kpiService.KpiYearAllocationCommand(model, kpiStatus);\n            if (mode == 2) // cập nhật mục tiêu phân bổ\n            {\n                _kpiService.UpdateKpiYearAllocatedDetail(model.Id);\n            }\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult KpiYearStatusEdit(KpiYearEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.ChangeKpiYearStatusByBanKpi(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult DeleteKpiYearApprovalByIds(List<int> ids)\n        {\n            var result = _kpiService.DeleteKpiYearApprovalByIds(ids);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult SaveKpiYear(KpiYearEditModel model)\n        {\n            model.CreatedBy = model.AuthEmployeeId;\n            model.UpdatedBy = model.AuthEmployeeId;\n\n            var iresult = new CommandResult<KpiYear>(false);\n            switch (model.Perform)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiReportController.cs",
+      "source_sha256": "c77b1411be2f3571aa6dd301b69f1a778c348d9fb8eae5ef31ba5ad77f87b798",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 52,
+        "start_byte_offset": 215,
+        "end_byte_offset": 1945,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class KpiController\n    {\n        #region BÁO CÁO TỔNG THỂ\n\n        public ActionResult GeneralReport(string type, int? cap)\n        {\n            if (type == null)\n            {\n                type = \"company\";\n            }\n\n            switch (type)\n            {\n                case \"general\":\n                    {\n                        ViewData[\"Organizations\"] = _coreService.OrganizationMany().Many;\n                    }\n                    break;\n                case \"advance\":\n                    {\n                        if (!cap.HasValue)\n                        {\n                            cap = 5;\n                        }\n\n                        switch (cap)\n                        {\n                            case 1:\n                            case 4:\n                            case 6:\n                                {\n                                    ViewData[\"LstTrangThaiKPIs\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"TrangThaiKpiNam\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                }\n                                break;\n                            case 2:\n                            case 3:\n                                {\n                                    ViewData[\"LstTrangThaiKPIs\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"TrangThaiKpiNam\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"Organizations\"] = _coreService.OrganizationMany().Many;\n                                }\n                                break;\n                            case 5:\n                                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiReportController.cs",
+      "source_sha256": "c77b1411be2f3571aa6dd301b69f1a778c348d9fb8eae5ef31ba5ad77f87b798",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 69,
+        "start_byte_offset": 1945,
+        "end_byte_offset": 3465,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                    ViewData[\"LstGioiTinh\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"GioiTinh\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"LstKhuVuc\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"KhuVuc\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"JobPositions\"] = _coreService.JobPositionMany(new SearchJobPositionModel(), new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"LstTrangThaiCongViec\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"TrangThaiCongViec\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n\n                                    ViewData[\"LstBacLD\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"BacLD\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                    ViewData[\"LstTrangThaiKPIs\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Type = \"TrangThaiKpiCaNhan\", Cache = true }, new OptionResult() { Unlimited = true }).Many;\n                                }\n                                break;\n                        }\n                    }\n                    break;\n                case \"result\":\n                    {\n                        if (!cap.HasValue)\n                        {\n                            cap = 1;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 452,
+        "end_line": 467,
+        "start_byte_offset": 17308,
+        "end_byte_offset": 17732,
+        "start_byte_column": 13,
+        "end_byte_column": 5
+      },
+      "content": "c ActionResult KpiYearModifies()\n        {\n            return View();\n        }\n\n        public ActionResult KpiYearModifyEdit(int? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiYearModifyOne(id.Value) : new KpiYearModifyViewModel()\n            {\n\n            };\n            return PartialView(\"~/Views/\" + _browser + \"/Kpi/Partials/KpiYearModifyEdit.cshtml\", model);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 175,
+        "end_line": 223,
+        "start_byte_offset": 6565,
+        "end_byte_offset": 8336,
+        "start_byte_column": 69,
+        "end_byte_column": 0
+      },
+      "content": "id.Value);\n            }\n\n            ViewData[\"ListNhomThaiDoHanhViKPI\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"NhomThaiDoHanhViKPI\"\n            }, new OptionResult { Unlimited = true }).Many;\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/AttitudeEvaluationCriteriaEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult AttitudeEvaluationCriteriaEdit(KpiAttitudeEvaluationCriteriaEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.KpiAttitudeEvaluationCriteriaCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteAttitudeEvaluationCriteriaByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiAttitudeEvaluationCriteria(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Nhân sự phụ trách KPIs cá nhân\n\n        public ActionResult PersonalTrackings()\n        {\n            return View();\n        }\n\n        public ActionResult PersonalTrackingEdit(int? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiPersonalTrackingOne(id.Value) : new KpiPersonalTrackingViewModel()\n            {\n            };\n\n            ViewData[\"Organizations\"] = _coreService.OrganizationMany();\n            ViewData[\"EmployeeList\"] = model.OrganizationId > 0\n                ? _coreService.EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    OrganizationId = model.OrganizationId\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiPersonalController.cs",
+      "source_sha256": "0c31eff8e001ff8e9ce511e34e22675242d181840fcdd4946a93e0eac20ac959",
+      "range": {
+        "kind": "text",
+        "start_line": 375,
+        "end_line": 425,
+        "start_byte_offset": 14616,
+        "end_byte_offset": 16435,
+        "start_byte_column": 3,
+        "end_byte_column": 0
+      },
+      "content": "             ? _kpiService.KpiExceptionOne(id.Value)\n                : new KpiExceptionViewModel()\n                {\n                    FromMonth = DateTime.Now\n                };\n\n            ViewData[\"JobTitles\"] = _coreService.JobTitleMany(new SearchJobTitleModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"JobPositions\"] = _coreService.JobPositionMany(new SearchJobPositionModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            ViewData[\"ListBacLD\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"BacLD\"\n            }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/ExceptionEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult ExceptionEdit(KpiException model)\n        {\n            var result = new CommandResult<KpiException>();\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n                model.UpdatedBy = _authData.EmployeeId;\n                result = _kpiService.CreateKpiException(model);\n            }\n            else\n            {\n                model.UpdatedBy = _authData.EmployeeId;\n                result = _kpiService.EditKpiException(model);\n            }\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult DeleteExceptionByIds(List<int> ids)\n        {\n            var result = _kpiService.DeleteKpiExceptionByIds(ids, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 24,
+        "start_byte_offset": 541,
+        "end_byte_offset": 780,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValueList(SearchOptionValueModel model, OptionResult option)\n        {\n            var result = _coreService.OptionValueMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 354,
+        "end_line": 394,
+        "start_byte_offset": 12573,
+        "end_byte_offset": 14067,
+        "start_byte_column": 116,
+        "end_byte_column": 45
+      },
+      "content": " model);\n        }\n\n        [HttpPost]\n        public ActionResult KpiApprovalLevelEdit(KpiApprovalLevelEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _kpiService.CreateKpiApprovalLevel(model) : _kpiService.EditKpiApprovalLevel(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteKpiApprovalLevelByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiApprovalLevelByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region KpiYearDefaultColumn GENERATE BY BUILDER\n\n        public ActionResult KpiYearDefaultColumnEdit(int? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiYearDefaultColumnOne(id.Value) : new KpiYearDefaultColumnViewModel()\n            {\n            };\n            return PartialView(\"~/Views/\" + _browser + \"/Kpi/Partials/KpiYearDefaultColumnEdit.cshtml\", model);\n        }\n\n        public ActionResult KpiYearDefaultColumnList(SearchKpiYearDefaultColumnModel model, OptionResult option)\n        {\n            var result = _kpiService.KpiYearDefaultColumnMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult KpiYearDefaultCol"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 355,
+        "end_line": 359,
+        "start_byte_offset": 11076,
+        "end_byte_offset": 11313,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public JsonResult OptionValueList(SearchOptionValueModel model, OptionResult option)\n        {\n            var result = _coreService.OptionValueMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 15,
+        "start_byte_offset": 423,
+        "end_byte_offset": 442,
+        "start_byte_column": 10,
+        "end_byte_column": 29
+      },
+      "content": "HRM.Controllers.Kpi"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiReportController.cs",
+      "source_sha256": "c77b1411be2f3571aa6dd301b69f1a778c348d9fb8eae5ef31ba5ad77f87b798",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 7,
+        "start_byte_offset": 189,
+        "end_byte_offset": 208,
+        "start_byte_column": 10,
+        "end_byte_column": 29
+      },
+      "content": "HRM.Controllers.Kpi"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 20,
+        "start_byte_offset": 721,
+        "end_byte_offset": 740,
+        "start_byte_column": 10,
+        "end_byte_column": 29
+      },
+      "content": "HRM.Controllers.Kpi"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiPersonalController.cs",
+      "source_sha256": "0c31eff8e001ff8e9ce511e34e22675242d181840fcdd4946a93e0eac20ac959",
+      "range": {
+        "kind": "text",
+        "start_line": 28,
+        "end_line": 28,
+        "start_byte_offset": 959,
+        "end_byte_offset": 978,
+        "start_byte_column": 10,
+        "end_byte_column": 29
+      },
+      "content": "HRM.Controllers.Kpi"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Base/AppController.cs",
+      "source_sha256": "86fc62811e10a106b0b8584e88dbd9b880edd3e5a5ed396bfb905a636e23203e",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 34,
+        "start_byte_offset": 1088,
+        "end_byte_offset": 1131,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "public KpiService _kpiService { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 452,
+        "end_line": 452,
+        "start_byte_offset": 17303,
+        "end_byte_offset": 17308,
+        "start_byte_column": 8,
+        "end_byte_column": 13
+      },
+      "content": "publi"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 2
+}

@@ -1,0 +1,1028 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/into_app.rs",
+      "source_sha256": "fb1d0708ede65e15ae3ec80ced5a38fa4960c372ceae65c916b48bcc9bd5a9dc",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 117,
+        "start_byte_offset": 2216,
+        "end_byte_offset": 3853,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn gen_for_enum(\n    item: &Item,\n    item_name: &Ident,\n    generics: &Generics,\n) -> Result<TokenStream, syn::Error> {\n    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();\n\n    let name = item.cased_name();\n    let app_var = Ident::new(\"__clap_app\", Span::call_site());\n\n    Ok(quote! {\n        #[allow(\n            dead_code,\n            unreachable_code,\n            unused_variables,\n            unused_braces,\n            unused_qualifications,\n        )]\n        #[allow(\n            clippy::style,\n            clippy::complexity,\n            clippy::pedantic,\n            clippy::restriction,\n            clippy::perf,\n            clippy::deprecated,\n            clippy::nursery,\n            clippy::cargo,\n            clippy::suspicious_else_formatting,\n            clippy::almost_swapped,\n            clippy::redundant_locals,\n        )]\n        #[automatically_derived]\n        impl #impl_generics clap::CommandFactory for #item_name #ty_generics #where_clause {\n            fn command<'b>() -> clap::Command {\n                let #app_var = clap::Command::new(#name)\n                    .subcommand_required(true)\n                    .arg_required_else_help(true);\n                <Self as clap::Subcommand>::augment_subcommands(#app_var)\n            }\n\n            fn command_for_update<'b>() -> clap::Command {\n                let #app_var = clap::Command::new(#name);\n                <Self as clap::Subcommand>::augment_subcommands_for_update(#app_var)\n                    .subcommand_required(false)\n                    .arg_required_else_help(false)\n            }\n        }\n    })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/subcommand.rs",
+      "source_sha256": "3d4babd00dcd9dd54ee960a2b370c44fa8a13b3729f882f825ae1177ac3f587e",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 44,
+        "start_byte_offset": 999,
+        "end_byte_offset": 1814,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn derive_subcommand(input: &DeriveInput) -> Result<TokenStream, syn::Error> {\n    let ident = &input.ident;\n\n    match input.data {\n        Data::Enum(ref e) => {\n            let name = Name::Derived(ident.clone());\n            let item = Item::from_subcommand_enum(input, name)?;\n            let variants = e\n                .variants\n                .iter()\n                .map(|variant| {\n                    let item =\n                        Item::from_subcommand_variant(variant, item.casing(), item.env_casing())?;\n                    Ok((variant, item))\n                })\n                .collect::<Result<Vec<_>, syn::Error>>()?;\n            gen_for_enum(&item, ident, &input.generics, &variants)\n        }\n        _ => abort_call_site!(\"`#[derive(Subcommand)]` only supports enums\"),\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 91,
+        "end_line": 134,
+        "start_byte_offset": 2487,
+        "end_byte_offset": 3891,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn subcommand_details(p: &Command) -> String {\n    debug!(\"subcommand_details\");\n\n    let bin_name = p\n        .get_bin_name()\n        .expect(\"crate::generate should have set the bin_name\");\n\n    let mut ret = vec![];\n\n    // First we do ourself\n    let parent_text = format!(\n        \"\\\n(( $+functions[_{bin_name_underscore}_commands] )) ||\n_{bin_name_underscore}_commands() {{\n    local commands; commands=({subcommands_and_args})\n    _describe -t commands '{bin_name} commands' commands \\\"$@\\\"\n}}\",\n        bin_name_underscore = bin_name.replace(' ', CMD_SEP),\n        bin_name = bin_name,\n        subcommands_and_args = subcommands_of(p)\n    );\n    ret.push(parent_text);\n\n    // Next we start looping through all the children, grandchildren, etc.\n    let mut all_subcommand_bins: Vec<_> = utils::all_subcommands(p)\n        .into_iter()\n        .map(|(_sc_name, bin_name)| bin_name)\n        .collect();\n\n    all_subcommand_bins.sort();\n    all_subcommand_bins.dedup();\n\n    for bin_name in &all_subcommand_bins {\n        debug!(\"subcommand_details:iter: bin_name={bin_name}\");\n\n        ret.push(format!(\n            \"\\\n(( $+functions[_{bin_name_underscore}_commands] )) ||\n_{bin_name_underscore}_commands() {{\n    local commands; commands=({subcommands_and_args})\n    _describe -t commands '{bin_name} commands' commands \\\"$@\\\"\n}}\",\n            bin_name_underscore = bin_name.replace(' ', CMD_SEP),\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 527,
+        "end_line": 530,
+        "start_byte_offset": 17335,
+        "end_byte_offset": 17476,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand(self, subcmd: impl Into<Self>) -> Self {\n        let subcmd = subcmd.into();\n        self.subcommand_internal(subcmd)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 262,
+        "end_line": 279,
+        "start_byte_offset": 9369,
+        "end_byte_offset": 10115,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait Subcommand: FromArgMatches + Sized {\n    /// Append to [`Command`] so it can instantiate `Self` via\n    /// [`FromArgMatches::from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command`].\n    fn augment_subcommands(cmd: Command) -> Command;\n    /// Append to [`Command`] so it can instantiate `self` via\n    /// [`FromArgMatches::update_from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command_for_update`].\n    fn augment_subcommands_for_update(cmd: Command) -> Command;\n    /// Test whether `Self` can parse a specific subcommand\n    fn has_subcommand(name: &str) -> bool;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/parser.rs",
+      "source_sha256": "11af0826ebec312d44dfec3d94d8c516e4bf9fdb1bd0712e26fd9207b643fbc0",
+      "range": {
+        "kind": "text",
+        "start_line": 109,
+        "end_line": 127,
+        "start_byte_offset": 3811,
+        "end_byte_offset": 4387,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn gen_for_enum(\n    item: &Item,\n    item_name: &Ident,\n    generics: &Generics,\n    variants: &[(&Variant, Item)],\n) -> Result<TokenStream, syn::Error> {\n    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();\n\n    let into_app = into_app::gen_for_enum(item, item_name, generics)?;\n    let subcommand = subcommand::gen_for_enum(item, item_name, generics, variants)?;\n\n    Ok(quote! {\n        #[automatically_derived]\n        impl #impl_generics clap::Parser for #item_name #ty_generics #where_clause {}\n\n        #into_app\n        #subcommand\n    })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3914,
+        "end_line": 3978,
+        "start_byte_offset": 131517,
+        "end_byte_offset": 133312,
+        "start_byte_column": 28,
+        "end_byte_column": 0
+      },
+      "content": ":Always\n            } else {\n                debug!(\"Auto\");\n                ColorChoice::Auto\n            }\n        } else {\n            ColorChoice::Never\n        }\n    }\n\n    /// Return the current `Styles` for the `Command`\n    #[inline]\n    pub fn get_styles(&self) -> &Styles {\n        self.app_ext.get().unwrap_or_default()\n    }\n\n    /// Iterate through the set of subcommands, getting a reference to each.\n    #[inline]\n    pub fn get_subcommands(&self) -> impl Iterator<Item = &Self> {\n        self.subcommands.iter()\n    }\n\n    /// Iterate through the set of subcommands, getting a mutable reference to each.\n    #[inline]\n    pub fn get_subcommands_mut(&mut self) -> impl Iterator<Item = &mut Self> {\n        self.subcommands.iter_mut()\n    }\n\n    /// Returns `true` if this `Command` has subcommands.\n    #[inline]\n    pub fn has_subcommands(&self) -> bool {\n        !self.subcommands.is_empty()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_subcommand_help_heading(&self) -> Option<&str> {\n        self.subcommand_heading.as_deref()\n    }\n\n    /// Returns the subcommand value name.\n    #[inline]\n    pub fn get_subcommand_value_name(&self) -> Option<&str> {\n        self.subcommand_value_name.as_deref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_before_help(&self) -> Option<&StyledStr> {\n        self.before_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_before_long_help(&self) -> Option<&StyledStr> {\n        self.before_long_help.as_ref()\n    }\n\n    /// Returns the help heading for listing subcommands.\n    #[inline]\n    pub fn get_after_help(&self) -> Option<&StyledStr> {\n        self.after_help.as_ref()\n    }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 134,
+        "end_line": 141,
+        "start_byte_offset": 3891,
+        "end_byte_offset": 4080,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "            bin_name = bin_name,\n            subcommands_and_args =\n                subcommands_of(parser_of(p, bin_name).expect(INTERNAL_ERROR_MSG))\n        ));\n    }\n\n    ret.join(\"\\n\")\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/lib.rs",
+      "source_sha256": "50fe2254dcb8ae036f675c15add90b23e400af179740e9c7dde36fadb0ffba42",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 95,
+        "start_byte_offset": 3147,
+        "end_byte_offset": 3457,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn subcommand(input: TokenStream) -> TokenStream {\n    let input: DeriveInput = parse_macro_input!(input);\n    derives::derive_subcommand(&input)\n        .unwrap_or_else(|err| {\n            let dummy = dummies::subcommand(&input.ident);\n            to_compile_error(err, dummy)\n        })\n        .into()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/value_enum.rs",
+      "source_sha256": "251a794bfa7e8a267abca8db518175ddfaeb6b68e75591742bae06f986da722a",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 35,
+        "start_byte_offset": 659,
+        "end_byte_offset": 1359,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn derive_value_enum(input: &DeriveInput) -> Result<TokenStream, syn::Error> {\n    let ident = &input.ident;\n\n    match input.data {\n        Data::Enum(ref e) => {\n            let name = Name::Derived(ident.clone());\n            let item = Item::from_value_enum(input, name)?;\n            let mut variants = Vec::new();\n            for variant in &e.variants {\n                let item =\n                    Item::from_value_enum_variant(variant, item.casing(), item.env_casing())?;\n                variants.push((variant, item));\n            }\n            gen_for_enum(&item, ident, &variants)\n        }\n        _ => abort_call_site!(\"`#[derive(ValueEnum)]` only supports enums\"),\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/doc_comments_help.rs",
+      "source_sha256": "479f152fa15c2f5224b62af33acc22466b79ac33a7acb1c1cfe4dc08ef0c20a6",
+      "range": {
+        "kind": "text",
+        "start_line": 427,
+        "end_line": 453,
+        "start_byte_offset": 9041,
+        "end_byte_offset": 9560,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn respect_subcommand_doc_comment() {\n    #[derive(Parser, Debug)]\n    pub(crate) enum Cmd {\n        /// For child\n        #[command(subcommand)]\n        Child(Child),\n    }\n\n    #[derive(Subcommand, Debug)]\n    pub(crate) enum Child {\n        One,\n        Twp,\n    }\n\n    let output = str![[r#\"\nUsage: cmd <COMMAND>\n\nCommands:\n  child  For child\n  help   Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help  Print help\n\n\"#]];\n    utils::assert_output::<Cmd>(\"cmd --help\", output, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_predicate.rs",
+      "source_sha256": "4fe55fdd0441acb1577f28188c86f920df4863f451a7dcad8e050dbb6e1e7516",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 13,
+        "start_byte_offset": 267,
+        "end_byte_offset": 412,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub enum ArgPredicate {\n    /// Is the argument present?\n    IsPresent,\n    /// Does the argument match the specified value?\n    Equals(OsStr),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/derive_ref/augment_subcommands.rs",
+      "source_sha256": "f202fd8a836552c53bb4b33a652b577f254726334f8a72f5fac0526937ab15ef",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 9,
+        "start_byte_offset": 93,
+        "end_byte_offset": 190,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Subcommands {\n    Derived {\n        #[arg(short, long)]\n        derived_flag: bool,\n    },\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive_ui/multiple_external_subcommand.rs",
+      "source_sha256": "3a55ba17fda4856a86834c6921d9590c2b64812707366998644114f1ed11b1ae",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 16,
+        "start_byte_offset": 130,
+        "end_byte_offset": 265,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Command {\n    #[command(external_subcommand)]\n    Run(Vec<String>),\n\n    #[command(external_subcommand)]\n    Other(Vec<String>),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/type_alias_regressions.rs",
+      "source_sha256": "509c0b4ac82af719b84e8c8ba768231362aa78b3593eebaf7bbcbb49511df127",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 23,
+        "start_byte_offset": 503,
+        "end_byte_offset": 560,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Command {\n    DoSomething { arg: Option<String> },\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 144,
+        "end_line": 153,
+        "start_byte_offset": 4088,
+        "end_byte_offset": 4402,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "struct MarkdownWriter {\n        output: String,\n        /// Prefix inserted for each line.\n        prefix: String,\n        /// Should an empty line be inserted before the next anything.\n        hanging_paragraph: bool,\n        /// Are we in an empty line\n        dirty_line: bool,\n        styles: Vec<Style>,\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive_ui/flatten_enum_in_struct.rs",
+      "source_sha256": "a49adc6fb05ac58b019d23b188cd8141fb4ad8f2eca9b176a890857ee2e1f8a8",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 8,
+        "start_byte_offset": 105,
+        "end_byte_offset": 119,
+        "start_byte_column": 0,
+        "end_byte_column": 14
+      },
+      "content": "enum SubCmd {}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 336,
+        "end_line": 345,
+        "start_byte_offset": 13652,
+        "end_byte_offset": 14079,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static UPDATE_HELP: &str = r\"\nWith no toolchain specified, the `update` command updates each of the\ninstalled toolchains from the official release channels, then updates\nrustup itself.\n\nIf given a toolchain argument then `update` updates that toolchain,\nthe same as `rustup toolchain install`.\n\n'toolchain' specifies a toolchain name, such as 'stable', 'nightly',\nor '1.8.0'. For more information see `rustup help toolchain`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 487,
+        "end_line": 527,
+        "start_byte_offset": 15976,
+        "end_byte_offset": 17335,
+        "start_byte_column": 10,
+        "end_byte_column": 4
+      },
+      "content": "  .groups([\n    ///         ArgGroup::new(\"vers\")\n    ///             .args([\"set-ver\", \"major\", \"minor\",\"patch\"])\n    ///             .required(true),\n    ///         ArgGroup::new(\"input\")\n    ///             .args([\"c\", \"i\"])\n    ///     ])\n    /// # ;\n    /// ```\n    #[must_use]\n    pub fn groups(mut self, groups: impl IntoIterator<Item = impl Into<ArgGroup>>) -> Self {\n        for g in groups {\n            self = self.group(g.into());\n        }\n        self\n    }\n\n    /// Adds a subcommand to the list of valid possibilities.\n    ///\n    /// Subcommands are effectively sub-[`Command`]s, because they can contain their own arguments,\n    /// subcommands, version, usage, etc. They also function just like [`Command`]s, in that they get\n    /// their own auto generated help, version, and usage.\n    ///\n    /// A subcommand's [`Command::name`] will be used for:\n    /// - The argument the user passes in\n    /// - Programmatically looking up the subcommand\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, arg};\n    /// Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"config\")\n    ///         .about(\"Controls configuration features\")\n    ///         .arg(arg!(<config> \"Required configuration file to use\")))\n    /// # ;\n    /// ```\n    #[inline]\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 530,
+        "end_line": 539,
+        "start_byte_offset": 17476,
+        "end_byte_offset": 17807,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    fn subcommand_internal(mut self, mut subcmd: Self) -> Self {\n        if let Some(current_disp_ord) = self.current_disp_ord.as_mut() {\n            let current = *current_disp_ord;\n            subcmd.disp_ord.get_or_insert(current);\n            *current_disp_ord = current + 1;\n        }\n        self.subcommands.push(subcmd);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive_ui/enum_variant_not_args.rs",
+      "source_sha256": "9f8aac0861600d12c8615be057ff02bed87f851f5d52325aada3523f0f1b7d65",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 7,
+        "start_byte_offset": 79,
+        "end_byte_offset": 93,
+        "start_byte_column": 0,
+        "end_byte_column": 14
+      },
+      "content": "enum SubCmd {}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 1135,
+        "end_line": 1158,
+        "start_byte_offset": 34954,
+        "end_byte_offset": 35708,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_1643_args_mutually_require_each_other() {\n    use clap::*;\n\n    let cmd = Command::new(\"test\")\n        .arg(\n            Arg::new(\"relation_id\")\n                .help(\"The relation id to get the data from\")\n                .long(\"relation-id\")\n                .short('r')\n                .action(ArgAction::Set)\n                .requires(\"remote_unit_name\"),\n        )\n        .arg(\n            Arg::new(\"remote_unit_name\")\n                .help(\"The name of the remote unit to get data from\")\n                .long(\"remote-unit\")\n                .short('u')\n                .action(ArgAction::Set)\n                .requires(\"relation_id\"),\n        );\n\n    cmd.try_get_matches_from([\"test\", \"-u\", \"hello\", \"-r\", \"farewell\"])\n        .unwrap();\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 470,
+        "end_line": 511,
+        "start_byte_offset": 15312,
+        "end_byte_offset": 16844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_args(&mut self, args: &[&Arg], _category: &str, sort_key: ArgSortKey) {\n        debug!(\"HelpTemplate::write_args {_category}\");\n        // The shortest an arg can legally be is 2 (i.e. '-x')\n        let mut longest = 2;\n        let mut ord_v = BTreeMap::new();\n\n        // Determine the longest\n        for &arg in args.iter().filter(|arg| {\n            // If it's NextLineHelp we don't care to compute how long it is because it may be\n            // NextLineHelp on purpose simply *because* it's so long and would throw off all other\n            // args alignment\n            should_show_arg(self.use_long, arg)\n        }) {\n            let width = display_width(&arg.to_string());\n            let actual_width = if arg.get_long().is_some() {\n                width + SHORT_SIZE\n            } else {\n                width\n            };\n            longest = longest.max(actual_width);\n            debug!(\n                \"HelpTemplate::write_args: arg={:?} longest={}\",\n                arg.get_id(),\n                longest\n            );\n\n            let key = (sort_key)(arg);\n            ord_v.insert(key, arg);\n        }\n\n        let next_line_help = self.will_args_wrap(args, longest);\n\n        for (i, (_, arg)) in ord_v.iter().enumerate() {\n            if i != 0 {\n                self.writer.push_str(\"\\n\");\n                if next_line_help && self.use_long {\n                    self.writer.push_str(\"\\n\");\n                }\n            }\n            self.write_arg(arg, next_line_help, longest);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/help.rs",
+      "source_sha256": "dc3c6c92e309e31ed2f294da20be59505a4881bf7a4478fb17735e41027d95e4",
+      "range": {
+        "kind": "text",
+        "start_line": 64,
+        "end_line": 134,
+        "start_byte_offset": 1672,
+        "end_byte_offset": 3432,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn app_help_heading_flattened() {\n    // Used to help track the cause in tests\n    #![allow(clippy::enum_variant_names)]\n\n    #[derive(Debug, Clone, Parser)]\n    struct CliOptions {\n        #[command(flatten)]\n        options_a: OptionsA,\n\n        #[command(flatten)]\n        options_b: OptionsB,\n\n        #[command(subcommand)]\n        sub_a: SubA,\n\n        #[arg(long)]\n        should_be_in_default_section: u32,\n    }\n\n    #[derive(Debug, Clone, Args)]\n    #[command(next_help_heading = \"HEADING A\")]\n    struct OptionsA {\n        #[arg(long)]\n        should_be_in_section_a: u32,\n    }\n\n    #[derive(Debug, Clone, Args)]\n    #[command(next_help_heading = \"HEADING B\")]\n    struct OptionsB {\n        #[arg(long)]\n        should_be_in_section_b: u32,\n    }\n\n    #[derive(Debug, Clone, Subcommand)]\n    enum SubA {\n        #[command(flatten)]\n        SubB(SubB),\n        #[command(subcommand)]\n        SubC(SubC),\n        SubAOne,\n        #[command(next_help_heading = \"SUB A\")]\n        SubATwo {\n            should_be_in_sub_a: u32,\n        },\n    }\n\n    #[derive(Debug, Clone, Subcommand)]\n    enum SubB {\n        #[command(next_help_heading = \"SUB B\")]\n        SubBOne { should_be_in_sub_b: u32 },\n    }\n\n    #[derive(Debug, Clone, Subcommand)]\n    enum SubC {\n        #[command(next_help_heading = \"SUB C\")]\n        SubCOne { should_be_in_sub_c: u32 },\n    }\n\n    let cmd = CliOptions::command();\n\n    let should_be_in_section_a = cmd\n        .get_arguments()\n        .find(|a| a.get_id() == \"should_be_in_section_a\")\n        .unwrap();\n    assert_eq!(should_be_in_section_a.get_help_heading(), Some(\"HEADING A\"));\n\n    let should_be_in_section_b = cmd\n        .get_arguments()\n        .find(|a| a.get_id() == \"should_be_in_section_b\")\n        .unwrap();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 219,
+        "start_byte_offset": 6042,
+        "end_byte_offset": 6858,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn override_synopsis(roff: &mut Roff, name: &str, usage: &str) {\n    let mut first = true;\n\n    for form in usage.lines().map(str::trim).filter(|l| !l.is_empty()) {\n        // Each form is rendered as its own text line, separated by an explicit\n        // break, rather than as a single line holding `Inline::LineBreak`s: a\n        // form starting with a control character is only escaped by `roff` when\n        // it starts the line it is rendered on.\n        if !first {\n            roff.control(\"br\", []);\n        }\n        first = false;\n\n        match form.strip_prefix(name) {\n            Some(rest) if rest.is_empty() || rest.starts_with(' ') => {\n                roff.text([bold(name), roman(rest)]);\n            }\n            _ => {\n                roff.text([roman(form)]);\n            }\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3637,
+        "end_line": 3640,
+        "start_byte_offset": 123528,
+        "end_byte_offset": 123714,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand_value_name(mut self, value_name: impl IntoResettable<Str>) -> Self {\n        self.subcommand_value_name = value_name.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/issues.rs",
+      "source_sha256": "bf47e8e958f95623b7c334b4b1f3d5671948972f16c9e7d6dcdfe5e639619ba2",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 95,
+        "start_byte_offset": 1605,
+        "end_byte_offset": 2262,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_324() {\n    fn my_version() -> &'static str {\n        \"MY_VERSION\"\n    }\n\n    #[derive(Parser)]\n    #[command(version = my_version())]\n    #[command(help_template = utils::FULL_TEMPLATE)]\n    struct Opt {\n        #[command(subcommand)]\n        _cmd: SubCommand,\n    }\n\n    #[derive(Subcommand)]\n    enum SubCommand {\n        Start,\n    }\n\n    let help = utils::get_long_help::<Opt>();\n    assert_data_eq!(help, str![[r#\"\nclap MY_VERSION\n\nUsage: clap <COMMAND>\n\nCommands:\n  start  \n  help   Print this message or the help of the given subcommand(s)\n\nOptions:\n  -h, --help\n          Print help\n\n  -V, --version\n          Print version\n\n\"#]].raw());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/debug_asserts.rs",
+      "source_sha256": "20dd51b8294080ea2854e535cbf3bb1317a23afeccf428f18e30e5bf9b9c407f",
+      "range": {
+        "kind": "text",
+        "start_line": 474,
+        "end_line": 482,
+        "start_byte_offset": 15935,
+        "end_byte_offset": 16166,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn find_duplicates<T: PartialEq>(slice: &[T]) -> impl Iterator<Item = (&T, &T)> {\n    slice.windows(2).filter_map(|w| {\n        if w[0] == w[1] {\n            Some((&w[0], &w[1]))\n        } else {\n            None\n        }\n    })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/repl-derive.rs",
+      "source_sha256": "a6be1ff8837d61ba48a10be38e7ca05a2044051fc94075f784531980548cfb2e",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 57,
+        "start_byte_offset": 1366,
+        "end_byte_offset": 1403,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Commands {\n    Ping,\n    Exit,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/parser.rs",
+      "source_sha256": "11af0826ebec312d44dfec3d94d8c516e4bf9fdb1bd0712e26fd9207b643fbc0",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 83,
+        "start_byte_offset": 2467,
+        "end_byte_offset": 3148,
+        "start_byte_column": 11,
+        "end_byte_column": 1
+      },
+      "content": "a::Enum(ref e) => {\n            let name = Name::Assigned(pkg_name_tokens);\n            let item = Item::from_subcommand_enum(input, name)?;\n            let variants = e\n                .variants\n                .iter()\n                .map(|variant| {\n                    let item =\n                        Item::from_subcommand_variant(variant, item.casing(), item.env_casing())?;\n                    Ok((variant, item))\n                })\n                .collect::<Result<Vec<_>, syn::Error>>()?;\n            gen_for_enum(&item, ident, &input.generics, &variants)\n        }\n        _ => abort_call_site!(\"`#[derive(Parser)]` only supports non-tuple structs and enums\"),\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 454,
+        "end_line": 470,
+        "start_byte_offset": 14751,
+        "end_byte_offset": 15312,
+        "start_byte_column": 23,
+        "end_byte_column": 4
+      },
+      "content": " self.writer.push_str(\"\\n\\n\");\n                    }\n                    first = false;\n                    let _ = write!(self.writer, \"{header}{heading}:{header:#}\\n\",);\n                    self.write_args(&args, heading, option_sort_key);\n                }\n            }\n        }\n        if subcmds && flatten {\n            let mut cmd = self.cmd.clone();\n            cmd.build();\n            self.write_flat_subcommands(&cmd, &mut first);\n        }\n    }\n\n    /// Sorts arguments by length and display order and write their help to the wrapped stream.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 412,
+        "end_line": 424,
+        "start_byte_offset": 14048,
+        "end_byte_offset": 14296,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Subcommand for () {\n    fn augment_subcommands(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn augment_subcommands_for_update(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn has_subcommand(_name: &str) -> bool {\n        false\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3232,
+        "end_line": 3247,
+        "start_byte_offset": 84895,
+        "end_byte_offset": 85467,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn subcommand_help_doesnt_have_useless_help_flag() {\n    // The main care-about is that the docs and behavior match.  Since the `help` subcommand\n    // currently ignores the `--help` flag, the output shouldn't have it.\n    let cmd = Command::new(\"example\").subcommand(Command::new(\"test\").about(\"Subcommand\"));\n\n    let expected = str![[r#\"\nPrint this message or the help of the given subcommand(s)\n\nUsage: example help [COMMAND]...\n\nArguments:\n  [COMMAND]...  Print help for the subcommand(s)\n\n\"#]];\n    utils::assert_output(cmd, \"example help help\", expected, false);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive_ui/flatten_struct_in_enum.rs",
+      "source_sha256": "6f4a5bebdcb7cb2f11627dd7a197ec01bd21e9be0b3240b1e4f12eb02cdab66d",
+      "range": {
+        "kind": "text",
+        "start_line": 2,
+        "end_line": 5,
+        "start_byte_offset": 24,
+        "end_byte_offset": 77,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Opt {\n    #[command(flatten)]\n    Sub(SubCmd),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2045,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 66090,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive_ui/defer_variant.rs",
+      "source_sha256": "1480889b547489622e7f5e14cae6192c6132d3f51e5b3e0d0f1cc218d584bc6e",
+      "range": {
+        "kind": "text",
+        "start_line": 2,
+        "end_line": 5,
+        "start_byte_offset": 24,
+        "end_byte_offset": 74,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Cli {\n    #[command(defer = true)]\n    Run,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/tutorial_derive/03_04_subcommands.rs",
+      "source_sha256": "c0765d2269681d5b221ed0404b7443b980a3c72a5f831193c51aba8ae045fa43",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 15,
+        "start_byte_offset": 222,
+        "end_byte_offset": 301,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Commands {\n    /// Adds files to myapp\n    Add { name: Option<String> },\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/find.rs",
+      "source_sha256": "cef261978e9c388089ea5a20d9cf900fb6836f5b024090ce6e64f1d68dfd74c5",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 52,
+        "start_byte_offset": 1517,
+        "end_byte_offset": 1838,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn position_sensitive_flag(arg: Arg) -> Arg {\n    // Flags don't track the position of each occurrence, so we need to emulate flags with\n    // value-less options to get the same result\n    arg.num_args(0)\n        .value_parser(value_parser!(bool))\n        .default_missing_value(\"true\")\n        .default_value(\"false\")\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 441,
+        "end_line": 453,
+        "start_byte_offset": 14799,
+        "end_byte_offset": 15055,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Subcommand for Infallible {\n    fn augment_subcommands(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn augment_subcommands_for_update(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn has_subcommand(_name: &str) -> bool {\n        false\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/nested_subcommands.rs",
+      "source_sha256": "ccfb50714e2d04d145cff3e9f071e8c455e9c8cf3762f8cb5a9c8a5f99b5d89b",
+      "range": {
+        "kind": "text",
+        "start_line": 149,
+        "end_line": 158,
+        "start_byte_offset": 3421,
+        "end_byte_offset": 3599,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum SubSubCmdWithOption {\n    Remote {\n        #[command(subcommand)]\n        cmd: Option<Remote>,\n    },\n    Stash {\n        #[command(subcommand)]\n        cmd: Stash,\n    },\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/subcommand.rs",
+      "source_sha256": "3d4babd00dcd9dd54ee960a2b370c44fa8a13b3729f882f825ae1177ac3f587e",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 94,
+        "start_byte_offset": 1816,
+        "end_byte_offset": 3515,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub(crate) fn gen_for_enum(\n    item: &Item,\n    item_name: &Ident,\n    generics: &Generics,\n    variants: &[(&Variant, Item)],\n) -> Result<TokenStream, syn::Error> {\n    if !matches!(&*item.kind(), Kind::Command(_)) {\n        abort! { item.kind().span(),\n            \"`{}` cannot be used with `#[command]`\",\n            item.kind().name(),\n        }\n    }\n\n    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();\n\n    let from_arg_matches = gen_from_arg_matches(variants)?;\n    let update_from_arg_matches = gen_update_from_arg_matches(variants)?;\n\n    let augmentation = gen_augment(variants, item, false)?;\n    let augmentation_update = gen_augment(variants, item, true)?;\n    let has_subcommand = gen_has_subcommand(variants)?;\n    let initial_app_methods = item.initial_top_level_methods();\n    let final_app_methods = item.final_top_level_methods();\n\n    Ok(quote! {\n        #[allow(\n            dead_code,\n            unreachable_code,\n            unused_variables,\n            unused_braces,\n            unused_qualifications,\n        )]\n        #[allow(\n            clippy::style,\n            clippy::complexity,\n            clippy::pedantic,\n            clippy::restriction,\n            clippy::perf,\n            clippy::deprecated,\n            clippy::nursery,\n            clippy::cargo,\n            clippy::suspicious_else_formatting,\n            clippy::almost_swapped,\n            clippy::redundant_locals,\n        )]\n        #[automatically_derived]\n        impl #impl_generics clap::FromArgMatches for #item_name #ty_generics #where_clause {\n            fn from_arg_matches(__clap_arg_matches: &clap::ArgMatches) -> ::std::result::Result<Self, clap::Error> {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2606,
+        "end_line": 2612,
+        "start_byte_offset": 90020,
+        "end_byte_offset": 90240,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn hide_default_value(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::HideDefaultValue)\n        } else {\n            self.unset_setting(ArgSettings::HideDefaultValue)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/flatten.rs",
+      "source_sha256": "1746485ed28f4c76079bdf3b81d55ae973d360887d2bb2e52ba9510a2b766251",
+      "range": {
+        "kind": "text",
+        "start_line": 151,
+        "end_line": 155,
+        "start_byte_offset": 3458,
+        "end_byte_offset": 3540,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Opt {\n    #[command(flatten)]\n    BaseCli(BaseCli),\n    Command2(Command2),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/privacy.rs",
+      "source_sha256": "270411ff92d2b341135585238d61c2f09df34522c450d47ad912793f037e8434",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 36,
+        "start_byte_offset": 863,
+        "end_byte_offset": 1068,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "mod subcommands {\n    use clap::Subcommand;\n\n    #[derive(Debug, Subcommand)]\n    pub(crate) enum SubCommand {\n        /// foo\n        Foo {\n            /// foo\n            bars: String,\n        },\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 917,
+        "end_line": 923,
+        "start_byte_offset": 31920,
+        "end_byte_offset": 32108,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn global(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::Global)\n        } else {\n            self.unset_setting(ArgSettings::Global)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/value_enum.rs",
+      "source_sha256": "251a794bfa7e8a267abca8db518175ddfaeb6b68e75591742bae06f986da722a",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 80,
+        "start_byte_offset": 1361,
+        "end_byte_offset": 2567,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn gen_for_enum(\n    item: &Item,\n    item_name: &Ident,\n    variants: &[(&Variant, Item)],\n) -> Result<TokenStream, syn::Error> {\n    if !matches!(&*item.kind(), Kind::Value) {\n        abort! { item.kind().span(),\n            \"`{}` cannot be used with `#[value]`\",\n            item.kind().name(),\n        }\n    }\n\n    let lits = lits(variants)?;\n    let value_variants = gen_value_variants(&lits);\n    let to_possible_value = gen_to_possible_value(item, &lits);\n\n    Ok(quote! {\n        #[allow(\n            dead_code,\n            unreachable_code,\n            unused_variables,\n            unused_braces,\n            unused_qualifications,\n        )]\n        #[allow(\n            clippy::style,\n            clippy::complexity,\n            clippy::pedantic,\n            clippy::restriction,\n            clippy::perf,\n            clippy::deprecated,\n            clippy::nursery,\n            clippy::cargo,\n            clippy::suspicious_else_formatting,\n            clippy::almost_swapped,\n            clippy::redundant_locals,\n        )]\n        #[automatically_derived]\n        impl clap::ValueEnum for #item_name {\n            #value_variants\n            #to_possible_value\n        }\n    })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/subcommands.rs",
+      "source_sha256": "8504f08d61dbbbba9ec9f083861ec94295c364efded64e754e5e00ab71c2c9b1",
+      "range": {
+        "kind": "text",
+        "start_line": 102,
+        "end_line": 116,
+        "start_byte_offset": 3016,
+        "end_byte_offset": 3400,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn subcmd_did_you_mean_output() {\n    #[cfg(feature = \"suggestions\")]\n    static DYM_SUBCMD: &str = \"\\\nerror: unrecognized subcommand 'subcm'\n\n  tip: a similar subcommand exists: 'subcmd'\n\nUsage: dym [COMMAND]\n\nFor more information, try '--help'.\n\";\n\n    let cmd = Command::new(\"dym\").subcommand(Command::new(\"subcmd\"));\n    utils::assert_output(cmd, \"dym subcm\", DYM_SUBCMD, true);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/subcommands.rs",
+      "source_sha256": "2b7ed07abaa53230e24de9b9d8658f3adb2ff3c66c2b8cf43ec1ae2128ad52b7",
+      "range": {
+        "kind": "text",
+        "start_line": 540,
+        "end_line": 558,
+        "start_byte_offset": 13215,
+        "end_byte_offset": 13626,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn subcommand_name_not_literal() {\n    fn get_name() -> &'static str {\n        \"renamed\"\n    }\n\n    #[derive(Parser, PartialEq, Eq, Debug)]\n    struct Opt {\n        #[command(subcommand)]\n        subcmd: SubCmd,\n    }\n\n    #[derive(Subcommand, PartialEq, Eq, Debug)]\n    enum SubCmd {\n        #[command(name = get_name())]\n        SubCmd1,\n    }\n\n    assert!(Opt::try_parse_from([\"test\", \"renamed\"]).is_ok());\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 485,
+        "end_line": 490,
+        "start_byte_offset": 17804,
+        "end_byte_offset": 18013,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn remove_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Occurrences<T>> {\n        MatchesError::unwrap(id, self.try_remove_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 268,
+        "start_byte_offset": 9101,
+        "end_byte_offset": 9307,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<OccurrencesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/subcommands.rs",
+      "source_sha256": "8504f08d61dbbbba9ec9f083861ec94295c364efded64e754e5e00ab71c2c9b1",
+      "range": {
+        "kind": "text",
+        "start_line": 409,
+        "end_line": 425,
+        "start_byte_offset": 11348,
+        "end_byte_offset": 11722,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn subcommand_not_recognized() {\n    let cmd = Command::new(\"fake\")\n        .subcommand(Command::new(\"sub\"))\n        .disable_help_subcommand(true)\n        .infer_subcommands(true);\n    utils::assert_output(\n        cmd,\n        \"fake help\",\n        \"error: unrecognized subcommand 'help'\n\nUsage: fake [COMMAND]\n\nFor more information, try '--help'.\n\",\n        true,\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/defer.rs",
+      "source_sha256": "6d6a8bcb8dfe695140bfd56b464a1839da1b6b98811dfe1345a4e3028de3cda1",
+      "range": {
+        "kind": "text",
+        "start_line": 181,
+        "end_line": 196,
+        "start_byte_offset": 4534,
+        "end_byte_offset": 4840,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn eager_subcommands() {\n    #[derive(Parser)]\n    #[command(defer = false)]\n    enum Cli {\n        Run {\n            #[arg(long)]\n            flag: bool,\n        },\n    }\n\n    let cmd = Cli::command();\n    assert_eq!(\n        cmd.find_subcommand(\"run\").unwrap().get_arguments().count(),\n        1\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 227,
+        "end_line": 246,
+        "start_byte_offset": 8076,
+        "end_byte_offset": 8842,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait Args: FromArgMatches + Sized {\n    /// Report the [`ArgGroup::id`][crate::ArgGroup::id] for this set of arguments\n    fn group_id() -> Option<crate::Id> {\n        None\n    }\n    /// Append to [`Command`] so it can instantiate `Self` via\n    /// [`FromArgMatches::from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command`].\n    fn augment_args(cmd: Command) -> Command;\n    /// Append to [`Command`] so it can instantiate `self` via\n    /// [`FromArgMatches::update_from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command_for_update`].\n    fn augment_args_for_update(cmd: Command) -> Command;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4075,
+        "end_line": 4078,
+        "start_byte_offset": 138770,
+        "end_byte_offset": 138948,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn conflicts_with_all(mut self, names: impl IntoIterator<Item = impl Into<Id>>) -> Self {\n        self.conflicts.extend(names.into_iter().map(Into::into));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/dummies.rs",
+      "source_sha256": "f3217ddec1c671e37c6efbc471cda390b0a98092c1bc8b019b02ed3379dca498",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 64,
+        "start_byte_offset": 1244,
+        "end_byte_offset": 1849,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn subcommand(name: &Ident) -> proc_macro2::TokenStream {\n    let from_arg_matches = from_arg_matches(name);\n    quote! {\n        #[automatically_derived]\n        impl clap::Subcommand for #name {\n            fn augment_subcommands(_cmd: clap::Command) -> clap::Command {\n                unimplemented!()\n            }\n            fn augment_subcommands_for_update(_cmd: clap::Command) -> clap::Command {\n                unimplemented!()\n            }\n            fn has_subcommand(name: &str) -> bool {\n                unimplemented!()\n            }\n        }\n        #from_arg_matches\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2793,
+        "end_line": 2797,
+        "start_byte_offset": 92708,
+        "end_byte_offset": 92898,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), false)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/cargo-example-derive.rs",
+      "source_sha256": "e4a69cb1260b91ba07252a01ca9dceb3a9e47da44f51250d2ad64ecf1c31bd48",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 9,
+        "start_byte_offset": 158,
+        "end_byte_offset": 213,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum CargoCli {\n    ExampleDerive(ExampleDeriveArgs),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 375,
+        "end_line": 385,
+        "start_byte_offset": 13140,
+        "end_byte_offset": 13529,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl<T: Subcommand> Subcommand for Box<T> {\n    fn augment_subcommands(cmd: Command) -> Command {\n        <T as Subcommand>::augment_subcommands(cmd)\n    }\n    fn augment_subcommands_for_update(cmd: Command) -> Command {\n        <T as Subcommand>::augment_subcommands_for_update(cmd)\n    }\n    fn has_subcommand(name: &str) -> bool {\n        <T as Subcommand>::has_subcommand(name)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/mkeymap.rs",
+      "source_sha256": "7911271311ef9ab092069fe93e6b9d6b86d2637c50655f335a81361694c2edc9",
+      "range": {
+        "kind": "text",
+        "start_line": 86,
+        "end_line": 91,
+        "start_byte_offset": 1777,
+        "end_byte_offset": 1925,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn contains<K>(&self, key: K) -> bool\n    where\n        KeyType: PartialEq<K>,\n    {\n        self.keys.iter().any(|x| x.key == key)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive_ui/enum_variant_not_args.rs",
+      "source_sha256": "9f8aac0861600d12c8615be057ff02bed87f851f5d52325aada3523f0f1b7d65",
+      "range": {
+        "kind": "text",
+        "start_line": 2,
+        "end_line": 4,
+        "start_byte_offset": 24,
+        "end_byte_offset": 53,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Opt {\n    Sub(SubCmd),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 109,
+        "end_line": 112,
+        "start_byte_offset": 3787,
+        "end_byte_offset": 3937,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete_at(&self, arg_index: usize, current: &OsStr) -> Vec<CompletionCandidate> {\n        let _ = arg_index;\n        self.complete(current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive_ui/defer_missing_value.rs",
+      "source_sha256": "6f63c427e3567ec6e00d9435dc19ccf181ff487ef47942f7e477c2119b044da3",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 5,
+        "start_byte_offset": 42,
+        "end_byte_offset": 63,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "enum Cli {\n    Run,\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 490,
+        "end_line": 492,
+        "start_byte_offset": 18013,
+        "end_byte_offset": 18015,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 112,
+        "end_line": 113,
+        "start_byte_offset": 3937,
+        "end_byte_offset": 3939,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/lib.rs",
+      "source_sha256": "782ce3795f8becb3a69c322aca5a8d3b75f22247a6aa587875393483400d9cd2",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 38,
+        "start_byte_offset": 1314,
+        "end_byte_offset": 1325,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "mod derive;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

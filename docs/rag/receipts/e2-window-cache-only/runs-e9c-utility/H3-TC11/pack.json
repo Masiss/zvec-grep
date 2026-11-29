@@ -1,0 +1,503 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeCertificateMany.cs",
+      "source_sha256": "02914c77206cc3afbecf9a7d131e8fea48c470043b1ee0bd65b3e6871e33da9b",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 47,
+        "start_byte_offset": 1010,
+        "end_byte_offset": 1611,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<EmployeeTrainingCertificateView> EmployeeTrainingCertificateViewList(Guid? id)\n        {\n            CheckDbConnect();\n            IQueryable<EmployeeTrainingCertificateView> q = Context.EmployeeTrainingCertificateViews;\n\n            if (id.HasValue)\n            {\n                q = q.Where(x => x.EmployeeId == id.Value);\n            }\n            \n            // Lọc đúng trạng thái đã nhả tín chỉ dưới DB\n            // q = q.Where(x => x.Status == 1);\n\n            var r = q;\n\n            r = r.OrderByDescending(x => x.Id);\n\n            return r.ToList();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeCertificateMany.cs",
+      "source_sha256": "02914c77206cc3afbecf9a7d131e8fea48c470043b1ee0bd65b3e6871e33da9b",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 29,
+        "start_byte_offset": 618,
+        "end_byte_offset": 1010,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        public EmployeeTrainingCertificateView EmployeeTrainingCertificateView(Guid id)\n        {\n            CheckDbConnect();\n            var item = Context.Database.SqlQuery<EmployeeTrainingCertificateView>(\"select top 1 * from EmployeeTrainingCertificateViews where Id = '\" + id + \"'\").FirstOrDefault();\n\n            return item;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeCertificateMany.cs",
+      "source_sha256": "02914c77206cc3afbecf9a7d131e8fea48c470043b1ee0bd65b3e6871e33da9b",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 48,
+        "start_byte_offset": 1611,
+        "end_byte_offset": 1617,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 68,
+        "start_byte_offset": 1673,
+        "end_byte_offset": 2286,
+        "start_byte_column": 58,
+        "end_byte_column": 5
+      },
+      "content": "TrainingCertificateModel model, OptionResult option)\n        {\n            var result = _tranService.TrainingCertificateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingCertificateOne(int id)\n        {\n            var result = _tranService.TrainingCertificateOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region TrainingCertificateDetail GENERATE BY BUILDER\n        #endregion\n\n        #region TrainingCertificateDetail GENERATE BY BUILDER \n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 809,
+        "end_line": 852,
+        "start_byte_offset": 27810,
+        "end_byte_offset": 29545,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "turn View();\n        }\n\n        public ActionResult TrainingRoadMapProgramList(SearchTrainingCourseCateModel model)\n        {\n\n            var result = _tranService.TrainingCourseCateTreeListForRoadMap(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingRoadMapProgramChartView(SearchTrainingCourseCateModel model)\n        {\n            var result = _tranService.TrainingCourseCateTreeListForRoadMapChartView(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult TrainingCourseCateParentBaseList(SearchTrainingCourseCateModel model)\n        {\n            var result = _tranService.TrainingCourseCateParentBaseList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult TrainingCourseCateMany(SearchTrainingCourseCateModel model, OptionResult option)\n        {\n            var result = _tranService.TrainingCourseCateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingCourseCateEdit(int? id, int? parentId)\n        {\n            var model = id.HasValue ? _tranService.TrainingCourseCateOne(id.Value) : new TrainingCourseCateViewModel()\n            {\n                ParentId = parentId\n            };\n\n            var groups = _coreService.OptionValueBaseList(\"NhomKhungDaoTao\");\n\n            ViewData[\"Groups\"] = groups;\n            ViewData[\"HinhThucDaoTao\"] = _coreService.OptionValueBaseList(\"HinhThucKeHoachDaoTao\");\n            ViewData[\"GiangVien\"] = _tranService.TrainingTeacherList(new SearchTrainingTeacherModel()\n            {\n                Cache = true\n            });\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 98,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 24,
+        "start_byte_offset": 443,
+        "end_byte_offset": 785,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult TrainingCertificateEdit(int? id)\n        {\n            var model = id.HasValue ? _tranService.TrainingCertificateOne(id.Value) : new TrainingCertificateViewModel()\n            {\n            };\n            return PartialView(\"~/Views/2.0/\" + _browser + \"/Training/Partials/TrainingCertificateEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/EmployeePlanController.cs",
+      "source_sha256": "48c61d85d89c258188299eeebbd0a36afac3867130c6a46772ec6cbd99a484b9",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 105,
+        "start_byte_offset": 1856,
+        "end_byte_offset": 3635,
+        "start_byte_column": 75,
+        "end_byte_column": 0
+      },
+      "content": "ningEmployeePlanModel()\n            {\n                Id = id\n            });\n\n            return View(model);\n        }\n\n        public ActionResult DeleteEmployeePlanByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingEmployeePlanByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingEmployeePlanDetailList(SearchTrainingEmployeePlanFrameModel model)\n        {\n            var result = _tranService.TrainingEmployeePlanDetailList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingEmployeeFrameList(SearchTrainingEmployeePlanModel model)\n        {\n            var result = _tranService.TrainingEmployeeFrameList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult TrainingEmployeeFrameMany(SearchTrainingEmployeePlanModel model, OptionResult option)\n        {\n            var result = _tranService.TrainingEmployeeFrameMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult ApprovalEmployeePlan(TrainingEmployeePlanEditModel model)\n        {\n            var result = _tranService.UpdateTrainingEmployeePlanApprovalStatus(model);\n            if (result != null)\n            {\n                var body = \"\";\n                var link = _settings.GetValue(\"general\", \"domain_portal\") + \"/training/employeeplans\";\n                var subject = \"\";\n                if (result.BPDT_TrangThai == 1)\n                {\n                    body = RenderPartialToString(\"~/Views/EmailTemplates/Training/KhaoSatNhuCau_Duyet.cshtml\", new ApproveModel\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 247,
+        "end_line": 247,
+        "start_byte_offset": 19750,
+        "end_byte_offset": 19850,
+        "start_byte_column": 8,
+        "end_byte_column": 108
+      },
+      "content": "public virtual DbSet<EmployeeTrainingCertificateView> EmployeeTrainingCertificateViews { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 591,
+        "end_line": 617,
+        "start_byte_offset": 25804,
+        "end_byte_offset": 27557,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "                                   var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n                                        }\n                                    }\n                                }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 486,
+        "start_byte_offset": 18552,
+        "end_byte_offset": 20308,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "                          {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n                                    var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/StageController.cs",
+      "source_sha256": "be96597cff70afc47b63469a5866ebf13787ccabb5f39d0a76d764052f710098",
+      "range": {
+        "kind": "text",
+        "start_line": 719,
+        "end_line": 725,
+        "start_byte_offset": 35502,
+        "end_byte_offset": 35877,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EmployeeForTrainingStageView(int year)\n        {\n            ViewData[\"Frames\"] = _tranService.TrainingGeneralOrgPlanList(year);\n            ViewData[\"CourseCates\"] = _tranService.TrainingCourseCateTreeBaseList();\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Training/Partials/EmployeeForTrainingStageView.cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 540,
+        "end_line": 564,
+        "start_byte_offset": 21259,
+        "end_byte_offset": 22910,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              format = PictureType.GIF;\n                                                }\n                                                break;\n                                            case \".bmp\":\n                                                {\n                                                    resave = true;\n                                                    var image = Image.FromFile(fp);\n                                                    fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                    image.Save(fp);\n                                                    image.Dispose();\n                                                    format = PictureType.JPEG;\n                                                }\n                                                break;\n                                        }\n\n                                        byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                        int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                        //Add a picture shape and set its position \n                                        IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                        IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                        anchor.Dx1 = 0;\n                                        anchor.Dy1 = 0;\n                                        anchor.Col1 = 0;\n                                        anchor.Row1 = i + 1;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 871,
+        "end_line": 879,
+        "start_byte_offset": 30350,
+        "end_byte_offset": 30718,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult TrainingCourseCateGroupEdit(int? id)\n        {\n            var model = id.HasValue ? _tranService.TrainingCourseCateOne(id.Value) : new TrainingCourseCateViewModel()\n            {\n                ParentId = null\n            };\n\n            return PartialView(\"~/views/2.0/Web/Training/Partials/TrainingCourseCateGroupEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 587,
+        "end_line": 608,
+        "start_byte_offset": 25189,
+        "end_byte_offset": 26817,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              case \".bmp\":\n                                                        {\n                                                            resave = true;\n                                                            var image = Image.FromFile(fp);\n                                                            fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                            image.Save(fp);\n                                                            image.Dispose();\n                                                            format = PictureType.JPEG;\n                                                        }\n                                                        break;\n                                                }\n\n                                                byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                                int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                                //Add a picture shape and set its position \n                                                IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                                IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                                anchor.Dx1 = 0;\n                                                anchor.Dy1 = 0;\n                                                anchor.Col1 = 1;\n                                                anchor.Row1 = i + 7;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 246,
+        "end_line": 246,
+        "start_byte_offset": 19649,
+        "end_byte_offset": 19741,
+        "start_byte_column": 8,
+        "end_byte_column": 100
+      },
+      "content": "public virtual DbSet<EmployeeTrainingCertificate> EmployeeTrainingCertificates { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 26,
+        "end_line": 36,
+        "start_byte_offset": 795,
+        "end_byte_offset": 1277,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult TrainingCertificateEdit(TrainingCertificateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _tranService.CreateTrainingCertificate(model) : _tranService.EditTrainingCertificate(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/V2025Controller.cs",
+      "source_sha256": "3c9603c6daa2d784a92eec224558d6da174d69846cb821f4cf5a1641f7075243",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 106,
+        "start_byte_offset": 1940,
+        "end_byte_offset": 3675,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n            var model = id.HasValue ? _tranService.TrainingV2FrameDetailOne(id.Value) : new TrainingV2FrameDetailViewModel()\n            {\n            };\n            return PartialView(\"~/Views/\" + _browser + \"/Training/Partials/TrainingV2FrameDetailEdit.cshtml\", model);\n        }\n\n        public JsonResult TrainingCourseCateTreeList(SearchTrainingCourseCateModel model)\n        {\n            var result = _tranService.TrainingCourseCateTreeList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult TrainingCourseCateTreeForCourseList(SearchTrainingCourseCateModel model)\n        {\n            var result = _tranService.TrainingCourseCateTreeForCourseList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult InsertTrainingCourseCateRow(TrainingCourseCateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            model.CreatedBy = _authData.EmployeeId;\n            var a = _tranService.InsertTrainingCourseCateRow(model);\n            //var data = _tranService.TrainingCourseCateTreeList();\n            //var result = new CommandResult<List<TrainingCourseCateTreeItem>>()\n            //{\n            //\tData = data,\n            //\tSuccess = true\n            //};\n            return Json(a, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult TrainingCourseCateEditRow(TrainingCourseCateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var v = _tranService.TrainingCourseCateEditRow(model);\n\n            var data = _tranService.TrainingCourseCateTreeList(new SearchTrainingCourseCateModel { });\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 16,
+        "start_byte_offset": 344,
+        "end_byte_offset": 433,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult TrainingCertificates()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingOtherCompanyController.cs",
+      "source_sha256": "9d62571e8a16caf4f806d01e3e10c977637ec79c7f0653bca20cab62e76c4b81",
+      "range": {
+        "kind": "text",
+        "start_line": 292,
+        "end_line": 323,
+        "start_byte_offset": 13821,
+        "end_byte_offset": 15563,
+        "start_byte_column": 25,
+        "end_byte_column": 0
+      },
+      "content": "               {\n                                            e.TrainingDuration = r.TrainingDuration;\n                                        }\n                                        if (r.TrainingContent != null && r.TrainingContent != \"\")\n                                        {\n                                            e.TrainingContent = r.TrainingContent;\n                                        }\n                                        if (r.TrainingType.HasValue())\n                                        {\n                                            e.TrainingType = Int32.Parse(r.TrainingType);\n\n                                        }\n                                        if (r.Teacher.HasValue())\n                                        {\n                                            e.Teacher = r.Teacher;\n                                        }\n                                        if (r.TrainingUnit != null && r.TrainingUnit != \"\")\n                                        {\n                                            e.TrainingUnit = r.TrainingUnit;\n                                        }\n                                        if (r.TrainingCertificate != null && r.TrainingCertificate != \"\")\n                                        {\n                                            e.TrainingCertificate = r.TrainingCertificate;\n                                        }\n                                        if (r.TrainingResult.HasValue())\n                                        {\n                                            e.TrainingResult = r.TrainingResult;\n\n                                        }\n                                        if (e.Id == 0)\n                                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 564,
+        "end_line": 591,
+        "start_byte_offset": 24354,
+        "end_byte_offset": 25804,
+        "start_byte_column": 77,
+        "end_byte_column": 1
+      },
+      "content": "\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n\n                                        }\n\n                                        if (i.ObjInterviewer != null)\n                                        {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/V2025Controller.cs",
+      "source_sha256": "3c9603c6daa2d784a92eec224558d6da174d69846cb821f4cf5a1641f7075243",
+      "range": {
+        "kind": "text",
+        "start_line": 106,
+        "end_line": 151,
+        "start_byte_offset": 3675,
+        "end_byte_offset": 5183,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            var result = new CommandResult<List<TrainingCourseCateTreeItem>>()\n            {\n                Data = data,\n                Success = true\n            };\n            return Json(v, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteTrainingV2FrameDetailByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingV2FrameDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region TrainingV2Frame GENERATE BY BUILDER\n\n        public ActionResult TrainingV2Frames()\n        {\n            return View();\n        }\n\n        public ActionResult TrainingV2FrameEdit(int? id)\n        {\n            var model = id.HasValue ? _tranService.TrainingV2FrameOne(id.Value) : new TrainingV2FrameViewModel()\n            {\n                Year = DateTime.Now.Year\n            };\n            return PartialView(\"~/Views/2.0/\" + _browser + \"/Training/Partials/TrainingV2FrameEdit.cshtml\", model);\n        }\n\n        public ActionResult TrainingV2FrameDetail(int? id)\n        {\n            var model = _tranService.TrainingV2FrameOne(id.Value);\n\n            var titles = _coreService.JobTitleLevelViewList();\n\n            var levelGroups = _coreService\n                .OptionValueBaseList(\"NhomCapBac\").Select(x => new JobTitleLevelGroup\n                {\n                    Id = Int32.Parse(x.Code),\n                    Code = x.Code,\n                    Name = x.Name\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 13,
+        "start_byte_offset": 216,
+        "end_byte_offset": 344,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class TrainingController : AuthController\n    {\n        #region TrainingCertificate GENERATE BY BUILDER\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 18,
+        "start_byte_offset": 433,
+        "end_byte_offset": 443,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 26,
+        "start_byte_offset": 785,
+        "end_byte_offset": 795,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/CertificateController.cs",
+      "source_sha256": "d9c8aa763400591763880636d00df51a6a03fbad3704c76fdb9b36fed8dd52e4",
+      "range": {
+        "kind": "text",
+        "start_line": 36,
+        "end_line": 49,
+        "start_byte_offset": 1277,
+        "end_byte_offset": 1673,
+        "start_byte_column": 9,
+        "end_byte_column": 58
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteTrainingCertificateByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingCertificateByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region TrainingCertificate GENERATE BY BUILDER\n\n        public ActionResult TrainingCertificateList(Search"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 94,
+        "start_byte_offset": 2589,
+        "end_byte_offset": 2638,
+        "start_byte_column": 8,
+        "end_byte_column": 57
+      },
+      "content": "public CommandResult<object> Result { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ExcelModel.cs",
+      "source_sha256": "03176e6a10790e8672be8961f37dc0fd83a548f107ae05319500ab4e4374cade",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 49,
+        "start_byte_offset": 1869,
+        "end_byte_offset": 1916,
+        "start_byte_column": 8,
+        "end_byte_column": 55
+      },
+      "content": "public string TrainingCertificate { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/BreadcrumbModel.cs",
+      "source_sha256": "068d9667c4dd42b89a5329f946ff00fefd323a046cac8f85952f700024863abd",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 11,
+        "start_byte_offset": 254,
+        "end_byte_offset": 310,
+        "start_byte_column": 8,
+        "end_byte_column": 64
+      },
+      "content": "private List<FeatureGroupViewModel> Result { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/EmployeeOptions/EmployeeOptionModels.cs",
+      "source_sha256": "7fcac5ef3c67e5db1eb54d18c841a042c023473d8f80377eee3d955e98d536be",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 23,
+        "start_byte_offset": 793,
+        "end_byte_offset": 839,
+        "start_byte_column": 38,
+        "end_byte_column": 84
+      },
+      "content": "ObjEmployeeList = new List<EmployeeBaseView>()"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

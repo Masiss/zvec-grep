@@ -1,0 +1,548 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1888,
+        "start_byte_column": 0,
+        "end_byte_column": 70
+      },
+      "content": "//! ## CLI Concepts\n//!\n//! Note: this will be speaking towards the general case.\n//!\n//! ### Environmental context\n//!\n//! When you run a command line application, it is inside a terminal emulator, or terminal.\n//! This handles integration with the rest of your system including user input,\n//! rendering, etc.\n//!\n//! The terminal will run inside of itself an interactive shell.\n//! The shell is responsible for showing the prompt, receiving input including the command you are writing,\n//! letting that command take over until completion, and then repeating.\n//! This is called a read-eval-print loop, or REPL.\n//! Typically the shell will take the command you typed and split it into separate arguments,\n//! including handling of quoting, escaping, and globbing.\n//! The parsing and evaluation of the command is shell specific.\n//! The shell will then determine which application to run and then pass the full command-line as\n//! individual arguments to your program.\n//! These arguments are exposed in Rust as [`std::env::args_os`].\n//!\n//! Windows is an exception in Shell behavior in that the command is passed as an individual\n//! string, verbatim, and the application must split the arguments.\n//! [`std::env::args_os`] will handle the splitting for you but will not handle globs.\n//!\n//! Takeaways:\n//! - Your application will only see quotes that have been escaped within the shell\n//!   - e.g. to receive `message=\"hello world\"`, you may need to type `'message=\"hello world\"'` or `message=\\\"hello world\\\"`\n//! - If your applications needs to parse a string into arguments,\n//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 63,
+        "start_byte_offset": 1888,
+        "end_byte_offset": 3472,
+        "start_byte_column": 70,
+        "end_byte_column": 57
+      },
+      "content": "\n//!   - [`wild`](https://docs.rs/wild) can help with that\n//!\n//! ### Argument Parsing\n//!\n//! The first argument of [`std::env::args_os`] is the [`Command::bin_name`]\n//! which is usually limited to affecting [`Command::render_usage`].\n//! [`Command::no_binary_name`] and [`Command::multicall`] exist for rare cases when this assumption is not valid.\n//!\n//! Command-lines are a context-sensitive grammar,\n//! meaning the interpretation of an argument is based on the arguments that came before.\n//! Arguments come in one of several flavors:\n//! - Values\n//! - Flags\n//! - Subcommands\n//!\n//! When examining the next argument,\n//! 1. If it starts with a `--`,\n//!    then that is a long Flag and all remaining text up to a `=` or the end is\n//!    matched to a [`Arg::long`], [`Command::long_flag`], or alias.\n//!    - Everything after the `=` is taken as a Value and parsing a new argument is examined.\n//!    - If no `=` is present, then Values will be taken according to [`Arg::num_args`]\n//!    - We generally call a Flag that takes a Value an Option\n//! 2. If it starts with a `-`,\n//!    then that is a sequence of short Flags where each character is matched against a [`Arg::short`], [`Command::short_flag`] or\n//!    alias until `=`, the end, or a short Flag takes Values (see [`Arg::num_args`])\n//! 3. If its a `--`, that is an escape and all future arguments are considered to be a Value, even if\n//!    they start with `--` or `-`\n//! 4. If it matches a [`Command::name`],\n//!    then the argument is a subcommand\n//! 5. If there is an [`Arg`] at the next [`Arg::index`],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/mod.rs",
+      "source_sha256": "37dd12c2c75d47129ee1213de019b0691f5f64d2389141e3c8e703665cb68669",
+      "range": {
+        "kind": "text",
+        "start_line": 107,
+        "end_line": 114,
+        "start_byte_offset": 3149,
+        "end_byte_offset": 3429,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn issue_99() {\n        // We did not reset the in_whitespace flag correctly and did\n        // not handle single-character words after a line break.\n        assert_eq!(\n            wrap(\"aaabbbccc x yyyzzzwww\", 9),\n            vec![\"aaabbbccc\", \"x\", \"yyyzzzwww\"]\n        );\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 298,
+        "end_line": 308,
+        "start_byte_offset": 10728,
+        "end_byte_offset": 11194,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn from_str(input: &str, ignore_case: bool) -> Result<Self, String> {\n        Self::value_variants()\n            .iter()\n            .find(|v| {\n                v.to_possible_value()\n                    .expect(\"ValueEnum::value_variants contains only values with a corresponding ValueEnum::to_possible_value\")\n                    .matches(input, ignore_case)\n            })\n            .cloned()\n            .ok_or_else(|| format!(\"invalid variant: {input}\"))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 374,
+        "end_line": 398,
+        "start_byte_offset": 11849,
+        "end_byte_offset": 12659,
+        "start_byte_column": 80,
+        "end_byte_column": 1
+      },
+      "content": " to be generated.\n    ///\n    /// </div>\n    fn write_registration(\n        &self,\n        var: &str,\n        name: &str,\n        bin: &str,\n        completer: &str,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n    /// Complete the given command\n    ///\n    /// Adapt information from arguments and [`EnvCompleter::write_registration`]-defined env\n    /// variables to what is needed for [`completer`][crate::engine::complete()].\n    ///\n    /// Write out the [`CompletionCandidate`][crate::engine::CompletionCandidate]s in a way the shell will understand.\n    fn write_complete(\n        &self,\n        cmd: &mut clap::Command,\n        args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 445,
+        "end_line": 452,
+        "start_byte_offset": 14525,
+        "end_byte_offset": 15016,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete(&mut self, input: &str, term: &completest::Term) -> std::io::Result<String> {\n        let output = self.runtime.complete(input, term)?;\n        // HACK: elvish prints and clears this message when a completer takes too long which is\n        // dependent on a lot of factors, making this show up or no sometimes (especially if we\n        // aren't clearing the screen properly for fish)\n        let output = output.replace(\"\\nCOMPLETING argument\\n\", \"\\n\");\n        Ok(output)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 460,
+        "end_line": 467,
+        "start_byte_offset": 15213,
+        "end_byte_offset": 15704,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete(&mut self, input: &str, term: &completest::Term) -> std::io::Result<String> {\n        let output = self.runtime.complete(input, term)?;\n        // HACK: elvish prints and clears this message when a completer takes too long which is\n        // dependent on a lot of factors, making this show up or no sometimes (especially if we\n        // aren't clearing the screen properly for fish)\n        let output = output.replace(\"\\nCOMPLETING argument\\n\", \"\\n\");\n        Ok(output)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 347,
+        "end_line": 374,
+        "start_byte_offset": 10689,
+        "end_byte_offset": 11849,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "pub trait EnvCompleter {\n    /// Canonical name for this shell\n    ///\n    /// **Post-conditions:**\n    /// ```rust,ignore\n    /// assert!(completer.is(completer.name()));\n    /// ```\n    fn name(&self) -> &'static str;\n    /// Whether the name matches this shell\n    ///\n    /// This should match [`EnvCompleter::name`] and any alternative names, particularly used by\n    /// `$SHELL`.\n    fn is(&self, name: &str) -> bool;\n    /// Register for completions\n    ///\n    /// Write the `buf` the logic needed for calling into `<VAR>=<shell> <cmd> --`, passing needed\n    /// arguments to [`EnvCompleter::write_complete`] through the environment.\n    ///\n    /// - `var`: see [`CompleteEnv::var`]\n    /// - `name`: an identifier to use in the script\n    /// - `bin`: see [`CompleteEnv::bin`]\n    /// - `completer`: see [`CompleteEnv::completer`]\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **WARNING:** There are no stability guarantees between the call to\n    /// [`EnvCompleter::write_complete`] that this generates and actually calling [`EnvCompleter::write_complete`].\n    /// Caching the results of this call may result in invalid or no completions"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 202,
+        "end_line": 208,
+        "start_byte_offset": 5811,
+        "end_byte_offset": 6082,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn try_complete(\n        self,\n        args: impl IntoIterator<Item = impl Into<OsString>>,\n        current_dir: Option<&std::path::Path>,\n    ) -> clap::error::Result<bool> {\n        self.try_complete_(args.into_iter().map(|a| a.into()).collect(), current_dir)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 61,
+        "start_byte_offset": 1547,
+        "end_byte_offset": 1655,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate> {\n        self.0.complete(current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 95,
+        "end_line": 95,
+        "start_byte_offset": 3022,
+        "end_byte_offset": 3086,
+        "start_byte_column": 4,
+        "end_byte_column": 68
+      },
+      "content": "fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 451,
+        "end_line": 460,
+        "start_byte_offset": 14956,
+        "end_byte_offset": 15213,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl completest::Runtime for ScratchRuntime {\n    fn home(&self) -> &std::path::Path {\n        self.runtime.home()\n    }\n\n    fn register(&mut self, name: &str, content: &str) -> std::io::Result<()> {\n        self.runtime.register(name, content)\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 467,
+        "end_line": 468,
+        "start_byte_offset": 15704,
+        "end_byte_offset": 15706,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 436,
+        "end_line": 445,
+        "start_byte_offset": 14268,
+        "end_byte_offset": 14525,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl completest::Runtime for ScratchRuntime {\n    fn home(&self) -> &std::path::Path {\n        self.runtime.home()\n    }\n\n    fn register(&mut self, name: &str, content: &str) -> std::io::Result<()> {\n        self.runtime.register(name, content)\n    }\n\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 452,
+        "end_line": 453,
+        "start_byte_offset": 15016,
+        "end_byte_offset": 15018,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 234,
+        "end_line": 248,
+        "start_byte_offset": 6181,
+        "end_byte_offset": 6563,
+        "start_byte_column": 27,
+        "end_byte_column": 1
+      },
+      "content": ":str![[r#\"\nerror: no candidates\n% exhaustive empty \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![[r#\"\nerror: no candidates\n% exhaustive --empty=\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 180,
+        "end_line": 202,
+        "start_byte_offset": 5041,
+        "end_byte_offset": 5811,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl<'s, F: Fn() -> clap::Command> CompleteEnv<'s, F> {\n    /// Process the completion request and exit\n    ///\n    /// **Warning:** `stdout` should not be written to before this has had a\n    /// chance to run.\n    pub fn complete(self) {\n        let args = std::env::args_os();\n        let current_dir = std::env::current_dir().ok();\n        if self\n            .try_complete(args, current_dir.as_deref())\n            .unwrap_or_else(|e| e.exit())\n        {\n            std::process::exit(0)\n        }\n    }\n\n    /// Process the completion request\n    ///\n    /// **Warning:** `stdout` should not be written to before or after this has run.\n    ///\n    /// Returns `true` if a command was completed and `false` if this is a regular run of your\n    /// application\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 208,
+        "end_line": 232,
+        "start_byte_offset": 6082,
+        "end_byte_offset": 6832,
+        "start_byte_column": 5,
+        "end_byte_column": 0
+      },
+      "content": "\n\n    fn try_complete_(\n        self,\n        mut args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n    ) -> clap::error::Result<bool> {\n        let Some(name) = std::env::var_os(self.var) else {\n            return Ok(false);\n        };\n        if name.is_empty() || name == \"0\" {\n            return Ok(false);\n        }\n\n        // Ensure any child processes called for custom completers don't activate their own\n        // completion logic.\n        // SAFETY: should only be called during application initialization.  Yeah, this is a weak\n        // argument but the choice is that or staying on the old edition.\n        unsafe {\n            std::env::remove_var(self.var);\n        }\n\n        let shell = self\n            .shells\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 305,
+        "end_line": 330,
+        "start_byte_offset": 8352,
+        "end_byte_offset": 9133,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_env_option_value() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive action --choice=\\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive action '--choice=first'\n COMPLETING argument  \n--choice=first  --choice=second\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive action --choice=f\\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive action '--choice=first'\n COMPLETING argument  \n--choice=first\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 119,
+        "end_line": 121,
+        "start_byte_offset": 4043,
+        "end_byte_offset": 4136,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn complete(&self, current: &OsStr) -> Vec<CompletionCandidate> {\n        self(current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/zsh.rs",
+      "source_sha256": "aeff492fb1eff2a42edb8053132d707aa65813e858e90d55f2d046c1d8a9baca",
+      "range": {
+        "kind": "text",
+        "start_line": 204,
+        "end_line": 231,
+        "start_byte_offset": 4571,
+        "end_byte_offset": 5649,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"static\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive\nhelp                                                      -- Print this message or the help of the given subcommand(s)\nhint                                                      \npacman  action  global  alias  value  quote  empty  last  --                                                          \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive empty \\t\";\n    let expected = snapbox::str![\"% exhaustive empty \"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![\"% exhaustive --empty=\"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/shells.rs",
+      "source_sha256": "2f0480004f1db9cb634a67ef8d0236584ef04d57c3566da5164427b1ef0327cb",
+      "range": {
+        "kind": "text",
+        "start_line": 201,
+        "end_line": 247,
+        "start_byte_offset": 6051,
+        "end_byte_offset": 7502,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl EnvCompleter for Fish {\n    fn name(&self) -> &'static str {\n        \"fish\"\n    }\n    fn is(&self, name: &str) -> bool {\n        name == \"fish\"\n    }\n    fn write_registration(\n        &self,\n        var: &str,\n        _name: &str,\n        bin: &str,\n        completer: &str,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error> {\n        let bin = fish_quote(bin);\n        let completer = fish_quote_for_eval(completer);\n\n        writeln!(\n            buf,\n            r#\"complete --keep-order --exclusive --command {bin} --arguments \"({var}=fish {completer} -- (commandline --current-process --tokenize --cut-at-cursor) (commandline --current-token))\"\"#\n        )\n    }\n    fn write_complete(\n        &self,\n        cmd: &mut clap::Command,\n        args: Vec<OsString>,\n        current_dir: Option<&std::path::Path>,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error> {\n        let index = args.len() - 1;\n        let completions = crate::engine::complete(cmd, args, index, current_dir)?;\n\n        for candidate in completions {\n            write!(buf, \"{}\", candidate.get_value().to_string_lossy())?;\n            if let Some(help) = candidate.get_help() {\n                write!(\n                    buf,\n                    \"\\t{}\",\n                    help.to_string().lines().next().unwrap_or_default()\n                )?;\n            }\n            writeln!(buf)?;\n        }\n        Ok(())\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/bash.rs",
+      "source_sha256": "2776a36bdf8938d40a4d6e2948f9c3ecaf8b9cc9cb1f2a854bd803a227668902",
+      "range": {
+        "kind": "text",
+        "start_line": 260,
+        "end_line": 305,
+        "start_byte_offset": 6253,
+        "end_byte_offset": 8080,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn complete() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"static\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\\t\";\n    let expected = snapbox::str![[r#\"\n% \n-h              --empty-choice  empty           action          value           last            hint\n--generate      --help          global          quote           pacman          alias           help\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive empty \\t\";\n    let expected = snapbox::str![\"[..]% exhaustive empty \"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![\"[..]% exhaustive --empty=\"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    // Issue 5239 (https://github.com/clap-rs/clap/issues/5239)\n    let input = \"exhaustive hint --file test\\t\";\n    let expected = snapbox::str![\"[..]% exhaustive hint --file tests/\"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive quote --choice 'b\\t\";\n    let expected = snapbox::str![\"[..]% exhaustive quote --choice 'bash' \"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    // Type in \"bx\", press left arrow, then trigger completion\n    let input = \"exhaustive quote --choice bx\\x1b[D\\t\";\n    let expected = snapbox::str![\"[..]% exhaustive quote --choice bashx\"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    // Trigger completion from empty space\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 186,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6511,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/fish.rs",
+      "source_sha256": "a932386a089759d4720d1dffaf99b6ae5a618cd86674bef2d9e594b5b4c57c90",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 241,
+        "start_byte_offset": 4602,
+        "end_byte_offset": 6029,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"static\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive \naction  empty   help  (Print this message or the help of the given subcommand(s))  last    quote\nalias   global  hint                                                               pacman  value\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive empty \\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive empty \nCargo.toml    CONTRIBUTING.md  LICENSE-APACHE  README.md  tests/\nCHANGELOG.md  examples/        LICENSE-MIT     src/       \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive --empty=\\t\";\n    let expected = snapbox::str![\"% exhaustive --empty=\"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive quote --choice \\t\";\n    let actual = runtime.complete(input, &term).unwrap();\n    let expected = snapbox::str![[r#\"\n% exhaustive quote --choice \nanother  bash  (bash (shell))  fish  (fish shell)  shell  (something with a space)  zsh  (zsh shell)\n\"#]];\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/elvish.rs",
+      "source_sha256": "44208e38b00faf893a2dfd507390b7e42a54c3332953b156212a4ef003e90658",
+      "range": {
+        "kind": "text",
+        "start_line": 260,
+        "end_line": 277,
+        "start_byte_offset": 6867,
+        "end_byte_offset": 7431,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_env_toplevel() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive \\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive --empty-choice\n COMPLETING argument  \n--empty-choice  --help  alias  global  hint  pacman  value\n--generate      action  empty  help    last  quote \n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/bash.rs",
+      "source_sha256": "2776a36bdf8938d40a4d6e2948f9c3ecaf8b9cc9cb1f2a854bd803a227668902",
+      "range": {
+        "kind": "text",
+        "start_line": 438,
+        "end_line": 460,
+        "start_byte_offset": 12703,
+        "end_byte_offset": 13407,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_env_option_value() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive action --choice=\\t\\t\";\n    let expected = snapbox::str![\n        r#\"\n% \nfirst   second  \n\"#\n    ];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive action --choice=f\\t\";\n    let expected = snapbox::str![\"exhaustive action --choice=f    % exhaustive action --choice=f\"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/mod.rs",
+      "source_sha256": "65136dd00dcdb4a13703c657f80e95625c0ddb17ee7060af7a314ade33fe6109",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 6,
+        "start_byte_offset": 79,
+        "end_byte_offset": 92,
+        "start_byte_column": 0,
+        "end_byte_column": 13
+      },
+      "content": "mod complete;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/engine.rs",
+      "source_sha256": "8e4e5fc614c463cb44b903060ec7be2708c5744c143a5c2177560e915033d4d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1534,
+        "end_line": 1568,
+        "start_byte_offset": 36586,
+        "end_byte_offset": 37850,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete(cmd: &mut Command, args: impl AsRef<str>, current_dir: Option<&Path>) -> String {\n    let input = args.as_ref();\n    let mut args = vec![std::ffi::OsString::from(cmd.get_name())];\n    let arg_index;\n\n    if let Some((prior, after)) = input.split_once(\"[TAB]\") {\n        args.extend(prior.split_whitespace().map(From::from));\n        if prior.ends_with(char::is_whitespace) {\n            args.push(std::ffi::OsString::default());\n        }\n        arg_index = args.len() - 1;\n        // HACK: this cannot handle in-word '[TAB]'\n        args.extend(after.split_whitespace().map(From::from));\n    } else {\n        args.extend(input.split_whitespace().map(From::from));\n        if input.ends_with(char::is_whitespace) {\n            args.push(std::ffi::OsString::default());\n        }\n        arg_index = args.len() - 1;\n    }\n\n    clap_complete::engine::complete(cmd, args, arg_index, current_dir)\n        .unwrap()\n        .into_iter()\n        .map(|candidate| {\n            let compl = candidate.get_value().to_str().unwrap();\n            if let Some(help) = candidate.get_help() {\n                format!(\"{compl}\\t{help}\")\n            } else {\n                compl.to_owned()\n            }\n        })\n        .collect::<Vec<_>>()\n        .join(\"\\n\")\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/fish.rs",
+      "source_sha256": "a932386a089759d4720d1dffaf99b6ae5a618cd86674bef2d9e594b5b4c57c90",
+      "range": {
+        "kind": "text",
+        "start_line": 310,
+        "end_line": 330,
+        "start_byte_offset": 8755,
+        "end_byte_offset": 9468,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_dynamic_env_option_value() {\n    if !common::has_command(CMD) {\n        return;\n    }\n\n    let term = completest::Term::new();\n    let mut runtime = common::load_runtime::<RuntimeBuilder>(\"dynamic-env\", \"exhaustive\");\n\n    let input = \"exhaustive action --choice=\\t\\t\";\n    let expected = snapbox::str![[r#\"\n% exhaustive action --choice=first \n--choice=first  --choice=second\n\"#]];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n\n    let input = \"exhaustive action --choice=f\\t\";\n    let expected = snapbox::str![\"% exhaustive action --choice=first \"];\n    let actual = runtime.complete(input, &term).unwrap();\n    assert_data_eq!(actual, expected);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/tests/testsuite/common.rs",
+      "source_sha256": "afa5de3940b0a2bf6c48f05b67ce5bede92e0a13fde86bd817c750c231720f3d",
+      "range": {
+        "kind": "text",
+        "start_line": 514,
+        "end_line": 519,
+        "start_byte_offset": 17061,
+        "end_byte_offset": 17349,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete_nushell/tests/common.rs",
+      "source_sha256": "4cff4648ab78c5c74996669e18262b42a0639dc9d9d9a86fff24356291d0b1e5",
+      "range": {
+        "kind": "text",
+        "start_line": 499,
+        "end_line": 504,
+        "start_byte_offset": 16373,
+        "end_byte_offset": 16661,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn is_ci() -> bool {\n    // Consider using `tracked_env` instead of option_env! when it is stabilized.\n    // `tracked_env` will handle changes, but not require rebuilding the macro\n    // itself like option_env does.\n    option_env!(\"CI\").is_some() || option_env!(\"TF_BUILD\").is_some()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/complete.rs",
+      "source_sha256": "057addf8d5366ee78421ddd8a6c3ac33d78361c7d45ba34143014f787230de11",
+      "range": {
+        "kind": "text",
+        "start_line": 456,
+        "end_line": 464,
+        "start_byte_offset": 15892,
+        "end_byte_offset": 16143,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn complete_candidates_str(\n    value: &str,\n    mut values: Vec<CompletionCandidate>,\n) -> Vec<CompletionCandidate> {\n    debug!(\"complete_candidates_str: value={value:?}\");\n\n    values.retain(|comp| comp.get_value().starts_with(value));\n    values\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_lex/src/ext.rs",
+      "source_sha256": "2261786f7d085bb9b36af8b8629633d531b348300de826c0881a4385e9da127f",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 245,
+        "end_byte_offset": 300,
+        "start_byte_column": 4,
+        "end_byte_column": 59
+      },
+      "content": "fn try_str(&self) -> Result<&str, std::str::Utf8Error>;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 68,
+        "start_byte_offset": 2297,
+        "end_byte_offset": 2308,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "mod shells;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

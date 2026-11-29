@@ -1,0 +1,728 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueOne.cs",
+      "source_sha256": "11fd5cf86fd6779843c435c80c6b2737a5542922433d14ded18fca3bb1cf5310",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 14,
+        "start_byte_offset": 3,
+        "end_byte_offset": 316,
+        "start_byte_column": 3,
+        "end_byte_column": 1
+      },
+      "content": "using DBContext.Core.Entities;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public OptionValue OptionValueOne(int id)\n        {\n            CheckDbConnect();\n            return Context.OptionValues.FirstOrDefault(x => x.Id == id);\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/OptionValue.cs",
+      "source_sha256": "2d7a74b3b8e5475883f746c8e8fc92eaf204542f5d99d23503125280bdbfb295",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 36,
+        "start_byte_offset": 424,
+        "end_byte_offset": 1448,
+        "start_byte_column": 0,
+        "end_byte_column": 35
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class OptionValue\n    {\n        public int Id { get; set; }\n        public string Keyword { get; set; }\n        public string Code { get; set; }\n        public string Name { get; set; }\n        public string Type { get; set; }\n        public string MoRong1 { get; set; }\n        public string MoRong2 { get; set; }\n        public string MoRong3 { get; set; }\n        public string MoRong4 { get; set; }\n        public string MoRong5 { get; set; }\n        public string Note { get; set; }\n        public System.Guid CreatedBy { get; set; }\n        public System.DateTime CreatedDate { get; set; }\n        public System.Guid UpdatedBy { get; set; }\n        public System.DateTime UpdatedDate { get; set; }\n        public int Status { get; set; }\n        public int Priority { get; set; }\n        public bool AllowChange { get; set; }\n        public bool Import { get; set; }\n        public DateTime? Import_Dat"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeModels.cs",
+      "source_sha256": "37ec5c3d66627ee6c87c74b4fa6ceef4fb08774c1efff99d6468e3346e3f1896",
+      "range": {
+        "kind": "text",
+        "start_line": 216,
+        "end_line": 216,
+        "start_byte_offset": 9214,
+        "end_byte_offset": 9265,
+        "start_byte_column": 8,
+        "end_byte_column": 59
+      },
+      "content": "public OptionValueViewModel ObjDanToc { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 361,
+        "end_line": 373,
+        "start_byte_offset": 11323,
+        "end_byte_offset": 11744,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValueEdit(int? id, string type)\n        {\n            var model = new OptionValue()\n            {\n                Type = type\n            };\n            if (id.HasValue)\n            {\n                model = _coreService.OptionValueOne(id.Value);\n            }\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/OptionValueEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 44,
+        "start_byte_offset": 1052,
+        "end_byte_offset": 1618,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValueEdit(int? id)\n        {\n            ViewData[\"ListLoaiDanhMuc\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Type = \"LoaiDanhMuc\"\n            }, new OptionResult() { Unlimited = true }).Many;\n            var model = id.HasValue ? _coreService.OptionValueOne(id.Value) : new OptionValue()\n            {\n                Priority = 2130000000\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/OptionValueEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 99,
+        "start_byte_offset": 2104,
+        "end_byte_offset": 3891,
+        "start_byte_column": 53,
+        "end_byte_column": 0
+      },
+      "content": "RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n                            var options = _coreService.OrganizationViewMany(new SearchOrganizationModel\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/WorkController.cs",
+      "source_sha256": "8a2dfe450c6c21cfe7b70ec3b8962a101538418ca942429f7d5569327b744057",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 347,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.General.CbEmployeeTrackings;\nusing Service.Maneuve.Executes.Work.WorkPlanRequestModels;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/MasterSearchObject.cs",
+      "source_sha256": "03fe376c40f06c0cd2beb5cf8a8abc9b288cb18675bb9b724a3b723f9f9e00c2",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 42,
+        "start_byte_offset": 1479,
+        "end_byte_offset": 1516,
+        "start_byte_column": 8,
+        "end_byte_column": 45
+      },
+      "content": "public bool OptionValue { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 24,
+        "start_byte_offset": 541,
+        "end_byte_offset": 780,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValueList(SearchOptionValueModel model, OptionResult option)\n        {\n            var result = _coreService.OptionValueMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/EmployeeOptionController.cs",
+      "source_sha256": "c40c2bd273c7f74ca143738d6a6e8579bb470ee15174de8b27cae67604d194a8",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 55,
+        "start_byte_offset": 1746,
+        "end_byte_offset": 1935,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EmployeeOptionOne(int id)\n        {\n            var result = _coreService.EmployeeOptionOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/EmployeeOptionController.cs",
+      "source_sha256": "23b5781f78b483005eb93181d0aeb02b1de0c7f8519c6e1cb02ab5a7d5c09949",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 57,
+        "start_byte_offset": 2094,
+        "end_byte_offset": 2283,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EmployeeOptionOne(int id)\n        {\n            var result = _coreService.EmployeeOptionOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 58,
+        "end_line": 59,
+        "start_byte_offset": 2004,
+        "end_byte_offset": 2104,
+        "start_byte_column": 4,
+        "end_byte_column": 53
+      },
+      "content": "                var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i)."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 355,
+        "end_line": 359,
+        "start_byte_offset": 11076,
+        "end_byte_offset": 11313,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public JsonResult OptionValueList(SearchOptionValueModel model, OptionResult option)\n        {\n            var result = _coreService.OptionValueMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 58,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2004,
+        "start_byte_column": 4,
+        "end_byte_column": 4
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Procedures/ProcedureOne.cs",
+      "source_sha256": "be5075233445b6493ea7c62f536da2f930ba9158e80108c7f712e71fb0b747c6",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 32,
+        "start_byte_offset": 244,
+        "end_byte_offset": 1217,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ProcedureViewModel ProcedureOne(int id)\n        {\n            CheckDbConnect();\n            var result = Context.Database.SqlQuery<ProcedureViewModel>(\"select top 1 * from Procedures where Id = \" + id).FirstOrDefault();\n\n            if (result != null)\n            {\n                var opt1 = OptionValueMany(new SearchOptionValueModel()\n                {\n                    Type = \"NhomThuTuc\",\n                    Cache = true\n                }, new OptionResult() { Unlimited = true }).Many;\n                var opt2 = OptionValueMany(new SearchOptionValueModel()\n                {\n                    Type = \"LoaiThuTuc\",\n                    Cache = true\n                }, new OptionResult() { Unlimited = true }).Many;\n                result.ObjNhomThuTuc = opt1.FirstOrDefault(x => x.Code == result.NhomThuTuc);\n                result.ObjLoaiThuTuc = opt2.FirstOrDefault(x => x.Code == result.LoaiThuTuc);\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/TemplateController.cs",
+      "source_sha256": "856c7b0c86a9cd42a8345898b875c4b7405575b801818f5777e798996a12877c",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 31,
+        "start_byte_offset": 496,
+        "end_byte_offset": 845,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult OptionValue(string type)\n        {\n            var lst = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = type\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"OptionValues\"] = lst;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 148,
+        "start_byte_offset": 5624,
+        "end_byte_offset": 5732,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddField(string key, string value)\n        {\n            FieldsToSend.Add(key, value);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 156,
+        "end_line": 159,
+        "start_byte_offset": 5900,
+        "end_byte_offset": 6006,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddFile(string key, FileInfo file)\n        {\n            FilesToSend.Add(key, file);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 61,
+        "start_byte_offset": 1628,
+        "end_byte_offset": 2162,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult OptionValueEdit(OptionValue model)\n        {\n            var result = new OptionValue();\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                result = _coreService.CreateOptionValue(model);\n            }\n            else\n            {\n                result = _coreService.EditOptionValue(model);\n            }\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Pdf/EmployeeController.cs",
+      "source_sha256": "7920b5eb161f8e0d46bdad315212fe3c9a8059005ce2143cea2838a32406b4e3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 19,
+        "start_byte_offset": 3,
+        "end_byte_offset": 886,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.CB.Executes.EmployeeOriginalPoints;\nusing Service.Core.Components;\nusing Service.Core.Executes.Employees.ContractLabors;\nusing Service.Core.Executes.Employees.EducationLevels;\nusing Service.Core.Executes.Employees.EmployeeDocuments;\nusing Service.Core.Executes.Employees.EmployeeExperiences;\nusing Service.Core.Executes.Employees.EmployeeFelicitations;\nusing Service.Core.Executes.Employees.EmployeeLaborGrades;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.Employees.FamilyRelations;\nusing Service.Core.Executes.Employees.GloneDecisions;\nusing Service.Core.Executes.Employees.WorkProcesses;\nusing Service.Kpi.Executes.KpiPersonals;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Training.Executes.TrainingOtherCompanies;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/MasterSearchObject.cs",
+      "source_sha256": "03fe376c40f06c0cd2beb5cf8a8abc9b288cb18675bb9b724a3b723f9f9e00c2",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 43,
+        "start_byte_offset": 1525,
+        "end_byte_offset": 1568,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "public string OptionValueType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1073,
+        "start_byte_offset": 38515,
+        "end_byte_offset": 40333,
+        "start_byte_column": 49,
+        "end_byte_column": 0
+      },
+      "content": "n, model.Token),\n                };\n                d.Token = model.Token;\n                if (isNewToken)\n                {\n                    Context.EmailTaskTokens.Add(d);\n                }\n                Context.SaveChanges();\n                if (isNewToken)\n                {\n                    LogCreate(\"tạo mới email task token\", \"EmailTaskToken\", d.Id.ToString());\n                }\n                else\n                {\n                    LogEdit(\"sửa email task token\", \"EmailTaskToken\", d.Id.ToString(), notes);\n                }\n\n                return new CommandResult<EmailTaskToken>(true);\n            }\n            catch (DbEntityValidationException e)\n            {\n                var message = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n\n        public CommandResult<bool> TestSendEmailToken(TestEmailTemplateModel model)\n        {\n            var settings = AppSettingMany(true);\n            var token = model.Token;\n            var host = model.Host;\n            var port = model.Port;\n            var name = model.Sender_Name;\n            var key = settings.GetValue(\"general\", \"smtp_client_key\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/RepairEmpDataModels.cs",
+      "source_sha256": "0c41e1db97e52a619342d40d5cbe63fee1f483d7268647a473d24013df98800f",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 13,
+        "start_byte_offset": 254,
+        "end_byte_offset": 297,
+        "start_byte_column": 2,
+        "end_byte_column": 45
+      },
+      "content": "public string OptionValueType { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 125,
+        "end_line": 145,
+        "start_byte_offset": 4691,
+        "end_byte_offset": 5624,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class MultipartFormBuilder\n    {\n        static readonly string MultipartContentType = \"multipart/form-data; boundary=\";\n        static readonly string FileHeaderTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"; filename=\\\"{1}\\\"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n\";\n        static readonly string FormDataTemplate = \"\\r\\n--{0}\\r\\nContent-Disposition: form-data; name=\\\"{1}\\\";\\r\\n\\r\\n{2}\";\n\n        public string ContentType { get; private set; }\n\n        string Boundary { get; set; }\n\n        Dictionary<string, FileInfo> FilesToSend { get; set; } = new Dictionary<string, FileInfo>();\n        Dictionary<string, string> FieldsToSend { get; set; } = new Dictionary<string, string>();\n\n        public MultipartFormBuilder()\n        {\n            Boundary = \"----------------------------\" + DateTime.Now.Ticks.ToString(\"x\");\n\n            ContentType = MultipartContentType + Boundary;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 148,
+        "end_line": 156,
+        "start_byte_offset": 5732,
+        "end_byte_offset": 5900,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        public void AddFile(FileInfo file)\n        {\n            string key = file.Extension.Substring(1);\n            FilesToSend.Add(key, file);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 181,
+        "start_byte_offset": 6006,
+        "end_byte_offset": 6492,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public MemoryStream GetStream()\n        {\n            var memStream = new MemoryStream();\n\n            WriteFields(memStream);\n            WriteStreams(memStream);\n            WriteTrailer(memStream);\n\n            memStream.Seek(0, SeekOrigin.Begin);\n\n            return memStream;\n        }\n\n        void WriteFields(Stream stream)\n        {\n            if (FieldsToSend.Count == 0)\n                return;\n\n            foreach (var fieldEntry in FieldsToSend)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/EmployeeOptionController.cs",
+      "source_sha256": "c40c2bd273c7f74ca143738d6a6e8579bb470ee15174de8b27cae67604d194a8",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 22,
+        "start_byte_offset": 434,
+        "end_byte_offset": 682,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EmployeeOptionList(SearchEmployeeOptionModel model, OptionResult option)\n        {\n            var result = _coreService.EmployeeOptionMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/EmployeeOptionController.cs",
+      "source_sha256": "23b5781f78b483005eb93181d0aeb02b1de0c7f8519c6e1cb02ab5a7d5c09949",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 22,
+        "start_byte_offset": 430,
+        "end_byte_offset": 678,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EmployeeOptionList(SearchEmployeeOptionModel model, OptionResult option)\n        {\n            var result = _coreService.EmployeeOptionMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueCommand.cs",
+      "source_sha256": "3fa89daaf54bde220be5236941aa25667417b5052694d7ec72c382f1aef7394a",
+      "range": {
+        "kind": "text",
+        "start_line": 85,
+        "end_line": 135,
+        "start_byte_offset": 2673,
+        "end_byte_offset": 4426,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public OptionValue EditAttrOptionValue(int id, string attr, string value)\n        {\n            CheckDbConnect();\n            var o = Context.OptionValues.FirstOrDefault(x => x.Id == id);\n            if (o != null)\n            {\n                switch (attr)\n                {\n                    case \"Code\":\n                        {\n                            o.Code = value;\n                            o.Keyword = (o.Code + \" \" + o.Name).ToKeyword();\n                        }\n                        break;\n                    case \"Name\":\n                        {\n                            o.Name = value;\n                            o.Keyword = (o.Code + \" \" + o.Name).ToKeyword();\n                        }\n                        break;\n                    case \"Type\":\n                        {\n                            o.Type = value;\n                        }\n                        break;\n                    case \"Note\":\n                        {\n                            o.Note = value;\n                        }\n                        break;\n                    case \"AllowChange\":\n                        {\n                            o.AllowChange = value == \"true\";\n                        }\n                        break;\n                    case \"MoRong1\":\n                        {\n                            o.MoRong1 = value;\n                        }\n                        break;\n                    case \"MoRong2\":\n                        {\n                            o.MoRong2 = value;\n                        }\n                        break;\n                    case \"MoRong3\":\n                        {\n                            o.MoRong3 = value;\n                        }\n                        break;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Word/EmployeeController.cs",
+      "source_sha256": "ea203310a0c9be8dfb3c12ce9450c184ee8f0654d149a17427384a43b333098a",
+      "range": {
+        "kind": "text",
+        "start_line": 401,
+        "end_line": 445,
+        "start_byte_offset": 20233,
+        "end_byte_offset": 22012,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult ExportCv(Guid id)\n        {\n            var emp = _coreService.EmployeeViewOne(new SearchEmployeeModel()\n            {\n                Id = id,\n                HasDetail = true\n            });\n            if (emp != null)\n            {\n                var process = _coreService.EmployeeWorkProcessMany(new SearchEmployeeWorkProcessModel()\n                {\n                    EmployeeId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                /*var process = _manService.WorkPlanEmployeeLevelListByStaffCode(new Service.Maneuve.Executes.Work.WorkPlans.SearchWorkPlanEmpModel()\n\t\t\t\t{\n\t\t\t\t\tStaffCode = emp.StaffCode,\n\n\t\t\t\t});*/\n                var work = _manService.WorkPlanEmployeeLevelList(new Service.Maneuve.Executes.Work.WorkPlans.SearchWorkPlanEmpModel() { EmployeeId = id });\n                var exes = _coreService.EmployeeExperienceMany(new SearchEmployeeExperienceModel()\n                {\n                    EmployeeId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                var now = DateTime.Now;\n\n                var src = \"\";\n\n                var doc = _coreService.GetDocTemplateOneByEmp(13, emp.JobTitleId);\n                if (doc != null && doc.FilePath.HasValue())\n                {\n                    src = doc.FilePath;\n                }\n                else\n                {\n                    src = \"/media/SourceTemplates/Employee/CV.doc\";\n                }\n\n                var desc = FileComponent.DateFolder(\"/media/export/\", null) + \"/CV_\" + emp.StaffCode + \"_\" + Guid.NewGuid() + \".doc\";\n                var ctyName = _settings.GetValue(\"general\", \"company_sortname\");\n                try\n                {\n                    License license = new License();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/BaseService.cs",
+      "source_sha256": "8f25558034911e92362c5161bb86f597dc6826d666483d8a231a98beac257153",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 58,
+        "start_byte_offset": 895,
+        "end_byte_offset": 1637,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public OptionResult RepairOption(OptionResult option)\n        {\n            if (option != null)\n            {\n                if (!option.Page.HasValue || option.Page.Value == 0)\n                {\n                    option.Page = 1;\n                }\n                option.Page = option.Page.Value - 1;\n                if (!option.Limit.HasValue)\n                {\n                    option.Limit = 20;\n                }\n            }\n            else\n            {\n                option = new OptionResult\n                {\n                    Page = 0,\n                    Limit = 20\n                };\n            }\n\n            option.Skip = option.Skip ?? option.Page.Value * option.Limit.Value;\n\n            return option;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 20,
+        "start_byte_offset": 216,
+        "end_byte_offset": 541,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class DeveloperController\n    {\n        #region OptionValue\n\n        public ActionResult OptionValues()\n        {\n            ViewData[\"Countries\"] = _coreService.CountryBaseList(80);\n            ViewData[\"AllowNew\"]= _coreService.CheckSettingForAddressMapping();\n            return View();\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 33,
+        "start_byte_offset": 780,
+        "end_byte_offset": 1052,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult OptionValueEditAttr(int id, string attr, string value)\n        {\n            var result = _coreService.EditAttrOptionValue(id, attr, value);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/OptionValueController.cs",
+      "source_sha256": "783fd4ac575b591f0f46e41b73c6c48fd7588d7b51d9792eea7972401e694d03",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 46,
+        "start_byte_offset": 1618,
+        "end_byte_offset": 1628,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Word/EmployeeController.cs",
+      "source_sha256": "ea203310a0c9be8dfb3c12ce9450c184ee8f0654d149a17427384a43b333098a",
+      "range": {
+        "kind": "text",
+        "start_line": 390,
+        "end_line": 401,
+        "start_byte_offset": 19899,
+        "end_byte_offset": 20233,
+        "start_byte_column": 32,
+        "end_byte_column": 8
+      },
+      "content": "onse.ContentType = \"application/pdf\";\n                            Response.WriteFile(file.FullName);\n                            Response.End();\n                        }\n                    }\n                }\n                return Content(\"Không tìm thấy form mẫu\");\n            }\n            return null;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Components/Component.cs",
+      "source_sha256": "29ed6c551656e862d03ae71f14c6ea109f17a68be32b5e42be7e1cf21146d7cb",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 21,
+        "start_byte_offset": 253,
+        "end_byte_offset": 628,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public static T ObjectFromDictionary<T>(IDictionary<string, object> dict) where T : class\n        {\n            Type type = typeof(T);\n            T result = (T)Activator.CreateInstance(type);\n            foreach (var item in dict)\n            {\n                type.GetProperty(item.Key).SetValue(result, item.Value, null);\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Procedures/ProcedureOne.cs",
+      "source_sha256": "be5075233445b6493ea7c62f536da2f930ba9158e80108c7f712e71fb0b747c6",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 10,
+        "start_byte_offset": 197,
+        "end_byte_offset": 244,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Procedures/ProcedureOne.cs",
+      "source_sha256": "be5075233445b6493ea7c62f536da2f930ba9158e80108c7f712e71fb0b747c6",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 33,
+        "start_byte_offset": 1217,
+        "end_byte_offset": 1223,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 375,
+        "end_line": 383,
+        "start_byte_offset": 11754,
+        "end_byte_offset": 12133,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult OptionValueEdit(OptionValue model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n\n            var result = model.Id == 0 ? _coreService.CreateOptionValue(model) : _coreService.EditOptionValue(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Views/OrganizationOwner.cs",
+      "source_sha256": "9c6e4b7686e85a33d62259da6e970baec1e4ae0392bc6037c5e9410160db7c2b",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 20,
+        "start_byte_offset": 624,
+        "end_byte_offset": 677,
+        "start_byte_column": 8,
+        "end_byte_column": 47
+      },
+      "content": "[Key]\n        public int OrganizationId { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Views/OrganizationSecretary.cs",
+      "source_sha256": "a746322b403cc6cde4406a1a325cbdaac606b0df22a202ac5495b5df3b2429fc",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 20,
+        "start_byte_offset": 628,
+        "end_byte_offset": 681,
+        "start_byte_column": 8,
+        "end_byte_column": 47
+      },
+      "content": "[Key]\n        public int OrganizationId { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 113,
+        "end_line": 113,
+        "start_byte_offset": 8237,
+        "end_byte_offset": 8297,
+        "start_byte_column": 8,
+        "end_byte_column": 68
+      },
+      "content": "public virtual DbSet<OptionValue> OptionValues { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ApiModel.cs",
+      "source_sha256": "5ed0b6bc8b8c36f44f41fd488645a520839f08ba43504fcc631786257f867ab7",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 158,
+        "end_byte_offset": 198,
+        "start_byte_column": 8,
+        "end_byte_column": 48
+      },
+      "content": "public OptionResult Option { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/BaseService.cs",
+      "source_sha256": "8f25558034911e92362c5161bb86f597dc6826d666483d8a231a98beac257153",
+      "range": {
+        "kind": "text",
+        "start_line": 58,
+        "end_line": 59,
+        "start_byte_offset": 1637,
+        "end_byte_offset": 1643,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 15
+}

@@ -1,0 +1,578 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Warehouses/WarehouseCommand.cs",
+      "source_sha256": "f105ae01aec02b5d927b6dcdb76d71e21e731b18f3816920093e427b696b7335",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 38,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 52
+      },
+      "content": "using DBContext.Core.Entities;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public Warehouse CreateWarehouse(Warehouse model)\n        {\n            CheckDbConnect();\n            var w = Context.Warehouses.FirstOrDefault(x => x.Id == model.Id) ?? new Warehouse()\n            {\n                Id = 0,\n                CreatedDate = DateTime.Now,\n                CreatedBy = model.CreatedBy\n            };\n            w.Name = model.Name;\n            w.Status = model.Status;\n            w.UpdatedDate = DateTime.Now;\n\n            if (w.Id == 0)\n            {\n                Context.Warehouses.Add(w);\n            }\n\n            Context.SaveChanges();\n\n            LogCreate(\"tạo mới kho hàng\", \"Warehouse\", w.Id.ToString());\n\n            return w;\n        }\n\n        public Warehouse EditWarehouse(Warehouse model)\n        {\n            CheckDbConnect();\n            var w = Context.Warehouses.FirstOrDefaul"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/Warehouse.cs",
+      "source_sha256": "bf3348d262401c32c0183a43043a7d2bacb5b9381bee6dec3e9fc7afb0710f12",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 25,
+        "start_byte_offset": 424,
+        "end_byte_offset": 882,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class Warehouse\n    {\n        public int Id { get; set; }\n        public string Name { get; set; }\n        public int Status { get; set; }\n        public Nullable<System.DateTime> CreatedDate { get; set; }\n        public Nullable<System.Guid> CreatedBy { get; set; }\n        public Nullable<System.DateTime> UpdatedDate { get; set; }\n    }\n}\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 107,
+        "end_line": 132,
+        "start_byte_offset": 6257,
+        "end_byte_offset": 7840,
+        "start_byte_column": 60,
+        "end_byte_column": 5
+      },
+      "content": "ao\");\n                var opt10 = OptionValueBaseList(\"ChuyenNganh\");\n                var opt11 = OptionValueBaseList(\"NoiCapCMND\");\n\n                var schools = SchoolBaseList();\n                var countries = CountryBaseList(80);\n                var nations = NationBaseList();\n\n                result.ObjDanToc = opt1.FirstOrDefault(x => x.Id == result.DanToc);\n                result.ObjTonGiao = opt2.FirstOrDefault(x => x.Id == result.TonGiao);\n                result.ObjTruongHoc = schools.FirstOrDefault(x => x.Id == result.NoiDaoTao);\n                result.ObjChuyenNganh = opt10.FirstOrDefault(x => x.Id == result.ChuyenNganh);\n                result.ObjTrinhDoDaoTao = opt3.FirstOrDefault(x => x.Id == result.TrinhDoDaoTao);\n                result.ObjDiemGoc = opt4.FirstOrDefault(x => x.Code == result.DiemGoc + \"\");\n                result.ObjTinhTrangHonNhan = opt7.FirstOrDefault(x => x.Id == result.TinhTrangHonNhan);\n                result.ObjNoiSinh = countries.FirstOrDefault(x => x.Id == result.NoiSinh);\n                result.ObjHinhThucDaoTao = opt8.FirstOrDefault(x => x.Id == result.HinhThucDaoTao);\n                result.ObjCMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.CMND_NoiCap + \"\");\n                result.ObjQuocTich = nations.FirstOrDefault(x => x.Id == result.QuocTich);\n                result.ObjVungMien = opt4.FirstOrDefault(x => x.Code == result.VungMien + \"\");\n\n                result.ObjMST_CMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.MST_CMND_NoiCap + \"\");\n            }\n            return result;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 88,
+        "start_byte_offset": 3409,
+        "end_byte_offset": 4890,
+        "start_byte_column": 24,
+        "end_byte_column": 9
+      },
+      "content": "1 = OptionValueBaseList(\"NoiCapCMND\");\n\n                var schools = SchoolBaseList();\n                var nations = NationBaseList();\n                var countries = CountryBaseList(80);\n                result.ObjVungMien = opt4.FirstOrDefault(x => x.Code == result.VungMien + \"\");\n                result.ObjDanToc = opt1.FirstOrDefault(x => x.Id == result.DanToc);\n                result.ObjTonGiao = opt2.FirstOrDefault(x => x.Id == result.TonGiao);\n                result.ObjTruongHoc = schools.FirstOrDefault(x => x.Id == result.NoiDaoTao);\n                result.ObjChuyenNganh = opt10.FirstOrDefault(x => x.Id == result.ChuyenNganh);\n                result.ObjTrinhDoDaoTao = opt3.FirstOrDefault(x => x.Id == result.TrinhDoDaoTao);\n                result.ObjDiemGoc = opt4.FirstOrDefault(x => x.Code == result.DiemGoc + \"\");\n                result.ObjTinhTrangHonNhan = opt7.FirstOrDefault(x => x.Id == result.TinhTrangHonNhan);\n                result.ObjNoiSinh = countries.FirstOrDefault(x => x.Id == result.NoiSinh);\n                result.ObjHinhThucDaoTao = opt8.FirstOrDefault(x => x.Id == result.HinhThucDaoTao);\n                result.ObjCMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.CMND_NoiCap + \"\");\n                result.ObjQuocTich = nations.FirstOrDefault(x => x.Id == result.QuocTich);\n                result.ObjMST_CMND_NoiCap = opt11.FirstOrDefault(x => x.Code == result.MST_CMND_NoiCap + \"\");\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 68,
+        "start_byte_offset": 3213,
+        "end_byte_offset": 3409,
+        "start_byte_column": 26,
+        "end_byte_column": 24
+      },
+      "content": " OptionValueBaseList(\"TinhTrangHonNhan\");\n                var opt8 = OptionValueBaseList(\"HinhThucDaoTao\");\n                var opt10 = OptionValueBaseList(\"ChuyenNganh\");\n                var opt1"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestOne.cs",
+      "source_sha256": "1fc7d10336792065c9ae803877e90731a00c84cb6377b38815765b520cb7ad25",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 93,
+        "start_byte_offset": 4890,
+        "end_byte_offset": 5037,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public EmployeeChangeRequestHistoryDetailViewModel EmployeeChangeRequestHistoryDetailOne(int id)\n        {\n            CheckDbConnect();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/HiringDecisions/HiringDecisionMany.cs",
+      "source_sha256": "5b8130663fb1b10b82bb8c7a86a752601a7866c1f2ba5102441977e54d45a0ad",
+      "range": {
+        "kind": "text",
+        "start_line": 120,
+        "end_line": 135,
+        "start_byte_offset": 4619,
+        "end_byte_offset": 5352,
+        "start_byte_column": 19,
+        "end_byte_column": 9
+      },
+      "content": "\n                var khuvuc = OptionValueBaseList(\"KhuVuc\");\n                var lqd = OptionValueBaseList(\"LoaiQuyetDinh\");\n\n                foreach (var item in result.Many)\n                {\n                    item.ObjUpdatedBy = emps.FirstOrDefault(x => x.Id == item.UpdatedBy);\n                    item.ObjCreatedBy = emps.FirstOrDefault(x => x.Id == item.CreatedBy);\n                    item.ObjEmployee = emps.FirstOrDefault(x => x.Id == item.EmployeeId);\n                    item.ObjDiemGoc = khuvuc.FirstOrDefault(x => x.Code == item.DiemGoc + \"\");\n                    item.ObjLoaiQuyetDinh = lqd.FirstOrDefault(x => x.Code == item.QuyetDinh_Loai + \"\");\n                }\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CbCompanies/CbCompanyMany.cs",
+      "source_sha256": "1dd5a313449366b9d5a322312e39efb7129ca2063306d81c8e98eaf84cab9361",
+      "range": {
+        "kind": "text",
+        "start_line": 74,
+        "end_line": 84,
+        "start_byte_offset": 2331,
+        "end_byte_offset": 2779,
+        "start_byte_column": 13,
+        "end_byte_column": 9
+      },
+      "content": "   var pos = JobPositionBaseList();\n                foreach (var item in result.Many)\n                {\n                    item.ObjUpdatedBy = emps.FirstOrDefault(x => x.Id == item.UpdatedBy);\n                    item.ObjCreatedBy = emps.FirstOrDefault(x => x.Id == item.CreatedBy);\n                    item.ObjViTriDaiDien = pos.FirstOrDefault(x => x.Id == item.ViTriDaiDien);\n                }\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeDetailOne.cs",
+      "source_sha256": "a7487f02a1fe22ffbce5ac2473c89e46968c88bdc4ca792834241c59263030f3",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 74,
+        "start_byte_offset": 3241,
+        "end_byte_offset": 3896,
+        "start_byte_column": 29,
+        "end_byte_column": 9
+      },
+      "content": "jCMND_NoiCap = opt5.FirstOrDefault(x => x.Code == result.CMND_NoiCap + \"\");\n                }\n                if (result.CCCD_NoiCap.HasValue)\n                {\n                    result.ObjCCCD_NoiCap = opt5.FirstOrDefault(x => x.Code == result.CCCD_NoiCap + \"\");\n                }\n                result.ObjMST_CMND_NoiCap = opt5.FirstOrDefault(x => x.Code == result.MST_CMND_NoiCap + \"\");\n                result.ObjCongTyChuyenDen = opt6.FirstOrDefault(x => x.Code == result.ChuyenDen_Cty + \"\");\n                result.ObjCongTyChuyenDi = opt6.FirstOrDefault(x => x.Code == result.ChuyenDi_Cty + \"\");\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractProbationReports/ProbationReportOne.cs",
+      "source_sha256": "3f8d890ffa57d77a404822a59354e368f5640422838324f9eadb0bbfc42148c1",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 80,
+        "start_byte_offset": 1874,
+        "end_byte_offset": 2996,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "                result.ObjJobPosition = jobs.FirstOrDefault(x => x.Id == result.JobPositionId);\n                result.ObjOrganization = orgs.FirstOrDefault(x => x.Id == result.OrganizationId);\n                result.ObjEmployee = emps.FirstOrDefault(x => x.Id == result.EmployeeId);\n                result.ProcessStates = ProcessStateMany(new SearchProcessStateModel()\n                {\n                    ProcessCode = \"QT002\",\n                    ObjectId = result.Id\n                }, new OptionResult(){Unlimited = true}).Many.Where(x => x.ObjApprover != null).OrderBy(x => x.Step).ToList();\n\n                result.ObjOwner = emps.FirstOrDefault(x => x.Id == result.OwnerId);\n\n                var opt = OptionValueBaseList(\"BacLD\");\n                var op2 = GloneBaseList();\n                result.ObjBacLD = opt.FirstOrDefault(x => x.Code == result.V2_BacLD.ToString());\n                if (result.V2_NgachBac.HasValue)\n                {\n                    result.ObjNgachBac = op2.FirstOrDefault(x => x.Id == result.V2_NgachBac.Value);\n                }\n            }\n            return result;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeDetailOne.cs",
+      "source_sha256": "a7487f02a1fe22ffbce5ac2473c89e46968c88bdc4ca792834241c59263030f3",
+      "range": {
+        "kind": "text",
+        "start_line": 74,
+        "end_line": 90,
+        "start_byte_offset": 3896,
+        "end_byte_offset": 4448,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        public string GetEmployeeScanSignature(Guid employeeId)\n        {\n            CheckDbConnect();\n            var signature = Context.Database.SqlQuery<string>(\n                \"select top 1 Signature from Employees where Id = '\" +\n                employeeId + \"'\").FirstOrDefault();\n            return signature;\n        }\n\n        public EmployeeDetail EmployeeDetailSummaryOne(Guid employeeId)\n        {\n            CheckDbConnect();\n            return Context.EmployeeDetails.FirstOrDefault(x => x.EmployeeId == employeeId);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationOne.cs",
+      "source_sha256": "4c7472623699c6e6f2a32ca9a2e4a698a5e9423c4c8c1b3bd3d6c363107a81e6",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 97,
+        "start_byte_offset": 1965,
+        "end_byte_offset": 3789,
+        "start_byte_column": 27,
+        "end_byte_column": 0
+      },
+      "content": "= result.ConcurrentlyManager.Value\n                    });\n                }\n\n                result.Distances = OrganizationDistanceList(result.Id);\n\n                var co = Context.CbOrganizations.FirstOrDefault(x => x.OrganizationId == result.Id);\n                if (co != null)\n                {\n                    result.CbName = co.Name;\n                }\n            }\n\n            return result;\n        }\n\n        public int OrganizationCount()\n        {\n            CheckDbConnect();\n            var result = Context.Database.SqlQuery<int>(\"select count(*) from Organizations where Status >= 0\").FirstOrDefault();\n            return result;\n        }\n\n        public OrganizationViewModel OrganizationViewOne(int id)\n        {\n            CheckDbConnect();\n\n            var sql = \"select top 1 * from OrganizationViews where Status >= 0 and Id = \" + id;\n\n            var result = Context.Database.SqlQuery<OrganizationViewModel>(sql).FirstOrDefault();\n\n            if (result != null)\n            {\n                var ctcs = OptionValueBaseList(\"LoaiHinhDuAn\");\n\n                var opt = OptionValueBaseList(\"KhuVuc\");\n\n                var orgLevels = OptionValueBaseList(\"CapToChuc\");\n\n                result.ObjLoaiHinhDuAn = ctcs.FirstOrDefault(x => x.Id == result.LoaiHinhDuAn);\n\n                result.Positions = OrganizationPositionMany(result.Id);\n\n                result.ObjKhuVuc = opt.FirstOrDefault(x => x.Code == result.KhuVuc.ToString());\n\n                //if (result.DirectManager.HasValue)\n                //{\n                //    var mpos = result.Positions.FirstOrDefault(x => x.JobPositionId == result.DirectManager.Value);\n                //    if (mpos != null)\n                //    {\n                //        result.ObjDirectManager = EmployeeSuggestionOne(new SearchEmployeeModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestMany.cs",
+      "source_sha256": "041f5d783c47af02ed6d1db9595e6d2683d929b6c54172460aa40f7e17ef5543",
+      "range": {
+        "kind": "text",
+        "start_line": 330,
+        "end_line": 346,
+        "start_byte_offset": 14226,
+        "end_byte_offset": 15031,
+        "start_byte_column": 40,
+        "end_byte_column": 9
+      },
+      "content": "seList(\"LoaiQuyetDinh\"); \n                var orgs = OrganizationAllBaseList();\n                var pos = JobPositionAllBaseList();\n\n\n                foreach (var item in result)\n                {\n                    item.ObjPos = pos.FirstOrDefault(x => x.Id == item.JobPositionId);\n                    item.ObjOrg = orgs.FirstOrDefault(x => x.Id == item.OrganizationId);\n                    item.ObjDonViCu = orgs.FirstOrDefault(x => x.Id == item.DonVi_Cu);\n                    item.ObjViTriCu = pos.FirstOrDefault(x => x.Id == item.ViTri_Cu);\n                    item.ObjLoaiQuyetDinh = opt2.FirstOrDefault(x => x.Code == item.QuyetDinh_Loai + \"\");\n                    item.ObjOwner = emps.FirstOrDefault(x => x.Id == item.OwnerId );\n                }\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestMany.cs",
+      "source_sha256": "041f5d783c47af02ed6d1db9595e6d2683d929b6c54172460aa40f7e17ef5543",
+      "range": {
+        "kind": "text",
+        "start_line": 378,
+        "end_line": 394,
+        "start_byte_offset": 16391,
+        "end_byte_offset": 17195,
+        "start_byte_column": 39,
+        "end_byte_column": 9
+      },
+      "content": "aseList(\"LoaiQuyetDinh\");\n                var orgs = OrganizationAllBaseList();\n                var pos = JobPositionAllBaseList();\n\n\n                foreach (var item in result)\n                {\n                    item.ObjPos = pos.FirstOrDefault(x => x.Id == item.JobPositionId);\n                    item.ObjOrg = orgs.FirstOrDefault(x => x.Id == item.OrganizationId);\n                    item.ObjDonViCu = orgs.FirstOrDefault(x => x.Id == item.DonVi_Cu);\n                    item.ObjViTriCu = pos.FirstOrDefault(x => x.Id == item.ViTri_Cu);\n                    item.ObjLoaiQuyetDinh = opt2.FirstOrDefault(x => x.Code == item.QuyetDinh_Loai + \"\");\n                    item.ObjOwner = emps.FirstOrDefault(x => x.Id == item.OwnerId);\n                }\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/DelegacyDecisions/DelegacyDecisionOne.cs",
+      "source_sha256": "dd7a7d6f546bf6a05be841cd70900ed0fc76732e43c9c401f195743b1246cea2",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 52,
+        "start_byte_offset": 405,
+        "end_byte_offset": 2041,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public partial class CoreService\n    {\n        public DelegacyDecisionViewModel DelegacyDecisionOne(int id)\n        {\n            CheckDbConnect();\n            var sql = \"select top 1 l.* \" +\n                      \"from DelegacyDecisionViews l \" +\n                      \"where l.Id = \" + id;\n\n            var result = Context.Database.SqlQuery<DelegacyDecisionViewModel>(sql).FirstOrDefault();\n\n            if (result != null)\n            {\n                var ids = new List<Guid>();\n                ids.Add(result.CreatedBy);\n                ids.Add(result.UpdatedBy);\n                ids.Add(result.NguoiUyQuyen_Id);\n                ids.Add(result.NguoiNhan_Id);\n                var emps = EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    Ids = ids,\n                    AllStatus = true\n                });\n\n                var pos = JobTitleBaseList();\n                var opts = OptionValueBaseList(\"NoiCapCMND\");\n\n                result.ObjCreatedBy = emps.FirstOrDefault(x => x.Id == result.CreatedBy);\n                result.ObjUpdatedBy = emps.FirstOrDefault(x => x.Id == result.UpdatedBy); \n\n                result.ObjNguoiUyQuyen_ChucVu = pos.FirstOrDefault(x => x.Id == result.NguoiUyQuyen_ChucVu);\n                result.ObjNguoiNhan_ChucVu = pos.FirstOrDefault(x => x.Id == result.NguoiNhan_ChucVu);\n\n                result.ObjNguoiNhan_NoiCapCMND = opts.FirstOrDefault(x => x.Id == result.NguoiNhan_CMND_NoiCap);\n                result.ObjNguoiUyQuyen_NoiCapCMND = opts.FirstOrDefault(x => x.Id == result.NguoiUyQuyen_CMND_NoiCap);\n            }\n\n            return result;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResigns/ContractResignMany.cs",
+      "source_sha256": "68131ffd0f248fceb95b25266546b0623c2e70a69342dbbd7ada99405a60c4d2",
+      "range": {
+        "kind": "text",
+        "start_line": 115,
+        "end_line": 130,
+        "start_byte_offset": 4046,
+        "end_byte_offset": 4833,
+        "start_byte_column": 14,
+        "end_byte_column": 9
+      },
+      "content": "r pos = JobPositionViewMany(new Category.JobPositions.SearchJobPositionModel\n            {\n                Cache = true\n            }, new OptionResult { Unlimited = true }).Many;\n            var orgs = OrganizationMany().Many;\n\n            foreach (var item in result)\n            {\n                item.ObjJobPosition = pos.FirstOrDefault(x => x.Id == item.JobPositionId);\n                item.ObjOrganization = orgs.FirstOrDefault(x => x.Id == item.OrganizationId);\n                item.ObjChuyenNganh = opt1.FirstOrDefault(x => x.Id == item.ChuyenNganh);\n                item.ObjBacLD = opt2.FirstOrDefault(x => x.Code == item.BacLD + \"\");\n                item.ObjLoaiHopDong = opt3.FirstOrDefault(x => x.Code == item.LoaiHopDong );\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Warehouses/WarehouseOne.cs",
+      "source_sha256": "ad6a3bddfeb6f82a3c7acccbd20bb47d49978ef6f93d17abb6827141cfd75c95",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 12,
+        "start_byte_offset": 144,
+        "end_byte_offset": 302,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public Warehouse WarehouseOne(int id)\n        {\n            CheckDbConnect();\n            return Context.Warehouses.FirstOrDefault(x => x.Id == id);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeDetailOne.cs",
+      "source_sha256": "a7487f02a1fe22ffbce5ac2473c89e46968c88bdc4ca792834241c59263030f3",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 63,
+        "start_byte_offset": 1775,
+        "end_byte_offset": 3241,
+        "start_byte_column": 119,
+        "end_byte_column": 29
+      },
+      "content": ".TamTru_Duong);\n                result.NoiCapKhaiSinh_Address = GetAddress(result.NoiCapKhaiSinh_Tinh, result.NoiCapKhaiSinh_Quan, result.NoiCapKhaiSinh_Phuong, \"\");\n\n                var opt1 = OptionValueBaseList(\"DanToc\");\n                var opt2 = OptionValueBaseList(\"TonGiao\");\n                var opt3 = OptionValueBaseList(\"KhuVuc\");\n                var opt4 = NationBaseList();\n                var opt5 = OptionValueBaseList(\"NoiCapCMND\");\n                var opt6 = OptionValueBaseList(\"CongTyThanhVien\");\n\n                var schools = SchoolMany(new SearchSchoolModel()\n                {\n                    Cache = true\n                }, new OptionResult() { Unlimited = true }).Many;\n                result.ObjDanToc = opt1.FirstOrDefault(x => x.Id == result.DanToc);\n                result.ObjTonGiao = opt2.FirstOrDefault(x => x.Id == result.TonGiao);\n                result.ObjTruongHoc = schools.FirstOrDefault(x => x.Id == result.NoiDaoTao);\n                result.ObjNoiTuyenDung = opt3.FirstOrDefault(x => x.Code == result.NoiTuyenDung + \"\");\n                result.ObjVungMien = opt3.FirstOrDefault(x => x.Code == result.VungMien + \"\");\n                result.ObjQuocTich = opt4.FirstOrDefault(x => x.Id == result.QuocTich);\n                result.SoLanKyHD = Context.ContractLabors.Count(x => x.EmployeeId == result.EmployeeId && x.Status >= 0);\n                if (result.CMND_NoiCap.HasValue)\n                {\n                    result.Ob"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeReturns/EmployeeReturnOne.cs",
+      "source_sha256": "006e01992e9c3c2a48f2ae1cae3f9e5b55c2a452c62f557aa405a5a018a0b8a0",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 63,
+        "start_byte_offset": 1853,
+        "end_byte_offset": 2179,
+        "start_byte_column": 1,
+        "end_byte_column": 5
+      },
+      "content": "               result.ObjCreatedBy = emps.FirstOrDefault(x => x.Id == result.CreatedBy);\n                result.ObjUpdatedBy = emps.FirstOrDefault(x => x.Id == result.UpdatedBy);\n                result.ObjEmployee = emps.FirstOrDefault(x => x.Id == result.EmployeeId);\n            }\n\n            return result;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/HiringDecisions/HiringDecisionMany.cs",
+      "source_sha256": "5b8130663fb1b10b82bb8c7a86a752601a7866c1f2ba5102441977e54d45a0ad",
+      "range": {
+        "kind": "text",
+        "start_line": 135,
+        "end_line": 136,
+        "start_byte_offset": 5352,
+        "end_byte_offset": 5358,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractAppendixs/ContractAppendixMany.cs",
+      "source_sha256": "6337ca4fce702bd7299d987b4f62c66af02f4b116348865c31e838de6a3ddf2e",
+      "range": {
+        "kind": "text",
+        "start_line": 158,
+        "end_line": 159,
+        "start_byte_offset": 6682,
+        "end_byte_offset": 6688,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeReturns/EmployeeReturnOne.cs",
+      "source_sha256": "006e01992e9c3c2a48f2ae1cae3f9e5b55c2a452c62f557aa405a5a018a0b8a0",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 56,
+        "start_byte_offset": 1838,
+        "end_byte_offset": 1853,
+        "start_byte_column": 7,
+        "end_byte_column": 1
+      },
+      "content": "         });\n\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Warehouses/WarehouseOne.cs",
+      "source_sha256": "ad6a3bddfeb6f82a3c7acccbd20bb47d49978ef6f93d17abb6827141cfd75c95",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 13,
+        "start_byte_offset": 302,
+        "end_byte_offset": 308,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestMany.cs",
+      "source_sha256": "041f5d783c47af02ed6d1db9595e6d2683d929b6c54172460aa40f7e17ef5543",
+      "range": {
+        "kind": "text",
+        "start_line": 394,
+        "end_line": 396,
+        "start_byte_offset": 17195,
+        "end_byte_offset": 17197,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeUnions/EmployeeUnionMany.cs",
+      "source_sha256": "16460b9ee3987b569dc4489cb734641365c53f348a70684d83a9e167cf155f12",
+      "range": {
+        "kind": "text",
+        "start_line": 185,
+        "end_line": 186,
+        "start_byte_offset": 7011,
+        "end_byte_offset": 7017,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 36
+}

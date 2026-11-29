@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/into_app.rs",
+      "source_sha256": "fb1d0708ede65e15ae3ec80ced5a38fa4960c372ceae65c916b48bcc9bd5a9dc",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 29,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "// Copyright 2018 Guillaume Pinot (@TeXitoi) <texitoi@texitoi.eu>,\n// Kevin Knapp (@kbknapp) <kbknapp@gmail.com>, and\n// Ana Hobden (@hoverbear) <operator@hoverbear.org>\n//\n// Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or\n// http://www.apache.org/licenses/LICENSE-2.0> or the MIT license\n// <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your\n// option. This file may not be copied, modified, or distributed\n// except according to those terms.\n//\n// This work was derived from Structopt (https://github.com/TeXitoi/structopt)\n// commit#ea76fa1b1b273e65e3b0b1046643715b49bec51f which is licensed under the\n// MIT/Apache 2.0 license.\n\nuse proc_macro2::{Span, TokenStream};\nuse quote::quote;\nuse syn::{Generics, Ident};\n\nuse crate::item::Item;\n\npub(crate) fn gen_for_struct(\n    item: &Item,\n    item_name: &Ident,\n    generics: &Generics,\n) -> Result<TokenStream, syn::Error> {\n    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();\n\n    let name = item.cased_name();\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 65,
+        "start_byte_offset": 1422,
+        "end_byte_offset": 2446,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "pub(crate) struct Item {\n    name: Name,\n    casing: Sp<CasingStyle>,\n    env_casing: Sp<CasingStyle>,\n    ty: Option<Type>,\n    doc_comment: Vec<Method>,\n    methods: Vec<Method>,\n    deprecations: Vec<Deprecation>,\n    value_parser: Option<ValueParser>,\n    action: Option<Action>,\n    verbatim_doc_comment: bool,\n    force_long_help: bool,\n    next_display_order: Option<Method>,\n    next_help_heading: Option<Method>,\n    is_enum: bool,\n    is_positional: bool,\n    skip_group: bool,\n    group_id: Name,\n    group_methods: Vec<Method>,\n    kind: Sp<Kind>,\n    defer: Option<Sp<bool>>,\n}\n\nimpl Item {\n    pub(crate) fn from_args_struct(input: &DeriveInput, name: Name) -> Result<Self, syn::Error> {\n        let ident = input.ident.clone();\n        let span = input.ident.span();\n        let attrs = &input.attrs;\n        let argument_casing = Sp::new(DEFAULT_CASING, span);\n        let env_casing = Sp::new(DEFAULT_ENV_CASING, span);\n        let kind = Sp::new(Kind::Command(Sp::new(Ty::Other, span)), span);\n\n        let"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/dummies.rs",
+      "source_sha256": "f3217ddec1c671e37c6efbc471cda390b0a98092c1bc8b019b02ed3379dca498",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 14,
+        "start_byte_offset": 116,
+        "end_byte_offset": 325,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn parser(name: &Ident) -> proc_macro2::TokenStream {\n    let into_app = into_app(name);\n    quote!(\n        #[automatically_derived]\n        impl clap::Parser for #name {}\n        #into_app\n    )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1076,
+        "start_byte_offset": 38052,
+        "end_byte_offset": 39764,
+        "start_byte_column": 4,
+        "end_byte_column": 1
+      },
+      "content": "pub fn subcommand_matches(&self, name: &str) -> Option<&Self> {\n        self.get_subcommand(name).map(|sc| &sc.matches)\n    }\n\n    /// The name of the current [subcommand].\n    ///\n    /// Returns `None` if the subcommand wasn't present at runtime,\n    ///\n    /// # Examples\n    ///\n    /// ```no_run\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    ///  let app_m = Command::new(\"git\")\n    ///      .subcommand(Command::new(\"clone\"))\n    ///      .subcommand(Command::new(\"push\"))\n    ///      .subcommand(Command::new(\"commit\"))\n    ///      .get_matches();\n    ///\n    /// match app_m.subcommand_name() {\n    ///     Some(\"clone\")  => {}, // clone was used\n    ///     Some(\"push\")   => {}, // push was used\n    ///     Some(\"commit\") => {}, // commit was used\n    ///     _              => {}, // Either no subcommand or one not tested for...\n    /// }\n    /// ```\n    /// [subcommand]: crate::Command::subcommand\n    /// [`Command`]: crate::Command\n    #[inline]\n    pub fn subcommand_name(&self) -> Option<&str> {\n        self.subcommand.as_ref().map(|sc| &*sc.name)\n    }\n\n    /// Check if a subcommand can be queried\n    ///\n    /// By default, `ArgMatches` functions assert on undefined `Id`s to help catch programmer\n    /// mistakes.  In some context, this doesn't work, so users can use this function to check\n    /// before they do a query on `ArgMatches`.\n    #[inline]\n    #[doc(hidden)]\n    pub fn is_valid_subcommand(&self, _name: &str) -> bool {\n        #[cfg(debug_assertions)]\n        {\n            _name.is_empty() || self.valid_subcommands.iter().any(|s| *s == _name)\n        }\n        #[cfg(not(debug_assertions))]\n        {\n            true\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/flag_subcommands.rs",
+      "source_sha256": "be28e4521f417404fffcbd5bba1a823e8113355f57231e86b134799e203f460b",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 64,
+        "start_byte_offset": 786,
+        "end_byte_offset": 1932,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn flag_subcommand_normal_with_alias_vis_and_hidden() {\n    let cmd = Command::new(\"myprog\").subcommand(\n        Command::new(\"some\")\n            .short_flag('S')\n            .long_flag(\"S\")\n            .arg(\n                Arg::new(\"test\")\n                    .short('t')\n                    .long(\"test\")\n                    .help(\"testing testing\")\n                    .action(ArgAction::SetTrue),\n            )\n            .alias(\"result\")\n            .aliases([\"subc-do-stuff\", \"subc-do-tests\"])\n            .visible_alias(\"many\")\n            .visible_aliases([\"several\", \"few\"]),\n    );\n\n    for i in [\n        \"some\",\n        \"result\",\n        \"subc-do-stuff\",\n        \"subc-do-tests\",\n        \"many\",\n        \"several\",\n        \"few\",\n    ] {\n        let app = cmd.clone();\n        let matches = app\n            .try_get_matches_from(vec![\"myprog\", i, \"--test\"])\n            .unwrap();\n        assert_eq!(matches.subcommand_name().unwrap(), \"some\");\n        let sub_matches = matches.subcommand_matches(\"some\").unwrap();\n        assert!(*sub_matches\n            .get_one::<bool>(\"test\")\n            .expect(\"defaulted by clap\"));\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1888,
+        "start_byte_column": 0,
+        "end_byte_column": 70
+      },
+      "content": "//! ## CLI Concepts\n//!\n//! Note: this will be speaking towards the general case.\n//!\n//! ### Environmental context\n//!\n//! When you run a command line application, it is inside a terminal emulator, or terminal.\n//! This handles integration with the rest of your system including user input,\n//! rendering, etc.\n//!\n//! The terminal will run inside of itself an interactive shell.\n//! The shell is responsible for showing the prompt, receiving input including the command you are writing,\n//! letting that command take over until completion, and then repeating.\n//! This is called a read-eval-print loop, or REPL.\n//! Typically the shell will take the command you typed and split it into separate arguments,\n//! including handling of quoting, escaping, and globbing.\n//! The parsing and evaluation of the command is shell specific.\n//! The shell will then determine which application to run and then pass the full command-line as\n//! individual arguments to your program.\n//! These arguments are exposed in Rust as [`std::env::args_os`].\n//!\n//! Windows is an exception in Shell behavior in that the command is passed as an individual\n//! string, verbatim, and the application must split the arguments.\n//! [`std::env::args_os`] will handle the splitting for you but will not handle globs.\n//!\n//! Takeaways:\n//! - Your application will only see quotes that have been escaped within the shell\n//!   - e.g. to receive `message=\"hello world\"`, you may need to type `'message=\"hello world\"'` or `message=\\\"hello world\\\"`\n//! - If your applications needs to parse a string into arguments,\n//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 63,
+        "start_byte_offset": 1888,
+        "end_byte_offset": 3472,
+        "start_byte_column": 70,
+        "end_byte_column": 57
+      },
+      "content": "\n//!   - [`wild`](https://docs.rs/wild) can help with that\n//!\n//! ### Argument Parsing\n//!\n//! The first argument of [`std::env::args_os`] is the [`Command::bin_name`]\n//! which is usually limited to affecting [`Command::render_usage`].\n//! [`Command::no_binary_name`] and [`Command::multicall`] exist for rare cases when this assumption is not valid.\n//!\n//! Command-lines are a context-sensitive grammar,\n//! meaning the interpretation of an argument is based on the arguments that came before.\n//! Arguments come in one of several flavors:\n//! - Values\n//! - Flags\n//! - Subcommands\n//!\n//! When examining the next argument,\n//! 1. If it starts with a `--`,\n//!    then that is a long Flag and all remaining text up to a `=` or the end is\n//!    matched to a [`Arg::long`], [`Command::long_flag`], or alias.\n//!    - Everything after the `=` is taken as a Value and parsing a new argument is examined.\n//!    - If no `=` is present, then Values will be taken according to [`Arg::num_args`]\n//!    - We generally call a Flag that takes a Value an Option\n//! 2. If it starts with a `-`,\n//!    then that is a sequence of short Flags where each character is matched against a [`Arg::short`], [`Command::short_flag`] or\n//!    alias until `=`, the end, or a short Flag takes Values (see [`Arg::num_args`])\n//! 3. If its a `--`, that is an escape and all future arguments are considered to be a Value, even if\n//!    they start with `--` or `-`\n//! 4. If it matches a [`Command::name`],\n//!    then the argument is a subcommand\n//! 5. If there is an [`Arg`] at the next [`Arg::index`],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 342,
+        "end_line": 344,
+        "start_byte_offset": 10451,
+        "end_byte_offset": 10554,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn app_has_arguments(cmd: &clap::Command) -> bool {\n    cmd.get_arguments().any(|i| !i.is_hide_set())\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2781,
+        "end_line": 2825,
+        "start_byte_offset": 92213,
+        "end_byte_offset": 94017,
+        "start_byte_column": 19,
+        "end_byte_column": 0
+      },
+      "content": ":{Command, Arg};\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\")\n    ///         .aliases([\"do-stuff\", \"do-tests\", \"tests\"]))\n    ///         .arg(Arg::new(\"input\")\n    ///             .help(\"the file to add\")\n    ///             .required(false))\n    ///     .get_matches_from(vec![\"myprog\", \"do-tests\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    /// [`Command::visible_aliases`]: Command::visible_aliases()\n    #[must_use]\n    pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), false)));\n        self\n    }\n\n    /// Add aliases, which function as \"hidden\" short flag subcommands.\n    ///\n    /// These will automatically dispatch as if this subcommand was used. This is more efficient,\n    /// and easier than creating multiple hidden subcommands as one only needs to check for the\n    /// existence of this command, and not all variants.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, };\n    /// let m = Command::new(\"myprog\")\n    ///     .subcommand(Command::new(\"test\").short_flag('t')\n    ///         .short_flag_aliases(['a', 'b', 'c']))\n    ///         .arg(Arg::new(\"input\")\n    ///             .help(\"the file to add\")\n    ///             .required(false))\n    ///     .get_matches_from(vec![\"myprog\", \"-a\"]);\n    /// assert_eq!(m.subcommand_name(), Some(\"test\"));\n    /// ```\n    #[must_use]\n    pub fn short_flag_aliases(mut self, names: impl IntoIterator<Item = char>) -> Self {\n        for s in names {\n            debug_assert!(s != '-', \"short alias name cannot be `-`\");\n            self.short_flag_aliases.push((s, false));\n        }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/dummies.rs",
+      "source_sha256": "f3217ddec1c671e37c6efbc471cda390b0a98092c1bc8b019b02ed3379dca498",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 29,
+        "start_byte_offset": 339,
+        "end_byte_offset": 716,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub(crate) fn into_app(name: &Ident) -> proc_macro2::TokenStream {\n    quote! {\n        #[automatically_derived]\n        impl clap::CommandFactory for #name {\n            fn command<'b>() -> clap::Command {\n                unimplemented!()\n            }\n            fn command_for_update<'b>() -> clap::Command {\n                unimplemented!()\n            }\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/multicall-busybox.rs",
+      "source_sha256": "84159f60d0cbd1bb498ce4a2ba38ba69eb8eb3bac53d477248f387958ff797b7",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 11,
+        "start_byte_offset": 101,
+        "end_byte_offset": 286,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn applet_commands() -> [Command; 2] {\n    [\n        Command::new(\"true\").about(\"does nothing successfully\"),\n        Command::new(\"false\").about(\"does nothing unsuccessfully\"),\n    ]\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 186,
+        "start_byte_offset": 4709,
+        "end_byte_offset": 6511,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "//! Subcommands are defined as [`Command`]s that get added via\n//! [`Command::subcommand`][crate::Command::subcommand]. Each instance of a Subcommand can have its\n//! own version, author(s), Args, and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)\n//! 2. [Validated values](#validated-values)\n//! 3. [Argument Relations](#argument-relations)\n//! 4. [Custom Validation](#custom-validation)\n//!\n//! An appropriate default parser/validator will be selected for the field's type.  See\n//! [`value_parser!`][crate::value_parser!] for more details.\n//!\n//! ### Enumerated values\n//!\n//! If you have arguments of specific values you want to test for, you can use the\n//! [`PossibleValuesParser`] or [`Arg::value_parser([\"val1\",\n//! ...])`][crate::Arg::value_parser] for short.\n//!\n//! This allows you to specify the valid values for that argument. If the user does not use one of\n//! those specific values, they will receive a graceful exit with error message informing them\n//! of the mistake, and what the possible valid values are\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_possible.md\")]\n//!\n//! When enabling the [`derive` feature][crate::_features], you can use\n//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 238,
+        "end_line": 238,
+        "start_byte_offset": 8494,
+        "end_byte_offset": 8535,
+        "start_byte_column": 4,
+        "end_byte_column": 45
+      },
+      "content": "fn augment_args(cmd: Command) -> Command;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 48,
+        "start_byte_offset": 1861,
+        "end_byte_offset": 3061,
+        "start_byte_column": 59,
+        "end_byte_column": 3
+      },
+      "content": "\n//! - Easier cross-linking in documentation\n//! - Documentation parity\n//! - Tighter design feedback loop, ensuring all new features are designed with\n//!   derives in mind and easier to change `clap` in response to `structopt` bugs.\n//! - Clearer endorsement of `structopt`\n//!\n//! See also\n//! - [`clap` v3 CHANGELOG](https://github.com/clap-rs/clap/blob/v3-main/CHANGELOG.md#300---2021-12-31)\n//! - [`structopt` migration guide](https://github.com/clap-rs/clap/blob/v3-main/CHANGELOG.md#migrate-structopt)\n//!\n//! #### What are some reasons to use `clap`? (The Pitch)\n//!\n//! `clap` is as fast, and as lightweight as possible while still giving all the features you'd expect from a modern argument parser. In fact, for the amount and type of features `clap` offers it remains about as fast as `getopts`. If you use `clap`, when you just need some simple arguments parsed, you'll find it's a walk in the park. `clap` also makes it possible to represent extremely complex and advanced requirements without too much thought. `clap` aims to be intuitive, easy to use, and fully capable for wide variety use cases and needs.\n//!\n//! #### What are some reasons *not* to use `clap`? (The Anti Pitch)\n//!"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1168,
+        "end_line": 1216,
+        "start_byte_offset": 38770,
+        "end_byte_offset": 40383,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl Command {\n    /// Specifies that the parser should not assume the first argument passed is the binary name.\n    ///\n    /// This is normally the case when using a \"daemon\" style mode.  For shells / REPLs, see\n    /// [`Command::multicall`][Command::multicall].\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, arg};\n    /// let m = Command::new(\"myprog\")\n    ///     .no_binary_name(true)\n    ///     .arg(arg!(<cmd> ... \"commands to run\"))\n    ///     .get_matches_from(vec![\"command\", \"set\"]);\n    ///\n    /// let cmds: Vec<_> = m.get_many::<String>(\"cmd\").unwrap().collect();\n    /// assert_eq!(cmds, [\"command\", \"set\"]);\n    /// ```\n    /// [`try_get_matches_from_mut`]: crate::Command::try_get_matches_from_mut()\n    #[inline]\n    pub fn no_binary_name(self, yes: bool) -> Self {\n        if yes {\n            self.global_setting(AppSettings::NoBinaryName)\n        } else {\n            self.unset_global_setting(AppSettings::NoBinaryName)\n        }\n    }\n\n    /// Try not to fail on parse errors, like missing option values.\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **NOTE:** This choice is propagated to all child subcommands.\n    ///\n    /// </div>\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, arg};\n    /// let cmd = Command::new(\"cmd\")\n    ///   .ignore_errors(true)\n    ///   .arg(arg!(-c --config <FILE> \"Sets a custom config file\"))\n    ///   .arg(arg!(-x --stuff <FILE> \"Sets a custom stuff file\"))\n    ///   .arg(arg!(f: -f \"Flag\"));\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 402,
+        "end_line": 410,
+        "start_byte_offset": 13884,
+        "end_byte_offset": 14046,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Args for () {\n    fn augment_args(cmd: Command) -> Command {\n        cmd\n    }\n\n    fn augment_args_for_update(cmd: Command) -> Command {\n        cmd\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/ripgrep.rs",
+      "source_sha256": "479a8266c4e0633a2e56858d36a5c74e463e165bafd90edb5f191bea28eebc29",
+      "range": {
+        "kind": "text",
+        "start_line": 271,
+        "end_line": 273,
+        "start_byte_offset": 18475,
+        "end_byte_offset": 18537,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn app_long() -> Command {\n    cmd(true, |k| USAGES[k].long)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 250,
+        "start_byte_offset": 6698,
+        "end_byte_offset": 7195,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate_to<G, S, T>(\n    generator: G,\n    cmd: &mut Command,\n    bin_name: S,\n    out_dir: T,\n) -> Result<PathBuf, Error>\nwhere\n    G: Generator,\n    S: Into<String>,\n    T: Into<OsString>,\n{\n    cmd.set_bin_name(bin_name);\n\n    let out_dir = PathBuf::from(out_dir.into());\n    let file_name = generator.file_name(cmd.get_bin_name().unwrap());\n\n    let path = out_dir.join(file_name);\n    let mut file = File::create(&path)?;\n\n    _generate::<G>(generator, cmd, &mut file);\n    Ok(path)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/git.rs",
+      "source_sha256": "0bd288eb2f308aef113a13aa76053c6551097ea46d453b12c36e245c4b42f709",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 53,
+        "start_byte_offset": 119,
+        "end_byte_offset": 1897,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn cli() -> Command {\n    Command::new(\"git\")\n        .about(\"A fictional versioning CLI\")\n        .subcommand_required(true)\n        .arg_required_else_help(true)\n        .allow_external_subcommands(true)\n        .subcommand(\n            Command::new(\"clone\")\n                .about(\"Clones repos\")\n                .arg(arg!(<REMOTE> \"The remote to clone\"))\n                .arg_required_else_help(true),\n        )\n        .subcommand(\n            Command::new(\"diff\")\n                .about(\"Compare two commits\")\n                .arg(arg!(base: [COMMIT]))\n                .arg(arg!(head: [COMMIT]))\n                .arg(arg!(path: [PATH]).last(true))\n                .arg(\n                    arg!(--color <WHEN>)\n                        .value_parser([\"always\", \"auto\", \"never\"])\n                        .num_args(0..=1)\n                        .require_equals(true)\n                        .default_value(\"auto\")\n                        .default_missing_value(\"always\"),\n                ),\n        )\n        .subcommand(\n            Command::new(\"push\")\n                .about(\"pushes things\")\n                .arg(arg!(<REMOTE> \"The remote to target\"))\n                .arg_required_else_help(true),\n        )\n        .subcommand(\n            Command::new(\"add\")\n                .about(\"adds things\")\n                .arg_required_else_help(true)\n                .arg(arg!(<PATH> ... \"Stuff to add\").value_parser(clap::value_parser!(PathBuf))),\n        )\n        .subcommand(\n            Command::new(\"stash\")\n                .args_conflicts_with_subcommands(true)\n                .flatten_help(true)\n                .args(push_args())\n                .subcommand(Command::new(\"push\").args(push_args()))\n                .subcommand(Command::new(\"pop\").arg(arg!([STASH])))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/_tutorial.rs",
+      "source_sha256": "5de405359bda8438fa207ea1e7eac40e522bbfcee791986309e47ac31a12497c",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 168,
+        "start_byte_offset": 4432,
+        "end_byte_offset": 6294,
+        "start_byte_column": 0,
+        "end_byte_column": 46
+      },
+      "content": "#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_01_flag_count.md\")]\n//!\n//! This also shows that any[`Arg`] method may be used as an attribute.\n//!\n//! ### Optional\n//!\n//! By default, arguments are assumed to be [`required`][crate::Arg::required].\n//! To make an argument optional, wrap the field's type in `Option`:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_06_optional.md\")]\n//!\n//! ### Defaults\n//!\n//! We've previously showed that arguments can be [`required`][crate::Arg::required] or optional.\n//! When optional, you work with a `Option` and can `unwrap_or`.  Alternatively, you can\n//! set [`#[arg(default_value_t)]`][super#arg-attributes].\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.rs\")]\n//! ```\n#![doc = include_str!(\"../../examples/tutorial_derive/03_05_default_values.md\")]\n//!\n//! ### Subcommands\n//!\n//! Subcommands are derived with `#[derive(Subcommand)]` and be added via\n//! [`#[command(subcommand)]` attribute][super#command-attributes] on the field using that type.\n//! Each instance of a [Subcommand][crate::Subcommand] can have its own version, author(s), Args,\n//! and even its own subcommands.\n//!\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.rs\")]\n//! ```\n//! We used a struct-variant to define the `add` subcommand.\n//! Alternatively, you can use a struct for your subcommand's arguments:\n//! ```rust\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands_alt.rs\")]\n//! ```\n//!\n#![doc = include_str!(\"../../examples/tutorial_derive/03_04_subcommands.md\")]\n//!\n//! ## Validation\n//!\n//! 1. [Enumerated values](#enumerated-values)"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 98,
+        "end_line": 142,
+        "start_byte_offset": 3156,
+        "end_byte_offset": 4709,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "//! accept multiple occurrences, override the [action][Arg::action] with [`Append`][crate::ArgAction::Append]:\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option_mult.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_02_option_mult.md\")]\n//!\n//! ### Flags\n//!\n//! Flags can also be switches that can be on/off:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_bool.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_bool.md\")]\n//!\n//! To accept multiple flags, use [`Count`][crate::ArgAction::Count]:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_count.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_01_flag_count.md\")]\n//!\n//! ### Required\n//!\n//! By default, an [`Arg`] is optional which can be changed with\n//! [`required`][crate::Arg::required].\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_06_required.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_06_required.md\")]\n//!\n//! ### Defaults\n//!\n//! We've previously showed that arguments can be [`required`][crate::Arg::required] or optional.\n//! When optional, you work with a `Option` and can `unwrap_or`.  Alternatively, you can set\n//! [`Arg::default_value`][crate::Arg::default_value].\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/03_05_default_values.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/03_05_default_values.md\")]\n//!\n//! ### Subcommands\n//!\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/help.rs",
+      "source_sha256": "18a0fa86f49de3b0fe87260e99ac337fc83a3be30fa539c9251361aba45a1fd8",
+      "range": {
+        "kind": "text",
+        "start_line": 3358,
+        "end_line": 3385,
+        "start_byte_offset": 88128,
+        "end_byte_offset": 88784,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn parent_cmd_req_in_usage_with_render_help() {\n    let mut cmd = Command::new(\"parent\")\n        .version(\"0.1\")\n        .arg(Arg::new(\"TARGET\").required(true).help(\"some\"))\n        .arg(\n            Arg::new(\"ARGS\")\n                .action(ArgAction::Set)\n                .required(true)\n                .help(\"some\"),\n        )\n        .subcommand(Command::new(\"test\").about(\"some\"));\n    cmd.build();\n    let subcmd = cmd.find_subcommand_mut(\"test\").unwrap();\n\n    let help = subcmd.render_help().to_string();\n    assert_data_eq!(\n        help,\n        str![[r#\"\nsome\n\nUsage: parent <TARGET> <ARGS> test\n\nOptions:\n  -h, --help  Print help\n\n\"#]]\n    );\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/textwrap/mod.rs",
+      "source_sha256": "37dd12c2c75d47129ee1213de019b0691f5f64d2389141e3c8e703665cb68669",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 7,
+        "start_byte_offset": 239,
+        "end_byte_offset": 259,
+        "start_byte_column": 0,
+        "end_byte_column": 20
+      },
+      "content": "pub(crate) mod core;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 578,
+        "end_line": 582,
+        "start_byte_offset": 20790,
+        "end_byte_offset": 20947,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn args_present(&self) -> bool {\n        self.args\n            .values()\n            .any(|v| v.source().map(|s| s.is_explicit()).unwrap_or(false))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 347,
+        "end_line": 349,
+        "start_byte_offset": 10602,
+        "end_byte_offset": 10709,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn app_has_subcommands(cmd: &clap::Command) -> bool {\n    cmd.get_subcommands().any(|i| !i.is_hide_set())\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 245,
+        "end_line": 245,
+        "start_byte_offset": 8788,
+        "end_byte_offset": 8840,
+        "start_byte_column": 4,
+        "end_byte_column": 56
+      },
+      "content": "fn augment_args_for_update(cmd: Command) -> Command;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/git.rs",
+      "source_sha256": "0bd288eb2f308aef113a13aa76053c6551097ea46d453b12c36e245c4b42f709",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 55,
+        "start_byte_offset": 1897,
+        "end_byte_offset": 1979,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "                .subcommand(Command::new(\"apply\").arg(arg!([STASH]))),\n        )\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/derives/mod.rs",
+      "source_sha256": "660c5d27942993d7331025ddfc29ee4c1d7f3a7f49ae2ee2293624e6b2abd952",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 15,
+        "start_byte_offset": 671,
+        "end_byte_offset": 684,
+        "start_byte_column": 0,
+        "end_byte_column": 13
+      },
+      "content": "mod into_app;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 245,
+        "end_line": 246,
+        "start_byte_offset": 8840,
+        "end_byte_offset": 8842,
+        "start_byte_column": 56,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 13
+}

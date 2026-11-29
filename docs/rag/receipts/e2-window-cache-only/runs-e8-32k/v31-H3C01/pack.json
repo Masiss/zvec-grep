@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 28,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 17
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.Category.Banks;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.Employees.WorkLogs;\nusing Service.Core.Executes.General.Address;\nusing Service.Core.Executes.General.JobTitles;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Core.Executes.General.Organizations;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Globalization;\nusing System.Linq;\nusing System.Text.RegularExpressions;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        private static readonly Regex WorkLogMessageObjectGuidSuffixRegex = new Regex(\n            @\"\\s+của\\s+[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\",\n            RegexOptions.Compiled);\n\n        private static string NormalizeWorkLogMessage(string message)\n        {\n            if (s"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 198,
+        "end_line": 237,
+        "start_byte_offset": 8386,
+        "end_byte_offset": 10215,
+        "start_byte_column": 55,
+        "end_byte_column": 0
+      },
+      "content": "efault(x => x.Id == detail.AllowanceId);\n                    if (allowance == null)\n                        continue;\n\n                    var allowanceConditions = conditions.Where(x => x.LoaiPhuCap == allowance.Type).ToList();\n                    var reasons = new List<string>();\n\n                    if (addressChanged && allowanceConditions.Any(x => x.ThuongTru != 0 || x.TamTru != 0))\n                        reasons.Add(\"điều kiện thường trú/tạm trú theo nơi làm việc\");\n                    if (diemGocChanged && allowanceConditions.Any(x => x.DiemGoc.HasValue))\n                        reasons.Add(\"điểm gốc\");\n                    if (trainingChanged && allowanceConditions.Any(x => x.LoaiTrinhDo.HasValue))\n                        reasons.Add(\"trình độ đào tạo\");\n                    if (gloneChanged && allowanceConditions.Any(x => !string.IsNullOrEmpty(x.NgachLuong)))\n                        reasons.Add(\"ngạch lương\");\n\n                    if (!reasons.Any())\n                        continue;\n\n                    result.Add(\"- Phụ cấp nhân sự tháng \" + allowance.Month + \"/\" + allowance.Year + \": \"\n                               + employeeName + \" - tổng phụ cấp hiện tại \" + FormatLogNumber(detail.TongCong)\n                               + \"; cần tính lại do thay đổi \" + string.Join(\", \", reasons));\n\n                    if (result.Count >= 20)\n                    {\n                        result.Add(\"- ... và các dòng phụ cấp liên quan khác\");\n                        break;\n                    }\n                }\n            }\n            catch\n            {\n                return result;\n            }\n\n            return result;\n        }\n\n        private List<string> EmployeeSalaryRelatedNotes(Guid employeeId, string employeeName,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 334,
+        "end_line": 377,
+        "start_byte_offset": 14548,
+        "end_byte_offset": 16364,
+        "start_byte_column": 45,
+        "end_byte_column": 0
+      },
+      "content": "s)\n                {\n                    var summary = summaries.FirstOrDefault(x => x.Id == detail.SummaryId);\n                    if (summary == null)\n                        continue;\n\n                    result.Add(\"- Bảng công tháng \" + summary.Month + \"/\" + summary.Year + \": \"\n                               + employeeName + \" - công lương hiện tại \" + FormatLogNumber((decimal)detail.Cong_Tong_Luong)\n                               + \", công phụ cấp hiện tại \" + FormatLogNumber((decimal)detail.Cong_Tong_PhuCap)\n                               + \"; cần tính lại theo thông tin nhân sự nguồn\");\n                }\n            }\n            catch\n            {\n                return result;\n            }\n\n            return result;\n        }\n\n        private List<string> EmployeeInsuranceRelatedNotes(Guid employeeId, string employeeName)\n        {\n            var result = new List<string>();\n            try\n            {\n                if (CbContext == null)\n                    return result;\n\n                var socialDetails = CbContext.CbInsuranceSocialCostDetails\n                    .Where(x => x.EmployeeId == employeeId)\n                    .Take(10)\n                    .ToList();\n                if (socialDetails.Any())\n                {\n                    var ids = socialDetails.Select(x => x.InsuranceCostId).Distinct().ToList();\n                    var costs = CbContext.CbInsuranceSocialCosts\n                        .Where(x => ids.Contains(x.Id) && x.Status >= 0)\n                        .ToList();\n                    foreach (var detail in socialDetails)\n                    {\n                        var cost = costs.FirstOrDefault(x => x.Id == detail.InsuranceCostId);\n                        if (cost == null)\n                            continue;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 430,
+        "end_line": 462,
+        "start_byte_offset": 19044,
+        "end_byte_offset": 20794,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "private List<string> EmployeeLeaveOvertimeRelatedNotes(Guid employeeId, string employeeName)\n        {\n            var result = new List<string>();\n            try\n            {\n                if (CbContext == null)\n                    return result;\n\n                var leaves = CbContext.CbLeaveRequests\n                    .Where(x => x.EmployeeId == employeeId && x.Status >= 0)\n                    .OrderByDescending(x => x.UpdatedDate)\n                    .Take(10)\n                    .ToList();\n                foreach (var leave in leaves)\n                {\n                    var from = leave.TuNgay.HasValue ? leave.TuNgay.Value.ToString(\"dd/MM/yyyy\") : \"\";\n                    var to = leave.DenNgay.HasValue ? leave.DenNgay.Value.ToString(\"dd/MM/yyyy\") : \"\";\n                    result.Add(\"- Nghỉ phép/công tác \" + from + (to.HasValue() ? \" - \" + to : \"\") + \": \"\n                               + employeeName + \" - tổng ngày hiện tại \" + FormatLogNumber((decimal)(leave.TongNgay ?? leave.SoNgayDangKyNghi))\n                               + \"; cần kiểm tra lại chấm công/lương liên quan\");\n                }\n\n                var overtime = CbContext.CbOvertimeGeneralViews\n                    .Where(x => x.EmployeeId == employeeId)\n                    .OrderByDescending(x => x.Year).ThenByDescending(x => x.Month)\n                    .Take(10)\n                    .ToList();\n                foreach (var row in overtime)\n                {\n                    result.Add(\"- Tăng ca tháng \" + row.Month + \"/\" + row.Year + \": \"\n                               + employeeName + \" - tổng giờ hiện tại \"\n                               + FormatLogNumber((decimal)(row.NT_Tong + row.NN_Tong + row.NL_Tong))\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 237,
+        "end_line": 271,
+        "start_byte_offset": 10215,
+        "end_byte_offset": 11769,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            bool diemGocChanged, bool trainingChanged, bool gloneChanged)\n        {\n            var result = new List<string>();\n            try\n            {\n                if (CbContext == null)\n                    return result;\n\n                var salaryDetails = CbContext.CbSalaryDetailEncodes\n                    .Where(x => x.EmployeeId == employeeId && x.Status >= 0)\n                    .ToList();\n                if (salaryDetails.Any())\n                {\n                    var salaryIds = salaryDetails.Select(x => x.SalaryId).Distinct().ToList();\n                    var salaries = CbContext.CbSalaries\n                        .Where(x => salaryIds.Contains(x.Id) && x.Status >= 0)\n                        .ToList();\n\n                    foreach (var detail in salaryDetails.Take(15))\n                    {\n                        var salary = salaries.FirstOrDefault(x => x.Id == detail.SalaryId);\n                        if (salary == null)\n                            continue;\n\n                        var reasons = new List<string>();\n                        if (trainingChanged && detail.TrinhDoDaoTao.HasValue)\n                            reasons.Add(\"trình độ đào tạo\");\n                        if (gloneChanged && detail.GloneId.HasValue)\n                            reasons.Add(\"ngạch lương\");\n                        if (diemGocChanged)\n                            reasons.Add(\"điểm gốc\");\n                        if (!reasons.Any())\n                            reasons.Add(\"thông tin nhân sự nguồn\");\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 136,
+        "start_byte_offset": 3874,
+        "end_byte_offset": 5732,
+        "start_byte_column": 41,
+        "end_byte_column": 0
+      },
+      "content": "alLoginMessage(message),\n                    PerformBy = performBy ?? (Auth != null ? Auth.EmployeeId : (Guid?)null)\n                };\n                var keywordSource = string.Join(\" \",\n                    new[] { message, otype, oid, note }.Where(x => !string.IsNullOrEmpty(x)));\n                log.Keyword = keywordSource.ToKeyword();\n\n                using (var ctx = new CoreDBContext())\n                {\n                    ctx.EmployeeWorkLogs.Add(log);\n                    ctx.SaveChanges();\n                }\n            }\n            catch\n            {\n                // Nuốt lỗi: không để việc ghi nhật ký ảnh hưởng tới luồng nghiệp vụ.\n            }\n        }\n\n        /// <summary>Nối danh sách ghi chú thành chuỗi hiển thị (loại bỏ phần tử rỗng).</summary>\n        private static string JoinNotes(List<string> notes)\n        {\n            if (notes == null)\n                return null;\n\n            return string.Join(\"<br/>\", notes\n                .Where(x => !string.IsNullOrEmpty(x))\n                .SelectMany(x => x\n                    .Replace(\"\\r\\n\", \"\\n\")\n                    .Replace(\"\\r\", \"\\n\")\n                    .Split(new[] { '\\n' }, StringSplitOptions.RemoveEmptyEntries))\n                .Select(x => x.Trim())\n                .Where(x => !string.IsNullOrEmpty(x)));\n        }\n\n        public const string NoteRelatedHeader = \"Kéo theo cập nhật:\";\n\n        public string NoteRelated(string label, string display)\n        {\n            if (string.IsNullOrEmpty(display))\n                return \"\";\n            return \"- \" + label + \": \" + display;\n        }\n\n        public void AddRelatedNotes(List<string> notes, List<string> related)\n        {\n            if (notes == null || related == null || !related.Any(x => !string.IsNullOrEmpty(x)))\n                return;\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 136,
+        "end_line": 138,
+        "start_byte_offset": 5732,
+        "end_byte_offset": 5857,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            notes.Add(NoteRelatedHeader);\n            notes.AddRange(related.Where(x => !string.IsNullOrEmpty(x)));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogMany.cs",
+      "source_sha256": "bf56c2789fbd0b0ab1000f45d310519d9d80bd81bccfffe686578c415d390be3",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 49,
+        "start_byte_offset": 473,
+        "end_byte_offset": 2329,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public QueryResult<EmployeeWorkLogViewModel> EmployeeWorkLogMany(SearchEmployeeWorkLogModel model, OptionResult option)\n        {\n            CheckDbConnect();\n            IQueryable<EmployeeWorkLog> query = Context.EmployeeWorkLogs;\n\n            // Log lỗi hệ thống là log internal, không trả về qua màn hình nhật ký hoạt động.\n            query = query.Where(x => x.Type != \"Error\");\n            // Trước 20/08/2026 chỗ này lọc bằng 13 điều kiện \"Message NOT LIKE ...\" — non-sargable,\n            // SQL Server quét gần hết bảng EmployeeWorkLogs mỗi lần load màn hình (đo: đây là truy\n            // vấn nghi ngờ chính gây lag CB, panel nhật ký nằm ở mọi trang + tự poll). Cột IsInternal\n            // được tính SẴN lúc ghi (WriteLog trong WorkLogCommand.cs) nên lọc bằng \"=\", dùng được\n            // index — xem DB/alter_EmployeeWorkLogs_IsInternal.sql để backfill dữ liệu cũ trước khi\n            // deploy đoạn này (dòng ghi trước ngày backfill mặc định IsInternal=0, tức \"hiển thị\").\n            query = query.Where(x => !x.IsInternal);\n\n            if (!string.IsNullOrEmpty(model.Type))\n            {\n                query = query.Where(x => x.Type == model.Type);\n            }\n\n            if (model.Keyword.HasValue())\n            {\n                var k = model.Keyword.ToKeyword();\n                query = query.Where(x => x.Keyword.Contains(k) || (x.Message != null && x.Message.Contains(model.Keyword)) || x.ObjectId == model.Keyword);\n            }\n\n            if (model.Types != null)\n            {\n                query = query.Where(x => model.Types.Contains(x.Type));\n            }\n            // Loại bỏ các loại đối tượng không muốn hiển thị (giữ lại log không gắn ObjectType).\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogMany.cs",
+      "source_sha256": "bf56c2789fbd0b0ab1000f45d310519d9d80bd81bccfffe686578c415d390be3",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 18,
+        "start_byte_offset": 426,
+        "end_byte_offset": 473,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 138,
+        "end_line": 168,
+        "start_byte_offset": 5857,
+        "end_byte_offset": 7193,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        private string FormatLogNumber(decimal value)\n        {\n            return value.ToString(\"#,##0.##\", CultureInfo.GetCultureInfo(\"vi-VN\"));\n        }\n\n        #endregion\n\n        #region RELATED NOTE RESOLVERS\n\n        public List<string> EmployeeRelatedNotes(Guid employeeId, string employeeName,\n            bool addressChanged, bool diemGocChanged, bool trainingChanged, bool gloneChanged)\n        {\n            var result = new List<string>();\n            result.AddRange(EmployeeAllowanceRelatedNotes(employeeId, employeeName,\n                addressChanged, diemGocChanged, trainingChanged, gloneChanged));\n            result.AddRange(EmployeeSalaryRelatedNotes(employeeId, employeeName,\n                diemGocChanged, trainingChanged, gloneChanged));\n            result.AddRange(EmployeeTimekeepingRelatedNotes(employeeId, employeeName));\n            result.AddRange(EmployeeInsuranceRelatedNotes(employeeId, employeeName));\n            result.AddRange(EmployeeLeaveOvertimeRelatedNotes(employeeId, employeeName));\n\n            return result.Take(50).ToList();\n        }\n\n        public List<string> EmployeeAllowanceRelatedNotes(Guid employeeId, string employeeName,\n            bool addressChanged, bool diemGocChanged, bool trainingChanged, bool gloneChanged)\n        {\n            var result = new List<string>();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 563,
+        "end_line": 566,
+        "start_byte_offset": 23330,
+        "end_byte_offset": 23468,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void LogEdit(string message, List<string> notes)\n        {\n            WriteLog(\"Edit\", message, note: JoinNotes(notes));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ImportController.cs",
+      "source_sha256": "37975ac34dda1283d0eed73d67cbe5b29b1f2062e25e52225a877f76bf920b2b",
+      "range": {
+        "kind": "text",
+        "start_line": 334,
+        "end_line": 366,
+        "start_byte_offset": 18266,
+        "end_byte_offset": 20073,
+        "start_byte_column": 52,
+        "end_byte_column": 0
+      },
+      "content": " null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.CMND_So, \"CMND\", ImportDataType.String, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.CMND_NgayCap, \"Ngày cấp CMND\", ImportDataType.Date, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.CMND_NoiCap, \"Nơi cấp CMND\", ImportDataType.Option, false, lNoiCapCMND, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.CCCD_NgayCap, \"Ngày cấp CCCD\", ImportDataType.Date, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.CCCD_NoiCap, \"Nơi cấp CCCD\", ImportDataType.Option, false, lNoiCapCMND, null);\n                                            if (r != null)\n                                            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ImportController.cs",
+      "source_sha256": "37975ac34dda1283d0eed73d67cbe5b29b1f2062e25e52225a877f76bf920b2b",
+      "range": {
+        "kind": "text",
+        "start_line": 366,
+        "end_line": 369,
+        "start_byte_offset": 20073,
+        "end_byte_offset": 20182,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                                notes.Add(r);\n                                            }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ImportController.cs",
+      "source_sha256": "37975ac34dda1283d0eed73d67cbe5b29b1f2062e25e52225a877f76bf920b2b",
+      "range": {
+        "kind": "text",
+        "start_line": 561,
+        "end_line": 592,
+        "start_byte_offset": 31734,
+        "end_byte_offset": 33567,
+        "start_byte_column": 55,
+        "end_byte_column": 0
+      },
+      "content": "ckCol(item.TuNgay, \"Từ ngày\", ImportDataType.Date, true, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.SoHD, \"Số HĐ\", ImportDataType.String, true, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n                                            //r = CheckCol(item.LuongCoBan, \"Lương cơ bản\", ImportDataType.Decimal, true, null, null);\n                                            //if (r != null)\n                                            //{\n                                            //    notes.Add(r);\n                                            //}\n\n                                            r = CheckCol(item.LuongDongBH, \"Lương đóng BH\", ImportDataType.Decimal, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.ViTriNguoiDaiDien, \"Vị trí công tác người đại diện\", ImportDataType.Option, false, pos, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            if (notes.Count > 0)\n                                            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ImportController.cs",
+      "source_sha256": "37975ac34dda1283d0eed73d67cbe5b29b1f2062e25e52225a877f76bf920b2b",
+      "range": {
+        "kind": "text",
+        "start_line": 369,
+        "end_line": 391,
+        "start_byte_offset": 20182,
+        "end_byte_offset": 21629,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                            r = CheckCol(item.MST_CMND_NgayCap, \"Ngày cấp CMND ứng với MST\", ImportDataType.Date, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.MST_CMND_NoiCap, \"Nơi cấp CMND ứng với MST\", ImportDataType.Option, false, lNoiCapCMND, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.ThuongTru_Phuong, \"Phường/xã thường trú\", ImportDataType.Option, false, lWards, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.ThuongTru_Quan, \"Quận/huyện thường trú\", ImportDataType.Option, false, lDistricts, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Salary/SalaryController.cs",
+      "source_sha256": "21d4e9dd2a60c7f523fd8fe33e62fbda0e5d1324ff6216dab3eac5c356fab256",
+      "range": {
+        "kind": "text",
+        "start_line": 142,
+        "end_line": 177,
+        "start_byte_offset": 6393,
+        "end_byte_offset": 8199,
+        "start_byte_column": 30,
+        "end_byte_column": 0
+      },
+      "content": "r (int i = 0; i < list.Count; i++)\n                            {\n                                var item = list[i];\n                                var notes = new List<string>();\n                                if (item.JobPositionCode.HasValue())\n                                {\n                                    var r = ExcelStaticComponent.IsExcelValidCol(item.STT, \"Cấp\", ImportDataType.String, true, null);\n                                    if (r != null)\n                                    {\n                                        notes.Add(r);\n                                    }\n                                    var check = jobpostions.FirstOrDefault(x => x.Code == item.JobPositionCode);\n                                    if (check == null)\n                                    {\n                                        r = \"Vị trí công tác không tồn tại\";\n                                        notes.Add(r);\n                                    }\n                                    if (notes.Count > 0)\n                                    {\n                                        result.Errors.Add(new ImportErrorModel()\n                                        {\n                                            Row = i + 2 + index,\n                                            Error = true,\n                                            Message = string.Join(\"</br>\", notes)\n                                        });\n                                    }\n                                }\n                            }\n                            return Json(result, JsonRequestBehavior.AllowGet);\n                        }\n                    }\n                    break;\n                case 3:\n                    {\n                        if (model.File.HasValue())\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 28,
+        "end_line": 59,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 2571,
+        "start_byte_column": 17,
+        "end_byte_column": 0
+      },
+      "content": "tring.IsNullOrEmpty(message))\n                return message;\n\n            return WorkLogMessageObjectGuidSuffixRegex.Replace(message, \"\").Trim();\n        }\n\n        // Cùng danh sách tiền tố đang lọc bằng NOT LIKE trong EmployeeWorkLogMany (WorkLogMany.cs) —\n        // chuyển sang tính MỘT LẦN lúc ghi, lưu vào cột IsInternal, để lúc đọc lọc bằng \"=\" thay vì\n        // so chuỗi trên toàn bảng mỗi lần load /employee/WorkLogList. Thêm tiền tố mới thì sửa CẢ\n        // HAI chỗ cho tới khi WorkLogMany bỏ hẳn nhánh NOT LIKE (giữ tạm làm lưới an toàn cho các\n        // dòng ghi trước khi cột này tồn tại — xem DB/alter_EmployeeWorkLogs_IsInternal.sql).\n        private static readonly string[] InternalLoginMessagePrefixes =\n        {\n            \"login by: \", \"login by \", \"check local:\", \"user check local:\", \"user org :\",\n            \"AD domain:\", \"AD result:\", \"AD user found\", \"check email:\",\n            \"Check Email Trong Hàm CheckAndGetEmpAuth\", \"Emp Trong Hàm CheckAndGetEmpAuth\",\n            \"Auth Trong Hàm CheckAndGetEmpAuth\", \"Query Strng CheckAndGetEmpAuth\"\n        };\n\n        private static bool IsInternalLoginMessage(string message)\n        {\n            if (string.IsNullOrEmpty(message))\n                return false;\n            foreach (var prefix in InternalLoginMessagePrefixes)\n            {\n                if (message.StartsWith(prefix))\n                    return true;\n            }\n            return false;\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ImportController.cs",
+      "source_sha256": "37975ac34dda1283d0eed73d67cbe5b29b1f2062e25e52225a877f76bf920b2b",
+      "range": {
+        "kind": "text",
+        "start_line": 310,
+        "end_line": 334,
+        "start_byte_offset": 16761,
+        "end_byte_offset": 18266,
+        "start_byte_column": 64,
+        "end_byte_column": 52
+      },
+      "content": "ayChuyenDi, \"Ngày chuyển đi\", ImportDataType.Date, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n                                            r = CheckCol(item.DiemGoc, \"Điểm gốc\", ImportDataType.Option, false, lKhuVuc, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.ChieuCao, \"Chiều cao\", ImportDataType.Int, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.CanNang, \"Cân nặng\", ImportDataType.Int, false, null, null);\n                                            if (r != null)\n                                            {\n                                                notes.Add(r);\n                                            }\n\n                                            r = CheckCol(item.QuocTich, \"Quốc tịch\", ImportDataType.Option, false, lNations, null);\n                                            if (r !="
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ImportController.cs",
+      "source_sha256": "37975ac34dda1283d0eed73d67cbe5b29b1f2062e25e52225a877f76bf920b2b",
+      "range": {
+        "kind": "text",
+        "start_line": 391,
+        "end_line": 393,
+        "start_byte_offset": 21629,
+        "end_byte_offset": 21676,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                            }\n\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 9
+}

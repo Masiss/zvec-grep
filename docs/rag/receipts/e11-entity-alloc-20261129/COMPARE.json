@@ -1,0 +1,1691 @@
+{
+ "net19": 0,
+ "loss_other": 1,
+ "gain_other": 0,
+ "total_net": -2,
+ "packs_changed": 68,
+ "item_violations": 0,
+ "bytes_violations": 0,
+ "per_case": [
+  {
+   "cohort": "B64",
+   "case": "csharp1",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp10",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp13",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp14",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp15",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp16",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp17",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp18",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp19",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp2",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp20",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp21",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp22",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp23",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp24",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp25",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp26",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp27",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp28",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp29",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp3",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp30",
+   "off": 1,
+   "on": 1,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp31",
+   "off": 1,
+   "on": 1,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp32",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp4",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp5",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp6",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp7",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp8",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "csharp9",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust1",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust10",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust12",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust13",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust14",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust15",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust16",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust17",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust18",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust19",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust2",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust20",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust21",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust22",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust23",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust24",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust25",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust26",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust27",
+   "off": 1,
+   "on": 1,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust28",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust29",
+   "off": 2,
+   "on": 0,
+   "delta": -2
+  },
+  {
+   "cohort": "B64",
+   "case": "rust3",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust30",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust31",
+   "off": 1,
+   "on": 1,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust32",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust4",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust5",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust6",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust7",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust8",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "B64",
+   "case": "rust9",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC01",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC02",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC03",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC04",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC05",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC06",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC07",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC08",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC09",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC10",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC13",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC14",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC15",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC16",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC17",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC18",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC19",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC20",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC21",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC22",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC23",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HC24",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR01",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR02",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR03",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR04",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR05",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR06",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR07",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR08",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR09",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR10",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR13",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR14",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR15",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR16",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR17",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR18",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR19",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR20",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR21",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR22",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR23",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H1",
+   "case": "HR24",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC01",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC02",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC03",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC04",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC05",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC06",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC07",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC08",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC09",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC10",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC13",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC14",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC15",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC16",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC17",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC18",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC19",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC20",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC21",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC22",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC23",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SC24",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR01",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR02",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR03",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR04",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR05",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR06",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR07",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR08",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR09",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR10",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR13",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR14",
+   "off": 1,
+   "on": 1,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR15",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR16",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR17",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR18",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR19",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR20",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR21",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR22",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR23",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H2",
+   "case": "SR24",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC01",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC02",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC03",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC04",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC05",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC06",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC07",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC08",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC09",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC10",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC13",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC14",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC15",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC16",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC17",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC18",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC19",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC20",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC21",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC22",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC23",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TC24",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR01",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR02",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR03",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR04",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR05",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR06",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR07",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR08",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR09",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR10",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR11",
+   "off": 1,
+   "on": 1,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR13",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR14",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR15",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR16",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR17",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR18",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR19",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR20",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR21",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR22",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR23",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "H3",
+   "case": "TR24",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C01",
+   "off": 6,
+   "on": 6,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C02",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C03",
+   "off": 0,
+   "on": 0,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C04",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C05",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C06",
+   "off": 6,
+   "on": 6,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C07",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C08",
+   "off": 7,
+   "on": 7,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C09",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C10",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C12",
+   "off": 6,
+   "on": 6,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C13",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C14",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C15",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3C16",
+   "off": 6,
+   "on": 6,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R01",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R02",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R03",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R04",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R05",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R06",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R07",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R08",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R09",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R10",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R11",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R12",
+   "off": 4,
+   "on": 4,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R13",
+   "off": 6,
+   "on": 6,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R14",
+   "off": 5,
+   "on": 5,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R15",
+   "off": 3,
+   "on": 3,
+   "delta": 0
+  },
+  {
+   "cohort": "v31",
+   "case": "H3R16",
+   "off": 2,
+   "on": 2,
+   "delta": 0
+  }
+ ]
+}

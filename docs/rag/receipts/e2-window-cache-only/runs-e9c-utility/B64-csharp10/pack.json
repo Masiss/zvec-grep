@@ -1,0 +1,833 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SettingController.cs",
+      "source_sha256": "e8d9a25d23e5cbb1d166a597398417be5826561432c9c6b31c97782f37fbd280",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 59,
+        "start_byte_offset": 538,
+        "end_byte_offset": 2090,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult SettingView(string view, string tab, string section)\n        {\n\n            switch (view.ToLower())\n            {\n                case \"general\":\n                    {\n                        var coms = _coreService.OptionValueBaseList(\"CongTyTinhLuong\");\n                        ViewData[\"CongTyTinhLuong\"] = coms;\n                        ViewData[\"Executors\"] = _cbService.CbExecutorConfigMany(new SearchCbExecutorConfigModel() { });\n                        ViewData[\"Positions\"] = _coreService.JobPositionBaseList();\n\n                        ViewData[\"Processes\"] = _coreService.ProcessMany(new SearchProcessModel()\n                        {\n                            ModuleCode = \"CB\",\n                            Notify = false\n                        }, new OptionResult()).Many;\n                    }\n                    break;\n                case \"chamcong\":\n                    {\n                        //General(tab, section);\n\n                        var pos = _coreService.JobPositionBaseList();\n                        ViewData[\"Positions\"] = pos;\n                    }\n                    break;\n                case \"phucap\":\n                    {\n\n\n                        var pos = _coreService.OptionValueBaseList(\"LoaiPhuCap\");\n                        ViewData[\"LoaiPhuCap\"] = pos;\n                    }\n                    break;\n            }\n\n            ViewData[\"View\"] = view;\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Cb/Partials/Setting/\" + view + \".cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 220,
+        "end_line": 261,
+        "start_byte_offset": 7798,
+        "end_byte_offset": 9554,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult SettingView(string view, string tab, string section)\n        {\n\n            switch (view.ToLower())\n            {\n                case \"area\":\n                    {\n                        if (!tab.HasValue())\n                        {\n                            tab = \"1\";\n                        }\n                        ViewData[\"Tab\"] = tab;\n                    }\n                    break;\n                case \"chamcong\":\n                    {\n                        //General(tab, section);\n                        ViewData[\"Sec\"] = section;\n                        var pos = _coreService.JobPositionBaseList();\n                        ViewData[\"Positions\"] = pos;\n                        ViewData[\"LoaiBoPhan\"] = _coreService.OptionValueBaseList(\"LoaiBoPhan\");\n                        ViewData[\"OrgTypeConfigs\"] = _cbService.CbOrgTypeConfigList(false);\n                        ViewData[\"LoaiQuyetDinh\"] = _coreService.OptionValueBaseList(\"LoaiQuyetDinh\");\n\n                        ViewData[\"Orgs\"] = _coreService.OrganizationBaseList();\n\n                    }\n                    break;\n                case \"leaverequest\":\n                    {\n                        //General(tab, section);\n                        ViewData[\"Sec\"] = section;\n                        var pos = _coreService.JobPositionBaseList();\n                        ViewData[\"Positions\"] = pos;\n                        ViewData[\"LoaiBoPhan\"] = _coreService.OptionValueBaseList(\"LoaiBoPhan\");\n                        ViewData[\"OrgTypeConfigs\"] = _cbService.CbOrgTypeConfigList(false);\n                        ViewData[\"LoaiQuyetDinh\"] = _coreService.OptionValueBaseList(\"LoaiQuyetDinh\");\n                    }\n                    break;\n\n            }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 17,
+        "start_byte_offset": 214,
+        "end_byte_offset": 500,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class IndexViewModel\n    {\n        public bool HasPassword { get; set; }\n        public IList<UserLoginInfo> Logins { get; set; }\n        public string PhoneNumber { get; set; }\n        public bool TwoFactor { get; set; }\n        public bool BrowserRemembered { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 261,
+        "end_line": 263,
+        "start_byte_offset": 9554,
+        "end_byte_offset": 9688,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            ViewData[\"View\"] = view;\n            return PartialView(\"~/Views/2.0/Web/Setting/Partials/\" + view + \".cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/CodeSyntax.cs",
+      "source_sha256": "b265c156f8c63161a8307279a81b696fa1959ec8ec749af4d662f2ddb280ca05",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 25,
+        "start_byte_offset": 711,
+        "end_byte_offset": 741,
+        "start_byte_column": 8,
+        "end_byte_column": 38
+      },
+      "content": "public int Index { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Image/EmployeeController.cs",
+      "source_sha256": "2ecd7d8c25a8d4dd64068cd62886b8b16782f11df81b61c8bbd7f7230439740c",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 144,
+        "start_byte_offset": 3358,
+        "end_byte_offset": 4846,
+        "start_byte_column": 97,
+        "end_byte_column": 5
+      },
+      "content": "intF(120f, 222f));\n\n                    }\n\n                    var temp = folder + \"/nsm-\" + emp.Id + \".png\";\n                    bitmap.Save(Server.MapPath(temp), ImageFormat.Png);//save the image file\n                    images.Add(new System.Drawing.Bitmap(Server.MapPath(temp)));\n                }\n\n                if (emp.Avatar.HasValue())\n                {\n                    images.Add(new System.Drawing.Bitmap(FileComponent.GetFullPath(emp.Avatar)));\n                }\n\n                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(finalImage))\n                {\n                    //set background color\n                    g.Clear(System.Drawing.Color.Transparent);\n\n                    //go through each image and draw it on the final image \n                    g.DrawImage(images[0], new System.Drawing.Rectangle(0, 0, 600, 336));\n                    if (images.Count > 1)\n                    {\n                        g.DrawImage(images[1], new System.Drawing.Rectangle(390, 100, 105, 135));\n                    }\n                }\n\n                foreach (var bitmap in images)\n                {\n                    bitmap.Dispose();\n                }\n\n                finalImage.Save(ms, ImageFormat.Png);\n\n                using (Image img = Image.FromStream(ms, true))\n                {\n                    img.Save(Server.MapPath(desc), ImageFormat.Png);\n                }\n\n\n                finalImage.Dispose();\n            }\n\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DeveloperController.cs",
+      "source_sha256": "c29fec7d0e4d64733dda47935b3dac33d75e84b1cd9ecb51637f6cc43f553505",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 54,
+        "start_byte_offset": 1261,
+        "end_byte_offset": 1496,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult FeatureViewMany(SearchFeatureModel model, OptionResult option)\n        {\n            var result = _coreService.FeatureViewMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/OtherCategoryController.cs",
+      "source_sha256": "9f7ddfa32559550fa9fc2123d6075d38061f4c308068e1880898bdcc4f8e4d6c",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 25,
+        "start_byte_offset": 475,
+        "end_byte_offset": 647,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ProcedureView()\n        {\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Category/Partials/ProcedureView.cshtml\");\n\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/AllocationMethods/AllocationMethodModels.cs",
+      "source_sha256": "48962f74c637355ded3770cabb2ce708a1d52a28d67d5b0a628654d61831f6d5",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 13,
+        "start_byte_offset": 192,
+        "end_byte_offset": 279,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class AllocationMethodViewModel : AllocationMethod\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/TemplateController.cs",
+      "source_sha256": "856c7b0c86a9cd42a8345898b875c4b7405575b801818f5777e798996a12877c",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 15,
+        "start_byte_offset": 279,
+        "end_byte_offset": 401,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index(string view)\n        {\n            ViewData[\"View\"] = view;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Procedures/ProcedureModels.cs",
+      "source_sha256": "3584c105dc523ea5c99eb7827f5d53c9b071a08c3a0f0e00433663b30e5c22fb",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 20,
+        "start_byte_offset": 445,
+        "end_byte_offset": 628,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class ProcedureViewModel : Procedure\n    {\n        public OptionValueViewModel ObjLoaiThuTuc { get; set; }\n        public OptionValueViewModel ObjNhomThuTuc { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationMany.cs",
+      "source_sha256": "17d445d4ff2cf9e1b22a912424fbbca39741d83e3a1ea285410bd16b2f4fbcfd",
+      "range": {
+        "kind": "text",
+        "start_line": 1177,
+        "end_line": 1189,
+        "start_byte_offset": 42654,
+        "end_byte_offset": 43054,
+        "start_byte_column": 104,
+        "end_byte_column": 9
+      },
+      "content": "oList();\n                    foreach (var p in pos)\n                    {\n                        var ep = emps.FirstOrDefault(x => x.JobPositionId == p);\n                        if (ep != null)\n                        {\n                            item.ListIndirectManagers.Add(ep);\n                        }\n                    }\n                }\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 131,
+        "end_line": 184,
+        "start_byte_offset": 5141,
+        "end_byte_offset": 6849,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "st]\n        public ActionResult DeleteEvaluationCriteriaByIds(List<int> ids)\n        {\n            foreach (var id in ids)\n            {\n                _kpiService.DeleteKpiEvaluationCriteria(id);\n            }\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult UpdateKpiYearDetailByEvaluation(bool all, int? id, int cap)\n        {\n            var model = new UpdateKpiYearDetailModel\n            {\n                Cap = cap,\n                All = all,\n                Id = id ?? 0\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/UpdateEvaluationCriteriaEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult UpdateKpiYearDetailByEvaluation(UpdateKpiYearDetailModel model)\n        {\n            _kpiService.UpdateKpiYearDetailByEvaluation(model);\n            return Json(model, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Tiêu chí đánh giá thái độ - hành vi\n\n        public ActionResult AttitudeEvaluationCriterias()\n        {\n            return View();\n        }\n\n        public ActionResult AttitudeEvaluationCriteriaEdit(int? id)\n        {\n            var model = new KpiAttitudeEvaluationCriteriaViewModel()\n            {\n            };\n            if (id.HasValue)\n            {\n                model = _kpiService.KpiAttitudeEvaluationCriteriaOne(id.Value);\n            }\n\n            ViewData[\"ListNhomThaiDoHanhViKPI\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"NhomThaiDoHanhViKPI\"\n            }, new OptionResult { Unlimited = true }).Many;\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 99,
+        "start_byte_offset": 2104,
+        "end_byte_offset": 3891,
+        "start_byte_column": 53,
+        "end_byte_column": 0
+      },
+      "content": "RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n                            var options = _coreService.OrganizationViewMany(new SearchOrganizationModel\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationModels.cs",
+      "source_sha256": "2839d0ef463e5009452b0ceb13ecca253c9ccafa93cca6d2553b9180a8519660",
+      "range": {
+        "kind": "text",
+        "start_line": 106,
+        "end_line": 114,
+        "start_byte_offset": 4297,
+        "end_byte_offset": 4720,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class OrganizationListViewViewModel : OrganizationListView\n    {\n        public EmployeeBaseView Owner { get; set; }\n        public List<EmployeeBaseView> ListIndirectManagers { get; set; }\n        public EmployeeBaseView ObjCreatedBy { get; set; }\n        public EmployeeBaseView ObjUpdatedBy { get; set; }\n        public BaseItem ObjLoaiBoPhan { get; set; }\n        public BaseItem ObjTrangThai { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 35,
+        "start_byte_offset": 1165,
+        "end_byte_offset": 1239,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/HomeController.cs",
+      "source_sha256": "28224ccca0f497524fc28937f9df4133d6b5a5761ae65ecf7fc209eb723b86b3",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 17,
+        "start_byte_offset": 333,
+        "end_byte_offset": 407,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportController.cs",
+      "source_sha256": "315cf86e9f191f005d3d5ba40a2e04343434a3f6fde92bf23d90708f6c85903b",
+      "range": {
+        "kind": "text",
+        "start_line": 24,
+        "end_line": 27,
+        "start_byte_offset": 703,
+        "end_byte_offset": 777,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Document/DocumentController.cs",
+      "source_sha256": "4f9141d0aaa4f24f3fdfb392734e649ce61b68376e4dc1ac0d8ec77aea36f622",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 11,
+        "start_byte_offset": 154,
+        "end_byte_offset": 228,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorkingExport.cs",
+      "source_sha256": "6aeea7b3756b7929ed159ba465bbadf811dc894288cda6acf7dbc5ba5b9ec1d5",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Evaluate/EvaluateController.cs",
+      "source_sha256": "58085b9cfb97acb22feb3d2e6332144b622abc6bccfc19fd2253522a2d0d4b40",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 10,
+        "start_byte_offset": 126,
+        "end_byte_offset": 200,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DeveloperController.cs",
+      "source_sha256": "c29fec7d0e4d64733dda47935b3dac33d75e84b1cd9ecb51637f6cc43f553505",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 23,
+        "start_byte_offset": 616,
+        "end_byte_offset": 690,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeAuth.cs",
+      "source_sha256": "1532a89a086a0ffb4d2050265afd7cf63f367b249c96c25a1db8a2d85012802c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeBirthdayPostRemindView.cs",
+      "source_sha256": "2022d1e2bc9881d139b4e00e7f700a56c05cca5469e3b25e5bd34791819a592d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Termination/TerminationController.cs",
+      "source_sha256": "dbd986bb1d7ca41d8d5738de0114a06b8a773b3f7d2e5a39cfe632a83a1cce68",
+      "range": {
+        "kind": "text",
+        "start_line": 61,
+        "end_line": 65,
+        "start_byte_offset": 1912,
+        "end_byte_offset": 2034,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index(string code)\n        {\n            ViewData[\"Code\"] = code;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeCertificate.cs",
+      "source_sha256": "a21b9e07ed4e492c52c4a37d052166f56fd1243d7765e435177290a7ea04a550",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequest.cs",
+      "source_sha256": "f7ec57815cbfc103c28d2858205178e17b5afad6a751a4c797ba8f43f962cc0c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/OtherCategoryController.cs",
+      "source_sha256": "9f7ddfa32559550fa9fc2123d6075d38061f4c308068e1880898bdcc4f8e4d6c",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 302,
+        "end_byte_offset": 475,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CategoryController\n    {\n        #region THỦ TỤC\n\n        public ActionResult Procedures()\n        {\n            return View();\n\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Categories/OtherCategoryController.cs",
+      "source_sha256": "9f7ddfa32559550fa9fc2123d6075d38061f4c308068e1880898bdcc4f8e4d6c",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 67,
+        "start_byte_offset": 647,
+        "end_byte_offset": 2099,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult ProcedureList(SearchProcedureModel model, OptionResult option)\n        {\n            var result = _coreService.ProcedureMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ProcedureEdit(int? id)\n        {\n            var model = new ProcedureViewModel();\n            if (id.HasValue)\n            {\n                model = _coreService.ProcedureOne(id.Value);\n            }\n\n            ViewData[\"lstLoaiThuTuc\"] = _coreService\n                .OptionValueMany(new SearchOptionValueModel() { Type = \"LoaiThuTuc\", Cache = true },\n                    new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"lstNhomThuTuc\"] = _coreService\n                .OptionValueMany(new SearchOptionValueModel() { Type = \"NhomThuTuc\", Cache = true },\n                    new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Category/Partials/ProcedureEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult DeleteProcedureByIds(List<int> ids)\n        {\n            _coreService.DeleteProcedureByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region NƠI ĐĂNG KÝ KHÁM CHỮA BỆNH\n\n        public ActionResult HealthCares()\n        {\n            return View();\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeModels.cs",
+      "source_sha256": "37ec5c3d66627ee6c87c74b4fa6ceef4fb08774c1efff99d6468e3346e3f1896",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 21,
+        "start_byte_offset": 768,
+        "end_byte_offset": 842,
+        "start_byte_column": 8,
+        "end_byte_column": 82
+      },
+      "content": "public List<EmployeeOrganizationViewViewModel> Organizations { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDetail.cs",
+      "source_sha256": "1fbc92e66e16b2ba72c7d23073d4ec1a4ef42d177e1d164799dbf220817d414c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDocument.cs",
+      "source_sha256": "43ba8635576a6c29a9f6b069a9a80e86587e4cfbb75fb4866b1b2cd26b327db2",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeModels.cs",
+      "source_sha256": "37ec5c3d66627ee6c87c74b4fa6ceef4fb08774c1efff99d6468e3346e3f1896",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 60,
+        "start_byte_offset": 2472,
+        "end_byte_offset": 2546,
+        "start_byte_column": 8,
+        "end_byte_column": 82
+      },
+      "content": "public List<EmployeeOrganizationViewViewModel> Organizations { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestEducationLevel.cs",
+      "source_sha256": "2e937aea2b65576c0d0590d1390ef7d7ad553fd676483abb062c255928f9ec22",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeModels.cs",
+      "source_sha256": "37ec5c3d66627ee6c87c74b4fa6ceef4fb08774c1efff99d6468e3346e3f1896",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 459,
+        "start_byte_offset": 19632,
+        "end_byte_offset": 19706,
+        "start_byte_column": 8,
+        "end_byte_column": 82
+      },
+      "content": "public List<EmployeeOrganizationViewViewModel> Organizations { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestExperience.cs",
+      "source_sha256": "4c63eb0dd6cfd1e5a9df66676c9926eb441ca3e34d958a278f93848e3335975e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/RestoreController.cs",
+      "source_sha256": "2c268d6d1ef6756f934041d252b582a0fc8f38c0857857152fcb492418dd0b3b",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 65,
+        "start_byte_offset": 1348,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ManeuveRestoresByApprover(SearchManeuveRestoreModel model, OptionResult option)\n        {\n            var data = _manService.ManeuveRestoreByApprover(model, option);\n\n            var result = new QueryResult<ManeuveRestoreMobileListItem>()\n            {\n                Many = new List<ManeuveRestoreMobileListItem>(),\n                Count = data.Count\n            };\n\n            foreach (var item in data.Many)\n            {\n                result.Many.Add(new ManeuveRestoreMobileListItem\n                {\n                    Id = item.Id,\n                    Code = item.Code,\n                    NgayDeNghi = item.CreatedDate.FormatDateTime(),\n                    OrganizationName = item.ObjOrganization.IfNotNull(x => x.Name, \"\"),\n                    Status = item.Status\n                });\n            }\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/RecruitmentController.cs",
+      "source_sha256": "e3c4eb2fcc279ad54511fc4cc54633b23ef5f451a4683b31a962081f1b020b34",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 48,
+        "start_byte_offset": 1118,
+        "end_byte_offset": 1306,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EvaluationCriteriaView()\n        {\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/EvaluationCriteriaView.cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestFamilyRelation.cs",
+      "source_sha256": "e973c427adf213342bea6c8e925e9b31ef162792bcd3fb845cb7c8abdd57f411",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestHistoryDetail.cs",
+      "source_sha256": "378d125bfc54d664c84034a73bd4e2532efba52e7d8b02f6abf5afef1431b706",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationModels.cs",
+      "source_sha256": "2839d0ef463e5009452b0ceb13ecca253c9ccafa93cca6d2553b9180a8519660",
+      "range": {
+        "kind": "text",
+        "start_line": 56,
+        "end_line": 75,
+        "start_byte_offset": 2130,
+        "end_byte_offset": 3188,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class OrganizationViewModel : OrganizationView\n    {\n        public int? CountRow { get; set; }\n        public int TotalChild { get; set; }\n        public BaseItem ObjLoaiHinhDuAn { get; set; }\n        public BaseItem OrgLevel { get; set; }\n        public BaseItem ObjKhuVuc { get; set; }\n        public BaseItem ObjCountry { get; set; }\n        public List<OrganizationPositionViewModel> Positions { get; set; }\n        public EmployeeBaseView Owner { get; set; }\n        public List<EmployeeBaseView> ListIndirectManagers { get; set; }\n        public List<EmployeeOrganizationViewViewModel> Employees { get; set; }\n        public List<BiddingPackageViewModel> Packages { get; set; }\n        public EmployeeBaseView Secretary { get; set; }\n        public EmployeeBaseView ObjConcurrentlyManager { get; set; }\n        public EmployeeBaseView ObjCreatedBy { get; set; }\n        public EmployeeBaseView ObjUpdatedBy { get; set; }\n        public List<OrganizationDistanceViewModel> Distances { get; set; }\n        public string CbName { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

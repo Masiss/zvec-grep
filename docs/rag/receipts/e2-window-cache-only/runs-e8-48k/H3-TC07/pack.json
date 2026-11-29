@@ -1,0 +1,608 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureOne.cs",
+      "source_sha256": "e8381f3e1346fd6b3d8c9671a7cc2e4293a9954fc78e82dab237e7451dc6484a",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 21,
+        "start_byte_offset": 3,
+        "end_byte_offset": 521,
+        "start_byte_column": 3,
+        "end_byte_column": 0
+      },
+      "content": "using System;\nusing System.Linq;\nusing DBContext.Core.Entities;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public EmailSignature EmailSignatureOne(Guid id)\n        {\n            var sql = \"select top 1 l.* \" +\n                      \"from EmailSignatures l \" +\n                      \"where l.Id = \" + id;\n\n            CheckDbConnect();\n            var result = Context.Database.SqlQuery<EmailSignature>(sql).FirstOrDefault();\n            return result;\n        }\n    }\n}\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/EmailSignature.cs",
+      "source_sha256": "58b70ca9ef3455d7b56c4cbd73e9deb7b0c88c16e862cafd759031ea2b7d37fa",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 25,
+        "start_byte_offset": 424,
+        "end_byte_offset": 856,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class EmailSignature\n    {\n        public int Id { get; set; }\n        public System.Guid UserId { get; set; }\n        public string Detail { get; set; }\n        public int Status { get; set; }\n        public System.DateTime CreatedDate { get; set; }\n        public System.DateTime UpdatedDate { get; set; }\n    }\n}\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 55,
+        "start_byte_offset": 1454,
+        "end_byte_offset": 1787,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteEmailSignatureByIds(List<int> ids)\n        {\n            CheckDbConnect();\n            var str = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\"update EmailSignatures set Status = -1 where Id in (\" + str + \")\");\n            LogDelete(\"xóa chữ ký email\", \"EmailSignature\", str);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 91,
+        "end_line": 91,
+        "start_byte_offset": 6624,
+        "end_byte_offset": 6690,
+        "start_byte_column": 8,
+        "end_byte_column": 74
+      },
+      "content": "public virtual DbSet<EmailSignature> EmailSignatures { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureModels.cs",
+      "source_sha256": "6080e7fbe3b3688c65698ebaf5185234bb54395182bcd149743d33c65add4bc5",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 10,
+        "start_byte_offset": 121,
+        "end_byte_offset": 251,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class EmailSignatureEditModel: EmailSignature\n    {\n        [AllowHtml]\n        public string DetailStr { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 47,
+        "start_byte_offset": 247,
+        "end_byte_offset": 1444,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public EmailSignature EmailSignatureCommand(EmailSignatureEditModel model)\n        {\n            CheckDbConnect();\n\n            var w = Context.EmailSignatures.FirstOrDefault(x => x.UserId == model.UserId);\n\n            if (w != null)\n            {\n                var notes = new List<string>()\n                {\n                    ChangeCompare(\"nội dung chữ ký cá nhân\", w.Detail, model.DetailStr),\n                };\n                w.Detail = model.DetailStr;\n                Context.SaveChanges();\n\n                LogEdit(\"sửa chữ ký email\", \"EmailSignature\", w.Id.ToString(), notes);\n            }\n            else\n            {\n\n                var s = new EmailSignature\n                {\n                    Id = 0,\n                    UserId = model.UserId,\n                    CreatedDate = DateTime.Now,\n                    UpdatedDate = DateTime.Now,\n                    Detail = model.DetailStr\n                };\n\n                Context.EmailSignatures.Add(s);\n                Context.SaveChanges();\n\n                LogCreate(\"tao mới chữ ký email\", \"EmailSignature\", s.Id.ToString());\n                return s;\n            }\n            return null;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 11,
+        "start_byte_offset": 200,
+        "end_byte_offset": 247,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 49,
+        "start_byte_offset": 1444,
+        "end_byte_offset": 1454,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureCommand.cs",
+      "source_sha256": "f9110c2a30a517ac105b763edd9fc9155ab81ffb929b9dcc499dba1ededd0324",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 56,
+        "start_byte_offset": 1787,
+        "end_byte_offset": 1793,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureModels.cs",
+      "source_sha256": "6080e7fbe3b3688c65698ebaf5185234bb54395182bcd149743d33c65add4bc5",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte_offset": 67,
+        "end_byte_offset": 114,
+        "start_byte_column": 10,
+        "end_byte_column": 57
+      },
+      "content": "Service.Core.Executes.Employees.EmailSignatures"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 13,
+        "start_byte_offset": 49,
+        "end_byte_offset": 476,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "{\n    /// <summary>\n    /// Đánh dấu tên tiếng Việt cho một entity class, để hệ thống logging tự nhận diện\n    /// mà không cần cập nhật từ điển trong WorkLogResource.cs.\n    /// Dùng cho entity mới; entity cũ vẫn map qua từ điển.\n    /// </summary>\n    /// <example>\n    /// [LogDisplay(\"Phiếu yêu cầu mới\")]\n    /// public partial class NewRequest { }\n    /// </example>"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 130,
+        "end_line": 158,
+        "start_byte_offset": 4847,
+        "end_byte_offset": 5918,
+        "start_byte_column": 35,
+        "end_byte_column": 9
+      },
+      "content": " 0)\n                    {\n                        return SendEmail(d);\n                    }\n\n                    return new CommandResult<EmailTask>(true);\n                }\n\n                return new CommandResult<EmailTask>(\"Không tìm thấy nội dung email cần gửi\");\n            }\n            catch (DbEntityValidationException e)\n            {\n                var message = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 466,
+        "end_line": 476,
+        "start_byte_offset": 18306,
+        "end_byte_offset": 18686,
+        "start_byte_column": 30,
+        "end_byte_column": 9
+      },
+      "content": "veChanges();\n                    return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Không tìm thấy người nhận emails\", email);\n                }\n            }\n\n            email.Status = 3;\n            email.Error = message.Sub(2990);\n            Context.SaveChanges();\n\n            return new CommandResult<EmailTask>(false, message, email);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 247,
+        "start_byte_offset": 8792,
+        "end_byte_offset": 9478,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<ReceiverMailItem> GetReceiverByListEmail(string emailStr)\n        {\n            var result = new List<ReceiverMailItem>();\n            if (emailStr.HasValue())\n            {\n                CheckDbConnect();\n                foreach (var email in emailStr.Split(';').Where(x => x != \"\").ToList())\n                {\n                    var item = Context.EmployeeTokenViews.Where(x => x.EmailCongTy == email).FirstOrDefault();\n                    if (item != null)\n                    {\n                        result.Add(new ReceiverMailItem() { EmailCongTy = email, Id = item.Id });\n                    }\n                }\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 324,
+        "end_line": 378,
+        "start_byte_offset": 12289,
+        "end_byte_offset": 14109,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public CommandResult<EmailTask> SendEmail(EmailTask email)\n        {\n            CheckDbConnect();\n            var settings = AppSettingMany(true);\n\n            var sender = new EmailComponent(this);\n\n            var controls = Context.ConsoleControls.ToList();\n            var t1 = controls.FirstOrDefault(x => x.Code == \"Email\");\n\n            bool allowSent;\n            string message;\n\n            var exceptions = settings.GetValue(\"general\", \"exception_email\");\n\n            allowSent = true;\n            message = \"\";\n            if (t1.Status == 0)\n            {\n                allowSent = false;\n                message = \"Chức năng gửi email của hệ thống đang ở chế độ OFF\";\n            }\n            else\n            {\n                if (email.Module.HasValue())\n                {\n                    var m = controls.FirstOrDefault(x => x.Code == email.Module);\n                    if (m != null)\n                    {\n                        if (m.Status == 0)\n                        {\n                            allowSent = false;\n                            message = \"Chức năng gửi email của phân hệ đang ở chế độ OFF\";\n                        }\n                    }\n                }\n            }\n\n            if (allowSent)\n            {\n                if (email.Receivers.HasValue())\n                {\n                    email.Receivers = RemoveException(email.Receivers, exceptions);\n\n                    if (email.CC.HasValue())\n                    {\n                        email.CC = RemoveException(email.CC, exceptions);\n                    }\n\n                    if (IsNotException(email, exceptions))\n                    {\n                        var eo = new MailObj()\n                        {\n                            Subject = email.Subject\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 23,
+        "start_byte_offset": 481,
+        "end_byte_offset": 789,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]\n    public sealed class LogDisplayAttribute : Attribute\n    {\n        public string DisplayName { get; }\n\n        public LogDisplayAttribute(string displayName)\n        {\n            DisplayName = displayName;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 378,
+        "end_line": 409,
+        "start_byte_offset": 14109,
+        "end_byte_offset": 15577,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                        };\n                        if (email.BodyPath.HasValue())\n                        {\n                            var fp = FileComponent.GetFullPath(email.BodyPath);\n                            if (!System.IO.File.Exists(fp))\n                            {\n                                email.Status = 2;\n                                email.Error = \"Không tìm thấy file nội dung: \" + fp;\n                                Context.SaveChanges();\n                                Console.WriteLine(email.Id + \" - Khong tim thay file : \" + fp);\n                            }\n                            else\n                            {\n\n                                eo.Body = System.IO.File.ReadAllText(fp);\n\n                                eo.To = email.Receivers.Split(';').Where(x => x != \"\").ToList();\n\n                                if (email.CC.HasValue())\n                                {\n                                    eo.Cc = email.CC.Split(';').Where(x => x != \"\").ToList();\n                                }\n\n                                if (email.Attachs.HasValue())\n                                {\n                                    eo.Attachs = email.Attachs.Split(';').Where(x => x != \"\").ToList();\n                                }\n\n                                if (email.AlternateViews.HasValue())\n                                {\n                                    var js = new JavaScriptSerializer();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 792,
+        "end_line": 839,
+        "start_byte_offset": 37511,
+        "end_byte_offset": 39260,
+        "start_byte_column": 12,
+        "end_byte_column": 0
+      },
+      "content": "                        }\n\n\n\n\n\n\n                                    var cc = _coreService.EmployeeBaseViewOne(new SearchEmployeeModel()\n                                    {\n                                        JobPositionId = Int32.Parse(_settings.GetValue(\"general\", \"TPQTNNL\"))\n                                    });\n\n                                    if (cc != null)\n                                    {\n                                        em.Cc = new List<string>()\n                                {\n                                    cc.EmailCongTy\n                                };\n                                    }\n                                }\n\n                            }\n\n                        }\n\n                    }\n                    break;\n                case \"TuChoi\":\n                    {\n                        var sc = _recService.RecruitmentStageCandidateListViewOne(\n                            new SearchRecruitmentStageCandidateModel()\n                            {\n                                Id = model.ScId\n                            });\n                        if (sc != null)\n                        {\n                            em.Receivers.Add(sc.Email);\n\n                            var email = _coreService.EmailTemplateOneByCode(\"00006\");\n                            if (email != null)\n                            {\n                                em.Subject = email.Subject;\n                                var content = email.Detail;\n                                if (content.HasValue())\n                                {\n                                    //var eData = _coreService.OptimizeEmailData(new EmailTemplateHtmlRenderModel\n                                    //{\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 610,
+        "end_line": 663,
+        "start_byte_offset": 24036,
+        "end_byte_offset": 25825,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public CommandResult<EmailTask> SendEmailWithBody(EmailTask email, string body)\n        {\n            CheckDbConnect();\n            var settings = AppSettingMany(true);\n\n            var sender = new EmailComponent(this);\n\n            var controls = Context.ConsoleControls.ToList();\n            var t1 = controls.FirstOrDefault(x => x.Code == \"Email\");\n\n            bool allowSent;\n            string message;\n\n            var exceptions = settings.GetValue(\"general\", \"exception_email\");\n\n            allowSent = true;\n            message = \"\";\n            if (t1.Status == 0)\n            {\n                allowSent = false;\n                message = \"Chức năng gửi email của hệ thống đang ở chế độ OFF\";\n            }\n            else\n            {\n                if (email.Module.HasValue())\n                {\n                    var m = controls.FirstOrDefault(x => x.Code == email.Module);\n                    if (m != null)\n                    {\n                        if (m.Status == 0)\n                        {\n                            allowSent = false;\n                            message = \"Chức năng gửi email của phân hệ đang ở chế độ OFF\";\n                        }\n                    }\n                }\n            }\n\n            if (allowSent)\n            {\n                if (email.Receivers.HasValue())\n                {\n                    email.Receivers = RemoveException(email.Receivers, exceptions);\n\n                    if (email.CC.HasValue())\n                    {\n                        email.CC = RemoveException(email.CC, exceptions);\n                    }\n\n                    if (IsNotException(email, exceptions))\n                    {\n                        var eo = new MailObj()\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1509,
+        "end_line": 1529,
+        "start_byte_offset": 58167,
+        "end_byte_offset": 59581,
+        "start_byte_column": 59,
+        "end_byte_column": 0
+      },
+      "content": "NION ALL SELECT N'{0}', {1}\", lbl, sort);\n                }\n            }\n\n            int lastSort = buckets.Count + 1;\n            caseLevel.AppendFormat(\"\\r\\n                ELSE N'{0}'\", lastLabel);\n            caseSort.AppendFormat( \"\\r\\n                ELSE {0}\",    lastSort);\n            fullBuckets.AppendFormat(\"\\r\\n        UNION ALL SELECT N'{0}', {1}\", lastLabel, lastSort);\n\n            // --- WHERE conditions ---\n            string wOrg      = orgStr.HasValue()      ? string.Format(\"AND w.OrganizationId IN  (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", orgStr)       : \"\";\n            string wExcOrg   = excludeOrg.HasValue()  ? string.Format(\"AND w.OrganizationId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", excludeOrg) : \"\";\n            string wUncntPos = uncountPos.HasValue()  ? string.Format(\"AND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos)  : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)    : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 693,
+        "end_line": 718,
+        "start_byte_offset": 27020,
+        "end_byte_offset": 28032,
+        "start_byte_column": 1,
+        "end_byte_column": 9
+      },
+      "content": "                           lg++;\n\n                            if (!er.Success)\n                            {\n                                Thread.Sleep(300);\n                            }\n                        }\n\n                        if (!er.Success)\n                        {\n                            LogError(er.Message, \"SendEmail\");\n                        }\n                        return new CommandResult<EmailTask>(er.Success, er.Message, email);\n                    }\n                    else\n                    {\n                        return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Email chứa địa chỉ ngoại lệ.\", email);\n                    }\n                }\n                else\n                {\n                    return new CommandResult<EmailTask>(false, \"Gửi email thất bại: Không tìm thấy người nhận emails\", email);\n                }\n            }\n            return new CommandResult<EmailTask>(false, message, email);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1506,
+        "end_line": 1509,
+        "start_byte_offset": 57824,
+        "end_byte_offset": 58167,
+        "start_byte_column": 15,
+        "end_byte_column": 59
+      },
+      "content": " {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n                    caseSort.AppendFormat( \"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN {2}\",    fromM, toM, sort);\n                    fullBuckets.AppendFormat(\"\\r\\n        U"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1529,
+        "end_line": 1530,
+        "start_byte_offset": 59581,
+        "end_byte_offset": 59594,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        CASE\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 476,
+        "end_line": 488,
+        "start_byte_offset": 18686,
+        "end_byte_offset": 19051,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public CommandResult<EmailTask> SendEmailWithoutRemoveException(EmailTask email)\n        {\n            CheckDbConnect();\n            var settings = AppSettingMany(true);\n\n            var sender = new EmailComponent(this);\n\n            var controls = Context.ConsoleControls.ToList();\n            var t1 = controls.FirstOrDefault(x => x.Code == \"Email\");\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Startup.cs",
+      "source_sha256": "7b5fbdd1e0ec04555996a5ad0f59753ebc1f71636a0f5afc31b92617bb06f4a5",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 71,
+        "start_byte_offset": 2313,
+        "end_byte_offset": 2762,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "\t\t\t\t\t\t\tvar userInfoResponse = await userInfoClient.GetAsync(n.ProtocolMessage.AccessToken);\n\n\t\t\t\t\t\t\tvar id = new ClaimsIdentity(n.AuthenticationTicket.Identity.AuthenticationType);\n\t\t\t\t\t\t\tid.AddClaims(userInfoResponse.Claims);\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"access_token\", n.ProtocolMessage.AccessToken));\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"id_token\", n.ProtocolMessage.IdToken));\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"exp_token\", n.ProtocolMessage.ExpiresIn));\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 608,
+        "end_line": 610,
+        "start_byte_offset": 24026,
+        "end_byte_offset": 24036,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 761,
+        "end_line": 763,
+        "start_byte_offset": 29686,
+        "end_byte_offset": 29768,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    //\tTitle = email.Subject,\n                    //\tBody = body,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 252,
+        "start_byte_offset": 9973,
+        "end_byte_offset": 9979,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 23
+}

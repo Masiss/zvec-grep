@@ -1,0 +1,623 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolCommand.cs",
+      "source_sha256": "08c5d86d65283cbc7bc7f7d27977c1bea2832a705d1d6fac849192370cd9cedf",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 41,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 15
+      },
+      "content": "using DBContext.Core.Entities;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public WorkTool CreateWorkTool(WorkTool model)\n        {\n            CheckDbConnect();\n            var w = new WorkTool\n            {\n                Id = 0,\n                CreatedDate = DateTime.Now,\n                CreatedBy = model.CreatedBy,\n                Name = model.Name,\n                Status = model.Status\n            };\n\n            if (w.Id == 0)\n            {\n                Context.WorkTools.Add(w);\n            }\n\n            Context.SaveChanges();\n\n            LogEdit(\"tạo mới dụng cụ làm việc\", \"WorkTool\", w.Id.ToString());\n\n            return w;\n        }\n\n        public WorkTool EditWorkTool(WorkTool model)\n        {\n            CheckDbConnect();\n            var w = Context.WorkTools.FirstOrDefault(x => x.Id == model.Id);\n            if (w == null)\n                return null;\n\n            var"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/WorkTool.cs",
+      "source_sha256": "3efc1077adb7f5ce75df4a68ce11f2d9dc0a6fa592d09c654b9f68d02c5035d4",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 26,
+        "start_byte_offset": 424,
+        "end_byte_offset": 883,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class WorkTool\n    {\n        public int Id { get; set; }\n        public string Keyword { get; set; }\n        public string Name { get; set; }\n        public int WarehouseId { get; set; }\n        public System.DateTime CreatedDate { get; set; }\n        public System.Guid CreatedBy { get; set; }\n        public int Status { get; set; }\n    }\n}\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 73,
+        "start_byte_offset": 2025,
+        "end_byte_offset": 2287,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult WorkToolEdit(WorkTool model)\n        {\n            var result = model.Id == 0 ? _coreService.CreateWorkTool(model) : _coreService.EditWorkTool(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 68,
+        "start_byte_offset": 1752,
+        "end_byte_offset": 2025,
+        "start_byte_column": 25,
+        "end_byte_column": 8
+      },
+      "content": "ew WorkTool();\n            if (id.HasValue)\n            {\n                model = _coreService.WorkToolOne(id.Value);\n            }\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/General/Partials/WorkToolEdit.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 76,
+        "start_byte_offset": 2287,
+        "end_byte_offset": 2313,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 67,
+        "start_byte_offset": 583,
+        "end_byte_offset": 2388,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolCommand.cs",
+      "source_sha256": "08c5d86d65283cbc7bc7f7d27977c1bea2832a705d1d6fac849192370cd9cedf",
+      "range": {
+        "kind": "text",
+        "start_line": 41,
+        "end_line": 60,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 1500,
+        "start_byte_column": 15,
+        "end_byte_column": 5
+      },
+      "content": " notes = new List<string>()\n            {\n                ChangeCompare(\"tên dụng cụ làm việc\", w.Name, model.Name)\n            };\n\n            w.Name = model.Name;\n            w.Status = model.Status;\n\n            if (w.Id == 0)\n            {\n                Context.WorkTools.Add(w);\n            }\n\n            Context.SaveChanges();\n\n            LogEdit(\"sửa dụng cụ làm việc\", \"WorkTool\", w.Id.ToString(), notes);\n\n            return w;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1506,
+        "end_line": 1530,
+        "start_byte_offset": 57824,
+        "end_byte_offset": 59594,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": " {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n                    caseSort.AppendFormat( \"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN {2}\",    fromM, toM, sort);\n                    fullBuckets.AppendFormat(\"\\r\\n        UNION ALL SELECT N'{0}', {1}\", lbl, sort);\n                }\n            }\n\n            int lastSort = buckets.Count + 1;\n            caseLevel.AppendFormat(\"\\r\\n                ELSE N'{0}'\", lastLabel);\n            caseSort.AppendFormat( \"\\r\\n                ELSE {0}\",    lastSort);\n            fullBuckets.AppendFormat(\"\\r\\n        UNION ALL SELECT N'{0}', {1}\", lastLabel, lastSort);\n\n            // --- WHERE conditions ---\n            string wOrg      = orgStr.HasValue()      ? string.Format(\"AND w.OrganizationId IN  (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", orgStr)       : \"\";\n            string wExcOrg   = excludeOrg.HasValue()  ? string.Format(\"AND w.OrganizationId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", excludeOrg) : \"\";\n            string wUncntPos = uncountPos.HasValue()  ? string.Format(\"AND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos)  : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)    : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolOne.cs",
+      "source_sha256": "84533f7d6bcc1704bc5068caecb3d418b876e6f49cfc146a70abb70fa62b1f57",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 12,
+        "start_byte_offset": 144,
+        "end_byte_offset": 299,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public WorkTool WorkToolOne(int id)\n        {\n            CheckDbConnect();\n            return Context.WorkTools.FirstOrDefault(x => x.Id == id);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 140,
+        "end_line": 140,
+        "start_byte_offset": 10329,
+        "end_byte_offset": 10383,
+        "start_byte_column": 8,
+        "end_byte_column": 62
+      },
+      "content": "public virtual DbSet<WorkTool> WorkTools { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolModels.cs",
+      "source_sha256": "7b6b9311dacc2e3281f2612e99744268da7f8355bafcdeebc131bbd378fb96e9",
+      "range": {
+        "kind": "text",
+        "start_line": 5,
+        "end_line": 8,
+        "start_byte_offset": 91,
+        "end_byte_offset": 187,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class WorkToolViewModel : WorkTool\n    {\n        public int? CountRow { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 98,
+        "start_byte_offset": 2388,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DB/Migrations/2026-09-17_steps/06_sp_Update_EmployeeHistories_HDId.sql",
+      "source_sha256": "03cd2a6fbd80c0c9d892797bf1e621270d07f6366b0ef630db2d9be9caba63cd",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 34,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1034,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "ALTER PROCEDURE [dbo].[sp_Update_EmployeeHistories_HDId]\nAS\nBEGIN\n    SET NOCOUNT ON;\n\n    ;WITH ContractRanges AS (\n        SELECT\n            CL.Id AS ContractId,\n            CL.EmployeeId,\n            CL.TG_Tu,\n            ISNULL(CL.TG_HetHanThucTe, ISNULL(CL.TG_Den, CONVERT(DATETIME, '9999-12-31'))) AS TG_Den,\n            CL.TG_HetHanThucTe,\n            CL.Priority\n        FROM dbo.ContractLabors CL\n        -- Phu luc hop dong khong tham gia tinh toan C&B\n        WHERE NOT EXISTS (\n            SELECT 1 FROM dbo.ContractTypes CT\n            WHERE CT.Code = CL.LoaiHopDong AND CT.Status >= 0 AND CT.IsPhuLucHopDong = 1\n        )\n    )\n    UPDATE EH\n    SET EH.HD_Id = CR.ContractId\n    FROM dbo.EmployeeHistories EH\n    CROSS APPLY (\n        SELECT TOP 1 CR.ContractId\n        FROM ContractRanges CR\n        WHERE CR.EmployeeId = EH.EmployeeId\n          AND EH.[Date] >= CR.TG_Tu\n          AND EH.[Date] <= CR.TG_Den\n        ORDER BY CR.Priority DESC, CR.TG_Tu DESC\n    ) AS CR\n    WHERE EH.HD_Id IS NULL OR EH.HD_Id = 0;\nEND\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1357,
+        "end_line": 1411,
+        "start_byte_offset": 51819,
+        "end_byte_offset": 53643,
+        "start_byte_column": 72,
+        "end_byte_column": 0
+      },
+      "content": "ND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos) : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)   : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr): \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n            WHEN {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy)) < 0 THEN 0\n            ELSE {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e ON e.Id = w.EmployeeId\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status >= 0\n        AND w.Status >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND e.NgayVaoCongTy IS NOT NULL\n        AND e.NgayVaoCongTy <= DATEFROMPARTS({1}, 12, 31)\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 13,
+        "start_byte_offset": 49,
+        "end_byte_offset": 476,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "{\n    /// <summary>\n    /// Đánh dấu tên tiếng Việt cho một entity class, để hệ thống logging tự nhận diện\n    /// mà không cần cập nhật từ điển trong WorkLogResource.cs.\n    /// Dùng cho entity mới; entity cũ vẫn map qua từ điển.\n    /// </summary>\n    /// <example>\n    /// [LogDisplay(\"Phiếu yêu cầu mới\")]\n    /// public partial class NewRequest { }\n    /// </example>"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolMany.cs",
+      "source_sha256": "7944942679b29cc4830ed62f1052c7c454ec0ade013bc8caae65cc69633430ca",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 27,
+        "start_byte_offset": 227,
+        "end_byte_offset": 974,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public QueryResult<WorkToolViewModel> WorkToolMany(SearchWorkToolModel model, OptionResult option)\n        {\n            if (model.Cache)\n            {\n                var cachename = new List<string> { \"WorkTools\" };\n                var name = string.Join(\"_\", cachename);\n                var dataStr = Caching.Load(name, \"general\");\n                if (!string.IsNullOrEmpty(dataStr))\n                {\n                    return Serializer.Deserialize<QueryResult<WorkToolViewModel>>(dataStr);\n                }\n                var data = WorkToolData(model, option);\n                Caching.Save(name, \"general\", Serializer.Serialize(data));\n                return data;\n            }\n\n            return WorkToolData(model, option);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 55,
+        "start_byte_offset": 1435,
+        "end_byte_offset": 1665,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult WorkToolList(SearchWorkToolModel model, OptionResult option)\n        {\n            var result = _coreService.WorkToolMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkProcesses/WorkProcessCommand.cs",
+      "source_sha256": "679874e7f8aeedb01a4fb02a553ec5cff921b4088f648421b7c7865d18f1baa2",
+      "range": {
+        "kind": "text",
+        "start_line": 363,
+        "end_line": 388,
+        "start_byte_offset": 15510,
+        "end_byte_offset": 16540,
+        "start_byte_column": 32,
+        "end_byte_column": 5
+      },
+      "content": " trình công tác\", \"EmployeeWorkProcesses\", str);\n            Caching.Delete(\"OrganizationsForChart\", \"general\");\n        }\n\n        public bool CheckEmployeeWorkProcessForCbTimekeepingOrganization(int orgId, DateTime tuNgay, DateTime denNgay)\n        {\n            CheckDbConnect();\n\n            var result = false;\n\n            var orgWorkProcess = Context.EmployeeWorkProcessViews.Where(x => x.Status >= 0 && x.OrganizationId == orgId).ToList();\n            if (orgWorkProcess.Any())\n            {\n\n            }\n\n            return result;\n        }\n        public void DeleteWorkProcessByEnmployeeId(Guid EmployeeId)\n        {\n            CheckDbConnect();\n            Context.Database.ExecuteSqlCommand(\"update EmployeeWorkProcesses set Status = -2 where EmployeeId ='\" + EmployeeId.ToString() + \"'\");\n            LogDelete(\"xóa quá trình công tác do quyết định tái tuyển dụng\", \"EmployeeWorkProcesses\", EmployeeId.ToString());\n            Caching.Delete(\"OrganizationsForChart\", \"general\");\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 49,
+        "start_byte_offset": 1347,
+        "end_byte_offset": 1425,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult WorkTools()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 21,
+        "start_byte_offset": 499,
+        "end_byte_offset": 583,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolModels.cs",
+      "source_sha256": "7b6b9311dacc2e3281f2612e99744268da7f8355bafcdeebc131bbd378fb96e9",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 13,
+        "start_byte_offset": 193,
+        "end_byte_offset": 277,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class SearchWorkToolModel\n    {\n        public bool Cache { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 23,
+        "start_byte_offset": 481,
+        "end_byte_offset": 789,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]\n    public sealed class LogDisplayAttribute : Attribute\n    {\n        public string DisplayName { get; }\n\n        public LogDisplayAttribute(string displayName)\n        {\n            DisplayName = displayName;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolModels.cs",
+      "source_sha256": "7b6b9311dacc2e3281f2612e99744268da7f8355bafcdeebc131bbd378fb96e9",
+      "range": {
+        "kind": "text",
+        "start_line": 3,
+        "end_line": 3,
+        "start_byte_offset": 45,
+        "end_byte_offset": 84,
+        "start_byte_column": 10,
+        "end_byte_column": 49
+      },
+      "content": "Service.Core.Executes.General.WorkTools"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1530,
+        "end_line": 1584,
+        "start_byte_offset": 59594,
+        "end_byte_offset": 61132,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            WHEN {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam)) < 0 THEN 0\n            ELSE {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e        ON e.Id   = w.EmployeeId\n    JOIN EmployeeDetails ed ON ed.EmployeeId = e.Id\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status  >= 0\n        AND w.Status  >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND ed.NamBatDauDiLam IS NOT NULL\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n    SELECT SUM(Quantity) AS TotalQty FROM SummaryData\n)\nSELECT\n    fb.ExperienceLevel,\n    ISNULL(sd.Quantity, 0) AS Quantity,\n    CAST(\n        ISNULL(sd.Quantity, 0) * 100.0 / NULLIF((SELECT TotalQty FROM TotalEmp), 0)\n        AS DECIMAL(5,2)\n    ) AS Percentage,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ToolAllocations/ToolAllocationCommand.cs",
+      "source_sha256": "9217795279fba3af6e5bf351b95b0508bfc76a54c41f51cbfeeffd3ddfad7dc3",
+      "range": {
+        "kind": "text",
+        "start_line": 81,
+        "end_line": 93,
+        "start_byte_offset": 3190,
+        "end_byte_offset": 3483,
+        "start_byte_column": 43,
+        "end_byte_column": 9
+      },
+      "content": ";\n                        if (pid.Id == 0)\n                        {\n                            Context.ToolAllocationDetails.Add(pid);\n                        }\n                    }\n\n                    Context.SaveChanges();\n                }\n            }\n\n            return l;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 587,
+        "end_line": 608,
+        "start_byte_offset": 25189,
+        "end_byte_offset": 26817,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              case \".bmp\":\n                                                        {\n                                                            resave = true;\n                                                            var image = Image.FromFile(fp);\n                                                            fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                            image.Save(fp);\n                                                            image.Dispose();\n                                                            format = PictureType.JPEG;\n                                                        }\n                                                        break;\n                                                }\n\n                                                byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                                int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                                //Add a picture shape and set its position \n                                                IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                                IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                                anchor.Dx1 = 0;\n                                                anchor.Dy1 = 0;\n                                                anchor.Col1 = 1;\n                                                anchor.Row1 = i + 7;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ToolAllocationController.cs",
+      "source_sha256": "0143e85ad98df56dd1f7f6204069aad9dce9b10a0b5cb27a7ef02f3f6c8477d7",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 38,
+        "start_byte_offset": 977,
+        "end_byte_offset": 1216,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult ToolAllocationEdit(ToolAllocationEditModel model)\n        {\n            var result = _coreService.ToolAllocationCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ToolAllocationController.cs",
+      "source_sha256": "0143e85ad98df56dd1f7f6204069aad9dce9b10a0b5cb27a7ef02f3f6c8477d7",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 20,
+        "start_byte_offset": 335,
+        "end_byte_offset": 583,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult ToolAllocationList(SearchToolAllocationModel model, OptionResult option)\n        {\n            var result = _coreService.ToolAllocationMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolMany.cs",
+      "source_sha256": "7944942679b29cc4830ed62f1052c7c454ec0ade013bc8caae65cc69633430ca",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 10,
+        "start_byte_offset": 180,
+        "end_byte_offset": 227,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/WorkTooksController.cs",
+      "source_sha256": "c4addc7373ec235be0678af73ec7a29daa2b204195c5da181e1b0fe6720cb096",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 51,
+        "start_byte_offset": 1425,
+        "end_byte_offset": 1435,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 3
+}

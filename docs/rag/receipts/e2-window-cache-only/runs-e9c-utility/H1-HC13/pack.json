@@ -1,0 +1,548 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 265,
+        "end_line": 315,
+        "start_byte_offset": 9698,
+        "end_byte_offset": 11474,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void General(string tab, string section)\n        {\n            if (string.IsNullOrEmpty(tab))\n            {\n                tab = \"general\";\n            }\n\n            if (string.IsNullOrEmpty(section))\n            {\n                section = \"web_logo\";\n            }\n\n            ViewData[\"Tab\"] = tab;\n            ViewData[\"Section\"] = section;\n            ViewData[\"TieuDe\"] = _coreService.OptionValueBaseList(\"TieuDe\");\n            ViewData[\"JobPositions\"] = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n\n            switch (tab)\n            {\n                case \"general\":\n                case \"maneuve\":\n                    {\n                        ViewData[\"Organizations\"] = _coreService.OrganizationViewMany(new SearchOrganizationModel()\n                        {\n                            Cache = true,\n                            Type = 0\n                        }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case \"groups\":\n                    {\n\n                    }\n                    break;\n                case \"adminDashboard\":\n                    {\n                        ViewData[\"ListPhanHe\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n                        {\n                            Type = \"PhanHe\",\n                            Cache = true\n                        }, new OptionResult() { Unlimited = true }).Many;\n                        var reports = _coreService.DashboardReportsByAdmin(false);\n                        ViewData[\"Reports\"] = reports;\n                    }\n                    break;\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 265,
+        "end_line": 265,
+        "start_byte_offset": 9691,
+        "end_byte_offset": 9698,
+        "start_byte_column": 1,
+        "end_byte_column": 8
+      },
+      "content": "       "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 315,
+        "end_line": 317,
+        "start_byte_offset": 11474,
+        "end_byte_offset": 11476,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReportGroups/DashboardReportGroupMany.cs",
+      "source_sha256": "0e57e97e22e151116f36002ade4793d23e0a9412981f08bd28e02d78548b82e2",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 47,
+        "start_byte_offset": 1114,
+        "end_byte_offset": 1896,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<DashboardReportGroupViewModel> DashboardReportsByAdmin(bool cache)\n        {\n            if (cache)\n            {\n                var cachename = new List<string> { \"DashboardReportGroups_ad\" };\n                var name = string.Join(\"_\", cachename);\n                var dataStr = Caching.Load(name, \"general\");\n                if (!string.IsNullOrEmpty(dataStr))\n                {\n                    return Serializer.Deserialize<List<DashboardReportGroupViewModel>>(dataStr);\n                }\n                CheckDbConnect();\n                var data = DashboardReportGroupAdminData();\n                Caching.Save(name, \"general\", Serializer.Serialize(data));\n                return data;\n            }\n            return DashboardReportGroupAdminData();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Dashboard/DashboardController.cs",
+      "source_sha256": "b60ca85aca4ab7add17179c39c4455ee51619f1eaab8443bba0855612536c310",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 47,
+        "start_byte_offset": 612,
+        "end_byte_offset": 1276,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Index()\n        {\n            var drgroups = new List<DashboardReportGroupViewModel>();\n            if (_baseData.IsAdmin)\n            {\n                drgroups = _coreService.DashboardReportsByAdmin(true);\n            }\n            else\n            {\n                if (_authData.Groups.HasValue())\n                {\n                    drgroups = _coreService.DashboardReportGroupsByGroups(_authData.Groups.Split(';').Select(Int32.Parse).ToList());\n                }\n            }\n\n            ViewData[\"Reports\"] = drgroups;\n            ViewData[\"Organizations\"] = _coreService.OrganizationMany().Many;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Dashboard/DashboardController.cs",
+      "source_sha256": "b60ca85aca4ab7add17179c39c4455ee51619f1eaab8443bba0855612536c310",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 29,
+        "start_byte_offset": 283,
+        "end_byte_offset": 612,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class DashboardController : AuthController\n    {\n        #region KẾ HOẠCH NĂM\n\n        public ActionResult YearPlans()\n        {\n            return View();\n        }\n\n        public ActionResult YearFinances()\n        {\n            return View();\n        }\n\n        #endregion\n\n        #region Index\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Dashboard/DashboardController.cs",
+      "source_sha256": "b60ca85aca4ab7add17179c39c4455ee51619f1eaab8443bba0855612536c310",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 75,
+        "start_byte_offset": 1276,
+        "end_byte_offset": 2050,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public JsonResult GetNhanSuTheoDoDuoi()\n        {\n            var result = _coreService.GetNhanSuTheoDoDuoi();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public JsonResult GetNhanSuTheoBangDaiHoc()\n        {\n            var result = _coreService.GetNhanSuTheoBangDaiHoc();\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult OrgProcess()\n        {\n            return View();\n        }\n\n        public ActionResult UpdateReportData()\n        {\n            _manService.UpdateManeuveYearReport(DateTime.Now.Year);\n            _recService.UpdateRecruitmentYearReport(DateTime.Now.Year);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReportGroups/DashboardReportGroupMany.cs",
+      "source_sha256": "0e57e97e22e151116f36002ade4793d23e0a9412981f08bd28e02d78548b82e2",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 30,
+        "start_byte_offset": 246,
+        "end_byte_offset": 1114,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        public List<DashboardReportGroupViewModel> DashboardReportsByGroupId(int groupId, bool cache)\n        {\n            if (cache)\n            {\n                var cachename = new List<string> { \"DashboardReportGroups_g_\" + groupId };\n                var name = string.Join(\"_\", cachename);\n                var dataStr = Caching.Load(name, \"general\");\n                if (!string.IsNullOrEmpty(dataStr))\n                {\n                    return Serializer.Deserialize<List<DashboardReportGroupViewModel>>(dataStr);\n                }\n                CheckDbConnect();\n                var data = DashboardReportGroupData(groupId);\n                Caching.Save(name, \"general\", Serializer.Serialize(data));\n                return data;\n            }\n            return DashboardReportGroupData(groupId);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReportGroups/DashboardReportGroupMany.cs",
+      "source_sha256": "0e57e97e22e151116f36002ade4793d23e0a9412981f08bd28e02d78548b82e2",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 51,
+        "start_byte_offset": 1896,
+        "end_byte_offset": 2007,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public List<DashboardReportGroupViewModel> DashboardReportGroupsByGroups(List<int> groups)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DashboardController.cs",
+      "source_sha256": "9532063f8f87fe7ba3c1203bb610fb1ef37bfc1bff37f9d216357a4cb166c16a",
+      "range": {
+        "kind": "text",
+        "start_line": 41,
+        "end_line": 46,
+        "start_byte_offset": 1320,
+        "end_byte_offset": 1538,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DashboardReportEdit(DashboardReport model)\n        {\n            _coreService.DashboardReportCommand(model);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 98,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReports/DashboardReportOne.cs",
+      "source_sha256": "25762de5be306a7041c2834a98b49b6f0f6ce3f5645b7b13617ce2a498079636",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 12,
+        "start_byte_offset": 144,
+        "end_byte_offset": 320,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public DashboardReport DashboardReportOne(int id)\n        {\n            CheckDbConnect();\n            return Context.DashboardReports.FirstOrDefault(x => x.Id == id);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DashboardController.cs",
+      "source_sha256": "9532063f8f87fe7ba3c1203bb610fb1ef37bfc1bff37f9d216357a4cb166c16a",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 17,
+        "start_byte_offset": 352,
+        "end_byte_offset": 436,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DashboardReport()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReportGroups/DashboardReportGroupMany.cs",
+      "source_sha256": "0e57e97e22e151116f36002ade4793d23e0a9412981f08bd28e02d78548b82e2",
+      "range": {
+        "kind": "text",
+        "start_line": 132,
+        "end_line": 147,
+        "start_byte_offset": 4801,
+        "end_byte_offset": 5298,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "private List<DashboardReportGroupViewModel> DashboardReportGroupAdminData()\n        {\n            CheckDbConnect();\n\n            var data = Context.DashboardReports.Where(x => x.Status == 1).Select(x => new DashboardReportGroupViewModel\n            {\n                Id = 0,\n                IsAdmin = true,\n                Dashboard = x,\n                ReportId = x.Id,\n                Allow = true,\n\n\n            }).OrderBy(x => x.Dashboard.Priority).ToList();\n            return data;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 86,
+        "end_line": 86,
+        "start_byte_offset": 6239,
+        "end_byte_offset": 6307,
+        "start_byte_column": 8,
+        "end_byte_column": 76
+      },
+      "content": "public virtual DbSet<DashboardReport> DashboardReports { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 591,
+        "end_line": 617,
+        "start_byte_offset": 25804,
+        "end_byte_offset": 27557,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "                                   var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n                                        }\n                                    }\n                                }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 486,
+        "start_byte_offset": 18552,
+        "end_byte_offset": 20308,
+        "start_byte_column": 14,
+        "end_byte_column": 0
+      },
+      "content": "                          {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n                                    var its = interviews.Where(x => x.ObjInterviewer != null)\n                                        .Select(x => x.ObjInterviewer.EmailCongTy).ToList();\n                                    em.Cc = its.Where(x => x.HasValue()).Select(x => x).ToList();\n                                    var i = interviews.FirstOrDefault();\n                                    if (i != null)\n                                    {\n                                        body = body.Replace(\"##GioPhongVan##\", i.StartDate.FormatDate(\"HH:mm\"));\n                                        body = body.Replace(\"##NgayPhongVan##\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 540,
+        "end_line": 564,
+        "start_byte_offset": 21259,
+        "end_byte_offset": 22910,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              format = PictureType.GIF;\n                                                }\n                                                break;\n                                            case \".bmp\":\n                                                {\n                                                    resave = true;\n                                                    var image = Image.FromFile(fp);\n                                                    fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                    image.Save(fp);\n                                                    image.Dispose();\n                                                    format = PictureType.JPEG;\n                                                }\n                                                break;\n                                        }\n\n                                        byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                        int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                        //Add a picture shape and set its position \n                                        IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                        IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                        anchor.Dx1 = 0;\n                                        anchor.Dy1 = 0;\n                                        anchor.Col1 = 0;\n                                        anchor.Row1 = i + 1;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 317,
+        "end_line": 364,
+        "start_byte_offset": 11476,
+        "end_byte_offset": 12961,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        public void Email(string tab)\n        {\n            ViewData[\"Tab\"] = tab;\n            if (tab == \"template\")\n            {\n            }\n        }\n\n        [HttpPost]\n        public ActionResult Save(List<AppSettingEditModel> models, List<CbOrgTypeConfig> orgTypes)\n        {\n            foreach (var appSetting in models)\n            {\n                if (appSetting.Section == \"admin_pass\")\n                {\n\n                    if (appSetting.Value.HasValue())\n                    {\n                        _coreService.CheckDbConnect();\n\n                        var auth = _coreService.Context.EmployeeAuths.FirstOrDefault(x => x.LoginName == \"admin\");\n                        if (auth != null)\n                        {\n                            auth.PasswordHash = Crypto.HashPassword(appSetting.Value);\n                            _coreService.Context.SaveChanges();\n\n                        }\n                    }\n                }\n                else\n                {\n                    _coreService.AppSettingCommand(appSetting);\n                }\n            }\n            if (orgTypes != null)\n            {\n                _cbService.CbOrgTypeConfigCommand(orgTypes);\n\n            }\n            _coreService.Caching.Delete(\"Setting\", \"general\");\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult ProcessEdit(ProcessEditModel model)\n        {\n            _coreService.EditProcess(model);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReports/DashboardReportCommand.cs",
+      "source_sha256": "5ac36c7425fb5d6646e1efe82da3c91613adf7c391b212b770c07acd23d78976",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 93,
+        "start_byte_offset": 1723,
+        "end_byte_offset": 3459,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "       LogCreate(\"tạo mới báo cáo dashboard\", \"DashboardReport\", d.Id.ToString());\n            else\n                LogEdit(\"sửa báo cáo dashboard\", \"DashboardReport\", d.Id.ToString(), notes);\n            Caching.Delete(\"DashboardReport\", \"general\");\n            return d;\n        }\n\n        public bool DeleteDashboardReportByIds(List<int> ids)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\n                \"delete DashboardReports where Id in (\" + idStr + \")\");\n            LogDelete(\"xóa báo cáo dashboard\", \"DashboardReport\", idStr);\n            Caching.Delete(\"DashboardReport\", \"general\");\n            return true;\n        }\n\n        public void AdminDashboardGroupEdit(string dashboardGroupStr, Guid userId)\n        {\n            CheckDbConnect();\n\n            var dgs = Serializer.Deserialize<List<DashboardReportGroup>>(dashboardGroupStr);\n            foreach (var item in dgs)\n            {\n                var sr = Context.DashboardReportGroups.FirstOrDefault(x => x.IsAdmin && x.ReportId == item.ReportId) ??\n                         new DashboardReportGroup()\n                         {\n                             Id = 0,\n                             ReportId = item.ReportId,\n                             IsAdmin = true\n                         };\n\n                var isNewGroup = sr.Id == 0;\n                sr.Allow = item.Allow;\n                sr.UpdatedBy = userId;\n                sr.UpdatedDate = DateTime.Now;\n                if (isNewGroup)\n                {\n                    Context.DashboardReportGroups.Add(sr);\n                }\n\n                Context.SaveChanges();\n                if (isNewGroup)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 587,
+        "end_line": 608,
+        "start_byte_offset": 25189,
+        "end_byte_offset": 26817,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "                                              case \".bmp\":\n                                                        {\n                                                            resave = true;\n                                                            var image = Image.FromFile(fp);\n                                                            fp = Server.MapPath(\"/Content/temp\") + \"/\" + Path.GetFileNameWithoutExtension(fp) + \".jpg\";\n                                                            image.Save(fp);\n                                                            image.Dispose();\n                                                            format = PictureType.JPEG;\n                                                        }\n                                                        break;\n                                                }\n\n                                                byte[] bytes = System.IO.File.ReadAllBytes(fp);\n                                                int pictureIdx = excel.Hwb.AddPicture(bytes, format);\n                                                //Add a picture shape and set its position \n                                                IDrawing drawing = excel.Sheet.CreateDrawingPatriarch();\n                                                IClientAnchor anchor = excel.Hwb.GetCreationHelper().CreateClientAnchor();\n                                                anchor.Dx1 = 0;\n                                                anchor.Dy1 = 0;\n                                                anchor.Col1 = 1;\n                                                anchor.Row1 = i + 7;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReports/DashboardReportModels.cs",
+      "source_sha256": "f8ea25859ae6b53de507f922e491c202ab216a120e63d37fab5887fcdde40d46",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 9,
+        "start_byte_offset": 148,
+        "end_byte_offset": 233,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class DashboardReportEditModel : DashboardReport\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReportGroups/DashboardReportGroupModels.cs",
+      "source_sha256": "96657e69cb03d28ac6e0a90590551120b627ed9dd0492323e14f976df6a9685c",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 12,
+        "start_byte_offset": 284,
+        "end_byte_offset": 330,
+        "start_byte_column": 8,
+        "end_byte_column": 54
+      },
+      "content": "public DashboardReport Dashboard { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DashboardController.cs",
+      "source_sha256": "9532063f8f87fe7ba3c1203bb610fb1ef37bfc1bff37f9d216357a4cb166c16a",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 23,
+        "start_byte_offset": 446,
+        "end_byte_offset": 697,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DashboardReportList(SearchDashboardReportModel model, OptionResult option)\n        {\n            var result = _coreService.DashboardReportMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReportGroups/DashboardReportGroupMany.cs",
+      "source_sha256": "0e57e97e22e151116f36002ade4793d23e0a9412981f08bd28e02d78548b82e2",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 91,
+        "start_byte_offset": 2007,
+        "end_byte_offset": 3333,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            var result = new List<DashboardReportGroupViewModel>();\n            if (groups.Any())\n            {\n                var list = new List<DashboardReportGroupViewModel>();\n                foreach (var g in groups)\n                {\n                    list.AddRange(DashboardReportsByGroupId(g, true));\n                }\n\n                result = list\n                    .GroupBy(p => p.ReportId)\n                    .Select(g => g.First())\n                    .ToList();\n\n                foreach (var item in result)\n                {\n                    item.Allow = list.Any(x => x.ReportId == item.ReportId && x.Allow);\n                }\n            }\n            else\n            {\n                var drs = DashboardReportMany(new SearchDashboardReportModel\n                {\n                    Cache = true\n                }, new OptionResult()\n                {\n                    Unlimited = true\n                }).Many;\n\n                result = drs.Select(x => new DashboardReportGroupViewModel()\n                {\n                    Id = 0,\n                    GroupId = 0,\n                    ReportId = x.Id,\n                    Allow = false,\n                }).ToList();\n            }\n\n            result = result.OrderBy(x => x.Dashboard.Priority).ToList();\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 413,
+        "end_line": 417,
+        "start_byte_offset": 14529,
+        "end_byte_offset": 14780,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DashboardReportList(SearchDashboardReportModel model, OptionResult option)\n        {\n            var result = _coreService.DashboardReportMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 564,
+        "end_line": 591,
+        "start_byte_offset": 24354,
+        "end_byte_offset": 25804,
+        "start_byte_column": 77,
+        "end_byte_column": 1
+      },
+      "content": "\", i.StartDate.FormatDate());\n\n                                        if (i.DiaDiem_Type == 1)\n                                        {\n                                            body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_Khac);\n                                        }\n                                        else\n                                        {\n                                            if (i.Link.HasValue && i.Link.Value)\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", \"<a href=\\\"\" + i.DiaDiem_DiaChi + \"\\\" style=\\\"font-weight: bold\\\" target=\\\"_blank\\\">Link phỏng vấn online</a>\");\n                                            }\n                                            else\n                                            {\n                                                body = body.Replace(\"##DiaDiemPhongVan##\", i.DiaDiem_DiaChi);\n                                            }\n\n                                        }\n\n                                        if (i.ObjInterviewer != null)\n                                        {\n                                            em.Cc = new List<string>() { i.ObjInterviewer.EmailCongTy };\n                                        }\n                                    }\n                                }\n                                else\n                                {\n "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReports/DashboardReportModels.cs",
+      "source_sha256": "f8ea25859ae6b53de507f922e491c202ab216a120e63d37fab5887fcdde40d46",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte_offset": 95,
+        "end_byte_offset": 141,
+        "start_byte_column": 10,
+        "end_byte_column": 56
+      },
+      "content": "Service.Core.Executes.General.DashboardReports"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/DashboardReports/DashboardReportMany.cs",
+      "source_sha256": "94cebf283457cec26e078ebd34c18bf96952a82225c53222482e4252360c9193",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 27,
+        "start_byte_offset": 265,
+        "end_byte_offset": 1060,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public QueryResult<DashboardReportViewModel> DashboardReportMany(SearchDashboardReportModel model, OptionResult option)\n        {\n            if (model.Cache)\n            {\n                var cachename = new List<string> { \"DashboardReports\" };\n                var name = string.Join(\"_\", cachename);\n                var dataStr = Caching.Load(name, \"general\");\n                if (!string.IsNullOrEmpty(dataStr))\n                {\n                    return Serializer.Deserialize<QueryResult<DashboardReportViewModel>>(dataStr);\n                }\n                var data = DashboardReportData(model, option);\n                Caching.Save(name, \"general\", Serializer.Serialize(data));\n                return data;\n            }\n            return DashboardReportData(model, option);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DashboardController.cs",
+      "source_sha256": "9532063f8f87fe7ba3c1203bb610fb1ef37bfc1bff37f9d216357a4cb166c16a",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 14,
+        "start_byte_offset": 270,
+        "end_byte_offset": 352,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class DeveloperController\n    {\n        #region Dashboard\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DashboardController.cs",
+      "source_sha256": "9532063f8f87fe7ba3c1203bb610fb1ef37bfc1bff37f9d216357a4cb166c16a",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 19,
+        "start_byte_offset": 436,
+        "end_byte_offset": 446,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/DashboardController.cs",
+      "source_sha256": "9532063f8f87fe7ba3c1203bb610fb1ef37bfc1bff37f9d216357a4cb166c16a",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 56,
+        "start_byte_offset": 1538,
+        "end_byte_offset": 1793,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteDashboardReportByIds(List<int> ids)\n        {\n            _coreService.DeleteDashboardReportByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Dashboard/DashboardController.cs",
+      "source_sha256": "b60ca85aca4ab7add17179c39c4455ee51619f1eaab8443bba0855612536c310",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 251,
+        "end_byte_offset": 276,
+        "start_byte_column": 10,
+        "end_byte_column": 35
+      },
+      "content": "HRM.Controllers.Dashboard"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 43,
+        "start_byte_offset": 381,
+        "end_byte_offset": 1405,
+        "start_byte_column": 0,
+        "end_byte_column": 16
+      },
+      "content": "namespace HRM.Controllers.CB\n{\n    public partial class BonusController : AuthController\n    {\n        #region CbBonusType GENERATE BY BUILDER\n\n        public ActionResult CbBonusTypes()\n        {\n            return View();\n        }\n\n        public ActionResult CbBonusTypeEdit(int? id)\n        {\n            var model = id.HasValue ? _cbService.CbBonusTypeOne(id.Value) : new CbBonusTypeViewModel()\n            {\n                Code = CodeComponent.Gen(\"CbBonusType\", \"\", 3)\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Bonus/Partials/CbBonusTypeEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbBonusTypeEdit(CbBonusTypeEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbBonusType(model) : _cbService.EditCbBonusType(model);\n            retu"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 138,
+        "end_line": 189,
+        "start_byte_offset": 4901,
+        "end_byte_offset": 6675,
+        "start_byte_column": 23,
+        "end_byte_column": 0
+      },
+      "content": "d == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n\n            if (model.Attach != null)\n            {\n                _cbService.CheckDbConnect();\n                var stageId = 0;\n                if (model.ImportType == 1)\n                {\n                    var result = _cbService.CreateCbBonusStage(model);\n                    if (result.Success)\n                    {\n                        stageId = result.Data.Id;\n                    }\n                }\n                else\n                {\n                    stageId = model.Id;\n                }\n\n                if (stageId > 0)\n                {\n                    var fp = FileComponent.GetFullPath(model.Attach);\n                    var excel = new ExcelComponent(fp);\n                    var rows = excel.GetDataRows(1, 11);\n\n                    var list = new List<List<string>>();\n                    foreach (var row in rows)\n                    {\n                        list.Add(((IEnumerable)row).Cast<object>().Select(x => x.ToString()).ToList());\n                    }\n\n                    list = list.Skip(4).ToList();\n\n                    for (int i = 0; i < list.Count; i++)\n                    {\n                        var item = list[i];\n                        if (item[3] != \"NULL\")\n                        {\n\n                            var c = item[1];\n                            c = c.Optimize();\n                            var emp = _coreService.EmployeeBaseViewOne(new SearchEmployeeModel()\n                            {\n                                StaffCode = c\n                            });\n                            if (emp != null)\n                            {\n                                var detail = new CbBonusDetail\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 134,
+        "end_line": 138,
+        "start_byte_offset": 4731,
+        "end_byte_offset": 4901,
+        "start_byte_column": 8,
+        "end_byte_column": 23
+      },
+      "content": "[HttpPost]\n        public ActionResult ImportBonusStage(CbBonusStageEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.I"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 69,
+        "start_byte_offset": 1405,
+        "end_byte_offset": 2212,
+        "start_byte_column": 16,
+        "end_byte_column": 0
+      },
+      "content": "rn Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbBonusTypeByIds(List<int> ids)\n        {\n            _cbService.DeleteCbBonusTypeByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbBonusTypeList(SearchCbBonusTypeModel model, OptionResult option)\n        {\n            var result = _cbService.CbBonusTypeMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbBonusTypeOne(int id)\n        {\n            var result = _cbService.CbBonusTypeOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region CbBonusStage GENERATE BY BUILDER\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 106,
+        "start_byte_offset": 2212,
+        "end_byte_offset": 3724,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        public ActionResult CbBonusStages()\n        {\n            ViewData[\"HinhThucThuong\"] = _coreService.OptionValueBaseList(\"HinhThucThuong\");\n            ViewData[\"LoaiThuong\"] = _coreService.OptionValueBaseList(\"LoaiThuong\");\n            return View();\n        }\n\n        public ActionResult CbBonusStageEdit(int? id)\n        {\n            var now = DateTime.Now;\n            var model = id.HasValue ? _cbService.CbBonusStageOne(id.Value) : new CbBonusStageViewModel()\n            {\n                Year = now.Year,\n                Month = now.Month,\n                HinhThuc = 1\n            };\n            ViewData[\"LoaiThuong\"] = _coreService.OptionValueBaseList(\"LoaiThuong\");\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Bonus/Partials/CbBonusStageEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbBonusStageEdit(CbBonusStageEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = model.Id == 0 ? _cbService.CreateCbBonusStage(model) : _cbService.EditCbBonusStage(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbBonusStageByIds(List<int> ids)\n        {\n            _cbService.DeleteCbBonusStageByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 106,
+        "end_line": 134,
+        "start_byte_offset": 3724,
+        "end_byte_offset": 4731,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "        }\n\n        public ActionResult CbBonusStageList(SearchCbBonusStageModel model, OptionResult option)\n        {\n            var result = _cbService.CbBonusStageMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbBonusStageOne(int id)\n        {\n            var result = _cbService.CbBonusStageOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ImportBonusStage(int importType, int? id)\n        {\n            ViewData[\"BonusTypes\"] = _coreService.OptionValueBaseList(\"LoaiThuong\");\n            ViewData[\"HinhThucThuong\"] = _coreService.OptionValueBaseList(\"HinhThucThuong\");\n\n            var model = new CbBonusStageEditModel()\n            {\n                ImportType = importType,\n                Id = id ?? 0\n            };\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Bonus/Partials/ImportBonusStage.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 279,
+        "end_line": 282,
+        "start_byte_offset": 10690,
+        "end_byte_offset": 10832,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult BonusDetailView()\n        {\n            return PartialView(\"~/Views/Web/Bonus/Partials/BonusDetailView.cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 282,
+        "end_line": 333,
+        "start_byte_offset": 10832,
+        "end_byte_offset": 12591,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        #endregion\n\n        #region CbBonusDetail GENERATE BY BUILDER\n\n        public ActionResult CbBonusDetails()\n        {\n            return View();\n        }\n\n        public ActionResult CbBonusDetailList(SearchCbBonusDetailModel model, OptionResult option)\n        {\n            var result = _cbService.CbBonusDetailMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbBonusDetailOne(int id)\n        {\n            var result = _cbService.CbBonusDetailOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CbBonusDetailEdit(int? id, int? stageId)\n        {\n            var model = id.HasValue ? _cbService.CbBonusDetailOne(id.Value) : new CbBonusDetailViewModel()\n            {\n                StageId = stageId ?? 0\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Bonus/Partials/CbBonusDetailEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CbBonusDetailEdit(CbBonusDetailEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _cbService.CbBonusDetailCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCbBonusDetailByIds(List<int> ids)\n        {\n            _cbService.DeleteCbBonusDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult AddCbBonusDetailByEmpids(List<Guid> empIds, int stageId)\n        {\n            var result = _cbService.AddCbBonusDetailByEmpids(empIds, stageId, _authData.EmployeeId);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 12,
+        "start_byte_offset": 3,
+        "end_byte_offset": 379,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBServer.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.Bonus.CbBonusStages;\nusing Service.CB.Executes.Bonus.CbBonusTypes;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/App_Start/RouteConfig.cs",
+      "source_sha256": "b9401176f7e257771aa9caf0f5719589c3636893d0fcdf4d8f016741b69c7bfd",
+      "range": {
+        "kind": "text",
+        "start_line": 36,
+        "end_line": 73,
+        "start_byte_offset": 1588,
+        "end_byte_offset": 3388,
+        "start_byte_column": 18,
+        "end_byte_column": 0
+      },
+      "content": ".MapRoute(\n                name: \"KpiYearAppraisers\",\n                url: \"kpi/yearappraisers/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearappraisers\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"KpiYearAppraiserDetail\",\n                url: \"kpi/YearAppraiserDetail/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearappraiserdetail\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"YearApprovalModifies\",\n                url: \"kpi/yearapprovalmodifies/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearapprovalmodifies\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"trainingSurveys\",\n                url: \"training/Surveys/{type}\",\n                defaults: new { controller = \"training\", action = \"surveys\", type = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"CbRevokeCosts\",\n                url: \"cb/CbRevokeCosts/{loaibaohiem}\",\n                defaults: new { controller = \"cb\", action = \"CbRevokeCosts\", loaibaohiem = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n\t\t\t//routes.MapRoute(\n\t\t\t//    name: \"Default\",\n\t\t\t//    url: \"{controller}/{action}/{id}\",\n\t\t\t//    defaults: new { controller = \"maneuve\", action = \"requests\", id = UrlParameter.Optional }\n\t\t\t//);\n\t\t\troutes.MapRoute(\n\t\t\t\tname: \"Error\",\n\t\t\t\turl: \"error/{message}\",\n\t\t\t\tdefaults: new { controller = \"error\", action = \"Index\", message = UrlParameter.Optional }\n\t\t\t);\n\t\t\troutes.MapRoute(\n                name: \"Default\",\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/App_Start/RouteConfig.cs",
+      "source_sha256": "b9401176f7e257771aa9caf0f5719589c3636893d0fcdf4d8f016741b69c7bfd",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 36,
+        "start_byte_offset": 72,
+        "end_byte_offset": 1588,
+        "start_byte_column": 4,
+        "end_byte_column": 18
+      },
+      "content": "public class RouteConfig\n    {\n        public static void RegisterRoutes(RouteCollection routes)\n        {\n            routes.IgnoreRoute(\"{resource}.axd/{*pathInfo}\");\n            routes.MapRoute(\n                name: \"Kpis\",\n                url: \"kpi/years/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"years\", cap = UrlParameter.Optional , id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"budgetestimates\",\n                url: \"cb/budgetestimates/{level}\",\n                defaults: new { controller = \"cb\", action = \"budgetestimates\", level = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"budgetestimatedetail\",\n                url: \"cb/budgetestimatedetail/{level}\",\n                defaults: new { controller = \"cb\", action = \"budgetestimatedetail\", level = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"KpiEdit\",\n                url: \"kpi/yearedit/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearedit\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"KpiYearApprovals\",\n                url: \"kpi/yearapprovals/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearapprovals\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 333,
+        "end_line": 346,
+        "start_byte_offset": 12591,
+        "end_byte_offset": 12834,
+        "start_byte_column": 0,
+        "end_byte_column": 5
+      },
+      "content": "            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region EmpWorkProcess\n\n        public ActionResult EmpWorkProcess()\n        {\n            return View();\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BonusController.cs",
+      "source_sha256": "83e6234cedc2fe989669ef27e74997275dc2a062d2ca26db99f646c397b02f6d",
+      "range": {
+        "kind": "text",
+        "start_line": 244,
+        "end_line": 279,
+        "start_byte_offset": 9367,
+        "end_byte_offset": 10690,
+        "start_byte_column": 28,
+        "end_byte_column": 8
+      },
+      "content": "        {\n                                        detail.Thue = v;\n                                    }\n                                }\n\n                                if (item[7] != \"NULL\")\n                                {\n                                    var str = item[7];\n                                    if (str.Contains(\".\"))\n                                    {\n                                        str = str.Substring(0, str.IndexOf(\".\", StringComparison.CurrentCulture));\n                                    }\n                                    if (Decimal.TryParse(str, out v))\n                                    {\n                                        detail.ThucNhan = v;\n                                    }\n                                }\n\n\n                                if (item[8] != \"NULL\")\n                                {\n                                    detail.GhiChu = item[8];\n                                }\n\n                                _cbService.Context.CbBonusDetails.Add(detail);\n                                _cbService.Context.SaveChanges();\n\n                            }\n                        }\n                    }\n                }\n            }\n            return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 34,
+        "start_byte_offset": 935,
+        "end_byte_offset": 1183,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult StageCandidates(int stage)\n        {\n            ViewData[\"Stage\"] = _recService.RecruitmentStageOne(new SearchRecruitmentStageModel()\n            {\n                Id = stage\n            });\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 27,
+        "start_byte_offset": 821,
+        "end_byte_offset": 935,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class RecruitmentController\n    {\n        #region NHÂN VIÊN CỦA ĐỢT TUYỂN DỤNG\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 68,
+        "start_byte_offset": 1183,
+        "end_byte_offset": 2590,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult StageCandidateEdit(int id)\n        {\n            var stage = _recService.RecruitmentStageCandidateViewOne(new SearchRecruitmentStageCandidateModel()\n            {\n                Id = id\n            });\n            ViewData[\"ListKenhTuyenDung\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Cache = true, Type = \"KenhTuyenDung\" }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CandidateStageEdit.cshtml\", stage);\n        }\n\n        public ActionResult StageCandidateList(SearchRecruitmentStageCandidateModel model, OptionResult option)\n        {\n            var result = _recService.RecruitmentStageCandidateListMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult StageCandidateStatus(int stageId)\n        {\n            var result = _recService.StageCandidateStatus(stageId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult ChangeStageEdit(int Id, int StageId)\n        {\n            var result = _recService.ChangeStage(Id, StageId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult UpdateTrangThaiUngTuyen(StageCandidateStatusEdit model)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/StageController.cs",
+      "source_sha256": "be96597cff70afc47b63469a5866ebf13787ccabb5f39d0a76d764052f710098",
+      "range": {
+        "kind": "text",
+        "start_line": 885,
+        "end_line": 926,
+        "start_byte_offset": 42441,
+        "end_byte_offset": 44232,
+        "start_byte_column": 7,
+        "end_byte_column": 0
+      },
+      "content": "         Type = \"LyDoVangDaoTao\",\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Training/Partials/DiemDanhHocVienView.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult DiemDanhHocVien(DiemDanhHocVienModel model)\n        {\n            var result = _tranService.DiemDanhHocVien(model);\n\n            if (result.Success)\n            {\n                var TenChuongTrinh = \"\";\n                var ThoiGianKhaiGiang = \"\";\n                var DiaDiem = \"\";\n                var DonViDaoTao = \"\";\n                var GiangViens = \"\";\n                var GhiChu = \"\";\n                var LyDo = \"\";\n                var lydoVangs = _coreService.OptionValueBaseList(\"LyDoVangDaoTao\");\n                if (result.Data.Count > 0)\n                {\n                    var stage = _tranService.TrainingStageOne(new SearchTrainingStageModel()\n                    {\n                        Id = result.Data[0].TrainingStageId\n                    });\n                    if (stage != null)\n                    {\n                        TenChuongTrinh = stage.TenChuongTrinh;\n                        ThoiGianKhaiGiang = stage.NgayKhaiGiang.FormatDate();\n                        DiaDiem = stage.DiaDiem;\n                        DonViDaoTao = stage.ObjDonViDaoTao.IfNotNull(x => x.Name, \"\");\n                        GhiChu = stage.GhiChu;\n                        var listGiangVien = stage.ObjGiangViens.Where(x => x.FullName != \"\" && x.FullName != null).Select(x => x.FullName).ToList();\n                        GiangViens = string.Join(\";\", listGiangVien);\n                    }\n                }\n\n                if (model.DiemDanh_TrangThai == 2)\n                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationCriterias/TalentEvaluationCriteriaMany.cs",
+      "source_sha256": "14785c5f3a72d66f0134d036c5c4c291f3aad9c0a2eb010765cbfc792990d8b6",
+      "range": {
+        "kind": "text",
+        "start_line": 287,
+        "end_line": 325,
+        "start_byte_offset": 7811,
+        "end_byte_offset": 8907,
+        "start_byte_column": 2,
+        "end_byte_column": 3
+      },
+      "content": "public List<TalentCriteriaCoefficientViewModel> TalentCriteriaCoefficientListByCriteria(int criteriaId, int stageId)\n\t\t{\n\t\t\tCheckDbConnect();\n\n\n\t\t\tvar stage = Context.TalentEvaluationStages.FirstOrDefault(x => x.Id == stageId);\n\t\t\tif (stage != null)\n\t\t\t{\n\t\t\t\tvar exceptions = stage.ExceptionPos.HasValue() ? stage.ExceptionPos.Split(',').Select(Int32.Parse).ToList() : new List<int>();\n\n\t\t\t\tvar pos = JobPositionBaseList();\n\t\t\t\tpos = pos.Where(x => !exceptions.Contains(x.Id)).ToList();\n\t\t\t\tvar coefficient = Context.TalentCriteriaCoefficients.Where(x => x.CriteriaId == criteriaId).ToList();\n\n\t\t\t\tvar result = new List<TalentCriteriaCoefficientViewModel>();\n\n\t\t\t\tforeach (var item in pos)\n\t\t\t\t{\n\n\t\t\t\t\tvar t = new TalentCriteriaCoefficientViewModel()\n\t\t\t\t\t{\n\t\t\t\t\t\tObjPos = item,\n\t\t\t\t\t\tCriteriaId = criteriaId,\n\t\t\t\t\t\tJobPotisionId = item.Id\n\t\t\t\t\t};\n\n\t\t\t\t\tvar hs = coefficient.FirstOrDefault(x => x.JobPotisionId == item.Id);\n\t\t\t\t\tif (hs != null)\n\t\t\t\t\t{\n\t\t\t\t\t\tt.HeSo = hs.HeSo;\n\t\t\t\t\t}\n\n\t\t\t\t\tresult.Add(t);\n\t\t\t\t}\n\n\t\t\t\treturn result;\n\t\t\t}\n\t\t\treturn new List<TalentCriteriaCoefficientViewModel>();\n\t\t}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Helps/HelpMany.cs",
+      "source_sha256": "65f213d993874fe17d4100187c85e0ec06b837868ad76d6cbb80b3ee3ecf7f37",
+      "range": {
+        "kind": "text",
+        "start_line": 59,
+        "end_line": 91,
+        "start_byte_offset": 1906,
+        "end_byte_offset": 3079,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<HelpTreeFolderModel> HelpTreeFolder(int type)\n        {\n            var name = \"help_tree_folder_\" + type;\n            var dataStr = Caching.Load(name, \"general\");\n            if (!string.IsNullOrEmpty(dataStr))\n            {\n                return Serializer.Deserialize<List<HelpTreeFolderModel>>(dataStr);\n            }\n\n            var data = Context.Helps.Where(x => x.Status >= 0 && x.Type == type).Select(x => new HelpTreeFolderModel()\n            {\n                Id = x.Id,\n                Status = x.Status,\n                Name = x.Name,\n                Type = x.Type,\n                ParentId = x.ParentId,\n                IsFolder = x.IsFolder,\n                Code = x.Code,\n                Priority = x.Priority\n            }).OrderBy(x => x.Priority).ToList();\n\n            var result = data.FirstOrDefault(x => x.ParentId == null);\n            if (result != null)\n            {\n                foreach (var node in data)\n                {\n                    result.TraverseAndAddTreeNode(node);\n                }\n            }\n\n            Caching.Save(name, \"help_tree_folder\", Serializer.Serialize(data));\n            return data;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/StageController.cs",
+      "source_sha256": "be96597cff70afc47b63469a5866ebf13787ccabb5f39d0a76d764052f710098",
+      "range": {
+        "kind": "text",
+        "start_line": 926,
+        "end_line": 930,
+        "start_byte_offset": 44232,
+        "end_byte_offset": 44497,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    var ses = result.Data;\n                    var empIds = ses.Select(x => x.EmployeeId).ToList();\n                    var emps = _coreService.EmployeeBaseList(new Service.Core.Executes.Employees.Employees.SearchEmployeeModel\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/BudgetEstimateController.cs",
+      "source_sha256": "bf9f06ce55c80ae517876b6be8b5c4031e8bb386e8eb3a5c5e1eda2b5e543fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 7,
+        "start_byte_offset": 3,
+        "end_byte_offset": 250,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.CB.Entities;\nusing HRM.Controllers.Base;\nusing Service.CB.Executes.BudgetEstimateAllocations;\nusing Service.CB.Executes.BudgetEstimates;\nusing Service.CB.Executes.BudgetTypes;\nusing System.Collections.Generic;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EducationLevels/EmployeeEducationLevelModels.cs",
+      "source_sha256": "a41b5943a1e2a49ba5fa64ab2bf7eefad447d051232c9f46a3ccac62ee38775a",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 16,
+        "start_byte_offset": 429,
+        "end_byte_offset": 473,
+        "start_byte_column": 8,
+        "end_byte_column": 52
+      },
+      "content": "public BaseItem ObjLoaiBangCap { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestModels.cs",
+      "source_sha256": "1cbce0bd4003a8ec4e05dff6611d3e3618c257fb3213d3741ef9d97ad1909965",
+      "range": {
+        "kind": "text",
+        "start_line": 192,
+        "end_line": 192,
+        "start_byte_offset": 7647,
+        "end_byte_offset": 7691,
+        "start_byte_column": 2,
+        "end_byte_column": 46
+      },
+      "content": "public BaseItem ObjLoaiBangCap { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestModels.cs",
+      "source_sha256": "1cbce0bd4003a8ec4e05dff6611d3e3618c257fb3213d3741ef9d97ad1909965",
+      "range": {
+        "kind": "text",
+        "start_line": 201,
+        "end_line": 201,
+        "start_byte_offset": 8054,
+        "end_byte_offset": 8098,
+        "start_byte_column": 2,
+        "end_byte_column": 46
+      },
+      "content": "public BaseItem ObjLoaiBangCap { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Helps/HelpMany.cs",
+      "source_sha256": "65f213d993874fe17d4100187c85e0ec06b837868ad76d6cbb80b3ee3ecf7f37",
+      "range": {
+        "kind": "text",
+        "start_line": 91,
+        "end_line": 92,
+        "start_byte_offset": 3079,
+        "end_byte_offset": 3085,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestHistoryEducationLevel.cs",
+      "source_sha256": "ad40e93cdbda4a3986cb15b710a6ea602732945baf0c9f65bc1b2094864f363a",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 31,
+        "start_byte_offset": 1275,
+        "end_byte_offset": 1321,
+        "start_byte_column": 8,
+        "end_byte_column": 54
+      },
+      "content": "public Nullable<int> LoaiBangCap { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestEducationLevel.cs",
+      "source_sha256": "2e937aea2b65576c0d0590d1390ef7d7ad553fd676483abb062c255928f9ec22",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 31,
+        "start_byte_offset": 1268,
+        "end_byte_offset": 1314,
+        "start_byte_column": 8,
+        "end_byte_column": 54
+      },
+      "content": "public Nullable<int> LoaiBangCap { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/Employee.cs",
+      "source_sha256": "670fab2cbb0ed34751fff10b80aecb641839c367f57b1300699bd3923884006e",
+      "range": {
+        "kind": "text",
+        "start_line": 201,
+        "end_line": 201,
+        "start_byte_offset": 8485,
+        "end_byte_offset": 8525,
+        "start_byte_column": 8,
+        "end_byte_column": 48
+      },
+      "content": "public Nullable<int> CapDo { get; set; }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 25
+}

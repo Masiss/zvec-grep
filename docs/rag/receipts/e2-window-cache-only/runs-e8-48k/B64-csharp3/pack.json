@@ -1,0 +1,713 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignController.cs",
+      "source_sha256": "f86050c38a42edb9487be6ec96962a437ad23431a9610fbb2d2771762f2820a5",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 33,
+        "start_byte_offset": 235,
+        "end_byte_offset": 1259,
+        "start_byte_column": 0,
+        "end_byte_column": 22
+      },
+      "content": "namespace HRM.Controllers.ISigns\n{\n    public partial class ISignController : AuthController\n    {\n        #region ISign GENERATE BY BUILDER\n\n        public ActionResult UpdateContractLaborExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractLaborExpiredStatus(ids, expired, _authData.EmployeeId);\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult MoveToEContract(List<int> ids, int type)\n        {\n            var result = _coreService.ContractLaborConvertingListByIds(ids);\n            var listEContract = new List<ISignQueueEditModel>();\n            foreach (var item in result)\n            {\n\n                var contractType = _coreService.ContractTypeOneByCode(item.LoaiHopDong);\n                var approval = _settings.GetValue(\"econtract\", \"EContract_HDLD_NguoiDaiDien\");\n                var emp = _coreService.EmployeeBaseViewOne(new SearchEmployeeModel() { Id = item.EmployeeId });\n                var ec"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 36,
+        "start_byte_offset": 424,
+        "end_byte_offset": 1448,
+        "start_byte_column": 0,
+        "end_byte_column": 23
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n    \n    public partial class ContractType\n    {\n        public int Id { get; set; }\n        public int Code { get; set; }\n        public string KyHieu { get; set; }\n        public string Keyword { get; set; }\n        public string Name { get; set; }\n        public int Type { get; set; }\n        public int HinhThuc { get; set; }\n        public int NgayCanhBao_Lan1 { get; set; }\n        public int NgayCanhBao_Lan2 { get; set; }\n        public int NgayCanhBao_Lan3 { get; set; }\n        public Nullable<int> Thang { get; set; }\n        public string Path { get; set; }\n        public int Status { get; set; }\n        public System.DateTime CreatedDate { get; set; }\n        public System.Guid CreatedBy { get; set; }\n        public System.DateTime UpdatedDate { get; set; }\n        public System.Guid UpdatedBy { get; set; }\n        public int? STT { get; set; }\n        public string PdfPath { get; set; }\n        public string B"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignController.cs",
+      "source_sha256": "f86050c38a42edb9487be6ec96962a437ad23431a9610fbb2d2771762f2820a5",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 51,
+        "start_byte_offset": 1259,
+        "end_byte_offset": 2000,
+        "start_byte_column": 22,
+        "end_byte_column": 0
+      },
+      "content": "on = new ISignQueueEditModel()\n                {\n                    Code = item.Code,\n                    EmployeeId = item.EmployeeId,\n                    Type = type,\n                    File = item.FilePathPDF,\n                    Status = 0,\n                    Approvaler = Guid.Parse(approval),\n                    MSNV = emp.StaffCode,\n                    SigningOrder = int.Parse(_settings.GetValue(\"econtract\", \"EContract_HDLD_ThuTuKySo\")),\n                    Verification_Status = 1,\n                    Sign_Status = 1,\n                    EmployeePoint = contractType.EmployeePoint,\n                    BossPoint = contractType.BossPoint,\n                };\n                listEContract.Add(econ);\n            }\n            ;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 422,
+        "end_line": 433,
+        "start_byte_offset": 17392,
+        "end_byte_offset": 17929,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void UpdateContractLaborExpiredStatus(List<int> ids, bool expired, Guid userId)\n        {\n            CheckDbConnect();\n\n            var idStr = string.Join(\",\", ids);\n\n            Context.Database.ExecuteSqlCommand(\n                \"update ContractLabors set Expired = \" + (expired ? \"1\" : \"0\") + \", UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogEdit(\"Cập nhật trạng thái hợp đồng sang hết hiệu lực\", \"ContractLabor\", idStr);\n\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 727,
+        "end_line": 731,
+        "start_byte_offset": 33025,
+        "end_byte_offset": 33282,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult UpdateContractLaborExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractLaborExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 692,
+        "end_line": 727,
+        "start_byte_offset": 31569,
+        "end_byte_offset": 33025,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "                _recService.Context.Database.ExecuteSqlCommand(\"update RecruitmentStageCandidates set ContractLaborId = \" + l.Id +\n                                                   \" where Id = \" + model.StageCandidateId);\n            }\n\n            if (l.Status == 1)\n            {\n                if (l.NhomHD == 0 && model.StageCandidateId > 0)\n                {\n                    _recService.Context.Database.ExecuteSqlCommand(\"update RecruitmentStageCandidates set HDTV = 1 where Id = \" + model.StageCandidateId);\n\n                    _coreService.Context.Database.ExecuteSqlCommand(\"update Employees set TrangThaiCongViec = 1 where Id = '\" + model.EmployeeId + \"'\");\n                }\n                _coreService.UpdateEmpContract(l.EmployeeId);\n\n            }\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult UpdateProbationaryEmployeeStatus(int id, int status)\n        {\n            var result = _recService.UpdateProbationaryEmployeeStatus(id, status, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ContractLaborList(SearchContractLaborModel model, OptionResult option)\n        {\n            var result = _coreService.ContractLaborMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Update Contract Labor\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 731,
+        "end_line": 735,
+        "start_byte_offset": 33282,
+        "end_byte_offset": 33367,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult UpdateDaNhanBanGocStatus(int id, bool value)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignController.cs",
+      "source_sha256": "f86050c38a42edb9487be6ec96962a437ad23431a9610fbb2d2771762f2820a5",
+      "range": {
+        "kind": "text",
+        "start_line": 51,
+        "end_line": 54,
+        "start_byte_offset": 2000,
+        "end_byte_offset": 2143,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            var c = _econtractService.CreateISignQueueList(listEContract);\n\n            return Json(c, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Image/EmployeeController.cs",
+      "source_sha256": "2ecd7d8c25a8d4dd64068cd62886b8b16782f11df81b61c8bbd7f7230439740c",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 144,
+        "start_byte_offset": 3358,
+        "end_byte_offset": 4846,
+        "start_byte_column": 97,
+        "end_byte_column": 5
+      },
+      "content": "intF(120f, 222f));\n\n                    }\n\n                    var temp = folder + \"/nsm-\" + emp.Id + \".png\";\n                    bitmap.Save(Server.MapPath(temp), ImageFormat.Png);//save the image file\n                    images.Add(new System.Drawing.Bitmap(Server.MapPath(temp)));\n                }\n\n                if (emp.Avatar.HasValue())\n                {\n                    images.Add(new System.Drawing.Bitmap(FileComponent.GetFullPath(emp.Avatar)));\n                }\n\n                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(finalImage))\n                {\n                    //set background color\n                    g.Clear(System.Drawing.Color.Transparent);\n\n                    //go through each image and draw it on the final image \n                    g.DrawImage(images[0], new System.Drawing.Rectangle(0, 0, 600, 336));\n                    if (images.Count > 1)\n                    {\n                        g.DrawImage(images[1], new System.Drawing.Rectangle(390, 100, 105, 135));\n                    }\n                }\n\n                foreach (var bitmap in images)\n                {\n                    bitmap.Dispose();\n                }\n\n                finalImage.Save(ms, ImageFormat.Png);\n\n                using (Image img = Image.FromStream(ms, true))\n                {\n                    img.Save(Server.MapPath(desc), ImageFormat.Png);\n                }\n\n\n                finalImage.Dispose();\n            }\n\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractResignController.cs",
+      "source_sha256": "24be0695056656cf3e9abaf5fbd0c962f2824bd6c1a1b34ad3be4c718dd67e54",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 208,
+        "start_byte_offset": 7808,
+        "end_byte_offset": 8104,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult UpdateContractResignEvaluationExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractResignEvaluationExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SettingController.cs",
+      "source_sha256": "e8d9a25d23e5cbb1d166a597398417be5826561432c9c6b31c97782f37fbd280",
+      "range": {
+        "kind": "text",
+        "start_line": 135,
+        "end_line": 139,
+        "start_byte_offset": 4317,
+        "end_byte_offset": 4529,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult UpdateConsoleControlStatus(int id, int status)\n        {\n            _coreService.UpdateConsoleControlStatus(id, status);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 373,
+        "end_line": 377,
+        "start_byte_offset": 13234,
+        "end_byte_offset": 13446,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult UpdateConsoleControlStatus(int id, int status)\n        {\n            _coreService.UpdateConsoleControlStatus(id, status);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 446,
+        "end_line": 459,
+        "start_byte_offset": 18407,
+        "end_byte_offset": 18899,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<object> UpdateContractLaborYKNSStatus(int id, int status)\n        {\n            CheckDbConnect();\n\n            var c = Context.ContractLabors.FirstOrDefault(x => x.Id == id);\n            if (c != null)\n            {\n                c.YKNS_TrangThai = status;\n                Context.SaveChanges();\n                return new CommandResult<object>(true);\n            }\n\n            return new CommandResult<object>(\"Không tìm thấy thông tin hợp đồng\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 761,
+        "end_line": 776,
+        "start_byte_offset": 33822,
+        "end_byte_offset": 34412,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void ChangeAllFirstContractByEmployeeId(Guid empId, bool update, int? updateId)\n        {\n            CheckDbConnect();\n\n            var contracts = Context.ContractLabors.Where(x => x.FirstContract == true && x.EmployeeId == empId).ToList();\n\n            if (contracts != null)\n            {\n                contracts = update ? contracts.Where(x => x.Id != updateId).ToList() : contracts;\n                foreach (var c in contracts)\n                {\n                    c.FirstContract = false;\n                    Context.SaveChanges();\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 232,
+        "end_line": 241,
+        "start_byte_offset": 9386,
+        "end_byte_offset": 9954,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void UpdateContractResignEvaluationExpiredStatus(List<int> ids, bool expired, Guid userId)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\n                \"update ContractResignEvaluations set Expired = \" + (expired ? \"1\" : \"0\") + \", UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogEdit(\"Cập nhật trạng thái báo cáo tái ký sang đã xử lý\", \"ContractResignEvaluation\", idStr);\n\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignRequestController.cs",
+      "source_sha256": "60221c1491b46f20e40c11316e8b5d567b21b8bd51c422ef2628213cd47345e6",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 52,
+        "start_byte_offset": 427,
+        "end_byte_offset": 2204,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ISignController : AuthController\n    {\n        #region ISign GENERATE BY BUILDER\n\n        public ActionResult SendISignRequest(List<int> ids)\n        {\n            var url = _settings.GetValue(\"econtract\", \"EContract_link\").ToString();\n            if (_settings.GetValue(\"econtract\", \"EContract_companycode\").ToString().HasValue() && url.HasValue())\n            {\n                var ISignList = _econtractService.ISignQueueMany(new SearchISignQueueModel() { Ids = ids }, new OptionResult() { Unlimited = true }).Many;\n                var IsignRequestList = new List<ISignRequestEditModel>();\n                var js = new JavaScriptSerializer();\n\n                js.MaxJsonLength = int.MaxValue;\n                foreach (var i in ISignList)\n                {\n                    var ISign = new ISignRequestEditModel()\n                    {\n                        Employee_FullName = i.ObjEmployee.FullName,\n                        Employee_Id = i.ObjEmployee.Id,\n                        Employee_NgaySinh = i.ObjEmployee.NgaySinh,\n                        GioiTinh = i.ObjEmployee.GioiTinh,\n                        CompanyId = Guid.Parse(_settings.GetValue(\"econtract\", \"EContract_companycode\")),\n                        ObjectId = i.Id,\n                        SendDate = DateTime.Now,\n                        DienThoai = i.ObjEmployee.DiDong,\n                        Email = i.ObjEmployee.EmailCongTy,\n                    };\n                    IsignRequestList.Add(ISign);\n                }\n                var data = js.Serialize(IsignRequestList);\n                var param = new\n                {\n                    Data = IsignRequestList,\n                };\n                var requestStr = HtmlComponent.PostDataToUrl(url, js.Serialize(param));\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 416,
+        "end_line": 422,
+        "start_byte_offset": 17091,
+        "end_byte_offset": 17392,
+        "start_byte_column": 41,
+        "end_byte_column": 8
+      },
+      "content": ", arr);\n            Context.Database.ExecuteSqlCommand(\"Update ContractLabors Set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"Where Id in (\" + idStr + \")\");\n            LogDelete(\"Xóa Hợp đồng lao động\", \"ContractLabor\", idStr);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 433,
+        "end_line": 446,
+        "start_byte_offset": 17929,
+        "end_byte_offset": 18407,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        public void UpdateDaNhanBanGocStatus(int id, bool value, Guid userId)\n        {\n            CheckDbConnect();\n\n            Context.Database.ExecuteSqlCommand(\n                \"update ContractLabors set DaNhanBanGoc = \" + (value ? \"1\" : \"0\") + \", UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id = \" + id);\n            LogEdit(\"Cập nhật trạng thái đã nhận bản gốc\", \"ContractLabor\", id.ToString());\n\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 459,
+        "end_line": 461,
+        "start_byte_offset": 18899,
+        "end_byte_offset": 18901,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ConsoleControls/ConsoleControlCommand.cs",
+      "source_sha256": "ebdb7b7e6403acc9a01f682dbe211b35ba37720a3056f278608ddbb258a8efd0",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 28,
+        "start_byte_offset": 161,
+        "end_byte_offset": 827,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void UpdateConsoleControlStatus(int id, int status)\n        {\n            CheckDbConnect();\n\n            var r = Context.ConsoleControls.FirstOrDefault(x => x.Id == id);\n            if (r != null)\n            {\n                var notes = new List<string>\n                {\n                    ChangeCompare(\"trạng thái\", r.Status, status),\n                };\n\n                r.Status = status;\n                r.LastUpdate = DateTime.Now;\n\n                Context.SaveChanges();\n                Caching.Delete(\"ConsoleControls\", \"general\");\n                LogEdit(\"sửa console control\", \"ConsoleControl\", id.ToString(), notes);\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 836,
+        "end_line": 872,
+        "start_byte_offset": 36707,
+        "end_byte_offset": 38498,
+        "start_byte_column": 3,
+        "end_byte_column": 0
+      },
+      "content": "     }\n\n        public bool CheckValidForContractLaborCommand(Guid employeeId, int contractId, int loaiHopDong, bool HDTaiTuyenDung)\n        {\n            CheckDbConnect();\n\n            var lstContracts = Context.ContractLabors.Where(x => x.Status >= 0 && x.EmployeeId == employeeId)\n                .OrderByDescending(x => x.TG_Tu).ToList();\n            var contractType = Context.ContractTypes.FirstOrDefault(x => x.Status >= 0 && x.Code == loaiHopDong);\n            if (lstContracts.Any() && contractType != null)\n            {\n                var lastestContract = lstContracts.FirstOrDefault();\n                if (lastestContract.NhomHD.HasValue)\n                {\n                    switch (lastestContract.NhomHD)\n                    {\n                        case 0: { return true; }\n                        case 1:\n                            {\n                                if (contractType.Type == 0)\n                                {\n                                    var isEdit = contractId == 0 ? false : true;\n                                    if (lstContracts.Count > 0 && isEdit)\n                                    {\n                                        return true;\n                                    }\n                                    else\n                                    {\n                                        if (HDTaiTuyenDung)\n                                        {\n                                            if (lstContracts.Count > 0)\n                                            {\n                                                lstContracts[0].Expired = true;\n                                                Context.SaveChanges();\n                                                return true;\n                                            }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorkingExport.cs",
+      "source_sha256": "6aeea7b3756b7929ed159ba465bbadf811dc894288cda6acf7dbc5ba5b9ec1d5",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 118,
+        "end_line": 141,
+        "start_byte_offset": 4125,
+        "end_byte_offset": 4976,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<ContractResignEvaluation> UpdateContractResignEvaluationStatus(int id, int status)\n        {\n            CheckDbConnect();\n\n            var c = Context.ContractResignEvaluations.FirstOrDefault(x => x.Id == id);\n            if (c != null)\n            {\n                c.Status = status;\n                c.UpdatedDate = DateTime.Now;\n                Context.SaveChanges();\n\n                if (c.Status == 2)\n                {\n                    if (c.ContractLaborId.HasValue)\n                    {\n                        UpdateNgayHoanThanhBaoCao(c.ContractLaborId.Value, DateTime.Now);\n                    }\n                }\n\n                return new CommandResult<ContractResignEvaluation>(true, c);\n            }\n\n            return new CommandResult<ContractResignEvaluation>(\"Không tìm thấy dữ liệu\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeAuth.cs",
+      "source_sha256": "1532a89a086a0ffb4d2050265afd7cf63f367b249c96c25a1db8a2d85012802c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractResignController.cs",
+      "source_sha256": "24be0695056656cf3e9abaf5fbd0c962f2824bd6c1a1b34ad3be4c718dd67e54",
+      "range": {
+        "kind": "text",
+        "start_line": 78,
+        "end_line": 82,
+        "start_byte_offset": 2567,
+        "end_byte_offset": 2800,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult UpdateContractResignDetailStatus(int id, bool dongYTaiKy)\n        {\n            _coreService.UpdateContractResignDetailStatus(id, dongYTaiKy);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeBirthdayPostRemindView.cs",
+      "source_sha256": "2022d1e2bc9881d139b4e00e7f700a56c05cca5469e3b25e5bd34791819a592d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 103,
+        "start_byte_offset": 3308,
+        "end_byte_offset": 3762,
+        "start_byte_column": 24,
+        "end_byte_column": 9
+      },
+      "content": "t.Update(\"ContractLabor\");\n\n            //if (!model.NotAllowance && !model.TG_Den.HasValue)\n            //{\n            //    UpdatePreviousContractAllowance(l.Id, l.EmployeeId);\n            //}\n\n            UpdateEmpContract(l.EmployeeId);\n\n            UpdateCodeSyntaxIndex(\"08\");\n            LogCreate(\"Tạo mới hợp đồng lao động\", \"ContractLabor\", l.Id.ToString());\n\n            return new CommandResult<ContractLabor>(true, l);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeCertificate.cs",
+      "source_sha256": "a21b9e07ed4e492c52c4a37d052166f56fd1243d7765e435177290a7ea04a550",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequest.cs",
+      "source_sha256": "f7ec57815cbfc103c28d2858205178e17b5afad6a751a4c797ba8f43f962cc0c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 97,
+        "end_line": 105,
+        "start_byte_offset": 3270,
+        "end_byte_offset": 3578,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void UpdateContractResignEvaluationDetailStatus(int id, bool dy)\n        {\n            CheckDbConnect();\n            var d = Context.ContractResignEvaluationDetails.FirstOrDefault(x => x.Id == id);\n            if (d != null)\n            {\n                Context.SaveChanges();\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDetail.cs",
+      "source_sha256": "1fbc92e66e16b2ba72c7d23073d4ec1a4ef42d177e1d164799dbf220817d414c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 1116,
+        "end_line": 1121,
+        "start_byte_offset": 49978,
+        "end_byte_offset": 50260,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult UpdateEvaluateProbationExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateEvaluateProbationExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDocument.cs",
+      "source_sha256": "43ba8635576a6c29a9f6b069a9a80e86587e4cfbb75fb4866b1b2cd26b327db2",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/EvaluateController.cs",
+      "source_sha256": "b7cebb3c9cff155a8390a47b6f37140113d8ab365e75ddfb3aa78a0aef9f8fde",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 235,
+        "start_byte_offset": 9556,
+        "end_byte_offset": 9838,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult UpdateEvaluateProbationExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateEvaluateProbationExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestEducationLevel.cs",
+      "source_sha256": "2e937aea2b65576c0d0590d1390ef7d7ad553fd676483abb062c255928f9ec22",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestExperience.cs",
+      "source_sha256": "4c63eb0dd6cfd1e5a9df66676c9926eb441ca3e34d958a278f93848e3335975e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResigns/ContractResignCommand.cs",
+      "source_sha256": "c27da73e0a75855d7537f0fa6a9440882acf6beb8baeb8570bb0c27b64dc58ef",
+      "range": {
+        "kind": "text",
+        "start_line": 154,
+        "end_line": 155,
+        "start_byte_offset": 5519,
+        "end_byte_offset": 5525,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 60
+}

@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 152,
+        "end_line": 203,
+        "start_byte_offset": 6624,
+        "end_byte_offset": 8419,
+        "start_byte_column": 6,
+        "end_byte_column": 0
+      },
+      "content": "  }\n\n        public ActionResult CandidateQuickEdit(int id, string form)\n        {\n            var model = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = id\n            });\n            switch (form)\n            {\n                case \"BaoMat\":\n                    {\n\n                    }\n                    break;\n            }\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CandidateEdit_\" + form + \".cshtml\", model);\n        }\n\n        public ActionResult DeleteCandidateByIds(List<int> ids)\n        {\n            _recService.DeleteCandidateByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult CreateCandidateComment(CandidateCommentEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            var result = _recService.CreateCandidateComment(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult CandidateEdit(CandidateEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = new CommandResult<Candidate>();\n\n            switch (model.EditType)\n            {\n                case 1: // thong tin ca nhan\n                    {\n                        result = model.Id == 0 ? _recService.CreateCandidate(model) : _recService.EditCandidateAndStage(model);\n                        if (!result.Success)\n                        {\n                            return Json(result, JsonRequestBehavior.AllowGet);\n                        }\n                        if (model.Id == 0)\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 234,
+        "end_line": 284,
+        "start_byte_offset": 9624,
+        "end_byte_offset": 11421,
+        "start_byte_column": 46,
+        "end_byte_column": 0
+      },
+      "content": "idatePasswordById(model.Id, model.Password);\n                    }\n                    break;\n            }\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CandidateList(SearchCandidateModel model, OptionResult option)\n        {\n            var result = _recService.CandidateMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CandidateSuggestionList(SearchCandidateModel model, OptionResult option)\n        {\n            var result = _recService.CandidateSuggestionList(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CandidateSuggestionMany(SearchCandidateModel model, OptionResult option)\n        {\n            var result = _recService.CandidateSuggestionMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CandidateStoreView()\n        {\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CandidateStoreView.cshtml\");\n        }\n\n        [HttpPost]\n        public JsonResult ConvertCandidateToEmployee(int id)\n        {\n            _recService.CheckDbConnect();\n\n            var sc = _recService.Context.RecruitmentStageCandidates.FirstOrDefault(x => x.Id == id);\n            if (sc != null)\n            {\n                if (!sc.EmployeeId.HasValue)\n                {\n                    var result = _recService.ConvertCandidateToEmployee(sc.CandidateId, sc.RecruitmentStageId, _authData.EmployeeId);\n\n                    if (result.Success)\n                    {\n\n\n                        sc.EmployeeId = result.Data.Id;\n                        _recService.Context.SaveChanges();\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 1190,
+        "end_line": 1194,
+        "start_byte_offset": 56188,
+        "end_byte_offset": 56455,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CreateAndAddCandidateView(int stageId)\n        {\n            ViewData[\"StageId\"] = stageId;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/StageCandidate/CreateAndAddCandidateView.cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 96,
+        "end_line": 138,
+        "start_byte_offset": 3806,
+        "end_byte_offset": 5573,
+        "start_byte_column": 24,
+        "end_byte_column": 0
+      },
+      "content": "= _authData.EmployeeId;\n            var result = _recService.UpdateStageCandidateStatus(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult PushCandidatesToStage(List<int> candidates, int stageId)\n        {\n            var result = _recService.PushCandidatesToStage(candidates, stageId, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult StageCandidateDetailView(int candidateId, int? stageCandidateId)\n        {\n            var candidate = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = candidateId\n            });\n            ViewData[\"Candidate\"] = candidate;\n\n            ViewData[\"StageCandidate\"] = _recService.RecruitmentStageCandidateViewOne(\n                new SearchRecruitmentStageCandidateModel()\n                {\n                    Id = stageCandidateId,\n                    HasPosition = true\n                });\n            ViewData[\"ListTrinhDoHocVan\"] = _recService.CandidateEducationLevelMany(\n                new SearchCandidateEducationLevelModel()\n                {\n                    CandidateId = candidateId\n                }, new OptionResult() { Unlimited = true }).Many;\n\n            ViewData[\"ListKinhNghiemLamViec\"] = _recService.CandidateExperienceMany(\n                new SearchCandidateExperienceModel()\n                {\n                    CandidateId = candidateId\n                }, new OptionResult() { Unlimited = true }).Many;\n\n            ViewData[\"ListQuanHeGiaDinh\"] = _recService.CandidateFamilyRelationMany(\n                new SearchCandidateFamilyRelationModel\n                {\n                    CandidateId = candidateId\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 14,
+        "start_byte_offset": 3,
+        "end_byte_offset": 584,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using DBContext.Maneuve.Entities;\nusing DBContext.Recruitment.Entities;\nusing Service.Core.Executes.General.Schools;\nusing Service.Recruitment.Executes.CandidateComments;\nusing Service.Recruitment.Executes.CandidateEducationLevels;\nusing Service.Recruitment.Executes.CandidateExperiences;\nusing Service.Recruitment.Executes.CandidateFamilyRelations;\nusing Service.Recruitment.Executes.Candidates;\nusing Service.Recruitment.Executes.RecruitmentStageCandidates;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Pdf/RecruitmentController.2.2.cs",
+      "source_sha256": "6c0959c39472f3c684e0a5a0b8a5dff95439f2adf70f0128ba3869a7cf003b7c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 12,
+        "start_byte_offset": 3,
+        "end_byte_offset": 494,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.Core.Components;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Recruitment.Executes.CandidateEducationLevels;\nusing Service.Recruitment.Executes.CandidateExperiences;\nusing Service.Recruitment.Executes.CandidateFamilyRelations;\nusing Service.Recruitment.Executes.Candidates;\nusing Service.Recruitment.Executes.RecruitmentStageCandidates;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 19,
+        "start_byte_offset": 3,
+        "end_byte_offset": 775,
+        "start_byte_column": 3,
+        "end_byte_column": 25
+      },
+      "content": "using Aspose.Words;\nusing Service.Core.Components;\nusing Service.Core.Executes.Email;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.General.OptionValues;\nusing Service.Recruitment.Executes.CandidateEducationLevels;\nusing Service.Recruitment.Executes.CandidateExperiences;\nusing Service.Recruitment.Executes.CandidateFamilyRelations;\nusing Service.Recruitment.Executes.Candidates;\nusing Service.Recruitment.Executes.RecruitmentStageCandidates;\nusing Service.Recruitment.Executes.RecruitmentStageInterviews;\nusing Service.Recruitment.Executes.RecruitmentStages;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;\nusing Guid = System.Guid;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 23,
+        "end_line": 68,
+        "start_byte_offset": 821,
+        "end_byte_offset": 2590,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class RecruitmentController\n    {\n        #region NHÂN VIÊN CỦA ĐỢT TUYỂN DỤNG\n\n        public ActionResult StageCandidates(int stage)\n        {\n            ViewData[\"Stage\"] = _recService.RecruitmentStageOne(new SearchRecruitmentStageModel()\n            {\n                Id = stage\n            });\n            return View();\n        }\n\n        public ActionResult StageCandidateEdit(int id)\n        {\n            var stage = _recService.RecruitmentStageCandidateViewOne(new SearchRecruitmentStageCandidateModel()\n            {\n                Id = id\n            });\n            ViewData[\"ListKenhTuyenDung\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Cache = true, Type = \"KenhTuyenDung\" }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CandidateStageEdit.cshtml\", stage);\n        }\n\n        public ActionResult StageCandidateList(SearchRecruitmentStageCandidateModel model, OptionResult option)\n        {\n            var result = _recService.RecruitmentStageCandidateListMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult StageCandidateStatus(int stageId)\n        {\n            var result = _recService.StageCandidateStatus(stageId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult ChangeStageEdit(int Id, int StageId)\n        {\n            var result = _recService.ChangeStage(Id, StageId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult UpdateTrangThaiUngTuyen(StageCandidateStatusEdit model)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Excel/RecruitmentController.cs",
+      "source_sha256": "17c10807e0b970a8f72108a060d0bb92cf6f6e16410cff405bf5e5f6ab62434b",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 329,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using NPOI.SS.UserModel;\nusing Service.Recruitment.Executes.Candidates;\nusing Service.Recruitment.Executes.RecruitmentPlans;\nusing Service.Recruitment.Executes.RecruitmentStageCandidates;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.IO;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 143,
+        "end_line": 158,
+        "start_byte_offset": 5790,
+        "end_byte_offset": 6464,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult StageCandidateView(int id, int? stageCandidateId)\n        {\n            var candidate = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = id\n            });\n            ViewData[\"Candidate\"] = candidate;\n\n            ViewData[\"StageCandiate\"] = _recService.RecruitmentStageCandidateViewOne(\n                new SearchRecruitmentStageCandidateModel()\n                {\n                    Id = stageCandidateId,\n                    HasPosition = true\n                });\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CandidateDetail_ThongTinUngTuyen.cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 106,
+        "start_byte_offset": 2944,
+        "end_byte_offset": 4106,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CandidateProfileView(int id)\n        {\n            var candidate = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = id\n            });\n            ViewData[\"Candidate\"] = candidate;\n\n            ViewData[\"ListTrinhDoHocVan\"] = _recService.CandidateEducationLevelMany(\n                new SearchCandidateEducationLevelModel()\n                {\n                    CandidateId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n            ViewData[\"ListKinhNghiemLamViec\"] = _recService.CandidateExperienceMany(\n                new SearchCandidateExperienceModel()\n                {\n                    CandidateId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n            ViewData[\"ListQuanHeGiaDinh\"] = _recService.CandidateFamilyRelationMany(\n                new SearchCandidateFamilyRelationModel\n                {\n                    CandidateId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CandidateProfileView.cshtml\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 30,
+        "start_byte_offset": 803,
+        "end_byte_offset": 882,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult Candidates()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 138,
+        "end_line": 143,
+        "start_byte_offset": 5573,
+        "end_byte_offset": 5790,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "                }, new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CandidateProfileWithStage.cshtml\");\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 158,
+        "end_line": 175,
+        "start_byte_offset": 6464,
+        "end_byte_offset": 7050,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult DeleteRecruitmentStageCandidateByIds(List<int> ids)\n        {\n            var result = _recService.DeleteRecruitmentStageCandidateByIds(ids, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region LỊCH PHỎNG VẤN\n\n        [HttpPost]\n        public ActionResult CreateRecruitmentStageInterview(RecruitmentStageInterviewEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _recService.CreateRecruitmentStageInterview(model);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 76,
+        "end_line": 94,
+        "start_byte_offset": 2392,
+        "end_byte_offset": 3093,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult StageCandidateReportView(DateTime from, DateTime to)\n        {\n\n            var data = _recService.RecruitmentStageCandidateReportViewList(from, to);\n\n            var l1 = (from x in data\n                      where x.Status == 2\n                      group x by x.TrangThaiUngVien\n                into g\n                      select new BaseItem()\n                      {\n                          Id = g.Key,\n                          Code = g.Count() + \"\"\n                      }).ToList();\n\n            ViewData[\"L1\"] = l1;\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/Report/StageCandidateReportView.cshtml\", data);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 290,
+        "end_line": 341,
+        "start_byte_offset": 11239,
+        "end_byte_offset": 13046,
+        "start_byte_column": 12,
+        "end_byte_column": 0
+      },
+      "content": "//}\n            //return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/InvitationEdit.cshtml\", model);\n\n            return null;\n        }\n\n        [HttpPost]\n        public ActionResult InvitationEdit(RecruitmentStageCandidateEditModel model)\n        {\n            var result = _recService.EditRecruitmentStageCandidate(model);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region  THƯ ĐỀ NGHỊ CẤP EMAIL CÔNG TY\n\n        public ActionResult CreateCandicateEmailRequest(int id)\n        {\n            var model = new CreateCandidateEmailModel\n            {\n                CandidateId = id\n            };\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/CreateEmailRequest.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult CreateCandicateEmailRequest(CreateCandidateEmailModel model)\n        {\n            var candidate = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = model.CandidateId\n            });\n\n            if (candidate != null && model.Receivers.HasValue())\n            {\n                var ids = new List<Guid>();\n\n                var receiverIds = model.Receivers.Split(',').Select(Guid.Parse).ToList();\n                var ccIds = model.Ccs.HasValue() ? model.Ccs.Split(',').Select(Guid.Parse).ToList() : new List<Guid>();\n                ids.AddRange(receiverIds);\n                ids.AddRange(ccIds);\n\n                var emps = _coreService.EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    Ids = ids.Distinct().ToList()\n                });\n\n                var email = _coreService.EmailTemplateOneByCode(\"00007\");\n                if (email != null)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 27,
+        "start_byte_offset": 630,
+        "end_byte_offset": 803,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class RecruitmentController\n    {\n        #region ỨNG VIÊN\n\n        public ActionResult Storages()\n        {\n            return View();\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 67,
+        "start_byte_offset": 882,
+        "end_byte_offset": 2406,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult RecruitmentCandidateApplyViewMany(SearchRecruitmentStageCandidateModel model, OptionResult option)\n        {\n            var result = _recService.RecruitmentCandidateApplyViewMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CandidateDetailView(int id, string view)\n        {\n            var candidate = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = id\n            });\n            ViewData[\"Candidate\"] = candidate;\n            switch (view)\n            {\n                case \"TrinhDoHocVan\":\n                    {\n                        ViewData[\"ListTrinhDoHocVan\"] = _recService.CandidateEducationLevelMany(\n                            new SearchCandidateEducationLevelModel()\n                            {\n                                CandidateId = id\n                            }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case \"KinhNghiemLamViec\":\n                    {\n                        ViewData[\"ListKinhNghiemLamViec\"] = _recService.CandidateExperienceMany(\n                            new SearchCandidateExperienceModel()\n                            {\n                                CandidateId = id\n                            }, new OptionResult() { Unlimited = true }).Many;\n                    }\n                    break;\n                case \"QuanHeGiaDinh\":\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/RecruimentController.cs",
+      "source_sha256": "ceadafdd7a0641f654200065c57665815244def1e32b79a5920e12b49a274644",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 36,
+        "start_byte_offset": 393,
+        "end_byte_offset": 1290,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void Recruitment(string tab, string section)\n        {\n            ViewData[\"Processes\"] = _coreService.ProcessMany(new SearchProcessModel()\n            {\n                ModuleCode = \"TD\"\n            }, new OptionResult()).Many;\n            ViewData[\"JobPositions\"] = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            var a = _coreService.JobTitleMany(new SearchJobTitleModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"JobTitles\"] = a;\n\n            ViewData[\"Roles\"] = _recService.RecruitmentJobDescriptionRoleMany(\n                new SearchRecruitmentJobDescriptionRoleModel()\n                {\n\n                }, new OptionResult() { Unlimited = true }).Many;\n\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 693,
+        "end_line": 706,
+        "start_byte_offset": 22710,
+        "end_byte_offset": 23265,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult ProfilePropertyEditRow(ProfilePropertyEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n\n            var a = _coreService.ProfilePropertyCommand(model);\n            if (a.Success)\n            {\n                var data = _coreService.ProfilePropertyList(new SearchProfilePropertyModel());\n\n                return Json(new CommandResult<List<ProfilePropertyViewModel>>(data), JsonRequestBehavior.AllowGet);\n            }\n            return Json(a, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 76,
+        "start_byte_offset": 1967,
+        "end_byte_offset": 2392,
+        "start_byte_column": 40,
+        "end_byte_column": 8
+      },
+      "content": "ew(int year)\n        {\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/YearReport.cshtml\", year);\n        }\n\n        public ActionResult UpdateYearReportData(int year)\n        {\n            _recService.UpdateRecruitmentYearReport(year);\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/YearReport.cshtml\", year);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 122,
+        "start_byte_offset": 3093,
+        "end_byte_offset": 3754,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        #endregion\n\n        #region Master Search\n\n        public ActionResult MasterSearch()\n        {\n\n\n\n            return View();\n        }\n\n        [HttpPost]\n        public JsonResult GetMasterSearchDetailResults(List<SearchMasterModel> objects, OptionResult option)\n        {\n            var result = _recService.GetMasterSearchDetailResults(objects, option);\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 708,
+        "end_line": 722,
+        "start_byte_offset": 23275,
+        "end_byte_offset": 23835,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult InsertProfilePropertyRow(ProfilePropertyEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n\n            var a = _coreService.InsertProfilePropertyRow(model);\n            if (a.Success)\n            {\n                var data = _coreService.ProfilePropertyList(new SearchProfilePropertyModel());\n\n                return Json(new CommandResult<List<ProfilePropertyViewModel>>(data), JsonRequestBehavior.AllowGet);\n            }\n\n            return Json(a, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationCriterias/TalentEvaluationCriteriaMany.cs",
+      "source_sha256": "14785c5f3a72d66f0134d036c5c4c291f3aad9c0a2eb010765cbfc792990d8b6",
+      "range": {
+        "kind": "text",
+        "start_line": 287,
+        "end_line": 325,
+        "start_byte_offset": 7811,
+        "end_byte_offset": 8907,
+        "start_byte_column": 2,
+        "end_byte_column": 3
+      },
+      "content": "public List<TalentCriteriaCoefficientViewModel> TalentCriteriaCoefficientListByCriteria(int criteriaId, int stageId)\n\t\t{\n\t\t\tCheckDbConnect();\n\n\n\t\t\tvar stage = Context.TalentEvaluationStages.FirstOrDefault(x => x.Id == stageId);\n\t\t\tif (stage != null)\n\t\t\t{\n\t\t\t\tvar exceptions = stage.ExceptionPos.HasValue() ? stage.ExceptionPos.Split(',').Select(Int32.Parse).ToList() : new List<int>();\n\n\t\t\t\tvar pos = JobPositionBaseList();\n\t\t\t\tpos = pos.Where(x => !exceptions.Contains(x.Id)).ToList();\n\t\t\t\tvar coefficient = Context.TalentCriteriaCoefficients.Where(x => x.CriteriaId == criteriaId).ToList();\n\n\t\t\t\tvar result = new List<TalentCriteriaCoefficientViewModel>();\n\n\t\t\t\tforeach (var item in pos)\n\t\t\t\t{\n\n\t\t\t\t\tvar t = new TalentCriteriaCoefficientViewModel()\n\t\t\t\t\t{\n\t\t\t\t\t\tObjPos = item,\n\t\t\t\t\t\tCriteriaId = criteriaId,\n\t\t\t\t\t\tJobPotisionId = item.Id\n\t\t\t\t\t};\n\n\t\t\t\t\tvar hs = coefficient.FirstOrDefault(x => x.JobPotisionId == item.Id);\n\t\t\t\t\tif (hs != null)\n\t\t\t\t\t{\n\t\t\t\t\t\tt.HeSo = hs.HeSo;\n\t\t\t\t\t}\n\n\t\t\t\t\tresult.Add(t);\n\t\t\t\t}\n\n\t\t\t\treturn result;\n\t\t\t}\n\t\t\treturn new List<TalentCriteriaCoefficientViewModel>();\n\t\t}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 757,
+        "end_line": 775,
+        "start_byte_offset": 25787,
+        "end_byte_offset": 26517,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult InsertTrainingEvaluationCriteriaRow(TrainingEvaluationCriteriaEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.CreatedDate = DateTime.Now;\n            var a = _tranService.InsertTrainingEvaluationCriteria(model);\n\n            if (a.Success)\n            {\n                var data = _tranService.TrainingEvaluationCriteriaMany(new SearchTrainingEvaluationCriteriaModel\n                {\n                    Id = model.Id\n\n                }, null).Many;\n\n                return Json(new CommandResult<List<TrainingEvaluationCriteriaViewModel>>(data), JsonRequestBehavior.AllowGet);\n            }\n\n            return Json(a, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Pdf/RecruitmentController.2.2.cs",
+      "source_sha256": "6c0959c39472f3c684e0a5a0b8a5dff95439f2adf70f0128ba3869a7cf003b7c",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 137,
+        "start_byte_offset": 3492,
+        "end_byte_offset": 5302,
+        "start_byte_column": 43,
+        "end_byte_column": 5
+      },
+      "content": "SettingMany(true);\n            var domain = settings.GetValue(\"general\", \"domain_hrm\");\n            var url = domain + \"/export/PhieuDanhGiaUngVienView?par=\" + candidateId + \";\" + recruitmentStageId;\n            var pdf = new PdfComponent(Server);\n            pdf.Export(url, dest);\n\n            return File(FileComponent.GetFullPath(dest), \"application/pdf\", Server.UrlEncode(filename));\n        }\n\n        public ActionResult PhieuDanhGiaUngVienView(string par)\n        {\n            var arr = par.Split(';').Select(Int32.Parse).ToList();\n\n            //var model = _recService.RecruitmentEvaluateOne(new SearchRecruitmentEvaluateModel()\n            //{\n            //    CandidateId = arr[0], \n            //    RecruitmentStageId = arr[1]\n            //});\n\n            //if (!model.Details.Any())\n            //{ \n            //    model.Details = _recService.RecruitmentEvaluateDetailViewList(new SearchRecruitmentEvaluateModel()\n            //    {\n            //        CandidateId = arr[0],\n            //        RecruitmentStageId = arr[1]\n            //    });\n            //}\n\n            ViewData[\"StageCandidate\"] = _recService.RecruitmentStageCandidateViewOne(\n                new SearchRecruitmentStageCandidateModel()\n                {\n                    CandidateId = arr[0],\n                    RecruitmentStageId = arr[1],\n                });\n\n            ViewData[\"Candidate\"] = _recService.CandidateOne(new SearchCandidateModel()\n            {\n                Id = arr[0]\n            });\n            ViewData[\"ListKhuVuc\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Type = \"KhuVuc\",\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            return View();\n        }\n\n        #endregion   \n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/V2025Controller.cs",
+      "source_sha256": "3c9603c6daa2d784a92eec224558d6da174d69846cb821f4cf5a1641f7075243",
+      "range": {
+        "kind": "text",
+        "start_line": 84,
+        "end_line": 97,
+        "start_byte_offset": 2744,
+        "end_byte_offset": 3334,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult InsertTrainingCourseCateRow(TrainingCourseCateEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            model.CreatedBy = _authData.EmployeeId;\n            var a = _tranService.InsertTrainingCourseCateRow(model);\n            //var data = _tranService.TrainingCourseCateTreeList();\n            //var result = new CommandResult<List<TrainingCourseCateTreeItem>>()\n            //{\n            //\tData = data,\n            //\tSuccess = true\n            //};\n            return Json(a, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 1196,
+        "end_line": 1203,
+        "start_byte_offset": 56465,
+        "end_byte_offset": 56770,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult CreateAndAddStageCandidate(CandidateQuickApplyModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _recService.CreateAndAddStageCandidate(model);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 58,
+        "start_byte_offset": 1543,
+        "end_byte_offset": 1836,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult RecruitmentStageCandidateReportData(SearchRecruitmentStageCandidateModel model, OptionResult option)\n        {\n            var result = _recService.RecruitmentStageCandidateReportData(model, option);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 706,
+        "end_line": 708,
+        "start_byte_offset": 23265,
+        "end_byte_offset": 23275,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/StageCandidateController.cs",
+      "source_sha256": "66f34754f5103b96330952950c0bb857a0f335b502a8d33e5af612d8549a03a8",
+      "range": {
+        "kind": "text",
+        "start_line": 1203,
+        "end_line": 1206,
+        "start_byte_offset": 56770,
+        "end_byte_offset": 56796,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 775,
+        "end_line": 779,
+        "start_byte_offset": 26517,
+        "end_byte_offset": 26643,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult TrainingEvaluationCriteriaEditRow(TrainingEvaluationCriteriaEditModel model)\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

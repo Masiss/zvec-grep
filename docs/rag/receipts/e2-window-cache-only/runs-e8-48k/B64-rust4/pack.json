@@ -1,0 +1,1133 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 767,
+        "end_line": 771,
+        "start_byte_offset": 28066,
+        "end_byte_offset": 28223,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn index_of(&self, id: &str) -> Option<usize> {\n        let arg = some!(self.get_arg(id));\n        let i = some!(arg.get_index(0));\n        Some(i)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 231,
+        "end_line": 269,
+        "start_byte_offset": 7103,
+        "end_byte_offset": 8439,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl ValueParser {\n    /// Parse into a `AnyValue`\n    ///\n    /// When `arg` is `None`, an external subcommand value is being parsed.\n    pub(crate) fn parse_ref(\n        &self,\n        cmd: &crate::Command,\n        arg: Option<&crate::Arg>,\n        value: &std::ffi::OsStr,\n        source: ValueSource,\n    ) -> Result<AnyValue, crate::Error> {\n        self.any_value_parser().parse_ref_(cmd, arg, value, source)\n    }\n\n    /// Describes the content of `AnyValue`\n    pub fn type_id(&self) -> AnyValueId {\n        self.any_value_parser().type_id()\n    }\n\n    /// Reflect on enumerated value properties\n    ///\n    /// Error checking should not be done with this; it is mostly targeted at user-facing\n    /// applications like errors and completion.\n    pub fn possible_values(\n        &self,\n    ) -> Option<Box<dyn Iterator<Item = crate::builder::PossibleValue> + '_>> {\n        self.any_value_parser().possible_values()\n    }\n\n    fn any_value_parser(&self) -> &dyn AnyValueParser {\n        match &self.0 {\n            ValueParserInner::Bool => &BoolValueParser {},\n            ValueParserInner::String => &StringValueParser {},\n            ValueParserInner::OsString => &OsStringValueParser {},\n            ValueParserInner::PathBuf => &PathBufValueParser {},\n            ValueParserInner::Other(o) => o.as_ref(),\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 1778,
+        "end_line": 1783,
+        "start_byte_offset": 61659,
+        "end_byte_offset": 61844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn raw(mut self, yes: bool) -> Self {\n        if yes {\n            self.num_vals.get_or_insert_with(|| (1..).into());\n        }\n        self.allow_hyphen_values(yes).last(yes)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 268,
+        "start_byte_offset": 9101,
+        "end_byte_offset": 9307,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<OccurrencesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_occurrences(id))\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 443,
+        "end_line": 492,
+        "start_byte_offset": 16236,
+        "end_byte_offset": 18015,
+        "start_byte_column": 45,
+        "end_byte_column": 0
+      },
+      "content": ".txt\", \"file3.txt\", \"file4.txt\"]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn remove_many<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Values<T>> {\n        MatchesError::unwrap(id, self.try_remove_many(id))\n    }\n\n    /// Return values for each occurrence of an option.\n    ///\n    /// Each item is itself an iterator containing the arguments passed to a single occurrence of\n    /// the option.\n    ///\n    /// If the option doesn't support multiple occurrences, or there was only a single occurrence,\n    /// the iterator will only contain a single item.\n    ///\n    /// Returns `None` if the option wasn't present.\n    ///\n    /// # Panic\n    ///\n    /// If the argument definition and access mismatch.  To handle this case programmatically, see\n    /// [`ArgMatches::try_remove_occurrences`].\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command, Arg, value_parser, ArgAction};\n    /// let mut m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"x\")\n    ///         .short('x')\n    ///         .num_args(2)\n    ///         .action(ArgAction::Append)\n    ///         .value_parser(value_parser!(String)))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-x\", \"a\", \"b\", \"-x\", \"c\", \"d\"]);\n    /// let vals: Vec<Vec<String>> = m.remove_occurrences(\"x\").unwrap().map(Iterator::collect).collect();\n    /// assert_eq!(vals, [[\"a\", \"b\"], [\"c\", \"d\"]]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn remove_occurrences<T: Any + Clone + Send + Sync + 'static>(\n        &mut self,\n        id: &str,\n    ) -> Option<Occurrences<T>> {\n        MatchesError::unwrap(id, self.try_remove_occurrences(id))\n    }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3932,
+        "end_line": 3934,
+        "start_byte_offset": 131950,
+        "end_byte_offset": 132050,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_subcommands(&self) -> impl Iterator<Item = &Self> {\n        self.subcommands.iter()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/matches/arg_matches.rs",
+      "source_sha256": "d024ce60b6bfeda2da51a0deb8086460bdca42657efadfcbeb35a595725e9176",
+      "range": {
+        "kind": "text",
+        "start_line": 212,
+        "end_line": 260,
+        "start_byte_offset": 7186,
+        "end_byte_offset": 8985,
+        "start_byte_column": 36,
+        "end_byte_column": 0
+      },
+      "content": "parser!(usize))\n    ///         .short('p')\n    ///         .required(true))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-p\", \"22\", \"-p\", \"80\", \"-p\", \"2020\"\n    ///     ]);\n    /// let vals: Vec<usize> = m.get_many(\"ports\")\n    ///     .expect(\"`port`is required\")\n    ///     .copied()\n    ///     .collect();\n    /// assert_eq!(vals, [22, 80, 2020]);\n    /// ```\n    #[cfg_attr(debug_assertions, track_caller)]\n    pub fn get_many<T: Any + Clone + Send + Sync + 'static>(\n        &self,\n        id: &str,\n    ) -> Option<ValuesRef<'_, T>> {\n        MatchesError::unwrap(id, self.try_get_many(id))\n    }\n\n    /// Iterate over the values passed to each occurrence of an option.\n    ///\n    /// Each item is itself an iterator containing the arguments passed to a single occurrence\n    /// of the option.\n    ///\n    /// If the option doesn't support multiple occurrences, or there was only a single occurrence,\n    /// the iterator will only contain a single item.\n    ///\n    /// Returns `None` if the option wasn't present.\n    ///\n    /// # Panics\n    ///\n    /// If the argument definition and access mismatch (debug builds). To handle this case programmatically, see\n    /// [`ArgMatches::try_get_occurrences`].\n    ///\n    /// # Examples\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::{Command,Arg, ArgAction, value_parser};\n    /// let m = Command::new(\"myprog\")\n    ///     .arg(Arg::new(\"x\")\n    ///         .short('x')\n    ///         .num_args(2)\n    ///         .action(ArgAction::Append)\n    ///         .value_parser(value_parser!(String)))\n    ///     .get_matches_from(vec![\n    ///         \"myprog\", \"-x\", \"a\", \"b\", \"-x\", \"c\", \"d\"]);\n    /// let vals: Vec<Vec<&String>> = m.get_occurrences(\"x\").unwrap().map(Iterator::collect).collect();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2324,
+        "end_line": 2326,
+        "start_byte_offset": 71538,
+        "end_byte_offset": 71660,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn value_parser() -> Self::Parser {\n        ValueParser::bool() // Default `clap_derive` to optimized implementation\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2793,
+        "end_line": 2797,
+        "start_byte_offset": 92708,
+        "end_byte_offset": 92898,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), false)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg_predicate.rs",
+      "source_sha256": "4fe55fdd0441acb1577f28188c86f920df4863f451a7dcad8e050dbb6e1e7516",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 13,
+        "start_byte_offset": 267,
+        "end_byte_offset": 412,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub enum ArgPredicate {\n    /// Is the argument present?\n    IsPresent,\n    /// Does the argument match the specified value?\n    Equals(OsStr),\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 1096,
+        "end_line": 1100,
+        "start_byte_offset": 43786,
+        "end_byte_offset": 43948,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn has_explicit_methods(&self) -> bool {\n        self.methods\n            .iter()\n            .any(|m| m.name != \"help\" && m.name != \"long_help\")\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_bench/benches/rustup.rs",
+      "source_sha256": "e5f336608aa537d09d6f821202644429f3201268648c4d8204098081f4fc3597",
+      "range": {
+        "kind": "text",
+        "start_line": 336,
+        "end_line": 345,
+        "start_byte_offset": 13652,
+        "end_byte_offset": 14079,
+        "start_byte_column": 0,
+        "end_byte_column": 63
+      },
+      "content": "static UPDATE_HELP: &str = r\"\nWith no toolchain specified, the `update` command updates each of the\ninstalled toolchains from the official release channels, then updates\nrustup itself.\n\nIf given a toolchain argument then `update` updates that toolchain,\nthe same as `rustup toolchain install`.\n\n'toolchain' specifies a toolchain name, such as 'stable', 'nightly',\nor '1.8.0'. For more information see `rustup help toolchain`.\";"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 1048,
+        "end_line": 1051,
+        "start_byte_offset": 36535,
+        "end_byte_offset": 36710,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn value_parser(mut self, parser: impl IntoResettable<super::ValueParser>) -> Self {\n        self.value_parser = parser.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/require.rs",
+      "source_sha256": "d6748c5f5b0e5378264ce794dd8c0868b3b0e52abbef55941a577545e7e14f16",
+      "range": {
+        "kind": "text",
+        "start_line": 1135,
+        "end_line": 1158,
+        "start_byte_offset": 34954,
+        "end_byte_offset": 35708,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn issue_1643_args_mutually_require_each_other() {\n    use clap::*;\n\n    let cmd = Command::new(\"test\")\n        .arg(\n            Arg::new(\"relation_id\")\n                .help(\"The relation id to get the data from\")\n                .long(\"relation-id\")\n                .short('r')\n                .action(ArgAction::Set)\n                .requires(\"remote_unit_name\"),\n        )\n        .arg(\n            Arg::new(\"remote_unit_name\")\n                .help(\"The name of the remote unit to get data from\")\n                .long(\"remote-unit\")\n                .short('u')\n                .action(ArgAction::Set)\n                .requires(\"relation_id\"),\n        );\n\n    cmd.try_get_matches_from([\"test\", \"-u\", \"hello\", \"-r\", \"farewell\"])\n        .unwrap();\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2288,
+        "end_line": 2290,
+        "start_byte_offset": 70169,
+        "end_byte_offset": 70293,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn value_parser() -> Self::Parser {\n        ValueParser::string() // Default `clap_derive` to optimized implementation\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/utils/doc_comments.rs",
+      "source_sha256": "1f106617e61102c267f69ab82aadf38174c75e62a065eb751014ec885e349069",
+      "range": {
+        "kind": "text",
+        "start_line": 144,
+        "end_line": 153,
+        "start_byte_offset": 4088,
+        "end_byte_offset": 4402,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "struct MarkdownWriter {\n        output: String,\n        /// Prefix inserted for each line.\n        prefix: String,\n        /// Should an empty line be inserted before the next anything.\n        hanging_paragraph: bool,\n        /// Are we in an empty line\n        dirty_line: bool,\n        styles: Vec<Style>,\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2322,
+        "end_line": 2324,
+        "start_byte_offset": 71468,
+        "end_byte_offset": 71538,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl ValueParserFactory for bool {\n    type Parser = ValueParser;\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2326,
+        "end_line": 2327,
+        "start_byte_offset": 71660,
+        "end_byte_offset": 71662,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 1146,
+        "end_line": 1191,
+        "start_byte_offset": 46240,
+        "end_byte_offset": 48009,
+        "start_byte_column": 38,
+        "end_byte_column": 0
+      },
+      "content": ">,\n        matcher: &mut ArgMatcher,\n    ) -> ClapResult<ParseResult> {\n        ok!(self.resolve_pending(matcher));\n\n        debug!(\n            \"Parser::react action={:?}, identifier={:?}, source={:?}\",\n            arg.get_action(),\n            ident,\n            source\n        );\n\n        // Process before `default_missing_values` to avoid it counting as values from the command\n        // line\n        if source == ValueSource::CommandLine {\n            ok!(self.verify_num_args(arg, &raw_vals));\n        }\n\n        if raw_vals.is_empty() {\n            // We assume this case is valid: require equals, but min_vals == 0.\n            if !arg.default_missing_vals.is_empty() {\n                debug!(\"Parser::react: has default_missing_vals\");\n                trailing_idx = None;\n                raw_vals.extend(\n                    arg.default_missing_vals\n                        .iter()\n                        .map(|s| s.as_os_str().to_owned()),\n                );\n            }\n        }\n\n        if let Some(val_delim) = arg.get_value_delimiter() {\n            if self.cmd.is_dont_delimit_trailing_values_set() && trailing_idx == Some(0) {\n                // Nothing to do\n            } else {\n                let mut val_delim_buffer = [0; 4];\n                let val_delim = val_delim.encode_utf8(&mut val_delim_buffer);\n                let mut split_raw_vals = Vec::with_capacity(raw_vals.len());\n                for (i, raw_val) in raw_vals.into_iter().enumerate() {\n                    if !raw_val.contains(val_delim)\n                        || (self.cmd.is_dont_delimit_trailing_values_set()\n                            && trailing_idx == Some(i))\n                    {\n                        split_raw_vals.push(raw_val);\n                    } else {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 219,
+        "start_byte_offset": 6042,
+        "end_byte_offset": 6858,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn override_synopsis(roff: &mut Roff, name: &str, usage: &str) {\n    let mut first = true;\n\n    for form in usage.lines().map(str::trim).filter(|l| !l.is_empty()) {\n        // Each form is rendered as its own text line, separated by an explicit\n        // break, rather than as a single line holding `Inline::LineBreak`s: a\n        // form starting with a control character is only escaped by `roff` when\n        // it starts the line it is rendered on.\n        if !first {\n            roff.control(\"br\", []);\n        }\n        first = false;\n\n        match form.strip_prefix(name) {\n            Some(rest) if rest.is_empty() || rest.starts_with(' ') => {\n                roff.text([bold(name), roman(rest)]);\n            }\n            _ => {\n                roff.text([roman(form)]);\n            }\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2527,
+        "end_line": 2527,
+        "start_byte_offset": 77883,
+        "end_byte_offset": 77931,
+        "start_byte_column": 8,
+        "end_byte_column": 56
+      },
+      "content": "fn value_parser(&self) -> _AnonymousValueParser;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 470,
+        "end_line": 511,
+        "start_byte_offset": 15312,
+        "end_byte_offset": 16844,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn write_args(&mut self, args: &[&Arg], _category: &str, sort_key: ArgSortKey) {\n        debug!(\"HelpTemplate::write_args {_category}\");\n        // The shortest an arg can legally be is 2 (i.e. '-x')\n        let mut longest = 2;\n        let mut ord_v = BTreeMap::new();\n\n        // Determine the longest\n        for &arg in args.iter().filter(|arg| {\n            // If it's NextLineHelp we don't care to compute how long it is because it may be\n            // NextLineHelp on purpose simply *because* it's so long and would throw off all other\n            // args alignment\n            should_show_arg(self.use_long, arg)\n        }) {\n            let width = display_width(&arg.to_string());\n            let actual_width = if arg.get_long().is_some() {\n                width + SHORT_SIZE\n            } else {\n                width\n            };\n            longest = longest.max(actual_width);\n            debug!(\n                \"HelpTemplate::write_args: arg={:?} longest={}\",\n                arg.get_id(),\n                longest\n            );\n\n            let key = (sort_key)(arg);\n            ord_v.insert(key, arg);\n        }\n\n        let next_line_help = self.will_args_wrap(args, longest);\n\n        for (i, (_, arg)) in ord_v.iter().enumerate() {\n            if i != 0 {\n                self.writer.push_str(\"\\n\");\n                if next_line_help && self.use_long {\n                    self.writer.push_str(\"\\n\");\n                }\n            }\n            self.write_arg(arg, next_line_help, longest);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2286,
+        "end_line": 2288,
+        "start_byte_offset": 70097,
+        "end_byte_offset": 70169,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl ValueParserFactory for String {\n    type Parser = ValueParser;\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2290,
+        "end_line": 2291,
+        "start_byte_offset": 70293,
+        "end_byte_offset": 70295,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2562,
+        "end_line": 2566,
+        "start_byte_offset": 79264,
+        "end_byte_offset": 79499,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "fn value_parser(&self) -> _AnonymousValueParser {\n            let func: fn(&str) -> Result<Parse, <Parse as std::str::FromStr>::Err> =\n                Parse::from_str;\n            _AnonymousValueParser(ValueParser::new(func))\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 122,
+        "end_line": 160,
+        "start_byte_offset": 4106,
+        "end_byte_offset": 5917,
+        "start_byte_column": 54,
+        "end_byte_column": 0
+      },
+      "content": "mand(raw_args.remaining(&mut args_cursor)));\n                        } else {\n                            subcmd_name = Some(sc_name.to_owned());\n                        }\n                        break;\n                    }\n                }\n\n                if arg_os.is_escape() {\n                    if matches!(&parse_state, ParseState::Opt(opt) | ParseState::Pos(opt) if\n                        self.cmd[opt].is_allow_hyphen_values_set())\n                    {\n                        // ParseResult::MaybeHyphenValue, do nothing\n                    } else {\n                        debug!(\"Parser::get_matches_with: setting TrailingVals=true\");\n                        if self.cmd.get_keymap().get(&pos_counter).is_some_and(|arg| {\n                            self.check_terminator(arg, arg_os.to_value_os()).is_some()\n                        }) {\n                            // count as both an escape and terminator\n                            pos_counter += 1;\n                        }\n                        trailing_values = true;\n                        matcher.start_trailing();\n                        continue;\n                    }\n                } else if let Some((long_arg, long_value)) = arg_os.to_long() {\n                    let parse_result = ok!(self.parse_long_arg(\n                        matcher,\n                        long_arg,\n                        long_value,\n                        &parse_state,\n                        pos_counter,\n                        &mut valid_arg_found,\n                    ));\n                    debug!(\"Parser::get_matches_with: After parse_long_arg {parse_result:?}\");\n                    match parse_result {\n                        ParseResult::NoArg => {\n                            unreachable!(\"`to_long` always has the flag specified\")\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 90,
+        "start_byte_offset": 2086,
+        "end_byte_offset": 3417,
+        "start_byte_column": 33,
+        "end_byte_column": 0
+      },
+      "content": ",\n    {\n        let mut matches = <Self as CommandFactory>::command().get_matches_from(itr);\n        let res = <Self as FromArgMatches>::from_arg_matches_mut(&mut matches)\n            .map_err(format_error::<Self>);\n        match res {\n            Ok(s) => s,\n            Err(e) => {\n                // Since this is more of a development-time error, we aren't doing as fancy of a quit\n                // as `get_matches_from`\n                e.exit()\n            }\n        }\n    }\n\n    /// Parse from iterator, return Err on error.\n    fn try_parse_from<I, T>(itr: I) -> Result<Self, Error>\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        let mut matches = ok!(<Self as CommandFactory>::command().try_get_matches_from(itr));\n        <Self as FromArgMatches>::from_arg_matches_mut(&mut matches).map_err(format_error::<Self>)\n    }\n\n    /// Update from iterator, [exit][Error::exit] on error.\n    ///\n    /// Unlike [`Parser::parse`], this works with an existing instance of `self`.\n    /// The assumption is that all required fields are already provided and any [`Args`] or\n    /// [`Subcommand`]s provided by the user will modify only what is specified.\n    fn update_from<I, T>(&mut self, itr: I)\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/debug_asserts.rs",
+      "source_sha256": "20dd51b8294080ea2854e535cbf3bb1317a23afeccf428f18e30e5bf9b9c407f",
+      "range": {
+        "kind": "text",
+        "start_line": 474,
+        "end_line": 482,
+        "start_byte_offset": 15935,
+        "end_byte_offset": 16166,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn find_duplicates<T: PartialEq>(slice: &[T]) -> impl Iterator<Item = (&T, &T)> {\n    slice.windows(2).filter_map(|w| {\n        if w[0] == w[1] {\n            Some((&w[0], &w[1]))\n        } else {\n            None\n        }\n    })\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2555,
+        "end_line": 2555,
+        "start_byte_offset": 78937,
+        "end_byte_offset": 78985,
+        "start_byte_column": 8,
+        "end_byte_column": 56
+      },
+      "content": "fn value_parser(&self) -> _AnonymousValueParser;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 91,
+        "end_line": 134,
+        "start_byte_offset": 2487,
+        "end_byte_offset": 3891,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "fn subcommand_details(p: &Command) -> String {\n    debug!(\"subcommand_details\");\n\n    let bin_name = p\n        .get_bin_name()\n        .expect(\"crate::generate should have set the bin_name\");\n\n    let mut ret = vec![];\n\n    // First we do ourself\n    let parent_text = format!(\n        \"\\\n(( $+functions[_{bin_name_underscore}_commands] )) ||\n_{bin_name_underscore}_commands() {{\n    local commands; commands=({subcommands_and_args})\n    _describe -t commands '{bin_name} commands' commands \\\"$@\\\"\n}}\",\n        bin_name_underscore = bin_name.replace(' ', CMD_SEP),\n        bin_name = bin_name,\n        subcommands_and_args = subcommands_of(p)\n    );\n    ret.push(parent_text);\n\n    // Next we start looping through all the children, grandchildren, etc.\n    let mut all_subcommand_bins: Vec<_> = utils::all_subcommands(p)\n        .into_iter()\n        .map(|(_sc_name, bin_name)| bin_name)\n        .collect();\n\n    all_subcommand_bins.sort();\n    all_subcommand_bins.dedup();\n\n    for bin_name in &all_subcommand_bins {\n        debug!(\"subcommand_details:iter: bin_name={bin_name}\");\n\n        ret.push(format!(\n            \"\\\n(( $+functions[_{bin_name_underscore}_commands] )) ||\n_{bin_name_underscore}_commands() {{\n    local commands; commands=({subcommands_and_args})\n    _describe -t commands '{bin_name} commands' commands \\\"$@\\\"\n}}\",\n            bin_name_underscore = bin_name.replace(' ', CMD_SEP),\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3938,
+        "end_line": 3940,
+        "start_byte_offset": 132155,
+        "end_byte_offset": 132271,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn get_subcommands_mut(&mut self) -> impl Iterator<Item = &mut Self> {\n        self.subcommands.iter_mut()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 316,
+        "end_line": 340,
+        "start_byte_offset": 11353,
+        "end_byte_offset": 11963,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl<T: Parser> Parser for Box<T> {\n    fn parse() -> Self {\n        Self::new(<T as Parser>::parse())\n    }\n\n    fn try_parse() -> Result<Self, Error> {\n        <T as Parser>::try_parse().map(Self::new)\n    }\n\n    fn parse_from<I, It>(itr: I) -> Self\n    where\n        I: IntoIterator<Item = It>,\n        It: Into<OsString> + Clone,\n    {\n        Self::new(<T as Parser>::parse_from(itr))\n    }\n\n    fn try_parse_from<I, It>(itr: I) -> Result<Self, Error>\n    where\n        I: IntoIterator<Item = It>,\n        It: Into<OsString> + Clone,\n    {\n        <T as Parser>::try_parse_from(itr).map(Self::new)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 454,
+        "end_line": 470,
+        "start_byte_offset": 14751,
+        "end_byte_offset": 15312,
+        "start_byte_column": 23,
+        "end_byte_column": 4
+      },
+      "content": " self.writer.push_str(\"\\n\\n\");\n                    }\n                    first = false;\n                    let _ = write!(self.writer, \"{header}{heading}:{header:#}\\n\",);\n                    self.write_args(&args, heading, option_sort_key);\n                }\n            }\n        }\n        if subcmds && flatten {\n            let mut cmd = self.cmd.clone();\n            cmd.build();\n            self.write_flat_subcommands(&cmd, &mut first);\n        }\n    }\n\n    /// Sorts arguments by length and display order and write their help to the wrapped stream.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2454,
+        "end_line": 2510,
+        "start_byte_offset": 75518,
+        "end_byte_offset": 77296,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub mod impl_prelude {\n    use super::*;\n\n    #[doc(hidden)]\n    #[allow(non_camel_case_types)]\n    pub trait _impls_ValueParserFactory: private::_impls_ValueParserFactorySealed {\n        type Parser;\n        fn value_parser(&self) -> Self::Parser;\n    }\n    impl<P: ValueParserFactory> _impls_ValueParserFactory for &&&&&&_infer_ValueParser_for<P> {\n        type Parser = P::Parser;\n        fn value_parser(&self) -> Self::Parser {\n            P::value_parser()\n        }\n    }\n\n    #[doc(hidden)]\n    #[allow(non_camel_case_types)]\n    pub trait _impls_ValueEnum: private::_impls_ValueEnumSealed {\n        type Output;\n\n        fn value_parser(&self) -> Self::Output;\n    }\n    impl<E: crate::ValueEnum + Clone + Send + Sync + 'static> _impls_ValueEnum\n        for &&&&&_infer_ValueParser_for<E>\n    {\n        type Output = EnumValueParser<E>;\n\n        fn value_parser(&self) -> Self::Output {\n            EnumValueParser::<E>::new()\n        }\n    }\n\n    #[doc(hidden)]\n    #[allow(non_camel_case_types)]\n    pub trait _impls_From_OsString: private::_impls_From_OsStringSealed {\n        fn value_parser(&self) -> _AnonymousValueParser;\n    }\n    impl<FromOsString> _impls_From_OsString for &&&&_infer_ValueParser_for<FromOsString>\n    where\n        FromOsString: From<std::ffi::OsString> + std::any::Any + Clone + Send + Sync + 'static,\n    {\n        fn value_parser(&self) -> _AnonymousValueParser {\n            _AnonymousValueParser(\n                OsStringValueParser::new()\n                    .map(|s| FromOsString::from(s))\n                    .into(),\n            )\n        }\n    }\n\n    #[doc(hidden)]\n    #[allow(non_camel_case_types)]\n    pub trait _impls_From_OsStr: private::_impls_From_OsStrSealed {\n        fn value_parser(&self) -> _AnonymousValueParser;\n    }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 917,
+        "end_line": 923,
+        "start_byte_offset": 31920,
+        "end_byte_offset": 32108,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn global(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::Global)\n        } else {\n            self.unset_setting(ArgSettings::Global)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2045,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 66090,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated short help (`-h`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If [`Command::after_long_help`] is not specified, this message will be displayed for `--help`.\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_help(\"Does really amazing things for great people... but be careful with -R!\")\n    /// # ;\n    /// ```\n    ///\n    #[must_use]\n    pub fn after_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_help = help.into_resettable().into_option();\n        self\n    }\n\n    /// Free-form help text for after auto-generated long help (`--help`).\n    ///\n    /// This is often used to describe how to use the arguments, caveats to be noted, or license\n    /// and contact information.\n    ///\n    /// If not set, [`Command::after_help`] will be used for long help in addition to short help\n    /// (`-h`).\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Command;\n    /// Command::new(\"myprog\")\n    ///     .after_long_help(\"Does really amazing things to great people... but be careful with -R, \\\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2541,
+        "end_line": 2541,
+        "start_byte_offset": 78414,
+        "end_byte_offset": 78462,
+        "start_byte_column": 8,
+        "end_byte_column": 56
+      },
+      "content": "fn value_parser(&self) -> _AnonymousValueParser;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_tutorial.rs",
+      "source_sha256": "4aa5bcf0d4de204ce938dede23b5a0bae5f913ba6c7732764103577a77686b79",
+      "range": {
+        "kind": "text",
+        "start_line": 177,
+        "end_line": 225,
+        "start_byte_offset": 6210,
+        "end_byte_offset": 8060,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "//! [`ValueEnum`][crate::ValueEnum] to take care of the boiler plate for you, giving the same\n//! results.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_01_enum.md\")]\n//!\n//! ### Validated values\n//!\n//! More generally, you can validate and parse into any data type with [`Arg::value_parser`].\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_parse.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_parse.md\")]\n//!\n//! A [custom parser][TypedValueParser] can be used to improve the error messages or provide additional validation:\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_validate.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_02_validate.md\")]\n//!\n//! See [`Arg::value_parser`][crate::Arg::value_parser] for more details.\n//!\n//! ### Argument Relations\n//!\n//! You can declare dependencies or conflicts between [`Arg`]s or even\n//! [`ArgGroup`]s.\n//!\n//! [`ArgGroup`]s  make it easier to declare relations instead of having to list\n//! each individually, or when you want a rule to apply \"any but not all\" arguments.\n//!\n//! Perhaps the most common use of [`ArgGroup`]s is to require one and *only* one\n//! argument to be present out of a given set. Imagine that you had multiple arguments, and you\n//! want one of them to be required, but making all of them required isn't feasible because perhaps\n//! they conflict with each other.\n//!\n//! ```rust\n#![doc = include_str!(\"../examples/tutorial_builder/04_03_relations.rs\")]\n//! ```\n#![doc = include_str!(\"../examples/tutorial_builder/04_03_relations.md\")]\n//!\n//! ### Custom Validation\n//!\n//! As a last resort, you can create custom errors with the basics of clap's formatting.\n//!\n//! ```rust"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 1351,
+        "end_line": 1354,
+        "start_byte_offset": 47365,
+        "end_byte_offset": 47543,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn value_names(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.val_names = names.into_iter().map(|s| s.into()).collect();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2544,
+        "end_line": 2555,
+        "start_byte_offset": 78548,
+        "end_byte_offset": 78937,
+        "start_byte_column": 8,
+        "end_byte_column": 8
+      },
+      "content": "e\n        FromStr: for<'s> From<&'s str> + std::any::Any + Clone + Send + Sync + 'static,\n    {\n        fn value_parser(&self) -> _AnonymousValueParser {\n            _AnonymousValueParser(StringValueParser::new().map(|s| FromStr::from(&s)).into())\n        }\n    }\n\n    #[doc(hidden)]\n    #[allow(non_camel_case_types)]\n    pub trait _impls_FromStr: private::_impls_FromStrSealed {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2555,
+        "end_line": 2562,
+        "start_byte_offset": 78985,
+        "end_byte_offset": 79264,
+        "start_byte_column": 56,
+        "end_byte_column": 8
+      },
+      "content": "\n    }\n    impl<Parse> _impls_FromStr for _infer_ValueParser_for<Parse>\n    where\n        Parse: std::str::FromStr + std::any::Any + Clone + Send + Sync + 'static,\n        <Parse as std::str::FromStr>::Err: Into<Box<dyn std::error::Error + Send + Sync + 'static>>,\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 2566,
+        "end_line": 2568,
+        "start_byte_offset": 79499,
+        "end_byte_offset": 79507,
+        "start_byte_column": 9,
+        "end_byte_column": 1
+      },
+      "content": "\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 227,
+        "end_line": 246,
+        "start_byte_offset": 8076,
+        "end_byte_offset": 8842,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait Args: FromArgMatches + Sized {\n    /// Report the [`ArgGroup::id`][crate::ArgGroup::id] for this set of arguments\n    fn group_id() -> Option<crate::Id> {\n        None\n    }\n    /// Append to [`Command`] so it can instantiate `Self` via\n    /// [`FromArgMatches::from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command`].\n    fn augment_args(cmd: Command) -> Command;\n    /// Append to [`Command`] so it can instantiate `self` via\n    /// [`FromArgMatches::update_from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command_for_update`].\n    fn augment_args_for_update(cmd: Command) -> Command;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/builder/possible_values.rs",
+      "source_sha256": "6a0c4f441d291fa82be40f5daa9dae4419ed8e92b04a128d46acf24075dc7de1",
+      "range": {
+        "kind": "text",
+        "start_line": 477,
+        "end_line": 547,
+        "start_byte_offset": 12969,
+        "end_byte_offset": 14741,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "mod expensive {\n    use std::sync::{Arc, Mutex};\n\n    use clap::{Arg, Command};\n    use clap_builder::builder::{PossibleValue, PossibleValuesParser, TypedValueParser};\n\n    #[cfg(feature = \"error-context\")]\n    use super::utils;\n\n    #[derive(Clone)]\n    struct ExpensiveValues {\n        iterated: Arc<Mutex<bool>>,\n    }\n\n    impl ExpensiveValues {\n        pub(crate) fn new() -> Self {\n            Self {\n                iterated: Arc::new(Mutex::new(false)),\n            }\n        }\n    }\n\n    impl IntoIterator for ExpensiveValues {\n        type Item = String;\n\n        type IntoIter = ExpensiveValuesIntoIterator;\n\n        fn into_iter(self) -> Self::IntoIter {\n            ExpensiveValuesIntoIterator { me: self, index: 0 }\n        }\n    }\n\n    struct ExpensiveValuesIntoIterator {\n        me: ExpensiveValues,\n        index: usize,\n    }\n\n    impl Iterator for ExpensiveValuesIntoIterator {\n        type Item = String;\n        fn next(&mut self) -> Option<String> {\n            let mut guard = self\n                .me\n                .iterated\n                .lock()\n                .expect(\"not working across multiple threads\");\n\n            *guard = true;\n            self.index += 1;\n\n            if self.index < 3 {\n                Some(format!(\"expensive-value-{}\", self.index))\n            } else {\n                None\n            }\n        }\n    }\n\n    impl TypedValueParser for ExpensiveValues {\n        type Value = String;\n\n        fn parse_ref(\n            &self,\n            _cmd: &Command,\n            _arg: Option<&Arg>,\n            _value: &std::ffi::OsStr,\n        ) -> Result<Self::Value, clap_builder::Error> {\n            unimplemented!()\n        }\n\n        fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "examples/find.rs",
+      "source_sha256": "cef261978e9c388089ea5a20d9cf900fb6836f5b024090ce6e64f1d68dfd74c5",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 52,
+        "start_byte_offset": 1517,
+        "end_byte_offset": 1838,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn position_sensitive_flag(arg: Arg) -> Arg {\n    // Flags don't track the position of each occurrence, so we need to emulate flags with\n    // value-less options to get the same result\n    arg.num_args(0)\n        .value_parser(value_parser!(bool))\n        .default_missing_value(\"true\")\n        .default_value(\"false\")\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 1092,
+        "end_line": 1116,
+        "start_byte_offset": 44588,
+        "end_byte_offset": 45434,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn push_arg_values(\n        &self,\n        arg: &Arg,\n        raw_vals: Vec<OsString>,\n        source: ValueSource,\n        matcher: &mut ArgMatcher,\n    ) -> ClapResult<()> {\n        debug!(\"Parser::push_arg_values: {raw_vals:?}\");\n\n        for raw_val in raw_vals {\n            // update the current index because each value is a distinct index to clap\n            self.cur_idx.set(self.cur_idx.get() + 1);\n            debug!(\n                \"Parser::add_single_val_to_arg: cur_idx:={}\",\n                self.cur_idx.get()\n            );\n            let value_parser = arg.get_value_parser();\n            let val = ok!(value_parser.parse_ref(self.cmd, Some(arg), &raw_val, source));\n\n            matcher.add_val_to(arg.get_id(), val, raw_val);\n            matcher.add_index_to(arg.get_id(), self.cur_idx.get());\n        }\n\n        Ok(())\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/derive.rs",
+      "source_sha256": "9435f58f2ebcc16aba2bbc3a5374e0dfd4fe1d1bfc4cd6dc5ca8a08d4e9e9680",
+      "range": {
+        "kind": "text",
+        "start_line": 262,
+        "end_line": 279,
+        "start_byte_offset": 9369,
+        "end_byte_offset": 10115,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub trait Subcommand: FromArgMatches + Sized {\n    /// Append to [`Command`] so it can instantiate `Self` via\n    /// [`FromArgMatches::from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command`].\n    fn augment_subcommands(cmd: Command) -> Command;\n    /// Append to [`Command`] so it can instantiate `self` via\n    /// [`FromArgMatches::update_from_arg_matches_mut`]\n    ///\n    /// This is used to implement `#[command(flatten)]`\n    ///\n    /// See also [`CommandFactory::command_for_update`].\n    fn augment_subcommands_for_update(cmd: Command) -> Command;\n    /// Test whether `Self` can parse a specific subcommand\n    fn has_subcommand(name: &str) -> bool;\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/util/flat_map.rs",
+      "source_sha256": "b0ea1259d8983edd83011f71513f53a9585f9a7d075e53ff919b3f85069732ac",
+      "range": {
+        "kind": "text",
+        "start_line": 72,
+        "end_line": 139,
+        "start_byte_offset": 1743,
+        "end_byte_offset": 3510,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "                .find_map(|(i, k)| (k.borrow() == key).then_some(i))\n        );\n        let key = self.keys.remove(index);\n        let value = self.values.remove(index);\n        Some((key, value))\n    }\n\n    pub(crate) fn is_empty(&self) -> bool {\n        self.keys.is_empty()\n    }\n\n    pub(crate) fn entry(&mut self, key: K) -> Entry<'_, K, V> {\n        for (index, existing) in self.keys.iter().enumerate() {\n            if *existing == key {\n                return Entry::Occupied(OccupiedEntry { v: self, index });\n            }\n        }\n        Entry::Vacant(VacantEntry { v: self, key })\n    }\n\n    pub(crate) fn get<Q: ?Sized>(&self, k: &Q) -> Option<&V>\n    where\n        K: Borrow<Q>,\n        Q: Eq,\n    {\n        for (index, existing) in self.keys.iter().enumerate() {\n            if existing.borrow() == k {\n                return Some(&self.values[index]);\n            }\n        }\n        None\n    }\n\n    pub(crate) fn get_mut<Q: ?Sized>(&mut self, k: &Q) -> Option<&mut V>\n    where\n        K: Borrow<Q>,\n        Q: Eq,\n    {\n        for (index, existing) in self.keys.iter().enumerate() {\n            if existing.borrow() == k {\n                return Some(&mut self.values[index]);\n            }\n        }\n        None\n    }\n\n    pub(crate) fn keys(&self) -> std::slice::Iter<'_, K> {\n        self.keys.iter()\n    }\n\n    pub(crate) fn values(&self) -> std::slice::Iter<'_, V> {\n        self.values.iter()\n    }\n\n    pub(crate) fn iter(&self) -> Iter<'_, K, V> {\n        Iter {\n            keys: self.keys.iter(),\n            values: self.values.iter(),\n        }\n    }\n\n    pub(crate) fn iter_mut(&mut self) -> IterMut<'_, K, V> {\n        IterMut {\n            keys: self.keys.iter_mut(),\n            values: self.values.iter_mut(),\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/util/flat_map.rs",
+      "source_sha256": "b0ea1259d8983edd83011f71513f53a9585f9a7d075e53ff919b3f85069732ac",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 72,
+        "start_byte_offset": 227,
+        "end_byte_offset": 1743,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl<K: PartialEq + Eq, V> FlatMap<K, V> {\n    pub(crate) fn new() -> Self {\n        Default::default()\n    }\n\n    pub(crate) fn insert(&mut self, key: K, mut value: V) -> Option<V> {\n        for (index, existing) in self.keys.iter().enumerate() {\n            if *existing == key {\n                std::mem::swap(&mut self.values[index], &mut value);\n                return Some(value);\n            }\n        }\n\n        self.insert_unchecked(key, value);\n        None\n    }\n\n    pub(crate) fn insert_unchecked(&mut self, key: K, value: V) {\n        self.keys.push(key);\n        self.values.push(value);\n    }\n\n    pub(crate) fn extend_unchecked(&mut self, iter: impl IntoIterator<Item = (K, V)>) {\n        for (key, value) in iter {\n            self.insert_unchecked(key, value);\n        }\n    }\n\n    pub(crate) fn contains_key<Q: ?Sized>(&self, key: &Q) -> bool\n    where\n        K: Borrow<Q>,\n        Q: Eq,\n    {\n        for existing in &self.keys {\n            if existing.borrow() == key {\n                return true;\n            }\n        }\n        false\n    }\n\n    pub(crate) fn remove<Q: ?Sized>(&mut self, key: &Q) -> Option<V>\n    where\n        K: Borrow<Q>,\n        Q: std::hash::Hash + Eq,\n    {\n        self.remove_entry(key).map(|(_, v)| v)\n    }\n\n    pub(crate) fn remove_entry<Q: ?Sized>(&mut self, key: &Q) -> Option<(K, V)>\n    where\n        K: Borrow<Q>,\n        Q: std::hash::Hash + Eq,\n    {\n        let index = some!(\n            self.keys\n                .iter()\n                .enumerate()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/lib.rs",
+      "source_sha256": "50fe2254dcb8ae036f675c15add90b23e400af179740e9c7dde36fadb0ffba42",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 83,
+        "start_byte_offset": 1926,
+        "end_byte_offset": 3036,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn parser(input: TokenStream) -> TokenStream {\n    let input: DeriveInput = parse_macro_input!(input);\n    derives::derive_parser(&input)\n        .unwrap_or_else(|err| {\n            let specific_dummy = match input.data {\n                Data::Struct(DataStruct {\n                    fields: Fields::Named(ref _fields),\n                    ..\n                }) => Some(dummies::args(&input.ident)),\n                Data::Struct(DataStruct {\n                    fields: Fields::Unit,\n                    ..\n                }) => Some(dummies::args(&input.ident)),\n                Data::Enum(_) => Some(dummies::subcommand(&input.ident)),\n                _ => None,\n            };\n            let dummy = specific_dummy\n                .map(|specific_dummy| {\n                    let parser_dummy = dummies::parser(&input.ident);\n                    quote::quote! {\n                        #parser_dummy\n                        #specific_dummy\n                    }\n                })\n                .unwrap_or_else(|| quote::quote!());\n            to_compile_error(err, dummy)\n        })\n        .into()\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 46,
+        "end_line": 100,
+        "start_byte_offset": 1146,
+        "end_byte_offset": 2941,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl<'cmd> Parser<'cmd> {\n    // The actual parsing function\n    #[allow(clippy::cognitive_complexity)]\n    pub(crate) fn get_matches_with(\n        &mut self,\n        matcher: &mut ArgMatcher,\n        raw_args: &mut clap_lex::RawArgs,\n        args_cursor: clap_lex::ArgCursor,\n    ) -> ClapResult<()> {\n        debug!(\"Parser::get_matches_with\");\n\n        ok!(self\n            .parse(matcher, raw_args, args_cursor)\n            .inspect_err(|_err| {\n                if self.cmd.is_ignore_errors_set() {\n                    #[cfg(feature = \"env\")]\n                    let _ = self.add_env(matcher);\n                    let _ = self.add_defaults(matcher);\n                }\n            }));\n        ok!(self.resolve_pending(matcher));\n\n        #[cfg(feature = \"env\")]\n        ok!(self.add_env(matcher));\n        ok!(self.add_defaults(matcher));\n\n        Validator::new(self.cmd).validate(matcher)\n    }\n\n    // The actual parsing function\n    #[allow(clippy::cognitive_complexity)]\n    pub(crate) fn parse(\n        &mut self,\n        matcher: &mut ArgMatcher,\n        raw_args: &mut clap_lex::RawArgs,\n        mut args_cursor: clap_lex::ArgCursor,\n    ) -> ClapResult<()> {\n        debug!(\"Parser::parse\");\n        // Verify all positional assertions pass\n\n        let mut subcmd_name: Option<String> = None;\n        let mut keep_state = false;\n        let mut parse_state = ParseState::ValuesDone;\n        let mut pos_counter = 1;\n\n        // Already met any valid arg(then we shouldn't expect subcommands after it).\n        let mut valid_arg_found = false;\n        // If the user already passed '--'. Meaning only positional args follow.\n        let mut trailing_values = false;\n\n        // Count of positional args\n        let positional_count = self\n            .cmd\n            .get_keymap()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 2606,
+        "end_line": 2612,
+        "start_byte_offset": 90020,
+        "end_byte_offset": 90240,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn hide_default_value(self, yes: bool) -> Self {\n        if yes {\n            self.setting(ArgSettings::HideDefaultValue)\n        } else {\n            self.unset_setting(ArgSettings::HideDefaultValue)\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 1479,
+        "end_line": 1535,
+        "start_byte_offset": 59768,
+        "end_byte_offset": 61564,
+        "start_byte_column": 20,
+        "end_byte_column": 0
+      },
+      "content": "            matcher,\n                            ));\n                        }\n                        return Ok(());\n                    }\n                }\n            }\n        } else {\n            debug!(\"Parser::add_default_value: doesn't have conditional defaults\");\n        }\n\n        if !arg.default_vals.is_empty() {\n            debug!(\n                \"Parser::add_default_value:iter:{}: has default vals\",\n                arg.get_id()\n            );\n            if matcher.contains(arg.get_id()) {\n                debug!(\"Parser::add_default_value:iter:{}: was used\", arg.get_id());\n            // do nothing\n            } else {\n                debug!(\n                    \"Parser::add_default_value:iter:{}: wasn't used\",\n                    arg.get_id()\n                );\n                let arg_values: Vec<_> = arg\n                    .default_vals\n                    .iter()\n                    .map(crate::builder::OsStr::to_os_string)\n                    .collect();\n                let trailing_idx = None;\n                let _ = ok!(self.react(\n                    None,\n                    ValueSource::DefaultValue,\n                    arg,\n                    arg_values,\n                    trailing_idx,\n                    matcher,\n                ));\n            }\n        } else {\n            debug!(\n                \"Parser::add_default_value:iter:{}: doesn't have default vals\",\n                arg.get_id()\n            );\n\n            // do nothing\n        }\n\n        Ok(())\n    }\n\n    fn start_custom_arg(&self, matcher: &mut ArgMatcher, arg: &Arg, source: ValueSource) {\n        if source == ValueSource::CommandLine {\n            // With each new occurrence, remove overrides from prior occurrences\n            self.remove_overrides(arg, matcher);\n        }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4075,
+        "end_line": 4078,
+        "start_byte_offset": 138770,
+        "end_byte_offset": 138948,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn conflicts_with_all(mut self, names: impl IntoIterator<Item = impl Into<Id>>) -> Self {\n        self.conflicts.extend(names.into_iter().map(Into::into));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/value_parser.rs",
+      "source_sha256": "408d538a5ec467ba22db1231d2b48f1ecc3cbe4c6b25eec968699e4ad3da18e4",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 63,
+        "start_byte_offset": 1900,
+        "end_byte_offset": 1941,
+        "start_byte_column": 0,
+        "end_byte_column": 41
+      },
+      "content": "pub struct ValueParser(ValueParserInner);"
+    },
+    {
+      "project": "rag",
+      "relative_path": "tests/derive/custom_string_parsers.rs",
+      "source_sha256": "3364e66b14f4b1bb48cd54f27113adb6d0e85fb53028cbe4000d17daab13f8aa",
+      "range": {
+        "kind": "text",
+        "start_line": 123,
+        "end_line": 129,
+        "start_byte_offset": 3152,
+        "end_byte_offset": 3320,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn update_every_custom_parser() {\n    let mut opt = NoOpOpt { b: \"0\" };\n\n    opt.try_update_from([\"test\", \"-b=?\"]).unwrap();\n\n    assert_eq!(NoOpOpt { b: \"B\" }, opt);\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 3000,
+        "end_line": 3004,
+        "start_byte_offset": 100769,
+        "end_byte_offset": 100966,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_aliases(mut self, names: impl IntoIterator<Item = impl Into<Str>>) -> Self {\n        self.aliases\n            .extend(names.into_iter().map(|n| (n.into(), true)));\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 215,
+        "end_line": 247,
+        "start_byte_offset": 8647,
+        "end_byte_offset": 10397,
+        "start_byte_column": 46,
+        "end_byte_column": 0
+      },
+      "content": " like normal, if allow_hyphen_values or\n                    // AllowNegativeNumbers is set, parse_short_arg will *not* throw\n                    // an error, and instead return Ok(None)\n                    let parse_result = ok!(self.parse_short_arg(\n                        matcher,\n                        short_arg,\n                        &parse_state,\n                        pos_counter,\n                        &mut valid_arg_found,\n                    ));\n                    // If it's None, we then check if one of those two AppSettings was set\n                    debug!(\"Parser::get_matches_with: After parse_short_arg {parse_result:?}\");\n                    match parse_result {\n                        ParseResult::NoArg => {\n                            // Is a single dash `-`, try positional.\n                        }\n                        ParseResult::ValuesDone => {\n                            parse_state = ParseState::ValuesDone;\n                            continue;\n                        }\n                        ParseResult::Opt(id) => {\n                            parse_state = ParseState::Opt(id);\n                            continue;\n                        }\n                        ParseResult::FlagSubCommand(name) => {\n                            // If there are more short flags to be processed, we should keep the state, and later\n                            // revisit the current group of short flags skipping the subcommand.\n                            keep_state = self\n                                .flag_subcmd_at\n                                .map(|at| {\n                                    raw_args\n                                        .seek(&mut args_cursor, clap_lex::SeekFrom::Current(-1));\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 160,
+        "end_line": 171,
+        "start_byte_offset": 5917,
+        "end_byte_offset": 6402,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                        }\n                        ParseResult::ValuesDone => {\n                            parse_state = ParseState::ValuesDone;\n                            continue;\n                        }\n                        ParseResult::Opt(id) => {\n                            parse_state = ParseState::Opt(id);\n                            continue;\n                        }\n                        ParseResult::FlagSubCommand(name) => {\n                            debug!(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2691,
+        "end_line": 2698,
+        "start_byte_offset": 88744,
+        "end_byte_offset": 89001,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, false));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 63,
+        "start_byte_offset": 1585,
+        "end_byte_offset": 3472,
+        "start_byte_column": 0,
+        "end_byte_column": 57
+      },
+      "content": "//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired\n//!   - [`wild`](https://docs.rs/wild) can help with that\n//!\n//! ### Argument Parsing\n//!\n//! The first argument of [`std::env::args_os`] is the [`Command::bin_name`]\n//! which is usually limited to affecting [`Command::render_usage`].\n//! [`Command::no_binary_name`] and [`Command::multicall`] exist for rare cases when this assumption is not valid.\n//!\n//! Command-lines are a context-sensitive grammar,\n//! meaning the interpretation of an argument is based on the arguments that came before.\n//! Arguments come in one of several flavors:\n//! - Values\n//! - Flags\n//! - Subcommands\n//!\n//! When examining the next argument,\n//! 1. If it starts with a `--`,\n//!    then that is a long Flag and all remaining text up to a `=` or the end is\n//!    matched to a [`Arg::long`], [`Command::long_flag`], or alias.\n//!    - Everything after the `=` is taken as a Value and parsing a new argument is examined.\n//!    - If no `=` is present, then Values will be taken according to [`Arg::num_args`]\n//!    - We generally call a Flag that takes a Value an Option\n//! 2. If it starts with a `-`,\n//!    then that is a sequence of short Flags where each character is matched against a [`Arg::short`], [`Command::short_flag`] or\n//!    alias until `=`, the end, or a short Flag takes Values (see [`Arg::num_args`])\n//! 3. If its a `--`, that is an escape and all future arguments are considered to be a Value, even if\n//!    they start with `--` or `-`\n//! 4. If it matches a [`Command::name`],\n//!    then the argument is a subcommand\n//! 5. If there is an [`Arg`] at the next [`Arg::index`],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2893,
+        "end_line": 2900,
+        "start_byte_offset": 96593,
+        "end_byte_offset": 96857,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn visible_alias(mut self, name: impl IntoResettable<Str>) -> Self {\n        if let Some(name) = name.into_resettable().into_option() {\n            self.aliases.push((name, true));\n        } else {\n            self.aliases.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 190,
+        "start_byte_offset": 6402,
+        "end_byte_offset": 7433,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                \"Parser::get_matches_with: FlagSubCommand found in long arg {:?}\",\n                                &name\n                            );\n                            subcmd_name = Some(name);\n                            break;\n                        }\n                        ParseResult::EqualsNotProvided { arg } => {\n                            let _ = self.resolve_pending(matcher);\n                            return Err(ClapError::no_equals(\n                                self.cmd,\n                                arg,\n                                Usage::new(self.cmd).create_usage_with_title(&[]),\n                            ));\n                        }\n                        ParseResult::NoMatchingArg { arg } => {\n                            let _ = self.resolve_pending(matcher);\n                            let remaining_args: Vec<_> =\n                                raw_args.remaining(&mut args_cursor).collect();\n                            return Err(self.did_you_mean_error(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/mkeymap.rs",
+      "source_sha256": "7911271311ef9ab092069fe93e6b9d6b86d2637c50655f335a81361694c2edc9",
+      "range": {
+        "kind": "text",
+        "start_line": 86,
+        "end_line": 91,
+        "start_byte_offset": 1777,
+        "end_byte_offset": 1925,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn contains<K>(&self, key: K) -> bool\n    where\n        KeyType: PartialEq<K>,\n    {\n        self.keys.iter().any(|x| x.key == key)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_derive/src/item.rs",
+      "source_sha256": "e62a263bbfece319b5b844d592b2f362f9b9c3f4c5b04759d4d14edb66aca67f",
+      "range": {
+        "kind": "text",
+        "start_line": 972,
+        "end_line": 976,
+        "start_byte_offset": 39861,
+        "end_byte_offset": 40050,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn find_default_method(&self) -> Option<&Method> {\n        self.methods\n            .iter()\n            .find(|m| m.name == \"default_value\" || m.name == \"default_value_os\")\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4007,
+        "end_line": 4014,
+        "start_byte_offset": 136461,
+        "end_byte_offset": 136729,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn conflicts_with(mut self, arg_id: impl IntoResettable<Id>) -> Self {\n        if let Some(arg_id) = arg_id.into_resettable().into_option() {\n            self.conflicts.push(arg_id);\n        } else {\n            self.conflicts.clear();\n        }\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/mkeymap.rs",
+      "source_sha256": "7911271311ef9ab092069fe93e6b9d6b86d2637c50655f335a81361694c2edc9",
+      "range": {
+        "kind": "text",
+        "start_line": 101,
+        "end_line": 109,
+        "start_byte_offset": 2254,
+        "end_byte_offset": 2484,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub(crate) fn get<K: ?Sized>(&self, key: &K) -> Option<&Arg>\n    where\n        KeyType: PartialEq<K>,\n    {\n        self.keys\n            .iter()\n            .find(|k| &k.key == key)\n            .map(|k| &self.args[k.index])\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/parser/parser.rs",
+      "source_sha256": "5928c741202bf112923bb0042d7eb75b1cda6d332728aa4513e757ee4a60cd0f",
+      "range": {
+        "kind": "text",
+        "start_line": 293,
+        "end_line": 327,
+        "start_byte_offset": 12844,
+        "end_byte_offset": 14463,
+        "start_byte_column": 27,
+        "end_byte_column": 0
+      },
+      "content": "the option so we can check the settings\n                    let arg = &self.cmd[id];\n                    let parse_result = if let Some(parse_result) =\n                        self.check_terminator(arg, arg_os.to_value_os())\n                    {\n                        parse_result\n                    } else {\n                        let trailing_values = false;\n                        let arg_values = matcher.pending_values_mut(id, None, trailing_values);\n                        arg_values.push(arg_os.to_value_os().to_owned());\n                        if matcher.needs_more_vals(arg) {\n                            ParseResult::Opt(arg.get_id().clone())\n                        } else {\n                            ParseResult::ValuesDone\n                        }\n                    };\n                    parse_state = match parse_result {\n                        ParseResult::Opt(id) => ParseState::Opt(id),\n                        ParseResult::ValuesDone => ParseState::ValuesDone,\n                        _ => unreachable!(),\n                    };\n                    // get the next value from the iterator\n                    continue;\n                }\n            }\n\n            // Correct pos_counter.\n            pos_counter = {\n                let is_second_to_last = pos_counter + 1 == positional_count;\n\n                // The last positional argument, or second to last positional\n                // argument may be set to .multiple_values(true) or `.multiple_occurrences(true)`\n                let low_index_mults = is_second_to_last\n                    && self.cmd.get_positionals().any(|a| {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/shells/zsh.rs",
+      "source_sha256": "aff5befaf7c8dea5dcbc9c9d64736b4b54bba8b8e35457242c5442372cd5ba7e",
+      "range": {
+        "kind": "text",
+        "start_line": 134,
+        "end_line": 141,
+        "start_byte_offset": 3891,
+        "end_byte_offset": 4080,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "            bin_name = bin_name,\n            subcommands_and_args =\n                subcommands_of(parser_of(p, bin_name).expect(INTERNAL_ERROR_MSG))\n        ));\n    }\n\n    ret.join(\"\\n\")\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 527,
+        "end_line": 530,
+        "start_byte_offset": 17335,
+        "end_byte_offset": 17476,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn subcommand(self, subcmd: impl Into<Self>) -> Self {\n        let subcmd = subcmd.into();\n        self.subcommand_internal(subcmd)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 75,
+        "end_line": 77,
+        "start_byte_offset": 2349,
+        "end_byte_offset": 2492,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn complete_at(&self, arg_index: usize, current: &OsStr) -> Vec<CompletionCandidate> {\n        self.0.complete_at(arg_index, current)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/engine/custom.rs",
+      "source_sha256": "2e5ea93211342e96cd8502618c56ce5e4d6c40de8f86d1c15e407a4a3df7c8e7",
+      "range": {
+        "kind": "text",
+        "start_line": 77,
+        "end_line": 78,
+        "start_byte_offset": 2492,
+        "end_byte_offset": 2494,
+        "start_byte_column": 5,
+        "end_byte_column": 1
+      },
+      "content": "\n}"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

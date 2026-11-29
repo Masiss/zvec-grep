@@ -1,0 +1,848 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/DocumentController.cs",
+      "source_sha256": "bcfde4ad98e8b97b1e24ca7bfa891683e329ae3e54f3c5a0d024d19dc40e5bc6",
+      "range": {
+        "kind": "text",
+        "start_line": 34,
+        "end_line": 47,
+        "start_byte_offset": 1019,
+        "end_byte_offset": 1434,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult EmployeeDocumentEdit(EmployeeDocumentEditModel model)\n        {\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n\n            model.UpdatedBy = _authData.EmployeeId;\n\n            var result = _coreService.EmployeeDocumentCommand(model);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/DocumentController.cs",
+      "source_sha256": "bcfde4ad98e8b97b1e24ca7bfa891683e329ae3e54f3c5a0d024d19dc40e5bc6",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 32,
+        "start_byte_offset": 271,
+        "end_byte_offset": 1009,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EmployeeDocumentEdit(int? id, Guid employeeId)\n        {\n            EmployeeDocumentViewModel model;\n            if (id.HasValue)\n            {\n                model = _coreService.EmployeeDocumentOne(id.Value);\n            }\n            else\n            {\n                model = new EmployeeDocumentViewModel()\n                {\n                    CreatedDate = DateTime.Now,\n                    EmployeeId = employeeId,\n                    Status = 0\n                };\n            }\n\n            ViewData[\"ListLoaiVanBang\"] = _coreService.OptionValueBaseList(\"LoaiVanBang\");\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Employee/Partials/Edit/DocumentEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/DocumentController.cs",
+      "source_sha256": "bcfde4ad98e8b97b1e24ca7bfa891683e329ae3e54f3c5a0d024d19dc40e5bc6",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 12,
+        "start_byte_offset": 166,
+        "end_byte_offset": 271,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class EmployeeController : AuthController\n    {\n        #region EmployeeDocument\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/DocumentController.cs",
+      "source_sha256": "bcfde4ad98e8b97b1e24ca7bfa891683e329ae3e54f3c5a0d024d19dc40e5bc6",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 34,
+        "start_byte_offset": 1009,
+        "end_byte_offset": 1019,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/DocumentController.cs",
+      "source_sha256": "bcfde4ad98e8b97b1e24ca7bfa891683e329ae3e54f3c5a0d024d19dc40e5bc6",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 50,
+        "start_byte_offset": 1434,
+        "end_byte_offset": 1460,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Word/EmployeeController.cs",
+      "source_sha256": "ea203310a0c9be8dfb3c12ce9450c184ee8f0654d149a17427384a43b333098a",
+      "range": {
+        "kind": "text",
+        "start_line": 401,
+        "end_line": 445,
+        "start_byte_offset": 20233,
+        "end_byte_offset": 22012,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult ExportCv(Guid id)\n        {\n            var emp = _coreService.EmployeeViewOne(new SearchEmployeeModel()\n            {\n                Id = id,\n                HasDetail = true\n            });\n            if (emp != null)\n            {\n                var process = _coreService.EmployeeWorkProcessMany(new SearchEmployeeWorkProcessModel()\n                {\n                    EmployeeId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                /*var process = _manService.WorkPlanEmployeeLevelListByStaffCode(new Service.Maneuve.Executes.Work.WorkPlans.SearchWorkPlanEmpModel()\n\t\t\t\t{\n\t\t\t\t\tStaffCode = emp.StaffCode,\n\n\t\t\t\t});*/\n                var work = _manService.WorkPlanEmployeeLevelList(new Service.Maneuve.Executes.Work.WorkPlans.SearchWorkPlanEmpModel() { EmployeeId = id });\n                var exes = _coreService.EmployeeExperienceMany(new SearchEmployeeExperienceModel()\n                {\n                    EmployeeId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                var now = DateTime.Now;\n\n                var src = \"\";\n\n                var doc = _coreService.GetDocTemplateOneByEmp(13, emp.JobTitleId);\n                if (doc != null && doc.FilePath.HasValue())\n                {\n                    src = doc.FilePath;\n                }\n                else\n                {\n                    src = \"/media/SourceTemplates/Employee/CV.doc\";\n                }\n\n                var desc = FileComponent.DateFolder(\"/media/export/\", null) + \"/CV_\" + emp.StaffCode + \"_\" + Guid.NewGuid() + \".doc\";\n                var ctyName = _settings.GetValue(\"general\", \"company_sortname\");\n                try\n                {\n                    License license = new License();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Word/EmployeeController.cs",
+      "source_sha256": "ea203310a0c9be8dfb3c12ce9450c184ee8f0654d149a17427384a43b333098a",
+      "range": {
+        "kind": "text",
+        "start_line": 390,
+        "end_line": 401,
+        "start_byte_offset": 19899,
+        "end_byte_offset": 20233,
+        "start_byte_column": 32,
+        "end_byte_column": 8
+      },
+      "content": "onse.ContentType = \"application/pdf\";\n                            Response.WriteFile(file.FullName);\n                            Response.End();\n                        }\n                    }\n                }\n                return Content(\"Không tìm thấy form mẫu\");\n            }\n            return null;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Pdf/EmployeeController.cs",
+      "source_sha256": "7920b5eb161f8e0d46bdad315212fe3c9a8059005ce2143cea2838a32406b4e3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 19,
+        "start_byte_offset": 3,
+        "end_byte_offset": 886,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.CB.Executes.EmployeeOriginalPoints;\nusing Service.Core.Components;\nusing Service.Core.Executes.Employees.ContractLabors;\nusing Service.Core.Executes.Employees.EducationLevels;\nusing Service.Core.Executes.Employees.EmployeeDocuments;\nusing Service.Core.Executes.Employees.EmployeeExperiences;\nusing Service.Core.Executes.Employees.EmployeeFelicitations;\nusing Service.Core.Executes.Employees.EmployeeLaborGrades;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.Employees.FamilyRelations;\nusing Service.Core.Executes.Employees.GloneDecisions;\nusing Service.Core.Executes.Employees.WorkProcesses;\nusing Service.Kpi.Executes.KpiPersonals;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Training.Executes.TrainingOtherCompanies;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentModels.cs",
+      "source_sha256": "7913844581db1b95e49c1778c6c802bdf5a0ff61af20af37a8336b5d227f387e",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 33,
+        "start_byte_offset": 935,
+        "end_byte_offset": 1047,
+        "start_byte_column": 1,
+        "end_byte_column": 5
+      },
+      "content": "public class EmployeeDocumentEditModel : EmployeeDocument\n    {\n        public bool IsDelete { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/WorkController.cs",
+      "source_sha256": "8a2dfe450c6c21cfe7b70ec3b8962a101538418ca942429f7d5569327b744057",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 347,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.General.CbEmployeeTrackings;\nusing Service.Maneuve.Executes.Work.WorkPlanRequestModels;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestModels.cs",
+      "source_sha256": "1cbce0bd4003a8ec4e05dff6611d3e3618c257fb3213d3741ef9d97ad1909965",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 21,
+        "start_byte_offset": 925,
+        "end_byte_offset": 1000,
+        "start_byte_column": 2,
+        "end_byte_column": 77
+      },
+      "content": "public List<EmployeeChangeRequestDocumentEditModel> Documents { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMissingDocuments/EmployeeMissingDocumentModels.cs",
+      "source_sha256": "c7ccf89f7e72dae9722e2a531f7392c19487f93b68374b4d6a0819520829bb17",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 23,
+        "start_byte_offset": 579,
+        "end_byte_offset": 705,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class EmployeeMissingDocumentEditModel : EmployeeMissingDocument\n    {\n        public bool IsDelete { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestModels.cs",
+      "source_sha256": "1cbce0bd4003a8ec4e05dff6611d3e3618c257fb3213d3741ef9d97ad1909965",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 32,
+        "start_byte_offset": 1173,
+        "end_byte_offset": 1299,
+        "start_byte_column": 1,
+        "end_byte_column": 2
+      },
+      "content": "public class EmployeeChangeRequestDocumentEditModel : EmployeeChangeRequestDocument\n\t{\n\t\tpublic bool IsDelete { get; set; }\n\t}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MissingDocumentController.cs",
+      "source_sha256": "d23667a14f423df41b61d9743eef9e4dc7605b65219919bde1dc6eb2e5c89c14",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 29,
+        "start_byte_offset": 361,
+        "end_byte_offset": 834,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult MissingDocumentEdit(int? id)\n        {\n            var model = new EmployeeMissingDocumentViewModel()\n            {\n                NgayHenCungCap = DateTime.Now\n            };\n            if (id.HasValue)\n            {\n                model = _coreService.EmployeeMissingDocumentOne(id.Value);\n            }\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/employee/Partials/edit/MissingDocumentEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MissingDocumentController.cs",
+      "source_sha256": "d23667a14f423df41b61d9743eef9e4dc7605b65219919bde1dc6eb2e5c89c14",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 41,
+        "start_byte_offset": 844,
+        "end_byte_offset": 1269,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult MissingDocumentEdit(EmployeeMissingDocumentEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = _coreService.EmployeeMissingDocumentCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 44,
+        "start_byte_offset": 2669,
+        "end_byte_offset": 2739,
+        "start_byte_column": 8,
+        "end_byte_column": 78
+      },
+      "content": "public virtual DbSet<EmployeeDocument> EmployeeDocuments { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 148,
+        "start_byte_offset": 5624,
+        "end_byte_offset": 5732,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddField(string key, string value)\n        {\n            FieldsToSend.Add(key, value);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentModels.cs",
+      "source_sha256": "7913844581db1b95e49c1778c6c802bdf5a0ff61af20af37a8336b5d227f387e",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 7,
+        "start_byte_offset": 191,
+        "end_byte_offset": 240,
+        "start_byte_column": 10,
+        "end_byte_column": 59
+      },
+      "content": "Service.Core.Executes.Employees.EmployeeDocuments"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 156,
+        "end_line": 159,
+        "start_byte_offset": 5900,
+        "end_byte_offset": 6006,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddFile(string key, FileInfo file)\n        {\n            FilesToSend.Add(key, file);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs",
+      "source_sha256": "6122241fdd968d071de69047ab22849f31d1669707090e705f3f88ce12370e7b",
+      "range": {
+        "kind": "text",
+        "start_line": 398,
+        "end_line": 403,
+        "start_byte_offset": 15568,
+        "end_byte_offset": 15813,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult CandidateDocumentEdit(CandidateDocumentEditModel model)\n        {\n            var result = _recService.CandidateDocumentCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentOne.cs",
+      "source_sha256": "4d2554d1c33e0d7d8662f0f172fef8eb0ed0c7df8e869062dc55e792ae2ff115",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 28,
+        "start_byte_offset": 302,
+        "end_byte_offset": 990,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public EmployeeDocumentViewModel EmployeeDocumentOne(int id)\n        {\n            CheckDbConnect();\n            var result =  Context.Database.SqlQuery<EmployeeDocumentViewModel>(\"select top 1 * from EmployeeDocuments where Id = \" + id)\n                .FirstOrDefault();\n\n            if (result != null)\n            {\n                result.ObjEmployee = EmployeeBaseViewOne(new SearchEmployeeModel\n                {\n                    Id = result.EmployeeId\n                });\n                var opt = OptionValueBaseList(\"LoaiVanBang\");\n\n                result.ObjLoaiVanBang = opt.FirstOrDefault(x => x.Code == result.Type + \"\");\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1073,
+        "start_byte_offset": 38515,
+        "end_byte_offset": 40333,
+        "start_byte_column": 49,
+        "end_byte_column": 0
+      },
+      "content": "n, model.Token),\n                };\n                d.Token = model.Token;\n                if (isNewToken)\n                {\n                    Context.EmailTaskTokens.Add(d);\n                }\n                Context.SaveChanges();\n                if (isNewToken)\n                {\n                    LogCreate(\"tạo mới email task token\", \"EmailTaskToken\", d.Id.ToString());\n                }\n                else\n                {\n                    LogEdit(\"sửa email task token\", \"EmailTaskToken\", d.Id.ToString(), notes);\n                }\n\n                return new CommandResult<EmailTaskToken>(true);\n            }\n            catch (DbEntityValidationException e)\n            {\n                var message = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n\n        public CommandResult<bool> TestSendEmailToken(TestEmailTemplateModel model)\n        {\n            var settings = AppSettingMany(true);\n            var token = model.Token;\n            var host = model.Host;\n            var port = model.Port;\n            var name = model.Sender_Name;\n            var key = settings.GetValue(\"general\", \"smtp_client_key\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MissingDocumentController.cs",
+      "source_sha256": "d23667a14f423df41b61d9743eef9e4dc7605b65219919bde1dc6eb2e5c89c14",
+      "range": {
+        "kind": "text",
+        "start_line": 8,
+        "end_line": 17,
+        "start_byte_offset": 179,
+        "end_byte_offset": 361,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class EmployeeController\n    {\n        #region MissingDocument\n\n        public ActionResult MissingDocuments()\n        {\n            return View();\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MissingDocumentController.cs",
+      "source_sha256": "d23667a14f423df41b61d9743eef9e4dc7605b65219919bde1dc6eb2e5c89c14",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 31,
+        "start_byte_offset": 834,
+        "end_byte_offset": 844,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MissingDocumentController.cs",
+      "source_sha256": "d23667a14f423df41b61d9743eef9e4dc7605b65219919bde1dc6eb2e5c89c14",
+      "range": {
+        "kind": "text",
+        "start_line": 41,
+        "end_line": 51,
+        "start_byte_offset": 1269,
+        "end_byte_offset": 1554,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteMissingDocumentByIds(List<int> ids)\n        {\n            _coreService.DeleteEmployeeMissingDocumentByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentCommand.cs",
+      "source_sha256": "f75851164cb483a92395765ca85bb4d2b2e2a2baed00b5d164c9d6fc79de0f73",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 42,
+        "start_byte_offset": 282,
+        "end_byte_offset": 1580,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<object> EmployeeDocumentCommand(EmployeeDocumentEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.EmployeeDocuments.FirstOrDefault(x => x.Id == model.Id) ?? new EmployeeDocument\n            {\n                Id = 0, \n                CreatedDate = DateTime.Now,\n                CreatedBy = model.CreatedBy\n            };\n            var notes = new List<string>\n            {\n                ChangeEmployeeCompare(\"nhân sự\", d.EmployeeId, model.EmployeeId),\n                ChangeCompare(\"loại văn bằng\", d.Type, model.Type),\n                ChangeCompare(\"tệp đính kèm\", d.Attach, model.Attach),\n                ChangeCompare(\"ghi chú\", d.GhiChu, model.GhiChu),\n            };\n            d.Type = model.Type;\n            d.Attach = model.Attach;\n            d.EmployeeId = model.EmployeeId;\n            d.UpdatedDate = DateTime.Now;\n            d.UpdatedBy = model.UpdatedBy;\n            d.GhiChu = model.GhiChu;\n            if (d.Id == 0)\n            {\n                Context.EmployeeDocuments.Add(d);\n            }\n\n            Context.SaveChanges();\n            LogEdit(\"tạo mới/cập nhật văn bản nợ\", \"EmployeeDocument\", d.Id.ToString(), notes);\n            return new CommandResult<object>(true, d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 125,
+        "end_line": 145,
+        "start_byte_offset": 4691,
+        "end_byte_offset": 5624,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class MultipartFormBuilder\n    {\n        static readonly string MultipartContentType = \"multipart/form-data; boundary=\";\n        static readonly string FileHeaderTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"; filename=\\\"{1}\\\"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n\";\n        static readonly string FormDataTemplate = \"\\r\\n--{0}\\r\\nContent-Disposition: form-data; name=\\\"{1}\\\";\\r\\n\\r\\n{2}\";\n\n        public string ContentType { get; private set; }\n\n        string Boundary { get; set; }\n\n        Dictionary<string, FileInfo> FilesToSend { get; set; } = new Dictionary<string, FileInfo>();\n        Dictionary<string, string> FieldsToSend { get; set; } = new Dictionary<string, string>();\n\n        public MultipartFormBuilder()\n        {\n            Boundary = \"----------------------------\" + DateTime.Now.Ticks.ToString(\"x\");\n\n            ContentType = MultipartContentType + Boundary;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 148,
+        "end_line": 156,
+        "start_byte_offset": 5732,
+        "end_byte_offset": 5900,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        public void AddFile(FileInfo file)\n        {\n            string key = file.Extension.Substring(1);\n            FilesToSend.Add(key, file);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 181,
+        "start_byte_offset": 6006,
+        "end_byte_offset": 6492,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public MemoryStream GetStream()\n        {\n            var memStream = new MemoryStream();\n\n            WriteFields(memStream);\n            WriteStreams(memStream);\n            WriteTrailer(memStream);\n\n            memStream.Seek(0, SeekOrigin.Begin);\n\n            return memStream;\n        }\n\n        void WriteFields(Stream stream)\n        {\n            if (FieldsToSend.Count == 0)\n                return;\n\n            foreach (var fieldEntry in FieldsToSend)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMissingDocuments/EmployeeMissingDocumentModels.cs",
+      "source_sha256": "c7ccf89f7e72dae9722e2a531f7392c19487f93b68374b4d6a0819520829bb17",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 6,
+        "start_byte_offset": 158,
+        "end_byte_offset": 214,
+        "start_byte_column": 10,
+        "end_byte_column": 66
+      },
+      "content": "Service.Core.Executes.Employees.EmployeeMissingDocuments"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMissingDocuments/EmployeeMissingDocumentOne.cs",
+      "source_sha256": "e7ef38f408a38ab4cf2d370c15087a0698e12abe78c23dc1b311f175e251d29b",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 23,
+        "start_byte_offset": 226,
+        "end_byte_offset": 786,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public EmployeeMissingDocumentViewModel EmployeeMissingDocumentOne(int id)\n        {\n            CheckDbConnect();\n            var result =  Context.Database.SqlQuery<EmployeeMissingDocumentViewModel>(\"select top 1 * from EmployeeMissingDocuments where Id = \" + id)\n                .FirstOrDefault();\n\n            if (result != null)\n            {\n                result.ObjEmployee = EmployeeBaseViewOne(new SearchEmployeeModel\n                {\n                    Id = result.EmployeeId\n                });\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkProcesses/WorkProcessCommand.cs",
+      "source_sha256": "679874e7f8aeedb01a4fb02a553ec5cff921b4088f648421b7c7865d18f1baa2",
+      "range": {
+        "kind": "text",
+        "start_line": 124,
+        "end_line": 137,
+        "start_byte_offset": 5571,
+        "end_byte_offset": 6202,
+        "start_byte_column": 49,
+        "end_byte_column": 9
+      },
+      "content": "and(model.EmployeeId, model.OrganizationId.Value,\n                    model.JobPositionId.Value, model.UpdatedBy);\n            }\n            var emp = Context.Employees.FirstOrDefault(x => x.Id == p.EmployeeId);\n            var empStr = \"\";\n            if (emp != null)\n            {\n                empStr = emp.FullName + \" - \" + emp.StaffCode;\n            }\n            LogEdit(\"cập nhật quá trình công tác nhân sự:\" + empStr, \"EmployeeWorkProcess\", p.Id.ToString(), notes);\n            Caching.Delete(\"OrganizationsForChart\", \"general\");\n\n            return new CommandResult<EmployeeWorkProcess>(true, p);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Components/Component.cs",
+      "source_sha256": "29ed6c551656e862d03ae71f14c6ea109f17a68be32b5e42be7e1cf21146d7cb",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 21,
+        "start_byte_offset": 253,
+        "end_byte_offset": 628,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public static T ObjectFromDictionary<T>(IDictionary<string, object> dict) where T : class\n        {\n            Type type = typeof(T);\n            T result = (T)Activator.CreateInstance(type);\n            foreach (var item in dict)\n            {\n                type.GetProperty(item.Key).SetValue(result, item.Value, null);\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkProcesses/WorkProcessModels.cs",
+      "source_sha256": "8f8c024b067f00573073b857a471f6f3f832de6614d6279473ce6e577a5bdf5c",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 16,
+        "start_byte_offset": 379,
+        "end_byte_offset": 554,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class EmployeeWorkProcessEditModel : EmployeeWorkProcess\n    { \n        public bool UpdateRelateEmployee { get; set; }\n        public int OrgLevelId { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestCommand.cs",
+      "source_sha256": "91e90b23e13fc3c45cd80f654e517459af13a96ec12bd7f32735fbdeed553402",
+      "range": {
+        "kind": "text",
+        "start_line": 495,
+        "end_line": 539,
+        "start_byte_offset": 20069,
+        "end_byte_offset": 21890,
+        "start_byte_column": 22,
+        "end_byte_column": 0
+      },
+      "content": ".Code = item.Code;\n                    ed.DenNam = item.DenNam;\n                    ed.LoaiBangCap = item.LoaiBangCap;\n                    ed.NoiDaoTao = item.NoiDaoTao;\n                    ed.ChuyenNganh = item.ChuyenNganh;\n                    ed.TrinhDoDaoTao = item.TrinhDoDaoTao;\n                    ed.HinhThucDaoTao = item.HinhThucDaoTao;\n                    ed.DiemTN = item.DiemTN;\n                    ed.HocBong = item.HocBong;\n                    ed.Name = item.Name;\n                    ed.XepLoaiChungChi = item.XepLoaiChungChi;\n                    ed.Nghe = item.Nghe;\n                    ed.Noi = item.Noi;\n                    ed.Doc = item.Doc;\n                    ed.Viet = item.Viet;\n                    ed.MucDo = item.MucDo;\n                    ed.ToChuc = item.ToChuc;\n                    ed.VaiTro = item.VaiTro;\n                    ed.ThanhTich = item.ThanhTich;\n\n                    if (ed.Id == 0)\n                    {\n                        Context.EmployeeChangeRequestHistoryEducationLevels.Add(ed);\n                    }\n\n                    Context.SaveChanges();\n                }\n            }\n\n            var works = Context.EmployeeWorkProcesses.Where(x => x.EmployeeId == empId && x.Status >= 0).ToList();\n            if (works.Any())\n            {\n                foreach (var x in works)\n                {\n                    var fa = new EmployeeChangeRequestHisWorkProcess\n                    {\n                        Id = 0,\n                        OldId = x.Id,\n                        ChangeRequestId = id,\n                        OrganizationId = x.OrganizationId,\n                        JobPositionId = x.JobPositionId,\n                        ViTri_Cu = x.ViTri_Cu,\n                        DonVi_Cu = x.DonVi_Cu,\n                        QuyetDinh_Loai = x.QuyetDinh_Loai,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee05Many.cs",
+      "source_sha256": "96630ea873d21d57d7c3a4161b85e8e393c00f79fe5bf7ee74cbee89b8765fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 93,
+        "end_line": 128,
+        "start_byte_offset": 3265,
+        "end_byte_offset": 5011,
+        "start_byte_column": 76,
+        "end_byte_column": 0
+      },
+      "content": "List();\n                    }\n                    break;\n                case \"JobPosition\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.JobPositionId > 0\n                                  group e by new { Id = e.JobPositionId, Name = e.JobPositionName } into g\n                                  select new EmployeeReportGroupItem\n                                  {\n                                      Id = g.Key.Id ?? 0,\n                                      Name = g.Key.Name,\n                                      SoLuong = g.Count()\n                                  }).OrderByDescending(x => x.SoLuong).ToList();\n\n                    }\n                    break;\n                case \"JobTitle\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.JobTitleId > 0\n                                  group e by new { Id = e.JobTitleId, Name = e.JobTitleName } into g\n                                  select new EmployeeReportGroupItem\n                                  {\n                                      Id = g.Key.Id ?? 0,\n                                      Name = g.Key.Name,\n                                      SoLuong = g.Count()\n                                  }).OrderByDescending(x => x.SoLuong).ToList();\n\n                    }\n                    break;\n                case \"Glone\":\n                    {\n                        result = (from e in Context.EmployeeListViews\n                                  where ttIds.Contains(e.TrangThaiCongViec) && e.GloneId > 0\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/EmailController.cs",
+      "source_sha256": "a7bf110951a247e91c436e2df2323213a8c144e3bf52250ef9f78cf7f6625198",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 69,
+        "start_byte_offset": 1138,
+        "end_byte_offset": 2854,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public string HttpUploadFile(string url, List<string> files, NameValueCollection nvc, string token)\n        {\n            //log.Debug(string.Format(\"Uploading {0} to {1}\", file, url));\n            string boundary = \"---------------------------\" + DateTime.Now.Ticks.ToString(\"x\");\n            byte[] boundarybytes = System.Text.Encoding.ASCII.GetBytes(\"\\r\\n--\" + boundary + \"\\r\\n\");\n\n            HttpWebRequest wr = (HttpWebRequest)WebRequest.Create(url);\n            wr.ContentType = \"multipart/form-data; boundary=\" + boundary;\n            wr.Method = \"POST\";\n            wr.KeepAlive = true;\n            wr.Credentials = System.Net.CredentialCache.DefaultCredentials;\n            wr.Headers.Add(\"Authorization\", \"Bearer \" + token);\n\n            Stream rs = wr.GetRequestStream();\n\n            string formdataTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"\\r\\n\\r\\n{1}\";\n            foreach (string key in nvc.Keys)\n            {\n                rs.Write(boundarybytes, 0, boundarybytes.Length);\n                string formitem = string.Format(formdataTemplate, key, nvc[key]);\n                byte[] formitembytes = System.Text.Encoding.UTF8.GetBytes(formitem);\n                rs.Write(formitembytes, 0, formitembytes.Length);\n            }\n            rs.Write(boundarybytes, 0, boundarybytes.Length);\n\n            string headerTemplate = \"Content-Disposition: form-data; name=\\\"{0}\\\"; filename=\\\"{1}\\\"\\r\\nContent-Type: {2}\\r\\n\\r\\n\";\n\n            foreach (var file in files)\n            {\n                var ext = Path.GetExtension(file);\n                string header = string.Format(headerTemplate, \"file\", file, ext);\n                byte[] headerbytes = System.Text.Encoding.UTF8.GetBytes(header);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentMany.cs",
+      "source_sha256": "4d765cd452291a6cf26fc6628158bc2cba2185046037e59c1968320830b27489",
+      "range": {
+        "kind": "text",
+        "start_line": 12,
+        "end_line": 47,
+        "start_byte_offset": 333,
+        "end_byte_offset": 1666,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public QueryResult<EmployeeDocumentViewModel> EmployeeDocumentMany(SearchEmployeeDocumentModel model, OptionResult option)\n        {\n            CheckDbConnect();\n            IQueryable<EmployeeDocument> query = Context.EmployeeDocuments.Where(x => x.Status >= 0);\n\n            if (model.EmployeeId.HasValue)\n            {\n                query = query.Where(x => x.EmployeeId == model.EmployeeId.Value);\n            }\n\n            if (model.Status.HasValue)\n            {\n                query = query.Where(x => x.Status == model.Status.Value);\n            }\n            var r = query.Select(x => new EmployeeDocumentViewModel()\n            {\n                Id = x.Id,\n                EmployeeId = x.EmployeeId, \n                Type =  x.Type,\n                Attach = x.Attach,  \n                GhiChu = x.GhiChu, \n                Status = x.Status \n            });\n            r = r.OrderBy(x => x.Id);\n            var result = new QueryResult<EmployeeDocumentViewModel>(r, option);\n            if (result.Many.Any())\n            { \n                var opt = OptionValueBaseList(\"LoaiVanBang\");\n\n                foreach (var item in result.Many)\n                { \n                    item.ObjLoaiVanBang = opt.FirstOrDefault(x => x.Code == item.Type + \"\");\n                }\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Views/OrganizationOwner.cs",
+      "source_sha256": "9c6e4b7686e85a33d62259da6e970baec1e4ae0392bc6037c5e9410160db7c2b",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 20,
+        "start_byte_offset": 624,
+        "end_byte_offset": 677,
+        "start_byte_column": 8,
+        "end_byte_column": 47
+      },
+      "content": "[Key]\n        public int OrganizationId { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeOrganizations/EmployeeOrganizationCommand.cs",
+      "source_sha256": "1ee0d21bdb3802a94170be1378aa1c24c504db9cbe70fa4620449402be686b83",
+      "range": {
+        "kind": "text",
+        "start_line": 370,
+        "end_line": 409,
+        "start_byte_offset": 14636,
+        "end_byte_offset": 16351,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public CommandResult<EmployeeOrganization> EditEmployeeOrganization(EmployeeOrganizationEditModel model)\n        {\n            CheckDbConnect();\n\n            var eo = Context.EmployeeOrganizations\n                .FirstOrDefault(x => x.EmployeeId == model.EmployeeId && x.OrganizationId == model.OrganizationId);\n\n            if (eo != null)\n            {\n                if (eo.JobPositionId != model.JobPositionId)\n                {\n                    // chuyển vị trí công tác tại 1 đơn vị\n                    if (!eo.Concurrently) // chính thức -> chính thức or kiem nhiem\n                    {\n\n                        var vitricu = new EmployeeOrganizationEditModel()\n                        {\n                            JobPositionId = eo.JobPositionId,\n                            OrganizationId = eo.OrganizationId,\n                            EmployeeId = eo.EmployeeId,\n                            Concurrently = eo.Concurrently,\n\n                        };\n\n                        eo.JobPositionId = model.JobPositionId;\n                        eo.Concurrently = model.Concurrently;\n                        eo.UpdatedBy = model.UpdatedBy;\n                        eo.UpdatedDate = DateTime.Now;\n                        Context.SaveChanges();\n\n                        // ket thuc vi tri cong tac cu\n                        EndWordProcess(vitricu, DateTime.Now.AddDays(-1));\n\n                        // neu vi tri moi ton tai\n                        if (model.JobPositionId.HasValue)\n                        {\n                            StartWordProcess(new EmployeeOrganizationEditModel()\n                            {\n                                EmployeeId = model.EmployeeId,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Views/OrganizationSecretary.cs",
+      "source_sha256": "a746322b403cc6cde4406a1a325cbdaac606b0df22a202ac5495b5df3b2429fc",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 20,
+        "start_byte_offset": 628,
+        "end_byte_offset": 681,
+        "start_byte_column": 8,
+        "end_byte_column": 47
+      },
+      "content": "[Key]\n        public int OrganizationId { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMissingDocuments/EmployeeMissingDocumentOne.cs",
+      "source_sha256": "e7ef38f408a38ab4cf2d370c15087a0698e12abe78c23dc1b311f175e251d29b",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 3,
+        "start_byte_offset": 3,
+        "end_byte_offset": 134,
+        "start_byte_column": 3,
+        "end_byte_column": 48
+      },
+      "content": "using System.Linq;\nusing Service.Core.Executes.Employees.EmployeeMissingDocuments;\nusing Service.Core.Executes.Employees.Employees;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestCommand.cs",
+      "source_sha256": "91e90b23e13fc3c45cd80f654e517459af13a96ec12bd7f32735fbdeed553402",
+      "range": {
+        "kind": "text",
+        "start_line": 279,
+        "end_line": 316,
+        "start_byte_offset": 11684,
+        "end_byte_offset": 12936,
+        "start_byte_column": 5,
+        "end_byte_column": 9
+      },
+      "content": "               ed.QuyetDinh_So = e.QuyetDinh_So; \n\n                    if (ed.Id == 0)\n                    {\n                        Context.EmployeeChangeRequestWorkProcesses.Add(ed);\n                    }\n\n                    Context.SaveChanges();\n                }\n            }\n\n            if (model.Documents != null)\n            {\n                foreach (var e in model.Documents)\n                {\n                    var ed = Context.EmployeeChangeRequestDocuments.FirstOrDefault(x => x.Id == e.Id) ??\n                             new EmployeeChangeRequestDocument\n                             {\n                                 Id = 0,\n                                 ChangeRequestId = s.Id,\n                             };\n                    ed.OldId = e.OldId;\n                    ed.Status = e.Status;\n                    ed.Type = e.Type;\n                    ed.Attach = e.Attach;\n                    ed.GhiChu = e.GhiChu;  \n\n                    if (ed.Id == 0)\n                    {\n                        Context.EmployeeChangeRequestDocuments.Add(ed);\n                    }\n\n                    Context.SaveChanges();\n                }\n            }\n\n            return new CommandResult<EmployeeChangeRequest>(true, s);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 181,
+        "end_line": 188,
+        "start_byte_offset": 6492,
+        "end_byte_offset": 6798,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                string content = string.Format(FormDataTemplate, Boundary, fieldEntry.Key, fieldEntry.Value);\n\n                using (var fieldData = new MemoryStream(Encoding.UTF8.GetBytes(content)))\n                {\n                    fieldData.CopyTo(stream);\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee05Many.cs",
+      "source_sha256": "96630ea873d21d57d7c3a4161b85e8e393c00f79fe5bf7ee74cbee89b8765fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 128,
+        "end_line": 140,
+        "start_byte_offset": 5011,
+        "end_byte_offset": 5565,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                                  group e by new { Id = e.GloneId, Name = e.GloneCode } into g\n                                  select new EmployeeReportGroupItem\n                                  {\n                                      Id = g.Key.Id ?? 0,\n                                      Name = g.Key.Name,\n                                      SoLuong = g.Count()\n                                  }).OrderByDescending(x => x.SoLuong).ToList();\n\n                    }\n                    break;\n            }\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 38,
+        "end_line": 38,
+        "start_byte_offset": 2107,
+        "end_byte_offset": 2203,
+        "start_byte_column": 8,
+        "end_byte_column": 104
+      },
+      "content": "public virtual DbSet<EmployeeChangeRequestDocument> EmployeeChangeRequestDocuments { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestCommand.cs",
+      "source_sha256": "91e90b23e13fc3c45cd80f654e517459af13a96ec12bd7f32735fbdeed553402",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 279,
+        "start_byte_offset": 10953,
+        "end_byte_offset": 11684,
+        "start_byte_column": 93,
+        "end_byte_column": 5
+      },
+      "content": ".Id == e.Id) ??\n                             new EmployeeChangeRequestWorkProcess\n                             {\n                                 Id = 0,\n                                 ChangeRequestId = s.Id,\n                             };\n                    ed.OldId = e.OldId; \n                    ed.Status = e.Status;\n                    ed.StartDate = e.StartDate;\n                    ed.EndDate = e.EndDate;\n                    ed.DonVi_Cu = e.DonVi_Cu;\n                    ed.ViTri_Cu = e.ViTri_Cu;\n                    ed.OrganizationId = e.OrganizationId;\n                    ed.JobPositionId = e.JobPositionId;\n                    ed.OwnerId = e.OwnerId;\n                    ed.QuyetDinh_Loai = e.QuyetDinh_Loai;\n     "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestCommand.cs",
+      "source_sha256": "91e90b23e13fc3c45cd80f654e517459af13a96ec12bd7f32735fbdeed553402",
+      "range": {
+        "kind": "text",
+        "start_line": 243,
+        "end_line": 263,
+        "start_byte_offset": 10267,
+        "end_byte_offset": 10953,
+        "start_byte_column": 27,
+        "end_byte_column": 93
+      },
+      "content": " = e.Viet;\n                    ed.MucDo = e.MucDo;\n                    ed.ToChuc = e.ToChuc;\n                    ed.VaiTro = e.VaiTro;\n                    ed.ThanhTich = e.ThanhTich;\n                    ed.Status = e.Status;\n\n                    if (ed.Id == 0)\n                    {\n                        Context.EmployeeChangeRequestEducationLevels.Add(ed);\n                    }\n\n                    Context.SaveChanges();\n                }\n            }\n\n            if (model.WorkProcesses != null)\n            {\n                foreach (var e in model.WorkProcesses)\n                {\n                    var ed = Context.EmployeeChangeRequestWorkProcesses.FirstOrDefault(x => x"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationModels.cs",
+      "source_sha256": "2839d0ef463e5009452b0ceb13ecca253c9ccafa93cca6d2553b9180a8519660",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 159,
+        "start_byte_offset": 6461,
+        "end_byte_offset": 6527,
+        "start_byte_column": 8,
+        "end_byte_column": 74
+      },
+      "content": "public List<EmployeeOrganizationEditModel> Employees { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentMany.cs",
+      "source_sha256": "4d765cd452291a6cf26fc6628158bc2cba2185046037e59c1968320830b27489",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 48,
+        "start_byte_offset": 1666,
+        "end_byte_offset": 1672,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

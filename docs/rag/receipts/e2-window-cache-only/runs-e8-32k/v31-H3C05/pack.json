@@ -1,0 +1,713 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 31,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 35
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.Category.ContractTypes;\nusing Service.Core.Executes.Category.JobPositions;\nusing Service.Core.Executes.Employees.ContractLabors;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.IO;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public CommandResult<ContractLabor> CreateContractLabor(ContractLaborEditModel model)\n        {\n            CheckDbConnect();\n\n            var l = new ContractLabor\n            {\n                Id = 0,\n                EmployeeId = model.EmployeeId,\n                Code = model.Code,\n                JobPositionId = model.JobPositionId,\n                LoaiHopDong = model.LoaiHopDong,\n                NgayHieuLucHD = model.NgayHieuLucHD,\n                LuongNet = model.LuongNet,\n                TG_Tu = model.TG_Tu,\n                NhomHD = model.NhomHD,\n                TG_Den = model.TG_D"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLabor.cs",
+      "source_sha256": "24b20482aef1770634910d519622edbbbd0610b3a5fee1854bba06a8f7ba748d",
+      "range": {
+        "kind": "text",
+        "start_line": 2,
+        "end_line": 26,
+        "start_byte_offset": 1,
+        "end_byte_offset": 1025,
+        "start_byte_column": 0,
+        "end_byte_column": 32
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n\n    public partial class ContractLabor\n    {\n        public int Id { get; set; }\n        public string Code { get; set; }\n        public System.Guid EmployeeId { get; set; }\n        public int JobPositionId { get; set; }\n        public int JobTitleId { get; set; }\n        public int DaiDien_ChucDanh { get; set; }\n        public string DaiDien_NguoiKy { get; set; }\n        public int DaiDien_ViTriCongTac { get; set; }\n        public int LoaiHopDong { get; set; }\n        public Nullable<int> NhomHD { get; set; }\n        public System.DateTime TG_Tu { get; set; }\n        public Nullable<System.DateTime> TG_Den { get; set; }\n        public Nullable<System.DateTime> TG_HetHanThucTe { get; set; }\n        public System.DateTime NgayHieuLucHD { get; set; }\n        public string TrichYeu { get; set; }\n        public string Note { get; set; }\n        public string AttachFile { get; set; }\n        public string FilePath { get; set; }\n        public string FilePathPD"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 309,
+        "end_line": 334,
+        "start_byte_offset": 13180,
+        "end_byte_offset": 14395,
+        "start_byte_column": 18,
+        "end_byte_column": 9
+      },
+      "content": "        }\n            //            else\n            //            {\n            //                a = new ContractLaborAllowance()\n            //                {\n            //                    ContractLaborId = l.Id,\n            //                    PayrollId = item.PayrollId,\n            //                    HinhThucChiuThue = item.HinhThucChiuThue,\n            //                    SoTienCongThuc = item.SoTienCongThuc,\n            //                    KyLuong = item.KyLuong,\n            //                    Note = item.Note,\n            //                    CreatedBy = model.CreatedBy,\n            //                    UpdatedBy = model.UpdatedBy,\n            //                    UpdatedDate = DateTime.Now,\n            //                    CreatedDate = DateTime.Now\n            //                };\n            //                Context.ContractLaborAllowances.Add(a);\n            //                Context.SaveChanges();\n            //                LogCreate(\"thêm khoản phụ cấp\", \"ContractAllowance\", a.Id.ToString());\n            //            }\n            //        }\n            //    }\n            //}\n\n            return new CommandResult<ContractLabor>(true, l);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 274,
+        "end_line": 304,
+        "start_byte_offset": 11003,
+        "end_byte_offset": 12842,
+        "start_byte_column": 52,
+        "end_byte_column": 0
+      },
+      "content": "nceStr))\n            //{\n            //    var allowances = Serializer.Deserialize<List<ContractLaborAllowanceEditModel>>(model.AllowanceStr);\n            //    if (allowances != null)\n            //    {\n            //        foreach (var item in allowances)\n            //        {\n            //            var a = Context.ContractLaborAllowances.FirstOrDefault(x => x.Id == item.Id);\n            //            if (a != null)\n            //            {\n            //                if (item.Delete)\n            //                {\n            //                    Context.ContractLaborAllowances.Remove(a);\n            //                    Context.SaveChanges();\n            //                    LogDelete(\"xóa khoản phụ cấp\", \"ContractAllowance\", a.Id.ToString());\n            //                }\n            //                else\n            //                {\n            //                    notes = new List<string>()\n            //                    {\n            //                        ChangeObjectCompare(\"khoản lương\", a.PayrollId, item.PayrollId, \"Payroll\"),\n            //                        ChangeOptionCompare(\"hình thức chịu thuế\", a.HinhThucChiuThue,\n            //                            item.HinhThucChiuThue, \"HinhThucChiuThue\"),\n            //                        ChangeCompare(\"số tiền/công thức\", a.SoTienCongThuc, item.SoTienCongThuc),\n            //                        ChangeCompare(\"kỳ lương\", a.KyLuong, item.KyLuong),\n            //                        ChangeCompare(\"ghi chú\", a.Note, item.Note)\n            //                    };\n            //                    a.PayrollId = item.PayrollId;\n            //                    a.HinhThucChiuThue = item.HinhThucChiuThue;\n            //                    a.SoTienCongThuc = item.SoTienCongThuc;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 761,
+        "end_line": 776,
+        "start_byte_offset": 33822,
+        "end_byte_offset": 34412,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void ChangeAllFirstContractByEmployeeId(Guid empId, bool update, int? updateId)\n        {\n            CheckDbConnect();\n\n            var contracts = Context.ContractLabors.Where(x => x.FirstContract == true && x.EmployeeId == empId).ToList();\n\n            if (contracts != null)\n            {\n                contracts = update ? contracts.Where(x => x.Id != updateId).ToList() : contracts;\n                foreach (var c in contracts)\n                {\n                    c.FirstContract = false;\n                    Context.SaveChanges();\n                }\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 692,
+        "end_line": 735,
+        "start_byte_offset": 31569,
+        "end_byte_offset": 33367,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                _recService.Context.Database.ExecuteSqlCommand(\"update RecruitmentStageCandidates set ContractLaborId = \" + l.Id +\n                                                   \" where Id = \" + model.StageCandidateId);\n            }\n\n            if (l.Status == 1)\n            {\n                if (l.NhomHD == 0 && model.StageCandidateId > 0)\n                {\n                    _recService.Context.Database.ExecuteSqlCommand(\"update RecruitmentStageCandidates set HDTV = 1 where Id = \" + model.StageCandidateId);\n\n                    _coreService.Context.Database.ExecuteSqlCommand(\"update Employees set TrangThaiCongViec = 1 where Id = '\" + model.EmployeeId + \"'\");\n                }\n                _coreService.UpdateEmpContract(l.EmployeeId);\n\n            }\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult UpdateProbationaryEmployeeStatus(int id, int status)\n        {\n            var result = _recService.UpdateProbationaryEmployeeStatus(id, status, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult ContractLaborList(SearchContractLaborModel model, OptionResult option)\n        {\n            var result = _coreService.ContractLaborMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Update Contract Labor\n\n        public ActionResult UpdateContractLaborExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractLaborExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult UpdateDaNhanBanGocStatus(int id, bool value)\n        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 422,
+        "end_line": 433,
+        "start_byte_offset": 17392,
+        "end_byte_offset": 17929,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void UpdateContractLaborExpiredStatus(List<int> ids, bool expired, Guid userId)\n        {\n            CheckDbConnect();\n\n            var idStr = string.Join(\",\", ids);\n\n            Context.Database.ExecuteSqlCommand(\n                \"update ContractLabors set Expired = \" + (expired ? \"1\" : \"0\") + \", UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogEdit(\"Cập nhật trạng thái hợp đồng sang hết hiệu lực\", \"ContractLabor\", idStr);\n\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignController.cs",
+      "source_sha256": "f86050c38a42edb9487be6ec96962a437ad23431a9610fbb2d2771762f2820a5",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 20,
+        "start_byte_offset": 385,
+        "end_byte_offset": 643,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult UpdateContractLaborExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractLaborExpiredStatus(ids, expired, _authData.EmployeeId);\n\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationCommand.cs",
+      "source_sha256": "ec1768b8cfa1b578002c47c0b604f4d44ad4edfe84314d3b864b8a84c980250a",
+      "range": {
+        "kind": "text",
+        "start_line": 232,
+        "end_line": 241,
+        "start_byte_offset": 9386,
+        "end_byte_offset": 9954,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void UpdateContractResignEvaluationExpiredStatus(List<int> ids, bool expired, Guid userId)\n        {\n            CheckDbConnect();\n            var idStr = string.Join(\",\", ids);\n            Context.Database.ExecuteSqlCommand(\n                \"update ContractResignEvaluations set Expired = \" + (expired ? \"1\" : \"0\") + \", UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogEdit(\"Cập nhật trạng thái báo cáo tái ký sang đã xử lý\", \"ContractResignEvaluation\", idStr);\n\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs",
+      "source_sha256": "57e23e9c87e4a3da549ede915403b1a81277cf1f725b4cbb20edff8396d0897d",
+      "range": {
+        "kind": "text",
+        "start_line": 1116,
+        "end_line": 1121,
+        "start_byte_offset": 49978,
+        "end_byte_offset": 50260,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult UpdateEvaluateProbationExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateEvaluateProbationExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractProbationReports/ProbationReportCommand.cs",
+      "source_sha256": "ac4e506bc15cfb794b83df3a4c134985f5b379f7e9b76c1cdeea33771897084b",
+      "range": {
+        "kind": "text",
+        "start_line": 218,
+        "end_line": 252,
+        "start_byte_offset": 9033,
+        "end_byte_offset": 10838,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public void UpdateEvaluateProbationExpiredStatus(List<int> ids, bool expired, Guid userId)\n        {\n            CheckDbConnect();\n\n            var idStr = string.Join(\",\", ids);\n            var reports = Context.ContractProbationReports\n                .Where(x => ids.Contains(x.Id))\n                .Select(x => new { x.Id, x.Expired, x.EmployeeId, x.ContractLaborId })\n                .ToList();\n\n            Context.Database.ExecuteSqlCommand(\n                \"update ContractProbationReports set Expired = \" + (expired ? \"1\" : \"0\") + \", UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n\n            var message = \"Cập nhật trạng thái báo cáo đánh giá thử việc sang \" + (expired ? \"đã xử lý\" : \"chưa xử lý\");\n            var oldStatuses = reports.Select(x => x.Expired).Distinct().ToList();\n            var notes = new List<string>();\n            if (oldStatuses.Count == 1)\n            {\n                notes.Add(ChangeCompare(\"trạng thái xử lý\",\n                    oldStatuses[0] ? \"đã xử lý\" : \"chưa xử lý\",\n                    expired ? \"đã xử lý\" : \"chưa xử lý\"));\n            }\n            else\n            {\n                notes.Add(\"cập nhật trạng thái xử lý thành \\\"\" + (expired ? \"đã xử lý\" : \"chưa xử lý\") + \"\\\"\");\n            }\n\n            var empIds = reports.Select(x => x.EmployeeId).Distinct().ToList();\n            var emps = EmployeeBaseList(new SearchEmployeeModel() { Ids = empIds, HasAdmin = true });\n            var contractIds = reports.Select(x => x.ContractLaborId).Distinct().ToList();\n            var contracts = Context.ContractLabors\n                .Where(x => contractIds.Contains(x.Id))\n                .Select(x => new { x.Id, x.Code })\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ContractResignController.cs",
+      "source_sha256": "24be0695056656cf3e9abaf5fbd0c962f2824bd6c1a1b34ad3be4c718dd67e54",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 208,
+        "start_byte_offset": 7808,
+        "end_byte_offset": 8104,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult UpdateContractResignEvaluationExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateContractResignEvaluationExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/EvaluateController.cs",
+      "source_sha256": "b7cebb3c9cff155a8390a47b6f37140113d8ab365e75ddfb3aa78a0aef9f8fde",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 235,
+        "start_byte_offset": 9556,
+        "end_byte_offset": 9838,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public JsonResult UpdateEvaluateProbationExpiredStatus(List<int> ids, bool expired)\n        {\n            _coreService.UpdateEvaluateProbationExpiredStatus(ids, expired, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 416,
+        "end_line": 422,
+        "start_byte_offset": 17091,
+        "end_byte_offset": 17392,
+        "start_byte_column": 41,
+        "end_byte_column": 8
+      },
+      "content": ", arr);\n            Context.Database.ExecuteSqlCommand(\"Update ContractLabors Set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"Where Id in (\" + idStr + \")\");\n            LogDelete(\"Xóa Hợp đồng lao động\", \"ContractLabor\", idStr);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 433,
+        "end_line": 461,
+        "start_byte_offset": 17929,
+        "end_byte_offset": 18901,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public void UpdateDaNhanBanGocStatus(int id, bool value, Guid userId)\n        {\n            CheckDbConnect();\n\n            Context.Database.ExecuteSqlCommand(\n                \"update ContractLabors set DaNhanBanGoc = \" + (value ? \"1\" : \"0\") + \", UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id = \" + id);\n            LogEdit(\"Cập nhật trạng thái đã nhận bản gốc\", \"ContractLabor\", id.ToString());\n\n        }\n\n        public CommandResult<object> UpdateContractLaborYKNSStatus(int id, int status)\n        {\n            CheckDbConnect();\n\n            var c = Context.ContractLabors.FirstOrDefault(x => x.Id == id);\n            if (c != null)\n            {\n                c.YKNS_TrangThai = status;\n                Context.SaveChanges();\n                return new CommandResult<object>(true);\n            }\n\n            return new CommandResult<object>(\"Không tìm thấy thông tin hợp đồng\");\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 164,
+        "end_line": 203,
+        "start_byte_offset": 6955,
+        "end_byte_offset": 8615,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public List<string> EmployeeAllowanceRelatedNotes(Guid employeeId, string employeeName,\n            bool addressChanged, bool diemGocChanged, bool trainingChanged, bool gloneChanged)\n        {\n            var result = new List<string>();\n            if (!addressChanged && !diemGocChanged && !trainingChanged && !gloneChanged)\n                return result;\n\n            try\n            {\n                if (CbContext == null)\n                    return result;\n\n                var details = CbContext.CbAllowanceDetails\n                    .Where(x => x.EmployeeId == employeeId && x.Status >= 0)\n                    .ToList();\n\n                if (!details.Any())\n                    return result;\n\n                var allowanceIds = details.Select(x => x.AllowanceId).Distinct().ToList();\n                var allowances = CbContext.CbAllowances\n                    .Where(x => allowanceIds.Contains(x.Id) && x.Status >= 0)\n                    .ToList();\n\n                if (!allowances.Any())\n                    return result;\n\n                var allowanceTypes = allowances.Select(x => x.Type).Distinct().ToList();\n                var conditions = CbContext.CbAllowanceConditions\n                    .Where(x => x.Status >= 0 && allowanceTypes.Contains(x.LoaiPhuCap))\n                    .ToList();\n\n                foreach (var detail in details)\n                {\n                    var allowance = allowances.FirstOrDefault(x => x.Id == detail.AllowanceId);\n                    if (allowance == null)\n                        continue;\n\n                    var allowanceConditions = conditions.Where(x => x.LoaiPhuCap == allowance.Type).ToList();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 161,
+        "end_line": 164,
+        "start_byte_offset": 6909,
+        "end_byte_offset": 6955,
+        "start_byte_column": 18,
+        "end_byte_column": 8
+      },
+      "content": " result.Take(50).ToList();\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs",
+      "source_sha256": "a7fc6f5aa453b7460d657ae2d1f76d66186dae453458b707d4ff35dfbd17da65",
+      "range": {
+        "kind": "text",
+        "start_line": 203,
+        "end_line": 205,
+        "start_byte_offset": 8615,
+        "end_byte_offset": 8670,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                    var reasons = new List<string>();\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignController.cs",
+      "source_sha256": "f86050c38a42edb9487be6ec96962a437ad23431a9610fbb2d2771762f2820a5",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 15,
+        "start_byte_offset": 274,
+        "end_byte_offset": 385,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class ISignController : AuthController\n    {\n        #region ISign GENERATE BY BUILDER\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/ISign/ISignController.cs",
+      "source_sha256": "f86050c38a42edb9487be6ec96962a437ad23431a9610fbb2d2771762f2820a5",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 51,
+        "start_byte_offset": 643,
+        "end_byte_offset": 2000,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult MoveToEContract(List<int> ids, int type)\n        {\n            var result = _coreService.ContractLaborConvertingListByIds(ids);\n            var listEContract = new List<ISignQueueEditModel>();\n            foreach (var item in result)\n            {\n\n                var contractType = _coreService.ContractTypeOneByCode(item.LoaiHopDong);\n                var approval = _settings.GetValue(\"econtract\", \"EContract_HDLD_NguoiDaiDien\");\n                var emp = _coreService.EmployeeBaseViewOne(new SearchEmployeeModel() { Id = item.EmployeeId });\n                var econ = new ISignQueueEditModel()\n                {\n                    Code = item.Code,\n                    EmployeeId = item.EmployeeId,\n                    Type = type,\n                    File = item.FilePathPDF,\n                    Status = 0,\n                    Approvaler = Guid.Parse(approval),\n                    MSNV = emp.StaffCode,\n                    SigningOrder = int.Parse(_settings.GetValue(\"econtract\", \"EContract_HDLD_ThuTuKySo\")),\n                    Verification_Status = 1,\n                    Sign_Status = 1,\n                    EmployeePoint = contractType.EmployeePoint,\n                    BossPoint = contractType.BossPoint,\n                };\n                listEContract.Add(econ);\n            }\n            ;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractProbationReports/ProbationReportCommand.cs",
+      "source_sha256": "ac4e506bc15cfb794b83df3a4c134985f5b379f7e9b76c1cdeea33771897084b",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 260,
+        "start_byte_offset": 10838,
+        "end_byte_offset": 11277,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                .ToList();\n            foreach (var report in reports)\n            {\n                var emp = emps.FirstOrDefault(x => x.Id == report.EmployeeId);\n                var contract = contracts.FirstOrDefault(x => x.Id == report.ContractLaborId);\n                notes.Add(\"báo cáo thử việc của \\\"\"\n                          + (emp != null ? emp.FullName : report.EmployeeId.ToString())\n                          + \"\\\"\"\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractProbationReports/ProbationReportCommand.cs",
+      "source_sha256": "ac4e506bc15cfb794b83df3a4c134985f5b379f7e9b76c1cdeea33771897084b",
+      "range": {
+        "kind": "text",
+        "start_line": 260,
+        "end_line": 265,
+        "start_byte_offset": 11277,
+        "end_byte_offset": 11524,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                          + (contract != null ? \" - hợp đồng \\\"\" + contract.Code + \"\\\"\" : \"\")\n                          + \" (\" + report.Id + \")\");\n            }\n            LogEdit(message, \"ContractProbationReport\", idStr, notes);\n\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 250,
+        "end_line": 274,
+        "start_byte_offset": 10264,
+        "end_byte_offset": 11003,
+        "start_byte_column": 52,
+        "end_byte_column": 52
+      },
+      "content": "lCommand(\"update Employees set TrangThaiCongViec = 1 where Id = '\" + model.EmployeeId + \"'\");\n\n                    }\n                }\n            }\n            catch (Exception)\n            {\n            }\n\n            UpdateEmpContract(l.EmployeeId);\n\n            // xóa file HD cũ\n            if (l.FilePath.HasValue())\n            {\n                var fp = FileComponent.GetFullPath(l.FilePath);\n                if (File.Exists(fp))\n                {\n                    File.Delete(fp);\n                }\n            }\n            //if (!l.NotAllowance && !l.TG_Den.HasValue)\n            //{\n            //    UpdatePreviousContractAllowance(l.Id, l.EmployeeId);\n            //}\n            //if (!string.IsNullOrEmpty(model.Allowa"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractProbationReports/ProbationReportCommand.cs",
+      "source_sha256": "ac4e506bc15cfb794b83df3a4c134985f5b379f7e9b76c1cdeea33771897084b",
+      "range": {
+        "kind": "text",
+        "start_line": 185,
+        "end_line": 218,
+        "start_byte_offset": 7877,
+        "end_byte_offset": 9033,
+        "start_byte_column": 57,
+        "end_byte_column": 8
+      },
+      "content": "V3_NhanXet;\n                                    Context.SaveChanges();\n                                }\n                                break;\n\n                            case 4:\n                                {\n                                    r.V4_NhanXet = model.V4_NhanXet;\n                                    Context.SaveChanges();\n                                }\n                                break;\n                            case 5:\n                                {\n                                    r.V5_NhanXet = model.V5_NhanXet;\n                                    Context.SaveChanges();\n                                }\n                                break;\n                            case 6:\n                                {\n                                    r.V6_NhanXet = model.V6_NhanXet;\n                                    Context.SaveChanges();\n                                }\n                                break;\n                        }\n                    }\n                }\n               \n            }\n            \n\n            return new CommandResult<ContractProbationReport>(true);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLabor.cs",
+      "source_sha256": "24b20482aef1770634910d519622edbbbd0610b3a5fee1854bba06a8f7ba748d",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 171,
+        "start_byte_offset": 7737,
+        "end_byte_offset": 7770,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLabor.cs",
+      "source_sha256": "24b20482aef1770634910d519622edbbbd0610b3a5fee1854bba06a8f7ba748d",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 37,
+        "start_byte_offset": 1507,
+        "end_byte_offset": 1540,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLabor.cs",
+      "source_sha256": "24b20482aef1770634910d519622edbbbd0610b3a5fee1854bba06a8f7ba748d",
+      "range": {
+        "kind": "text",
+        "start_line": 155,
+        "end_line": 155,
+        "start_byte_offset": 7081,
+        "end_byte_offset": 7114,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLabor.cs",
+      "source_sha256": "24b20482aef1770634910d519622edbbbd0610b3a5fee1854bba06a8f7ba748d",
+      "range": {
+        "kind": "text",
+        "start_line": 134,
+        "end_line": 134,
+        "start_byte_offset": 6119,
+        "end_byte_offset": 6152,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 107,
+        "end_line": 107,
+        "start_byte_offset": 5169,
+        "end_byte_offset": 5202,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLabor.cs",
+      "source_sha256": "24b20482aef1770634910d519622edbbbd0610b3a5fee1854bba06a8f7ba748d",
+      "range": {
+        "kind": "text",
+        "start_line": 88,
+        "end_line": 88,
+        "start_byte_offset": 3951,
+        "end_byte_offset": 3984,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 52,
+        "start_byte_offset": 2476,
+        "end_byte_offset": 2509,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 124,
+        "end_line": 124,
+        "start_byte_offset": 5944,
+        "end_byte_offset": 5977,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 70,
+        "start_byte_offset": 3281,
+        "end_byte_offset": 3314,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 60,
+        "start_byte_offset": 2823,
+        "end_byte_offset": 2856,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationMany.cs",
+      "source_sha256": "cb895bd7e81cf89634d2e6d5dc94dc48f1bd5b706293a7aad4fcc6ff1c00bdfb",
+      "range": {
+        "kind": "text",
+        "start_line": 69,
+        "end_line": 106,
+        "start_byte_offset": 2568,
+        "end_byte_offset": 4245,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public QueryResult<ContractResignEvaluationListViewModel> ContractResignEvaluationMany(SearchContractResignEvaluationModel model, OptionResult option)\n        {\n            CheckDbConnect();\n\n            var q = ContractResignEvaluationQuery(model);\n            var r = q.Select(x => new ContractResignEvaluationListViewModel()\n            {\n                EmployeeId = x.EmployeeId,\n                JobPositionId = x.JobPositionId,\n                OrganizationId = x.OrganizationId,\n                ContractLaborId = x.ContractLaborId,\n                OwnerId = x.OwnerId,\n                NgayVaoCty = x.NgayVaoCty,\n                SoHDDaKy = x.SoHDDaKy,\n                Status = x.Status,\n                CreatedDate = x.CreatedDate,\n                CreatedBy = x.CreatedBy,\n                Id = x.Id,\n                UpdatedDate = x.UpdatedDate,\n                UpdatedBy = x.UpdatedBy,\n                Expired = x.Expired,\n                NextApproverId = x.NextApproverId,\n                HasReview = x.HasReview\n            });\n\n            r = r.OrderByDescending(x => x.CreatedDate);\n\n            var result = new QueryResult<ContractResignEvaluationListViewModel>(r, option);\n\n            if (result.Many.Any())\n            {\n                var ids = result.Many.Select(x => x.EmployeeId).Distinct().ToList();\n                ids.AddRange(result.Many.Where(x => x.OwnerId.HasValue).Select(x => x.OwnerId.Value).ToList());\n                ids.AddRange(result.Many.Where(x => x.NextApproverId.HasValue).Select(x => x.NextApproverId.Value).ToList());\n\n                ids = ids.Distinct().ToList();\n                var emps = EmployeeBaseList(new SearchEmployeeModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractProbationReports/ProbationReportModels.cs",
+      "source_sha256": "99192646fb18b67a5f0b20b706643d1702d731c53e38db0ca86a9d18eece338e",
+      "range": {
+        "kind": "text",
+        "start_line": 140,
+        "end_line": 140,
+        "start_byte_offset": 4561,
+        "end_byte_offset": 4594,
+        "start_byte_column": 2,
+        "end_byte_column": 35
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractResignEvaluations/ContractResignEvaluationModels.cs",
+      "source_sha256": "5268020dc466564e5145db850ede589696e00d161431262f1d417ec12f2bad8f",
+      "range": {
+        "kind": "text",
+        "start_line": 74,
+        "end_line": 74,
+        "start_byte_offset": 3117,
+        "end_byte_offset": 3150,
+        "start_byte_column": 2,
+        "end_byte_column": 35
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ReHiringDecisions/ReHiringDecisionModels.cs",
+      "source_sha256": "064896d2c2045880fa92e26121ab8f78897572a419dc724ef5cdc285b6bf7609",
+      "range": {
+        "kind": "text",
+        "start_line": 84,
+        "end_line": 84,
+        "start_byte_offset": 3333,
+        "end_byte_offset": 3366,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public bool Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractAppendixs/ContractAppendixCommand.cs",
+      "source_sha256": "d22d8447e1a5837e500166579f464ac6ee775934e42d4cea2a29c2ddafdb8860",
+      "range": {
+        "kind": "text",
+        "start_line": 44,
+        "end_line": 77,
+        "start_byte_offset": 1697,
+        "end_byte_offset": 3090,
+        "start_byte_column": 2,
+        "end_byte_column": 9
+      },
+      "content": "          Context.SaveChanges();\n\n            if (!string.IsNullOrEmpty(model.AllowanceStr))\n            {\n                var allowances = Serializer.Deserialize<List<ContractAppendixAllowanceEditModel>>(model.AllowanceStr);\n                if (allowances != null)\n                {\n                    foreach (var item in allowances)\n                    {\n                        var a = new ContractAppendixAllowance()\n                        {\n                            ContractAppendixId = l.Id,\n                            PayrollId = item.PayrollId,\n                            HinhThucChiuThue = item.HinhThucChiuThue,\n                            SoTienCongThuc = item.SoTienCongThuc,\n                            KyLuong = item.KyLuong,\n                            Note = item.Note,\n                            CreatedDate = DateTime.Now,\n                            UpdatedDate = DateTime.Now,\n                            CreatedBy = model.CreatedBy,\n                            UpdatedBy = model.UpdatedBy\n                        };\n\n                        Context.ContractAppendixAllowances.Add(a);\n                        Context.SaveChanges();\n                    }\n                }\n            }\n\n\n            LogCreate(\"tạo mới phụ lục hợp đồng\", \"ContractAppendix\", l.Id.ToString());\n\n            return new CommandResult<ContractAppendix>(true, l);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/SSOModel.cs",
+      "source_sha256": "eb021ef2bb2364e639f77b7ad2a7e66e6b8c6d5b724eab853ff3818bf738b9bd",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 17,
+        "start_byte_offset": 464,
+        "end_byte_offset": 502,
+        "start_byte_column": 8,
+        "end_byte_column": 46
+      },
+      "content": "public DateTime? Expired { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 412,
+        "end_line": 416,
+        "start_byte_offset": 16882,
+        "end_byte_offset": 17091,
+        "start_byte_column": 8,
+        "end_byte_column": 41
+      },
+      "content": "public void DeleteContractLaborByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\""
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs",
+      "source_sha256": "2f0f5e77f98e116ba6d3898d75bf38c7184c9999c5b548f9cd381e7ccfbb1888",
+      "range": {
+        "kind": "text",
+        "start_line": 236,
+        "end_line": 250,
+        "start_byte_offset": 9493,
+        "end_byte_offset": 10264,
+        "start_byte_column": 49,
+        "end_byte_column": 52
+      },
+      "content": "d = model.StageCandidateId,\n                        //        EmployeeId = model.EmployeeId,\n                        //        JobPositionId = model.JobPositionId,\n                        //        TG_Tu = l.TG_Tu,\n                        //        TG_Den = l.TG_Den ?? DateTime.Now,\n                        //        CreatedBy = model.UpdatedBy,\n                        //        CreatedDate = DateTime.Now,\n                        //        UpdatedBy = model.UpdatedBy,\n                        //        UpdatedDate = DateTime.Now\n                        //    };\n                        //    Context.ContractProbationReports.Add(p);\n                        //    Context.SaveChanges();\n                        //}\n\n                        //Context.Database.ExecuteSq"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractAppendixs/ContractAppendixModels.cs",
+      "source_sha256": "a83a9ea6cc5c0846ec374cdd9338b8dc95b9febcfd9b65d6a04bcbcdd1ca39f1",
+      "range": {
+        "kind": "text",
+        "start_line": 43,
+        "end_line": 43,
+        "start_byte_offset": 1522,
+        "end_byte_offset": 1563,
+        "start_byte_column": 8,
+        "end_byte_column": 49
+      },
+      "content": "public int? ContractLaborId { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborAllowanceMany.cs",
+      "source_sha256": "f0ed98ee9ed5a5881d7adc77982ed22f33792a709f5eeb9fdc6bf16750f90b3a",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 9,
+        "start_byte_offset": 154,
+        "end_byte_offset": 201,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborAllowanceMany.cs",
+      "source_sha256": "f0ed98ee9ed5a5881d7adc77982ed22f33792a709f5eeb9fdc6bf16750f90b3a",
+      "range": {
+        "kind": "text",
+        "start_line": 28,
+        "end_line": 29,
+        "start_byte_offset": 1029,
+        "end_byte_offset": 1035,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 52,
+        "end_line": 53,
+        "start_byte_offset": 2509,
+        "end_byte_offset": 2515,
+        "start_byte_column": 41,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 12
+}

@@ -1,0 +1,278 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 218,
+        "end_line": 265,
+        "start_byte_offset": 8052,
+        "end_byte_offset": 9823,
+        "start_byte_column": 3,
+        "end_byte_column": 0
+      },
+      "content": "         ViewData[\"Organizations\"] = _coreService.OrganizationMany();\n            ViewData[\"EmployeeList\"] = model.OrganizationId > 0\n                ? _coreService.EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    OrganizationId = model.OrganizationId\n                }) : new List<EmployeeBaseView>();\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/PersonalTrackingEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult PersonalTrackingEdit(KpiPersonalTracking model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.KpiPersonalTrackingCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeletePersonalTrackingByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiPersonalTrackingByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult UpdateKpiPersonalFluctuationCNPT(int year, int month)\n        {\n            _kpiService.UpdateKpiPersonalFluctuationCNPT(year, month);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Cấp phê duyệt ngoại lệ\n\n        public ActionResult ExceptionApprovals()\n        {\n            return View();\n        }\n\n        public ActionResult ExceptionApprovalList(SearchKpiExceptionApprovalModel model, OptionResult option)\n        {\n            var result = _kpiService.KpiExceptionApprovalMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 265,
+        "end_line": 310,
+        "start_byte_offset": 9823,
+        "end_byte_offset": 11349,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        public ActionResult ExceptionApprovalEdit(int? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiExceptionApprovalOne(id.Value) : new KpiExceptionApprovalViewModel();\n\n            ViewData[\"Organizations\"] = _coreService.OrganizationMany();\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/ExceptionApprovalEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult ExceptionApprovalEdit(KpiExceptionApproval model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.KpiExceptionApprovalCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteExceptionApprovalByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiExceptionApprovalByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region  KẾ HOẠCH NĂM\n\n        public ActionResult YearPlans()\n        {\n            ViewData[\"ModuleId\"] = 5;\n            return View();\n        }\n\n        #endregion\n\n        #region THỜI HẠN ĐĂNG KÝ KPIS CÁ NHÂN\n\n        public ActionResult KpiDurationEdit(int id)\n        {\n            var model = _kpiService.KpiDurationOne(id);\n\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/KpiDurationEdit.cshtml\", model);\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 70,
+        "start_byte_offset": 747,
+        "end_byte_offset": 2485,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class KpiController : AuthController\n    {\n        #region Tiêu chí đánh giá\n\n        public ActionResult EvaluationCriterias()\n        {\n            ViewData[\"ListLoaiKPI\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"LoaiKPI\"\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"JobPositions\"] = _coreService.JobPositionMany(new SearchJobPositionModel\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            return View();\n        }\n\n        public ActionResult EvaluationCriteriaList(SearchKpiEvaluationCriteriaModel model, OptionResult option)\n        {\n            var result = _kpiService.KpiEvaluationCriteriaMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult EvaluationCriteriaLevelList(SearchKpiEvaluationCriteriaModel model)\n        {\n            var result = _kpiService.KpiEvaluationCriteriaLevelList(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult EvaluationCriteriaEdit(int? id, int? parentId, int? type, int? group, string typeStr)\n        {\n            var model = new KpiEvaluationCriteriaViewModel()\n            {\n                ParentId = parentId,\n                Type = type ?? 0,\n                Group = group ?? 0,\n                Year = DateTime.Now.Year\n            };\n            _kpiService.CheckDbConnect();\n\n            if (id.HasValue && id > 0)\n            {\n                model = _kpiService.KpiEvaluationCriteriaOne(id.Value);\n            }\n            else\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 118,
+        "start_byte_offset": 1982,
+        "end_byte_offset": 3768,
+        "start_byte_column": 33,
+        "end_byte_column": 0
+      },
+      "content": "ce.KpiYearSummaryOne(new SearchKpiYearModel()\n            {\n                Id = s.Id\n            });\n            ViewData[\"SearchModel\"] = s;\n\n            return View(model);\n        }\n\n        public ActionResult YearAppraisers(int cap)\n        {\n            ViewData[\"Cap\"] = cap;\n            return View();\n        }\n\n        [HttpPost]\n        public JsonResult CreateKpiYearDetail(KpiYearDetailEditModel model)\n        {\n            var result = _kpiService.CreateKpiYearDetail(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult YearAppraiserDetail(int approvalId, int cap, int kpiId)\n        {\n            ViewData[\"ApprovalId\"] = approvalId;\n            ViewData[\"KpiId\"] = kpiId;\n            ViewData[\"Cap\"] = cap;\n            return View();\n        }\n\n        [HttpPost]\n        public ActionResult YearSummaryEdit(KpiYearEditModel model)\n        {\n\n            var result = new CommandResult<KpiYear>();\n            if (model.Id == 0)\n            {\n                switch (model.Cap)\n                {\n                    case 1: // công ty\n                        {\n                            model.CreatedBy = model.AuthEmployeeId;\n                            model.UpdatedBy = model.AuthEmployeeId;\n                            model.CreatedDate = DateTime.Now;\n                            model.LanCapNhat = 0;\n                            model.Approvals = new List<KpiYearApprovalViewModel>()\n                            {\n                                new KpiYearApprovalViewModel(),\n                                new KpiYearApprovalViewModel(),\n                                new KpiYearApprovalViewModel(),\n                                new KpiYearApprovalViewModel()\n                            };\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 266,
+        "end_line": 323,
+        "start_byte_offset": 11223,
+        "end_byte_offset": 13012,
+        "start_byte_column": 63,
+        "end_byte_column": 0
+      },
+      "content": ");\n                }\n\n                ViewData[\"Organizations\"] = orgs;\n                var orgids = orgs.Select(x => x.Id).ToList();\n                if (_authData.HeadCount_1.HasValue)\n                {\n                    orgids.Add(_authData.HeadCount_1.Value);\n                }\n\n                if (_authData.HeadCount_2.HasValue)\n                {\n                    orgids.Add(_authData.HeadCount_2.Value);\n                }\n\n                ViewData[\"OrgIds\"] = orgids;\n            }\n\n            return View();\n        }\n\n        public ActionResult YearAppraiserDetail(int approvalId, int cap, int kpiId, string tab)\n        {\n            ViewData[\"ApprovalId\"] = approvalId;\n            ViewData[\"KpiId\"] = kpiId;\n            ViewData[\"Tab\"] = tab;\n            ViewData[\"Cap\"] = cap;\n            return View();\n        }\n\n        public ActionResult YearApprovalModifies(int cap)\n        {\n            ViewData[\"Cap\"] = cap;\n            return View();\n        }\n\n        public ActionResult YearApprovalEdit(int id)\n        {\n            var model = _kpiService.KpiYearApproverOne(id);\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/KpiYearApprovalEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult YearApprovalEdit(KpiYearApprovalEditModel model)\n        {\n            var result = _kpiService.KpiYearApprovalCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult KpiYearStatusEdit(int id)\n        {\n            var model = _kpiService.KpiYearOne(new SearchKpiYearModel()\n            {\n                Id = id\n            });\n            ViewData[\"ListTrangThaiKpiNam\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 131,
+        "end_line": 184,
+        "start_byte_offset": 5141,
+        "end_byte_offset": 6849,
+        "start_byte_column": 15,
+        "end_byte_column": 0
+      },
+      "content": "st]\n        public ActionResult DeleteEvaluationCriteriaByIds(List<int> ids)\n        {\n            foreach (var id in ids)\n            {\n                _kpiService.DeleteKpiEvaluationCriteria(id);\n            }\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult UpdateKpiYearDetailByEvaluation(bool all, int? id, int cap)\n        {\n            var model = new UpdateKpiYearDetailModel\n            {\n                Cap = cap,\n                All = all,\n                Id = id ?? 0\n            };\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/UpdateEvaluationCriteriaEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult UpdateKpiYearDetailByEvaluation(UpdateKpiYearDetailModel model)\n        {\n            _kpiService.UpdateKpiYearDetailByEvaluation(model);\n            return Json(model, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Tiêu chí đánh giá thái độ - hành vi\n\n        public ActionResult AttitudeEvaluationCriterias()\n        {\n            return View();\n        }\n\n        public ActionResult AttitudeEvaluationCriteriaEdit(int? id)\n        {\n            var model = new KpiAttitudeEvaluationCriteriaViewModel()\n            {\n            };\n            if (id.HasValue)\n            {\n                model = _kpiService.KpiAttitudeEvaluationCriteriaOne(id.Value);\n            }\n\n            ViewData[\"ListNhomThaiDoHanhViKPI\"] = _coreService.OptionValueMany(new SearchOptionValueModel()\n            {\n                Cache = true,\n                Type = \"NhomThaiDoHanhViKPI\"\n            }, new OptionResult { Unlimited = true }).Many;\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 102,
+        "start_byte_offset": 2485,
+        "end_byte_offset": 3992,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                model.STT = _kpiService.Context.KpiEvaluationCriterias\n                    .Count(x => x.Type == model.Type && x.Status >= 0 && x.ParentId == model.ParentId) + 1;\n                if (model.ParentId.HasValue)\n                {\n                    var parent =\n                        _kpiService.Context.KpiEvaluationCriterias.FirstOrDefault(x => x.Id == model.ParentId.Value);\n                    if (parent != null)\n                    {\n                        model.Group = parent.Group;\n                    }\n                }\n            }\n\n            var formulas = _kpiService.KpiFormulaMany();\n            ViewData[\"KpiFormulas\"] = formulas;\n\n            ViewData[\"ListLoaiKPI\"] = _coreService.OptionValueBaseList(\"LoaiKPI\");\n            ViewData[\"ListDonViTinhKPI\"] = _coreService.OptionValueBaseList(\"DonViTinhKPI\");\n            ViewData[\"ListNhomMucTieuKPI\"] = _coreService.OptionValueBaseList(\"NhomMucTieuKPI\");\n            ViewData[\"JobPositions\"] = _coreService.JobPositionBaseList();\n\n            var partial = typeStr == \"5\"\n                ? \"~/Views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/EvaluationCriteriaPersonalEdit.cshtml\"\n                : \"~/Views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/EvaluationCriteriaEdit.cshtml\";\n\n            return PartialView(partial, model);\n        }\n\n        [HttpPost]\n        public ActionResult EvaluationCriteriaEdit(KpiEvaluationCriteriaEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 102,
+        "end_line": 131,
+        "start_byte_offset": 3992,
+        "end_byte_offset": 5141,
+        "start_byte_column": 0,
+        "end_byte_column": 15
+      },
+      "content": "            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.KpiEvaluationCriteriaCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult InsertEvaluationCriteriaRow(KpiEvaluationCriteriaEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            var d = _kpiService.InsertEvaluationCriteriaRow(model);\n\n            return Json(d, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CopyEvaluationCriteria(int type)\n        {\n            ViewData[\"ListLoaiKPI\"] = _coreService.OptionValueBaseList(\"LoaiKPI\");\n            ViewData[\"Type\"] = type;\n            return PartialView(\"~/Views/\" + _version + \"/web/kpi/partials/CopyEvaluationCriteriaEdit.cshtml\");\n        }\n\n        [HttpPost]\n        public ActionResult CopyEvaluationCriteria(CopyKpiEvaluationCriteriaModel model)\n        {\n            model.EmpId = _authData.EmployeeId;\n            var result = _kpiService.CopyEvaluationCriteria(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPo"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 323,
+        "end_line": 365,
+        "start_byte_offset": 13012,
+        "end_byte_offset": 14552,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                Type = \"TrangThaiKpiNam\",\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            return PartialView(\"~/Views/\" + _version + \"/Web/Kpi/Partials/KpiYearStatusEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public JsonResult KpiYearAllocationCommand(KpiYearDetailEditModel model, int kpiStatus, int mode = 0)\n        {\n            _kpiService.KpiYearAllocationCommand(model, kpiStatus);\n            if (mode == 2) // cập nhật mục tiêu phân bổ\n            {\n                _kpiService.UpdateKpiYearAllocatedDetail(model.Id);\n            }\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult KpiYearStatusEdit(KpiYearEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.ChangeKpiYearStatusByBanKpi(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult DeleteKpiYearApprovalByIds(List<int> ids)\n        {\n            var result = _kpiService.DeleteKpiYearApprovalByIds(ids);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult SaveKpiYear(KpiYearEditModel model)\n        {\n            model.CreatedBy = model.AuthEmployeeId;\n            model.UpdatedBy = model.AuthEmployeeId;\n\n            var iresult = new CommandResult<KpiYear>(false);\n            switch (model.Perform)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 184,
+        "end_line": 218,
+        "start_byte_offset": 6849,
+        "end_byte_offset": 8052,
+        "start_byte_column": 0,
+        "end_byte_column": 3
+      },
+      "content": "            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/AttitudeEvaluationCriteriaEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult AttitudeEvaluationCriteriaEdit(KpiAttitudeEvaluationCriteriaEditModel model)\n        {\n            model.CreatedBy = _authData.EmployeeId;\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.KpiAttitudeEvaluationCriteriaCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteAttitudeEvaluationCriteriaByIds(List<int> ids)\n        {\n            _kpiService.DeleteKpiAttitudeEvaluationCriteria(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Nhân sự phụ trách KPIs cá nhân\n\n        public ActionResult PersonalTrackings()\n        {\n            return View();\n        }\n\n        public ActionResult PersonalTrackingEdit(int? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiPersonalTrackingOne(id.Value) : new KpiPersonalTrackingViewModel()\n            {\n            };\n\n   "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 452,
+        "end_line": 467,
+        "start_byte_offset": 17308,
+        "end_byte_offset": 17732,
+        "start_byte_column": 13,
+        "end_byte_column": 5
+      },
+      "content": "c ActionResult KpiYearModifies()\n        {\n            return View();\n        }\n\n        public ActionResult KpiYearModifyEdit(int? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiYearModifyOne(id.Value) : new KpiYearModifyViewModel()\n            {\n\n            };\n            return PartialView(\"~/Views/\" + _browser + \"/Kpi/Partials/KpiYearModifyEdit.cshtml\", model);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Pdf/ExportStageController.cs",
+      "source_sha256": "fa28e555cd82730a609811be78fb5364c80e230308b79e096077e5163fa3af33",
+      "range": {
+        "kind": "text",
+        "start_line": 50,
+        "end_line": 96,
+        "start_byte_offset": 1880,
+        "end_byte_offset": 3661,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "   var model = _tranService.TrainingStageOne(new SearchTrainingStageModel()\n            {\n                Id = Id,\n            });\n\n            var Emps = _tranService.TrainingStageEmployeeMany(new SearchTrainingStageEmployeeModel()\n            {\n                TrainingStageId = Id\n            }, new OptionResult() { Unlimited = true }).Many;\n            ViewData[\"Employees\"] = Emps;\n\n            var trainingEvaluates = _tranService.TrainingStageEvaluateMany(new SearchTrainingStageEvaluateModel()\n            {\n                StageId = Id\n            });\n\n            ViewData[\"Evaluates\"] = trainingEvaluates;\n\n            var totalCounts = trainingEvaluates\n                                .GroupBy(e => e.Criteria)\n                                .ToDictionary(g => g.Key, g => g.Count());\n\n            var valueCounts = trainingEvaluates\n                .GroupBy(e => new { e.Criteria, e.Value })\n                .Select(g => new TrainingStageEvaluateResult\n                {\n                    Criteria = g.Key.Criteria,\n                    Value = g.Key.Value,\n                    ValueCount = g.Count(),\n                    TotalEvaluations = totalCounts[g.Key.Criteria],\n                    Percentage = (double)g.Count() / totalCounts[g.Key.Criteria] * 100\n                })\n                .OrderBy(r => r.Criteria)\n                .ThenBy(r => r.Value)\n                .ToList();\n            ViewData[\"ValueCounts\"] = valueCounts;\n            var imgs = new List<string>();\n\n            if (model != null && model.AnhChuongTrinh.HasValue())\n            {\n                imgs = model.AnhChuongTrinh.Split(';').ToList();\n            }\n\n            ViewData[\"Images\"] = imgs;\n            return View(\"~/Views/Export/ExportPDFStage.cshtml\", model);\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 122,
+        "start_byte_offset": 1967,
+        "end_byte_offset": 3754,
+        "start_byte_column": 40,
+        "end_byte_column": 0
+      },
+      "content": "ew(int year)\n        {\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/YearReport.cshtml\", year);\n        }\n\n        public ActionResult UpdateYearReportData(int year)\n        {\n            _recService.UpdateRecruitmentYearReport(year);\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/YearReport.cshtml\", year);\n        }\n\n        public ActionResult StageCandidateReportView(DateTime from, DateTime to)\n        {\n\n            var data = _recService.RecruitmentStageCandidateReportViewList(from, to);\n\n            var l1 = (from x in data\n                      where x.Status == 2\n                      group x by x.TrangThaiUngVien\n                into g\n                      select new BaseItem()\n                      {\n                          Id = g.Key,\n                          Code = g.Count() + \"\"\n                      }).ToList();\n\n            ViewData[\"L1\"] = l1;\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/Report/StageCandidateReportView.cshtml\", data);\n        }\n\n        #endregion\n\n        #region Master Search\n\n        public ActionResult MasterSearch()\n        {\n\n\n\n            return View();\n        }\n\n        [HttpPost]\n        public JsonResult GetMasterSearchDetailResults(List<SearchMasterModel> objects, OptionResult option)\n        {\n            var result = _recService.GetMasterSearchDetailResults(objects, option);\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiController.cs",
+      "source_sha256": "ea492212bf8d3e4e53ba6887b83a4705f3afd2a2238b4f345603dadd878469b1",
+      "range": {
+        "kind": "text",
+        "start_line": 310,
+        "end_line": 364,
+        "start_byte_offset": 11349,
+        "end_byte_offset": 12857,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        [HttpPost]\n        public ActionResult KpiDurationEdit(KpiDuration model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _kpiService.KpiDurationCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region EmailNotify\n\n        public ActionResult EmailNotifies()\n        {\n            return View();\n        }\n\n        #endregion\n\n        #region Setting\n\n        public ActionResult Settings()\n        {\n\n            var pos = _coreService.JobPositionBaseList();\n            ViewData[\"Pos\"] = pos;\n            return View();\n        }\n\n        #endregion\n\n        #region KpiApprovalLevel GENERATE BY BUILDER\n\n        public ActionResult KpiApprovalLevels()\n        {\n            return View();\n        }\n\n        public ActionResult KpiApprovalLevelEdit(int? id)\n        {\n            var model = id.HasValue ? _kpiService.KpiApprovalLevelOne(id.Value) : new KpiApprovalLevelViewModel()\n            {\n            };\n            ViewData[\"Organizations\"] = _coreService.OrganizationMany().Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Kpi/Partials/KpiApprovalLevelEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult KpiApprovalLevelEdit(KpiApprovalLevelEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 365,
+        "end_line": 410,
+        "start_byte_offset": 14552,
+        "end_byte_offset": 16088,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                case \"updateHS\":\n                case \"updateKQ\":\n                    {\n\n                        iresult = _kpiService.UpdateKpiYear(model);\n                    }\n                    break;\n            }\n\n            if (iresult.Success && model.Sent)\n            {\n                var k = iresult.Data;\n\n                if (k.Status > 0)\n                {\n                    //model.Year = k.Year;\n                    //var allow = _coreService.CheckKpiYearKqExtension(model);\n                    //if (!allow.Success)\n                    //{\n                    //    return Json(allow, JsonRequestBehavior.AllowGet);\n                    //}\n                }\n\n                if (model.LanDuyet == 0)\n                {\n                    model.LanDuyet = 1;\n                }\n                //var result = SendMailKpiYear(new KpiApprovalModel\n                //{\n                //    Quy = model.Quy,\n                //    BuocDuyet = model.BuocDuyet,\n                //    Id = iresult.Data.Id,\n                //    LanDuyet = model.LanDuyet,\n                //    Type = model.Perform == \"create\" || model.Perform == \"updateHS\" ? 0 : 1,\n                //    CapDuyet = 1\n                //}); // gui mail cho Ban Kiem Soat\n                //if (result.Success)\n                //{\n                //    result.Data = iresult.Data;\n                //}\n                //return Json(result, JsonRequestBehavior.AllowGet);\n            }\n            return Json(iresult, JsonRequestBehavior.AllowGet);\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 65,
+        "start_byte_offset": 449,
+        "end_byte_offset": 1982,
+        "start_byte_column": 4,
+        "end_byte_column": 33
+      },
+      "content": "public partial class KpiController\n    {\n        #region KPIs CẤP CÔNG TY. \n\n        public ActionResult Years(int cap)\n        {\n            ViewData[\"Cap\"] = cap;\n            if (cap > 1)\n            {\n                var orgs = _coreService.OrganizationOwnerMany(_authData, _baseData.IsAdmin);\n\n                if (cap == 2)\n                {\n                    orgs = orgs.Where(x => x.Type == 0).ToList();\n                }\n                else if (cap == 3)\n                {\n                    orgs = orgs.Where(x => x.Type == 1).ToList();\n                }\n\n                ViewData[\"Organizations\"] = orgs;\n                var orgids = orgs.Select(x => x.Id).ToList();\n                if (_authData.HeadCount_1.HasValue)\n                {\n                    orgids.Add(_authData.HeadCount_1.Value);\n                }\n\n                if (_authData.HeadCount_2.HasValue)\n                {\n                    orgids.Add(_authData.HeadCount_2.Value);\n                }\n\n                ViewData[\"OrgIds\"] = orgids;\n            }\n            return View();\n        }\n\n        public ActionResult YearEdit(SearchYearEditViewModel s)\n        {\n            //ViewData[\"Id\"] = id;\n            ViewData[\"Holidays\"] = _coreService.HolidayMany(new SearchHolidayModel()\n            {\n                Cache = true\n            }, new OptionResult() { Unlimited = true }).Many;\n            //ViewData[\"Tab\"] = tab;\n            //ViewData[\"Perform\"] = perform; \n            //ViewData[\"Cap\"] = cap;\n\n            var model = _kpiServi"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/ReportController.cs",
+      "source_sha256": "69afafd2f2663adfa872971b7de4c3c7ce16166846d78614642eee3d6517b1be",
+      "range": {
+        "kind": "text",
+        "start_line": 74,
+        "end_line": 78,
+        "start_byte_offset": 3038,
+        "end_byte_offset": 3271,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult UpdateYearReportData(int year)\n        {\n            _tranService.UpdatetrainingYearReport(year);\n            return PartialView(\"~/Views/\" + _version + \"/Web/Training/Partials/YearReport.cshtml\", year);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Kpi/KpiYearController.cs",
+      "source_sha256": "7130cc1770173880a40a4900f8283838fe770eec4bdf2ef889f302f973428ea7",
+      "range": {
+        "kind": "text",
+        "start_line": 452,
+        "end_line": 452,
+        "start_byte_offset": 17303,
+        "end_byte_offset": 17308,
+        "start_byte_column": 8,
+        "end_byte_column": 13
+      },
+      "content": "publi"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

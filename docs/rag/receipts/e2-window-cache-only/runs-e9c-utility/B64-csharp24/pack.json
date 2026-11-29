@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 7
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.General.CodeSyntaxs;\nusing Service.Utility.Components;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public CodeSyntaxViewModel CodeSyntaxOne(int id)\n        {\n            CheckDbConnect();\n\n            var item = Context.Database.SqlQuery<CodeSyntaxViewModel>(\"Select Top 1 * From CodeSyntaxes  Where Id = \" + id).FirstOrDefault();\n            if (item != null)\n            {\n                item.Details = Context.CodeSyntaxDetails.Where(x => x.CodeSyntaxId == item.Id)\n                    .OrderByDescending(x => x.Year).ToList();\n            }\n\n            return item;\n        }\n\n        public string GetLastCodeSyntax(GetCodeSyntaxModel model)\n        {\n            CheckDbConnect();\n\n            var str = \"\";\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == model.code && x.Status >= 0);\n            if (s != null)\n       "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 58,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 2029,
+        "start_byte_column": 7,
+        "end_byte_column": 0
+      },
+      "content": "     {\n                var now = DateTime.Now;\n\n                if (s.Syntax.HasValue())\n                {\n                    var coms = Serializer.Deserialize<List<CodeSyntaxComponent>>(s.Syntax).ToList();\n                    foreach (var c in coms)\n                    {\n                        switch (c.T)\n                        {\n                            case 1:\n                                {\n                                    str += c.V;\n                                }\n                                break;\n                            case 2:\n                                {\n                                    if (c.V.HasValue())\n                                    {\n                                        var v = StringComponent.ToAid(s.CurrentIndex + 1, \"\", Int32.Parse(c.V));\n                                        str += v;\n                                    }\n                                }\n                                break;\n                            case 3:\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Setting/SettingController.cs",
+      "source_sha256": "449895f9f578662b991ca322321237ce430e402f37a9b9ab744cebfcb06c2b2c",
+      "range": {
+        "kind": "text",
+        "start_line": 543,
+        "end_line": 583,
+        "start_byte_offset": 20639,
+        "end_byte_offset": 22412,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult RefreshCodeSyntax(int id)\n        {\n            var s = _coreService.CodeSyntaxOne(id);\n            if (s != null)\n            {\n                _coreService.ResetCurrentIndex(s.Code);\n                switch (s.Code)\n                {\n                    case \"01\":\n                        {\n                            _coreService.CheckDbConnect();\n\n                            var ids = _coreService.Context.Employees.Where(x => x.Status >= 0).Select(x => new\n                            {\n                                Id = x.Id,\n                                StaffCode = x.StaffCode\n                            }).OrderBy(x => x.StaffCode).ToList();\n\n                            foreach (var a in ids)\n                            {\n                                _coreService.CheckDbConnect();\n                                var e = _coreService.Context.Employees.FirstOrDefault(x => x.Id == a.Id);\n                                if (e != null)\n                                {\n                                    e.StaffCode = _coreService.GetLastCodeSyntaxAndUpdate(\"01\", null);\n                                    e.Keyword = (e.StaffCode + \" \" + e.FullName + \" \" + e.EmailCongTy).ToKeyword();\n                                    e.Keyword += \" \" + e.FullName;\n\n                                    _coreService.Context.SaveChanges();\n                                }\n                            }\n                        }\n                        break;\n                    case \"02\":\n                        {\n                            _coreService.CheckDbConnect();\n\n                            var oids = _coreService.Context.Organizations.Where(x => x.Status >= 0).Select(x => new\n                            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 292,
+        "end_line": 302,
+        "start_byte_offset": 11827,
+        "end_byte_offset": 12145,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void ResetCurrentIndex(string code)\n        {\n            CheckDbConnect();\n\n            var c = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (c != null)\n            {\n                c.CurrentIndex = 0;\n                Context.SaveChanges();\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 642,
+        "end_line": 646,
+        "start_byte_offset": 21063,
+        "end_byte_offset": 21244,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CodeSyntaxOne(int id)\n        {\n            var result = _coreService.CodeSyntaxOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 611,
+        "end_line": 619,
+        "start_byte_offset": 19846,
+        "end_byte_offset": 20280,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CodeSyntaxEdit(int? id)\n        {\n            var model = id.HasValue ? _coreService.CodeSyntaxOne(id.Value) : new CodeSyntaxViewModel()\n            {\n            };\n            var list = _coreService.OptionValueBaseList(\"ThanhPhanMaSo\");\n            ViewData[\"ThanhPhan\"] = list;\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/General/Partials/CodeSyntaxEdit.cshtml\", model);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/WorkController.cs",
+      "source_sha256": "8a2dfe450c6c21cfe7b70ec3b8962a101538418ca942429f7d5569327b744057",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 10,
+        "start_byte_offset": 3,
+        "end_byte_offset": 347,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing Service.CB.Executes.General.CbEmployeeTrackings;\nusing Service.Maneuve.Executes.Work.WorkPlanRequestModels;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 619,
+        "end_line": 642,
+        "start_byte_offset": 20280,
+        "end_byte_offset": 21063,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult CodeSyntaxEdit(CodeSyntaxEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            var result = _coreService.EditCodeSyntax(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteCodeSyntaxByIds(List<int> ids)\n        {\n            _coreService.DeleteCodeSyntaxByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult CodeSyntaxList(SearchCodeSyntaxModel model, OptionResult option)\n        {\n            var result = _coreService.CodeSyntaxMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 646,
+        "end_line": 670,
+        "start_byte_offset": 21244,
+        "end_byte_offset": 21874,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult GetSoHopDong(string code, string contractTypeCode, Guid? empId)\n        {\n\n            var model = new GetCodeSyntaxModel\n            {\n                code = code.ToString(),\n                contractTypeCode = contractTypeCode.ToString(),\n                empId = empId.Value\n            };\n            var nameStr = _coreService.GetLastCodeSyntax(model);\n            return Json(nameStr, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region ProfileProperty GENERATE BY BUILDER\n\n        public ActionResult ProfileProperties()\n        {\n            return View();\n        }\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 189,
+        "end_line": 189,
+        "start_byte_offset": 14343,
+        "end_byte_offset": 14402,
+        "start_byte_column": 8,
+        "end_byte_column": 67
+      },
+      "content": "public virtual DbSet<CodeSyntax> CodeSyntaxes { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxModels.cs",
+      "source_sha256": "67e87ad77022e4b0d1c09fdf8b30a582bd6c1c104526b08586d6ecf78ab10782",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 28,
+        "start_byte_offset": 759,
+        "end_byte_offset": 876,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class CodeSyntaxEditModel : CodeSyntax\n    {\n        public List<CodeSyntaxDetail> Details { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Pdf/EmployeeController.cs",
+      "source_sha256": "7920b5eb161f8e0d46bdad315212fe3c9a8059005ce2143cea2838a32406b4e3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 19,
+        "start_byte_offset": 3,
+        "end_byte_offset": 886,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.CB.Executes.EmployeeOriginalPoints;\nusing Service.Core.Components;\nusing Service.Core.Executes.Employees.ContractLabors;\nusing Service.Core.Executes.Employees.EducationLevels;\nusing Service.Core.Executes.Employees.EmployeeDocuments;\nusing Service.Core.Executes.Employees.EmployeeExperiences;\nusing Service.Core.Executes.Employees.EmployeeFelicitations;\nusing Service.Core.Executes.Employees.EmployeeLaborGrades;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.Employees.FamilyRelations;\nusing Service.Core.Executes.Employees.GloneDecisions;\nusing Service.Core.Executes.Employees.WorkProcesses;\nusing Service.Kpi.Executes.KpiPersonals;\nusing Service.Maneuve.Executes.Work.WorkPlans;\nusing Service.Training.Executes.TrainingOtherCompanies;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxCommand.cs",
+      "source_sha256": "d5f5b2ff6afc69d98aac27b1b98b3adce4744810a8e82b997cd19897589d0d24",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 61,
+        "start_byte_offset": 1757,
+        "end_byte_offset": 2219,
+        "start_byte_column": 10,
+        "end_byte_column": 9
+      },
+      "content": "                       };\n                    cd.Index = item.Index;\n                    if (cd.Id == 0)\n                    {\n                        Context.CodeSyntaxDetails.Add(cd);\n                    }\n\n                    Context.SaveChanges();\n                }\n            }\n            //DeleteCaching\n            LogEdit(\"cập nhật CodeSyntaxs\", \"CodeSyntax\", d.Id.ToString(), notes);\n\n            return new CommandResult<CodeSyntax>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs",
+      "source_sha256": "9ddcdb16057509dfd7cd6f31cf6811d3f17fb816a3e4a49e02c44b6bd7f370a0",
+      "range": {
+        "kind": "text",
+        "start_line": 1026,
+        "end_line": 1073,
+        "start_byte_offset": 38515,
+        "end_byte_offset": 40333,
+        "start_byte_column": 49,
+        "end_byte_column": 0
+      },
+      "content": "n, model.Token),\n                };\n                d.Token = model.Token;\n                if (isNewToken)\n                {\n                    Context.EmailTaskTokens.Add(d);\n                }\n                Context.SaveChanges();\n                if (isNewToken)\n                {\n                    LogCreate(\"tạo mới email task token\", \"EmailTaskToken\", d.Id.ToString());\n                }\n                else\n                {\n                    LogEdit(\"sửa email task token\", \"EmailTaskToken\", d.Id.ToString(), notes);\n                }\n\n                return new CommandResult<EmailTaskToken>(true);\n            }\n            catch (DbEntityValidationException e)\n            {\n                var message = \"\";\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    Console.WriteLine(\"Entity of type \\\"{0}\\\" in state \\\"{1}\\\" has the following validation errors:\",\n                        eve.Entry.Entity.GetType().Name, eve.Entry.State);\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        message += new StringBuilder().AppendFormat(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName, ve.ErrorMessage).ToString();\n                    }\n                }\n                Console.WriteLine(message);\n                LogError(message, \"EmailTask\");\n\n                return null;\n            }\n        }\n\n        public CommandResult<bool> TestSendEmailToken(TestEmailTemplateModel model)\n        {\n            var settings = AppSettingMany(true);\n            var token = model.Token;\n            var host = model.Host;\n            var port = model.Port;\n            var name = model.Sender_Name;\n            var key = settings.GetValue(\"general\", \"smtp_client_key\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 148,
+        "start_byte_offset": 5624,
+        "end_byte_offset": 5732,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddField(string key, string value)\n        {\n            FieldsToSend.Add(key, value);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 263,
+        "end_line": 290,
+        "start_byte_offset": 10916,
+        "end_byte_offset": 11817,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void UpdateCodeSyntaxIndex(string code)\n        {\n            CheckDbConnect();\n\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                s.CurrentIndex++;\n                Context.SaveChanges();\n\n                var now = DateTime.Now;\n\n                var d = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id && x.Year == now.Year) ??\n                        new CodeSyntaxDetail()\n                        {\n                            CodeSyntaxId = s.Id,\n                            Year = now.Year,\n                            Index = 0\n                        };\n                d.Index++;\n                if (d.Id == 0)\n                {\n                    Context.CodeSyntaxDetails.Add(d);\n                }\n\n                Context.SaveChanges();\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 156,
+        "end_line": 159,
+        "start_byte_offset": 5900,
+        "end_byte_offset": 6006,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddFile(string key, FileInfo file)\n        {\n            FilesToSend.Add(key, file);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 58,
+        "end_line": 64,
+        "start_byte_offset": 2029,
+        "end_byte_offset": 2499,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                                {\n                                    var detail = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id\n                                                                                               && x.Year == now.Year) ??\n                                                 new CodeSyntaxDetail()\n                                                 {\n                                                     CodeSyntaxId = s.Id,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 130,
+        "end_line": 169,
+        "start_byte_offset": 5798,
+        "end_byte_offset": 7575,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public string GetLastCodeSyntax(string code)\n        {\n            CheckDbConnect();\n\n            var str = \"\";\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                var now = DateTime.Now;\n\n                if (s.Syntax.HasValue())\n                {\n                    var coms = Serializer.Deserialize<List<CodeSyntaxComponent>>(s.Syntax).ToList();\n                    foreach (var c in coms)\n                    {\n                        switch (c.T)\n                        {\n                            case 1:\n                                {\n                                    str += c.V;\n                                }\n                                break;\n                            case 2:\n                                {\n                                    if (c.V.HasValue())\n                                    {\n                                        var v = StringComponent.ToAid(s.CurrentIndex + 1, \"\", Int32.Parse(c.V));\n                                        str += v;\n                                    }\n                                }\n                                break;\n                            case 3:\n                                {\n                                    var detail = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id\n                                                                                               && x.Year == now.Year) ??\n                                                 new CodeSyntaxDetail()\n                                                 {\n                                                     CodeSyntaxId = s.Id,\n                                                     Index = 0,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 230,
+        "end_line": 261,
+        "start_byte_offset": 9861,
+        "end_byte_offset": 10906,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public string GetLastCodeSyntaxAndUpdate(string code)\n        {\n            CheckDbConnect();\n            var model = new GetCodeSyntaxModel { code = code };\n            var str = GetLastCodeSyntax(model);\n\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                var now = DateTime.Now;\n\n                s.CurrentIndex++;\n                Context.SaveChanges();\n\n                var d = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id && x.Year == now.Year) ??\n                        new CodeSyntaxDetail()\n                        {\n                            CodeSyntaxId = s.Id,\n                            Year = now.Year,\n                            Index = 0\n                        };\n                d.Index++;\n\n                if (d.Id == 0)\n                {\n                    Context.CodeSyntaxDetails.Add(d);\n                }\n\n                Context.SaveChanges();\n            }\n            return str;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs",
+      "source_sha256": "7b1c1996e1158516ee2b93d74c3a6552c3ea0300ad7adc0425d0be24a545258b",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 228,
+        "start_byte_offset": 8744,
+        "end_byte_offset": 9851,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public string GetLastCodeSyntaxAndUpdate(string code, string contractTypeCode)\n        {\n            CheckDbConnect();\n            var model = new GetCodeSyntaxModel { code = code, contractTypeCode = contractTypeCode };\n            var str = GetLastCodeSyntax(model);\n\n            var s = Context.CodeSyntaxes.FirstOrDefault(x => x.Code == code && x.Status >= 0);\n            if (s != null)\n            {\n                var now = DateTime.Now;\n\n                s.CurrentIndex++;\n                Context.SaveChanges();\n\n                var d = Context.CodeSyntaxDetails.FirstOrDefault(x => x.CodeSyntaxId == s.Id && x.Year == now.Year) ??\n                        new CodeSyntaxDetail()\n                        {\n                            CodeSyntaxId = s.Id,\n                            Year = now.Year,\n                            Index = 0\n                        };\n                d.Index++;\n\n                if (d.Id == 0)\n                {\n                    Context.CodeSyntaxDetails.Add(d);\n                }\n\n                Context.SaveChanges();\n            }\n            return str;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/GeneralController.cs",
+      "source_sha256": "65e954954f7766dbfa898f59db2ad882ce8f413ab4123061fababa8a97f73233",
+      "range": {
+        "kind": "text",
+        "start_line": 606,
+        "end_line": 609,
+        "start_byte_offset": 19756,
+        "end_byte_offset": 19836,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult CodeSyntaxs()\n        {\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/MultipartFormBuilder.cs",
+      "source_sha256": "2da9aadf5478c0a1188c94313b0cdb9f743d2dbef6ca69554f5791156266f6f3",
+      "range": {
+        "kind": "text",
+        "start_line": 150,
+        "end_line": 154,
+        "start_byte_offset": 5742,
+        "end_byte_offset": 5890,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void AddFile(FileInfo file)\n        {\n            string key = file.Extension.Substring(1);\n            FilesToSend.Add(key, file);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Word/EmployeeController.cs",
+      "source_sha256": "ea203310a0c9be8dfb3c12ce9450c184ee8f0654d149a17427384a43b333098a",
+      "range": {
+        "kind": "text",
+        "start_line": 401,
+        "end_line": 445,
+        "start_byte_offset": 20233,
+        "end_byte_offset": 22012,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult ExportCv(Guid id)\n        {\n            var emp = _coreService.EmployeeViewOne(new SearchEmployeeModel()\n            {\n                Id = id,\n                HasDetail = true\n            });\n            if (emp != null)\n            {\n                var process = _coreService.EmployeeWorkProcessMany(new SearchEmployeeWorkProcessModel()\n                {\n                    EmployeeId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                /*var process = _manService.WorkPlanEmployeeLevelListByStaffCode(new Service.Maneuve.Executes.Work.WorkPlans.SearchWorkPlanEmpModel()\n\t\t\t\t{\n\t\t\t\t\tStaffCode = emp.StaffCode,\n\n\t\t\t\t});*/\n                var work = _manService.WorkPlanEmployeeLevelList(new Service.Maneuve.Executes.Work.WorkPlans.SearchWorkPlanEmpModel() { EmployeeId = id });\n                var exes = _coreService.EmployeeExperienceMany(new SearchEmployeeExperienceModel()\n                {\n                    EmployeeId = id\n                }, new OptionResult() { Unlimited = true }).Many;\n\n                var now = DateTime.Now;\n\n                var src = \"\";\n\n                var doc = _coreService.GetDocTemplateOneByEmp(13, emp.JobTitleId);\n                if (doc != null && doc.FilePath.HasValue())\n                {\n                    src = doc.FilePath;\n                }\n                else\n                {\n                    src = \"/media/SourceTemplates/Employee/CV.doc\";\n                }\n\n                var desc = FileComponent.DateFolder(\"/media/export/\", null) + \"/CV_\" + emp.StaffCode + \"_\" + Guid.NewGuid() + \".doc\";\n                var ctyName = _settings.GetValue(\"general\", \"company_sortname\");\n                try\n                {\n                    License license = new License();\n"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 2
+}

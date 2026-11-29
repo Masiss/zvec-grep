@@ -1,0 +1,983 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 268,
+        "end_line": 310,
+        "start_byte_offset": 9509,
+        "end_byte_offset": 11266,
+        "start_byte_column": 74,
+        "end_byte_column": 0
+      },
+      "content": "\n                            BaseItem opt = null;\n                            if (d.FilterDataId == \"Code\")\n                            {\n                                opt = options[i].FirstOrDefault(x => x.Code == v);\n                            }\n                            else\n                            {\n                                int a;\n                                if (Int32.TryParse(v, out a))\n                                {\n                                    opt = options[i].FirstOrDefault(x => x.Id == a);\n                                }\n                            }\n                            if (opt != null)\n                            {\n                                r[d.Col_View + d.ObjectId] = opt.Name;\n                            }\n                        }\n                    }\n                }\n            }\n\n            var now = DateTime.Now;\n            var src = FileComponent.GetFullPath(\"/media/SourceTemplates/General/MasterSearch.xls\");\n            var path = FileComponent.DateFolder(\"/media/export\", null) + \"/BaoCaoNhanSuTongHop_\" + now.ToString(\"ddMMyyyyHHmmss\") + \".xls\";\n            var desc = FileComponent.GetFullPath(path);\n            var ran = new Random();\n            var excel = new ExcelComponent(src);\n\n            IRow wsr = excel.Sheet.GetRow(2);\n\n            //wsr.AddCell(2, \"Ngày báo cáo: \" + now.FormatDate(\"dd/MM/yyyy HH:mm\"), excel.CreateStyle(new ExcelStyleOption()\n            //{\n            //    Font = \"Times New Roman\",\n            //    FontSize = 12\n            //}));\n\n\n            var colors = new List<ExcelBackgroundOption>()\n            {\n                new ExcelBackgroundOption(){ Red  = 255, Green = 242, Blue = 204 , Index = IndexedColors.LightBlue.Index},\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 108,
+        "end_line": 152,
+        "start_byte_offset": 3248,
+        "end_byte_offset": 4978,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public JsonResult GetMasterSearchDetailResults(List<SearchMasterModel> objects, OptionResult option)\n        {\n            var result = _recService.GetMasterSearchDetailResults(objects, option);\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n                        foreach (var d in g.Childs)\n                        {\n                            dids.Add(d.Id);\n                        }\n                    }\n                }\n\n                details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).OrderBy(x => x.Priority).ToList();\n                var options = new List<List<BaseItem>>();\n\n                var nations = new List<BaseItem>();\n                var countries = new List<BaseItem>();\n                var districts = new List<BaseItem>();\n                var wards = new List<BaseItem>();\n                foreach (var d in details)\n                {\n                    if (d.OptionValue)\n                    {\n                        options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                    }\n                    else\n                    {\n                        switch (d.FilterType)\n                        {\n                            case 11:\n                                {\n                                    nations = _coreService.NationBaseList();\n                                    options.Add(nations);\n                                }\n                                break;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 73,
+        "start_byte_offset": 521,
+        "end_byte_offset": 2251,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class RecruitmentController\n    {\n        #region General Report\n\n        public ActionResult GeneralReport(int? type)\n        {\n            if (!type.HasValue)\n            {\n                type = 1;\n            }\n\n            switch (type)\n            {\n                case 2:\n                    {\n                        var objects = _coreService.MasterSearchObjectMany(new SearchMasterSearchObjectModel()\n                        {\n                            IsCandidate = true\n                        }, new OptionResult() { Unlimited = true }).Many;\n\n                        ViewData[\"Objects\"] = objects;\n                    }\n                    break;\n            }\n            ViewData[\"Type\"] = type;\n            return View();\n        }\n\n        public ActionResult RecruitmentStageReportData(SearchRecruitmentStageModel model)\n        {\n            var result = _recService.RecruitmentStageReportData(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult RecruitmentStageCandidateReportData(SearchRecruitmentStageCandidateModel model, OptionResult option)\n        {\n            var result = _recService.RecruitmentStageCandidateReportData(model, option);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult WeekReport()\n        {\n            return View();\n        }\n\n        public ActionResult YearReportView(int year)\n        {\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/YearReport.cshtml\", year);\n        }\n\n        public ActionResult UpdateYearReportData(int year)\n        {\n            _recService.UpdateRecruitmentYearReport(year);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 33,
+        "start_byte_offset": 620,
+        "end_byte_offset": 938,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult MasterSearch()\n        {\n            ViewData[\"Objects\"] = _coreService.MasterSearchObjectMany(new SearchMasterSearchObjectModel()\n            {\n                Cache = true,\n                Type = 0\n            }, new OptionResult() { Unlimited = true }).Many;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/ReportController.cs",
+      "source_sha256": "94a8c03427196572add7de24e01012db7ba2c88b70695d5a226f8bea1ed65e00",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 90,
+        "start_byte_offset": 2113,
+        "end_byte_offset": 2431,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult MasterSearch()\n        {\n            ViewData[\"Objects\"] = _coreService.MasterSearchObjectMany(new SearchMasterSearchObjectModel()\n            {\n                Cache = true,\n                Type = 1\n            }, new OptionResult() { Unlimited = true }).Many;\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 106,
+        "start_byte_offset": 3154,
+        "end_byte_offset": 3238,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult MasterSearch()\n        {\n\n\n\n            return View();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 25,
+        "start_byte_offset": 536,
+        "end_byte_offset": 620,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class EmployeeController\n    {\n        #region MasterSearch\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 71,
+        "start_byte_offset": 938,
+        "end_byte_offset": 2332,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public ActionResult MasterSearchTest()\n        {\n            ViewData[\"Objects\"] = _coreService.MasterSearchObjectMany(new SearchMasterSearchObjectModel()\n            {\n                Cache = true,\n                Type = 0\n            }, new OptionResult() { Unlimited = true }).Many;\n            return View();\n        }\n\n        [HttpPost]\n        public JsonResult GetMasterSearchDetailResults(List<SearchMasterModel> objects, OptionResult option, bool isCandidate = false)\n        {\n            var result = _coreService.GetMasterSearchDetailResults(objects, option, isCandidate);\n            var key = ConfigurationManager.AppSettings[\"EncodeSecret\"];\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n                        foreach (var d in g.Childs)\n                        {\n                            dids.Add(d.Id);\n                        }\n                    }\n                }\n\n                details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).OrderBy(x => x.Priority).ToList();\n                var options = new List<List<BaseItem>>();\n\n                var nations = new List<BaseItem>();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/ReportController.cs",
+      "source_sha256": "94a8c03427196572add7de24e01012db7ba2c88b70695d5a226f8bea1ed65e00",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 82,
+        "start_byte_offset": 1747,
+        "end_byte_offset": 2113,
+        "start_byte_column": 14,
+        "end_byte_column": 8
+      },
+      "content": " ActionResult SalaryAdjustments()\n        {\n            return View();\n        }\n\n        public ActionResult SalaryAdjustmentReportList(SearchCbSalaryAdjustmentModel model, OptionResult option)\n        {\n            var result = _cbService.SalaryAdjustmentReportMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/ReportController.cs",
+      "source_sha256": "94a8c03427196572add7de24e01012db7ba2c88b70695d5a226f8bea1ed65e00",
+      "range": {
+        "kind": "text",
+        "start_line": 90,
+        "end_line": 93,
+        "start_byte_offset": 2431,
+        "end_byte_offset": 2457,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 73,
+        "end_line": 100,
+        "start_byte_offset": 2251,
+        "end_byte_offset": 3154,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/YearReport.cshtml\", year);\n        }\n\n        public ActionResult StageCandidateReportView(DateTime from, DateTime to)\n        {\n\n            var data = _recService.RecruitmentStageCandidateReportViewList(from, to);\n\n            var l1 = (from x in data\n                      where x.Status == 2\n                      group x by x.TrangThaiUngVien\n                into g\n                      select new BaseItem()\n                      {\n                          Id = g.Key,\n                          Code = g.Count() + \"\"\n                      }).ToList();\n\n            ViewData[\"L1\"] = l1;\n\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/Recruitment/Partials/Report/StageCandidateReportView.cshtml\", data);\n        }\n\n        #endregion\n\n        #region Master Search\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 106,
+        "end_line": 108,
+        "start_byte_offset": 3238,
+        "end_byte_offset": 3248,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/ReportController.cs",
+      "source_sha256": "94a8c03427196572add7de24e01012db7ba2c88b70695d5a226f8bea1ed65e00",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 71,
+        "start_byte_offset": 279,
+        "end_byte_offset": 1747,
+        "start_byte_column": 4,
+        "end_byte_column": 14
+      },
+      "content": "public partial class ReportController : AuthController\n    {\n        #region Report\n\n        public ActionResult Report(int type = 1)\n        {\n            ViewData[\"Type\"] = type;\n            return View();\n        }\n\n        #endregion\n\n        #region CbReportEmployeeFluctuation GENERATE BY BUILDER\n\n        public ActionResult CbReportEmployeeFluctuations()\n        {\n            return View();\n        }\n\n        #endregion\n\n        #region CBReportPersonalBenefitCost GENERATE BY BUILDER\n\n        public ActionResult CBReportPersonalBenefitCosts()\n        {\n            return View();\n        }\n\n        #endregion\n\n        #region Other\n\n        public ActionResult Allowance()\n        {\n            return View();\n        }\n\n        public ActionResult Salary()\n        {\n            return View();\n        }\n\n        public ActionResult Advance()\n        {\n            return View();\n        }\n\n        public JsonResult GetTopAllowanceOrg(string monthStr, OptionResult option)\n        {\n\n            var result = _cbService.CbReportAllowanceViews(monthStr, option);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult AllowanceDetailView(SearchEmployeeWorkProcessModel model, OptionResult option)\n        {\n            var result = _coreService.V2EmployeeWorkProcessMany(model, option).Many;\n            return PartialView(\"~/Views/Web/Report/AllowanceDetailView.cshtml\", result);\n        }\n\n        public"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 225,
+        "end_line": 268,
+        "start_byte_offset": 8436,
+        "end_byte_offset": 10149,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult ExcelMasterSearchResult(List<SearchMasterModel> objects, OptionResult option, bool isCandidate = false)\n        {\n            var code = 0;\n            try\n            {\n                var result = _coreService.GetMasterSearchDetailResults(objects, option, isCandidate);\n                if (result.From == \"false\")\n                {\n                    return Json(new CommandResult<string>()\n                    {\n                        Success = false,\n                        Data = result.Sql,\n                    }, JsonRequestBehavior.AllowGet);\n                }\n                var details = new List<MasterSearchDetail>();\n                code = 702;\n                var dids = new List<int>();\n                if (result.Rows.Many.Any())\n                {\n                    foreach (var o in result.Objects)\n                    {\n                        foreach (var g in o.Childs)\n                        {\n                            foreach (var d in g.Childs)\n                            {\n                                dids.Add(d.Id);\n                            }\n                        }\n                    }\n\n                    details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).ToList();\n                    var options = new List<List<BaseItem>>();\n\n                    foreach (var d in details)\n                    {\n                        if (d.OptionValue)\n                        {\n                            options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                        }\n                        else\n                        {\n                            switch (d.FilterType)\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/SearchController.cs",
+      "source_sha256": "93627482391811040de24b65936e8de1ecb6243ca71e08574ae01446e0b11c8b",
+      "range": {
+        "kind": "text",
+        "start_line": 10,
+        "end_line": 57,
+        "start_byte_offset": 273,
+        "end_byte_offset": 2030,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class DeveloperController\n    {\n        #region MasterSearchObject GENERATE BY BUILDER\n\n        public ActionResult MasterSearchObjects()\n        {\n            return View();\n        }\n\n        public ActionResult MasterSearchObjectEdit(int? id)\n        {\n            var model = id.HasValue ? _coreService.MasterSearchObjectOne(id.Value) : new MasterSearchObjectViewModel()\n            {\n            };\n            ViewData[\"ListPhanHe\"] = _coreService.OptionValueMany(new SearchOptionValueModel() { Cache = true, Type = \"PhanHe\" }, new OptionResult() { Unlimited = true }).Many;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/MasterSearchObjectEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult MasterSearchObjectEdit(MasterSearchObjectEditModel model)\n        {\n            var result = model.Id == 0 ? _coreService.CreateMasterSearchObject(model) : _coreService.EditMasterSearchObject(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult DeleteMasterSearchObjectByIds(List<int> ids)\n        {\n            _coreService.DeleteMasterSearchObjectByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region MasterSearchDetail GENERATE BY BUILDER\n\n        public ActionResult MasterSearchDetails()\n        {\n            return View();\n        }\n\n        public ActionResult MasterSearchDetailEdit(int? id, int? objectId)\n        {\n            var model = id.HasValue ? _coreService.MasterSearchDetailOne(id.Value) : new MasterSearchDetail()\n            {\n                ObjectId = objectId ?? 0\n            };\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectMany.cs",
+      "source_sha256": "7814da916b1de996b5eace0a6d2ee057360c2fb11b9938a2488a420f58dc1ff9",
+      "range": {
+        "kind": "text",
+        "start_line": 158,
+        "end_line": 197,
+        "start_byte_offset": 4986,
+        "end_byte_offset": 6646,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public SearchMasterResultModel GetMasterSearchDetailSqlStr(List<SearchMasterModel> objects, OptionResult option)\n        {\n            var code = 0;\n            var errorStr = \"\";\n            try\n            {\n                CheckDbConnect();\n                var IsCandidate = false;\n                var result = new SearchMasterResultModel()\n                {\n                    Objects = new List<MasterSearchDetailItem>(),\n                };\n                code = 168;\n                var cols = new List<string>();\n                var ws = new List<string>();\n                var from = \"\";\n                for (int i = 0; i < objects.Count; i++)\n                {\n                    var m = objects[i];\n                    try\n                    {\n                        var o = Context.MasterSearchObjects.FirstOrDefault(x => x.Id == m.ObjectId);\n                        if (o != null)\n                        {\n                            var ro = new MasterSearchDetailItem()\n                            {\n                                Childs = new List<MasterSearchDetailItem>(),\n                                Id = o.Id,\n                                Name = o.Name\n                            };\n                            IsCandidate = o.IsCandidate;\n                            var groups = Context.MasterSearchDetails.Where(x => x.Type == 1 && x.ObjectId == o.Id).OrderBy(x => x.Priority).ToList();\n\n                            if (i == 0)\n                            {\n                                from += o.Table + \" as o\" + o.Id + \" \";\n                            }\n                            else\n                            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 209,
+        "end_line": 225,
+        "start_byte_offset": 7962,
+        "end_byte_offset": 8436,
+        "start_byte_column": 64,
+        "end_byte_column": 8
+      },
+      "content": "sterSearchDetailModel model, OptionResult option)\n        {\n            var result = _coreService.MasterSearchGroupDetailMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult MasterSearchDetailOne(int id)\n        {\n            var result = _coreService.MasterSearchDetailOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region Excel\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 159,
+        "end_line": 159,
+        "start_byte_offset": 11900,
+        "end_byte_offset": 11974,
+        "start_byte_column": 8,
+        "end_byte_column": 82
+      },
+      "content": "public virtual DbSet<MasterSearchDetail> MasterSearchDetails { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectMany.cs",
+      "source_sha256": "7814da916b1de996b5eace0a6d2ee057360c2fb11b9938a2488a420f58dc1ff9",
+      "range": {
+        "kind": "text",
+        "start_line": 219,
+        "end_line": 253,
+        "start_byte_offset": 7803,
+        "end_byte_offset": 9526,
+        "start_byte_column": 50,
+        "end_byte_column": 0
+      },
+      "content": "MasterSearchDetails.Where(x => x.ObjectId == m.ObjectId && dids.Contains(x.Id)).OrderBy(x => x.Priority).ToList();\n\n                            var gids = details.Select(x => x.GroupId).Distinct().ToList();\n\n                            if (groups.Any())\n                            {\n                                ro.Childs.AddRange(groups.Where(x => gids.Contains(x.Id)).Select(x => new MasterSearchDetailItem()\n                                {\n                                    Id = x.Id,\n                                    Name = x.Name,\n                                    Childs = new List<MasterSearchDetailItem>()\n                                }));\n                            }\n                            else\n                            {\n                                ro.Childs.Add(new MasterSearchDetailItem\n                                {\n                                    Id = 0,\n                                    Name = \"\",\n                                    Childs = new List<MasterSearchDetailItem>()\n                                });\n                            }\n\n                            foreach (var g in ro.Childs)\n                            {\n                                var ds = g.Id > 0 ? details.Where(x => x.GroupId == g.Id).ToList() : details;\n\n                                foreach (var d in ds)\n                                {\n                                    if (d.DataType != 7)\n                                    {\n                                        if (d.Col_View != d.Col_Search)\n                                        {\n                                            cols.Add(\"o\" + m.ObjectId + \".\" + d.Col_View + \" as \" + d.Col_View + m.ObjectId);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 13,
+        "start_byte_offset": 49,
+        "end_byte_offset": 476,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "{\n    /// <summary>\n    /// Đánh dấu tên tiếng Việt cho một entity class, để hệ thống logging tự nhận diện\n    /// mà không cần cập nhật từ điển trong WorkLogResource.cs.\n    /// Dùng cho entity mới; entity cũ vẫn map qua từ điển.\n    /// </summary>\n    /// <example>\n    /// [LogDisplay(\"Phiếu yêu cầu mới\")]\n    /// public partial class NewRequest { }\n    /// </example>"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectMany.cs",
+      "source_sha256": "7814da916b1de996b5eace0a6d2ee057360c2fb11b9938a2488a420f58dc1ff9",
+      "range": {
+        "kind": "text",
+        "start_line": 144,
+        "end_line": 158,
+        "start_byte_offset": 4694,
+        "end_byte_offset": 4986,
+        "start_byte_column": 8,
+        "end_byte_column": 8
+      },
+      "content": "    }\n            else\n            {\n                result.Add(new MasterSearchDetailGroupModel()\n                {\n                    Id = 0,\n                    Name = \"\",\n                    Details = data\n                });\n            }\n\n            return result;\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/SearchController.cs",
+      "source_sha256": "93627482391811040de24b65936e8de1ecb6243ca71e08574ae01446e0b11c8b",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 65,
+        "start_byte_offset": 2182,
+        "end_byte_offset": 2493,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult MasterSearchDetailEdit(MasterSearchDetailEditModel model)\n        {\n            var result = model.Id == 0 ? _coreService.CreateMasterSearchDetail(model) : _coreService.EditMasterSearchDetail(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/SearchController.cs",
+      "source_sha256": "93627482391811040de24b65936e8de1ecb6243ca71e08574ae01446e0b11c8b",
+      "range": {
+        "kind": "text",
+        "start_line": 57,
+        "end_line": 60,
+        "start_byte_offset": 2030,
+        "end_byte_offset": 2182,
+        "start_byte_column": 0,
+        "end_byte_column": 8
+      },
+      "content": "            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/Developer/Partials/MasterSearchDetailEdit.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/SearchController.cs",
+      "source_sha256": "93627482391811040de24b65936e8de1ecb6243ca71e08574ae01446e0b11c8b",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 82,
+        "start_byte_offset": 2493,
+        "end_byte_offset": 3027,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteMasterSearchDetailByIds(List<int> ids)\n        {\n            _coreService.DeleteMasterSearchDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public ActionResult MasterSearchDetailEditAttr(MasterSearchDetailAttrModel model)\n        {\n            _coreService.MasterSearchDetailEditAttr(model);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 206,
+        "end_line": 250,
+        "start_byte_offset": 7031,
+        "end_byte_offset": 8747,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "[HttpPost]\n        public ActionResult ExcelMasterSearchResult(List<SearchMasterModel> objects, OptionResult option)\n        {\n            var result = _recService.GetMasterSearchDetailResults(objects, option);\n\n            var details = new List<MasterSearchDetail>();\n\n            var dids = new List<int>();\n            if (result.Rows.Many.Any())\n            {\n                foreach (var o in result.Objects)\n                {\n                    foreach (var g in o.Childs)\n                    {\n                        foreach (var d in g.Childs)\n                        {\n                            dids.Add(d.Id);\n                        }\n                    }\n                }\n\n                details = _coreService.Context.MasterSearchDetails.Where(x => dids.Contains(x.Id)).ToList();\n                var options = new List<List<BaseItem>>();\n\n                foreach (var d in details)\n                {\n                    if (d.OptionValue)\n                    {\n                        options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                    }\n                    else\n                    {\n                        switch (d.FilterType)\n                        {\n                            case 11:\n                                {\n                                    var nations = _coreService.NationBaseList();\n                                    options.Add(nations);\n                                }\n                                break;\n                            case 12:\n                                {\n                                    var countries = _coreService.CountriesAllBaseList();\n                                    options.Add(countries);\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 23,
+        "start_byte_offset": 481,
+        "end_byte_offset": 789,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]\n    public sealed class LogDisplayAttribute : Attribute\n    {\n        public string DisplayName { get; }\n\n        public LogDisplayAttribute(string displayName)\n        {\n            DisplayName = displayName;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectModels.cs",
+      "source_sha256": "9c89fc11bcf9e11297796c7142a58664aaf4a8be2266837e3938fff048792c34",
+      "range": {
+        "kind": "text",
+        "start_line": 60,
+        "end_line": 63,
+        "start_byte_offset": 1969,
+        "end_byte_offset": 2060,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class MasterSearchDetailEditModel : MasterSearchDetail\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectCommand.cs",
+      "source_sha256": "e114d6b2a397ce959b20c2a8aa7b7843a820007f12532a1df105ca957b42abe8",
+      "range": {
+        "kind": "text",
+        "start_line": 146,
+        "end_line": 166,
+        "start_byte_offset": 5447,
+        "end_byte_offset": 6341,
+        "start_byte_column": 15,
+        "end_byte_column": 9
+      },
+      "content": " Context.MasterSearchDetails.Add(d);\n                Context.SaveChanges();\n                //DeleteCaching\n                LogCreate(\"tại mới MasterSearchDetails\", \"MasterSearchDetail\", d.Id.ToString());\n                return new CommandResult<MasterSearchDetail>(d);\n            }\n            catch (DbEntityValidationException e)\n            {\n                StringBuilder sb = new StringBuilder();\n                foreach (var eve in e.EntityValidationErrors)\n                {\n                    foreach (var ve in eve.ValidationErrors)\n                    {\n                        sb.AppendLine(string.Format(\"- Property: \\\"{0}\\\", Error: \\\"{1}\\\"\",\n                            ve.PropertyName,\n                            ve.ErrorMessage));\n                    }\n                }\n                return new CommandResult<MasterSearchDetail>(sb.ToString());\n            }\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1509,
+        "end_line": 1529,
+        "start_byte_offset": 58167,
+        "end_byte_offset": 59581,
+        "start_byte_column": 59,
+        "end_byte_column": 0
+      },
+      "content": "NION ALL SELECT N'{0}', {1}\", lbl, sort);\n                }\n            }\n\n            int lastSort = buckets.Count + 1;\n            caseLevel.AppendFormat(\"\\r\\n                ELSE N'{0}'\", lastLabel);\n            caseSort.AppendFormat( \"\\r\\n                ELSE {0}\",    lastSort);\n            fullBuckets.AppendFormat(\"\\r\\n        UNION ALL SELECT N'{0}', {1}\", lastLabel, lastSort);\n\n            // --- WHERE conditions ---\n            string wOrg      = orgStr.HasValue()      ? string.Format(\"AND w.OrganizationId IN  (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", orgStr)       : \"\";\n            string wExcOrg   = excludeOrg.HasValue()  ? string.Format(\"AND w.OrganizationId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", excludeOrg) : \"\";\n            string wUncntPos = uncountPos.HasValue()  ? string.Format(\"AND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos)  : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)    : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectMany.cs",
+      "source_sha256": "7814da916b1de996b5eace0a6d2ee057360c2fb11b9938a2488a420f58dc1ff9",
+      "range": {
+        "kind": "text",
+        "start_line": 273,
+        "end_line": 300,
+        "start_byte_offset": 10654,
+        "end_byte_offset": 12372,
+        "start_byte_column": 73,
+        "end_byte_column": 0
+      },
+      "content": "e())\n                                                    {\n                                                        str = \"o\" + m.ObjectId + \".\" + d.Col_Search + \" = \" + filter[0];\n                                                    }\n                                                }\n                                                break;\n                                            case 2:\n                                                {\n                                                    var arr = new List<string>();\n                                                    foreach (var f in filter)\n                                                    {\n                                                        if (f.HasValue())\n                                                        {\n                                                            arr.Add(\"o\" + m.ObjectId + \".\" + d.Col_Search + \" = \" + f);\n                                                        }\n                                                    }\n                                                    if (arr.Count > 0)\n                                                    {\n                                                        str = \"( \" + string.Join(\" or \", arr) + \" )\";\n                                                    }\n                                                }\n                                                break;\n                                            case 7:\n                                                {\n                                                    var arr = new List<string>();\n                                                    if (filter.Count == 2)\n                                                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 166,
+        "end_line": 209,
+        "start_byte_offset": 6500,
+        "end_byte_offset": 7962,
+        "start_byte_column": 10,
+        "end_byte_column": 64
+      },
+      "content": "              }\n                    }\n                }\n            }\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        [HttpPost]\n        public JsonResult GetQueryStrMasterSearchDetail(List<SearchMasterModel> objects, OptionResult option)\n        {\n            option = _coreService.RepairOption(option);\n            var result = _coreService.GetMasterSearchDetailSqlStr(objects, option);\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region MasterSearchObject GENERATE BY BUILDER\n\n        public ActionResult MasterSearchObjectList(SearchMasterSearchObjectModel model, OptionResult option)\n        {\n            var result = _coreService.MasterSearchObjectMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult MasterSearchObjectOne(int id)\n        {\n            var result = _coreService.MasterSearchObjectOne(id);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n\n        #region MasterSearchDetail GENERATE BY BUILDER\n\n        public ActionResult MasterSearchDetailList(SearchMasterSearchDetailModel model, OptionResult option)\n        {\n            var result = _coreService.MasterSearchDetailMany(model, option);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult MasterSearchGroupDetailMany(SearchMa"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1506,
+        "end_line": 1509,
+        "start_byte_offset": 57824,
+        "end_byte_offset": 58167,
+        "start_byte_column": 15,
+        "end_byte_column": 59
+      },
+      "content": " {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n                    caseSort.AppendFormat( \"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN {2}\",    fromM, toM, sort);\n                    fullBuckets.AppendFormat(\"\\r\\n        U"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1529,
+        "end_line": 1530,
+        "start_byte_offset": 59581,
+        "end_byte_offset": 59594,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        CASE\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/MasterSearchController.cs",
+      "source_sha256": "c7c3734d94b8b684e3af2ad950f980963ffbb634521ec5285c259f01274d6c69",
+      "range": {
+        "kind": "text",
+        "start_line": 71,
+        "end_line": 86,
+        "start_byte_offset": 2332,
+        "end_byte_offset": 2914,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                var countries = new List<BaseItem>();\n                var districts = new List<BaseItem>();\n                var wards = new List<BaseItem>();\n                foreach (var d in details)\n                {\n                    if (d.OptionValue)\n                    {\n                        options.Add(_coreService.OptionValueBaseList(d.OptionValueType));\n                    }\n                    else\n                    {\n                        switch (d.FilterType)\n                        {\n                            case 11:\n                                {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Startup.cs",
+      "source_sha256": "7b5fbdd1e0ec04555996a5ad0f59753ebc1f71636a0f5afc31b92617bb06f4a5",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 63,
+        "start_byte_offset": 479,
+        "end_byte_offset": 2313,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "public class Startup\n\t{\n\t\tprivate static string OidcAuthority = ConfigurationManager.AppSettings[\"oidc:Authority\"];\n\t\tprivate static string OidcRedirectUrl = ConfigurationManager.AppSettings[\"oidc:RedirectUrl\"];\n\t\tprivate static string OidcClientId = ConfigurationManager.AppSettings[\"oidc:ClientId\"];\n\t\tprivate static string OidcClientSecret = ConfigurationManager.AppSettings[\"oidc:ClientSecret\"];\n\t\tprivate static string OidcScope = ConfigurationManager.AppSettings[\"oidc:Scope\"];\n\n\t\tpublic void Configuration(IAppBuilder app)\n\t\t{\n\t\t\tapp.UseCookieAuthentication(new CookieAuthenticationOptions()\n\t\t\t{\n\t\t\t\tAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t});\n\n\t\t\t//Required:\n\t\t\t//Microsoft.Owin.Host.SystemWeb\n\t\t\t//Microsoft.Owin.Security.Cookies\n\t\t\t//Microsoft.Owin.Security.OpenIdConnect\n\t\t\t//IdentityModel 3.10.10\n\n\t\t\tapp.UseOpenIdConnectAuthentication(new OpenIdConnectAuthenticationOptions\n\t\t\t{\n\t\t\t\tSignInAsAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t\tAuthority = OidcAuthority, // link login do cty đối tác cung cấp\n\t\t\t\tClientId = OidcClientId, // do cty đối tác cung cấp\n\t\t\t\tClientSecret = OidcClientSecret, // do cty đối tác cung cấp\n\t\t\t\tRedirectUri = OidcRedirectUrl, // link web project\n\t\t\t\tResponseType = \"code\",\n\t\t\t\tResponseMode = \"query\",\n\t\t\t\tScope = OidcScope,\n\t\t\t\tUseTokenLifetime = false,\n\t\t\t\tRedeemCode = true,\n\t\t\t\tCookieManager = new SystemWebCookieManager(),\n\t\t\t\tNotifications = new OpenIdConnectAuthenticationNotifications\n\t\t\t\t{\n\t\t\t\t\tSecurityTokenValidated = async n =>\n\t\t\t\t\t{\n\t\t\t\t\t\tif (n.ProtocolMessage.AccessToken != null)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t//Nếu không sử dụng IdentityModel có thể xài HttpClient để call api UserInfo và lấy claims \n\t\t\t\t\t\t\tvar userInfoClient = new UserInfoClient(n.Options.Authority + \"/connect/userinfo\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 310,
+        "end_line": 312,
+        "start_byte_offset": 11266,
+        "end_byte_offset": 11523,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                new ExcelBackgroundOption(){ Red  = 217, Green = 225, Blue = 242 , Index = IndexedColors.LightCornflowerBlue.Index},\n                new ExcelBackgroundOption(){ Red  = 226, Green = 239, Blue = 218 , Index = IndexedColors.LightGreen.Index},\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1357,
+        "end_line": 1411,
+        "start_byte_offset": 51819,
+        "end_byte_offset": 53643,
+        "start_byte_column": 72,
+        "end_byte_column": 0
+      },
+      "content": "ND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos) : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)   : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr): \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n            WHEN {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy)) < 0 THEN 0\n            ELSE {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e ON e.Id = w.EmployeeId\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status >= 0\n        AND w.Status >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND e.NgayVaoCongTy IS NOT NULL\n        AND e.NgayVaoCongTy <= DATEFROMPARTS({1}, 12, 31)\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeSuggestion.cs",
+      "source_sha256": "c57152e31ad417999780dabdbad884208fa515e4fa083a82f2541b1e7cc6ed49",
+      "range": {
+        "kind": "text",
+        "start_line": 18,
+        "end_line": 43,
+        "start_byte_offset": 490,
+        "end_byte_offset": 1503,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<EmployeeSuggestion> Do()\n        {\n            if (Cache.HasValue && Cache.Value)\n            {\n                var cachename = new List<string> { \"user_suggestions\" };\n                if (!string.IsNullOrEmpty(Keyword))\n                {\n                    Keyword = Keyword.Optimize().RemoveNewLine();\n                    cachename.Add(\"key_\" + Keyword);\n                }\n                if (Limit.HasValue)\n                {\n                    cachename.Add(\"limit_\" + Limit.Value);\n                }\n                var name = string.Join(\"_\", cachename);\n                var dataStr = Caching.Load(name, \"suggestions\");\n                if (!string.IsNullOrEmpty(dataStr))\n                {\n                    return Serializer.Deserialize<List<EmployeeSuggestion>>(dataStr);\n                }\n                var data = GetData();\n                Caching.Save(name, \"suggestions\", Serializer.Serialize(data));\n                return data;\n            }\n            return GetData();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectModels.cs",
+      "source_sha256": "9c89fc11bcf9e11297796c7142a58664aaf4a8be2266837e3938fff048792c34",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 36,
+        "start_byte_offset": 1103,
+        "end_byte_offset": 1194,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class MasterSearchObjectEditModel : MasterSearchObject\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Startup.cs",
+      "source_sha256": "7b5fbdd1e0ec04555996a5ad0f59753ebc1f71636a0f5afc31b92617bb06f4a5",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 71,
+        "start_byte_offset": 2313,
+        "end_byte_offset": 2762,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "\t\t\t\t\t\t\tvar userInfoResponse = await userInfoClient.GetAsync(n.ProtocolMessage.AccessToken);\n\n\t\t\t\t\t\t\tvar id = new ClaimsIdentity(n.AuthenticationTicket.Identity.AuthenticationType);\n\t\t\t\t\t\t\tid.AddClaims(userInfoResponse.Claims);\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"access_token\", n.ProtocolMessage.AccessToken));\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"id_token\", n.ProtocolMessage.IdToken));\n\t\t\t\t\t\t\tid.AddClaim(new Claim(\"exp_token\", n.ProtocolMessage.ExpiresIn));\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 67,
+        "end_line": 98,
+        "start_byte_offset": 2388,
+        "end_byte_offset": 3787,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            {\n                                Cache = true,\n                                Type = its[i].OptionType\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"JobPosition\":\n                        {\n                            var options = _coreService.JobPositionViewMany(new SearchJobPositionModel()\n                            {\n                                Cache = true,\n                            }, new OptionResult() { Unlimited = true }).Many;\n\n                            var lst = new String[options.Count];\n                            for (int j = 0; j < options.Count; j++)\n                            {\n                                lst[j] = options[j].Name;\n                            }\n\n                            excel.CreateDropDownListForExcel(lst, 1, Int16.MaxValue, i);\n                        }\n                        break;\n                    case \"Organization\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 160,
+        "end_line": 160,
+        "start_byte_offset": 11983,
+        "end_byte_offset": 12057,
+        "start_byte_column": 8,
+        "end_byte_column": 82
+      },
+      "content": "public virtual DbSet<MasterSearchObject> MasterSearchObjects { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectCommand.cs",
+      "source_sha256": "e114d6b2a397ce959b20c2a8aa7b7843a820007f12532a1df105ca957b42abe8",
+      "range": {
+        "kind": "text",
+        "start_line": 65,
+        "end_line": 99,
+        "start_byte_offset": 2198,
+        "end_byte_offset": 3439,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<MasterSearchObject> EditMasterSearchObject(MasterSearchObjectEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.MasterSearchObjects.FirstOrDefault(x => x.Id == model.Id);\n            if (d == null)\n                return new CommandResult<MasterSearchObject>(\"Không tìm thấy thông tin TableTitle\");\n\n            var notes = new List<string>()\n            {\n            };\n\n            d.Name = model.Name;\n            d.Module = model.Module;\n            d.Encode = model.Encode;\n            d.IsCandidate = model.IsCandidate;\n            d.Table = model.Table;\n            d.HasOrgTree = model.HasOrgTree;\n            d.Priority = model.Priority;\n            if (model.Types.HasValue())\n            {\n                var g = model.Types.Replace(\",\", \";\");\n                g = \";\" + g + \";\";\n                d.Types = g;\n            }\n            else\n            {\n                d.Types = \"\";\n            }\n            Context.SaveChanges();\n\n            Caching.Delete(\"MasterSearchObject\", \"General\");\n            LogEdit(\"cập nhật Search tổng hợp\", \"MasterSearchObject\", d.Id.ToString(), notes);\n\n            return new CommandResult<MasterSearchObject>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1530,
+        "end_line": 1584,
+        "start_byte_offset": 59594,
+        "end_byte_offset": 61132,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            WHEN {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam)) < 0 THEN 0\n            ELSE {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e        ON e.Id   = w.EmployeeId\n    JOIN EmployeeDetails ed ON ed.EmployeeId = e.Id\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status  >= 0\n        AND w.Status  >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND ed.NamBatDauDiLam IS NOT NULL\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n    SELECT SUM(Quantity) AS TotalQty FROM SummaryData\n)\nSELECT\n    fb.ExperienceLevel,\n    ISNULL(sd.Quantity, 0) AS Quantity,\n    CAST(\n        ISNULL(sd.Quantity, 0) * 100.0 / NULLIF((SELECT TotalQty FROM TotalEmp), 0)\n        AS DECIMAL(5,2)\n    ) AS Percentage,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkProcesses/WorkProcessCommand.cs",
+      "source_sha256": "679874e7f8aeedb01a4fb02a553ec5cff921b4088f648421b7c7865d18f1baa2",
+      "range": {
+        "kind": "text",
+        "start_line": 381,
+        "end_line": 387,
+        "start_byte_offset": 16074,
+        "end_byte_offset": 16534,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteWorkProcessByEnmployeeId(Guid EmployeeId)\n        {\n            CheckDbConnect();\n            Context.Database.ExecuteSqlCommand(\"update EmployeeWorkProcesses set Status = -2 where EmployeeId ='\" + EmployeeId.ToString() + \"'\");\n            LogDelete(\"xóa quá trình công tác do quyết định tái tuyển dụng\", \"EmployeeWorkProcesses\", EmployeeId.ToString());\n            Caching.Delete(\"OrganizationsForChart\", \"general\");\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/MasterSearchObjects/MasterSearchObjectMany.cs",
+      "source_sha256": "7814da916b1de996b5eace0a6d2ee057360c2fb11b9938a2488a420f58dc1ff9",
+      "range": {
+        "kind": "text",
+        "start_line": 312,
+        "end_line": 336,
+        "start_byte_offset": 13499,
+        "end_byte_offset": 15166,
+        "start_byte_column": 106,
+        "end_byte_column": 0
+      },
+      "content": "+ \" < '\" + d2.FormatDate(\"yyyy-MM-dd\") + \"'\");\n                                                        }\n                                                    }\n                                                    if (arr.Count > 0)\n                                                    {\n                                                        str = \"( \" + string.Join(\" and \", arr) + \" )\";\n                                                    }\n                                                }\n                                                break;\n                                            case 9:\n                                                {\n                                                    var arr = new List<string>();\n                                                    if (filter[0].HasValue())\n                                                    {\n                                                        var nums = filter[0].Split('-').Select(double.Parse).ToList();\n                                                        if (nums[0] > 0)\n                                                        {\n                                                            arr.Add(\"o\" + m.ObjectId + \".\" + d.Col_Search + \" >= \" + nums[0]);\n                                                        }\n                                                        if (nums[1] > 0)\n                                                        {\n                                                            arr.Add(\"o\" + m.ObjectId + \".\" + d.Col_Search + \" <= \" + nums[1]);\n                                                        }\n                                                    }\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Recruitment/2.2/ReportController.cs",
+      "source_sha256": "cb00afce7d9b39f497ec77b14e1662987e9403f16ab3a960cdbfc5886a0d7e0e",
+      "range": {
+        "kind": "text",
+        "start_line": 189,
+        "end_line": 206,
+        "start_byte_offset": 6483,
+        "end_byte_offset": 7031,
+        "start_byte_column": 36,
+        "end_byte_column": 8
+      },
+      "content": "Int32.TryParse(v, out a))\n                                {\n                                    opt = options[i].FirstOrDefault(x => x.Id == a);\n                                }\n                            }\n                            if (opt != null)\n                            {\n                                r[d.Col_View + d.ObjectId] = opt.Name;\n                            }\n                        }\n                    }\n                }\n            }\n\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 252,
+        "start_byte_offset": 9973,
+        "end_byte_offset": 9979,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Document/DocumentController.cs",
+      "source_sha256": "4f9141d0aaa4f24f3fdfb392734e649ce61b68376e4dc1ac0d8ec77aea36f622",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte_offset": 64,
+        "end_byte_offset": 88,
+        "start_byte_column": 10,
+        "end_byte_column": 34
+      },
+      "content": "HRM.Controllers.Document"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 270,
+        "end_line": 271,
+        "start_byte_offset": 10721,
+        "end_byte_offset": 10727,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Document/DocumentController.cs",
+      "source_sha256": "4f9141d0aaa4f24f3fdfb392734e649ce61b68376e4dc1ac0d8ec77aea36f622",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 2,
+        "start_byte_offset": 3,
+        "end_byte_offset": 52,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using HRM.Controllers.Base;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/WorkProcesses/WorkProcessCommand.cs",
+      "source_sha256": "679874e7f8aeedb01a4fb02a553ec5cff921b4088f648421b7c7865d18f1baa2",
+      "range": {
+        "kind": "text",
+        "start_line": 387,
+        "end_line": 388,
+        "start_byte_offset": 16534,
+        "end_byte_offset": 16540,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

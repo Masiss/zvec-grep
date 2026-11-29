@@ -1,0 +1,443 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 2
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Components;\nusing Service.Core.Executes.Category.ContractTypes;\nusing Service.Core.Executes.Employees.Employees;\nusing Service.Core.Executes.Employees.WorkProcesses;\nusing Service.Core.Executes.General.JobTitles;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Text;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        private IQueryable<EmployeeView> EmployeeQueryV3(SearchEmployeeModel model)\n        {\n            IQueryable<EmployeeView> q = Context.EmployeeViews;\n\n            #region key\n\n            if (model.Keyword.HasValue())\n            {\n                q = q.Where(x => x.Keyword.Contains(model.Keyword));\n            }\n\n            if (model.StaffCode.HasValue())\n            {\n                q = q.Where(x => x.StaffCode == model.StaffCode);\n            }\n            if (model.StaffCodeStr.HasValue())\n            {\n  "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Base/CoreService.cs",
+      "source_sha256": "4d6568e4a3ca5f191298fda5d3ae7c1dc7663b849d1fffe8d3c43eeefdcded36",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 38,
+        "start_byte_offset": 397,
+        "end_byte_offset": 1421,
+        "start_byte_column": 0,
+        "end_byte_column": 51
+      },
+      "content": "namespace Service.Core.Executes.Base\n{\n    public partial class CoreService : BaseService\n    {\n        public int Loop { get; set; }\n        public CoreDBContext Context { get; set; }\n        public CbDBContext CbContext { get; set; }\n        public RecruitmentDBContext RecContext { get; set; }\n        public EmployeeAuthViewModel Auth { get; set; }\n        public HttpContextBase HttpContext { get; set; }\n        private MobileAppService _mobileService { get; set; }\n        public List<AppSetting> _settings { get; set; }\n        public bool _hasMobileApp { get; set; }\n        public bool _testLocal { get; set; }\n        public string _encodeKey { get; set; }\n\n        public CoreService(EmployeeAuthViewModel auth, HttpContextBase httpContext, string encodeKey)\n        {\n            Auth = auth;\n            HttpContext = httpContext;\n            Caching = new CachingComponent();\n            _encodeKey = encodeKey;\n            _settings = AppSettingMany(true);\n            _hasMobileApp = _settings.GetValue(\"gen"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1396,
+        "end_line": 1450,
+        "start_byte_offset": 53359,
+        "end_byte_offset": 55158,
+        "start_byte_column": 12,
+        "end_byte_column": 0
+      },
+      "content": "AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n    SELECT SUM(Quantity) AS TotalQty FROM SummaryData\n)\nSELECT\n    fb.ExperienceLevel,\n    ISNULL(sd.Quantity, 0) AS Quantity,\n    CAST(\n        ISNULL(sd.Quantity, 0) * 100.0 / NULLIF((SELECT TotalQty FROM TotalEmp), 0)\n        AS DECIMAL(5,2)\n    ) AS Percentage,\n    fb.SortOrder\nFROM FullBuckets fb\nLEFT JOIN SummaryData sd ON fb.SortOrder = sd.SortOrder\nORDER BY fb.SortOrder\",\n                endMonthNum,           // {0} endMonthNum\n                nam,                   // {1} nam\n                wOrg,                  // {2}\n                wExcOrg,               // {3}\n                wUncntPos,             // {4}\n                wCntPos,               // {5}\n                wJobTitle,             // {6}\n                caseLevel.ToString(),  // {7}\n                caseSort.ToString(),   // {8}\n                fullBuckets.ToString() // {9}\n            );\n\n            return sql;\n        }\n\n\n        /// <summary>\n        /// Goi SQL function tinh ty le kinh nghiem lam viec (5 bucket co dinh).\n        /// Dung NamBatDauDiLam tu bang EmployeeDetails.\n        /// </summary>\n        public string GenEmployeeExperiencePercentageQuery(int nam, string orgStr, string uncountPos, string excludeOrg, string countPos, string jobTitleStr)\n        {\n            var sql = new StringBuilder().AppendFormat(\n                \"SELECT * FROM [dbo].[func_EmployeeExperiencePercentage] ({0},{1},{2},{3},{4},{5})\",\n                nam,\n                orgStr.HasValue()      ? \"'\" + orgStr      + \"'\" : \"null\",\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1603,
+        "end_line": 1644,
+        "start_byte_offset": 61768,
+        "end_byte_offset": 63475,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public string GenEmployeeTotalMonthyReports(SearchEmployeeReportMonthModel model, int Lv, int? location)\n        {\n            if (location != null)\n            {\n                model.Orgs = location.ToString();\n            }\n            var p1 = \"\";\n            var p2 = DateTime.Now;\n\n            var arr = model.TuThang.Split('/').Select(Int32.Parse).ToList();\n            p1 = arr[1] + \"-\" + arr[0] + \"-01\";\n\n            if (model.DenThang.HasValue())\n            {\n                var arr1 = model.DenThang.Split('/');\n                var d = StringComponent.StringToDateTime(\"01/\" + model.DenThang,\n                    new List<string>() { \"dd/MM/yyyy\" },\n                    null);\n                if (d.HasValue)\n                {\n                    d = d.Value.AddMonths(0);\n                    p2 = d.Value.AddMonths(1);\n                }\n            }\n\n\n            var tn = \"'\" + p1 + \"'\";\n            var dn = \"'\" + p2.FormatDate(\"yyyy-MM-dd\") + \"'\";\n            var p3 = \"'\" + arr[1] + \"-\" + arr[0] + \"-15\" + \"'\";\n\n            var sql = new StringBuilder().AppendFormat(\"SELECT * FROM [dbo].[func_EmployeeTotalMonthlyReports] ({0},{1},{2},{3},{4})\",\n                tn, dn, p3,\n                model.Orgs != null ? \"'\" + model.Orgs + \"'\" : \"null\",\n                \"'\" + Lv + \"'\"\n                ).ToString();\n\n            //var sql =\n            //    \"select e.Id, e.StaffCode, e.FullName, e.NgayVaoCongTy, e.NgayNghiViec, w.StartDate, w.EndDate, \" +\n            //    \"w.OrganizationId, w.JobPositionId, w.QuyetDinh_So,o.ParentStr, o.Name  as OrganizationName \" +\n            //    \"from EmployeeWorkProcesses w \" +\n            //    \"join Employees e on e.Id = w.EmployeeId left join \" +\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 869,
+        "end_line": 887,
+        "start_byte_offset": 31127,
+        "end_byte_offset": 31709,
+        "start_byte_column": 5,
+        "end_byte_column": 9
+      },
+      "content": "       r = r.OrderBy(x => x.Id);\n\n            var result = new QueryResult<EmployeeMSTModel>(r, option);\n\n            if (result.Many.Any())\n            {\n                var opt = OptionValueBaseList(\"NoiCapCMND\");\n                foreach (var item in result.Many)\n                {\n                    var o = opt.FirstOrDefault(x => x.Code == item.MST_CMND_NoiCap + \"\");\n                    if (o != null)\n                    {\n                        item.MST_CMND_NoiCap_Name = o.Name;\n                    }\n                }\n            }\n\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 921,
+        "end_line": 948,
+        "start_byte_offset": 32762,
+        "end_byte_offset": 33641,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<EmployeeGroupViewModel> EmployeeGroupLeftList(SearchEmployeeModel model)\n        {\n            CheckDbConnect();\n\n            var sql = \"select * from EmployeeGroupLeftViews \";\n\n            var w = new List<string>();\n\n            if (model.OrgStr.HasValue())\n            {\n                var arr = model.OrgStr.Split(';').Select(Int32.Parse);\n                w.Add(\" OrganizationId in (\" + string.Join(\",\", arr) + \") \");\n            }\n\n            if (model.OrganizationId.HasValue)\n            {\n                w.Add(\" OrganizationId = \" + model.OrganizationId + \" \");\n            }\n\n            if (w.Any())\n            {\n                sql += \" where \" + string.Join(\" and \", w);\n            }\n            sql += \" order by Id asc\";\n\n            var result = Context.Database.SqlQuery<EmployeeGroupViewModel>(sql).ToList();\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1787,
+        "end_line": 1799,
+        "start_byte_offset": 70148,
+        "end_byte_offset": 70893,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public string GenEmployeeJoinByMonthQuery(int nam, string orgStr, string uncountPos, string excludeOrg, string countPos, string jobTitleStr)\n        {\n            var sql = new System.Text.StringBuilder().AppendFormat(\n                \"SELECT * FROM [dbo].[func_EmployeeJoinByMonth] ({0},{1},{2},{3},{4},{5})\",\n                nam,\n                orgStr.HasValue() ? \"'\" + orgStr + \"'\" : \"null\",\n                uncountPos.HasValue() ? \"'\" + uncountPos + \"'\" : \"null\",\n                excludeOrg.HasValue() ? \"'\" + excludeOrg + \"'\" : \"null\",\n                jobTitleStr.HasValue() ? \"'\" + jobTitleStr + \"'\" : \"null\",\n                countPos.HasValue() ? \"'\" + countPos + \"'\" : \"null\"\n            ).ToString();\n            return sql;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 601,
+        "end_line": 633,
+        "start_byte_offset": 25774,
+        "end_byte_offset": 27565,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public ActionResult EmployeeRefreshLogMonth(DateTime Month, int Level)\n        {\n            var month = Month.ToString(\"MM/yyyy\");\n            var Ketqua = \"\";\n            switch (Level)\n            {\n                case 0:\n                    {\n                        //Đếm số lượng nhân sự tổng Công ty\n                        var sql = _coreService.GenEmployeeTotalByOrgQuery(month, null, null, null, null);\n                        var result = _coreService.Context.Database.SqlQuery<EmployeeTotalReportView>(sql).ToList();\n                        var Total = result.Count();\n                        var cmd = _coreService.CreateEmployeeMonthlyReport(0, 0, month, Total);\n                        Ketqua = \"Làm mới số lượng nhân sự tổng công ty tháng \" + month + \" thành công\";\n                    }\n                    break;\n                case 1:\n                    {\n                        //Đếm số lượng nhân sự theo Phòng ban\n                        var listOrgs = _coreService.OrganizationBaseList().ToList();\n                        foreach (var item in listOrgs)\n                        {\n                            var sql = _coreService.GenEmployeeTotalByOrgQuery(month, null, item.Id.ToString(), null, null);\n                            var result = _coreService.Context.Database.SqlQuery<EmployeeTotalReportView>(sql).ToList();\n                            var Total = result.Count();\n                            var cmd = _coreService.CreateEmployeeMonthlyReport(1, item.Id, month, Total);\n                        }\n                        Ketqua = \"Làm mới tổng nhân sự theo phòng ban tháng \" + month + \" thành công\";\n                    }\n                    break;\n                case 2:\n                    {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 639,
+        "end_line": 672,
+        "start_byte_offset": 28097,
+        "end_byte_offset": 29938,
+        "start_byte_column": 35,
+        "end_byte_column": 0
+      },
+      "content": "al = result.Count();\n                            var cmd = _coreService.CreateEmployeeMonthlyReport(2, item.Id, month, Total);\n                        }\n                        Ketqua = \"Làm mới tổng nhân sự theo vị trí công tác tháng \" + month + \" thành công\";\n                    }\n                    break;\n                case 3:\n                    {\n                        //Đếm số lượng theo Chức danh\n                        var listJobTt = _coreService.JobTitleBaseList().ToList();\n                        foreach (var item in listJobTt)\n                        {\n                            var sql = _coreService.GenEmployeeTotalByOrgQuery(month, null, null, null, item.Id.ToString());\n                            var result = _coreService.Context.Database.SqlQuery<EmployeeTotalReportView>(sql).ToList();\n                            var Total = result.Count();\n                            var cmd = _coreService.CreateEmployeeMonthlyReport(3, item.Id, month, Total);\n                        }\n                        Ketqua = \"Làm mới tổng nhân sự theo thức danh tháng \" + month + \" thành công\";\n                    }\n                    break;\n            }\n            return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n        }\n\n        public ActionResult EmployeeReportMonth(SearchEmployeeReportMonthModel model, int level, int? location, int? check)\n        {\n            _coreService.CheckDbConnect();\n            var sql = _coreService.GenEmployeeTotalMonthyReports(model, level, location);\n            var result = _coreService.Context.Database.SqlQuery<EmployeeMonthlyReport>(sql).OrderBy(x => x.MonthYear).ToList();\n\n            var listLocation = result.Select(x => x.LocationId).ToList();\n            listLocation = listLocation.Distinct().ToList();\n\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 633,
+        "end_line": 639,
+        "start_byte_offset": 27565,
+        "end_byte_offset": 28097,
+        "start_byte_column": 0,
+        "end_byte_column": 35
+      },
+      "content": "                        //Đếm số lượng nhân sự theo Vị trí công tác\n                        var listJobPos = _coreService.JobPositionBaseList().ToList();\n                        foreach (var item in listJobPos)\n                        {\n                            var sql = _coreService.GenEmployeeTotalByOrgQuery(month, null, null, item.Id.ToString(), null);\n                            var result = _coreService.Context.Database.SqlQuery<EmployeeTotalReportView>(sql).ToList();\n                            var Tot"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 582,
+        "end_line": 601,
+        "start_byte_offset": 25009,
+        "end_byte_offset": 25774,
+        "start_byte_column": 100,
+        "end_byte_column": 8
+      },
+      "content": " model.CountPos, null);\n\n                var l = _coreService.Context.Database.SqlQuery<EmployeeTotalOrgView>(sql).ToList();\n\n                data.Add(l);\n                m = m.AddMonths(1);\n            }\n\n            ViewData[\"Orgs\"] = orgs;\n            ViewData[\"Months\"] = months;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/employee/Partials/Report/ReportEmployeeTotalByOrgView.cshtml\", data);\n        }\n\n        public ActionResult EmployeeRefreshView(SearchEmployeeReportMonthModel model, int? level, int? location)\n        {\n            ViewData[\"level\"] = level.Value;\n            return PartialView(\"~/views/\" + _version + \"/\" + _browser + \"/employee/partials/Report/ReportTab_6_RefreshLog.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1219,
+        "end_line": 1257,
+        "start_byte_offset": 44443,
+        "end_byte_offset": 46244,
+        "start_byte_column": 66,
+        "end_byte_column": 0
+      },
+      "content": " \"null\",\n                excludeOrg.HasValue()  ? \"'\" + excludeOrg  + \"'\" : \"null\",\n                jobTitleStr.HasValue() ? \"'\" + jobTitleStr + \"'\" : \"null\",\n                countPos.HasValue()    ? \"'\" + countPos    + \"'\" : \"null\"\n            ).ToString();\n\n            return sql;\n        }\n\n        public string GenEmployeeTotalByOrgExcludeOrgQuery(int nam, string orgStr, string uncountPos, string excludeOrg, string countPos, string jobTitleStr)\n        {\n            var sql = new StringBuilder().AppendFormat(\n                \"SELECT * FROM [dbo].[func_EmployeeTotalByOrgExcludeOrg] ({0},{1},{2},{3},{4},{5})\",\n                nam,\n                orgStr.HasValue()      ? \"'\" + orgStr      + \"'\" : \"null\",\n                uncountPos.HasValue()  ? \"'\" + uncountPos  + \"'\" : \"null\",\n                excludeOrg.HasValue()  ? \"'\" + excludeOrg  + \"'\" : \"null\",\n                jobTitleStr.HasValue() ? \"'\" + jobTitleStr + \"'\" : \"null\",\n                countPos.HasValue()    ? \"'\" + countPos    + \"'\" : \"null\"\n            ).ToString();\n\n            return sql;\n        }\n\n        /// <summary>\n        /// Sinh câu SQL gọi fn_GetEmployeeTotalByOrg —\n        /// inline table-valued function không tham số.\n        /// Trả về: TypeName, NameOrganization, Total.\n        /// Điều kiện lọc loại phòng ban (EmployeeTotalByOrgExcludeOrg) được xử lý bên trong SQL function.\n        /// </summary>\n        public string GenEmployeeTotalByOrgNewQuery()\n        {\n            return \"SELECT * FROM [dbo].[fn_GetEmployeeTotalByOrg]()\";\n        }\n\n        public string GenEmployeeTotalFirstLevelOrgPercentageQuery(int nam, string uncountPos, string excludeOrg, string countPos, string jobTitleStr, int rootId)\n        {\n            var sql = new StringBuilder().AppendFormat(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Test/TestController.cs",
+      "source_sha256": "ef331600e8ec6b6291bca9aa6fc19f4bdc4b14ac7301439a755663cc6e75f72e",
+      "range": {
+        "kind": "text",
+        "start_line": 237,
+        "end_line": 266,
+        "start_byte_offset": 9206,
+        "end_byte_offset": 10563,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult EmployeeRotateTest(int year, int month)\n        {\n            _coreService.CheckDbConnect();\n            var lbp = _coreService.OptionValueBaseList(\"LoaiBoPhan\");\n            var arr1 = new List<EmployeeRotationReportTypeItem>();\n            var d = new DateTime(year, month, 1);\n            var p1 = d.FormatDate(\"yyyy-MM-dd\");\n            var p2 = d.AddMonths(1).AddDays(-1);\n\n            var tn = \"'\" + p1 + \"'\";\n            var dn = \"'\" + p2.FormatDate(\"yyyy-MM-dd\") + \"'\";\n            var p3 = \"'\" + d.Year + \"-\" + d.Month + \"-15\" + \"'\";\n            foreach (var op in lbp)\n            {\n                var sql = new StringBuilder()\n                    .AppendFormat(\"SELECT * FROM [dbo].[func_EmployeeTotalByOrgType] ({0},{1},{2},{3})\",\n                        tn, dn, p3, op.Code\n                ).ToString();\n\n                var l = _coreService.Context.Database.SqlQuery<EmployeeTotalOrgView>(sql).ToList();\n                arr1.Add(new EmployeeRotationReportTypeItem\n                {\n                    C = op.Code,\n                    V = l.Count\n                });\n            }\n            var DauKy = _coreService.Serializer.Serialize(arr1);\n            var DauKy_Tong = arr1.Sum(x => x.V);\n            return Json(new { DauKy = DauKy, DauKy_Tong = DauKy_Tong, Detail = arr1 }, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMonthlyReports/EmployeeMonthlyReportOne.cs",
+      "source_sha256": "351c321cd277594def5ccc3a2671e69523f9c50ae0dcfdd1cfb3d795c01196b0",
+      "range": {
+        "kind": "text",
+        "start_line": 31,
+        "end_line": 37,
+        "start_byte_offset": 1212,
+        "end_byte_offset": 1665,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public EmployeeMonthlyReportViewModel EmployeeMonthlyReportlCheck(int lv, int locationId, int month, int year)\n        {\n            CheckDbConnect();\n            var result = Context.Database.SqlQuery<EmployeeMonthlyReportViewModel>(\"select top 1 * from EmployeeMonthlyReports where Lv = \" + lv \n                + \" and LocationId =\" + locationId + \" and Month = \" + month + \" and Year = \" + year).FirstOrDefault();\n            return result;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMonthlyReports/EmployeeMonthlyReportCommand.cs",
+      "source_sha256": "1c44ebf40dbe3fd3fb9550d38233c6958ff4be507cb9d3cd5bebac6ec416f33b",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 47,
+        "start_byte_offset": 401,
+        "end_byte_offset": 1645,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public EmployeeMonthlyReport CreateEmployeeMonthlyReport(int Lv, int Location, string Month, int Total)\n        {\n\n            CheckDbConnect();\n            var arr = Month.Split('/').Select(Int32.Parse).ToList();\n            var thang = arr[0];\n            var nam = arr[1];\n            DateTime month = DateTime.ParseExact(Month,\"MM/yyyy\",null);\n            var d = new EmployeeMonthlyReport\n            {\n                Id = 0,\n                Lv = Lv,\n                LocationId = Location,\n                Month = thang,\n                Year = nam,\n                Total = Total,\n                MonthYear = month,\n            };\n            // check \n            var check = Context.EmployeeMonthlyReports.FirstOrDefault(x => (x.Lv == Lv) && (x.LocationId == Location) && (x.Month == thang) && (x.Year == nam));\n            if (check == null) {\n                Context.EmployeeMonthlyReports.Add(d);\n            }\n            else\n            {\n                check.Total = Total;\n                check.MonthYear = month;\n            }\n                    \n            Context.SaveChanges();\n            LogEdit(\"Thêm mới báo cáo số lượng nhân sự\", \"EmployeeMonthlyReport\", d.Id.ToString());\n            return d;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMonthlyReports/EmployeeMonthlyReportMany.cs",
+      "source_sha256": "b82151a4bdd6eeec5ec13ea2d648100a7aa35d4fe2fea1a85fcba9bd17816e0b",
+      "range": {
+        "kind": "text",
+        "start_line": 280,
+        "end_line": 314,
+        "start_byte_offset": 14188,
+        "end_byte_offset": 15847,
+        "start_byte_column": 78,
+        "end_byte_column": 0
+      },
+      "content": "Id == item).ToList(),\n                                listTotal = listTotal,\n                                objLocation = JobPositionBaseList().FirstOrDefault(a => a.Id == item),\n                            };\n                            dataResult.Add(x);\n                        }\n                        if (dataResult.Count() > 0)\n                        {\n                            for (int x = 0; x < listMonth.Count(); x++)\n                            {\n                                var S = 0;\n                                for (int y = 0; y < dataResult.Count(); y++)\n                                {\n                                    S += dataResult[y].listTotal[x];\n                                }\n                                listS.Add(S);\n                            }\n                            var tong = new EmployeeReportMonthModel\n                            {\n                                location = 0,\n                                detail = null,\n                                listTotal = listS,\n                                objLocation = new BaseItem { Id = 0, Name = \"Tổng cộng\" },\n                            };\n                            dataResult.Add(tong);\n                        }\n                    }\n                    break;\n                case 3:\n                    {\n                        var arr = model.TuThang.Split('/').Select(Int32.Parse).ToList();\n                        var arr1 = model.DenThang.Split('/').Select(Int32.Parse).ToList();\n                        var listS = new List<int>();\n                        foreach (var item in listLocation) //lấy dataResult chức vụ\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1450,
+        "end_line": 1456,
+        "start_byte_offset": 55158,
+        "end_byte_offset": 55516,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "                uncountPos.HasValue()  ? \"'\" + uncountPos  + \"'\" : \"null\",\n                excludeOrg.HasValue()  ? \"'\" + excludeOrg  + \"'\" : \"null\",\n                jobTitleStr.HasValue() ? \"'\" + jobTitleStr + \"'\" : \"null\",\n                countPos.HasValue()    ? \"'\" + countPos    + \"'\" : \"null\"\n            ).ToString();\n            return sql;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 534,
+        "end_line": 538,
+        "start_byte_offset": 22942,
+        "end_byte_offset": 23192,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public JsonResult EmployeeTotalOrgListView(string orgType, int month, int year)\n        {\n            var result = _reportService.EmployeeTotalOrgListView(orgType, month, year);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1522,
+        "end_line": 1567,
+        "start_byte_offset": 59297,
+        "end_byte_offset": 60695,
+        "start_byte_column": 166,
+        "end_byte_column": 0
+      },
+      "content": "os)    : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n            WHEN {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam)) < 0 THEN 0\n            ELSE {0} - (YEAR(ed.NamBatDauDiLam) * 12 + MONTH(ed.NamBatDauDiLam))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e        ON e.Id   = w.EmployeeId\n    JOIN EmployeeDetails ed ON ed.EmployeeId = e.Id\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status  >= 0\n        AND w.Status  >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND ed.NamBatDauDiLam IS NOT NULL\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1567,
+        "end_line": 1584,
+        "start_byte_offset": 60695,
+        "end_byte_offset": 61132,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n    SELECT SUM(Quantity) AS TotalQty FROM SummaryData\n)\nSELECT\n    fb.ExperienceLevel,\n    ISNULL(sd.Quantity, 0) AS Quantity,\n    CAST(\n        ISNULL(sd.Quantity, 0) * 100.0 / NULLIF((SELECT TotalQty FROM TotalEmp), 0)\n        AS DECIMAL(5,2)\n    ) AS Percentage,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMonthlyReports/EmployeeMonthlyReportMany.cs",
+      "source_sha256": "b82151a4bdd6eeec5ec13ea2d648100a7aa35d4fe2fea1a85fcba9bd17816e0b",
+      "range": {
+        "kind": "text",
+        "start_line": 360,
+        "end_line": 379,
+        "start_byte_offset": 18281,
+        "end_byte_offset": 19113,
+        "start_byte_column": 6,
+        "end_byte_column": 9
+      },
+      "content": "                          for (int y = 0; y < dataResult.Count(); y++)\n                                {\n                                    S += dataResult[y].listTotal[x];\n                                }\n                                listS.Add(S);\n                            }\n                            var tong = new EmployeeReportMonthModel\n                            {\n                                location = 0,\n                                detail = null,\n                                listTotal = listS,\n                                objLocation = new BaseItem { Id = 0, Name = \"Tổng cộng\" },\n                            };\n                            dataResult.Add(tong);\n                        }\n                    }\n                    break;\n            };\n            return dataResult;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/App_Start/RouteConfig.cs",
+      "source_sha256": "b9401176f7e257771aa9caf0f5719589c3636893d0fcdf4d8f016741b69c7bfd",
+      "range": {
+        "kind": "text",
+        "start_line": 36,
+        "end_line": 72,
+        "start_byte_offset": 1588,
+        "end_byte_offset": 3355,
+        "start_byte_column": 18,
+        "end_byte_column": 0
+      },
+      "content": ".MapRoute(\n                name: \"KpiYearAppraisers\",\n                url: \"kpi/yearappraisers/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearappraisers\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"KpiYearAppraiserDetail\",\n                url: \"kpi/YearAppraiserDetail/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearappraiserdetail\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"YearApprovalModifies\",\n                url: \"kpi/yearapprovalmodifies/{cap}\",\n                defaults: new { controller = \"kpi\", action = \"yearapprovalmodifies\", cap = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"trainingSurveys\",\n                url: \"training/Surveys/{type}\",\n                defaults: new { controller = \"training\", action = \"surveys\", type = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n            routes.MapRoute(\n                name: \"CbRevokeCosts\",\n                url: \"cb/CbRevokeCosts/{loaibaohiem}\",\n                defaults: new { controller = \"cb\", action = \"CbRevokeCosts\", loaibaohiem = UrlParameter.Optional, id = UrlParameter.Optional }\n            );\n\t\t\t//routes.MapRoute(\n\t\t\t//    name: \"Default\",\n\t\t\t//    url: \"{controller}/{action}/{id}\",\n\t\t\t//    defaults: new { controller = \"maneuve\", action = \"requests\", id = UrlParameter.Optional }\n\t\t\t//);\n\t\t\troutes.MapRoute(\n\t\t\t\tname: \"Error\",\n\t\t\t\turl: \"error/{message}\",\n\t\t\t\tdefaults: new { controller = \"error\", action = \"Index\", message = UrlParameter.Optional }\n\t\t\t);\n\t\t\troutes.MapRoute(\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/App_Start/RouteConfig.cs",
+      "source_sha256": "b9401176f7e257771aa9caf0f5719589c3636893d0fcdf4d8f016741b69c7bfd",
+      "range": {
+        "kind": "text",
+        "start_line": 72,
+        "end_line": 73,
+        "start_byte_offset": 3355,
+        "end_byte_offset": 3388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                name: \"Default\",\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMonthlyReports/EmployeeMonthlyReportModels.cs",
+      "source_sha256": "8da9d161b43f6bacc1f16b1cf39bfcdecfff0fc1b4c1ff0e399300a2a9a0a1da",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 6,
+        "start_byte_offset": 142,
+        "end_byte_offset": 196,
+        "start_byte_column": 10,
+        "end_byte_column": 64
+      },
+      "content": "Service.Core.Executes.Employees.EmployeeMonthlyReports"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeMonthlyReports/EmployeeMonthlyReportCommand.cs",
+      "source_sha256": "1c44ebf40dbe3fd3fb9550d38233c6958ff4be507cb9d3cd5bebac6ec416f33b",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 15,
+        "start_byte_offset": 354,
+        "end_byte_offset": 401,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/App_Start/RouteConfig.cs",
+      "source_sha256": "b9401176f7e257771aa9caf0f5719589c3636893d0fcdf4d8f016741b69c7bfd",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 8,
+        "start_byte_offset": 72,
+        "end_byte_offset": 111,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RouteConfig\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 224,
+        "end_line": 224,
+        "start_byte_offset": 17661,
+        "end_byte_offset": 17741,
+        "start_byte_column": 8,
+        "end_byte_column": 88
+      },
+      "content": "public virtual DbSet<EmployeeMonthlyReport> EmployeeMonthlyReports { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeOrganizationViews/EmployeeOrganizationViewMany.cs",
+      "source_sha256": "26ef1f219417e65c3972fb4872dc593736a674f2a241c34de2e86d061b381db9",
+      "range": {
+        "kind": "text",
+        "start_line": 164,
+        "end_line": 165,
+        "start_byte_offset": 5945,
+        "end_byte_offset": 5951,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/ReportController.cs",
+      "source_sha256": "581c20b8088848e285de26e7fd587ac69d6ad8bac1216e689b2e41266cf8b96e",
+      "range": {
+        "kind": "text",
+        "start_line": 532,
+        "end_line": 534,
+        "start_byte_offset": 22932,
+        "end_byte_offset": 22942,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 15
+}

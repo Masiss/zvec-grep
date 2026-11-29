@@ -1,0 +1,788 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1027,
+        "start_byte_column": 3,
+        "end_byte_column": 20
+      },
+      "content": "using DBContext.Core.Entities;\nusing Service.Core.Executes.General.ProjectGalleries;\nusing Service.Utility.Components;\nusing Service.Utility.Variables;\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace Service.Core.Executes.Base\n{\n    public partial class CoreService\n    {\n        public CommandResult<ProjectGalleryViewModel> ProjectGalleryCommand(ProjectGalleryEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.ProjectGalleries.FirstOrDefault(x => x.Id == model.Id) ?? new ProjectGallery()\n            {\n                Id = 0,\n                CreatedDate = DateTime.Now,\n                CreatedBy = model.CreatedBy\n            };\n\n            var notes = new List<string>()\n            {\n            };\n\n            d.UpdatedDate = DateTime.Now;\n            d.UpdatedBy = model.UpdatedBy;\n            d.Name = model.Name;\n            d.Image = model.Image;\n            d.DiaDiem = model.DiaDiem;\n            d.ChuDauTu = model.ChuDauTu;\n            d.NhomDu"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/General/ProjectGallery.cs",
+      "source_sha256": "577a566b655277b21e9a4378ec84cb8bfe990bf24d472e2c479b27a541895bdb",
+      "range": {
+        "kind": "text",
+        "start_line": 2,
+        "end_line": 24,
+        "start_byte_offset": 4,
+        "end_byte_offset": 717,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "namespace DBContext.Core.Entities\n{\n    using System;\n    using System.Collections.Generic;\n\n    public partial class ProjectGallery\n    {\n        public int Id { get; set; }\n        public int Status { get; set; }\n        public string Keyword { get; set; }\n        public DateTime CreatedDate { get; set; }\n        public DateTime UpdatedDate { get; set; }\n        public Guid CreatedBy { get; set; }\n        public Guid UpdatedBy { get; set; }\n        public string Name { get; set; }\n        public string Image { get; set; }\n        public string DiaDiem { get; set; }\n        public string ChuDauTu { get; set; }\n        public int? NhomDuAn { get; set; }\n        public string QuyMo { get; set; } \n    }\n}\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 33,
+        "end_line": 53,
+        "start_byte_offset": 1027,
+        "end_byte_offset": 1644,
+        "start_byte_column": 20,
+        "end_byte_column": 9
+      },
+      "content": "An = model.NhomDuAn;\n            d.QuyMo = model.QuyMo;\n\n            d.Keyword = d.Name.ToKeyword();\n\n            if (d.Id == 0)\n            {\n                Context.ProjectGalleries.Add(d);\n            }\n            Context.SaveChanges();\n\n            if (d.Image.HasValue())\n            {\n                FileComponent.ResizeBySizeConfig(d.Image, \"zoom\", new[] { \"600x480\" });\n            }\n\n            //DeleteCaching\n            LogEdit(\"cập nhật ProjectGalleries\", \"ProjectGallery\", d.Id.ToString(), notes);\n\n            return new CommandResult<ProjectGalleryViewModel>(ProjectGalleryOne(d.Id));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProjectController.cs",
+      "source_sha256": "7cc1429388d180a000e16ee7844a531584fc6b13bbd4287c4afb682c76d64f5d",
+      "range": {
+        "kind": "text",
+        "start_line": 25,
+        "end_line": 35,
+        "start_byte_offset": 779,
+        "end_byte_offset": 1185,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult ProjectGalleryEdit(ProjectGalleryEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = _coreService.ProjectGalleryCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProjectController.cs",
+      "source_sha256": "7cc1429388d180a000e16ee7844a531584fc6b13bbd4287c4afb682c76d64f5d",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 25,
+        "start_byte_offset": 154,
+        "end_byte_offset": 779,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class GeneralController\n    {\n        #region ProjectGallery GENERATE BY BUILDER\n\n        public ActionResult ProjectGalleries()\n        {\n            return View();\n        }\n\n        public ActionResult ProjectGalleryEdit(int? id)\n        {\n            var model = id.HasValue ? _coreService.ProjectGalleryOne(id.Value) : new ProjectGalleryViewModel()\n            {\n            };\n            ViewData[\"NhomDuAn\"] = _coreService.OptionValueBaseList(\"NhomDuAn\");\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/General/Partials/ProjectGalleryEdit.cshtml\", model);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProjectController.cs",
+      "source_sha256": "7cc1429388d180a000e16ee7844a531584fc6b13bbd4287c4afb682c76d64f5d",
+      "range": {
+        "kind": "text",
+        "start_line": 35,
+        "end_line": 45,
+        "start_byte_offset": 1185,
+        "end_byte_offset": 1460,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        [HttpPost]\n        public ActionResult DeleteProjectGalleryByIds(List<int> ids)\n        {\n            _coreService.DeleteProjectGalleryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 63,
+        "start_byte_offset": 1644,
+        "end_byte_offset": 2084,
+        "start_byte_column": 9,
+        "end_byte_column": 0
+      },
+      "content": "\n\n        public void DeleteProjectGalleryByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\", arr);\n            Context.Database.ExecuteSqlCommand(\n                \"update ProjectGalleries set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Properties/AssemblyInfo.cs",
+      "source_sha256": "87893f934005696f34a5d92f0f362c9ded59c769a28b194a79951296e3a4ec4f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 35,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1336,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"HRM\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"HRM\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2024\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"89487958-2cd6-4494-b04c-3e54ecf541c3\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Revision and Build Numbers\n// by using the '*' as shown below:\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1358,
+        "end_line": 1399,
+        "start_byte_offset": 51998,
+        "end_byte_offset": 53408,
+        "start_byte_column": 73,
+        "end_byte_column": 0
+      },
+      "content": "D w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)   : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr): \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n        CASE\n            WHEN {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy)) < 0 THEN 0\n            ELSE {0} - (YEAR(e.NgayVaoCongTy) * 12 + MONTH(e.NgayVaoCongTy))\n        END AS DiffMonths\n    FROM EmployeeWorkProcesses w\n    JOIN Employees e ON e.Id = w.EmployeeId\n    LEFT JOIN JobPositions jp ON w.JobPositionId = jp.Id\n    WHERE\n        e.Status >= 0\n        AND w.Status >= 0\n        AND w.QuyetDinh_Loai NOT IN (1, 8)\n        AND e.NgayVaoCongTy IS NOT NULL\n        AND e.NgayVaoCongTy <= DATEFROMPARTS({1}, 12, 31)\n        AND (e.NgayNghiViec IS NULL OR e.NgayNghiViec >= DATEFROMPARTS({1}, 1, 1))\n        AND w.OrganizationId IS NOT NULL\n        {2}\n        {3}\n        {4}\n        {5}\n        {6}\n        AND (w.EndDate IS NULL OR w.EndDate >= DATEFROMPARTS({1}, 1, 1))\n),\nUniqueEmp AS (\n    SELECT EmployeeId, MAX(DiffMonths) AS DiffMonths\n    FROM EmpData\n    GROUP BY EmployeeId\n),\nBuckets AS (\n    SELECT EmployeeId,\n        CASE\n            {7}\n        END AS ExperienceLevel,\n        CASE\n            {8}\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 70,
+        "start_byte_offset": 2115,
+        "end_byte_offset": 2406,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[Required(ErrorMessage = \"Confirm Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Confirm Password\")]\n        [Compare(\"Password\", ErrorMessage = \"Error : Confirm password does not match with password\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryModels.cs",
+      "source_sha256": "e546e12b7aee23245c8472fc7becde495bdc0d613280167e848fa619c9c5eddf",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 30,
+        "start_byte_offset": 860,
+        "end_byte_offset": 943,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class ProjectGalleryEditModel : ProjectGallery\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 40,
+        "end_line": 66,
+        "start_byte_offset": 1233,
+        "end_byte_offset": 2115,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public class RegistrationView\n    {\n        [Required(ErrorMessage = \"User Name required\")]\n        [Display(Name = \"User Name\")]\n        public string Username { get; set; }\n\n        [Required(ErrorMessage = \"First Name required\")]\n        [Display(Name = \"First Name\")]\n        public string FirstName { get; set; }\n\n        [Required(ErrorMessage = \"Last Name required\")]\n        [Display(Name = \"Last Name\")]\n        public string LastName { get; set; }\n\n        [Required(ErrorMessage = \"Email required\")]\n        [DataType(DataType.EmailAddress)]\n        [Display(Name = \"Email\")]\n        public string Email { get; set; }\n        [Required]\n        public Guid ActivationCode { get; set; }\n\n        [Required(ErrorMessage = \"Password required\")]\n        [DataType(DataType.Password)]\n        [Display(Name = \"Password\")]\n        public string Password { get; set; }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/LoginModel.cs",
+      "source_sha256": "4e770b0a2f1300ec4f0b5f167b3625855cbaa327f6b2413d34f7c48aae4b94e2",
+      "range": {
+        "kind": "text",
+        "start_line": 70,
+        "end_line": 74,
+        "start_byte_offset": 2406,
+        "end_byte_offset": 2415,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n\n\n\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 184,
+        "end_line": 184,
+        "start_byte_offset": 13910,
+        "end_byte_offset": 13977,
+        "start_byte_column": 8,
+        "end_byte_column": 75
+      },
+      "content": "public virtual DbSet<ProjectGallery> ProjectGalleries { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 17,
+        "end_line": 66,
+        "start_byte_offset": 499,
+        "end_byte_offset": 2288,
+        "start_byte_column": 4,
+        "end_byte_column": 0
+      },
+      "content": "public partial class ImportController\n    {\n        #region ImportTemplate\n\n        public ActionResult SourceTemplate(string it)\n        {\n            var path = FileComponent.DateFolder(\"/media/SourceTemplates\", null) + \"/import_\" + it + \".xls\";\n\n            var desc = FileComponent.GetFullPath(path);\n            if (System.IO.File.Exists(desc))\n            {\n                return File(desc, \"application/force-download\", Path.GetFileName(desc));\n            }\n\n            var its = _coreService.ImportStructureMany(new SearchImportStructureModel()\n            {\n                ImportType = it\n            }, new OptionResult() { Unlimited = true }).Many;\n\n            var excel = new ExcelComponent { Ext = \"xls\" };\n            IRow wsr = excel.Sheet.CreateRow(0);\n            wsr.HeightInPoints = 20;\n            var style = excel.CreateStyle(new ExcelStyleOption()\n            {\n                IsBold = true,\n                Halign = HorizontalAlignment.Center,\n                Valign = VerticalAlignment.Center,\n                Font = \"Calibri\",\n                FontSize = 11\n            });\n\n            for (int i = 0; i < its.Count; i++)\n            {\n                excel.Sheet.SetColumnWidth(i, (its[i].ColName.Length + 5) * 256);\n\n                wsr.AddCell(i, its[i].ColName, style);\n\n                if (its[i].Required.HasValue && its[i].Required.Value)\n                {\n                    var f1 = excel.Hwb.CreateFont();\n                    f1.Color = HSSFColor.Red.Index;\n                    var l = its[i].ColName.Length;\n                    excel.Sheet.GetRow(0).GetCell(i).RichStringCellValue.ApplyFont(l - 3, l, f1);\n                }\n\n                switch (its[i].DataType)\n                {\n                    case \"Option\":\n                        {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Import/ImportTemplateController.cs",
+      "source_sha256": "93dbd780d4377a62b91fc918317e894edc29be9dc205b88c0511441d9c857791",
+      "range": {
+        "kind": "text",
+        "start_line": 66,
+        "end_line": 67,
+        "start_byte_offset": 2288,
+        "end_byte_offset": 2388,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "                            var options = _coreService.OptionValueMany(new SearchOptionValueModel()\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryModels.cs",
+      "source_sha256": "29f4e0846972c96a517c9adb8fe2badebf5b202eb94c08a9f2208f283cb439da",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 32,
+        "start_byte_offset": 925,
+        "end_byte_offset": 1024,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class EmployeeProjectGalleryEditModel : EmployeeProjectGallery\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 47,
+        "start_byte_offset": 385,
+        "end_byte_offset": 1573,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<EmployeeProjectGallery> EmployeeProjectGalleryCommand(EmployeeProjectGalleryEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.EmployeeProjectGalleries.FirstOrDefault(x => x.Id == model.Id) ??\n                    new EmployeeProjectGallery()\n                    {\n                        Id = 0,\n                        CreatedDate = DateTime.Now,\n                        CreatedBy = model.CreatedBy\n                    }; \n            var notes = new List<string>()\n            {\n            };\n\n            d.UpdatedDate = DateTime.Now;\n            d.UpdatedBy = model.UpdatedBy;\n            d.EmployeeId = model.EmployeeId;\n            d.ProjectId = model.ProjectId;\n            d.TG_Tu = model.TG_Tu;\n            d.TG_Den = model.TG_Den;\n            d.JobTitles = model.JobTitles;\n\n            if (d.Id == 0)\n            {\n                Context.EmployeeProjectGalleries.Add(d);\n            }\n            Context.SaveChanges();\n\n           \n            LogEdit(\"cập nhật EmployeeProjectGalleries\", \"EmployeeProjectGallery\", d.Id.ToString(), notes);\n\n            return new CommandResult<EmployeeProjectGallery>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 4,
+        "end_line": 13,
+        "start_byte_offset": 49,
+        "end_byte_offset": 476,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "{\n    /// <summary>\n    /// Đánh dấu tên tiếng Việt cho một entity class, để hệ thống logging tự nhận diện\n    /// mà không cần cập nhật từ điển trong WorkLogResource.cs.\n    /// Dùng cho entity mới; entity cũ vẫn map qua từ điển.\n    /// </summary>\n    /// <example>\n    /// [LogDisplay(\"Phiếu yêu cầu mới\")]\n    /// public partial class NewRequest { }\n    /// </example>"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryMany.cs",
+      "source_sha256": "df4fa1eef7e82256191d2fbeecc28b0746d212203e0d46971207ee52ae88e710",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 119,
+        "start_byte_offset": 3339,
+        "end_byte_offset": 4080,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<BaseItem> ProjectGalleryBaseList(SearchProjectGalleryModel model)\n        {\n            CheckDbConnect();\n            IQueryable<ProjectGallery> q = Context.ProjectGalleries.Where(x => x.Status >= 0);\n\n            if (model.Keyword.HasValue())\n            {\n                var k = model.Keyword.OptimizeKeyword();\n                q = q.Where(x => x.Keyword.Contains(k));\n            }\n\n            if (model.Ids != null)\n            {\n                q = q.Where(x => model.Ids.Contains(x.Id));\n            }\n\n            var r = q.Select(x => new BaseItem()\n            {\n                Id = x.Id,\n                Name = x.Name\n            });\n\n            r = r.OrderBy(x => x.Name);\n\n            return r.ToList();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "2f105d75ae0bf76f560ee8058067967305650d8c7da335d8836cc5a4de81cfb3",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1386,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"DBServer\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"DBServer\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"9f1b9730-4f92-4dfd-b814-742af6b32bd9\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryModels.cs",
+      "source_sha256": "e546e12b7aee23245c8472fc7becde495bdc0d613280167e848fa619c9c5eddf",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 25,
+        "start_byte_offset": 621,
+        "end_byte_offset": 854,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class ProjectGalleryViewModel : ProjectGallery\n    {\n        public BaseItem ObjNhomDuAn { get; set; }\n        public EmployeeBaseView ObjUpdatedBy { get; set; }\n        public EmployeeBaseView ObjCreatedBy { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/AssemblyInfo.cs",
+      "source_sha256": "f99c9a48cdaf1d9d3ea7b5a850ffa0c7437e622b324caba9fa8e7cb07099580f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 36,
+        "start_byte_offset": 3,
+        "end_byte_offset": 1394,
+        "start_byte_column": 3,
+        "end_byte_column": 42
+      },
+      "content": "using System.Reflection;\nusing System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n// General Information about an assembly is controlled through the following\n// set of attributes. Change these attribute values to modify the information\n// associated with an assembly.\n[assembly: AssemblyTitle(\"Service.Core\")]\n[assembly: AssemblyDescription(\"\")]\n[assembly: AssemblyConfiguration(\"\")]\n[assembly: AssemblyCompany(\"\")]\n[assembly: AssemblyProduct(\"Service.Core\")]\n[assembly: AssemblyCopyright(\"Copyright ©  2019\")]\n[assembly: AssemblyTrademark(\"\")]\n[assembly: AssemblyCulture(\"\")]\n\n// Setting ComVisible to false makes the types in this assembly not visible\n// to COM components.  If you need to access a type in this assembly from\n// COM, set the ComVisible attribute to true on that type.\n[assembly: ComVisible(false)]\n\n// The following GUID is for the ID of the typelib if this project is exposed to COM\n[assembly: Guid(\"07fb7ec8-40ee-4ba0-a53e-0b88fcb9a630\")]\n\n// Version information for an assembly consists of the following four values:\n//\n//      Major Version\n//      Minor Version\n//      Build Number\n//      Revision\n//\n// You can specify all the values or you can default the Build and Revision Numbers\n// by using the '*' as shown below:\n// [assembly: AssemblyVersion(\"1.0.*\")]\n[assembly: AssemblyVersion(\"1.0.0.0\")]\n[assembly: AssemblyFileVersion(\"1.0.0.0\")]"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 63,
+        "end_line": 64,
+        "start_byte_offset": 2084,
+        "end_byte_offset": 2183,
+        "start_byte_column": 0,
+        "end_byte_column": 9
+      },
+      "content": "            LogDelete(\"xóa ProjectGalleries\", \"ProjectGallery\", string.Join(\"; \", ids));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Properties/Resources.Designer.cs",
+      "source_sha256": "99665197a20093895e6cb78425401eef1d7bb83f0c2067961b011a19ee9e2e65",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 21,
+        "start_byte_offset": 434,
+        "end_byte_offset": 839,
+        "start_byte_column": 34,
+        "end_byte_column": 56
+      },
+      "content": "{\n    using System;\n    \n    \n    /// <summary>\n    ///   A strongly-typed resource class, for looking up localized strings, etc.\n    /// </summary>\n    // This class was auto-generated by the StronglyTypedResourceBuilder\n    // class via a tool like ResGen or Visual Studio.\n    // To add or remove a member, edit your .ResX file then rerun ResGen\n    // with the /str option, or rebuild your VS project."
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/LogDisplayAttribute.cs",
+      "source_sha256": "cdd14aa8f7da5781b9e63da75cadfd77283ce9314802ad9f60db13935e62360e",
+      "range": {
+        "kind": "text",
+        "start_line": 14,
+        "end_line": 23,
+        "start_byte_offset": 481,
+        "end_byte_offset": 789,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]\n    public sealed class LogDisplayAttribute : Attribute\n    {\n        public string DisplayName { get; }\n\n        public LogDisplayAttribute(string displayName)\n        {\n            DisplayName = displayName;\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryOne.cs",
+      "source_sha256": "e2cd086c8645ba94bff4ade56973999f2210159efde4f91dcd595f4e5b7602a6",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 19,
+        "start_byte_offset": 276,
+        "end_byte_offset": 593,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public EmployeeProjectGalleryView EmployeeProjectGalleryOne(int id)\n        {\n            CheckDbConnect();\n            var item = Context.Database.SqlQuery<EmployeeProjectGalleryView>(\"select top 1 * from EmployeeProjectGalleryViews where Id = \" + id).FirstOrDefault();\n           \n            return item;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryMany.cs",
+      "source_sha256": "831f9524b934cb8b1c84d1b0ad85b0ada585ed1e518869d2422861c929d15efa",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 62,
+        "start_byte_offset": 374,
+        "end_byte_offset": 2063,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public QueryResult<EmployeeProjectGalleryViewModel> EmployeeProjectGalleryMany(SearchEmployeeProjectGalleryModel model, OptionResult optionResult)\n        {\n            CheckDbConnect();\n            IQueryable<EmployeeProjectGalleryView> q = Context.EmployeeProjectGalleryViews;\n\n            if (model.Keyword.HasValue())\n            {\n                var k = model.Keyword.OptimizeKeyword();\n                q = q.Where(x => x.Keyword.Contains(k));\n            }\n\n            if (model.Ids != null)\n            {\n                q = q.Where(x => model.Ids.Contains(x.Id));\n            }\n            if (model.EmployeeId.HasValue)\n            {\n                q = q.Where(x => x.EmployeeId == model.EmployeeId.Value);\n            }\n            if (model.ProjectId.HasValue)\n            {\n                q = q.Where(x => x.ProjectId == model.ProjectId.Value);\n            }\n\n            var r = q.Select(x => new EmployeeProjectGalleryViewModel()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                EmployeeId = x.EmployeeId,\n                ChuDauTu = x.ChuDauTu,\n                DiaDiem = x.DiaDiem,\n                JobTitles = x.JobTitles,\n                Image = x.Image,\n                NhomDuAn = x.NhomDuAn,\n                ProjectId = x.ProjectId,\n                QuyMo = x.QuyMo,\n                TG_Den = x.TG_Den,\n                TG_Tu = x.TG_Tu\n            });\n\n            r = r.OrderByDescending(x => x.TG_Tu);\n\n            var result = new QueryResult<EmployeeProjectGalleryViewModel>(r, optionResult);\n\n            var opt = OptionValueBaseList(\"NhomDuAn\");\n            var titles = Context.JobTitles.Where(x => x.Status >= 1).ToList();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1509,
+        "end_line": 1529,
+        "start_byte_offset": 58167,
+        "end_byte_offset": 59581,
+        "start_byte_column": 59,
+        "end_byte_column": 0
+      },
+      "content": "NION ALL SELECT N'{0}', {1}\", lbl, sort);\n                }\n            }\n\n            int lastSort = buckets.Count + 1;\n            caseLevel.AppendFormat(\"\\r\\n                ELSE N'{0}'\", lastLabel);\n            caseSort.AppendFormat( \"\\r\\n                ELSE {0}\",    lastSort);\n            fullBuckets.AppendFormat(\"\\r\\n        UNION ALL SELECT N'{0}', {1}\", lastLabel, lastSort);\n\n            // --- WHERE conditions ---\n            string wOrg      = orgStr.HasValue()      ? string.Format(\"AND w.OrganizationId IN  (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", orgStr)       : \"\";\n            string wExcOrg   = excludeOrg.HasValue()  ? string.Format(\"AND w.OrganizationId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", excludeOrg) : \"\";\n            string wUncntPos = uncountPos.HasValue()  ? string.Format(\"AND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos)  : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AND w.JobPositionId IN     (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", countPos)    : \"\";\n            string wJobTitle = jobTitleStr.HasValue() ? string.Format(\"AND jp.JobTitleId IN       (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", jobTitleStr) : \"\";\n\n            var sql = string.Format(@\"\n;WITH EmpData AS (\n    SELECT\n        w.EmployeeId,\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryModels.cs",
+      "source_sha256": "e546e12b7aee23245c8472fc7becde495bdc0d613280167e848fa619c9c5eddf",
+      "range": {
+        "kind": "text",
+        "start_line": 6,
+        "end_line": 6,
+        "start_byte_offset": 126,
+        "end_byte_offset": 172,
+        "start_byte_column": 10,
+        "end_byte_column": 56
+      },
+      "content": "Service.Core.Executes.General.ProjectGalleries"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1506,
+        "end_line": 1509,
+        "start_byte_offset": 57824,
+        "end_byte_offset": 58167,
+        "start_byte_column": 15,
+        "end_byte_column": 59
+      },
+      "content": " {\n                    caseLevel.AppendFormat(\"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN N'{2}'\", fromM, toM, lbl);\n                    caseSort.AppendFormat( \"\\r\\n                WHEN DiffMonths > {0} AND DiffMonths <= {1} THEN {2}\",    fromM, toM, sort);\n                    fullBuckets.AppendFormat(\"\\r\\n        U"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1529,
+        "end_line": 1530,
+        "start_byte_offset": 59581,
+        "end_byte_offset": 59594,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        CASE\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 186,
+        "end_line": 186,
+        "start_byte_offset": 14078,
+        "end_byte_offset": 14168,
+        "start_byte_column": 8,
+        "end_byte_column": 98
+      },
+      "content": "public virtual DbSet<EmployeeProjectGalleryView> EmployeeProjectGalleryViews { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProjectController.cs",
+      "source_sha256": "7cc1429388d180a000e16ee7844a531584fc6b13bbd4287c4afb682c76d64f5d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 3,
+        "start_byte_offset": 3,
+        "end_byte_offset": 112,
+        "start_byte_column": 3,
+        "end_byte_column": 21
+      },
+      "content": "using Service.Core.Executes.General.ProjectGalleries;\nusing System.Collections.Generic;\nusing System.Web.Mvc;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 15,
+        "start_byte_offset": 338,
+        "end_byte_offset": 385,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 60,
+        "start_byte_offset": 1573,
+        "end_byte_offset": 2159,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        public void DeleteEmployeeProjectGalleryByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\", arr);\n            Context.Database.ExecuteSqlCommand(\n                \"update EmployeeProjectGalleries set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogDelete(\"xóa EmployeeProjectGalleries\", \"EmployeeProjectGallery\", string.Join(\"; \", ids));\n        }\n        \n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Startup.cs",
+      "source_sha256": "7b5fbdd1e0ec04555996a5ad0f59753ebc1f71636a0f5afc31b92617bb06f4a5",
+      "range": {
+        "kind": "text",
+        "start_line": 21,
+        "end_line": 63,
+        "start_byte_offset": 479,
+        "end_byte_offset": 2313,
+        "start_byte_column": 1,
+        "end_byte_column": 0
+      },
+      "content": "public class Startup\n\t{\n\t\tprivate static string OidcAuthority = ConfigurationManager.AppSettings[\"oidc:Authority\"];\n\t\tprivate static string OidcRedirectUrl = ConfigurationManager.AppSettings[\"oidc:RedirectUrl\"];\n\t\tprivate static string OidcClientId = ConfigurationManager.AppSettings[\"oidc:ClientId\"];\n\t\tprivate static string OidcClientSecret = ConfigurationManager.AppSettings[\"oidc:ClientSecret\"];\n\t\tprivate static string OidcScope = ConfigurationManager.AppSettings[\"oidc:Scope\"];\n\n\t\tpublic void Configuration(IAppBuilder app)\n\t\t{\n\t\t\tapp.UseCookieAuthentication(new CookieAuthenticationOptions()\n\t\t\t{\n\t\t\t\tAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t});\n\n\t\t\t//Required:\n\t\t\t//Microsoft.Owin.Host.SystemWeb\n\t\t\t//Microsoft.Owin.Security.Cookies\n\t\t\t//Microsoft.Owin.Security.OpenIdConnect\n\t\t\t//IdentityModel 3.10.10\n\n\t\t\tapp.UseOpenIdConnectAuthentication(new OpenIdConnectAuthenticationOptions\n\t\t\t{\n\t\t\t\tSignInAsAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,\n\t\t\t\tAuthority = OidcAuthority, // link login do cty đối tác cung cấp\n\t\t\t\tClientId = OidcClientId, // do cty đối tác cung cấp\n\t\t\t\tClientSecret = OidcClientSecret, // do cty đối tác cung cấp\n\t\t\t\tRedirectUri = OidcRedirectUrl, // link web project\n\t\t\t\tResponseType = \"code\",\n\t\t\t\tResponseMode = \"query\",\n\t\t\t\tScope = OidcScope,\n\t\t\t\tUseTokenLifetime = false,\n\t\t\t\tRedeemCode = true,\n\t\t\t\tCookieManager = new SystemWebCookieManager(),\n\t\t\t\tNotifications = new OpenIdConnectAuthenticationNotifications\n\t\t\t\t{\n\t\t\t\t\tSecurityTokenValidated = async n =>\n\t\t\t\t\t{\n\t\t\t\t\t\tif (n.ProtocolMessage.AccessToken != null)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t//Nếu không sử dụng IdentityModel có thể xài HttpClient để call api UserInfo và lấy claims \n\t\t\t\t\t\t\tvar userInfoClient = new UserInfoClient(n.Options.Authority + \"/connect/userinfo\");\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1357,
+        "end_line": 1358,
+        "start_byte_offset": 51819,
+        "end_byte_offset": 51998,
+        "start_byte_column": 72,
+        "end_byte_column": 73
+      },
+      "content": "ND w.JobPositionId NOT IN (SELECT CAST(Item AS int) FROM dbo.SplitString('{0}', ','))\", uncountPos) : \"\";\n            string wCntPos   = countPos.HasValue()    ? string.Format(\"AN"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs",
+      "source_sha256": "97b13d3be3bc86e036b22f8758797cf965bd5e7cf8a16cc4707ce13217261528",
+      "range": {
+        "kind": "text",
+        "start_line": 1399,
+        "end_line": 1411,
+        "start_byte_offset": 53408,
+        "end_byte_offset": 53643,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "        END AS SortOrder\n    FROM UniqueEmp\n),\nSummaryData AS (\n    SELECT ExperienceLevel, SortOrder, COUNT(EmployeeId) AS Quantity\n    FROM Buckets\n    GROUP BY ExperienceLevel, SortOrder\n),\nFullBuckets AS (\n    {9}\n),\nTotalEmp AS (\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 64,
+        "end_line": 65,
+        "start_byte_offset": 2183,
+        "end_byte_offset": 2189,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 185,
+        "end_line": 185,
+        "start_byte_offset": 13986,
+        "end_byte_offset": 14069,
+        "start_byte_column": 8,
+        "end_byte_column": 91
+      },
+      "content": "public virtual DbSet<EmployeeProjectGallery> EmployeeProjectGalleries { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryModels.cs",
+      "source_sha256": "29f4e0846972c96a517c9adb8fe2badebf5b202eb94c08a9f2208f283cb439da",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 27,
+        "start_byte_offset": 687,
+        "end_byte_offset": 919,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class EmployeeProjectGalleryViewModel : EmployeeProjectGalleryView\n    {\n        public BaseItem ObjNhomDuAn { get; set; }\n        public string JobTitleStr { get; set; }\n        public string MoTaCongViec { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryMany.cs",
+      "source_sha256": "831f9524b934cb8b1c84d1b0ad85b0ada585ed1e518869d2422861c929d15efa",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 16,
+        "start_byte_offset": 326,
+        "end_byte_offset": 374,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryMany.cs",
+      "source_sha256": "831f9524b934cb8b1c84d1b0ad85b0ada585ed1e518869d2422861c929d15efa",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 66,
+        "start_byte_offset": 2063,
+        "end_byte_offset": 2137,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            \n\n            foreach (var item in result.Many)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryMany.cs",
+      "source_sha256": "df4fa1eef7e82256191d2fbeecc28b0746d212203e0d46971207ee52ae88e710",
+      "range": {
+        "kind": "text",
+        "start_line": 92,
+        "end_line": 94,
+        "start_byte_offset": 3325,
+        "end_byte_offset": 3339,
+        "start_byte_column": 5,
+        "end_byte_column": 8
+      },
+      "content": "   }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryMany.cs",
+      "source_sha256": "df4fa1eef7e82256191d2fbeecc28b0746d212203e0d46971207ee52ae88e710",
+      "range": {
+        "kind": "text",
+        "start_line": 119,
+        "end_line": 120,
+        "start_byte_offset": 4080,
+        "end_byte_offset": 4086,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeChangeRequests/EmployeeChangeRequestModels.cs",
+      "source_sha256": "1cbce0bd4003a8ec4e05dff6611d3e3618c257fb3213d3741ef9d97ad1909965",
+      "range": {
+        "kind": "text",
+        "start_line": 278,
+        "end_line": 278,
+        "start_byte_offset": 9937,
+        "end_byte_offset": 9977,
+        "start_byte_column": 2,
+        "end_byte_column": 42
+      },
+      "content": "public string CMND_NgayCap { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 171,
+        "end_line": 171,
+        "start_byte_offset": 6675,
+        "end_byte_offset": 6715,
+        "start_byte_column": 8,
+        "end_byte_column": 48
+      },
+      "content": "public string CMND_NgayCap { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryOne.cs",
+      "source_sha256": "e2cd086c8645ba94bff4ade56973999f2210159efde4f91dcd595f4e5b7602a6",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 20,
+        "start_byte_offset": 593,
+        "end_byte_offset": 599,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 13
+}

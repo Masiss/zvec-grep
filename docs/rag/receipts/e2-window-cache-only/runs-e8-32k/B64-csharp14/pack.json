@@ -1,0 +1,1388 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProjectController.cs",
+      "source_sha256": "7cc1429388d180a000e16ee7844a531584fc6b13bbd4287c4afb682c76d64f5d",
+      "range": {
+        "kind": "text",
+        "start_line": 37,
+        "end_line": 42,
+        "start_byte_offset": 1195,
+        "end_byte_offset": 1434,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteProjectGalleryByIds(List<int> ids)\n        {\n            _coreService.DeleteProjectGalleryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProjectController.cs",
+      "source_sha256": "7cc1429388d180a000e16ee7844a531584fc6b13bbd4287c4afb682c76d64f5d",
+      "range": {
+        "kind": "text",
+        "start_line": 7,
+        "end_line": 37,
+        "start_byte_offset": 154,
+        "end_byte_offset": 1195,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class GeneralController\n    {\n        #region ProjectGallery GENERATE BY BUILDER\n\n        public ActionResult ProjectGalleries()\n        {\n            return View();\n        }\n\n        public ActionResult ProjectGalleryEdit(int? id)\n        {\n            var model = id.HasValue ? _coreService.ProjectGalleryOne(id.Value) : new ProjectGalleryViewModel()\n            {\n            };\n            ViewData[\"NhomDuAn\"] = _coreService.OptionValueBaseList(\"NhomDuAn\");\n            return PartialView(\"~/Views/\" + _version + \"/\" + _browser + \"/General/Partials/ProjectGalleryEdit.cshtml\", model);\n        }\n\n        [HttpPost]\n        public ActionResult ProjectGalleryEdit(ProjectGalleryEditModel model)\n        {\n            model.UpdatedBy = _authData.EmployeeId;\n            if (model.Id == 0)\n            {\n                model.CreatedBy = _authData.EmployeeId;\n            }\n            var result = _coreService.ProjectGalleryCommand(model);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProjectController.cs",
+      "source_sha256": "7cc1429388d180a000e16ee7844a531584fc6b13bbd4287c4afb682c76d64f5d",
+      "range": {
+        "kind": "text",
+        "start_line": 42,
+        "end_line": 45,
+        "start_byte_offset": 1434,
+        "end_byte_offset": 1460,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n\n        #endregion\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 64,
+        "start_byte_offset": 1654,
+        "end_byte_offset": 2183,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteProjectGalleryByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\", arr);\n            Context.Database.ExecuteSqlCommand(\n                \"update ProjectGalleries set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogDelete(\"xóa ProjectGalleries\", \"ProjectGallery\", string.Join(\"; \", ids));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Export/Image/EmployeeController.cs",
+      "source_sha256": "2ecd7d8c25a8d4dd64068cd62886b8b16782f11df81b61c8bbd7f7230439740c",
+      "range": {
+        "kind": "text",
+        "start_line": 100,
+        "end_line": 144,
+        "start_byte_offset": 3358,
+        "end_byte_offset": 4846,
+        "start_byte_column": 97,
+        "end_byte_column": 5
+      },
+      "content": "intF(120f, 222f));\n\n                    }\n\n                    var temp = folder + \"/nsm-\" + emp.Id + \".png\";\n                    bitmap.Save(Server.MapPath(temp), ImageFormat.Png);//save the image file\n                    images.Add(new System.Drawing.Bitmap(Server.MapPath(temp)));\n                }\n\n                if (emp.Avatar.HasValue())\n                {\n                    images.Add(new System.Drawing.Bitmap(FileComponent.GetFullPath(emp.Avatar)));\n                }\n\n                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(finalImage))\n                {\n                    //set background color\n                    g.Clear(System.Drawing.Color.Transparent);\n\n                    //go through each image and draw it on the final image \n                    g.DrawImage(images[0], new System.Drawing.Rectangle(0, 0, 600, 336));\n                    if (images.Count > 1)\n                    {\n                        g.DrawImage(images[1], new System.Drawing.Rectangle(390, 100, 105, 135));\n                    }\n                }\n\n                foreach (var bitmap in images)\n                {\n                    bitmap.Dispose();\n                }\n\n                finalImage.Save(ms, ImageFormat.Png);\n\n                using (Image img = Image.FromStream(ms, true))\n                {\n                    img.Save(Server.MapPath(desc), ImageFormat.Png);\n                }\n\n\n                finalImage.Dispose();\n            }\n\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryModels.cs",
+      "source_sha256": "e546e12b7aee23245c8472fc7becde495bdc0d613280167e848fa619c9c5eddf",
+      "range": {
+        "kind": "text",
+        "start_line": 27,
+        "end_line": 30,
+        "start_byte_offset": 860,
+        "end_byte_offset": 943,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class ProjectGalleryEditModel : ProjectGallery\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 53,
+        "start_byte_offset": 313,
+        "end_byte_offset": 1644,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<ProjectGalleryViewModel> ProjectGalleryCommand(ProjectGalleryEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.ProjectGalleries.FirstOrDefault(x => x.Id == model.Id) ?? new ProjectGallery()\n            {\n                Id = 0,\n                CreatedDate = DateTime.Now,\n                CreatedBy = model.CreatedBy\n            };\n\n            var notes = new List<string>()\n            {\n            };\n\n            d.UpdatedDate = DateTime.Now;\n            d.UpdatedBy = model.UpdatedBy;\n            d.Name = model.Name;\n            d.Image = model.Image;\n            d.DiaDiem = model.DiaDiem;\n            d.ChuDauTu = model.ChuDauTu;\n            d.NhomDuAn = model.NhomDuAn;\n            d.QuyMo = model.QuyMo;\n\n            d.Keyword = d.Name.ToKeyword();\n\n            if (d.Id == 0)\n            {\n                Context.ProjectGalleries.Add(d);\n            }\n            Context.SaveChanges();\n\n            if (d.Image.HasValue())\n            {\n                FileComponent.ResizeBySizeConfig(d.Image, \"zoom\", new[] { \"600x480\" });\n            }\n\n            //DeleteCaching\n            LogEdit(\"cập nhật ProjectGalleries\", \"ProjectGallery\", d.Id.ToString(), notes);\n\n            return new CommandResult<ProjectGalleryViewModel>(ProjectGalleryOne(d.Id));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 79,
+        "end_line": 82,
+        "start_byte_offset": 2028,
+        "end_byte_offset": 2255,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm password\")]\n        [Compare(\"Password\", ErrorMessage = \"The password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 49,
+        "end_line": 58,
+        "start_byte_offset": 1583,
+        "end_byte_offset": 2144,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteEmployeeProjectGalleryByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\", arr);\n            Context.Database.ExecuteSqlCommand(\n                \"update EmployeeProjectGalleries set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogDelete(\"xóa EmployeeProjectGalleries\", \"EmployeeProjectGallery\", string.Join(\"; \", ids));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 267,
+        "end_line": 270,
+        "start_byte_offset": 10445,
+        "end_byte_offset": 10721,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryModels.cs",
+      "source_sha256": "29f4e0846972c96a517c9adb8fe2badebf5b202eb94c08a9f2208f283cb439da",
+      "range": {
+        "kind": "text",
+        "start_line": 29,
+        "end_line": 32,
+        "start_byte_offset": 925,
+        "end_byte_offset": 1024,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class EmployeeProjectGalleryEditModel : EmployeeProjectGallery\n    {\n        //Columns\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 248,
+        "end_line": 251,
+        "start_byte_offset": 9697,
+        "end_byte_offset": 9973,
+        "start_byte_column": 8,
+        "end_byte_column": 51
+      },
+      "content": "[DataType(DataType.Password)]\n        [Display(Name = \"Confirm new password\")]\n        [System.ComponentModel.DataAnnotations.Compare(\"NewPassword\", ErrorMessage = \"The new password and confirmation password do not match.\")]\n        public string ConfirmPassword { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 13,
+        "start_byte_offset": 266,
+        "end_byte_offset": 313,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 53,
+        "end_line": 55,
+        "start_byte_offset": 1644,
+        "end_byte_offset": 1654,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 184,
+        "end_line": 184,
+        "start_byte_offset": 13910,
+        "end_byte_offset": 13977,
+        "start_byte_column": 8,
+        "end_byte_column": 75
+      },
+      "content": "public virtual DbSet<ProjectGallery> ProjectGalleries { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendix.cs",
+      "source_sha256": "eb2f9947d0033abab14c6a3ebc16fc14f5c780674b0de8753855fb6d11138f62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractAppendixAllowance.cs",
+      "source_sha256": "c3d97277628461dadc7884eaf3afcd2c363efc37eb3d9239b5b0d4991061a12f",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryOne.cs",
+      "source_sha256": "e2cd086c8645ba94bff4ade56973999f2210159efde4f91dcd595f4e5b7602a6",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 19,
+        "start_byte_offset": 276,
+        "end_byte_offset": 593,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public EmployeeProjectGalleryView EmployeeProjectGalleryOne(int id)\n        {\n            CheckDbConnect();\n            var item = Context.Database.SqlQuery<EmployeeProjectGalleryView>(\"select top 1 * from EmployeeProjectGalleryViews where Id = \" + id).FirstOrDefault();\n           \n            return item;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractLaborAllowance.cs",
+      "source_sha256": "86847e7b0fc918a43bf87b288f9aeadaac70830d17022d7b41da935e43b548d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryModels.cs",
+      "source_sha256": "e546e12b7aee23245c8472fc7becde495bdc0d613280167e848fa619c9c5eddf",
+      "range": {
+        "kind": "text",
+        "start_line": 20,
+        "end_line": 25,
+        "start_byte_offset": 621,
+        "end_byte_offset": 854,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class ProjectGalleryViewModel : ProjectGallery\n    {\n        public BaseItem ObjNhomDuAn { get; set; }\n        public EmployeeBaseView ObjUpdatedBy { get; set; }\n        public EmployeeBaseView ObjCreatedBy { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractProbationReport.cs",
+      "source_sha256": "680d8de82f614c773801ccfef903bd0ff0b39dd5b3674c4de0e571e7478936a6",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryOne.cs",
+      "source_sha256": "8b230ad02ff7d1d75dbc24cfeb937e4707c6af63a61b458a265fa3f8eb393db1",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 32,
+        "start_byte_offset": 264,
+        "end_byte_offset": 1088,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ProjectGalleryViewModel ProjectGalleryOne(int id)\n        {\n            CheckDbConnect();\n            var item = Context.Database.SqlQuery<ProjectGalleryViewModel>(\"select top 1 * from ProjectGalleries where Id = \" + id).FirstOrDefault();\n            if (item != null)\n            {\n                var ids = new List<Guid>();\n                ids.Add(item.UpdatedBy);\n                ids.Add(item.CreatedBy);\n\n                ids = ids.Distinct().ToList();\n                var emps = EmployeeBaseList(new SearchEmployeeModel()\n                {\n                    Ids = ids\n                });\n\n                item.ObjUpdatedBy = emps.FirstOrDefault(x => x.Id == item.UpdatedBy);\n                item.ObjCreatedBy = emps.FirstOrDefault(x => x.Id == item.CreatedBy);\n\n            }\n            return item;\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResign.cs",
+      "source_sha256": "326b80c68a2463e816d5a8d5980a3bd948a99e89e0e9ba95fc280e5590f05577",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 15,
+        "end_line": 47,
+        "start_byte_offset": 385,
+        "end_byte_offset": 1573,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public CommandResult<EmployeeProjectGallery> EmployeeProjectGalleryCommand(EmployeeProjectGalleryEditModel model)\n        {\n            CheckDbConnect();\n            var d = Context.EmployeeProjectGalleries.FirstOrDefault(x => x.Id == model.Id) ??\n                    new EmployeeProjectGallery()\n                    {\n                        Id = 0,\n                        CreatedDate = DateTime.Now,\n                        CreatedBy = model.CreatedBy\n                    }; \n            var notes = new List<string>()\n            {\n            };\n\n            d.UpdatedDate = DateTime.Now;\n            d.UpdatedBy = model.UpdatedBy;\n            d.EmployeeId = model.EmployeeId;\n            d.ProjectId = model.ProjectId;\n            d.TG_Tu = model.TG_Tu;\n            d.TG_Den = model.TG_Den;\n            d.JobTitles = model.JobTitles;\n\n            if (d.Id == 0)\n            {\n                Context.EmployeeProjectGalleries.Add(d);\n            }\n            Context.SaveChanges();\n\n           \n            LogEdit(\"cập nhật EmployeeProjectGalleries\", \"EmployeeProjectGallery\", d.Id.ToString(), notes);\n\n            return new CommandResult<EmployeeProjectGallery>(d);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignDetail.cs",
+      "source_sha256": "4df6411ac5680b451c6b8f2a1f760b521169edbec495ab7563e8fb49085eba2d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 186,
+        "end_line": 186,
+        "start_byte_offset": 14078,
+        "end_byte_offset": 14168,
+        "start_byte_column": 8,
+        "end_byte_column": 98
+      },
+      "content": "public virtual DbSet<EmployeeProjectGalleryView> EmployeeProjectGalleryViews { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluation.cs",
+      "source_sha256": "db60553adecf9355b12e854251661fcfbe2ceb3be631f76185e9e465e0945a71",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/OrganizationController.cs",
+      "source_sha256": "e1f4e61313581f02a31e6060f1259cd6c89d8e7f24cbd4a9512fceab8aad4e15",
+      "range": {
+        "kind": "text",
+        "start_line": 596,
+        "end_line": 601,
+        "start_byte_offset": 22445,
+        "end_byte_offset": 22680,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteProjectPhaseByIds(List<int> ids)\n        {\n            _coreService.DeleteProjectPhaseByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractResignEvaluationDetail.cs",
+      "source_sha256": "789f0fcce0d57db06327be42fda405917d17058806ac8f5ccf197401f2adfa33",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 15,
+        "start_byte_offset": 338,
+        "end_byte_offset": 385,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 47,
+        "end_line": 49,
+        "start_byte_offset": 1573,
+        "end_byte_offset": 1583,
+        "start_byte_column": 9,
+        "end_byte_column": 8
+      },
+      "content": "\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryCommand.cs",
+      "source_sha256": "993db6f53f9860fe1b6bf14c11b854aaf24b7dc9f421a8b88437b8c75f5bcd40",
+      "range": {
+        "kind": "text",
+        "start_line": 58,
+        "end_line": 60,
+        "start_byte_offset": 2144,
+        "end_byte_offset": 2159,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n        \n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/ContractType.cs",
+      "source_sha256": "e93466ec2d7b0420aa8cd2550c2133cf95467455d1dd2e2a592431c1b8f4274e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryMany.cs",
+      "source_sha256": "df4fa1eef7e82256191d2fbeecc28b0746d212203e0d46971207ee52ae88e710",
+      "range": {
+        "kind": "text",
+        "start_line": 94,
+        "end_line": 119,
+        "start_byte_offset": 3339,
+        "end_byte_offset": 4080,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public List<BaseItem> ProjectGalleryBaseList(SearchProjectGalleryModel model)\n        {\n            CheckDbConnect();\n            IQueryable<ProjectGallery> q = Context.ProjectGalleries.Where(x => x.Status >= 0);\n\n            if (model.Keyword.HasValue())\n            {\n                var k = model.Keyword.OptimizeKeyword();\n                q = q.Where(x => x.Keyword.Contains(k));\n            }\n\n            if (model.Ids != null)\n            {\n                q = q.Where(x => model.Ids.Contains(x.Id));\n            }\n\n            var r = q.Select(x => new BaseItem()\n            {\n                Id = x.Id,\n                Name = x.Name\n            });\n\n            r = r.OrderBy(x => x.Name);\n\n            return r.ToList();\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorking.cs",
+      "source_sha256": "c0bf55c7b0ecffa68965cbbbffa480cdfbfeaa2ca84e4e2f2ac4bc47482b0355",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/OrganizationController.cs",
+      "source_sha256": "e1f4e61313581f02a31e6060f1259cd6c89d8e7f24cbd4a9512fceab8aad4e15",
+      "range": {
+        "kind": "text",
+        "start_line": 634,
+        "end_line": 639,
+        "start_byte_offset": 23850,
+        "end_byte_offset": 24109,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteOrganizationProjectPhaseByIds(List<int> ids)\n        {\n            _coreService.DeleteOrganizationProjectPhaseByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmpWorkingExport.cs",
+      "source_sha256": "6aeea7b3756b7929ed159ba465bbadf811dc894288cda6acf7dbc5ba5b9ec1d5",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryMany.cs",
+      "source_sha256": "831f9524b934cb8b1c84d1b0ad85b0ada585ed1e518869d2422861c929d15efa",
+      "range": {
+        "kind": "text",
+        "start_line": 16,
+        "end_line": 62,
+        "start_byte_offset": 374,
+        "end_byte_offset": 2063,
+        "start_byte_column": 8,
+        "end_byte_column": 0
+      },
+      "content": "public QueryResult<EmployeeProjectGalleryViewModel> EmployeeProjectGalleryMany(SearchEmployeeProjectGalleryModel model, OptionResult optionResult)\n        {\n            CheckDbConnect();\n            IQueryable<EmployeeProjectGalleryView> q = Context.EmployeeProjectGalleryViews;\n\n            if (model.Keyword.HasValue())\n            {\n                var k = model.Keyword.OptimizeKeyword();\n                q = q.Where(x => x.Keyword.Contains(k));\n            }\n\n            if (model.Ids != null)\n            {\n                q = q.Where(x => model.Ids.Contains(x.Id));\n            }\n            if (model.EmployeeId.HasValue)\n            {\n                q = q.Where(x => x.EmployeeId == model.EmployeeId.Value);\n            }\n            if (model.ProjectId.HasValue)\n            {\n                q = q.Where(x => x.ProjectId == model.ProjectId.Value);\n            }\n\n            var r = q.Select(x => new EmployeeProjectGalleryViewModel()\n            {\n                Id = x.Id,\n                Name = x.Name,\n                EmployeeId = x.EmployeeId,\n                ChuDauTu = x.ChuDauTu,\n                DiaDiem = x.DiaDiem,\n                JobTitles = x.JobTitles,\n                Image = x.Image,\n                NhomDuAn = x.NhomDuAn,\n                ProjectId = x.ProjectId,\n                QuyMo = x.QuyMo,\n                TG_Den = x.TG_Den,\n                TG_Tu = x.TG_Tu\n            });\n\n            r = r.OrderByDescending(x => x.TG_Tu);\n\n            var result = new QueryResult<EmployeeProjectGalleryViewModel>(r, optionResult);\n\n            var opt = OptionValueBaseList(\"NhomDuAn\");\n            var titles = Context.JobTitles.Where(x => x.Status >= 1).ToList();\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeAuth.cs",
+      "source_sha256": "1532a89a086a0ffb4d2050265afd7cf63f367b249c96c25a1db8a2d85012802c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeBirthdayPostRemindView.cs",
+      "source_sha256": "2022d1e2bc9881d139b4e00e7f700a56c05cca5469e3b25e5bd34791819a592d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs",
+      "source_sha256": "0ed25b53c6782b247ef7e660a30401ab720dc1a201de546882388108317bd1c9",
+      "range": {
+        "kind": "text",
+        "start_line": 185,
+        "end_line": 185,
+        "start_byte_offset": 13986,
+        "end_byte_offset": 14069,
+        "start_byte_column": 8,
+        "end_byte_column": 91
+      },
+      "content": "public virtual DbSet<EmployeeProjectGallery> EmployeeProjectGalleries { get; set; }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeCertificate.cs",
+      "source_sha256": "a21b9e07ed4e492c52c4a37d052166f56fd1243d7765e435177290a7ea04a550",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryModels.cs",
+      "source_sha256": "29f4e0846972c96a517c9adb8fe2badebf5b202eb94c08a9f2208f283cb439da",
+      "range": {
+        "kind": "text",
+        "start_line": 22,
+        "end_line": 27,
+        "start_byte_offset": 687,
+        "end_byte_offset": 919,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "public class EmployeeProjectGalleryViewModel : EmployeeProjectGalleryView\n    {\n        public BaseItem ObjNhomDuAn { get; set; }\n        public string JobTitleStr { get; set; }\n        public string MoTaCongViec { get; set; }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequest.cs",
+      "source_sha256": "f7ec57815cbfc103c28d2858205178e17b5afad6a751a4c797ba8f43f962cc0c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectPhases/ProjectPhaseCommand.cs",
+      "source_sha256": "af82b65ec78fdf746879420315db7c70d74ccabfed23b7e977f6a66d09181434",
+      "range": {
+        "kind": "text",
+        "start_line": 85,
+        "end_line": 94,
+        "start_byte_offset": 2853,
+        "end_byte_offset": 3372,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteProjectPhaseByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\", arr);\n            Context.Database.ExecuteSqlCommand(\n                \"update ProjectPhases set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogDelete(\"xóa project phase\", \"ProjectPhase\", string.Join(\"; \", ids));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDetail.cs",
+      "source_sha256": "1fbc92e66e16b2ba72c7d23073d4ec1a4ef42d177e1d164799dbf220817d414c",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 85,
+        "end_line": 90,
+        "start_byte_offset": 3155,
+        "end_byte_offset": 3402,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteCbWorkHolidaySalaryByIds(List<int> ids)\n        {\n            _cbService.DeleteCbWorkHolidaySalaryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestDocument.cs",
+      "source_sha256": "43ba8635576a6c29a9f6b069a9a80e86587e4cfbb75fb4866b1b2cd26b327db2",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/WorkProcessController.cs",
+      "source_sha256": "bf9f9655a34571e1cfba167ddafb151326c84948a00615127ca3bea3a4d64ab0",
+      "range": {
+        "kind": "text",
+        "start_line": 145,
+        "end_line": 151,
+        "start_byte_offset": 5466,
+        "end_byte_offset": 5705,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteWorkProcessByIds(List<int> ids)\n        {\n            _coreService.DeleteWorkProcessByIds(ids);\n\n            return Json(new CommandResult<object>(true), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestEducationLevel.cs",
+      "source_sha256": "2e937aea2b65576c0d0590d1390ef7d7ad553fd676483abb062c255928f9ec22",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs",
+      "source_sha256": "7112eb8d38174c29f0dc66bbb4fd860436f7cf16902d301adfa4c38a7f485fd7",
+      "range": {
+        "kind": "text",
+        "start_line": 64,
+        "end_line": 65,
+        "start_byte_offset": 2183,
+        "end_byte_offset": 2189,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestExperience.cs",
+      "source_sha256": "4c63eb0dd6cfd1e5a9df66676c9926eb441ca3e34d958a278f93848e3335975e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 140,
+        "end_line": 145,
+        "start_byte_offset": 4943,
+        "end_byte_offset": 5202,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteCbWorkHolidaySalaryDetailByIds(List<int> ids)\n        {\n            _cbService.DeleteCbWorkHolidaySalaryDetailByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestFamilyRelation.cs",
+      "source_sha256": "e973c427adf213342bea6c8e925e9b31ef162792bcd3fb845cb7c8abdd57f411",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/ProcessController.cs",
+      "source_sha256": "447f51a61715d79071317a015360413452f2aa56903ae1a3f3803b9369ce8b85",
+      "range": {
+        "kind": "text",
+        "start_line": 48,
+        "end_line": 53,
+        "start_byte_offset": 1607,
+        "end_byte_offset": 1810,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteProcessByIds(List<int> ids)\n        {\n            _coreService.DeleteProcessByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestHistoryDetail.cs",
+      "source_sha256": "378d125bfc54d664c84034a73bd4e2532efba52e7d8b02f6abf5afef1431b706",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ProcessController.cs",
+      "source_sha256": "b293740cd2b19a96993aac178c54b39d68430669a4d1da68c24cab4a1cfd206a",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 50,
+        "start_byte_offset": 1391,
+        "end_byte_offset": 1594,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteProcessByIds(List<int> ids)\n        {\n            _coreService.DeleteProcessByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestHistoryEducationLevel.cs",
+      "source_sha256": "ad40e93cdbda4a3986cb15b710a6ea602732945baf0c9f65bc1b2094864f363a",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/OrganizationProjectPhases/OrganizationProjectPhaseCommand.cs",
+      "source_sha256": "bcdbe9a0d39a9bf76e4da90a378db9247712ad1865930909be1865b7572de0d6",
+      "range": {
+        "kind": "text",
+        "start_line": 83,
+        "end_line": 92,
+        "start_byte_offset": 3212,
+        "end_byte_offset": 3770,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public void DeleteOrganizationProjectPhaseByIds(List<int> ids, Guid userId)\n        {\n            CheckDbConnect();\n            var arr = ids.Select(x => \"'\" + x + \"'\").ToList();\n            var idStr = string.Join(\"','\", arr);\n            Context.Database.ExecuteSqlCommand(\n                \"update OrganizationProjectPhases set Status = -1, UpdatedBy = '\" + userId + \"', UpdatedDate = getdate() \" +\n                \"where Id in (\" + idStr + \")\");\n            LogDelete(\"xóa OrgProjectphases\", \"OrganizationProjectPhase\", string.Join(\"; \", ids));\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestHistoryExperience.cs",
+      "source_sha256": "c010ef3b8dc01806b2b59f647874a109289deab08feeadc04f4b131e58679bd8",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/OrganizationController.cs",
+      "source_sha256": "e1f4e61313581f02a31e6060f1259cd6c89d8e7f24cbd4a9512fceab8aad4e15",
+      "range": {
+        "kind": "text",
+        "start_line": 322,
+        "end_line": 327,
+        "start_byte_offset": 12693,
+        "end_byte_offset": 12928,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteOrganizationByIds(List<int> ids)\n        {\n            _coreService.DeleteOrganizationByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestHistoryFamilyRelation.cs",
+      "source_sha256": "19f3d2142fdcc2e243d46674cd4e4623cf0a0a1ed4664478285adf1fb834c638",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 626,
+        "end_line": 631,
+        "start_byte_offset": 21088,
+        "end_byte_offset": 21329,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteTrainingProgramByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingProgramByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeChangeRequestWorkProcess.cs",
+      "source_sha256": "799fe9004d9079e957353817c53d2ae294c937fd21d18be3f5d453e11ca29c46",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Employee/DecisionController.cs",
+      "source_sha256": "2a1133143656a9dea8f526b6489ac9c4084e1008b6c98d5ec6e0bbc72ae0ca1b",
+      "range": {
+        "kind": "text",
+        "start_line": 68,
+        "end_line": 73,
+        "start_byte_offset": 2454,
+        "end_byte_offset": 2697,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteDelegacyDecisionByIds(List<int> ids)\n        {\n            _coreService.DeleteDelegacyDecisionByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeDependentPerson.cs",
+      "source_sha256": "c8b356e35ade27684b84d13fb87d51cd0d6b865e79be8ce9b47c21a69d0ce11d",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/HelpController.cs",
+      "source_sha256": "35a60c1788ed3eac981b8d9bb4e3ae15391e05bc3060e969381f58d4c42b36fe",
+      "range": {
+        "kind": "text",
+        "start_line": 87,
+        "end_line": 92,
+        "start_byte_offset": 2699,
+        "end_byte_offset": 2896,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteHelpByIds(List<int> ids)\n        {\n            _coreService.DeleteHelpByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeDocument.cs",
+      "source_sha256": "ab2a7804a8a750b9fe8023531ece44b1348f7ec5bc4158ecf1a928ead950ae62",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/General/OrganizationController.cs",
+      "source_sha256": "e1f4e61313581f02a31e6060f1259cd6c89d8e7f24cbd4a9512fceab8aad4e15",
+      "range": {
+        "kind": "text",
+        "start_line": 683,
+        "end_line": 688,
+        "start_byte_offset": 25521,
+        "end_byte_offset": 25766,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteOrganizationGroupByIds(List<int> ids)\n        {\n            _coreService.DeleteOrganizationGroupByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeEducationLevel.cs",
+      "source_sha256": "f628104f93fd31d5d948975f9ee23f3f6993f54499feda9fbe6f881ab62888a4",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs",
+      "source_sha256": "68e97def10ffb12d7a43c9ddb2df3ff10201f709cebd88ab4fa3139e6545b555",
+      "range": {
+        "kind": "text",
+        "start_line": 55,
+        "end_line": 60,
+        "start_byte_offset": 2102,
+        "end_byte_offset": 2375,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteManeuveSalaryCoefficientByIds(List<int> ids)\n        {\n            var result = _manService.DeleteManeuveSalaryCoefficientByIds(ids, _authData.EmployeeId);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeExperience.cs",
+      "source_sha256": "0bf75de85aa045cabd76fa9360975a4996ebe371924542da639dd9c1bbf1c8d7",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/WorkHolidayController.cs",
+      "source_sha256": "49e9efcaaff7b9862032df081ece475f297aee9e719c284aff38adf4bc1b6b4c",
+      "range": {
+        "kind": "text",
+        "start_line": 252,
+        "end_line": 257,
+        "start_byte_offset": 8343,
+        "end_byte_offset": 8606,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteCbWorkHolidayRequestSummaryByIds(List<int> ids)\n        {\n            _cbService.DeleteCbWorkHolidayRequestSummaryByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeFamilyRelation.cs",
+      "source_sha256": "22d48a6e0ccb378aef71d45b70f9dc6ebe54496a03ff3ea81456297cbfdafe7b",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Developer/ImportController.cs",
+      "source_sha256": "0b65217ffcbdb9062b1a4d6cde90ae9c5fe60d5c807aeb88217c0bbeb51865d8",
+      "range": {
+        "kind": "text",
+        "start_line": 45,
+        "end_line": 50,
+        "start_byte_offset": 1477,
+        "end_byte_offset": 1696,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteImportStructureByIds(List<int> ids)\n        {\n            _coreService.DeleteImportStructureByIds(ids);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeForAllowance.cs",
+      "source_sha256": "fe6b0fc39c10c2e2a8b00bbce551e85b8193d7ea9d3263f7b505c1e933e808c1",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/CB/SalaryController.cs",
+      "source_sha256": "7ffb922ee3754ba5b53e69fabd3e543860832837e32f10618b4be1572880900a",
+      "range": {
+        "kind": "text",
+        "start_line": 232,
+        "end_line": 237,
+        "start_byte_offset": 8747,
+        "end_byte_offset": 8975,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteCbGrossSalaryByIds(List<int> ids)\n        {\n            var result = _cbService.DeleteCbGrossSalaryByIds(ids);\n            return Json(result, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeForInsuranceHealthCost.cs",
+      "source_sha256": "86a9f772d034cab5fa2a25fb828c54905ddde18e889e7c9c23504ee77278a30e",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Training/TrainingController.cs",
+      "source_sha256": "2c1d6294147aab0d4ba8c96c5ad216258f141fa84d6bb11d8622082affafe4fd",
+      "range": {
+        "kind": "text",
+        "start_line": 893,
+        "end_line": 898,
+        "start_byte_offset": 31166,
+        "end_byte_offset": 31422,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult DeleteTrainingRoadMapProgramlByIds(List<int> ids)\n        {\n            _tranService.DeleteTrainingRoadMapProgramByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeForLeaveEmployeeView.cs",
+      "source_sha256": "c30af9c52c10e44ff9e179978f1162e0e336639c9c4432442f80bb106ac7e072",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeLaborGrade.cs",
+      "source_sha256": "5271197e8bba1f9fe1b7e45baa76e9e0f2d8715e9fa9eba04345e2ed9141c496",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryMany.cs",
+      "source_sha256": "831f9524b934cb8b1c84d1b0ad85b0ada585ed1e518869d2422861c929d15efa",
+      "range": {
+        "kind": "text",
+        "start_line": 13,
+        "end_line": 16,
+        "start_byte_offset": 326,
+        "end_byte_offset": 374,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryMany.cs",
+      "source_sha256": "831f9524b934cb8b1c84d1b0ad85b0ada585ed1e518869d2422861c929d15efa",
+      "range": {
+        "kind": "text",
+        "start_line": 62,
+        "end_line": 66,
+        "start_byte_offset": 2063,
+        "end_byte_offset": 2137,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "            \n\n            foreach (var item in result.Many)\n            {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryOne.cs",
+      "source_sha256": "e2cd086c8645ba94bff4ade56973999f2210159efde4f91dcd595f4e5b7602a6",
+      "range": {
+        "kind": "text",
+        "start_line": 11,
+        "end_line": 13,
+        "start_byte_offset": 229,
+        "end_byte_offset": 276,
+        "start_byte_column": 4,
+        "end_byte_column": 8
+      },
+      "content": "public partial class CoreService\n    {\n        "
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/Employees/EmployeeProjectGalleries/EmployeeProjectGalleryOne.cs",
+      "source_sha256": "e2cd086c8645ba94bff4ade56973999f2210159efde4f91dcd595f4e5b7602a6",
+      "range": {
+        "kind": "text",
+        "start_line": 19,
+        "end_line": 20,
+        "start_byte_offset": 593,
+        "end_byte_offset": 599,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeMSTView.cs",
+      "source_sha256": "bdd84beb432c8b316c1ffee57b71574fe667e61441eeb3af07aaf24e420129e9",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/WorkController.cs",
+      "source_sha256": "8a2dfe450c6c21cfe7b70ec3b8962a101538418ca942429f7d5569327b744057",
+      "range": {
+        "kind": "text",
+        "start_line": 265,
+        "end_line": 270,
+        "start_byte_offset": 9036,
+        "end_byte_offset": 9303,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "[HttpPost]\n        public ActionResult deleteWorkPlanEmployeeByIds(List<int> ids)\n        {\n            _manService.DeleteWorkPlanEmployeeByIds(ids, _authData.EmployeeId);\n            return Json(new CommandResult<bool>(true), JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "DBContexts/HRIS/DBContext.Core/Entities/Employee/EmployeeMissingDocument.cs",
+      "source_sha256": "103c24d07bbaa4c8232a139b3a719b7606a1c73425cc6296d6f6487982423357",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 8,
+        "start_byte_offset": 0,
+        "end_byte_offset": 422,
+        "start_byte_column": 0,
+        "end_byte_column": 80
+      },
+      "content": "//------------------------------------------------------------------------------\n// <auto-generated>\n//     This code was generated from a template.\n//\n//     Manual changes to this file may cause unexpected behavior in your application.\n//     Manual changes to this file will be overwritten if the code is regenerated.\n// </auto-generated>\n//------------------------------------------------------------------------------"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Controllers/Maneuve/ManeuveController.cs",
+      "source_sha256": "44623652eba9534767d5abdc47b96860d18d1f605bfe547a1b11c6d506fada72",
+      "range": {
+        "kind": "text",
+        "start_line": 131,
+        "end_line": 135,
+        "start_byte_offset": 4203,
+        "end_byte_offset": 4418,
+        "start_byte_column": 8,
+        "end_byte_column": 9
+      },
+      "content": "public ActionResult DeleteManeuveStageByIds(List<int> ids)\n        {\n            _manService.DeleteManeuveStageByIds(ids, _authData.EmployeeId);\n            return Json(true, JsonRequestBehavior.AllowGet);\n        }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryOne.cs",
+      "source_sha256": "8b230ad02ff7d1d75dbc24cfeb937e4707c6af63a61b458a265fa3f8eb393db1",
+      "range": {
+        "kind": "text",
+        "start_line": 32,
+        "end_line": 33,
+        "start_byte_offset": 1088,
+        "end_byte_offset": 1094,
+        "start_byte_column": 9,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/ManageViewModels.cs",
+      "source_sha256": "735daba0dcf4cd04484ea948ba279d6284d0b4581c82f6a7871b06bd48ece997",
+      "range": {
+        "kind": "text",
+        "start_line": 251,
+        "end_line": 252,
+        "start_byte_offset": 9973,
+        "end_byte_offset": 9979,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "Webs/HRM/Models/AccountViewModels.cs",
+      "source_sha256": "7902f21bf047c7e927708dd2f780b9b247dbd727f0b84c7a8b05adb1b359da65",
+      "range": {
+        "kind": "text",
+        "start_line": 82,
+        "end_line": 83,
+        "start_byte_offset": 2255,
+        "end_byte_offset": 2261,
+        "start_byte_column": 51,
+        "end_byte_column": 5
+      },
+      "content": "\n    }"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 0
+}

@@ -1,0 +1,518 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "items": [
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 33,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 15
+      },
+      "content": "use clap::{Arg, ArgAction};\nuse roff::{Inline, Roff, bold, italic, roman};\n\npub(crate) fn subcommand_heading(cmd: &clap::Command) -> &str {\n    match cmd.get_subcommand_help_heading() {\n        Some(title) => title,\n        None => \"SUBCOMMANDS\",\n    }\n}\n\npub(crate) fn about(roff: &mut Roff, cmd: &clap::Command) {\n    let name = cmd.get_display_name().unwrap_or_else(|| cmd.get_name());\n    let s = match cmd.get_about().or_else(|| cmd.get_long_about()) {\n        Some(about) => format!(\"{name} - {about}\"),\n        None => name.to_owned(),\n    };\n    roff.text([roman(s)]);\n}\n\npub(crate) fn description(roff: &mut Roff, cmd: &clap::Command) {\n    if let Some(about) = cmd.get_long_about().or_else(|| cmd.get_about()) {\n        for line in about.to_string().lines() {\n            if line.trim().is_empty() {\n                roff.control(\"PP\", []);\n            } else {\n                roff.text([roman(line)]);\n            }\n        }\n    }\n}\n\npub(crate) fn synopsis(roff: &mut Roff, cmd: &clap::Command) {\n    let name = "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/tests/testsuite/roff.rs",
+      "source_sha256": "f081483f43a46cd159666fe86ff14b5d57376ca66739d83a376fb2979bc11d17",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 43,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1024,
+        "start_byte_column": 0,
+        "end_byte_column": 13
+      },
+      "content": "use crate::common;\n\n#[test]\nfn basic() {\n    let name = \"my-app\";\n    let cmd = common::basic_command(name);\n    common::assert_matches(snapbox::file![\"../snapshots/basic.bash.roff\"], cmd);\n}\n\n#[test]\nfn feature_sample() {\n    let name = \"my-app\";\n    let cmd = common::feature_sample_command(name);\n    common::assert_matches(snapbox::file![\"../snapshots/feature_sample.bash.roff\"], cmd);\n}\n\n#[test]\nfn special_commands() {\n    let name = \"my-app\";\n    let cmd = common::special_commands_command(name);\n    common::assert_matches(\n        snapbox::file![\"../snapshots/special_commands.bash.roff\"],\n        cmd,\n    );\n}\n\n#[test]\nfn quoting() {\n    let name = \"my-app\";\n    let cmd = common::quoting_command(name);\n    common::assert_matches(snapbox::file![\"../snapshots/quoting.bash.roff\"], cmd);\n}\n\n#[test]\nfn aliases() {\n    let name = \"my-app\";\n    let cmd = common::aliases_command(name);\n    common::assert_matches(snapbox::file![\"../snapshots/aliases.bash.roff\"], cmd);\n}\n\n#[test]\nfn sub_subcommands() {\n    let name "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 513,
+        "end_line": 526,
+        "start_byte_offset": 15604,
+        "end_byte_offset": 16046,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn option_sort_key(arg: &Arg) -> (usize, String) {\n    let key = if let Some(x) = arg.get_short() {\n        let mut s = x.to_ascii_lowercase().to_string();\n        s.push(if x.is_ascii_lowercase() { '0' } else { '1' });\n        s\n    } else if let Some(x) = arg.get_long() {\n        x.to_owned()\n    } else {\n        let mut s = '{'.to_string();\n        s.push_str(arg.get_id().as_str());\n        s\n    };\n    (arg.get_display_order(), key)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 221,
+        "end_line": 269,
+        "start_byte_offset": 6860,
+        "end_byte_offset": 8661,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub(crate) fn options(roff: &mut Roff, items: &[&Arg]) {\n    let mut sorted_items = items.to_vec();\n    sorted_items.sort_by_key(|opt| option_sort_key(opt));\n\n    for opt in sorted_items.iter().filter(|a| !a.is_positional()) {\n        let mut header = match (opt.get_short(), opt.get_long()) {\n            (Some(short), Some(long)) => {\n                vec![short_option(short), roman(\", \"), long_option(long)]\n            }\n            (Some(short), None) => vec![short_option(short)],\n            (None, Some(long)) => vec![long_option(long)],\n            (None, None) => vec![],\n        };\n\n        let arg_range = opt.get_num_args().expect(\"built\");\n        if arg_range.takes_values() {\n            if let Some(value_names) = &opt.get_value_names() {\n                let (lhs, rhs) = option_value_markers(opt);\n\n                header.push(roman(lhs));\n                for (i, name) in value_names.iter().enumerate() {\n                    if i > 0 {\n                        header.push(italic(\" \"));\n                    }\n\n                    let mut val = format!(\"<{name}>\");\n\n                    // If this is the last value and it's variadic, add \"...\"\n                    let is_last = i == value_names.len() - 1;\n\n                    if is_last && arg_range.max_values() > value_names.len() {\n                        val.push_str(\"...\");\n                    }\n                    header.push(italic(val));\n                }\n                header.push(roman(rhs));\n            }\n        }\n\n        if let Some(defs) = option_default_values(opt) {\n            header.push(roman(\" \"));\n            header.push(roman(defs));\n        }\n\n        let mut body = vec![];\n        let mut arg_help_written = false;\n        if let Some(help) = option_help(opt) {\n            arg_help_written = true;\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 418,
+        "end_line": 420,
+        "start_byte_offset": 13092,
+        "end_byte_offset": 13160,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn short_option(opt: char) -> Inline {\n    bold(format!(\"-{opt}\"))\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 111,
+        "end_line": 138,
+        "start_byte_offset": 3311,
+        "end_byte_offset": 4202,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn render_synopsis_option(line: &mut Vec<Inline>, opt: &Arg) {\n    let (lhs, rhs) = option_markers(opt);\n    match (opt.get_short(), opt.get_long()) {\n        (Some(short), Some(long)) => {\n            line.push(roman(lhs));\n            line.push(bold(format!(\"-{short}\")));\n            line.push(roman(\"|\"));\n            line.push(bold(format!(\"--{long}\")));\n            line.push(roman(rhs));\n        }\n        (Some(short), None) => {\n            line.push(roman(lhs));\n            line.push(bold(format!(\"-{short} \")));\n            line.push(roman(rhs));\n        }\n        (None, Some(long)) => {\n            line.push(roman(lhs));\n            line.push(bold(format!(\"--{long}\")));\n            line.push(roman(rhs));\n        }\n        (None, None) => return,\n    }\n\n    if matches!(opt.get_action(), ArgAction::Count) {\n        line.push(roman(\"...\"));\n    }\n    line.push(roman(\" \"));\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 192,
+        "end_line": 247,
+        "start_byte_offset": 5514,
+        "end_byte_offset": 7324,
+        "start_byte_column": 17,
+        "end_byte_column": 0
+      },
+      "content": "ata into arguments for a .TH macro.\n    fn title_args(&self) -> Vec<&str> {\n        vec![\n            &self.title,\n            &self.section,\n            &self.date,\n            &self.source,\n            &self.manual,\n        ]\n    }\n\n    /// Render the NAME section into the writer.\n    pub fn render_name_section(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_name_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_name_section(&self, roff: &mut Roff) {\n        roff.control(\"SH\", [\"NAME\"]);\n        render::about(roff, &self.cmd);\n    }\n\n    /// Render the SYNOPSIS section into the writer.\n    pub fn render_synopsis_section(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_synopsis_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_synopsis_section(&self, roff: &mut Roff) {\n        roff.control(\"SH\", [\"SYNOPSIS\"]);\n        render::synopsis(roff, &self.cmd);\n    }\n\n    /// Render the DESCRIPTION section into the writer.\n    pub fn render_description_section(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_description_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_description_section(&self, roff: &mut Roff) {\n        roff.control(\"SH\", [\"DESCRIPTION\"]);\n        render::description(roff, &self.cmd);\n    }\n\n    /// Render the OPTIONS section into the writer.\n    pub fn render_options_section(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_options_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_options_section(&self, roff: &mut Roff) {\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 182,
+        "end_line": 186,
+        "start_byte_offset": 5206,
+        "end_byte_offset": 5394,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn render_title(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_title(&mut roff);\n        roff.to_writer(w)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 151,
+        "end_line": 179,
+        "start_byte_offset": 4240,
+        "end_byte_offset": 5158,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn render(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_title(&mut roff);\n        self._render_name_section(&mut roff);\n        self._render_synopsis_section(&mut roff);\n        self._render_description_section(&mut roff);\n\n        if app_has_arguments(&self.cmd) {\n            self._render_options_section(&mut roff);\n        }\n\n        if app_has_subcommands(&self.cmd) {\n            self._render_subcommands_section(&mut roff);\n        }\n\n        if self.cmd.get_after_long_help().is_some() || self.cmd.get_after_help().is_some() {\n            self._render_extra_section(&mut roff);\n        }\n\n        if app_has_version(&self.cmd) {\n            self._render_version_section(&mut roff);\n        }\n\n        if self.cmd.get_author().is_some() {\n            self._render_authors_section(&mut roff);\n        }\n\n        roff.to_writer(w)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 283,
+        "end_line": 332,
+        "start_byte_offset": 8527,
+        "end_byte_offset": 10214,
+        "start_byte_column": 91,
+        "end_byte_column": 1
+      },
+      "content": "r> {\n        let mut roff = Roff::default();\n        self._render_subcommands_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_subcommands_section(&self, roff: &mut Roff) {\n        let heading = subcommand_heading(&self.cmd);\n        roff.control(\"SH\", [heading]);\n        render::subcommands(roff, &self.cmd, &self.section);\n    }\n\n    /// Render the EXTRA section into the writer.\n    pub fn render_extra_section(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_extra_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_extra_section(&self, roff: &mut Roff) {\n        roff.control(\"SH\", [\"EXTRA\"]);\n        render::after_help(roff, &self.cmd);\n    }\n\n    /// Render the VERSION section into the writer.\n    pub fn render_version_section(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_version_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_version_section(&self, roff: &mut Roff) {\n        let version = roman(render::version(&self.cmd));\n        roff.control(\"SH\", [\"VERSION\"]);\n        roff.text([version]);\n    }\n\n    /// Render the AUTHORS section into the writer.\n    pub fn render_authors_section(&self, w: &mut dyn Write) -> Result<(), std::io::Error> {\n        let mut roff = Roff::default();\n        self._render_authors_section(&mut roff);\n        roff.to_writer(w)\n    }\n\n    fn _render_authors_section(&self, roff: &mut Roff) {\n        let author = roman(self.cmd.get_author().unwrap_or_default());\n        roff.control(\"SH\", [\"AUTHORS\"]);\n        roff.text([author]);\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 247,
+        "end_line": 283,
+        "start_byte_offset": 7324,
+        "end_byte_offset": 8527,
+        "start_byte_column": 0,
+        "end_byte_column": 91
+      },
+      "content": "        let help_headings = self\n            .cmd\n            .get_arguments()\n            .filter(|a| !a.is_hide_set())\n            .filter_map(|arg| arg.get_help_heading())\n            .fold(vec![], |mut acc, header| {\n                if !acc.contains(&header) {\n                    acc.push(header);\n                }\n\n                acc\n            });\n\n        let (args, mut args_with_heading) =\n            self.cmd\n                .get_arguments()\n                .filter(|a| !a.is_hide_set())\n                .partition::<Vec<_>, _>(|a| a.get_help_heading().is_none());\n\n        if !args.is_empty() {\n            roff.control(\"SH\", [\"OPTIONS\"]);\n            render::options(roff, &args);\n        }\n\n        for heading in help_headings {\n            let args;\n            (args, args_with_heading) = args_with_heading\n                .into_iter()\n                .partition(|&a| a.get_help_heading() == Some(heading));\n\n            roff.control(\"SH\", [heading.to_uppercase().as_str()]);\n            render::options(roff, &args);\n        }\n    }\n\n    /// Render the SUBCOMMANDS section into the writer.\n    pub fn render_subcommands_section(&self, w: &mut dyn Write) -> Result<(), std::io::Erro"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 146,
+        "end_line": 151,
+        "start_byte_offset": 4035,
+        "end_byte_offset": 4240,
+        "start_byte_column": 0,
+        "end_byte_column": 4
+      },
+      "content": "impl Man {\n    /// Render a full manual page into the writer.\n    ///\n    /// If customization is needed, you can call the individual sections you want and mix them into\n    /// your own ROFF content.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 179,
+        "end_line": 182,
+        "start_byte_offset": 5158,
+        "end_byte_offset": 5206,
+        "start_byte_column": 5,
+        "end_byte_column": 4
+      },
+      "content": "\n\n    /// Render the title into the writer.\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 186,
+        "end_line": 192,
+        "start_byte_offset": 5394,
+        "end_byte_offset": 5514,
+        "start_byte_column": 5,
+        "end_byte_column": 17
+      },
+      "content": "\n\n    fn _render_title(&self, roff: &mut Roff) {\n        roff.control(\"TH\", self.title_args());\n    }\n\n    // Turn metad"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 163,
+        "end_line": 185,
+        "start_byte_offset": 4847,
+        "end_byte_offset": 5457,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn render_synopsis_arg(arg: &Arg) -> Vec<Inline> {\n    if arg.is_positional() {\n        let value = arg\n            .get_value_names()\n            .map(|v| v.join(\" \"))\n            .unwrap_or_else(|| arg.get_id().as_str().to_owned());\n        return vec![italic(value)];\n    }\n\n    let mut inline = if let Some(long) = arg.get_long() {\n        vec![bold(format!(\"--{long}\"))]\n    } else if let Some(short) = arg.get_short() {\n        vec![bold(format!(\"-{short}\"))]\n    } else {\n        vec![]\n    };\n\n    if matches!(arg.get_action(), ArgAction::Count) {\n        inline.push(roman(\"...\"));\n    }\n\n    inline\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2002,
+        "end_line": 2005,
+        "start_byte_offset": 64557,
+        "end_byte_offset": 64727,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn long_about(mut self, long_about: impl IntoResettable<StyledStr>) -> Self {\n        self.long_about = long_about.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/error/mod.rs",
+      "source_sha256": "e1884c15bf526ad1334c39494a0ba0cf9652c2fa5b0a554367bc3c6373e93fe8",
+      "range": {
+        "kind": "text",
+        "start_line": 300,
+        "end_line": 302,
+        "start_byte_offset": 9081,
+        "end_byte_offset": 9160,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn render(&self) -> StyledStr {\n        self.formatted().into_owned()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1097,
+        "end_line": 1099,
+        "start_byte_offset": 36554,
+        "end_byte_offset": 36636,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn render_version(&self) -> String {\n        self._render_version(false)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1122,
+        "end_line": 1124,
+        "start_byte_offset": 37349,
+        "end_byte_offset": 37435,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn render_long_version(&self) -> String {\n        self._render_version(true)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 1,
+        "end_line": 32,
+        "start_byte_offset": 0,
+        "end_byte_offset": 1861,
+        "start_byte_column": 0,
+        "end_byte_column": 59
+      },
+      "content": "//! # Documentation: FAQ\n//!\n//! 1. [Comparisons](#comparisons)\n//!    1. [How does `clap` compare to structopt?](#how-does-clap-compare-to-structopt)\n//!    2. [What are some reasons to use `clap`? (The Pitch)](#what-are-some-reasons-to-use-clap-the-pitch)\n//!    3. [What are some reasons *not* to use `clap`? (The Anti Pitch)](#what-are-some-reasons-not-to-use-clap-the-anti-pitch)\n//!    4. [Reasons to use `clap`](#reasons-to-use-clap)\n//! 2. [How many approaches are there to create a parser?](#how-many-approaches-are-there-to-create-a-parser)\n//! 3. [When should I use the builder vs derive APIs?](#when-should-i-use-the-builder-vs-derive-apis)\n//! 4. [Why is there a default subcommand of help?](#why-is-there-a-default-subcommand-of-help)\n//!\n//! ### Comparisons\n//!\n//! First, let me say that these comparisons are highly subjective, and not meant\n//! in a critical or harsh manner. All the argument parsing libraries out there (to\n//! include `clap`) have their own strengths and weaknesses. Sometimes it just\n//! comes down to personal taste when all other factors are equal. When in doubt,\n//! try them all and pick one that you enjoy :). There's plenty of room in the Rust\n//! community for multiple implementations!\n//!\n//! For less detailed but more broad comparisons, see\n//! [argparse-benchmarks](https://github.com/rust-cli/argparse-benchmarks-rs).\n//!\n//! #### How does `clap` compare to [structopt](https://github.com/TeXitoi/structopt)?\n//!\n//! Simple! `clap` *is* `structopt`.  `structopt` started as a derive API built on\n//! top of clap v2.  With clap v3, we've forked structopt and integrated it\n//! directly into clap.  structopt is in\n//! [maintenance mode](https://github.com/TeXitoi/structopt/issues/516#issuecomment-989566094)\n//! with the release of `clap_derive`.\n//!\n//! The benefits of integrating `structopt` and `clap` are:"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 101,
+        "end_line": 125,
+        "start_byte_offset": 2689,
+        "end_byte_offset": 3421,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "impl Man {\n    /// Generate the filename of the manual page\n    #[must_use]\n    pub fn get_filename(&self) -> String {\n        format!(\n            \"{}.{}\",\n            self.cmd\n                .get_display_name()\n                .unwrap_or_else(|| self.cmd.get_name()),\n            self.section\n        )\n    }\n\n    /// [Renders](Man::render) the manual page and writes it to a file\n    pub fn generate_to(\n        &self,\n        out_dir: impl AsRef<std::path::Path>,\n    ) -> Result<std::path::PathBuf, std::io::Error> {\n        let filepath = out_dir.as_ref().join(self.get_filename());\n        let mut file = std::fs::File::create(&filepath)?;\n        self.render(&mut file)?;\n        file.flush()?;\n        Ok(filepath)\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_faq.rs",
+      "source_sha256": "0e0f0be157519fb7a91934d3750c000565055d549f0da1220de9445285bda126",
+      "range": {
+        "kind": "text",
+        "start_line": 54,
+        "end_line": 83,
+        "start_byte_offset": 3847,
+        "end_byte_offset": 5698,
+        "start_byte_column": 0,
+        "end_byte_column": 98
+      },
+      "content": "//!  * In addition to the point above, you don't want to sacrifice performance to get all those nice features.\n//!  * You have complex requirements/conflicts between your various valid args.\n//!  * You want to use subcommands (although other libraries also support subcommands, they are not nearly as feature rich as those provided by `clap`).\n//!  * You want some sort of custom validation built into the argument parsing process, instead of as part of your application (which allows for earlier failures, better error messages, more cohesive experience, etc.).\n//!\n//! ### How many approaches are there to create a parser?\n//!\n//! The following APIs are supported:\n//! - [Derive][crate::_derive::_tutorial]\n//! - [Builder][crate::_tutorial]\n//!\n//! Previously, we supported:\n//! - [YAML](https://github.com/clap-rs/clap/issues/3087)\n//! - [docopt](http://docopt.org/)-inspired [usage parser](https://github.com/clap-rs/clap/issues/3086)\n//! - [`clap_app!`](https://github.com/clap-rs/clap/issues/2835)\n//!\n//! There are also experiments with other APIs:\n//! - [fncmd](https://github.com/yuhr/fncmd): function attribute\n//! - [clap-serde](https://github.com/aobatact/clap-serde): create a `Command` from a deserializer\n//!\n//! ### When should I use the builder vs derive APIs?\n//!\n//! Our default answer is to use the [Derive API][crate::_derive::_tutorial]:\n//! - Easier to read, write, and modify\n//! - Easier to keep the argument declaration and reading of argument in sync\n//! - Easier to reuse, e.g. [clap-verbosity-flag](https://crates.io/crates/clap-verbosity-flag)\n//!\n//! The [Builder API][crate::_tutorial] is a lower-level API that someone might want to use for\n//! - Faster compile times if you aren't already using other procedural macros\n//! - More flexibility, e.g. you can look up the [argument's values][crate::ArgMatches::get_many],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/lib.rs",
+      "source_sha256": "fccb7a1fa656af239ec1e2aebb643e9a8be62a2dcf5639b162f9cb019a4072f2",
+      "range": {
+        "kind": "text",
+        "start_line": 9,
+        "end_line": 9,
+        "start_byte_offset": 283,
+        "end_byte_offset": 294,
+        "start_byte_column": 0,
+        "end_byte_column": 11
+      },
+      "content": "mod render;"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/arg.rs",
+      "source_sha256": "4c2281170249a34878ddab824c70e5a80a41f4eb11ac0e8b6f58303d3f01d2d8",
+      "range": {
+        "kind": "text",
+        "start_line": 4176,
+        "end_line": 4243,
+        "start_byte_offset": 142477,
+        "end_byte_offset": 144302,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "impl Arg {\n    /// Get the name of the argument\n    #[inline]\n    pub fn get_id(&self) -> &Id {\n        &self.id\n    }\n\n    /// Get the help specified for this argument, if any\n    #[inline]\n    pub fn get_help(&self) -> Option<&StyledStr> {\n        self.help.as_ref()\n    }\n\n    /// Get the long help specified for this argument, if any\n    ///\n    /// # Examples\n    ///\n    /// ```rust\n    /// # use clap_builder as clap;\n    /// # use clap::Arg;\n    /// let arg = Arg::new(\"foo\").long_help(\"long help\");\n    /// assert_eq!(Some(\"long help\".to_owned()), arg.get_long_help().map(|s| s.to_string()));\n    /// ```\n    ///\n    #[inline]\n    pub fn get_long_help(&self) -> Option<&StyledStr> {\n        self.long_help.as_ref()\n    }\n\n    /// Get the placement within help\n    #[inline]\n    pub fn get_display_order(&self) -> usize {\n        self.disp_ord.unwrap_or(999)\n    }\n\n    /// Get the help heading specified for this argument, if any\n    #[inline]\n    pub fn get_help_heading(&self) -> Option<&str> {\n        self.help_heading\n            .as_ref()\n            .map(|s| s.as_deref())\n            .unwrap_or_default()\n    }\n\n    /// Get the short option name for this argument, if any\n    #[inline]\n    pub fn get_short(&self) -> Option<char> {\n        self.short\n    }\n\n    /// Get visible short aliases for this argument, if any\n    #[inline]\n    pub fn get_visible_short_aliases(&self) -> Option<Vec<char>> {\n        if self.short_aliases.is_empty() {\n            None\n        } else {\n            Some(\n                self.short_aliases\n                    .iter()\n                    .filter_map(|(c, v)| if *v { Some(c) } else { None })\n                    .copied()\n                    .collect(),\n            )\n        }\n    }\n\n    /// Get *all* short aliases for this argument, if any, both visible and hidden.\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_concepts.rs",
+      "source_sha256": "0330af938a6a7b78b4094772f898982d627c79c8cba08f6600ee625a82c51db8",
+      "range": {
+        "kind": "text",
+        "start_line": 30,
+        "end_line": 63,
+        "start_byte_offset": 1585,
+        "end_byte_offset": 3472,
+        "start_byte_column": 0,
+        "end_byte_column": 57
+      },
+      "content": "//!   you will need to pick a syntax and do it yourself\n//!   - POSIX's shell syntax is a common choice and available in packages like [shlex](https://docs.rs/shlex)\n//!   - See also our [REPL cookbook entry][crate::_cookbook::repl]\n//! - On Windows, you will need to handle globbing yourself if desired\n//!   - [`wild`](https://docs.rs/wild) can help with that\n//!\n//! ### Argument Parsing\n//!\n//! The first argument of [`std::env::args_os`] is the [`Command::bin_name`]\n//! which is usually limited to affecting [`Command::render_usage`].\n//! [`Command::no_binary_name`] and [`Command::multicall`] exist for rare cases when this assumption is not valid.\n//!\n//! Command-lines are a context-sensitive grammar,\n//! meaning the interpretation of an argument is based on the arguments that came before.\n//! Arguments come in one of several flavors:\n//! - Values\n//! - Flags\n//! - Subcommands\n//!\n//! When examining the next argument,\n//! 1. If it starts with a `--`,\n//!    then that is a long Flag and all remaining text up to a `=` or the end is\n//!    matched to a [`Arg::long`], [`Command::long_flag`], or alias.\n//!    - Everything after the `=` is taken as a Value and parsing a new argument is examined.\n//!    - If no `=` is present, then Values will be taken according to [`Arg::num_args`]\n//!    - We generally call a Flag that takes a Value an Option\n//! 2. If it starts with a `-`,\n//!    then that is a sequence of short Flags where each character is matched against a [`Arg::short`], [`Command::short_flag`] or\n//!    alias until `=`, the end, or a short Flag takes Values (see [`Arg::num_args`])\n//! 3. If its a `--`, that is an escape and all future arguments are considered to be a Value, even if\n//!    they start with `--` or `-`\n//! 4. If it matches a [`Command::name`],\n//!    then the argument is a subcommand\n//! 5. If there is an [`Arg`] at the next [`Arg::index`],"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_mangen/src/render.rs",
+      "source_sha256": "fdd650691b7418e58949d24ebfa6c543388fd1e178c9e4ee0fc1f2a3d449fe64",
+      "range": {
+        "kind": "text",
+        "start_line": 197,
+        "end_line": 219,
+        "start_byte_offset": 6042,
+        "end_byte_offset": 6858,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "fn override_synopsis(roff: &mut Roff, name: &str, usage: &str) {\n    let mut first = true;\n\n    for form in usage.lines().map(str::trim).filter(|l| !l.is_empty()) {\n        // Each form is rendered as its own text line, separated by an explicit\n        // break, rather than as a single line holding `Inline::LineBreak`s: a\n        // form starting with a control character is only escaped by `roff` when\n        // it starts the line it is rendered on.\n        if !first {\n            roff.control(\"br\", []);\n        }\n        first = false;\n\n        match form.strip_prefix(name) {\n            Some(rest) if rest.is_empty() || rest.starts_with(' ') => {\n                roff.text([bold(name), roman(rest)]);\n            }\n            _ => {\n                roff.text([roman(form)]);\n            }\n        }\n    }\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/aot/generator/mod.rs",
+      "source_sha256": "a75292daf9cac79fcdf376cbb0fc49a1d34fad5721f1eb4e35b987b67fb2a4e2",
+      "range": {
+        "kind": "text",
+        "start_line": 229,
+        "end_line": 250,
+        "start_byte_offset": 6698,
+        "end_byte_offset": 7195,
+        "start_byte_column": 0,
+        "end_byte_column": 1
+      },
+      "content": "pub fn generate_to<G, S, T>(\n    generator: G,\n    cmd: &mut Command,\n    bin_name: S,\n    out_dir: T,\n) -> Result<PathBuf, Error>\nwhere\n    G: Generator,\n    S: Into<String>,\n    T: Into<OsString>,\n{\n    cmd.set_bin_name(bin_name);\n\n    let out_dir = PathBuf::from(out_dir.into());\n    let file_name = generator.file_name(cmd.get_bin_name().unwrap());\n\n    let path = out_dir.join(file_name);\n    let mut file = File::create(&path)?;\n\n    _generate::<G>(generator, cmd, &mut file);\n    Ok(path)\n}"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_complete/src/env/mod.rs",
+      "source_sha256": "2f3d1e192ce16f0e9a1c8d0b286e73c71f2584f4ae9da0e329c780b749c93b85",
+      "range": {
+        "kind": "text",
+        "start_line": 347,
+        "end_line": 387,
+        "start_byte_offset": 10689,
+        "end_byte_offset": 12133,
+        "start_byte_column": 0,
+        "end_byte_column": 0
+      },
+      "content": "pub trait EnvCompleter {\n    /// Canonical name for this shell\n    ///\n    /// **Post-conditions:**\n    /// ```rust,ignore\n    /// assert!(completer.is(completer.name()));\n    /// ```\n    fn name(&self) -> &'static str;\n    /// Whether the name matches this shell\n    ///\n    /// This should match [`EnvCompleter::name`] and any alternative names, particularly used by\n    /// `$SHELL`.\n    fn is(&self, name: &str) -> bool;\n    /// Register for completions\n    ///\n    /// Write the `buf` the logic needed for calling into `<VAR>=<shell> <cmd> --`, passing needed\n    /// arguments to [`EnvCompleter::write_complete`] through the environment.\n    ///\n    /// - `var`: see [`CompleteEnv::var`]\n    /// - `name`: an identifier to use in the script\n    /// - `bin`: see [`CompleteEnv::bin`]\n    /// - `completer`: see [`CompleteEnv::completer`]\n    ///\n    /// <div class=\"warning\">\n    ///\n    /// **WARNING:** There are no stability guarantees between the call to\n    /// [`EnvCompleter::write_complete`] that this generates and actually calling [`EnvCompleter::write_complete`].\n    /// Caching the results of this call may result in invalid or no completions to be generated.\n    ///\n    /// </div>\n    fn write_registration(\n        &self,\n        var: &str,\n        name: &str,\n        bin: &str,\n        completer: &str,\n        buf: &mut dyn std::io::Write,\n    ) -> Result<(), std::io::Error>;\n    /// Complete the given command\n    ///\n"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 813,
+        "end_line": 819,
+        "start_byte_offset": 26955,
+        "end_byte_offset": 27167,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn try_get_matches_from<I, T>(mut self, itr: I) -> ClapResult<ArgMatches>\n    where\n        I: IntoIterator<Item = T>,\n        T: Into<OsString> + Clone,\n    {\n        self.try_get_matches_from_mut(itr)\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1996,
+        "end_line": 2002,
+        "start_byte_offset": 64355,
+        "end_byte_offset": 64557,
+        "start_byte_column": 15,
+        "end_byte_column": 4
+      },
+      "content": "n depth about how this subcommand really works. It may take about\n    ///  a few lines of text, but that's ok!\")\n    /// # ;\n    /// ```\n    /// [`Command::about`]: Command::about()\n    #[must_use]\n    "
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/output/help_template.rs",
+      "source_sha256": "12a050e83acfeb1b9fb60267c8e3585ed3744d5e71ec27c2030e8ab3ce65d0df",
+      "range": {
+        "kind": "text",
+        "start_line": 538,
+        "end_line": 548,
+        "start_byte_offset": 17706,
+        "end_byte_offset": 18078,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "fn short(&mut self, arg: &Arg) {\n        debug!(\"HelpTemplate::short\");\n        use std::fmt::Write as _;\n        let literal = &self.styles.get_literal();\n\n        if let Some(s) = arg.get_short() {\n            let _ = write!(self.writer, \"{literal}-{s}{literal:#}\",);\n        } else if arg.get_long().is_some() {\n            self.writer.push_str(\"    \");\n        }\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 2049,
+        "end_line": 2052,
+        "start_byte_offset": 66203,
+        "end_byte_offset": 66371,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn after_long_help(mut self, help: impl IntoResettable<StyledStr>) -> Self {\n        self.after_long_help = help.into_resettable().into_option();\n        self\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "clap_builder/src/builder/command.rs",
+      "source_sha256": "419b691330ba8456f73f5749282fcc72aa25c56ea1f30598773f59a55af13943",
+      "range": {
+        "kind": "text",
+        "start_line": 1143,
+        "end_line": 1145,
+        "start_byte_offset": 37912,
+        "end_byte_offset": 38012,
+        "start_byte_column": 4,
+        "end_byte_column": 5
+      },
+      "content": "pub fn render_usage(&mut self) -> StyledStr {\n        self.render_usage_().unwrap_or_default()\n    }"
+    },
+    {
+      "project": "rag",
+      "relative_path": "src/_derive/mod.rs",
+      "source_sha256": "fc4608975587e4d0a097121c8070a784b433185e4a1350a22f98d68e1fca8770",
+      "range": {
+        "kind": "text",
+        "start_line": 553,
+        "end_line": 553,
+        "start_byte_offset": 28326,
+        "end_byte_offset": 28344,
+        "start_byte_column": 0,
+        "end_byte_column": 18
+      },
+      "content": "pub mod _tutorial;"
+    }
+  ],
+  "gaps": [],
+  "deduplicated": 2
+}
