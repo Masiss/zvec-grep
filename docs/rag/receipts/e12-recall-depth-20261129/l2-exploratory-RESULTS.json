@@ -1,0 +1,830 @@
+{
+ "off50": [
+  {
+   "id": "L2R01",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24173,
+   "items": 30
+  },
+  {
+   "id": "L2R05",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24576,
+   "items": 39
+  },
+  {
+   "id": "L2R07",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 23911,
+   "items": 23
+  },
+  {
+   "id": "L2R08",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24575,
+   "items": 36
+  },
+  {
+   "id": "L2R09",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "bytes": 24203,
+   "items": 41
+  },
+  {
+   "id": "L2R12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24495,
+   "items": 56
+  },
+  {
+   "id": "L2R14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24574,
+   "items": 33
+  },
+  {
+   "id": "L2R15",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24314,
+   "items": 48
+  },
+  {
+   "id": "L2R17",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24575,
+   "items": 33
+  },
+  {
+   "id": "L2R18",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24465,
+   "items": 43
+  },
+  {
+   "id": "L2R21",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24550,
+   "items": 38
+  },
+  {
+   "id": "L2R22",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24190,
+   "items": 24
+  },
+  {
+   "id": "L2R23",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "bytes": 24430,
+   "items": 31
+  },
+  {
+   "id": "L2R24",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24559,
+   "items": 42
+  },
+  {
+   "id": "L2R25",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 23900,
+   "items": 27
+  },
+  {
+   "id": "L2R27",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24564,
+   "items": 37
+  },
+  {
+   "id": "L2R29",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24572,
+   "items": 36
+  },
+  {
+   "id": "L2R30",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24295,
+   "items": 35
+  },
+  {
+   "id": "L2R32",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24574,
+   "items": 37
+  },
+  {
+   "id": "L2R33",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 23506,
+   "items": 39
+  },
+  {
+   "id": "L2R34",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24532,
+   "items": 28
+  },
+  {
+   "id": "L2R35",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24569,
+   "items": 37
+  },
+  {
+   "id": "L2R36",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24483,
+   "items": 29
+  },
+  {
+   "id": "L2R37",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24426,
+   "items": 31
+  },
+  {
+   "id": "L2R38",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24418,
+   "items": 38
+  },
+  {
+   "id": "L2R39",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24472,
+   "items": 43
+  },
+  {
+   "id": "L2R40",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24545,
+   "items": 25
+  },
+  {
+   "id": "L2R42",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24488,
+   "items": 38
+  },
+  {
+   "id": "L2R43",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24306,
+   "items": 32
+  },
+  {
+   "id": "L2R45",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24501,
+   "items": 38
+  },
+  {
+   "id": "L2R46",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24443,
+   "items": 27
+  },
+  {
+   "id": "L2R48",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 23839,
+   "items": 46
+  },
+  {
+   "id": "L2R49",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24226,
+   "items": 28
+  },
+  {
+   "id": "L2R51",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24294,
+   "items": 43
+  },
+  {
+   "id": "L2R52",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24517,
+   "items": 32
+  },
+  {
+   "id": "L2R53",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24371,
+   "items": 34
+  },
+  {
+   "id": "L2R54",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24524,
+   "items": 53
+  },
+  {
+   "id": "L2R57",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 23980,
+   "items": 26
+  },
+  {
+   "id": "L2R58",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24573,
+   "items": 40
+  },
+  {
+   "id": "L2R59",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24573,
+   "items": 28
+  }
+ ],
+ "d200": [
+  {
+   "id": "L2R01",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24550,
+   "items": 31
+  },
+  {
+   "id": "L2R05",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24573,
+   "items": 36
+  },
+  {
+   "id": "L2R07",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24243,
+   "items": 24
+  },
+  {
+   "id": "L2R08",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24575,
+   "items": 34
+  },
+  {
+   "id": "L2R09",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "bytes": 24010,
+   "items": 40
+  },
+  {
+   "id": "L2R12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24568,
+   "items": 54
+  },
+  {
+   "id": "L2R14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24575,
+   "items": 34
+  },
+  {
+   "id": "L2R15",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24518,
+   "items": 45
+  },
+  {
+   "id": "L2R17",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24573,
+   "items": 29
+  },
+  {
+   "id": "L2R18",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24547,
+   "items": 45
+  },
+  {
+   "id": "L2R21",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24440,
+   "items": 38
+  },
+  {
+   "id": "L2R22",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 23990,
+   "items": 22
+  },
+  {
+   "id": "L2R23",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24332,
+   "items": 34
+  },
+  {
+   "id": "L2R24",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24527,
+   "items": 38
+  },
+  {
+   "id": "L2R25",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24538,
+   "items": 24
+  },
+  {
+   "id": "L2R27",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24395,
+   "items": 35
+  },
+  {
+   "id": "L2R29",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24565,
+   "items": 37
+  },
+  {
+   "id": "L2R30",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24269,
+   "items": 31
+  },
+  {
+   "id": "L2R32",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24570,
+   "items": 39
+  },
+  {
+   "id": "L2R33",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24549,
+   "items": 41
+  },
+  {
+   "id": "L2R34",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24546,
+   "items": 30
+  },
+  {
+   "id": "L2R35",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24576,
+   "items": 37
+  },
+  {
+   "id": "L2R36",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24423,
+   "items": 33
+  },
+  {
+   "id": "L2R37",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24574,
+   "items": 27
+  },
+  {
+   "id": "L2R38",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24414,
+   "items": 40
+  },
+  {
+   "id": "L2R39",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24379,
+   "items": 42
+  },
+  {
+   "id": "L2R40",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24494,
+   "items": 22
+  },
+  {
+   "id": "L2R42",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "bytes": 24297,
+   "items": 39
+  },
+  {
+   "id": "L2R43",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24572,
+   "items": 32
+  },
+  {
+   "id": "L2R45",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24391,
+   "items": 42
+  },
+  {
+   "id": "L2R46",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24336,
+   "items": 25
+  },
+  {
+   "id": "L2R48",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24470,
+   "items": 64
+  },
+  {
+   "id": "L2R49",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24336,
+   "items": 27
+  },
+  {
+   "id": "L2R51",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24557,
+   "items": 45
+  },
+  {
+   "id": "L2R52",
+   "hits": [
+    true,
+    true
+   ],
+   "bytes": 24576,
+   "items": 26
+  },
+  {
+   "id": "L2R53",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24260,
+   "items": 37
+  },
+  {
+   "id": "L2R54",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24535,
+   "items": 50
+  },
+  {
+   "id": "L2R57",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24434,
+   "items": 26
+  },
+  {
+   "id": "L2R58",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24576,
+   "items": 41
+  },
+  {
+   "id": "L2R59",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bytes": 24575,
+   "items": 31
+  }
+ ]
+}
