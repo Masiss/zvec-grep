@@ -1,0 +1,24 @@
+{
+ "method": "v3: delivered coverage from PACK items (post overlap-clip); reachability from candidate WINDOWS (e13 fragment_range)",
+ "supersedes": "fate-classes.json (v2) which used context_selected ranges, i.e. PRE-clip, and therefore counted 240 full spans instead of 229 and 16 617 B of material residue instead of 37 055 B",
+ "d50": {
+  "counts": {
+   "full": 229,
+   "outside-slice": 27,
+   "in-ceiling": 16,
+   "no-window": 29
+  },
+  "lost_bytes": {
+   "full": 0,
+   "outside-slice": 21037,
+   "in-ceiling": 16086,
+   "no-window": 13793
+  },
+  "material": {
+   "spans": 33,
+   "bytes": 37055,
+   "cases": 30
+  }
+ },
+ "why_it_matters": "the pre-clip ranges overstate delivery: later items are clipped against earlier ones, so ~11 spans that looked fully covered are not"
+}
