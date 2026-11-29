@@ -210,3 +210,32 @@ labelled exploratory.
 the flag-in-utility-closure design works, and the recovered bytes are of the order of two thirds of the material
 residue. That is enough to justify **one** re-run with the corrected denominator and a reachability-aware dose gate
 (L2/h1b) — not enough to claim a gain.
+
+---
+
+# Revision 4 — the loss is 20,5 KB of clipping + 37 KB of non-selection + 13,8 KB of pool
+
+**Trigger**: while verifying h1b I recomputed delivered coverage from `pack.json` instead of `context_selected`. The pack
+clips later items against earlier ones, so the pre-clip ranges overstate delivery.
+
+| loss channel (depth 50, 301 spans) | gold bytes | spans | mechanism |
+|---|---|---|---|
+| **overlap clipping** (pre-clip → post-clip) | **20 525** | — | `clip_fragment_overlap` removes bytes already covered by earlier items |
+| **not selected but orderable** (`outside-slice` 27 + `in-ceiling` 16) | **37 123** | 43 | rank/budget/selection metric |
+| **not in the pool** (`no-window`) | **13 793** | 29 | acquisition / chunking |
+| total lost | **50 916** | 72 | of 301 spans; **229 fully covered** |
+
+Recovered by the gold oracle through the real writer: **11 066 B** (h1b) = **21,7 % of the 50 916 B**, and 29,9 % of the
+material orderable residue. So **ordering knowledge is not the biggest lever** — it recovers a fifth of the loss.
+
+## Revised layer order (supersedes §6)
+
+| # | hypothesis | control | falsifier |
+|---|---|---|---|
+| **L3/h1** | overlap clipping removes gold: measure, for the 20 525 clipped bytes, **which earlier item caused the clip** and whether that item is itself gold-bearing. If most gold is clipped against **non-gold** items, clipping policy is the lever | the measured 20 525 B and the 229 full spans must be reproduced by `fate-v3.py` | if ≥ 80 % of clipped gold is clipped against **gold-bearing** items, clipping is not wasteful (it removes redundancy) and the channel closes |
+| L3/h2 | budget allocation: 24 KiB is spent at precision 2,77 %; test a size-aware admission (slivers cost an item slot) **with P5 as the measure** | flag off reproduces 770 / 229 spans / P5 188 | P5 must move; a hits-only gain does not count |
+| L2/h2 | learned scorer in-engine, file-grouped split, L2 gate | — | at most two iterations |
+| L4 | P5 second rater, κ ≥ 0,70 | — | blocks every answer-level claim until done |
+
+L2/h1b is closed as INERT: the instrument is proven (control byte-identical, dose 15/15) but ordering recovers 29,9 % of
+the orderable residue, not half.
