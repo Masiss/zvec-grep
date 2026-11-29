@@ -86,7 +86,7 @@ closed for good.
 
 **Result (E14, `860bb892`): NEGATIVE, and the falsifier fired.** 770 → 766, `net(T19) 0`, gains 0 < losses 1
 (`v31/H3R10` 5→1, −4), `total −4`, dose **97.5 %** (2 409 deferrals over 234/240 requests), 140/240 packs differ.
-So the budget is not spent on overlap a deferral rule can reclaim. With E11 (0) and E9c (−12) this closes **local
+So the budget is not spent on overlap a deferral rule can reclaim. With E11 (0), E9b (−12) and E9c (−1) this closes **local
 window choice inside a delivered file** as a lever: three different signals (density, overlap-utility,
 overlap-admission) all fail to move assertions. **Phase B is closed negative; C and the default-vs-profile
 measurement are next.**
