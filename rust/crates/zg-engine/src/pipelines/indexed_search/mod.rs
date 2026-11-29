@@ -6,7 +6,6 @@ mod facet_recovery;
 pub(super) mod format_filter;
 mod fragment_recovery;
 mod path_filter;
-mod per_file_cap;
 mod pipeline;
 mod ranking;
 pub(crate) mod selection;
