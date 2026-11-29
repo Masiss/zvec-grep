@@ -135,7 +135,7 @@ answered question; an LLM judge only on 40 cases as calibration. *Expected:* it 
 assertion metric tracks answers (then all past negatives stand) or that it does not (then past "quality"
 conclusions must be restated).
 
-**P6 — cheap instrumentation debt (fold into whichever arm runs next).** Persist
+**P6 — cheap instrumentation debt (DONE, commit `46870624`).** `receipts/fix-budget-instrumentation-20261129/RECEIPT.md`: one delivery-size owner (the writer no longer re-reads the env), one item cap, `BudgetCursor` skips instead of dropping the tail, per-request `delivered_items/bytes`, `distinct_files`, `items_cap_bound` (fires 7/240 default, 8/240 at depth 200), and a durable harness `rust/scripts/rag-arm.py` that reproduces the E12 rescore exactly. Verified `NODRIFT_OK` and 240/240 packs byte-identical, so nothing on the recorded path moved. The item-cap/byte-cap **policy** fix is still deliberately deferred to an arm. Persist
 `candidates/selected/depth/truncated/items_cap_bound` per case; fix the item-cap-before-byte-cap waste
 (HR04 class). *Expected:* 2–5 % more delivered bytes on the affected cases at zero risk; no quality claim.
 
