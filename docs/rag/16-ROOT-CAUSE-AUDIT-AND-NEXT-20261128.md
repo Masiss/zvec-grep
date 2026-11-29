@@ -35,6 +35,9 @@ happens.
 | P1-7a | Displacement: `sum` + partial-overlap credit + reserve protection | −10 (four cases) | negative, reverted |
 | P1-7b | Displacement: `max` + clip credit + reserve protection | −2 | negative, reverted |
 | 2c | One shared tokeniser | packs byte-identical; 773 = 773; 0/240 vectors changed | neutral, branch only |
+| E7 | Entity bodies instead of sub-entity fragments (`ZVEC_RAG_ENTITY_UNIT`) | 770 = 770, T19 +0/−0; the index entity is the whole impl/file (10–29 KB), so groups either exceed a 4 KiB cap (1,061) or re-deliver what was already whole | negative, reverted |
+| E9c | The existing utility selector (`SELECT_RANK_ONLY=0`) | 769 vs 770, T19 +2/−0 | inconclusive, no switch |
+| E9a | Fit by clipping instead of skipping (`ZVEC_RAG_FIT_BY_CLIP`) | 267 clips, 63 % of refused bytes delivered, **0/267 contained gold**; room at skip p50 7 B / p90 44 B | negative (mechanism), reverted |
 | **L2** | Fresh corpus (`zvec-grep@7a2d1ba`), 40 gate cases | stack 120 vs base 124 → after the ambiguity fix **124 = 124** | **no transfer** |
 
 L2 is the decisive one: the +19/+16/+36 measured on exposed cohorts **do not generalise**; the only L2
@@ -69,6 +72,14 @@ The product goal is one engine call returning enough cited evidence, at 24 KiB. 
 precision, 24 KiB delivers ~650 B of answering evidence; that is the arithmetic behind the ceiling. No
 amount of *selection* work changes it, because selection cannot invent precision the ranker does not
 have. Only three things can: better rank features, a larger budget, or a different delivery unit.
+
+### Consequences for the proposals below
+
+P1 (rank bonus) and the symbol-anchor variant are **closed by measurement** (E5, E6). P2 (entity
+granularity) is **closed** (E7): the index's entity is not a delivery-sized unit. Clipping refused pieces is
+**closed** (E9a): the pack is full to ~7 bytes when a piece is refused, so the only way to admit it is to
+evict something. That leaves eviction by evidence density as the single selection lever with a mechanism —
+and it is a policy change, not a knob.
 
 ## 5. Proposals, ranked by expected value per cost
 
