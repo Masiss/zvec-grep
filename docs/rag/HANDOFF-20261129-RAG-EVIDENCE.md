@@ -48,28 +48,64 @@ promotion instrument left.
 end to end**: an index built before the change opens as `compatible v3` and reproduces its stored pack
 byte-identically; no format break. Ledger semantics are ADR 0007.
 
-## 3. The single open question
+## 3. The open questions, in the order that makes sense
 
-Only one lever is left with a mechanism behind it: **who gets in**, i.e. eviction by evidence density
-(E9b). The numbers that justify it: the pack is full at p50 7 B of room when a piece is refused; 125
-gold-bearing pieces (120,214 B) are refused across 240 cases and 9 of them are in the 19 targets; the
-current policy never compares an item's value against what it displaces.
+### 3a. What the packs actually look like (measured over the 240 exposed packs, current policy)
 
-E9b must not repeat E9c: the objective cannot be `score + coverage − overlap − size` (that is the ranker
-again). It has to be **evidence-shaped and per byte** (question-term coverage of the *entity body*,
-definition/aspect signal applied at selection time), with the ability to displace a weaker selected item.
+- **19 distinct files per pack** (mean 20.5, max 53), ~40 windows, mean window **613 B**.
+- **8 windows on the busiest single file** (p90 14, max 43): a handful of files take 20–35 % of the bytes.
+- So the policy is **depth-first by rank with no per-file or per-entity limit**, and the pack is *full*
+  (p50 7 B of room at a refusal) of **repeats of a few files**, not of distinct evidence.
+
+### 3b. Three designs share the word "entity"; only one is untested
+
+| design | allocation unit | delivery unit | status |
+|---|---|---|---|
+| E7 | fragment | entity body (coalesced) | **dead** — body is 10–29 KB; 1,061 groups over cap; 19 changed unions moved 0 assertions |
+| E10 | fragment | fragment, per-file cap (start 2) | untested; crude proxy for the same idea |
+| **E11** | **entity** | **the best fragment inside it** | **untested and recommended first** |
+
+**E11** — rank entities as units, give each selected entity a small budget (start 2 windows), and inside it
+choose the window with the highest aspect/definition density (declaration line, body head) rather than the
+window that happened to rank highest globally. Not E2: E2 applied that choice only inside an *anchored*
+file, so it never fired for questions that name no file. E11 applies it to every selected entity.
+
+Why it is the best remaining bet: `delivered-but-wrong-span` is measured at 3/11 control cases — right file
+in the pack, answering window missing — and it is possible only because entity identity is not a selection
+unit today. E11 makes the "which 600 B of this function" decision at a scale where definition/aspect
+signals are decisive, which is exactly what E5/E6 could not do at global rank (they cannot lift rank 449
+into the head; inside one function they only have to pick between a few windows).
+
+Risks to measure: (a) the answer may sit in a later code path of a long function, so a head-biased choice
+can miss it; (b) scoring an entity as "best fragment rank" degenerates E11 into E10.
+
+### 3c. The policy lever that remains after E11
+
+If E11 fails, the only selection lever with a mechanism is **eviction by evidence density (E9b)** — the pack
+is full at p50 7 B, so admitting a refused piece requires displacing a selected one, and 125 gold-bearing
+pieces (120,214 B, 9 of them in T19) are refused across 240 cases. It must not repeat E9c: the objective
+cannot be `score + coverage − overlap − size` (that is the ranker again), it has to be evidence-shaped and
+per byte.
 
 ## 4. Next actions, in order
 
-1. **E9b — eviction by evidence density.** Opt-in flag, default off. Preregister: T19 net ≥ +5, other 221
-   lose ≤ 3, then L2 gate ≥ 124, then open the 20-case reserve. If it fails, the delivery-unit/selection
-   line is closed and the answer is product-level (budget or two-stage), not engine tuning.
-2. **Two-stage delivery contract** (optional second slice only when the first pack reports an unresolved
-   question). Needs the cost harness first, and an owner decision: it changes what the agent sees.
-3. **P5 — answer-level + token-cost harness.** Until it exists, no claim of "the RAG got better" is
+1. **E11 — entity allocates, fragment delivers.** Opt-in flag, default off. Preregister: T19 net ≥ +5,
+   other 221 lose ≤ 3, `NODRIFT_OK` on the *same binary hash the arms use*, then L2 gate ≥ 124, then open
+   the 20-case reserve. Instrument: how often the chosen window differs from the rank-first window, and how
+   often the gold window is inside a selected entity but was not chosen (that second number is the direct
+   measure of whether local choice works).
+2. **E10 — per-file cap** (fallback if E11's entity scoring degenerates): `ZVEC_RAG_PER_FILE_CAP=2`, same
+   gates. Read the R4b prereg first — a fair-share/per-file cap was proposed there; if it was measured,
+   restate its evidence instead of re-deriving it.
+3. **E9b — eviction by evidence density** (see 3c), same gates.
+4. **Two-stage delivery contract** (a second slice only when the first pack reports an unresolved question):
+   needs the cost harness and an owner decision, since it changes what the agent sees.
+5. **P5 — answer-level + token-cost harness.** Until it exists, no claim of "the RAG got better" is
    verifiable beyond assertion coverage.
-4. Housekeeping: move `/tmp/e5-anchor.patch`, `/tmp/e6-symbol-anchor.patch` (and the E7/E9a patches in their
+6. Housekeeping: move `/tmp/e5-anchor.patch`, `/tmp/e6-symbol-anchor.patch` (and the E7/E9a patches in their
    cache dirs) under `~/.cache/zvec-grep/patches/` if `/tmp` is not durable here.
+
+**Budget stays 24 KiB** (ADR 0001) for all of the above, so that a gain cannot be confused with "more room".
 
 ## 5. Traps this round paid for — do not re-learn them
 
