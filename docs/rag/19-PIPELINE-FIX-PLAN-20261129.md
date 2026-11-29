@@ -91,13 +91,18 @@ window choice inside a delivered file** as a lever: three different signals (den
 overlap-admission) all fail to move assertions. **Phase B is closed negative; C and the default-vs-profile
 measurement are next.**
 
-### Phase C — byte-first fill when the item cap binds (ONE arm; small)
-`items_cap_bound` fires in ~3 % of requests (7/240), wasting up to ~14 % of the budget in the worst case
-(HR04: 64 items / 20,962 B). Change: when the item cap is reached and ≥ 512 B remain, keep walking the
-ranked candidates and admit those that fit the remaining bytes (the byte cap stays the owner; the item
-cap becomes a soft target). Gate: non-inferiority (`total ≥ 0`, `loss ≤ 3`) with rule-6 statistics; a
-quality gain is not expected and must not be claimed from a sub-MDE move.
-*Expected:* +2–5 % delivered bytes on those requests, no measurable quality change.
+### Phase C — byte-first fill / early stop (ONE arm; prereg frozen as E17) — **CLOSED NEGATIVE**
+
+`ZVEC_RAG_EARLY_STOP` (stop admitting when the clip-surviving bytes of two consecutive candidates fall below
+128 B) was measured on the 240 frozen cases: 770 → **764** hits, **two cases lose −4 each** while two gain +1,
+median delivered bytes only −0.75 % (the gate required ≥ 4 %), `net_t19` 0, full-span 171 → 170, **precision
+2.77 % → 3.24 %** (+17 % relative), slivers 2 522 → 1 764. Reverted (`bcfffbce` → `c7884d4b`), receipt
+`docs/rag/receipts/e17-early-stop-20261129/`.
+
+What it taught, which outlives the arm: the pack's last bytes are **low-precision but not dead** — in `H1/HR16`
+and `H2/SR15` the tail holds all the hits, so no tail-trimming rule can be safe, and "7 B free at p50" is a
+*consequence* of admitting everything that fits, not a defect to fix. Any future efficiency rule must be
+per-case adaptive (it may only trim where the pack is already fully covering), which this arm did not attempt.
 
 ### Phase D — P5 answer-level + cost harness (owner decision, 1–2 days)
 Everything order-shaped is currently unmeasurable: final-list MMR and Gortex-style file diversity are
