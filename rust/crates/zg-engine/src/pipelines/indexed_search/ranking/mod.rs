@@ -9,7 +9,7 @@ use super::pipeline::{ResolvedSearchRoute, SearchHit};
 use crate::api::context::options::ContextRouteMode as SearchRouteMode;
 use crate::{
     api::context::{options::QueryFilter, result::SearchRankingTrace},
-    domain::{Content, EntityMetadata, FileId, Range},
+    domain::{Content, EntityMetadata, FileId, Range, SourcePath},
 };
 use paths::Roles;
 use query::QueryFeatures;
@@ -72,6 +72,49 @@ pub(super) fn rank(
     limit: usize,
 ) -> Vec<SearchHit> {
     rank_with_policy(hits, routes, filter, maximum_rrf, limit, Policy::CURRENT)
+}
+
+const FILE_WINDOW_CAP_VAR: &str = "ZVEC_RAG_FILE_WINDOW_CAP";
+
+/// Reads the per-file window cap: unset or `0` disables it, a non-numeric value warns and disables.
+pub(super) fn file_window_cap() -> Option<usize> {
+    let raw = std::env::var(FILE_WINDOW_CAP_VAR).ok()?;
+    match raw.trim().parse::<usize>() {
+        Ok(0) => None,
+        Ok(cap) => Some(cap),
+        Err(_) => {
+            tracing::warn!(
+                variable = FILE_WINDOW_CAP_VAR,
+                value = raw,
+                "ignoring unreadable integer switch"
+            );
+            None
+        }
+    }
+}
+
+/// Keeps the first `cap` ranked candidates of every file, in their existing relative order.
+///
+/// The result is a subsequence of `hits`: scores, ranks and the order of survivors are untouched,
+/// so the delivered prefix can only change by candidates that were removed.
+pub(super) fn cap_file_windows(hits: Vec<SearchHit>, cap: usize) -> Vec<SearchHit> {
+    if cap == 0 {
+        return hits;
+    }
+    let kept: Vec<bool> = {
+        let mut seen = HashMap::<&SourcePath, usize>::new();
+        hits.iter()
+            .map(|hit| {
+                let count = seen.entry(hit.file.relative_path()).or_insert(0);
+                *count += 1;
+                *count <= cap
+            })
+            .collect()
+    };
+    hits.into_iter()
+        .zip(kept)
+        .filter_map(|(hit, keep)| keep.then_some(hit))
+        .collect()
 }
 
 pub(super) fn rank_fragments(
