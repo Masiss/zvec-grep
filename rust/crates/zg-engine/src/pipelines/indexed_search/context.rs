@@ -303,6 +303,18 @@ fn build_context_result(
         direct_changed = changed;
         direct_deduplicated = deduplicated;
     }
+    // E9b (opt-in): trade an entity's two signal-free windows for one declaration-bearing window.
+    // The rewrite runs on the rendered surface before the budget choke point, drops exactly one item
+    // per exchange and never adds bytes, so the budget stays the only owner of delivery size.
+    if policy.entity_exchange && rendered_surface_is_items(&items, &group_items) {
+        let pool = group_items.iter().flatten().cloned().collect::<Vec<_>>();
+        let (stats, exchanges) = super::entity_exchange::exchange_within_entities(
+            &mut items,
+            &pool,
+            workspace.source_root(),
+        );
+        super::entity_exchange::record(&stats, &exchanges, &request.display_query);
+    }
     // One budget owner for the delivered surface: the request-scoped bound is
     // applied after every selector/overlay has contributed, so no transport can
     // receive more than it asked for. `None` keeps the legacy behavior.
@@ -492,6 +504,16 @@ impl BudgetCursor {
 /// per-group lists, while fragment/direct recovery renders `items`. Only the
 /// rendered surface consumes the budget, so the delivered bytes are bounded,
 /// and `items` stays available for callers that read it.
+/// True when a transport renders `items` rather than the per-group lists.
+///
+/// Ordinary indexed search renders the group lists; fragment and coverage delivery render `items`.
+fn rendered_surface_is_items(items: &[ContextItem], group_items: &[Vec<ContextItem>]) -> bool {
+    group_items.is_empty()
+        || items
+            .iter()
+            .any(|item| item.fragment_id.is_some() || item.coverage_group.is_some())
+}
+
 fn apply_request_budget(
     items: &mut Vec<ContextItem>,
     group_items: &mut [Vec<ContextItem>],
@@ -500,10 +522,7 @@ fn apply_request_budget(
     let Some(budget) = budget else {
         return false;
     };
-    let grouped = !group_items.is_empty()
-        && !items
-            .iter()
-            .any(|item| item.fragment_id.is_some() || item.coverage_group.is_some());
+    let grouped = !rendered_surface_is_items(items, group_items);
     let mut cursor = BudgetCursor::new(budget);
     if grouped {
         for group in group_items.iter_mut() {
@@ -982,7 +1001,12 @@ fn verify_delivered_ranges(root: &Path, items: &mut [ContextItem]) -> DeliveryVe
     counts
 }
 
-fn read_source_range(root: &Path, relative: &Path, start: usize, end: usize) -> Option<Vec<u8>> {
+pub(super) fn read_source_range(
+    root: &Path,
+    relative: &Path,
+    start: usize,
+    end: usize,
+) -> Option<Vec<u8>> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = fs::File::open(root.join(relative)).ok()?;
     file.seek(SeekFrom::Start(u64::try_from(start).ok()?))
@@ -1259,7 +1283,7 @@ struct ContextItemTarget {
 /// the two coordinate spaces differ by exactly three bytes. Other BOMs cannot
 /// be translated by a constant offset and are left unchanged so verification
 /// fails closed.
-fn source_bom_shift(workspace_root: &Path, relative_path: &Path) -> usize {
+pub(super) fn source_bom_shift(workspace_root: &Path, relative_path: &Path) -> usize {
     let Ok(mut file) = fs::File::open(workspace_root.join(relative_path)) else {
         return 0;
     };

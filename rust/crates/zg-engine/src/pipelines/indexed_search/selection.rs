@@ -66,6 +66,8 @@ pub(crate) struct SelectionPolicy {
     pub facet_source_completion: bool,
     pub targeted_evidence: bool,
     pub answerability_reserve: bool,
+    /// Byte-neutral exchange of two signal-free windows for one head window inside an entity (E9b).
+    pub entity_exchange: bool,
     pub item_budget: usize,
     pub byte_budget: usize,
     /// Optional lower byte cap for the coverage selector only.
@@ -122,6 +124,7 @@ impl SelectionPolicy {
         let facet_source_completion = read(&mut lookup, "ZVEC_RAG_FACET_SOURCE_COMPLETION");
         let targeted_evidence = read(&mut lookup, "ZVEC_RAG_TARGETED_EVIDENCE");
         let answerability_reserve = read(&mut lookup, "ZVEC_RAG_ANSWERABILITY_RESERVE");
+        let entity_exchange = read(&mut lookup, "ZVEC_RAG_ENTITY_EXCHANGE");
         let item_budget =
             number(&mut lookup, "ZVEC_RAG_ITEM_BUDGET").unwrap_or(DEFAULT_ITEM_BUDGET);
         let byte_budget =
@@ -177,6 +180,7 @@ impl SelectionPolicy {
             facet_source_completion,
             targeted_evidence,
             answerability_reserve: answerability_reserve && relevance,
+            entity_exchange,
             item_budget,
             byte_budget,
             coverage_byte_cap,
@@ -281,6 +285,15 @@ mod tests {
             ("ZVEC_RAG_ENTITY_CONTINUATION", "1"),
         ]);
         assert!(p.warnings.iter().any(|w| w.contains("exclusively")));
+    }
+
+    #[test]
+    fn entity_exchange_is_opt_in_and_strict() {
+        assert!(!policy(&[]).entity_exchange);
+        assert!(policy(&[("ZVEC_RAG_ENTITY_EXCHANGE", "1")]).entity_exchange);
+        assert!(policy(&[("ZVEC_RAG_ENTITY_EXCHANGE", "on")]).entity_exchange);
+        assert!(!policy(&[("ZVEC_RAG_ENTITY_EXCHANGE", "maybe")]).entity_exchange);
+        assert!(!policy(&[("ZVEC_RAG_ENTITY_EXCHANGE", "0")]).entity_exchange);
     }
 
     #[test]
