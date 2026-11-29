@@ -17,6 +17,18 @@ precisely by gates that compare rendered output.
    same file afterwards, even when inconclusive.
 4. Provenance claims rest on pack bytes, never on `sha256(zg)`.
 
+## Amendment 2026-11-29 — the gate must bind to the binary that measures
+
+Twice in one round an agent built the binary, measured, then edited code and re-measured with a stale
+artifact: E7 caught it by re-gating, E9a **did not** (its first gate and first arm pair ran against
+`f57a309c…` while the clip code was absent, producing a byte-identical pair that would have been recorded as
+a NEGATIVE result).
+
+Rule: a gate is valid only for the exact `sha256` of the binary used by the arms. Any rebuild after the gate
+invalidates it, and the receipt must state the hash used by each arm. A byte-identical pair of arms is a
+**red flag for an inert flag**, not a negative result — check `diff -rq arm-off arm-on` before scoring.
+Related trap: `cargo build -p zg-cli` does not rebuild the `zg` binary package, so "I built it" can be false.
+
 ## Consequences
 
 - A flag that is off must cost nothing: no extra reads, no format change, no new output line.

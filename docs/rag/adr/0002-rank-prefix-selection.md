@@ -36,6 +36,18 @@ Env-only arm with `ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY=0`, same binary, 240 cases
   signal) and expressed per byte, with the ability to displace a weaker item — that is E9b, and it is a
   different hypothesis from E9c, not a re-run of it.
 
+## Amendment 2026-11-29 (2) — E9a: clipping cannot help, arithmetically
+
+`ZVEC_RAG_FIT_BY_CLIP` delivers the largest fitting prefix instead of skipping a piece. Measured: the flag
+fires (267 clips, 174/240 cases, 63 % of refused bytes delivered) and recovers **nothing** — 0/267 clipped
+pieces contained gold and 0 prefixes kept a gold span. The reason is structural: the room left at a skip is
+**p50 = 7 B, p90 = 44 B**, and only 1.19 % of the 80,606 skips ever had ≥ 384 B free.
+
+So the skip rule is not a precision leak; it fires exactly when the pack is already full. Rescuing a refused
+piece therefore requires **evicting** something already selected (E9b), not trimming the newcomer.
+Consequence for the pipeline: keep first-fit-skip, drop the clipping branch, and treat "who gets in" as the
+only open question.
+
 ## Evidence
 
 `fragment_recovery.rs:472` (rank-only utility) and `:655` (skip, not clip); rank-prefix replay showing the
