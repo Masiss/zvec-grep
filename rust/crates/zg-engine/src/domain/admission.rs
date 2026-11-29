@@ -287,11 +287,15 @@ mod tests {
             }
         );
         assert_eq!(
-            serde_json::from_str::<AdmissionEntry>(lines[2]).expect("second entry").path,
+            serde_json::from_str::<AdmissionEntry>(lines[2])
+                .expect("second entry")
+                .path,
             "b.bin"
         );
         assert_eq!(
-            serde_json::from_str::<AdmissionEntry>(lines[3]).expect("third entry").path,
+            serde_json::from_str::<AdmissionEntry>(lines[3])
+                .expect("third entry")
+                .path,
             "c.rs"
         );
         let summary = read_admission_summary(&path).expect("ledger summary");

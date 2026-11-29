@@ -42,12 +42,8 @@ impl AdmissionProbe {
 
     /// Workspace-relative refused paths, sorted and deduplicated.
     pub(super) fn take(&self) -> Vec<(PathBuf, AdmissionReason)> {
-        let mut rejected = std::mem::take(
-            &mut *self
-                .rejected
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        );
+        let mut rejected =
+            std::mem::take(&mut *self.rejected.lock().unwrap_or_else(PoisonError::into_inner));
         rejected.sort_unstable();
         rejected.dedup();
         rejected
@@ -131,7 +127,11 @@ mod tests {
 
     use crate::domain::GlobRule;
 
-    async fn scan_admissions(root: &Path, scan: &ScanRules, relative: &str) -> (bool, Vec<(PathBuf, AdmissionReason)>) {
+    async fn scan_admissions(
+        root: &Path,
+        scan: &ScanRules,
+        relative: &str,
+    ) -> (bool, Vec<(PathBuf, AdmissionReason)>) {
         let probe = AdmissionProbe::new(root, scan);
         let policy = Arc::new(crate::file_selection::ScanPolicy::new(root, scan).expect("policy"));
         let mut spec = RootSpec::new(root.to_path_buf(), probe.wrap(policy));
@@ -189,10 +189,7 @@ mod tests {
                     PathBuf::from("src/notes.md"),
                     AdmissionReason::DefaultIgnored
                 ),
-                (
-                    PathBuf::from("target"),
-                    AdmissionReason::DefaultIgnored
-                ),
+                (PathBuf::from("target"), AdmissionReason::DefaultIgnored),
             ]
         );
 
@@ -214,15 +211,9 @@ mod tests {
         assert_eq!(
             rejected,
             vec![
-                (
-                    PathBuf::from(".hidden.rs"),
-                    AdmissionReason::Unsupported
-                ),
+                (PathBuf::from(".hidden.rs"), AdmissionReason::Unsupported),
                 (PathBuf::from("src/main.rs"), AdmissionReason::Unsupported),
-                (
-                    PathBuf::from("target"),
-                    AdmissionReason::DefaultIgnored
-                ),
+                (PathBuf::from("target"), AdmissionReason::DefaultIgnored),
             ]
         );
     }

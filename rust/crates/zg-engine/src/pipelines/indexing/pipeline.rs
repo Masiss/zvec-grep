@@ -53,7 +53,8 @@ use crate::{
 };
 
 use super::{
-    admission::AdmissionProbe, input_budget::index_chunk_options, model_progress, storage::IndexStorage,
+    admission::AdmissionProbe, input_budget::index_chunk_options, model_progress,
+    storage::IndexStorage,
 };
 
 const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
@@ -5907,7 +5908,10 @@ mod tests {
             ]
         );
 
-        let generation = workspace.storage_generation().expect("generation").to_owned();
+        let generation = workspace
+            .storage_generation()
+            .expect("generation")
+            .to_owned();
         let ledger = std::fs::read_to_string(workspace.layout().admission_ledger_path())
             .expect("admission ledger");
         let mut lines = ledger.lines();
