@@ -1,0 +1,1135 @@
+diff --git a/rust/crates/zg-engine/src/extraction/code.rs b/rust/crates/zg-engine/src/extraction/code.rs
+index 1dbd6a1b..68aab67b 100644
+--- a/rust/crates/zg-engine/src/extraction/code.rs
++++ b/rust/crates/zg-engine/src/extraction/code.rs
+@@ -585,7 +585,7 @@ mod tests {
+     use super::super::{test_content, test_metadata};
+ 
+     use super::super::{
+-        ChunkOptions, ExtractedEntity, extract, extract_for_indexing, test_source,
++        ChunkOptions, EmbedMetadata, ExtractedEntity, extract, extract_for_indexing, test_source,
+         vector_content_for_fragment,
+     };
+ 
+@@ -2047,8 +2047,12 @@ public class Service {
+                 let start = usize::try_from(range.start_offset()).expect("fragment start");
+                 let end = usize::try_from(range.end_offset()).expect("fragment end");
+                 let content = Content::Code(text[start..end].to_owned());
+-                let vector =
+-                    vector_content_for_fragment(&content, entity.metadata.as_ref(), Some(120));
++                let vector = vector_content_for_fragment(
++                    &content,
++                    entity.metadata.as_ref(),
++                    Some(120),
++                    EmbedMetadata::Full,
++                );
+                 let [Content::Code(vector)] = vector.as_slice() else {
+                     panic!("text embedding");
+                 };
+diff --git a/rust/crates/zg-engine/src/extraction/mod.rs b/rust/crates/zg-engine/src/extraction/mod.rs
+index 719b8c4b..c08cc51e 100644
+--- a/rust/crates/zg-engine/src/extraction/mod.rs
++++ b/rust/crates/zg-engine/src/extraction/mod.rs
+@@ -6,6 +6,8 @@ mod code;
+ pub(crate) mod csharp_facts;
+ mod image;
+ mod markdown;
++#[cfg(test)]
++mod metadata_share;
+ mod service;
+ mod spi;
+ pub(crate) mod sql_facts;
+@@ -18,6 +20,7 @@ pub(crate) use spi::{ImageSource, Source, SourceKind, TextSource};
+ 
+ // Chunking options.
+ pub(crate) use spi::ChunkOptions;
++pub(crate) use spi::EmbedMetadata;
+ 
+ // Indexing output.
+ pub(crate) use spi::{ExtractedEntity, ExtractedEntityFragment, ExtractionOutput};
+@@ -55,6 +58,7 @@ pub(crate) fn vector_content_for_fragment(
+     content: &Content,
+     metadata: Option<&EntityMetadata>,
+     max_chars: Option<usize>,
++    embed_metadata: EmbedMetadata,
+ ) -> Vec<Content> {
+-    service::vector_content_for_fragment(content, metadata, max_chars)
++    service::vector_content_for_fragment(content, metadata, max_chars, embed_metadata)
+ }
+diff --git a/rust/crates/zg-engine/src/extraction/service.rs b/rust/crates/zg-engine/src/extraction/service.rs
+index d41e0a04..741b5f22 100644
+--- a/rust/crates/zg-engine/src/extraction/service.rs
++++ b/rust/crates/zg-engine/src/extraction/service.rs
+@@ -3,8 +3,8 @@
+ #[cfg(test)]
+ use super::TextSource;
+ use super::{
+-    ChunkOptions, ExtractedEntity, ExtractionOutput, Source, SourceKind, code, image, markdown,
+-    text,
++    ChunkOptions, EmbedMetadata, ExtractedEntity, ExtractionOutput, Source, SourceKind, code,
++    image, markdown, text,
+ };
+ use crate::{
+     EngineError,
+@@ -114,9 +114,13 @@ pub(super) fn vector_content_for_fragment(
+     content: &Content,
+     metadata: Option<&EntityMetadata>,
+     max_chars: Option<usize>,
++    embed_metadata: EmbedMetadata,
+ ) -> Vec<Content> {
+     let mut contents = vec![content.clone()];
+-    let metadata = vector_metadata_text(metadata, metadata_budget(max_chars));
++    let metadata = match embed_metadata {
++        EmbedMetadata::Full => vector_metadata_text(metadata, metadata_budget(max_chars)),
++        EmbedMetadata::Off => String::new(),
++    };
+     if !metadata.is_empty() {
+         if let Some(Content::Text(text) | Content::Code(text)) = contents.first_mut() {
+             *text = format!("{metadata}\n{text}");
+@@ -240,6 +244,49 @@ pub(super) fn test_content(entity: &ExtractedEntity) -> Content {
+ mod tests {
+     use super::*;
+ 
++    fn code_metadata() -> EntityMetadata {
++        EntityMetadata::Code(CodeMetadata {
++            symbol_type: Some(crate::domain::SymbolType::Function),
++            symbol_name: Some("reconcile".to_owned()),
++            scope: Some("demo::Store".to_owned()),
++            signature: Some("fn reconcile(&self)".to_owned()),
++            documentation: Some("Reconciles the store.".to_owned()),
++            visibility: None,
++            language: Some(crate::domain::Language::Rust),
++        })
++    }
++
++    #[test]
++    fn embed_metadata_off_embeds_fragment_content_only() {
++        let content = Content::Code("    let delta = 1;".to_owned());
++        let metadata = code_metadata();
++        // `None` max_chars keeps the prefix untruncated, so the full projection
++        // is compared as one exact string rather than a fitted prefix.
++        let full =
++            vector_content_for_fragment(&content, Some(&metadata), None, EmbedMetadata::Full);
++        assert_eq!(
++            full,
++            vec![Content::Code(
++                "symbol: function reconcile\nscope: demo::Store\nsignature: fn reconcile(&self)\n\
++                 doc: Reconciles the store.\n    let delta = 1;"
++                    .to_owned()
++            )],
++            "full keeps today's byte-identical metadata prefix",
++        );
++        let off =
++            vector_content_for_fragment(&content, Some(&metadata), Some(120), EmbedMetadata::Off);
++        assert_eq!(off, vec![content.clone()]);
++        let Content::Code(text) = &off[0] else {
++            panic!("code content expected");
++        };
++        for prefix in ["symbol:", "scope:", "signature:", "doc:"] {
++            assert!(
++                !text.contains(prefix),
++                "{prefix} leaked into the embedded text"
++            );
++        }
++    }
++
+     #[test]
+     fn routes_supported_sources_without_confusing_formats_and_reader_capabilities() {
+         for (format, expected) in [
+diff --git a/rust/crates/zg-engine/src/extraction/spi.rs b/rust/crates/zg-engine/src/extraction/spi.rs
+index eddc0ed0..acc469c3 100644
+--- a/rust/crates/zg-engine/src/extraction/spi.rs
++++ b/rust/crates/zg-engine/src/extraction/spi.rs
+@@ -46,6 +46,19 @@ pub(crate) struct ChunkOptions {
+     pub chunk_overlap_chars: Option<usize>,
+ }
+ 
++/// What the embedding input carries besides the fragment text itself.
++///
++/// `Full` is the metadata prefix (`symbol:`, `scope:`, `signature:`, `doc:`)
++/// followed by the fragment; `Off` is the fragment text alone. Stored metadata,
++/// lexical text and chunk ranges are identical in both modes.
++#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize)]
++#[serde(rename_all = "snake_case")]
++pub(crate) enum EmbedMetadata {
++    #[default]
++    Full,
++    Off,
++}
++
+ /// One semantic entity with complete source content and its retrieval ranges.
+ #[derive(Clone, Debug, Eq, PartialEq)]
+ pub(crate) struct ExtractedEntity {
+diff --git a/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs b/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs
+index 6ef155ad..d4d56e2a 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs
+@@ -40,7 +40,7 @@ use crate::{
+         model::{EmbeddingModelInfo, EmbeddingPurpose, EmbeddingResult},
+     },
+     extraction::{
+-        ExtractedEntity, SourceKind, TextSource, extract_for_indexing, source_kind,
++        EmbedMetadata, ExtractedEntity, SourceKind, TextSource, extract_for_indexing, source_kind,
+         vector_content_for_fragment,
+     },
+     file_selection::ScanPolicy,
+@@ -1394,7 +1394,12 @@ async fn prepare_candidate(
+             ))
+         })
+         .collect::<Result<HashMap<_, _>, EngineError>>()?;
+-    let mut fragments = prepare_fragments(&entities, chunk_options.max_chunk_chars)?;
++    // Chunk ranges stay metadata-aware in both modes (`chunk_options_for_metadata`
++    // still reserves the prefix budget), so the arms differ only in the embedded
++    // string.
++    let embed_metadata = embed_metadata();
++    let mut fragments =
++        prepare_fragments(&entities, chunk_options.max_chunk_chars, embed_metadata)?;
+     for fragment in &mut fragments {
+         let model = owners[&fragment.entity_id].clone();
+         let runtime = context
+@@ -1407,6 +1412,7 @@ async fn prepare_candidate(
+                 Some(identity) => embedding_input_fingerprint(
+                     runtime.info(),
+                     &identity,
++                    embed_metadata,
+                     &fragment.embedding_content,
+                 )?,
+                 None => String::new(),
+@@ -1560,15 +1566,50 @@ fn duration_micros(duration: Duration) -> u64 {
+ 
+ /// Version of the effective embedding-input encoding. Bumping this invalidates
+ /// persisted fingerprints so old evidence cannot authorize a new function.
+-const EMBEDDING_FINGERPRINT_VERSION: u32 = 2;
++const EMBEDDING_FINGERPRINT_VERSION: u32 = 3;
++
++/// Strict value parse for `ZVEC_RAG_EMBED_METADATA`; `None` means unrecognised.
++fn parse_embed_metadata(value: Option<&str>) -> Option<EmbedMetadata> {
++    match value?.trim().to_ascii_lowercase().as_str() {
++        "full" => Some(EmbedMetadata::Full),
++        "off" => Some(EmbedMetadata::Off),
++        _ => None,
++    }
++}
++
++/// Which text is embedded for each fragment. Read once per indexed file; an
++/// unrecognised value keeps the default instead of guessing.
++fn embed_metadata() -> EmbedMetadata {
++    match std::env::var("ZVEC_RAG_EMBED_METADATA") {
++        Err(_) => EmbedMetadata::Full,
++        Ok(raw) => match parse_embed_metadata(Some(raw.as_str())) {
++            Some(mode) => mode,
++            None => {
++                tracing::warn!(
++                    variable = "ZVEC_RAG_EMBED_METADATA",
++                    value = raw,
++                    "ignoring unrecognised embedding-metadata mode"
++                );
++                EmbedMetadata::Full
++            }
++        },
++    }
++}
+ 
+ fn embedding_input_fingerprint(
+     model: &crate::domain::model::EmbeddingModelInfo,
+     identity: &str,
++    embed_metadata: EmbedMetadata,
+     input: &[Content],
+ ) -> Result<String, EngineError> {
+-    let encoded = serde_json::to_vec(&(EMBEDDING_FINGERPRINT_VERSION, model, identity, input))
+-        .map_err(|error| EngineError::internal(format!("encode embedding fingerprint: {error}")))?;
++    let encoded = serde_json::to_vec(&(
++        EMBEDDING_FINGERPRINT_VERSION,
++        model,
++        identity,
++        embed_metadata,
++        input,
++    ))
++    .map_err(|error| EngineError::internal(format!("encode embedding fingerprint: {error}")))?;
+     Ok(crate::utils::sha256_hex(&encoded))
+ }
+ 
+@@ -1608,6 +1649,7 @@ fn model_for_content<'a>(
+ fn prepare_fragments(
+     entities: &[Entity],
+     max_chars: Option<usize>,
++    embed_metadata: EmbedMetadata,
+ ) -> Result<Vec<PreparedFragment>, EngineError> {
+     entities
+         .iter()
+@@ -1641,6 +1683,7 @@ fn prepare_fragments(
+                         &content,
+                         entity.metadata(),
+                         max_chars,
++                        embed_metadata,
+                     ),
+                     embedding_fingerprint: String::new(),
+                     reusable_vector: None,
+@@ -1793,6 +1836,7 @@ enum EmbeddingInputKey {
+ 
+ fn plan_embedding_dedup<'a>(
+     items: impl Iterator<Item = (usize, &'a PreparedFragment)>,
++    embed_metadata: EmbedMetadata,
+ ) -> EmbeddingDedup {
+     let mut plan = EmbeddingDedup::default();
+     let mut indices = HashMap::new();
+@@ -1812,9 +1856,11 @@ fn plan_embedding_dedup<'a>(
+             // Same-pass dedup does not authorize persisted reuse. It is safe
+             // for backends whose cross-run identity is unavailable, while
+             // E2-B remains disabled because the sidecar fingerprint is empty.
+-            if let Ok(encoded) =
+-                serde_json::to_vec(&(EMBEDDING_FINGERPRINT_VERSION, &fragment.embedding_content))
+-            {
++            if let Ok(encoded) = serde_json::to_vec(&(
++                EMBEDDING_FINGERPRINT_VERSION,
++                embed_metadata,
++                &fragment.embedding_content,
++            )) {
+                 EmbeddingInputKey::SamePass(
+                     fragment.model.clone(),
+                     crate::utils::sha256_hex(&encoded),
+@@ -1913,12 +1959,15 @@ async fn embed_prepared_files(
+         let file = files.into_iter().next().expect("one prepared file");
+         return embed_single_prepared_file(file, context, &scheduler, started).await;
+     }
+-    let dedup = plan_embedding_dedup(files.iter().enumerate().flat_map(|(file_index, file)| {
+-        file.fragments
+-            .iter()
+-            .filter(|fragment| fragment.reusable_vector.is_none())
+-            .map(move |fragment| (file_index, fragment))
+-    }));
++    let dedup = plan_embedding_dedup(
++        files.iter().enumerate().flat_map(|(file_index, file)| {
++            file.fragments
++                .iter()
++                .filter(|fragment| fragment.reusable_vector.is_none())
++                .map(move |fragment| (file_index, fragment))
++        }),
++        embed_metadata(),
++    );
+     let contents = dedup.contents.clone();
+     report_embedding_progress(progress.as_ref(), &scheduler, describe_files(&files));
+     let result = embed_with_retry(
+@@ -2037,7 +2086,10 @@ async fn embed_file(
+         .iter()
+         .filter(|fragment| fragment.reusable_vector.is_none())
+         .collect::<Vec<_>>();
+-    let dedup = plan_embedding_dedup(pending.iter().map(|fragment| (0, *fragment)));
++    let dedup = plan_embedding_dedup(
++        pending.iter().map(|fragment| (0, *fragment)),
++        embed_metadata(),
++    );
+     let unique_contents = dedup.contents.clone();
+     let mut running = FuturesUnordered::new();
+     for (batch_index, fragments) in unique_contents.chunks(maximum).enumerate() {
+@@ -3252,7 +3304,8 @@ mod tests {
+             };
+             assert!(!content.contains("recallneedle"));
+             let prepared =
+-                prepare_fragments(&entities, options.max_chunk_chars).expect("index inputs");
++                prepare_fragments(&entities, options.max_chunk_chars, EmbedMetadata::Full)
++                    .expect("index inputs");
+             assert!(!prepared.is_empty());
+             for item in prepared {
+                 assert!(item.fts_text.contains("recallneedle"), "{format:?}");
+@@ -3313,8 +3366,8 @@ mod tests {
+                 );
+             }
+         }
+-        let prepared =
+-            prepare_fragments(&entities, options.max_chunk_chars).expect("embedding inputs");
++        let prepared = prepare_fragments(&entities, options.max_chunk_chars, EmbedMetadata::Full)
++            .expect("embedding inputs");
+         assert_eq!(
+             prepared.len(),
+             entities
+@@ -3356,14 +3409,17 @@ mod tests {
+         .expect("embedding info");
+         let input = vec![Content::Text("same bytes".to_owned())];
+         let baseline =
+-            embedding_input_fingerprint(&info, "artifact-a", &input).expect("fingerprint");
++            embedding_input_fingerprint(&info, "artifact-a", EmbedMetadata::Full, &input)
++                .expect("fingerprint");
+         assert_eq!(
+             baseline,
+-            embedding_input_fingerprint(&info, "artifact-a", &input).expect("stable"),
++            embedding_input_fingerprint(&info, "artifact-a", EmbedMetadata::Full, &input)
++                .expect("stable"),
+         );
+         assert_ne!(
+             baseline,
+-            embedding_input_fingerprint(&info, "artifact-b", &input).expect("other artifact"),
++            embedding_input_fingerprint(&info, "artifact-b", EmbedMetadata::Full, &input)
++                .expect("other artifact"),
+             "a different embedding function must not authorize reuse",
+         );
+         assert_ne!(
+@@ -3371,6 +3427,7 @@ mod tests {
+             embedding_input_fingerprint(
+                 &info,
+                 "artifact-a",
++                EmbedMetadata::Full,
+                 &[Content::Text("other bytes".to_owned())],
+             )
+             .expect("other input"),
+@@ -3401,15 +3458,135 @@ mod tests {
+         .expect("changed embedding info");
+         assert_ne!(
+             baseline,
+-            embedding_input_fingerprint(&changed_config, "artifact-a", &input)
++            embedding_input_fingerprint(&changed_config, "artifact-a", EmbedMetadata::Full, &input)
+                 .expect("changed config fingerprint"),
+         );
+ 
+         // Backend implementation/revision upgrades use the same opaque
+         // identity contract as artifact/template changes.
+         assert_ne!(
+-            embedding_input_fingerprint(&info, "backend-build-a", &input).expect("old backend"),
+-            embedding_input_fingerprint(&info, "backend-build-b", &input).expect("new backend"),
++            embedding_input_fingerprint(&info, "backend-build-a", EmbedMetadata::Full, &input)
++                .expect("old backend"),
++            embedding_input_fingerprint(&info, "backend-build-b", EmbedMetadata::Full, &input)
++                .expect("new backend"),
++        );
++    }
++
++    #[test]
++    fn embed_metadata_switch_is_strict_and_defaults_to_full() {
++        assert_eq!(EmbedMetadata::default(), EmbedMetadata::Full);
++        assert_eq!(parse_embed_metadata(None), None);
++        assert_eq!(
++            parse_embed_metadata(Some("full")),
++            Some(EmbedMetadata::Full)
++        );
++        assert_eq!(
++            parse_embed_metadata(Some(" FULL ")),
++            Some(EmbedMetadata::Full)
++        );
++        assert_eq!(parse_embed_metadata(Some("off")), Some(EmbedMetadata::Off));
++        assert_eq!(parse_embed_metadata(Some("on")), None);
++        assert_eq!(parse_embed_metadata(Some("0")), None);
++        assert_eq!(parse_embed_metadata(Some("")), None);
++    }
++
++    fn fingerprint_model() -> EmbeddingModelInfo {
++        EmbeddingModelInfo::new(
++            crate::domain::model::ModelInfo::new(
++                "local".to_owned(),
++                "fixture".to_owned(),
++                [crate::domain::ContentKind::Text],
++                4,
++            )
++            .expect("model info"),
++            2,
++            EmbeddingMetric::Cosine,
++            Some(64),
++            None,
++        )
++        .expect("embedding info")
++    }
++
++    #[test]
++    fn embed_metadata_mode_is_part_of_the_embedding_fingerprint() {
++        let info = fingerprint_model();
++        let input = vec![Content::Text("same bytes".to_owned())];
++        let full = embedding_input_fingerprint(&info, "artifact-a", EmbedMetadata::Full, &input)
++            .expect("full fingerprint");
++        let off = embedding_input_fingerprint(&info, "artifact-a", EmbedMetadata::Off, &input)
++            .expect("off fingerprint");
++        assert_ne!(
++            full, off,
++            "identical input under another mode must not authorize reuse"
++        );
++        // A sidecar written before the mode entered the encoding (version 2)
++        // must stay a cache miss instead of matching the new fingerprint.
++        let previous_encoding = crate::utils::sha256_hex(
++            &serde_json::to_vec(&(2_u32, &info, "artifact-a", &input))
++                .expect("previous fingerprint"),
++        );
++        assert_ne!(full, previous_encoding);
++    }
++
++    #[test]
++    fn index_built_with_full_metadata_cannot_authorize_off_reuse() {
++        let source = TextSource {
++            relative_path: SourcePath::new("store.rs").expect("source path"),
++            formats: vec![FileFormat::Rust],
++            text:
++                "/// Reconciles the store.\npub fn reconcile(&mut self) {\n    let delta = 1;\n}\n"
++                    .to_owned(),
++        };
++        let options = crate::extraction::ChunkOptions::default();
++        let extracted = extract_for_indexing(&source, options).expect("extract code");
++        let file_id = FileId::new(91);
++        let entities = bind_entities(file_id, extracted.fragments).expect("bind entities");
++        let info = fingerprint_model();
++        let seal = |embed_metadata: EmbedMetadata, fragments: &mut Vec<PreparedFragment>| {
++            for fragment in fragments.iter_mut() {
++                fragment.model = "local/test".to_owned();
++                fragment.embedding_fingerprint = embedding_input_fingerprint(
++                    &info,
++                    "artifact-a",
++                    embed_metadata,
++                    &fragment.embedding_content,
++                )
++                .expect("fingerprint");
++            }
++        };
++        let mut full =
++            prepare_fragments(&entities, None, EmbedMetadata::Full).expect("full inputs");
++        seal(EmbedMetadata::Full, &mut full);
++        let mut off = prepare_fragments(&entities, None, EmbedMetadata::Off).expect("off inputs");
++        seal(EmbedMetadata::Off, &mut off);
++        assert!(
++            full.iter()
++                .all(|fragment| fragment.embedding_fingerprint != off[0].embedding_fingerprint),
++            "the full-built sidecar must not match any off fingerprint"
++        );
++
++        let mut manifest = FileManifest::new(file_id);
++        manifest.fragments = full
++            .iter()
++            .map(|fragment| crate::storage::manifest::FragmentManifestEntry {
++                fragment_id: fragment.fragment_id.as_str().to_owned(),
++                model: fragment.model.clone(),
++                embedding_fingerprint: fragment.embedding_fingerprint.clone(),
++                vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[1.0, 2.0]),
++            })
++            .collect();
++        let storage = MemoryStorage::default();
++        let reuse =
++            reuse_existing_vectors(&storage, file_id, Some(&manifest), &mut off).expect("reuse");
++        assert_eq!(
++            reuse.manifest_hits, 0,
++            "an index built with full metadata must re-embed, not silently reuse, for off"
++        );
++        assert_eq!(reuse.vectors_reused, 0);
++        assert!(
++            off.iter()
++                .all(|fragment| fragment.reusable_vector.is_none()),
++            "off must compute every vector"
+         );
+     }
+ 
+@@ -3481,7 +3658,10 @@ mod tests {
+         second.embedding_fingerprint = first.embedding_fingerprint.clone();
+         first.fts_text = "first lexical projection".to_owned();
+         second.fts_text = "second lexical projection".to_owned();
+-        let plan = plan_embedding_dedup([first.clone(), second.clone()].iter().enumerate());
++        let plan = plan_embedding_dedup(
++            [first.clone(), second.clone()].iter().enumerate(),
++            EmbedMetadata::Full,
++        );
+         assert_eq!(plan.requested, 2);
+         assert_eq!(plan.contents.len(), 1, "identical inputs embed once");
+         assert_eq!(plan.positions, vec![0, 0]);
+@@ -3498,7 +3678,10 @@ mod tests {
+         for fragment in [&mut first, &mut second, &mut third] {
+             fragment.embedding_fingerprint = String::new();
+         }
+-        let plan = plan_embedding_dedup([first, second, third].iter().enumerate());
++        let plan = plan_embedding_dedup(
++            [first, second, third].iter().enumerate(),
++            EmbedMetadata::Full,
++        );
+         assert_eq!(plan.requested, 3);
+         assert_eq!(
+             plan.contents.len(),
+@@ -3941,7 +4124,8 @@ mod tests {
+         )
+         .expect("entity");
+         let entities = vec![entity];
+-        let mut fragments = prepare_fragments(&entities, None).expect("prepare both projections");
++        let mut fragments = prepare_fragments(&entities, None, EmbedMetadata::Full)
++            .expect("prepare both projections");
+         for (fragment, body) in fragments.iter_mut().zip(bodies) {
+             assert_eq!(fragment.fts_text, format!("Heading\nParent\n{body}\n"));
+             let [Content::Text(embedding)] = fragment.embedding_content.as_slice() else {
+diff --git a/rust/scripts/rag-arm.py b/rust/scripts/rag-arm.py
+index 77213c66..7c817b06 100755
+--- a/rust/scripts/rag-arm.py
++++ b/rust/scripts/rag-arm.py
+@@ -20,7 +20,13 @@ Usage:
+ `--rescore` expects the layout this script writes: `OUT_DIR/{cohort}-{case_id}/pack.json`.
+ 
+ The arm environment defaults to the recorded one (TES + answerability reserve + direct-file header
+-overlay on top of `PREFLIGHT-v3.1`); `--extra-env` overrides single variables of it.
++overlay on top of `PREFLIGHT-v3.1`); `--extra-env` overrides single variables of it,
++`--preflight PATH` points the arm at another frozen preflight (for example one whose `corpora`
++roots are experiment copies), and
++`--strip-env PREFIX` (repeatable) removes every merged key with that prefix afterwards. Stripping
++`ZVEC_RAG_` therefore measures the product default path with the same cases and binary; the arm's own
++mandatory variables are added by `run_case` after the strip, and the inherited process environment is
++stripped too so an ambient `ZVEC_RAG_*` cannot re-enter the arm.
+ """
+ 
+ from __future__ import annotations
+@@ -305,6 +311,11 @@ def main() -> int:
+     parser.add_argument("--limit", type=int, default=50, help="recall limit per query group")
+     parser.add_argument("--extra-env", default=None,
+                         help="JSON object (or @file) of extra environment variables for the arm")
++    parser.add_argument("--strip-env", action="append", default=[], metavar="PREFIX",
++                        help="remove every merged environment key with this prefix (repeatable)")
++    parser.add_argument("--preflight", default=None, metavar="PATH",
++                        help="preflight JSON to read the recorded arm environment and corpora from "
++                             f"(default {PREFLIGHT}); an explicit path is recorded in RESULTS.json")
+     parser.add_argument("--baseline", default=None, help="RESULTS.json to compare against")
+     parser.add_argument("--byte-cap", type=int, default=24 * 1024)
+     parser.add_argument("--item-cap", type=int, default=64)
+@@ -312,7 +323,8 @@ def main() -> int:
+     if (arguments.binary is None) == (arguments.rescore is None):
+         parser.error("give exactly one of BINARY or --rescore PACKS_DIR")
+ 
+-    configuration = json.loads(PREFLIGHT.read_text())["configuration"]
++    preflight = pathlib.Path(arguments.preflight).resolve() if arguments.preflight else PREFLIGHT
++    configuration = json.loads(preflight.read_text())["configuration"]
+     base_env = dict(configuration["base_environment"])
+     base_env.update(ARM_ENV)
+     corpora = configuration["corpora"]
+@@ -321,6 +333,15 @@ def main() -> int:
+         if raw.startswith("@"):
+             raw = pathlib.Path(raw[1:]).read_text()
+         base_env.update(json.loads(raw))
++    # Applied after the merge and before the case loop: `run_case` re-adds the variables it owns
++    # (including `ZVEC_RAG_EVIDENCE_PACK_FILE`) and inherits `os.environ`, so the strip has to cover
++    # both or an ambient switch could silently re-enter the arm.
++    stripped = []
++    for prefix in arguments.strip_env:
++        for mapping in (base_env, os.environ):
++            stripped.extend(key for key in list(mapping) if key.startswith(prefix))
++            for key in [key for key in mapping if key.startswith(prefix)]:
++                del mapping[key]
+     scorer = load_scorer(SCORER)
+     cases = load_cases()
+     out_dir = pathlib.Path(arguments.out_dir).resolve()
+@@ -357,10 +378,15 @@ def main() -> int:
+         },
+         "scorer": {"path": str(SCORER), "sha256": sha256(SCORER), "version": SCORE_VERSION},
+         "baseline_env": base_env,
++        "stripped_env_prefixes": list(arguments.strip_env),
++        "stripped_env_keys": sorted(set(stripped)),
+         "limit": None if arguments.rescore else arguments.limit,
+         "caps": {"byte": arguments.byte_cap, "item": arguments.item_cap},
+-        "summary": summarise(rows, {"byte": arguments.byte_cap, "item": arguments.item_cap}),        "cases": rows,
++        "summary": summarise(rows, {"byte": arguments.byte_cap, "item": arguments.item_cap}),
++        "cases": rows,
+     }
++    if arguments.preflight:
++        results["preflight"] = {"path": str(preflight), "sha256": sha256(preflight)}
+     if arguments.baseline:
+         results["compare"] = compare(pathlib.Path(arguments.baseline).resolve(), rows)
+     (out_dir / "RESULTS.json").write_text(json.dumps(results, indent=1) + "\n")
+diff --git a/rust/crates/zg-engine/src/extraction/metadata_share.rs b/rust/crates/zg-engine/src/extraction/metadata_share.rs
+new file mode 100644
+index 00000000..607c53dc
+--- /dev/null
++++ b/rust/crates/zg-engine/src/extraction/metadata_share.rs
+@@ -0,0 +1,508 @@
++//! Measurement only: what share of the text embedded for a fragment is its
++//! metadata prefix (`symbol: …`, `scope: …`, `signature: …`, `doc: …`)?
++//!
++//! This module is `#[cfg(test)]` and its single test is `#[ignore]`d; it never
++//! changes indexing behaviour and never writes outside stdout. Run it with
++//! `cargo test -p zg-engine --lib metadata_share -- --ignored --nocapture`.
++//!
++//! Environment:
++//! - `METADATA_SHARE_ROOT` corpus root (required; the test prints an error
++//!   object and returns when it is unset)
++//! - `METADATA_SHARE_GLOB` file glob relative to the root (default `**/*.rs`)
++//! - `METADATA_SHARE_LIMIT` maximum files (default `400`)
++//!
++//! Output is one JSON object on a single stdout line prefixed with
++//! `METADATA_SHARE_JSON `, so the test harness noise can be filtered out.
++
++use std::{
++    collections::BTreeMap,
++    panic::{AssertUnwindSafe, catch_unwind},
++    path::{Path, PathBuf},
++};
++
++use crate::{
++    domain::{CodeMetadata, Content, EntityMetadata, FileFormat, Range, SourcePath},
++    utils::{slice_text, utf16_len},
++};
++
++use super::{
++    ChunkOptions, EmbedMetadata, ExtractedEntity, TextSource, extract_for_indexing,
++    vector_content_for_fragment,
++};
++
++const MAX_INPUT_TOKENS: usize = 1024;
++const DEFAULT_LIMIT: usize = 400;
++const CHARS_PER_TOKEN_ESTIMATE: f64 = 1.85;
++const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "obj", "target"];
++
++#[test]
++#[ignore = "measurement instrument; needs METADATA_SHARE_ROOT"]
++fn metadata_share() {
++    let Ok(root) = std::env::var("METADATA_SHARE_ROOT") else {
++        print_json(&serde_json::json!({
++            "instrument": "extraction::metadata_share",
++            "error": "METADATA_SHARE_ROOT is not set",
++        }));
++        return;
++    };
++    let glob = std::env::var("METADATA_SHARE_GLOB").unwrap_or_else(|_| "**/*.rs".to_owned());
++    let limit = std::env::var("METADATA_SHARE_LIMIT")
++        .ok()
++        .and_then(|value| value.parse().ok())
++        .unwrap_or(DEFAULT_LIMIT);
++    let root_path = PathBuf::from(&root);
++    if !root_path.is_dir() {
++        print_json(&serde_json::json!({
++            "instrument": "extraction::metadata_share",
++            "error": "METADATA_SHARE_ROOT is not a directory",
++            "corpus_root": root,
++        }));
++        return;
++    }
++    let Ok(glob) = globset::Glob::new(&glob) else {
++        print_json(&serde_json::json!({
++            "instrument": "extraction::metadata_share",
++            "error": "METADATA_SHARE_GLOB is not a valid glob",
++        }));
++        return;
++    };
++    let matcher = glob.compile_matcher();
++    let mut files = Vec::new();
++    collect_files(&root_path, &root_path, &matcher, limit, &mut files);
++    files.sort();
++
++    let mut stats = Stats::default();
++    for path in &files {
++        stats.matched_files += 1;
++        let Ok(bytes) = std::fs::read(path) else {
++            stats.skipped_unreadable += 1;
++            continue;
++        };
++        let Ok(text) = String::from_utf8(bytes) else {
++            stats.skipped_non_utf8 += 1;
++            continue;
++        };
++        let Ok(formats) = FileFormat::from_path(path) else {
++            stats.skipped_unsupported += 1;
++            continue;
++        };
++        if !super::service::is_code_source(&formats) {
++            stats.skipped_unsupported += 1;
++            continue;
++        }
++        let Ok(relative_path) = path.strip_prefix(&root_path) else {
++            stats.skipped_unsupported += 1;
++            continue;
++        };
++        let Ok(relative_path) = SourcePath::new(relative_path) else {
++            stats.skipped_unsupported += 1;
++            continue;
++        };
++        let source = TextSource {
++            relative_path,
++            formats,
++            text,
++        };
++        let options = crate::pipelines::indexing::test_index_chunk_options(
++            Some(MAX_INPUT_TOKENS),
++            Some(&source.text),
++        );
++        match catch_unwind(AssertUnwindSafe(|| extract_for_indexing(&source, options))) {
++            Ok(Ok(output)) => {
++                stats.parsed_files += 1;
++                record_entities(&output.fragments, options, &mut stats);
++            }
++            Ok(Err(_)) => stats.extract_errors += 1,
++            Err(_) => stats.panics += 1,
++        }
++    }
++
++    report(&root, &matcher.glob().glob().to_string(), limit, &mut stats);
++}
++
++fn collect_files(
++    root: &Path,
++    directory: &Path,
++    matcher: &globset::GlobMatcher,
++    limit: usize,
++    files: &mut Vec<PathBuf>,
++) {
++    if files.len() >= limit {
++        return;
++    }
++    let Ok(entries) = std::fs::read_dir(directory) else {
++        return;
++    };
++    let mut children = entries
++        .flatten()
++        .map(|entry| entry.path())
++        .collect::<Vec<_>>();
++    children.sort();
++    for path in children {
++        if files.len() >= limit {
++            return;
++        }
++        let Ok(metadata) = std::fs::symlink_metadata(&path) else {
++            continue;
++        };
++        if metadata.file_type().is_symlink() {
++            continue;
++        }
++        if metadata.is_dir() {
++            let skipped = path
++                .file_name()
++                .and_then(|name| name.to_str())
++                .is_some_and(|name| SKIPPED_DIRS.contains(&name));
++            if !skipped {
++                collect_files(root, &path, matcher, limit, files);
++            }
++        } else if metadata.is_file()
++            && let Ok(relative) = path.strip_prefix(root)
++            && matcher.is_match(relative)
++        {
++            files.push(path);
++        }
++    }
++}
++
++fn record_entities(entities: &[ExtractedEntity], options: ChunkOptions, stats: &mut Stats) {
++    let max_chars = options.max_chunk_chars;
++    if let Some(max) = max_chars {
++        *stats.chunk_max_chars.entry(max).or_insert(0) += 1;
++    }
++    for entity in entities {
++        stats.entities += 1;
++        let chunked = entity.fragments.len() > 1;
++        if chunked {
++            stats.chunked_entities += 1;
++        }
++        let symbol_type = symbol_type(entity.metadata.as_ref());
++        let (metadata_chars, truncated) = metadata_stats(entity.metadata.as_ref(), max_chars);
++        for fragment in &entity.fragments {
++            let Some(text) = fragment_text(entity, &fragment.range) else {
++                stats.skipped_fragments += 1;
++                continue;
++            };
++            let content_chars = utf16_len(text);
++            if content_chars == 0 {
++                continue;
++            }
++            let ratio = metadata_chars as f64 / content_chars as f64;
++            stats.fragments += 1;
++            stats.metadata_chars.push(metadata_chars);
++            stats.content_chars.push(content_chars);
++            stats.ratios.push(ratio);
++            if chunked {
++                stats.chunked_ratios.push(ratio);
++            } else {
++                stats.single_fragment_ratios.push(ratio);
++            }
++            if metadata_chars > 0 {
++                stats.fragments_with_metadata += 1;
++            }
++            if truncated {
++                stats.truncated_fragments += 1;
++            }
++            if metadata_chars > content_chars {
++                stats.metadata_gt_content += 1;
++            }
++            let entry = stats.by_symbol_type.entry(symbol_type).or_default();
++            entry.fragments += 1;
++            entry.metadata_chars.push(metadata_chars);
++            entry.content_chars.push(content_chars);
++            entry.ratios.push(ratio);
++            if metadata_chars > content_chars {
++                entry.metadata_gt_content += 1;
++            }
++        }
++    }
++}
++
++/// Mirrors `prepare_fragments` in the indexing pipeline: the fragment text is
++/// the source slice at the fragment range.
++fn fragment_text<'entity>(entity: &'entity ExtractedEntity, range: &Range) -> Option<&'entity str> {
++    let text = match &entity.content {
++        Content::Text(text) | Content::Code(text) => text.as_str(),
++        Content::Image(_) => return None,
++    };
++    match range {
++        Range::Full => Some(text),
++        Range::Byte(range) => {
++            let start = usize::try_from(range.start_offset()).ok()?;
++            let end = usize::try_from(range.end_offset()).ok()?;
++            slice_text(text, start, end).ok()
++        }
++        Range::Text(_) => None,
++    }
++}
++
++/// Returns the metadata text length the embedding path prepends and whether
++/// the `max_chars / 4` metadata budget truncated it.
++///
++/// `vector_content_for_fragment` is the exact embedding path, so passing empty
++/// content turns its result into the metadata line plus one `\n` separator.
++fn metadata_stats(metadata: Option<&EntityMetadata>, max_chars: Option<usize>) -> (usize, bool) {
++    let Some(metadata) = metadata else {
++        return (0, false);
++    };
++    let empty = Content::Text(String::new());
++    let embedded = metadata_prefix_len(&vector_content_for_fragment(
++        &empty,
++        Some(metadata),
++        max_chars,
++        EmbedMetadata::Full,
++    ));
++    let full = metadata_prefix_len(&vector_content_for_fragment(
++        &empty,
++        Some(metadata),
++        None,
++        EmbedMetadata::Full,
++    ));
++    let truncated = max_chars.is_some_and(|max| full > max / 4);
++    (embedded, truncated)
++}
++
++fn metadata_prefix_len(contents: &[Content]) -> usize {
++    match contents.first() {
++        Some(Content::Text(text) | Content::Code(text)) => utf16_len(text).saturating_sub(1),
++        _ => 0,
++    }
++}
++
++fn symbol_type(metadata: Option<&EntityMetadata>) -> &'static str {
++    match metadata {
++        Some(EntityMetadata::Code(CodeMetadata {
++            symbol_type: Some(kind),
++            ..
++        })) => kind.as_str(),
++        Some(EntityMetadata::Code(_)) => "untyped",
++        Some(EntityMetadata::Markdown(_)) => "markdown",
++        None => "none",
++    }
++}
++
++fn report(root: &str, glob: &str, limit: usize, stats: &mut Stats) {
++    let metadata = pcts_usize(&mut stats.metadata_chars);
++    let content = pcts_usize(&mut stats.content_chars);
++    let ratio = pcts_f64(&mut stats.ratios);
++    let single = pcts_f64(&mut stats.single_fragment_ratios);
++    let chunked = pcts_f64(&mut stats.chunked_ratios);
++    let fragment_share = |count: usize| share(count, stats.fragments);
++
++    let mut histogram = serde_json::Map::new();
++    for (max, files) in &stats.chunk_max_chars {
++        histogram.insert(max.to_string(), serde_json::json!(files));
++    }
++
++    let mut by_symbol_type = serde_json::Map::new();
++    for (kind, entry) in &stats.by_symbol_type {
++        let mut metadata_chars = entry.metadata_chars.clone();
++        let mut content_chars = entry.content_chars.clone();
++        let mut ratios = entry.ratios.clone();
++        by_symbol_type.insert(
++            (*kind).to_owned(),
++            serde_json::json!({
++                "fragments": entry.fragments,
++                "metadata_chars_p50": percentile_usize(&mut metadata_chars, 50.0),
++                "content_chars_p50": percentile_usize(&mut content_chars, 50.0),
++                "ratio_p50": round4(percentile_f64(&mut ratios, 50.0)),
++                "metadata_gt_content_share": share(entry.metadata_gt_content, entry.fragments),
++            }),
++        );
++    }
++
++    print_json(&serde_json::json!({
++        "instrument": "extraction::metadata_share",
++        "units": "utf16_code_units",
++        "corpus_root": root,
++        "glob": glob,
++        "file_limit": limit,
++        "files": {
++            "matched": stats.matched_files,
++            "parsed": stats.parsed_files,
++            "skipped_non_utf8": stats.skipped_non_utf8,
++            "skipped_unreadable": stats.skipped_unreadable,
++            "skipped_unsupported": stats.skipped_unsupported,
++            "extract_errors": stats.extract_errors,
++            "panics": stats.panics,
++        },
++        "chunk_options": {
++            "max_input_tokens": MAX_INPUT_TOKENS,
++            "max_chunk_chars_histogram": histogram,
++        },
++        "entities": {
++            "total": stats.entities,
++            "chunked": stats.chunked_entities,
++            "single_fragment": stats.entities.saturating_sub(stats.chunked_entities),
++        },
++        "fragments": {
++            "total": stats.fragments,
++            "with_metadata": stats.fragments_with_metadata,
++            "metadata_truncated": stats.truncated_fragments,
++            "metadata_gt_content": stats.metadata_gt_content,
++            "metadata_gt_content_share": fragment_share(stats.metadata_gt_content),
++            "skipped_unreadable_ranges": stats.skipped_fragments,
++        },
++        "percentiles": {
++            "metadata_chars": metadata.to_json(),
++            "content_chars": content.to_json(),
++            "ratio": ratio.to_json(),
++        },
++        "single_fragment_entities": {
++            "count": stats.single_fragment_ratios.len(),
++            "ratio": single.to_json(),
++        },
++        "chunked_entities": {
++            "count": stats.chunked_ratios.len(),
++            "ratio": chunked.to_json(),
++        },
++        "by_symbol_type": by_symbol_type,
++        "estimated_tokens_at_1_85_chars_per_token": {
++            "estimate": true,
++            "chars_per_token": CHARS_PER_TOKEN_ESTIMATE,
++            "metadata_chars_p50": metadata.p50,
++            "content_chars_p50": content.p50,
++            "metadata_tokens_p50": round2(metadata.p50 as f64 / CHARS_PER_TOKEN_ESTIMATE),
++            "content_tokens_p50": round2(content.p50 as f64 / CHARS_PER_TOKEN_ESTIMATE),
++            "ratio_p50": ratio.p50,
++        },
++    }));
++}
++
++fn print_json(value: &serde_json::Value) {
++    println!(
++        "METADATA_SHARE_JSON {}",
++        serde_json::to_string(value).expect("metadata share report is serializable")
++    );
++}
++
++fn share(count: usize, total: usize) -> f64 {
++    if total == 0 {
++        0.0
++    } else {
++        round4(count as f64 / total as f64)
++    }
++}
++
++fn round2(value: f64) -> f64 {
++    (value * 100.0).round() / 100.0
++}
++
++fn round4(value: f64) -> f64 {
++    (value * 10_000.0).round() / 10_000.0
++}
++
++/// Nearest-rank percentile: `ceil(p / 100 * n)`-th smallest value.
++fn percentile_usize(sorted: &mut [usize], percentile: f64) -> usize {
++    if sorted.is_empty() {
++        return 0;
++    }
++    sorted.sort_unstable();
++    let rank = ((percentile / 100.0) * sorted.len() as f64).ceil() as usize;
++    sorted[rank.clamp(1, sorted.len()) - 1]
++}
++
++fn percentile_f64(values: &mut [f64], percentile: f64) -> f64 {
++    if values.is_empty() {
++        return 0.0;
++    }
++    values.sort_by(f64::total_cmp);
++    let rank = ((percentile / 100.0) * values.len() as f64).ceil() as usize;
++    values[rank.clamp(1, values.len()) - 1]
++}
++
++struct Pcts {
++    p10: usize,
++    p50: usize,
++    p90: usize,
++    p99: usize,
++    max: usize,
++}
++
++impl Pcts {
++    fn to_json(&self) -> serde_json::Value {
++        serde_json::json!({
++            "p10": self.p10,
++            "p50": self.p50,
++            "p90": self.p90,
++            "p99": self.p99,
++            "max": self.max,
++        })
++    }
++}
++
++struct PctsF {
++    p10: f64,
++    p50: f64,
++    p90: f64,
++    p99: f64,
++    max: f64,
++}
++
++impl PctsF {
++    fn to_json(&self) -> serde_json::Value {
++        serde_json::json!({
++            "p10": round4(self.p10),
++            "p50": round4(self.p50),
++            "p90": round4(self.p90),
++            "p99": round4(self.p99),
++            "max": round4(self.max),
++        })
++    }
++}
++
++fn pcts_usize(values: &mut [usize]) -> Pcts {
++    values.sort_unstable();
++    Pcts {
++        p10: percentile_usize(values, 10.0),
++        p50: percentile_usize(values, 50.0),
++        p90: percentile_usize(values, 90.0),
++        p99: percentile_usize(values, 99.0),
++        max: values.last().copied().unwrap_or(0),
++    }
++}
++
++fn pcts_f64(values: &mut [f64]) -> PctsF {
++    values.sort_by(f64::total_cmp);
++    PctsF {
++        p10: percentile_f64(values, 10.0),
++        p50: percentile_f64(values, 50.0),
++        p90: percentile_f64(values, 90.0),
++        p99: percentile_f64(values, 99.0),
++        max: values.last().copied().unwrap_or(0.0),
++    }
++}
++
++#[derive(Default)]
++struct Stats {
++    matched_files: usize,
++    parsed_files: usize,
++    skipped_non_utf8: usize,
++    skipped_unreadable: usize,
++    skipped_unsupported: usize,
++    extract_errors: usize,
++    panics: usize,
++    entities: usize,
++    chunked_entities: usize,
++    fragments: usize,
++    fragments_with_metadata: usize,
++    truncated_fragments: usize,
++    metadata_gt_content: usize,
++    skipped_fragments: usize,
++    metadata_chars: Vec<usize>,
++    content_chars: Vec<usize>,
++    ratios: Vec<f64>,
++    single_fragment_ratios: Vec<f64>,
++    chunked_ratios: Vec<f64>,
++    chunk_max_chars: BTreeMap<usize, usize>,
++    by_symbol_type: BTreeMap<&'static str, TypeStats>,
++}
++
++#[derive(Default)]
++struct TypeStats {
++    fragments: usize,
++    metadata_chars: Vec<usize>,
++    content_chars: Vec<usize>,
++    ratios: Vec<f64>,
++    metadata_gt_content: usize,
++}

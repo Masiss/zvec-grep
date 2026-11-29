@@ -1,0 +1,8 @@
+cargo test -p zg-engine --lib (experiment tree, TMPDIR=/tmp, ORT_LIB set)
+
+failures:
+failures:
+    config::tests::config_permissions_are_private_on_creation_and_preserved_on_update
+test result: FAILED. 885 passed; 1 failed; 29 ignored; 0 measured; 0 filtered out; finished in 35.79s
+
+isolation rerun: cargo test -p zg-engine --lib -- config::tests::config_permissions -> 1 passed (the parallel run's ZG.ENGINE.RESOURCE_BUSY global-config lock flake)

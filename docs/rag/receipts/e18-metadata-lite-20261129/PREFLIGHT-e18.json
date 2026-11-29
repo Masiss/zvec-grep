@@ -1,0 +1,69 @@
+{
+ "configuration": {
+  "binary": "/home/masis/.cache/zvec-grep/rag-engine-port-20261127/bundle-surface/bin/zg",
+  "binary_sha256": "626c87c2754714dc702673044a9308e060024cfd804cd185a474d252c1576f8e",
+  "benchmark": "/home/masis/.cache/zvec-grep/rag-heldout-v2-20261127/benchmark.json",
+  "benchmark_sha256": "9d7a1556690fbaef7b07cab8e4c94256c6cb323210b1720cc0b16aa2dc39ff38",
+  "arms": [
+   "C0",
+   "A1",
+   "C1F",
+   "ALL3"
+  ],
+  "base_environment": {
+   "ZVEC_GREP_DEVICE": "cpu",
+   "ZVEC_RAG_FRAGMENT_FLOW": "1",
+   "ZVEC_RAG_FRAGMENT_RELEVANCE": "1",
+   "ZVEC_RAG_RANK_RRF_ONLY": "1",
+   "ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY": "1",
+   "ZVEC_RAG_BYTE_BUDGET": "24576",
+   "ZVEC_RAG_ITEM_BUDGET": "64",
+   "ZVEC_RAG_BUDGET_SELECT": "1"
+  },
+  "arm_environment": {
+   "C0": {},
+   "A1": {
+    "ZVEC_RAG_ENTITY_CONTINUATION": "1"
+   },
+   "C1F": {
+    "ZVEC_RAG_PATH_FACET_RESERVE": "1",
+    "ZVEC_RAG_FACET_SOURCE_COMPLETION": "1"
+   },
+   "ALL3": {
+    "ZVEC_RAG_ENTITY_CONTINUATION": "1",
+    "ZVEC_RAG_PATH_FACET_RESERVE": "1",
+    "ZVEC_RAG_FACET_SOURCE_COMPLETION": "1"
+   }
+  },
+  "pool_limit": 50,
+  "byte_cap": 24576,
+  "item_cap": 64,
+  "ranker": "RRF only; fragment select rank only",
+  "refresh": "off",
+  "device": "cpu",
+  "corpora": {
+   "rust": {
+    "root": "/home/masis/.cache/zvec-grep/e18-metadata-lite-20261129/rust-corpus",
+    "manifest": "/home/masis/.cache/zvec-grep/e18-metadata-lite-20261129/rust-corpus/.zvec-grep/manifest.json",
+    "manifest_sha256": "693eab83b67699b9be702d668eed343ea5db97473b74da8ff6c8c975d81080c3",
+    "storage_generation": "6f7d5aa8-ff7f-4cdd-ae6f-5a2ab96bcd5f",
+    "model_cache": "/home/masis/.cache/zvec-grep/direct-file-engine-phase1-20261126/phase2/work/model-cache"
+   },
+   "csharp": {
+    "root": "/home/masis/.cache/zvec-grep/e18-metadata-lite-20261129/csharp-corpus",
+    "manifest": "/home/masis/.cache/zvec-grep/e18-metadata-lite-20261129/csharp-corpus/.zvec-grep/manifest.json",
+    "manifest_sha256": "bc585fef03a21a2e4ecbe5d393239a946cdba64e13c39d6eb072b0fcb4967107",
+    "storage_generation": "0812172c-179e-4c95-9bd3-0ad1e74b1c33",
+    "model_cache": "/home/masis/.cache/zvec-grep/rag-phase5-heldout-eval-20261127/work/model-cache"
+   }
+  },
+  "tokenizer": {
+   "path": "/home/masis/.cache/zvec-grep/csharp-sql-benchmark-v2-20261126/bin/tokenizer.json",
+   "sha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45"
+  },
+  "token_counter": {
+   "path": "/home/masis/.cache/zvec-grep/csharp-sql-benchmark-v2-20261126/bin/count_tokens_full",
+   "sha256": "0e1f190ac741bd683867a903f9312f9d5c07b05aa6fb039bc4fe48bb04276372"
+  }
+ }
+}

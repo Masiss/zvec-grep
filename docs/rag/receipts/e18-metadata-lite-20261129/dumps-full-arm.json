@@ -1,0 +1,186 @@
+{
+ "mode": "run",
+ "summary": {
+  "cases": 19,
+  "gold_fragment_in_pool": 16,
+  "gold_fragment_rank_min": 38,
+  "gold_fragment_rank_max": 1266,
+  "gold_fragment_rank_median": 441.0,
+  "gold_file_rank_median": 441.0,
+  "pool_fragments_median": 1381
+ },
+ "missing": [],
+ "cases": [
+  {
+   "cohort": "B64",
+   "case_id": "rust14",
+   "rc": 0,
+   "wall": 1.33,
+   "pool_fragments": 1443,
+   "gold_file_rank": 38,
+   "gold_fragment_rank": 38
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust18",
+   "rc": 0,
+   "wall": 1.32,
+   "pool_fragments": 1381,
+   "gold_file_rank": 433,
+   "gold_fragment_rank": 433
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust20",
+   "rc": 0,
+   "wall": 1.33,
+   "pool_fragments": 1340,
+   "gold_file_rank": null,
+   "gold_fragment_rank": null
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust22",
+   "rc": 0,
+   "wall": 1.28,
+   "pool_fragments": 1314,
+   "gold_file_rank": 67,
+   "gold_fragment_rank": 67
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust23",
+   "rc": 0,
+   "wall": 1.72,
+   "pool_fragments": 1324,
+   "gold_file_rank": 262,
+   "gold_fragment_rank": 262
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust25",
+   "rc": 0,
+   "wall": 1.75,
+   "pool_fragments": 1329,
+   "gold_file_rank": 180,
+   "gold_fragment_rank": 180
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust30",
+   "rc": 0,
+   "wall": 1.63,
+   "pool_fragments": 1291,
+   "gold_file_rank": 630,
+   "gold_fragment_rank": 630
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust31",
+   "rc": 0,
+   "wall": 1.69,
+   "pool_fragments": 1358,
+   "gold_file_rank": 315,
+   "gold_fragment_rank": 315
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR07",
+   "rc": 0,
+   "wall": 1.76,
+   "pool_fragments": 1315,
+   "gold_file_rank": 1266,
+   "gold_fragment_rank": 1266
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR20",
+   "rc": 0,
+   "wall": 1.99,
+   "pool_fragments": 1416,
+   "gold_file_rank": 628,
+   "gold_fragment_rank": null
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR23",
+   "rc": 0,
+   "wall": 2.67,
+   "pool_fragments": 2416,
+   "gold_file_rank": 57,
+   "gold_fragment_rank": 664
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC20",
+   "rc": 0,
+   "wall": 4.44,
+   "pool_fragments": 1534,
+   "gold_file_rank": 449,
+   "gold_fragment_rank": 449
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC22",
+   "rc": 0,
+   "wall": 10.68,
+   "pool_fragments": 2631,
+   "gold_file_rank": 460,
+   "gold_fragment_rank": 460
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR16",
+   "rc": 0,
+   "wall": 1.78,
+   "pool_fragments": 1362,
+   "gold_file_rank": 232,
+   "gold_fragment_rank": 305
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC23",
+   "rc": 0,
+   "wall": 5.66,
+   "pool_fragments": 1486,
+   "gold_file_rank": 848,
+   "gold_fragment_rank": null
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC24",
+   "rc": 0,
+   "wall": 11.2,
+   "pool_fragments": 2785,
+   "gold_file_rank": 558,
+   "gold_fragment_rank": 558
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR09",
+   "rc": 0,
+   "wall": 1.82,
+   "pool_fragments": 1375,
+   "gold_file_rank": 698,
+   "gold_fragment_rank": 858
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR17",
+   "rc": 0,
+   "wall": 1.9,
+   "pool_fragments": 1416,
+   "gold_file_rank": 628,
+   "gold_fragment_rank": 1259
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC15",
+   "rc": 0,
+   "wall": 3.58,
+   "pool_fragments": 1388,
+   "gold_file_rank": 71,
+   "gold_fragment_rank": 148
+  }
+ ]
+}
