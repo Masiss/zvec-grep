@@ -1,0 +1,862 @@
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
+index fc72f4b4..12dfcb60 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
+@@ -258,6 +258,7 @@ fn build_context_result(
+     // here instead of by an if/else ladder reading process state at several depths.
+     let policy = SelectionPolicy::from_env();
+     policy.log_warnings();
++    super::delivery_diag::begin(&request.display_query);
+     let candidates_offered = group_items.iter().map(Vec::len).sum::<usize>();
+     let mut items = match policy.mode {
+         SelectionMode::Coverage => coverage_budget_select(
+@@ -303,6 +304,18 @@ fn build_context_result(
+         direct_changed = changed;
+         direct_deduplicated = deduplicated;
+     }
++    // E7 (opt-in): one body per selected entity instead of its partial windows. Every selector and
++    // overlay has contributed by now, and the rewrite stays above the single budget choke point, so
++    // the delivered bytes are still bounded by the cap the selector fitted into.
++    if policy.entity_unit && rendered_surface_is_items(&items, &group_items) {
++        let (coalesced, units) = super::entity_unit::coalesce(
++            std::mem::take(&mut items),
++            workspace.source_root(),
++            policy.delivery_byte_cap(),
++        );
++        items = coalesced;
++        super::delivery_diag::record_entity_units(units);
++    }
+     // One budget owner for the delivered surface: the request-scoped bound is
+     // applied after every selector/overlay has contributed, so no transport can
+     // receive more than it asked for. `None` keeps the legacy behavior.
+@@ -387,6 +400,7 @@ fn build_context_result(
+             .sum::<usize>()
+             .max(1),
+     );
++    super::delivery_diag::finish();
+     Ok(ContextResult {
+         freshness: None,
+         background_refresh: None,
+@@ -486,6 +500,16 @@ impl BudgetCursor {
+     }
+ }
+ 
++/// True when a transport renders `items` rather than the per-group lists.
++///
++/// Ordinary indexed search renders the group lists; fragment and coverage delivery render `items`.
++fn rendered_surface_is_items(items: &[ContextItem], group_items: &[Vec<ContextItem>]) -> bool {
++    group_items.is_empty()
++        || items
++            .iter()
++            .any(|item| item.fragment_id.is_some() || item.coverage_group.is_some())
++}
++
+ /// Applies the request budget to the surface a transport will render.
+ ///
+ /// Mirrors the CLI/MCP presentation rule: ordinary indexed search renders the
+@@ -500,10 +524,7 @@ fn apply_request_budget(
+     let Some(budget) = budget else {
+         return false;
+     };
+-    let grouped = !group_items.is_empty()
+-        && !items
+-            .iter()
+-            .any(|item| item.fragment_id.is_some() || item.coverage_group.is_some());
++    let grouped = !rendered_surface_is_items(items, group_items);
+     let mut cursor = BudgetCursor::new(budget);
+     if grouped {
+         for group in group_items.iter_mut() {
+@@ -982,7 +1003,12 @@ fn verify_delivered_ranges(root: &Path, items: &mut [ContextItem]) -> DeliveryVe
+     counts
+ }
+ 
+-fn read_source_range(root: &Path, relative: &Path, start: usize, end: usize) -> Option<Vec<u8>> {
++pub(super) fn read_source_range(
++    root: &Path,
++    relative: &Path,
++    start: usize,
++    end: usize,
++) -> Option<Vec<u8>> {
+     use std::io::{Read, Seek, SeekFrom};
+     let mut file = fs::File::open(root.join(relative)).ok()?;
+     file.seek(SeekFrom::Start(u64::try_from(start).ok()?))
+@@ -1141,7 +1167,7 @@ fn select_and_rank_context_items(
+     prioritized
+ }
+ 
+-fn merge_query_group_matches(
++pub(super) fn merge_query_group_matches(
+     target: &mut Vec<ContextQueryGroupMatch>,
+     additional: &[ContextQueryGroupMatch],
+ ) {
+@@ -1157,7 +1183,7 @@ fn merge_query_group_matches(
+     target.sort_by_key(|item| context_group_number(&item.id));
+ }
+ 
+-fn merged_matched_by(matches: &[ContextQueryGroupMatch]) -> MatchedBy {
++pub(super) fn merged_matched_by(matches: &[ContextQueryGroupMatch]) -> MatchedBy {
+     let has_fts = matches
+         .iter()
+         .any(|item| matches!(item.matched_by, MatchedBy::Fts | MatchedBy::FtsAndVector));
+@@ -1259,7 +1285,7 @@ struct ContextItemTarget {
+ /// the two coordinate spaces differ by exactly three bytes. Other BOMs cannot
+ /// be translated by a constant offset and are left unchanged so verification
+ /// fails closed.
+-fn source_bom_shift(workspace_root: &Path, relative_path: &Path) -> usize {
++pub(super) fn source_bom_shift(workspace_root: &Path, relative_path: &Path) -> usize {
+     let Ok(mut file) = fs::File::open(workspace_root.join(relative_path)) else {
+         return 0;
+     };
+@@ -1307,6 +1333,33 @@ fn shifted_text_range(range: TextRange, shift: usize) -> Result<TextRange, Engin
+     .map_err(|error| EngineError::storage_failure(format!("invalid BOM-adjusted range: {error}")))
+ }
+ 
++/// The same shift for a delivered range: entity ranges are recorded in decoded-text coordinates
++/// while `content_range` uses original source bytes.
++pub(super) fn shift_content_range(range: &ContentRange, shift: usize) -> Option<ContentRange> {
++    let ContentRange::Text {
++        start_line,
++        end_line,
++        start_byte_offset,
++        end_byte_offset,
++        start_byte_column,
++        end_byte_column,
++    } = *range
++    else {
++        return None;
++    };
++    let text = TextRange::from_coordinates(
++        start_byte_offset,
++        end_byte_offset,
++        start_line,
++        end_line,
++        start_byte_column,
++        end_byte_column,
++    )
++    .ok()?;
++    let shifted = shifted_text_range(text, shift).ok()?;
++    Some(shifted.into())
++}
++
+ fn context_item_target(
+     hit: &SearchHit,
+     workspace_root: &Path,
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+index 77a5f0d8..1063ec08 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+@@ -652,7 +652,14 @@ fn accept_with_caps(
+     let selected_items = selected_items(selected);
+     for piece in clip_fragment_overlap(item, &selected_items) {
+         let cost = piece.content.len();
+-        if selected.len() >= item_budget || used.saturating_add(cost) > byte_budget {
++        if selected.len() >= item_budget {
++            super::delivery_diag::record_item_cap_skip();
++            continue;
++        }
++        let room = byte_budget.saturating_sub(*used);
++        if cost > room {
++            // First-fit-with-skip: this piece is dropped and the room goes to later, smaller ones.
++            super::delivery_diag::record_byte_cap_skip(&piece, room);
+             continue;
+         }
+         *used += cost;
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/mod.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/mod.rs
+index 6c1037e4..d616e221 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/mod.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/mod.rs
+@@ -1,7 +1,9 @@
+ //! Search over an existing workspace index using FTS and vectors.
+ 
+ pub(crate) mod context;
++mod delivery_diag;
+ mod direct_file;
++mod entity_unit;
+ mod facet_recovery;
+ pub(super) mod format_filter;
+ mod fragment_recovery;
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/selection.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/selection.rs
+index 371ad4d9..30e1e563 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/selection.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/selection.rs
+@@ -66,6 +66,8 @@ pub(crate) struct SelectionPolicy {
+     pub facet_source_completion: bool,
+     pub targeted_evidence: bool,
+     pub answerability_reserve: bool,
++    /// Deliver one body per selected entity instead of its partial windows.
++    pub entity_unit: bool,
+     pub item_budget: usize,
+     pub byte_budget: usize,
+     /// Optional lower byte cap for the coverage selector only.
+@@ -122,6 +124,7 @@ impl SelectionPolicy {
+         let facet_source_completion = read(&mut lookup, "ZVEC_RAG_FACET_SOURCE_COMPLETION");
+         let targeted_evidence = read(&mut lookup, "ZVEC_RAG_TARGETED_EVIDENCE");
+         let answerability_reserve = read(&mut lookup, "ZVEC_RAG_ANSWERABILITY_RESERVE");
++        let entity_unit = read(&mut lookup, "ZVEC_RAG_ENTITY_UNIT");
+         let item_budget =
+             number(&mut lookup, "ZVEC_RAG_ITEM_BUDGET").unwrap_or(DEFAULT_ITEM_BUDGET);
+         let byte_budget =
+@@ -177,6 +180,7 @@ impl SelectionPolicy {
+             facet_source_completion,
+             targeted_evidence,
+             answerability_reserve: answerability_reserve && relevance,
++            entity_unit,
+             item_budget,
+             byte_budget,
+             coverage_byte_cap,
+@@ -201,6 +205,15 @@ impl SelectionPolicy {
+             .map_or(self.byte_budget, |cap| cap.min(self.byte_budget))
+     }
+ 
++    /// Byte cap the delivered surface is fitted into, including any coverage cap.
++    pub(crate) fn delivery_byte_cap(&self) -> usize {
++        if self.mode == SelectionMode::Coverage {
++            self.coverage_byte_cap()
++        } else {
++            self.byte_budget
++        }
++    }
++
+     pub(crate) fn log_warnings(&self) {
+         for warning in &self.warnings {
+             tracing::warn!(selection = warning, "selection policy");
+@@ -294,4 +307,20 @@ mod tests {
+         ]);
+         assert_eq!(p.coverage_byte_cap(), 8192);
+     }
++
++    #[test]
++    fn entity_unit_is_opt_in_and_the_coverage_cap_is_the_delivery_cap_there() {
++        assert!(!policy(&[]).entity_unit);
++        assert!(policy(&[("ZVEC_RAG_ENTITY_UNIT", "1")]).entity_unit);
++        assert!(!policy(&[("ZVEC_RAG_ENTITY_UNIT", "0")]).entity_unit);
++
++        let p = policy(&[("ZVEC_RAG_FRAGMENT_RELEVANCE", "1")]);
++        assert_eq!(p.delivery_byte_cap(), DEFAULT_BYTE_BUDGET);
++        let p = policy(&[
++            ("ZVEC_RAG_QUERY_COVERAGE_SELECT", "1"),
++            ("ZVEC_RAG_BYTE_BUDGET", "8192"),
++            ("ZVEC_RAG_SELECT_BYTE_CAP", "4096"),
++        ]);
++        assert_eq!(p.delivery_byte_cap(), 4096);
++    }
+ }
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/entity_unit.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/entity_unit.rs
+new file mode 100644
+index 00000000..84b41fd8
+--- /dev/null
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/entity_unit.rs
+@@ -0,0 +1,458 @@
++//! Entity-granularity delivery: one body per selected entity instead of several partial windows.
++//!
++//! `ZVEC_RAG_ENTITY_UNIT=1` turns this on. Selection and rank order are untouched: the rewrite runs
++//! after the selector produced `items` and before the request budget, over the surface a transport
++//! renders. Delivered fragments that share `(relative_path, entity_id)` are replaced by the entity's
++//! own source span, read back from the file so the delivered bytes are the bytes on disk. A body
++//! larger than [`ENTITY_UNIT_CAP`], or one whose growth does not fit the remaining delivery budget,
++//! keeps its fragments so it cannot evict other evidence.
++
++use std::collections::HashMap;
++use std::path::{Path, PathBuf};
++
++use crate::api::context::result::{ContentRange, ContextItem};
++
++use super::context::{
++    merge_query_group_matches, merged_matched_by, read_source_range, shift_content_range,
++    source_bom_shift,
++};
++
++/// Largest entity body delivered as a single item.
++pub(super) const ENTITY_UNIT_CAP: usize = 4096;
++
++/// What the rewrite did; recorded by the opt-in delivery sink and asserted by the tests.
++#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
++pub(super) struct EntityUnitStats {
++    /// Slots offered to the rewrite, i.e. delivered entities whose source range is a text span.
++    pub groups: usize,
++    pub coalesced: usize,
++    pub coalesced_bytes: usize,
++    /// Body larger than [`ENTITY_UNIT_CAP`].
++    pub refused_over_cap: usize,
++    /// Body would grow the delivered bytes past the budget the selector fitted into.
++    pub refused_growth: usize,
++    /// Source bytes could not be read back or were not UTF-8.
++    pub refused_unreadable: usize,
++    /// A delivered range sat outside the entity's own span, so the union is not the span.
++    pub refused_outside_span: usize,
++    pub items_before: usize,
++    pub items_after: usize,
++    pub bytes_before: usize,
++    pub bytes_after: usize,
++}
++
++/// Replaces each delivered entity's fragments with the entity body when the caps allow it.
++pub(super) fn coalesce(
++    items: Vec<ContextItem>,
++    root: &Path,
++    byte_budget: usize,
++) -> (Vec<ContextItem>, EntityUnitStats) {
++    let mut stats = EntityUnitStats {
++        items_before: items.len(),
++        bytes_before: items.iter().map(|item| item.content.len()).sum(),
++        ..EntityUnitStats::default()
++    };
++    let mut slots: Vec<Vec<ContextItem>> = Vec::new();
++    let mut slot_of_group: HashMap<(PathBuf, String), usize> = HashMap::new();
++    for item in items {
++        let Some(key) = group_key(&item) else {
++            slots.push(vec![item]);
++            continue;
++        };
++        if let Some(&slot) = slot_of_group.get(&key) {
++            slots[slot].push(item);
++        } else {
++            slot_of_group.insert(key, slots.len());
++            slots.push(vec![item]);
++        }
++    }
++    // Deterministic output order: earliest member rank, then relative path, then byte start.
++    // `sort_by_key` is stable, so slots with an equal key keep the selector's order.
++    slots.sort_by_key(|members| order_key(members));
++    // Growth is charged against the room the selector left, so the delivered bytes never exceed the
++    // budget the selector fitted into. A body smaller than its members returns room to later slots.
++    let mut growth = byte_budget.saturating_sub(stats.bytes_before);
++    let mut output = Vec::with_capacity(slots.len());
++    for members in slots {
++        output.extend(coalesce_slot(members, root, &mut growth, &mut stats));
++    }
++    for (index, item) in output.iter_mut().enumerate() {
++        item.rank = index + 1;
++    }
++    stats.items_after = output.len();
++    stats.bytes_after = output.iter().map(|item| item.content.len()).sum();
++    (output, stats)
++}
++
++fn coalesce_slot(
++    members: Vec<ContextItem>,
++    root: &Path,
++    growth: &mut usize,
++    stats: &mut EntityUnitStats,
++) -> Vec<ContextItem> {
++    let Some(span) = entity_span(&members[0], root) else {
++        return members;
++    };
++    stats.groups += 1;
++    if members
++        .iter()
++        .any(|member| !within_span(member, span.offsets()))
++    {
++        stats.refused_outside_span += 1;
++        return members;
++    }
++    let (start, end) = span.offsets();
++    let span_len = end - start;
++    if span_len > ENTITY_UNIT_CAP {
++        stats.refused_over_cap += 1;
++        return members;
++    }
++    let member_bytes = members
++        .iter()
++        .map(|member| member.content.len())
++        .sum::<usize>();
++    let needed = span_len.saturating_sub(member_bytes);
++    if needed > *growth {
++        stats.refused_growth += 1;
++        return members;
++    }
++    let Some(bytes) = read_source_range(root, &members[0].relative_path, start, end) else {
++        stats.refused_unreadable += 1;
++        return members;
++    };
++    let Ok(content) = String::from_utf8(bytes) else {
++        stats.refused_unreadable += 1;
++        return members;
++    };
++    *growth = if span_len >= member_bytes {
++        *growth - needed
++    } else {
++        *growth + (member_bytes - span_len)
++    };
++    stats.coalesced += 1;
++    stats.coalesced_bytes += span_len;
++    vec![merged_item(members, span.range, content)]
++}
++
++/// The entity body, carried by the earliest member so role, coverage, status and lineage survive.
++fn merged_item(
++    members: Vec<ContextItem>,
++    entity_range: ContentRange,
++    content: String,
++) -> ContextItem {
++    let mut rest = members.into_iter();
++    let mut item = rest.next().expect("a slot holds at least one item");
++    let mut query_groups = std::mem::take(&mut item.query_groups);
++    let mut match_ranges = Vec::new();
++    for member in rest {
++        match_ranges.extend(
++            member
++                .match_ranges
++                .iter()
++                .filter(|range| range_offsets(range).is_some())
++                .cloned(),
++        );
++        merge_query_group_matches(&mut query_groups, &member.query_groups);
++    }
++    if !query_groups.is_empty() {
++        item.matched_by = merged_matched_by(&query_groups);
++    }
++    item.content = content;
++    // The delivered bytes are exactly the entity's own span, so the excerpt and the entity range
++    // collapse into one range and there is no narrower excerpt to report.
++    item.content_range = entity_range;
++    item.excerpt_range = None;
++    item.match_ranges = match_ranges;
++    item.query_groups = query_groups;
++    item
++}
++
++/// `(relative_path, entity_id)` of a deliverable entity; `None` keeps an item out of the rewrite.
++fn group_key(item: &ContextItem) -> Option<(PathBuf, String)> {
++    let entity_id = item.entity_id.clone()?;
++    item.file_sha256.as_ref()?;
++    Some((item.relative_path.clone(), entity_id))
++}
++
++/// The entity's own source span in original-source byte offsets, plus the range to report.
++///
++/// `ContextItem::range` is the stored entity's `source_range` in decoded-text coordinates, while a
++/// delivered `content_range` and every evidence request use original source bytes; for a UTF-8 BOM
++/// file the two differ by three bytes, so the span is shifted with the same rule the selector uses.
++fn entity_span(item: &ContextItem, root: &Path) -> Option<EntitySpan> {
++    group_key(item)?;
++    let shift = source_bom_shift(root, &item.relative_path);
++    let range = shift_content_range(&item.range, shift)?;
++    let (start, end) = range_offsets(&range)?;
++    (end > start).then_some(EntitySpan { range, start, end })
++}
++
++struct EntitySpan {
++    range: ContentRange,
++    start: usize,
++    end: usize,
++}
++
++impl EntitySpan {
++    const fn offsets(&self) -> (usize, usize) {
++        (self.start, self.end)
++    }
++}
++
++fn within_span(item: &ContextItem, span: (usize, usize)) -> bool {
++    range_offsets(&item.content_range).is_some_and(|(start, end)| start >= span.0 && end <= span.1)
++}
++
++/// Byte offsets of a text range. `Byte` and `File` ranges have no text coordinates to rewrite.
++fn range_offsets(range: &ContentRange) -> Option<(usize, usize)> {
++    let ContentRange::Text {
++        start_byte_offset,
++        end_byte_offset,
++        ..
++    } = range
++    else {
++        return None;
++    };
++    (end_byte_offset >= start_byte_offset).then_some((*start_byte_offset, *end_byte_offset))
++}
++
++/// Earliest member rank, then relative path, then byte start.
++fn order_key(members: &[ContextItem]) -> (usize, PathBuf, usize) {
++    let rank = members
++        .iter()
++        .map(|member| member.rank)
++        .min()
++        .unwrap_or(usize::MAX);
++    let path = members
++        .iter()
++        .map(|member| member.relative_path.clone())
++        .min()
++        .unwrap_or_default();
++    let start = members
++        .iter()
++        .filter_map(|member| range_offsets(&member.content_range).map(|range| range.0))
++        .min()
++        .unwrap_or(0);
++    (rank, path, start)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::api::context::result::{
++        ContextContentRole, ContextItemKind, ContextItemStatus, MatchedBy,
++    };
++
++    const ALPHA: &str = "fn alpha() {\n    one();\n    two();\n}";
++    const SOURCE: &str = "fn alpha() {\n    one();\n    two();\n}\n\nfn beta() {}\n";
++
++    fn item(
++        fragment_id: &str,
++        entity_id: &str,
++        rank: usize,
++        span: (usize, usize),
++        delivered: (usize, usize),
++    ) -> ContextItem {
++        ContextItem {
++            kind: ContextItemKind::IndexedEntity,
++            rank,
++            absolute_path: PathBuf::from("/workspace/source.rs"),
++            relative_path: PathBuf::from("source.rs"),
++            range: text_range(span.0, span.1),
++            excerpt_range: Some(text_range(delivered.0, delivered.1)),
++            content_range: text_range(delivered.0, delivered.1),
++            match_ranges: Vec::new(),
++            content: SOURCE[delivered.0..delivered.1].to_owned(),
++            outline: None,
++            content_role: Some(ContextContentRole::Source),
++            status: ContextItemStatus::Fresh,
++            score: Some(1.0),
++            matched_by: MatchedBy::Fts,
++            metadata: None,
++            entity_id: Some(entity_id.to_owned()),
++            fragment_id: Some(fragment_id.to_owned()),
++            file_sha256: Some("sha-a".to_owned()),
++            container: None,
++            trace: None,
++            query_groups: Vec::new(),
++            selection_reason: None,
++            coverage_group: None,
++        }
++    }
++
++    fn text_range(start: usize, end: usize) -> ContentRange {
++        // One line, columns equal to the offsets: the geometry `TextRange` validates as consistent.
++        ContentRange::Text {
++            start_line: 1,
++            end_line: 1,
++            start_byte_offset: start,
++            end_byte_offset: end,
++            start_byte_column: start,
++            end_byte_column: end,
++        }
++    }
++
++    fn workspace(source: &str) -> tempfile::TempDir {
++        let dir = tempfile::tempdir().expect("temporary workspace");
++        std::fs::write(dir.path().join("source.rs"), source).expect("write source");
++        dir
++    }
++
++    #[test]
++    fn fragments_of_one_entity_become_the_entity_body() {
++        let dir = workspace(SOURCE);
++        let alpha = (0, ALPHA.len());
++        let (items, stats) = coalesce(
++            vec![
++                item("frag-a0", "entity-a", 1, alpha, (0, 17)),
++                item("frag-a1", "entity-a", 2, alpha, (20, ALPHA.len())),
++            ],
++            dir.path(),
++            usize::MAX,
++        );
++        assert_eq!(items.len(), 1);
++        assert_eq!(items[0].content, ALPHA);
++        assert_eq!(items[0].content_range, items[0].range);
++        assert_eq!(items[0].excerpt_range, None);
++        assert_eq!(items[0].fragment_id.as_deref(), Some("frag-a0"));
++        assert_eq!(items[0].rank, 1);
++        assert_eq!(stats.coalesced, 1);
++        assert_eq!(stats.bytes_after, ALPHA.len());
++    }
++
++    #[test]
++    fn body_over_the_cap_keeps_its_fragments() {
++        let dir = workspace(SOURCE);
++        let wide = item("frag-a", "entity-a", 1, (0, ENTITY_UNIT_CAP + 1), (0, 4));
++        let other = item("frag-b", "entity-a", 2, (0, ENTITY_UNIT_CAP + 1), (8, 12));
++        let (items, stats) = coalesce(vec![wide, other], dir.path(), usize::MAX);
++        assert_eq!(items.len(), 2);
++        assert_eq!(stats.refused_over_cap, 1);
++        assert_eq!(stats.coalesced, 0);
++    }
++
++    #[test]
++    fn body_that_does_not_fit_the_remaining_room_keeps_its_fragments() {
++        let dir = workspace(SOURCE);
++        let alpha = (0, ALPHA.len());
++        let first = item("frag-a", "entity-a", 1, alpha, (0, 4));
++        let second = item("frag-b", "entity-a", 2, alpha, (8, 12));
++        let delivered = first.content.len() + second.content.len();
++        assert!(ALPHA.len() > delivered);
++        let (items, stats) = coalesce(vec![first, second], dir.path(), delivered);
++        assert_eq!(items.len(), 2);
++        assert_eq!(stats.refused_growth, 1);
++        assert_eq!(stats.bytes_after, delivered);
++    }
++
++    #[test]
++    fn overlapping_fragments_of_one_body_shrink_instead_of_growing() {
++        let dir = workspace(SOURCE);
++        let alpha = (0, ALPHA.len());
++        // Overlapping windows of the same entity deliver more bytes than the body itself.
++        let (items, stats) = coalesce(
++            vec![
++                item("frag-a0", "entity-a", 1, alpha, (0, 20)),
++                item("frag-a1", "entity-a", 2, alpha, (10, 30)),
++            ],
++            dir.path(),
++            40,
++        );
++        assert_eq!(items.len(), 1);
++        assert_eq!(items[0].content, ALPHA);
++        assert_eq!(stats.coalesced, 1);
++        assert_eq!(stats.bytes_before, 40);
++        assert_eq!(stats.bytes_after, ALPHA.len());
++    }
++
++    #[test]
++    fn member_outside_the_entity_span_is_left_alone() {
++        let dir = workspace(SOURCE);
++        let foreign = item("frag-a", "entity-a", 1, (0, 20), (0, 4));
++        let other = item("frag-b", "entity-a", 2, (0, 20), (20, 24));
++        let (items, stats) = coalesce(vec![foreign, other], dir.path(), usize::MAX);
++        assert_eq!(items.len(), 2);
++        assert_eq!(stats.refused_outside_span, 1);
++        assert_eq!(stats.coalesced, 0);
++    }
++
++    #[test]
++    fn unreadable_source_keeps_its_fragments() {
++        let dir = workspace(SOURCE);
++        let mut missing = item("frag-a", "entity-a", 1, (0, 17), (0, 4));
++        missing.relative_path = PathBuf::from("missing.rs");
++        let mut other = item("frag-b", "entity-a", 2, (0, 17), (4, 8));
++        other.relative_path = PathBuf::from("missing.rs");
++        let (items, stats) = coalesce(vec![missing, other], dir.path(), usize::MAX);
++        assert_eq!(items.len(), 2);
++        assert_eq!(stats.refused_unreadable, 1);
++    }
++
++    #[test]
++    fn distinct_entities_keep_the_order_of_their_earliest_rank_then_path_then_start() {
++        let dir = workspace(SOURCE);
++        let mut later = item("frag-c", "entity-a", 3, (0, 17), (0, 4));
++        later.relative_path = PathBuf::from("b.rs");
++        let mut earlier = item("frag-d", "entity-b", 1, (8, 25), (8, 12));
++        earlier.relative_path = PathBuf::from("b.rs");
++        let mut first_path = item("frag-e", "entity-c", 1, (0, 17), (0, 4));
++        first_path.relative_path = PathBuf::from("a.rs");
++        for path in ["a.rs", "b.rs"] {
++            std::fs::write(dir.path().join(path), SOURCE).expect("write source");
++        }
++        let (items, _) = coalesce(vec![later, earlier, first_path], dir.path(), usize::MAX);
++        let order = items
++            .iter()
++            .map(|item| {
++                (
++                    item.fragment_id.clone().expect("fragment id"),
++                    item.relative_path.clone(),
++                )
++            })
++            .collect::<Vec<_>>();
++        assert_eq!(
++            order,
++            vec![
++                ("frag-e".to_owned(), PathBuf::from("a.rs")),
++                ("frag-d".to_owned(), PathBuf::from("b.rs")),
++                ("frag-c".to_owned(), PathBuf::from("b.rs")),
++            ]
++        );
++        assert_eq!(
++            items.iter().map(|item| item.rank).collect::<Vec<_>>(),
++            vec![1, 2, 3]
++        );
++    }
++
++    #[test]
++    fn bom_files_shift_the_entity_span_into_source_offsets() {
++        let dir = workspace(&format!("\u{feff}{SOURCE}"));
++        let alpha = (0, ALPHA.len());
++        // `range` is in decoded-text coordinates; delivered ranges are original source bytes.
++        let (items, stats) = coalesce(
++            vec![
++                item("frag-a0", "entity-a", 1, alpha, (3, 20)),
++                item("frag-a1", "entity-a", 2, alpha, (23, 3 + ALPHA.len())),
++            ],
++            dir.path(),
++            usize::MAX,
++        );
++        assert_eq!(stats.refused_outside_span, 0);
++        assert_eq!(items.len(), 1);
++        assert_eq!(items[0].content, ALPHA);
++        assert_eq!(items[0].content_range, text_range(3, 3 + ALPHA.len()));
++        assert_eq!(items[0].range, text_range(0, ALPHA.len()));
++    }
++
++    #[test]
++    fn items_without_an_entity_identity_are_untouched() {
++        let dir = workspace(SOURCE);
++        let mut direct = item("frag-a", "entity-a", 1, (0, 17), (0, 4));
++        direct.entity_id = None;
++        direct.file_sha256 = None;
++        let (items, stats) = coalesce(vec![direct.clone()], dir.path(), usize::MAX);
++        assert_eq!(items, vec![direct]);
++        assert_eq!(stats.groups, 0);
++        assert_eq!(stats.items_after, 1);
++    }
++}
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/delivery_diag.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/delivery_diag.rs
+new file mode 100644
+index 00000000..3315e9ee
+--- /dev/null
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/delivery_diag.rs
+@@ -0,0 +1,149 @@
++//! Opt-in record of what the delivery caps discarded.
++//!
++//! `accept_with_caps` fits items first-fit-with-skip: a piece that does not fit the remaining bytes
++//! is dropped and the room goes to later, smaller pieces, and no surface reports it. A larger
++//! delivery unit changes how often that happens, so the skips are counted per request when
++//! `ZVEC_RAG_SKIP_DIAG_FILE` names an append-only JSONL sink. Nothing is read, locked or written
++//! unless that variable is set, so the default request path is untouched.
++
++use std::env;
++use std::io::Write;
++use std::path::PathBuf;
++use std::sync::Mutex;
++
++use crate::api::context::result::ContextItem;
++
++use super::context::context_byte_offsets;
++use super::entity_unit::EntityUnitStats;
++
++/// One piece the byte cap refused, with the room it could not use.
++#[derive(Clone, Debug)]
++struct ByteCapSkip {
++    path: PathBuf,
++    sha256: Option<String>,
++    start: Option<usize>,
++    end: Option<usize>,
++    bytes: usize,
++    room: usize,
++    fragment_id: Option<String>,
++}
++
++#[derive(Debug, Default)]
++struct Collector {
++    path: PathBuf,
++    query: String,
++    byte_cap_skips: Vec<ByteCapSkip>,
++    item_cap_skips: usize,
++    units: Option<EntityUnitStats>,
++}
++
++static COLLECTOR: Mutex<Option<Collector>> = Mutex::new(None);
++
++/// Starts a request record; a missing sink variable keeps the collector off.
++pub(super) fn begin(query: &str) {
++    let Ok(mut slot) = COLLECTOR.lock() else {
++        return;
++    };
++    *slot = env::var("ZVEC_RAG_SKIP_DIAG_FILE")
++        .ok()
++        .map(|path| Collector {
++            path: PathBuf::from(path),
++            query: query.to_owned(),
++            ..Collector::default()
++        });
++}
++
++/// Records one piece the byte cap refused and the room it left unused.
++pub(super) fn record_byte_cap_skip(item: &ContextItem, room: usize) {
++    let Ok(mut slot) = COLLECTOR.lock() else {
++        return;
++    };
++    let Some(collector) = slot.as_mut() else {
++        return;
++    };
++    let range = context_byte_offsets(&item.content_range);
++    collector.byte_cap_skips.push(ByteCapSkip {
++        path: item.relative_path.clone(),
++        sha256: item.file_sha256.clone(),
++        start: range.map(|range| range.0),
++        end: range.map(|range| range.1),
++        bytes: item.content.len(),
++        room,
++        fragment_id: item.fragment_id.clone(),
++    });
++}
++
++/// Records one piece the item cap refused, so a full item list is not read as "nothing dropped".
++pub(super) fn record_item_cap_skip() {
++    let Ok(mut slot) = COLLECTOR.lock() else {
++        return;
++    };
++    if let Some(collector) = slot.as_mut() {
++        collector.item_cap_skips += 1;
++    }
++}
++
++/// Records what the entity-unit rewrite did for this request.
++pub(super) fn record_entity_units(units: EntityUnitStats) {
++    let Ok(mut slot) = COLLECTOR.lock() else {
++        return;
++    };
++    if let Some(collector) = slot.as_mut() {
++        collector.units = Some(units);
++    }
++}
++
++/// Appends the request record, if a sink was configured.
++pub(super) fn finish() {
++    let Ok(mut slot) = COLLECTOR.lock() else {
++        return;
++    };
++    let Some(collector) = slot.take() else {
++        return;
++    };
++    let skips = collector
++        .byte_cap_skips
++        .iter()
++        .map(|skip| {
++            serde_json::json!({
++                "path": skip.path,
++                "sha256": skip.sha256,
++                "start": skip.start,
++                "end": skip.end,
++                "bytes": skip.bytes,
++                "room": skip.room,
++                "fragment_id": skip.fragment_id,
++            })
++        })
++        .collect::<Vec<_>>();
++    let units = collector.units.map(|units| {
++        serde_json::json!({
++            "groups": units.groups,
++            "coalesced": units.coalesced,
++            "coalesced_bytes": units.coalesced_bytes,
++            "refused_over_cap": units.refused_over_cap,
++            "refused_growth": units.refused_growth,
++            "refused_unreadable": units.refused_unreadable,
++            "refused_outside_span": units.refused_outside_span,
++            "items_before": units.items_before,
++            "items_after": units.items_after,
++            "bytes_before": units.bytes_before,
++            "bytes_after": units.bytes_after,
++        })
++    });
++    let row = serde_json::json!({
++        "query": collector.query,
++        "byte_cap_skips": skips,
++        "byte_cap_skipped_bytes": collector.byte_cap_skips.iter().map(|skip| skip.bytes).sum::<usize>(),
++        "item_cap_skips": collector.item_cap_skips,
++        "entity_unit": units,
++    });
++    let Ok(mut file) = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&collector.path)
++    else {
++        return;
++    };
++    let _ = writeln!(file, "{row}");
++}

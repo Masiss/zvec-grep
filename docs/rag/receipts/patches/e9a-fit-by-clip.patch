@@ -1,0 +1,814 @@
+diff --git a/rust/crates/zg-engine/src/api/context.rs b/rust/crates/zg-engine/src/api/context.rs
+index c805e9f6..4da2a738 100644
+--- a/rust/crates/zg-engine/src/api/context.rs
++++ b/rust/crates/zg-engine/src/api/context.rs
+@@ -537,6 +537,8 @@ pub mod result {
+         EvidencePackIncomplete,
+         /// At least one delivered item is marked possibly stale.
+         StaleSource,
++        /// The opt-in fit-by-clip policy shortened delivered pieces to fit the byte budget.
++        DeliveredClipped,
+     }
+ 
+     /// Byte-level verification of the delivered surface against the current source files.
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
+index fc72f4b4..15768090 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
+@@ -259,6 +259,7 @@ fn build_context_result(
+     let policy = SelectionPolicy::from_env();
+     policy.log_warnings();
+     let candidates_offered = group_items.iter().map(Vec::len).sum::<usize>();
++    let mut clip_report = super::fragment_recovery::ClipReport::default();
+     let mut items = match policy.mode {
+         SelectionMode::Coverage => coverage_budget_select(
+             flat_items(),
+@@ -267,7 +268,10 @@ fn build_context_result(
+             policy.coverage_byte_cap(),
+         ),
+         SelectionMode::Fragment => {
+-            fragment_budget_select(flat_items(), &request.display_query, &policy)
++            let (items, report) =
++                fragment_budget_select(flat_items(), &request.display_query, &policy);
++            clip_report = report;
++            items
+         }
+         SelectionMode::BudgetSelect => {
+             rag_budget_select(group_items.iter().flatten().cloned().collect())
+@@ -377,7 +381,19 @@ fn build_context_result(
+         .collect();
+     let hits_returned = items.len();
+ 
+-    let (status, gaps) = context_status(&items, budget_truncated, pack_gap.as_ref());
++    let clip_gap = (clip_report.pieces > 0).then(|| ContextGap {
++        code: ContextGapCode::DeliveredClipped,
++        detail: format!(
++            "clipped {} delivered piece(s) to fit the byte budget ({} of {} bytes kept)",
++            clip_report.pieces, clip_report.clipped_bytes, clip_report.original_bytes
++        ),
++    });
++    let (status, gaps) = context_status(
++        &items,
++        budget_truncated,
++        pack_gap.as_ref(),
++        clip_gap.as_ref(),
++    );
+     let selected_count = items.len();
+     let recall_depth = context_group_limit(request.recall_limit, groups.len());
+     let depth_capacity = recall_depth.saturating_mul(
+@@ -518,6 +534,7 @@ fn context_status(
+     items: &[ContextItem],
+     truncated: bool,
+     pack_gap: Option<&ContextGap>,
++    clip_gap: Option<&ContextGap>,
+ ) -> (ContextStatus, Vec<ContextGap>) {
+     let mut gaps = Vec::new();
+     if truncated {
+@@ -529,6 +546,9 @@ fn context_status(
+     if let Some(gap) = pack_gap {
+         gaps.push(gap.clone());
+     }
++    if let Some(gap) = clip_gap {
++        gaps.push(gap.clone());
++    }
+     if items
+         .iter()
+         .any(|item| item.status == ContextItemStatus::PossiblyStale)
+@@ -638,7 +658,7 @@ pub(super) fn context_byte_offsets(range: &ContentRange) -> Option<(usize, usize
+     }
+ }
+ 
+-fn text_range_for_slice(
++pub(super) fn text_range_for_slice(
+     range: &ContentRange,
+     content: &str,
+     local_start: usize,
+@@ -769,11 +789,11 @@ fn fragment_budget_select(
+     items: Vec<ContextItem>,
+     query: &str,
+     policy: &SelectionPolicy,
+-) -> Vec<ContextItem> {
++) -> (Vec<ContextItem>, super::fragment_recovery::ClipReport) {
+     let Some(recovery) = policy.recovery() else {
+-        return items;
++        return (items, super::fragment_recovery::ClipReport::default());
+     };
+-    super::fragment_recovery::select(
++    super::fragment_recovery::select_reported(
+         items,
+         query,
+         policy.item_budget,
+@@ -2014,7 +2034,7 @@ mod tests {
+             end_byte_column: 0,
+         };
+         second.score = Some(0.9);
+-        let selected =
++        let (selected, _) =
+             fragment_budget_select(vec![first, second], "bravo charlie", &fragment_policy());
+         assert_eq!(selected.len(), 2);
+         let kept = selected
+@@ -2054,7 +2074,8 @@ mod tests {
+         second.fragment_id = Some("frag-b".to_owned());
+         second.content = "alpha\n".to_owned();
+         second.content_range = first.content_range.clone();
+-        let selected = fragment_budget_select(vec![first, second], "alpha", &fragment_policy());
++        let (selected, _) =
++            fragment_budget_select(vec![first, second], "alpha", &fragment_policy());
+         assert_eq!(selected.len(), 2);
+         assert!(
+             selected
+@@ -2398,7 +2419,7 @@ mod tests {
+         );
+         assert!(truncated);
+         assert_eq!(items.len(), 2);
+-        let (status, gaps) = context_status(&items, truncated, None);
++        let (status, gaps) = context_status(&items, truncated, None, None);
+         assert_eq!(status, ContextStatus::Partial);
+         assert_eq!(gaps[0].code, ContextGapCode::BudgetTruncated);
+     }
+@@ -2432,7 +2453,7 @@ mod tests {
+             }),
+         );
+         assert!(!not_truncated);
+-        let (status, gaps) = context_status(&kept, not_truncated, None);
++        let (status, gaps) = context_status(&kept, not_truncated, None, None);
+         assert_eq!(status, ContextStatus::Ok);
+         assert!(gaps.is_empty());
+     }
+@@ -2465,7 +2486,7 @@ mod tests {
+     fn stale_item_makes_the_result_partial() {
+         let mut items = vec![budget_item(1, "alpha")];
+         items[0].status = ContextItemStatus::PossiblyStale;
+-        let (status, gaps) = context_status(&items, false, None);
++        let (status, gaps) = context_status(&items, false, None, None);
+         assert_eq!(status, ContextStatus::Partial);
+         assert_eq!(gaps[0].code, ContextGapCode::StaleSource);
+     }
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+index 77a5f0d8..a2f7b5c9 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+@@ -15,7 +15,7 @@ use crate::api::context::result::{
+ 
+ use super::context::{
+     clip_fragment_overlap, context_byte_offsets, context_item_dedupe_key, same_source,
+-    source_overlap_ratio,
++    source_overlap_ratio, text_range_for_slice,
+ };
+ 
+ mod answerability;
+@@ -25,6 +25,10 @@ const FACET_ROUTE_PREFIX: &str = "facet-";
+ const FACET_SOURCE_ITEM_CAP: usize = 8;
+ const FACET_SOURCE_BYTE_CAP: usize = 8 * 1024;
+ 
++/// Smallest clipped prefix the opt-in fit-by-clip policy will deliver; a piece whose prefix would
++/// be shorter is still skipped, exactly as before the policy existed.
++const MIN_CLIP_BYTES: usize = 384;
++
+ const COMPANION_CAP: usize = 1024;
+ const RESERVE_CAP: usize = 2048;
+ const STOPWORDS: &[&str] = &[
+@@ -143,6 +147,52 @@ struct ReserveChoice {
+     kind: &'static str,
+ }
+ 
++/// One delivered piece shortened to fit the byte budget, kept for `ZVEC_RAG_CLIP_DIAG_FILE`.
++struct ClipEvent {
++    relative_path: PathBuf,
++    file_sha256: Option<String>,
++    fragment_id: Option<String>,
++    start: usize,
++    original_end: usize,
++    clipped_end: usize,
++}
++
++/// What the opt-in `ZVEC_RAG_FIT_BY_CLIP` policy did to the delivered surface.
++#[derive(Default)]
++pub(super) struct ClipReport {
++    pub(super) pieces: usize,
++    pub(super) original_bytes: usize,
++    pub(super) clipped_bytes: usize,
++    events: Vec<ClipEvent>,
++}
++
++impl ClipReport {
++    fn record(&mut self, original: &ContextItem, clipped: &ContextItem) {
++        let (Some((start, end)), Some((clipped_start, clipped_end))) = (
++            context_byte_offsets(&original.content_range),
++            context_byte_offsets(&clipped.content_range),
++        ) else {
++            return;
++        };
++        // Only a prefix of the same range is a clip; anything else is not this policy's work.
++        if clipped_start != start || clipped_end > end || end <= start {
++            return;
++        }
++        self.pieces += 1;
++        self.original_bytes += original.content.len();
++        self.clipped_bytes += clipped.content.len();
++        self.events.push(ClipEvent {
++            relative_path: original.relative_path.clone(),
++            file_sha256: original.file_sha256.clone(),
++            fragment_id: original.fragment_id.clone(),
++            start,
++            original_end: end,
++            clipped_end,
++        });
++    }
++}
++
++#[cfg(test)]
+ pub(super) fn select(
+     items: Vec<ContextItem>,
+     query: &str,
+@@ -151,6 +201,56 @@ pub(super) fn select(
+     rank_only: bool,
+     fragment_flow: bool,
+     options: RecoveryOptions,
++) -> Vec<ContextItem> {
++    select_inner(
++        items,
++        query,
++        item_budget,
++        byte_budget,
++        rank_only,
++        fragment_flow,
++        options,
++        super::selection::flag("ZVEC_RAG_FIT_BY_CLIP"),
++        &mut ClipReport::default(),
++    )
++}
++
++pub(super) fn select_reported(
++    items: Vec<ContextItem>,
++    query: &str,
++    item_budget: usize,
++    byte_budget: usize,
++    rank_only: bool,
++    fragment_flow: bool,
++    options: RecoveryOptions,
++) -> (Vec<ContextItem>, ClipReport) {
++    let fit_by_clip = super::selection::flag("ZVEC_RAG_FIT_BY_CLIP");
++    let mut report = ClipReport::default();
++    let selected = select_inner(
++        items,
++        query,
++        item_budget,
++        byte_budget,
++        rank_only,
++        fragment_flow,
++        options,
++        fit_by_clip,
++        &mut report,
++    );
++    write_clip_report(query, &report);
++    (selected, report)
++}
++
++fn select_inner(
++    items: Vec<ContextItem>,
++    query: &str,
++    item_budget: usize,
++    byte_budget: usize,
++    rank_only: bool,
++    fragment_flow: bool,
++    options: RecoveryOptions,
++    fit_by_clip: bool,
++    report: &mut ClipReport,
+ ) -> Vec<ContextItem> {
+     let facet_enabled = options.facet_source_completion && fragment_flow;
+     let recovery_enabled = options.entity_continuation
+@@ -165,6 +265,8 @@ pub(super) fn select(
+         byte_budget,
+         rank_only,
+         recovery_enabled,
++        fit_by_clip,
++        report,
+     );
+     if !recovery_enabled {
+         return finish(baseline);
+@@ -180,16 +282,28 @@ pub(super) fn select(
+             Vec::new()
+         };
+         a0_actions.extend(baseline);
+-        let a0 = accept_actions(a0_actions, item_budget, byte_budget);
++        let a0 = accept_actions(a0_actions, item_budget, byte_budget, fit_by_clip, report);
+         if !options.answerability_reserve {
+             return finish(a0);
+         }
+         // The reserve is measured against the pack that the baseline actually
+         // delivers, then offered ahead of it; both stages share the caps.
+-        let mut actions =
+-            answerability::reserve_actions(query, &candidates, &a0, item_budget, byte_budget);
++        let mut actions = answerability::reserve_actions(
++            query,
++            &candidates,
++            &a0,
++            item_budget,
++            byte_budget,
++            fit_by_clip,
++        );
+         actions.extend(a0);
+-        return finish(accept_actions(actions, item_budget, byte_budget));
++        return finish(accept_actions(
++            actions,
++            item_budget,
++            byte_budget,
++            fit_by_clip,
++            report,
++        ));
+     }
+     if facet_enabled {
+         return select_with_facet_source(
+@@ -199,6 +313,8 @@ pub(super) fn select(
+             byte_budget,
+             rank_only,
+             options,
++            fit_by_clip,
++            report,
+         );
+     }
+ 
+@@ -216,7 +332,14 @@ pub(super) fn select(
+     }
+ 
+     let baseline = if options.entity_continuation {
+-        select_with_companions(remaining, item_budget, byte_budget, rank_only)
++        select_with_companions(
++            remaining,
++            item_budget,
++            byte_budget,
++            rank_only,
++            fit_by_clip,
++            report,
++        )
+     } else {
+         baseline
+     };
+@@ -237,7 +360,13 @@ pub(super) fn select(
+         },
+     }];
+     actions.extend(baseline);
+-    finish(accept_actions(actions, item_budget, byte_budget))
++    finish(accept_actions(
++        actions,
++        item_budget,
++        byte_budget,
++        fit_by_clip,
++        report,
++    ))
+ }
+ 
+ fn select_with_facet_source(
+@@ -247,6 +376,8 @@ fn select_with_facet_source(
+     byte_budget: usize,
+     rank_only: bool,
+     options: RecoveryOptions,
++    fit_by_clip: bool,
++    report: &mut ClipReport,
+ ) -> Vec<ContextItem> {
+     let mut supported_sources = HashMap::<(PathBuf, String), HashSet<String>>::new();
+     let facet_routes = candidates
+@@ -331,7 +462,15 @@ fn select_with_facet_source(
+         .filter(|(index, _)| !accepted_facet_indices.contains(index))
+         .map(|(_, candidate)| candidate.clone())
+         .collect::<Vec<_>>();
+-    let baseline = baseline_select(&remaining, item_budget, byte_budget, rank_only, true);
++    let baseline = baseline_select(
++        &remaining,
++        item_budget,
++        byte_budget,
++        rank_only,
++        true,
++        fit_by_clip,
++        report,
++    );
+     let reserve = options
+         .path_facet_reserve
+         .then(|| choose_reserve(query, &remaining, &baseline, &facet_present))
+@@ -354,14 +493,27 @@ fn select_with_facet_source(
+         remaining.remove(choice.candidate_index);
+     }
+     let baseline = if options.entity_continuation {
+-        select_with_companions(remaining, item_budget, byte_budget, rank_only)
++        select_with_companions(
++            remaining,
++            item_budget,
++            byte_budget,
++            rank_only,
++            fit_by_clip,
++            report,
++        )
+     } else {
+         baseline
+     };
+     let mut actions = facet_actions;
+     actions.extend(reserve_action);
+     actions.extend(baseline);
+-    finish(accept_actions(actions, item_budget, byte_budget))
++    finish(accept_actions(
++        actions,
++        item_budget,
++        byte_budget,
++        fit_by_clip,
++        report,
++    ))
+ }
+ 
+ fn candidates(
+@@ -464,6 +616,8 @@ fn baseline_select(
+     byte_budget: usize,
+     rank_only: bool,
+     recovery_enabled: bool,
++    fit_by_clip: bool,
++    report: &mut ClipReport,
+ ) -> Vec<Planned> {
+     let mut candidates = candidates.to_vec();
+     let mut selected = Vec::new();
+@@ -511,6 +665,8 @@ fn baseline_select(
+                 usize::MAX
+             },
+             byte_budget,
++            fit_by_clip,
++            report,
+         );
+     }
+     selected
+@@ -523,7 +679,13 @@ fn selected_items(selected: &[Planned]) -> Vec<ContextItem> {
+         .collect()
+ }
+ 
+-fn accept_actions(actions: Vec<Planned>, item_budget: usize, byte_budget: usize) -> Vec<Planned> {
++fn accept_actions(
++    actions: Vec<Planned>,
++    item_budget: usize,
++    byte_budget: usize,
++    fit_by_clip: bool,
++    report: &mut ClipReport,
++) -> Vec<Planned> {
+     let mut selected = Vec::new();
+     let mut used = 0usize;
+     for action in actions {
+@@ -534,6 +696,8 @@ fn accept_actions(actions: Vec<Planned>, item_budget: usize, byte_budget: usize)
+             &mut used,
+             item_budget,
+             byte_budget,
++            fit_by_clip,
++            report,
+         );
+     }
+     selected
+@@ -544,6 +708,8 @@ fn select_with_companions(
+     item_budget: usize,
+     byte_budget: usize,
+     rank_only: bool,
++    fit_by_clip: bool,
++    report: &mut ClipReport,
+ ) -> Vec<Planned> {
+     let mut candidates = candidates;
+     let mut selected: Vec<Planned> = Vec::new();
+@@ -581,6 +747,8 @@ fn select_with_companions(
+             &mut used,
+             item_budget,
+             byte_budget,
++            fit_by_clip,
++            report,
+         );
+         if accepted_parent == 0 {
+             continue;
+@@ -624,6 +792,8 @@ fn select_with_companions(
+             &mut used,
+             item_budget,
+             byte_budget,
++            fit_by_clip,
++            report,
+         );
+         let accepted_bytes = selected[before..]
+             .iter()
+@@ -647,12 +817,34 @@ fn accept_with_caps(
+     used: &mut usize,
+     item_budget: usize,
+     byte_budget: usize,
++    fit_by_clip: bool,
++    report: &mut ClipReport,
+ ) -> usize {
+     let before = selected.len();
+     let selected_items = selected_items(selected);
+     for piece in clip_fragment_overlap(item, &selected_items) {
++        if selected.len() >= item_budget {
++            continue;
++        }
+         let cost = piece.content.len();
+-        if selected.len() >= item_budget || used.saturating_add(cost) > byte_budget {
++        if used.saturating_add(cost) > byte_budget {
++            if !fit_by_clip {
++                continue;
++            }
++            let room = byte_budget.saturating_sub(*used);
++            let Some(clipped) = clip_piece_to_room(&piece, room) else {
++                continue;
++            };
++            let clipped_cost = clipped.content.len();
++            if clipped_cost == 0 || used.saturating_add(clipped_cost) > byte_budget {
++                continue;
++            }
++            report.record(&piece, &clipped);
++            *used += clipped_cost;
++            selected.push(Planned {
++                item: clipped,
++                role,
++            });
+             continue;
+         }
+         *used += cost;
+@@ -661,6 +853,98 @@ fn accept_with_caps(
+     selected.len() - before
+ }
+ 
++/// Largest prefix of `content` that fits `room` bytes.
++///
++/// Prefers the last line boundary that leaves at least [`MIN_CLIP_BYTES`], because a delivered
++/// prefix that ends mid-line is harder to read. Falls back to the last valid UTF-8 boundary, so a
++/// multi-byte character is never cut in half.
++fn clip_cut(content: &str, room: usize) -> usize {
++    let mut limit = room.min(content.len());
++    while limit > 0 && !content.is_char_boundary(limit) {
++        limit -= 1;
++    }
++    if limit == 0 {
++        return 0;
++    }
++    if let Some(newline) = content[..limit].rfind('\n') {
++        let cut = newline + 1;
++        if cut >= MIN_CLIP_BYTES {
++            return cut;
++        }
++    }
++    limit
++}
++
++/// Returns `piece` shortened to `room` bytes, or `None` when the prefix would be below
++/// [`MIN_CLIP_BYTES`] or the range cannot be represented as a prefix.
++fn clip_piece_to_room(piece: &ContextItem, room: usize) -> Option<ContextItem> {
++    let cost = piece.content.len();
++    if cost <= room {
++        return Some(piece.clone());
++    }
++    if room < MIN_CLIP_BYTES {
++        return None;
++    }
++    let cut = clip_cut(&piece.content, room);
++    if cut < MIN_CLIP_BYTES {
++        return None;
++    }
++    let end = match &piece.content_range {
++        ContentRange::Text { .. } => {
++            text_range_for_slice(&piece.content_range, &piece.content, 0, cut)?
++        }
++        ContentRange::Byte { start_offset, .. } => ContentRange::Byte {
++            start_offset: *start_offset,
++            end_offset: start_offset.checked_add(u64::try_from(cut).ok()?)?,
++        },
++        ContentRange::File => return None,
++    };
++    let mut clipped = piece.clone();
++    clipped.content.truncate(cut);
++    clipped.content_range = end.clone();
++    clipped.excerpt_range = Some(end);
++    Some(clipped)
++}
++
++/// Appends one JSON line per selection when `ZVEC_RAG_CLIP_DIAG_FILE` names a file; inert
++/// otherwise. One line per selection keeps the case pairing exact (the line carries the query).
++fn write_clip_report(query: &str, report: &ClipReport) {
++    let Ok(path) = std::env::var("ZVEC_RAG_CLIP_DIAG_FILE") else {
++        return;
++    };
++    let clips = report
++        .events
++        .iter()
++        .map(|event| {
++            serde_json::json!({
++                "path": event.relative_path.display().to_string(),
++                "sha256": event.file_sha256.as_deref(),
++                "fragment_id": event.fragment_id.as_deref(),
++                "start": event.start,
++                "original_end": event.original_end,
++                "clipped_end": event.clipped_end,
++                "original_bytes": event.original_end.saturating_sub(event.start),
++                "clipped_bytes": event.clipped_end.saturating_sub(event.start),
++            })
++        })
++        .collect::<Vec<_>>();
++    let line = serde_json::json!({
++        "query": query,
++        "pieces": report.pieces,
++        "original_bytes": report.original_bytes,
++        "clipped_bytes": report.clipped_bytes,
++        "clips": clips,
++    });
++    if let Ok(mut file) = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(path)
++    {
++        use std::io::Write;
++        let _ = writeln!(file, "{line}");
++    }
++}
++
+ fn finish(selected: Vec<Planned>) -> Vec<ContextItem> {
+     selected
+         .into_iter()
+@@ -2284,4 +2568,154 @@ mod tests {
+             Some(ContextSelectionReason::GlobalFill)
+         );
+     }
++
++    fn accept_one(
++        piece: ContextItem,
++        selected: &mut Vec<Planned>,
++        used: &mut usize,
++        item_budget: usize,
++        byte_budget: usize,
++        fit_by_clip: bool,
++        report: &mut ClipReport,
++    ) -> usize {
++        accept_with_caps(
++            piece,
++            Role::GlobalFill,
++            selected,
++            used,
++            item_budget,
++            byte_budget,
++            fit_by_clip,
++            report,
++        )
++    }
++
++    #[test]
++    fn fit_by_clip_cuts_at_a_line_boundary() {
++        let content = "0123456789abcde\n".repeat(60);
++        let piece = item("clip-line", "src/a.rs", 1, 1.0, "e", 0, &content);
++        let mut selected = Vec::new();
++        let mut used = 0;
++        let mut report = ClipReport::default();
++        let added = accept_one(piece, &mut selected, &mut used, 64, 400, true, &mut report);
++        assert_eq!(added, 1);
++        let clipped = &selected[0].item;
++        assert!(clipped.content.len() <= 400);
++        assert!(clipped.content.ends_with('\n'));
++        assert_eq!(clipped.content, &content[..clipped.content.len()]);
++        assert_eq!(used, clipped.content.len());
++        assert_eq!(report.pieces, 1);
++        assert_eq!(report.original_bytes, content.len());
++        assert_eq!(report.clipped_bytes, clipped.content.len());
++        assert_eq!(
++            context_byte_offsets(&clipped.content_range),
++            Some((0, clipped.content.len()))
++        );
++    }
++
++    #[test]
++    fn fit_by_clip_falls_back_to_a_utf8_boundary() {
++        let content = "日".repeat(300);
++        let piece = item("clip-utf8", "src/a.rs", 1, 1.0, "e", 0, &content);
++        let mut selected = Vec::new();
++        let mut used = 0;
++        let mut report = ClipReport::default();
++        let added = accept_one(piece, &mut selected, &mut used, 64, 400, true, &mut report);
++        assert_eq!(added, 1);
++        let clipped = &selected[0].item;
++        assert!(clipped.content.len() <= 400);
++        assert!(clipped.content.is_char_boundary(clipped.content.len()));
++        assert!(clipped.content.chars().all(|ch| ch == '日'));
++        assert_eq!(clipped.content, &content[..clipped.content.len()]);
++        assert_eq!(
++            context_byte_offsets(&clipped.content_range),
++            Some((0, clipped.content.len()))
++        );
++    }
++
++    #[test]
++    fn exactly_fitting_piece_is_unchanged() {
++        let content = "x".repeat(1000);
++        let piece = item("exact", "src/a.rs", 1, 1.0, "e", 0, &content);
++        let mut selected = Vec::new();
++        let mut used = 0;
++        let mut report = ClipReport::default();
++        let added = accept_one(
++            piece,
++            &mut selected,
++            &mut used,
++            64,
++            content.len(),
++            true,
++            &mut report,
++        );
++        assert_eq!(added, 1);
++        assert_eq!(selected[0].item.content, content);
++        assert_eq!(used, content.len());
++        assert_eq!(report.pieces, 0);
++    }
++
++    #[test]
++    fn remaining_room_below_the_minimum_clip_still_skips() {
++        let content = "x".repeat(1000);
++        let piece = item("skip", "src/a.rs", 1, 1.0, "e", 0, &content);
++        let mut selected = Vec::new();
++        let mut used = 700;
++        let mut report = ClipReport::default();
++        let added = accept_one(
++            piece,
++            &mut selected,
++            &mut used,
++            64,
++            700 + MIN_CLIP_BYTES - 1,
++            true,
++            &mut report,
++        );
++        assert_eq!(added, 0);
++        assert!(selected.is_empty());
++        assert_eq!(used, 700);
++        assert_eq!(report.pieces, 0);
++    }
++
++    #[test]
++    fn clipped_pieces_never_exceed_the_byte_budget() {
++        let first = item("one", "src/a.rs", 1, 1.0, "e", 0, &"a".repeat(600));
++        let second = item("two", "src/b.rs", 2, 1.0, "e", 0, &"b".repeat(900));
++        let mut selected = Vec::new();
++        let mut used = 0;
++        let mut report = ClipReport::default();
++        assert_eq!(
++            accept_one(first, &mut selected, &mut used, 64, 1000, true, &mut report),
++            1
++        );
++        assert_eq!(
++            accept_one(
++                second,
++                &mut selected,
++                &mut used,
++                64,
++                1000,
++                true,
++                &mut report
++            ),
++            1
++        );
++        assert_eq!(selected[1].item.content.len(), 400);
++        assert_eq!(used, 1000);
++        assert!(used <= 1000);
++        assert_eq!(report.pieces, 1);
++    }
++
++    #[test]
++    fn clipping_does_not_change_the_item_count() {
++        let first = item("one", "src/a.rs", 1, 1.0, "e", 0, &"a".repeat(600));
++        let second = item("two", "src/b.rs", 2, 1.0, "e", 0, &"b".repeat(900));
++        let mut selected = Vec::new();
++        let mut used = 0;
++        let mut report = ClipReport::default();
++        accept_one(first, &mut selected, &mut used, 1, 1000, true, &mut report);
++        accept_one(second, &mut selected, &mut used, 1, 1000, true, &mut report);
++        assert_eq!(selected.len(), 1);
++        assert_eq!(report.pieces, 0);
++    }
+ }
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery/answerability.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery/answerability.rs
+index 27ff5d3f..d465dbdf 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery/answerability.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery/answerability.rs
+@@ -26,7 +26,7 @@ use std::{collections::HashSet, path::Path};
+ 
+ use crate::api::context::result::{ContentRange, ContextItem};
+ 
+-use super::{Candidate, Planned, Role, accept_actions, clip_fragment_overlap};
++use super::{Candidate, ClipReport, Planned, Role, accept_actions, clip_fragment_overlap};
+ 
+ pub(super) const ITEM_CAP: usize = 3;
+ pub(super) const BYTE_CAP: usize = 4096;
+@@ -446,6 +446,7 @@ pub(super) fn reserve_actions(
+     baseline: &[Planned],
+     item_budget: usize,
+     byte_budget: usize,
++    fit_by_clip: bool,
+ ) -> Vec<Planned> {
+     let anchors = question_anchors(query);
+     if anchors.is_empty() || candidates.is_empty() || baseline.is_empty() {
+@@ -544,7 +545,14 @@ pub(super) fn reserve_actions(
+             item: planned.item.clone(),
+             role: Role::GlobalFill,
+         }));
+-        let selected = accept_actions(trial, item_budget, byte_budget);
++        let mut trial_report = ClipReport::default();
++        let selected = accept_actions(
++            trial,
++            item_budget,
++            byte_budget,
++            fit_by_clip,
++            &mut trial_report,
++        );
+         let kept: HashSet<(String, Option<String>, usize, usize)> = selected
+             .iter()
+             .map(|planned| item_key(&planned.item))
