@@ -148,15 +148,6 @@ fn selection_footer(
         format!("files={}", selection.distinct_files),
         format!("cap_bound={}", selection.items_cap_bound),
     ];
-    // Only the flag prints its counters: a flag-off request must keep the recorded footer.
-    if selection.layers.iter().any(|layer| layer == "window_coverage") {
-        parts.push(format!(
-            "deferred={} admitted_after_deferral={} deferred_not_admitted={}",
-            selection.deferred_candidates,
-            selection.admitted_after_deferral,
-            selection.deferred_not_admitted
-        ));
-    }
     if !selection.layers.is_empty() {
         parts.push(format!("layers={}", selection.layers.join(",")));
     }

@@ -27,8 +27,6 @@ const FACET_SOURCE_BYTE_CAP: usize = 8 * 1024;
 
 const COMPANION_CAP: usize = 1024;
 const RESERVE_CAP: usize = 2048;
-/// Share of a candidate's own range that must already be delivered before it is deferred.
-const WINDOW_COVERAGE_DEFER_PERCENT: usize = 80;
 const STOPWORDS: &[&str] = &[
     "a",
     "an",
@@ -115,25 +113,6 @@ pub(super) struct RecoveryOptions {
     pub facet_source_completion: bool,
     pub targeted_evidence: bool,
     pub answerability_reserve: bool,
-    pub window_coverage: bool,
-}
-
-/// What the window-coverage rule did to one request.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(super) struct WindowCoverageStats {
-    /// Candidates pushed behind the walk because their own range was already covered.
-    pub deferred_candidates: usize,
-    /// Deferred candidates that still contributed at least one piece after the walk.
-    pub admitted_after_deferral: usize,
-    /// Deferred candidates the budget could no longer hold.
-    pub deferred_not_admitted: usize,
-}
-
-/// Selected items plus the effect of the optional window-coverage rule.
-#[derive(Debug)]
-pub(super) struct SelectionOutcome {
-    pub items: Vec<ContextItem>,
-    pub window_coverage: WindowCoverageStats,
 }
 
 #[derive(Clone)]
@@ -172,8 +151,7 @@ pub(super) fn select(
     rank_only: bool,
     fragment_flow: bool,
     options: RecoveryOptions,
-) -> SelectionOutcome {
-    let mut window = WindowCoverageStats::default();
+) -> Vec<ContextItem> {
     let facet_enabled = options.facet_source_completion && fragment_flow;
     let recovery_enabled = options.entity_continuation
         || options.path_facet_reserve
@@ -187,14 +165,9 @@ pub(super) fn select(
         byte_budget,
         rank_only,
         recovery_enabled,
-        options.window_coverage,
-        &mut window,
     );
     if !recovery_enabled {
-        return SelectionOutcome {
-            items: finish(baseline),
-            window_coverage: window,
-        };
+        return finish(baseline);
     }
     // TES and the answerability reserve are opt-in research policies. TES stays
     // exclusive with A1/C1/facet; the answerability reserve rides on top of the
@@ -209,20 +182,14 @@ pub(super) fn select(
         a0_actions.extend(baseline);
         let a0 = accept_actions(a0_actions, item_budget, byte_budget);
         if !options.answerability_reserve {
-            return SelectionOutcome {
-                items: finish(a0),
-                window_coverage: window,
-            };
+            return finish(a0);
         }
         // The reserve is measured against the pack that the baseline actually
         // delivers, then offered ahead of it; both stages share the caps.
         let mut actions =
             answerability::reserve_actions(query, &candidates, &a0, item_budget, byte_budget);
         actions.extend(a0);
-        return SelectionOutcome {
-            items: finish(accept_actions(actions, item_budget, byte_budget)),
-            window_coverage: window,
-        };
+        return finish(accept_actions(actions, item_budget, byte_budget));
     }
     if facet_enabled {
         return select_with_facet_source(
@@ -254,16 +221,10 @@ pub(super) fn select(
         baseline
     };
     let Some(choice) = reserve else {
-        return SelectionOutcome {
-            items: finish(baseline),
-            window_coverage: window,
-        };
+        return finish(baseline);
     };
     let Some(reserve_item) = reserve_item else {
-        return SelectionOutcome {
-            items: finish(baseline),
-            window_coverage: window,
-        };
+        return finish(baseline);
     };
 
     // The reserve was absent from canonical C0 and is removed from A1's
@@ -276,10 +237,7 @@ pub(super) fn select(
         },
     }];
     actions.extend(baseline);
-    SelectionOutcome {
-        items: finish(accept_actions(actions, item_budget, byte_budget)),
-        window_coverage: window,
-    }
+    finish(accept_actions(actions, item_budget, byte_budget))
 }
 
 fn select_with_facet_source(
@@ -289,8 +247,7 @@ fn select_with_facet_source(
     byte_budget: usize,
     rank_only: bool,
     options: RecoveryOptions,
-) -> SelectionOutcome {
-    let mut window = WindowCoverageStats::default();
+) -> Vec<ContextItem> {
     let mut supported_sources = HashMap::<(PathBuf, String), HashSet<String>>::new();
     let facet_routes = candidates
         .iter()
@@ -374,15 +331,7 @@ fn select_with_facet_source(
         .filter(|(index, _)| !accepted_facet_indices.contains(index))
         .map(|(_, candidate)| candidate.clone())
         .collect::<Vec<_>>();
-    let baseline = baseline_select(
-        &remaining,
-        item_budget,
-        byte_budget,
-        rank_only,
-        true,
-        options.window_coverage,
-        &mut window,
-    );
+    let baseline = baseline_select(&remaining, item_budget, byte_budget, rank_only, true);
     let reserve = options
         .path_facet_reserve
         .then(|| choose_reserve(query, &remaining, &baseline, &facet_present))
@@ -412,10 +361,7 @@ fn select_with_facet_source(
     let mut actions = facet_actions;
     actions.extend(reserve_action);
     actions.extend(baseline);
-    SelectionOutcome {
-        items: finish(accept_actions(actions, item_budget, byte_budget)),
-        window_coverage: window,
-    }
+    finish(accept_actions(actions, item_budget, byte_budget))
 }
 
 fn candidates(
@@ -518,17 +464,10 @@ fn baseline_select(
     byte_budget: usize,
     rank_only: bool,
     recovery_enabled: bool,
-    window_coverage: bool,
-    window: &mut WindowCoverageStats,
 ) -> Vec<Planned> {
     let mut candidates = candidates.to_vec();
     let mut selected = Vec::new();
     let mut used = 0usize;
-    // The coverage rule only rides on the recovery fit loop: the legacy fill keeps its
-    // capacity semantics, so the switch cannot change a non-recovery pack.
-    let window_coverage = window_coverage && recovery_enabled;
-    let mut delivered = DeliveredCoverage::default();
-    let mut deferred: Vec<Candidate> = Vec::new();
     while selected.len() < item_budget && !candidates.is_empty() {
         let utility = |index: usize| -> f64 {
             let candidate = &candidates[index];
@@ -559,15 +498,6 @@ fn baseline_select(
             })
             .unwrap_or(0);
         let candidate = candidates.swap_remove(best);
-        // A window whose own range is already in the pack is worth at most the uncovered
-        // remainder; hold it aside so a later, different region of the same file can be
-        // admitted at its own rank position instead.
-        if window_coverage && delivered.covers(&candidate.item) {
-            window.deferred_candidates += 1;
-            deferred.push(candidate);
-            continue;
-        }
-        let before = selected.len();
         // Legacy flag-off selection checks capacity around the whole candidate.
         // Recovery actions instead cap every overlap-clipped piece individually.
         accept_with_caps(
@@ -582,84 +512,8 @@ fn baseline_select(
             },
             byte_budget,
         );
-        for planned in &selected[before..] {
-            delivered.record(&planned.item);
-        }
-    }
-    if window_coverage {
-        // Backfill in the deferred candidates' original rank order, and only while the
-        // pack still has room: the walk itself is never re-ordered.
-        deferred.sort_by_key(|candidate| (candidate.item.rank, candidate.order));
-        for candidate in deferred {
-            let before = selected.len();
-            accept_with_caps(
-                candidate.item,
-                Role::GlobalFill,
-                &mut selected,
-                &mut used,
-                item_budget,
-                byte_budget,
-            );
-            if selected.len() > before {
-                window.admitted_after_deferral += 1;
-            } else {
-                window.deferred_not_admitted += 1;
-            }
-        }
     }
     selected
-}
-
-/// Union of the delivered byte intervals of each source file, used by the window-coverage rule.
-#[derive(Default)]
-struct DeliveredCoverage {
-    ranges: HashMap<PathBuf, Vec<(usize, usize)>>,
-}
-
-impl DeliveredCoverage {
-    fn record(&mut self, item: &ContextItem) {
-        let Some((start, end)) = source_interval(item) else {
-            return;
-        };
-        if end <= start {
-            return;
-        }
-        let ranges = self.ranges.entry(item.relative_path.clone()).or_default();
-        ranges.push((start, end));
-        ranges.sort_unstable();
-        let mut merged: Vec<(usize, usize)> = Vec::with_capacity(ranges.len());
-        for &(start, end) in ranges.iter() {
-            match merged.last_mut() {
-                Some(last) if start <= last.1 => last.1 = last.1.max(end),
-                _ => merged.push((start, end)),
-            }
-        }
-        *ranges = merged;
-    }
-
-    /// True when at least `WINDOW_COVERAGE_DEFER_PERCENT` of the item's own range is delivered.
-    fn covers(&self, item: &ContextItem) -> bool {
-        let Some((start, end)) = source_interval(item) else {
-            return false;
-        };
-        let len = end - start;
-        if len == 0 {
-            return false;
-        }
-        let covered = self
-            .ranges
-            .get(&item.relative_path)
-            .map(|ranges| {
-                ranges
-                    .iter()
-                    .map(|&(other_start, other_end)| {
-                        other_end.min(end).saturating_sub(other_start.max(start))
-                    })
-                    .sum::<usize>()
-            })
-            .unwrap_or(0);
-        covered * 100 >= len * WINDOW_COVERAGE_DEFER_PERCENT
-    }
 }
 
 fn selected_items(selected: &[Planned]) -> Vec<ContextItem> {
@@ -1199,28 +1053,7 @@ mod tests {
         bytes: usize,
         options: RecoveryOptions,
     ) -> Vec<ContextItem> {
-        select_items(items, query, 64, bytes, true, true, options)
-    }
-
-    fn select_items(
-        items: Vec<ContextItem>,
-        query: &str,
-        item_budget: usize,
-        byte_budget: usize,
-        rank_only: bool,
-        fragment_flow: bool,
-        options: RecoveryOptions,
-    ) -> Vec<ContextItem> {
-        super::select(
-            items,
-            query,
-            item_budget,
-            byte_budget,
-            rank_only,
-            fragment_flow,
-            options,
-        )
-        .items
+        super::select(items, query, 64, bytes, true, true, options)
     }
 
     fn ids(items: &[ContextItem]) -> Vec<&str> {
@@ -1303,7 +1136,6 @@ mod tests {
         facet_source_completion: false,
         targeted_evidence: false,
         answerability_reserve: false,
-        window_coverage: false,
     };
     const C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
@@ -1311,7 +1143,6 @@ mod tests {
         facet_source_completion: false,
         targeted_evidence: false,
         answerability_reserve: false,
-        window_coverage: false,
     };
     const FACET: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
@@ -1319,7 +1150,6 @@ mod tests {
         facet_source_completion: true,
         targeted_evidence: false,
         answerability_reserve: false,
-        window_coverage: false,
     };
     const FACET_C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
@@ -1327,7 +1157,6 @@ mod tests {
         facet_source_completion: true,
         targeted_evidence: false,
         answerability_reserve: false,
-        window_coverage: false,
     };
     const FACET_A1: RecoveryOptions = RecoveryOptions {
         entity_continuation: true,
@@ -1335,7 +1164,6 @@ mod tests {
         facet_source_completion: true,
         targeted_evidence: false,
         answerability_reserve: false,
-        window_coverage: false,
     };
 
     #[test]
@@ -1388,7 +1216,7 @@ mod tests {
             0,
             "filler",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![baseline, filler, filler_two, c1, facet],
             "payroll audit",
             3,
@@ -1455,7 +1283,7 @@ mod tests {
             0,
             "filler",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![main_only, filler, filler_two, other, facet],
             "payroll audit",
             3,
@@ -1610,7 +1438,7 @@ mod tests {
     fn c1_baseline_caps_each_overlap_clipped_piece() {
         let parent = item("parent", "same.rs", 1, 10.0, "parent", 2, "bb");
         let split = item("split", "same.rs", 2, 9.0, "split", 0, "aabbcc");
-        let selected = select_items(
+        let selected = super::select(
             vec![parent.clone(), split.clone()],
             "alpha",
             2,
@@ -1623,7 +1451,7 @@ mod tests {
         assert_eq!(selected[1].content, "aa");
         assert_eq!(selected[1].content.len(), 2);
 
-        let legacy = select_items(
+        let legacy = super::select(
             vec![parent, split],
             "alpha",
             2,
@@ -1636,7 +1464,6 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
-                window_coverage: false,
             },
         );
         assert_eq!(ids(&legacy), ["parent", "split", "split"]);
@@ -1652,7 +1479,7 @@ mod tests {
         let second = item("second", "src/Second.cs", 1, 10.0, "second", 0, "alpha");
         for options in [A1, C1] {
             for rank_only in [false, true] {
-                let selected = select_items(
+                let selected = super::select(
                     vec![higher.clone(), lower.clone()],
                     "alpha",
                     1,
@@ -1663,7 +1490,7 @@ mod tests {
                 );
                 assert_eq!(ids(&selected), ["lower"], "options={options:?}");
 
-                let selected = select_items(
+                let selected = super::select(
                     vec![first.clone(), second.clone()],
                     "alpha",
                     1,
@@ -1677,7 +1504,7 @@ mod tests {
         }
 
         for rank_only in [false, true] {
-            let selected = select_items(
+            let selected = super::select(
                 vec![higher.clone(), lower.clone()],
                 "alpha",
                 1,
@@ -1690,14 +1517,13 @@ mod tests {
                     facet_source_completion: false,
                     targeted_evidence: false,
                     answerability_reserve: false,
-                    window_coverage: false,
                 },
             );
             assert_eq!(
                 ids(&selected),
                 if rank_only { ["lower"] } else { ["higher"] }
             );
-            let selected = select_items(
+            let selected = super::select(
                 vec![first.clone(), second.clone()],
                 "alpha",
                 1,
@@ -1710,7 +1536,6 @@ mod tests {
                     facet_source_completion: false,
                     targeted_evidence: false,
                     answerability_reserve: false,
-                    window_coverage: false,
                 },
             );
             assert_eq!(ids(&selected), ["second"]);
@@ -1756,7 +1581,7 @@ mod tests {
                 "coverage" => {}
                 _ => unreachable!(),
             }
-            let selected = select_items(
+            let selected = super::select(
                 vec![baseline.clone(), higher_tier, lower_tier.clone()],
                 "employee payroll service payroll audit",
                 1,
@@ -1785,7 +1610,7 @@ mod tests {
             0,
             "payroll service",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![baseline, higher_tier, lower_tier],
             "employee payroll service payroll audit",
             1,
@@ -1869,7 +1694,7 @@ mod tests {
         let parent = item("parent", "same.rs", 1, 10.0, "entity", 0, "alpha");
         let later = item("later", "later.rs", 3, 8.0, "other", 0, "later");
         let companion = item("companion", "same.rs", 2, 0.0, "entity", 5, "beta");
-        let selected = select_items(
+        let selected = super::select(
             vec![parent, later, companion],
             "alpha",
             64,
@@ -1974,7 +1799,7 @@ mod tests {
         let companion = item("companion", "same.rs", 2, 0.0, "entity", 1, "b");
         let chained = item("chained", "same.rs", 3, 0.0, "entity", 2, "c");
         let utility_winner = item("winner", "other.rs", 4, 8.0, "other", 0, "d");
-        let selected = select_items(
+        let selected = super::select(
             vec![parent, companion, chained, utility_winner],
             "alpha",
             64,
@@ -1987,7 +1812,6 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
-                window_coverage: false,
             },
         );
         assert_eq!(ids(&selected), ["parent", "companion", "winner", "chained"]);
@@ -2119,7 +1943,7 @@ mod tests {
             0,
             &format!("payroll {}", "p".repeat(2040)),
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![baseline, no_coverage, too_large, eligible],
             "employee payroll service",
             1,
@@ -2132,7 +1956,6 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
-                window_coverage: false,
             },
         );
         assert_eq!(ids(&selected), ["eligible"]);
@@ -2160,7 +1983,7 @@ mod tests {
             0,
             "payroll audit",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![distractor, higher_rank, lower_rank],
             "payroll audit",
             1,
@@ -2190,7 +2013,7 @@ mod tests {
             0,
             "payroll audit",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![distractor, first, second],
             "payroll audit",
             1,
@@ -2222,7 +2045,7 @@ mod tests {
             0,
             "payroll audit",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![stem, filename],
             "employee payroll service Special.cs",
             1,
@@ -2255,7 +2078,7 @@ mod tests {
             0,
             "payroll audit",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![stem, filename],
             "employee payroll service Missing.cs",
             1,
@@ -2308,7 +2131,7 @@ mod tests {
             0,
             "payroll 😀 audit",
         );
-        let selected = select_items(
+        let selected = super::select(
             vec![baseline, reserve],
             "payroll audit",
             1,
@@ -2340,7 +2163,6 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
-                window_coverage: false,
             },
         );
         assert_eq!(ids(&selected), ["first", "overlap", "last"]);
@@ -2377,7 +2199,7 @@ mod tests {
                             byte_budget,
                             rank_only,
                         );
-                        let actual = select_items(
+                        let actual = super::select(
                             items.clone(),
                             query,
                             item_budget,
@@ -2390,7 +2212,6 @@ mod tests {
                                 facet_source_completion: false,
                                 targeted_evidence: false,
                                 answerability_reserve: false,
-                                window_coverage: false,
                             },
                         );
                         assert_eq!(
@@ -2444,7 +2265,6 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
-                window_coverage: false,
             },
         );
         assert_eq!(
@@ -2463,132 +2283,5 @@ mod tests {
             selected[3].selection_reason,
             Some(ContextSelectionReason::GlobalFill)
         );
-    }
-
-    /// Runs the fit loop directly: `window_coverage` is the only difference between two calls.
-    fn window_fit(
-        items: Vec<ContextItem>,
-        bytes: usize,
-        item_budget: usize,
-        window_coverage: bool,
-    ) -> (Vec<ContextItem>, super::WindowCoverageStats) {
-        let candidates = super::candidates(items, "alpha", true, true, true);
-        let mut stats = super::WindowCoverageStats::default();
-        let planned = super::baseline_select(
-            &candidates,
-            item_budget,
-            bytes,
-            true,
-            true,
-            window_coverage,
-            &mut stats,
-        );
-        (planned.into_iter().map(|planned| planned.item).collect(), stats)
-    }
-
-    fn window_options(window_coverage: bool) -> RecoveryOptions {
-        RecoveryOptions {
-            entity_continuation: false,
-            path_facet_reserve: false,
-            facet_source_completion: false,
-            targeted_evidence: true,
-            answerability_reserve: true,
-            window_coverage,
-        }
-    }
-
-    /// A = [0,100), B = [10,110) covers 90 % of itself through A, C = [200,210) is a fresh region.
-    fn overlapping_windows() -> Vec<ContextItem> {
-        vec![
-            item("a", "src/a.rs", 1, 0.0, "a", 0, &"a".repeat(100)),
-            item("b", "src/a.rs", 2, 0.0, "a", 10, &"b".repeat(100)),
-            item("c", "src/a.rs", 3, 0.0, "a", 200, &"c".repeat(10)),
-        ]
-    }
-
-    #[test]
-    fn window_coverage_off_is_inert() {
-        let (items, stats) = window_fit(overlapping_windows(), 110, 64, false);
-        assert_eq!(ids(&items), ["a", "b"]);
-        assert_eq!(stats, super::WindowCoverageStats::default());
-    }
-
-    #[test]
-    fn window_coverage_defers_a_covered_window_for_an_uncovered_region() {
-        let (items, stats) = window_fit(overlapping_windows(), 110, 64, true);
-        // `b` only offers 10 uncovered bytes; deferring it lets the fresh 10-byte region `c` in.
-        assert_eq!(ids(&items), ["a", "c"]);
-        assert_eq!(stats.deferred_candidates, 1);
-        assert_eq!(stats.admitted_after_deferral, 0);
-        assert_eq!(stats.deferred_not_admitted, 1);
-    }
-
-    #[test]
-    fn window_coverage_backfills_deferred_windows_when_room_remains() {
-        let (items, stats) = window_fit(overlapping_windows(), 500, 64, true);
-        assert_eq!(ids(&items), ["a", "c", "b"]);
-        assert_eq!(stats.deferred_candidates, 1);
-        assert_eq!(stats.admitted_after_deferral, 1);
-        assert_eq!(stats.deferred_not_admitted, 0);
-    }
-
-    #[test]
-    fn window_coverage_defers_at_the_eighty_percent_boundary_only() {
-        let boundary = |start: usize| {
-            vec![
-                item("a", "src/a.rs", 1, 0.0, "a", 0, &"a".repeat(100)),
-                item("b", "src/a.rs", 2, 0.0, "a", start, &"b".repeat(100)),
-            ]
-        };
-        // [20,120) is exactly 80 % covered by [0,100): deferred.
-        let (_, stats) = window_fit(boundary(20), 4096, 64, true);
-        assert_eq!(stats.deferred_candidates, 1);
-        // [21,121) is 79 % covered: admitted in place, nothing deferred.
-        let (_, stats) = window_fit(boundary(21), 4096, 64, true);
-        assert_eq!(stats.deferred_candidates, 0);
-        assert_eq!(stats.admitted_after_deferral, 0);
-        assert_eq!(stats.deferred_not_admitted, 0);
-    }
-
-    #[test]
-    fn window_coverage_never_grows_the_pack_past_the_budget() {
-        let (off, _) = window_fit(overlapping_windows(), 110, 64, false);
-        let (on, stats) = window_fit(overlapping_windows(), 110, 64, true);
-        let bytes = |items: &[ContextItem]| items.iter().map(|item| item.content.len()).sum::<usize>();
-        assert!(bytes(&on) <= 110);
-        assert_eq!(bytes(&on), bytes(&off));
-        assert_eq!(on.len(), off.len());
-        assert_eq!(
-            stats.deferred_candidates,
-            stats.admitted_after_deferral + stats.deferred_not_admitted
-        );
-    }
-
-    #[test]
-    fn window_coverage_counters_reach_the_selector_outcome() {
-        let baseline = item("baseline", "src/a.rs", 1, 1.0, "a", 0, &"a".repeat(100));
-        let overlap = item("overlap", "src/a.rs", 2, 0.9, "a", 10, &"b".repeat(100));
-        let fresh = item("fresh", "src/a.rs", 3, 0.5, "a", 400, &"c".repeat(100));
-        let outcome = super::select(
-            vec![baseline, overlap, fresh],
-            "alpha",
-            64,
-            260,
-            false,
-            true,
-            window_options(true),
-        );
-        assert_eq!(outcome.window_coverage.deferred_candidates, 1);
-        assert_eq!(
-            outcome.window_coverage.deferred_candidates,
-            outcome.window_coverage.admitted_after_deferral
-                + outcome.window_coverage.deferred_not_admitted
-        );
-        let bytes = outcome
-            .items
-            .iter()
-            .map(|item| item.content.len())
-            .sum::<usize>();
-        assert!(bytes <= 260, "delivered {bytes} B over the 260 B budget");
     }
 }

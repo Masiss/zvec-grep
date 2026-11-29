@@ -29,7 +29,6 @@ use crate::{
 use super::pipeline::{
     SearchEmbeddingRuntime, SearchHit, SearchPlan, SearchPlanResult, search_workspace_index,
 };
-use super::fragment_recovery::WindowCoverageStats;
 use super::selection::{SelectionMode, SelectionPolicy};
 
 const DEFAULT_CONTEXT_LIMIT: usize = 10;
@@ -260,7 +259,6 @@ fn build_context_result(
     let policy = SelectionPolicy::from_env();
     policy.log_warnings();
     let candidates_offered = group_items.iter().map(Vec::len).sum::<usize>();
-    let mut window_coverage = WindowCoverageStats::default();
     let mut items = match policy.mode {
         SelectionMode::Coverage => coverage_budget_select(
             flat_items(),
@@ -269,10 +267,7 @@ fn build_context_result(
             policy.coverage_byte_cap(),
         ),
         SelectionMode::Fragment => {
-            let (items, window) =
-                fragment_budget_select(flat_items(), &request.display_query, &policy);
-            window_coverage = window;
-            items
+            fragment_budget_select(flat_items(), &request.display_query, &policy)
         }
         SelectionMode::BudgetSelect => rag_budget_select(flat_items(), &policy),
         SelectionMode::Legacy => select_and_rank_context_items(
@@ -426,7 +421,6 @@ fn build_context_result(
                 recall_depth,
                 depth_capacity,
                 delivered,
-                window_coverage,
             )),
             delivery: Some(delivery),
             index: Some(IndexDiagnostics {
@@ -789,11 +783,11 @@ fn fragment_budget_select(
     items: Vec<ContextItem>,
     query: &str,
     policy: &SelectionPolicy,
-) -> (Vec<ContextItem>, WindowCoverageStats) {
+) -> Vec<ContextItem> {
     let Some(recovery) = policy.recovery() else {
-        return (items, WindowCoverageStats::default());
+        return items;
     };
-    let outcome = super::fragment_recovery::select(
+    super::fragment_recovery::select(
         items,
         query,
         policy.item_budget,
@@ -801,8 +795,7 @@ fn fragment_budget_select(
         policy.rank_only,
         policy.fragment_flow,
         recovery,
-    );
-    (outcome.items, outcome.window_coverage)
+    )
 }
 
 /// What a transport will render, measured against the caps that could have bound it.
@@ -852,7 +845,6 @@ fn selection_diagnostics(
     recall_depth: usize,
     depth_capacity: usize,
     delivered: DeliveredSurface,
-    window: WindowCoverageStats,
 ) -> SelectionDiagnostics {
     let mode = match policy.mode {
         SelectionMode::Legacy => "legacy",
@@ -869,7 +861,6 @@ fn selection_diagnostics(
         (policy.facet_source_completion, "facet_source_completion"),
         (policy.targeted_evidence, "targeted_evidence"),
         (policy.answerability_reserve, "answerability_reserve"),
-        (policy.window_coverage, "window_coverage"),
     ] {
         if enabled {
             layers.push(name.to_owned());
@@ -889,9 +880,6 @@ fn selection_diagnostics(
         items_cap_bound: delivered.item_cap > 0
             && delivered.items == delivered.item_cap
             && delivered.bytes < delivered.byte_cap,
-        deferred_candidates: window.deferred_candidates,
-        admitted_after_deferral: window.admitted_after_deferral,
-        deferred_not_admitted: window.deferred_not_admitted,
         layers,
         warnings: policy.warnings.iter().map(|w| (*w).to_owned()).collect(),
     }
@@ -1532,21 +1520,12 @@ mod tests {
 
     use super::SelectionPolicy;
     use super::{
-        WindowCoverageStats, apply_request_budget, clip_fragment_overlap, context_status,
-        coverage_budget_select, delivered_surface, fragment_budgets, normalize_context_request,
+        apply_request_budget, clip_fragment_overlap, context_status, coverage_budget_select,
+        delivered_surface, fragment_budget_select, fragment_budgets, normalize_context_request,
         pack_verification_budget, rag_budget_select, resolve_pack_path,
         select_and_rank_context_items, selection_diagnostics, verify_delivered_ranges,
     };
     use crate::pipelines::indexed_search::selection::{DEFAULT_BYTE_BUDGET, DEFAULT_ITEM_BUDGET};
-
-    /// The delivered items of one fragment-selector request, without the window counters.
-    fn fragment_items(
-        items: Vec<ContextItem>,
-        query: &str,
-        policy: &SelectionPolicy,
-    ) -> Vec<ContextItem> {
-        super::fragment_budget_select(items, query, policy).0
-    }
 
     /// Policy used by the selector-level tests: fragment recovery enabled, everything else off.
     fn fragment_policy() -> SelectionPolicy {
@@ -2096,7 +2075,7 @@ mod tests {
         };
         second.score = Some(0.9);
         let selected =
-            fragment_items(vec![first, second], "bravo charlie", &fragment_policy());
+            fragment_budget_select(vec![first, second], "bravo charlie", &fragment_policy());
         assert_eq!(selected.len(), 2);
         let kept = selected
             .iter()
@@ -2135,7 +2114,7 @@ mod tests {
         second.fragment_id = Some("frag-b".to_owned());
         second.content = "alpha\n".to_owned();
         second.content_range = first.content_range.clone();
-        let selected = fragment_items(vec![first, second], "alpha", &fragment_policy());
+        let selected = fragment_budget_select(vec![first, second], "alpha", &fragment_policy());
         assert_eq!(selected.len(), 2);
         assert!(
             selected
@@ -2562,7 +2541,7 @@ mod tests {
         });
         let items = vec![budget_item(1, "alpha"), budget_item(2, "beta")];
         let delivered = delivered_surface(&items, &policy, None);
-        let diagnostics = selection_diagnostics(&policy, 50, 35, 50, 50, delivered, WindowCoverageStats::default());
+        let diagnostics = selection_diagnostics(&policy, 50, 35, 50, 50, delivered);
         assert_eq!(diagnostics.mode, "fragment");
         assert_eq!(diagnostics.item_budget, 12);
         assert_eq!(diagnostics.byte_budget, 24 * 1024);
@@ -2582,7 +2561,7 @@ mod tests {
         );
         assert!(diagnostics.warnings.is_empty());
 
-        let shallow = selection_diagnostics(&policy, 7, 7, 50, 100, delivered, WindowCoverageStats::default());
+        let shallow = selection_diagnostics(&policy, 7, 7, 50, 100, delivered);
         assert!(!shallow.depth_truncated);
     }
 
@@ -2596,7 +2575,7 @@ mod tests {
         assert_eq!(capped.items, 2);
         assert_eq!(capped.item_cap, 2);
         assert!(capped.bytes < capped.byte_cap);
-        let diagnostics = selection_diagnostics(&policy, 40, 2, 50, 50, capped, WindowCoverageStats::default());
+        let diagnostics = selection_diagnostics(&policy, 40, 2, 50, 50, capped);
         assert!(diagnostics.items_cap_bound);
 
         // Same delivered set, no item cap: the byte cap is the only bound, so nothing is cut short.
@@ -2604,7 +2583,7 @@ mod tests {
             (name == "ZVEC_RAG_BYTE_BUDGET").then(|| "1024".to_owned())
         });
         let open = delivered_surface(&items, &roomy, None);
-        assert!(!selection_diagnostics(&roomy, 40, 2, 50, 50, open, WindowCoverageStats::default()).items_cap_bound);
+        assert!(!selection_diagnostics(&roomy, 40, 2, 50, 50, open).items_cap_bound);
     }
 
     #[test]

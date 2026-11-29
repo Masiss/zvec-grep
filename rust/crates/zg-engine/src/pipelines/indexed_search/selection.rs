@@ -66,8 +66,6 @@ pub(crate) struct SelectionPolicy {
     pub facet_source_completion: bool,
     pub targeted_evidence: bool,
     pub answerability_reserve: bool,
-    /// Prefer uncovered byte ranges of a delivered file and defer the redundant windows.
-    pub window_coverage: bool,
     /// Delivered item cap. This policy owns delivery size: a transport budget can only tighten it.
     pub item_budget: usize,
     /// Delivered byte cap, summed over item content.
@@ -126,7 +124,6 @@ impl SelectionPolicy {
         let facet_source_completion = read(&mut lookup, "ZVEC_RAG_FACET_SOURCE_COMPLETION");
         let targeted_evidence = read(&mut lookup, "ZVEC_RAG_TARGETED_EVIDENCE");
         let answerability_reserve = read(&mut lookup, "ZVEC_RAG_ANSWERABILITY_RESERVE");
-        let window_coverage = read(&mut lookup, "ZVEC_RAG_WINDOW_COVERAGE");
         let item_budget =
             number(&mut lookup, "ZVEC_RAG_ITEM_BUDGET").unwrap_or(DEFAULT_ITEM_BUDGET);
         let byte_budget =
@@ -182,7 +179,6 @@ impl SelectionPolicy {
             facet_source_completion,
             targeted_evidence,
             answerability_reserve: answerability_reserve && relevance,
-            window_coverage,
             item_budget,
             byte_budget,
             coverage_byte_cap,
@@ -198,7 +194,6 @@ impl SelectionPolicy {
             facet_source_completion: self.facet_source_completion,
             targeted_evidence: self.targeted_evidence,
             answerability_reserve: self.answerability_reserve,
-            window_coverage: self.window_coverage,
         })
     }
 
@@ -288,15 +283,6 @@ mod tests {
             ("ZVEC_RAG_ENTITY_CONTINUATION", "1"),
         ]);
         assert!(p.warnings.iter().any(|w| w.contains("exclusively")));
-    }
-
-    #[test]
-    fn window_coverage_is_a_strict_switch_off_by_default() {
-        assert!(!policy(&[]).window_coverage);
-        assert!(policy(&[("ZVEC_RAG_WINDOW_COVERAGE", "1")]).window_coverage);
-        assert!(policy(&[("ZVEC_RAG_WINDOW_COVERAGE", " YES ")]).window_coverage);
-        assert!(!policy(&[("ZVEC_RAG_WINDOW_COVERAGE", "0")]).window_coverage);
-        assert!(!policy(&[("ZVEC_RAG_WINDOW_COVERAGE", "maybe")]).window_coverage);
     }
 
     #[test]
