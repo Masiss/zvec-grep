@@ -1,0 +1,151 @@
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/pipeline.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/pipeline.rs
+index 85b62b44..b1615d43 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/pipeline.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/pipeline.rs
+@@ -390,7 +390,13 @@ pub(crate) async fn search_workspace_index(
+         .map(|_| 1.0 / (RRF_K + 1.0))
+         .sum();
+     let hits = if fragment_flow {
+-        super::ranking::rank_fragments(hits, &routes, maximum_rrf)
++        let ranked = super::ranking::rank_fragments(hits, &routes, maximum_rrf);
++        // The per-file window cap runs after ranking and before the fit walk; it only removes
++        // candidates, so surviving scores and order are unchanged.
++        match super::ranking::file_window_cap() {
++            Some(cap) => super::ranking::cap_file_windows(ranked, cap),
++            None => ranked,
++        }
+     } else {
+         super::ranking::rank(hits, &routes, &plan.filter, maximum_rrf, rank_limit)
+     };
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
+index bcd3ee3b..411e74ec 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
+@@ -9,7 +9,7 @@ use super::pipeline::{ResolvedSearchRoute, SearchHit};
+ use crate::api::context::options::ContextRouteMode as SearchRouteMode;
+ use crate::{
+     api::context::{options::QueryFilter, result::SearchRankingTrace},
+-    domain::{Content, EntityMetadata, FileId, Range},
++    domain::{Content, EntityMetadata, FileId, Range, SourcePath},
+ };
+ use paths::Roles;
+ use query::QueryFeatures;
+@@ -74,6 +74,49 @@ pub(super) fn rank(
+     rank_with_policy(hits, routes, filter, maximum_rrf, limit, Policy::CURRENT)
+ }
+ 
++const FILE_WINDOW_CAP_VAR: &str = "ZVEC_RAG_FILE_WINDOW_CAP";
++
++/// Reads the per-file window cap: unset or `0` disables it, a non-numeric value warns and disables.
++pub(super) fn file_window_cap() -> Option<usize> {
++    let raw = std::env::var(FILE_WINDOW_CAP_VAR).ok()?;
++    match raw.trim().parse::<usize>() {
++        Ok(0) => None,
++        Ok(cap) => Some(cap),
++        Err(_) => {
++            tracing::warn!(
++                variable = FILE_WINDOW_CAP_VAR,
++                value = raw,
++                "ignoring unreadable integer switch"
++            );
++            None
++        }
++    }
++}
++
++/// Keeps the first `cap` ranked candidates of every file, in their existing relative order.
++///
++/// The result is a subsequence of `hits`: scores, ranks and the order of survivors are untouched,
++/// so the delivered prefix can only change by candidates that were removed.
++pub(super) fn cap_file_windows(hits: Vec<SearchHit>, cap: usize) -> Vec<SearchHit> {
++    if cap == 0 {
++        return hits;
++    }
++    let kept: Vec<bool> = {
++        let mut seen = HashMap::<&SourcePath, usize>::new();
++        hits.iter()
++            .map(|hit| {
++                let count = seen.entry(hit.file.relative_path()).or_insert(0);
++                *count += 1;
++                *count <= cap
++            })
++            .collect()
++    };
++    hits.into_iter()
++        .zip(kept)
++        .filter_map(|(hit, keep)| keep.then_some(hit))
++        .collect()
++}
++
+ pub(super) fn rank_fragments(
+     hits: Vec<SearchHit>,
+     routes: &[ResolvedSearchRoute],
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/tests.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/tests.rs
+index 2450b845..950956dc 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/tests.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/tests.rs
+@@ -615,3 +615,64 @@ fn fragment_ranking_ignores_observability_trace() {
+         cutoff_rank: 0,
+     });
+ }
++
++#[test]
++fn file_window_cap_keeps_a_scored_subsequence() {
++    let hits = vec![
++        hit("A1", 1, "a.rs", 0.90, 1, None),
++        hit("A2", 1, "a.rs", 0.80, 2, None),
++        hit("B1", 2, "b.rs", 0.70, 3, None),
++        hit("A3", 1, "a.rs", 0.60, 4, None),
++        hit("A4", 1, "a.rs", 0.50, 5, None),
++        hit("B2", 2, "b.rs", 0.40, 6, None),
++        hit("B3", 2, "b.rs", 0.30, 7, None),
++    ];
++    let capped = cap_file_windows(hits.clone(), 2);
++    assert_eq!(
++        capped
++            .iter()
++            .map(|item| item.entity.id().as_str())
++            .collect::<Vec<_>>(),
++        vec!["A1", "A2", "B1", "B2"]
++    );
++    // Survivors are a subsequence of the ranked input with identical scores and ranks.
++    let mut cursor = 0;
++    for item in &capped {
++        let offset = hits[cursor..]
++            .iter()
++            .position(|candidate| candidate.entity.id() == item.entity.id())
++            .expect("capped candidate exists in the ranked input");
++        let original = &hits[cursor + offset];
++        assert_eq!(original.score, item.score);
++        assert_eq!(original.rank, item.rank);
++        assert_eq!(original.file.relative_path(), item.file.relative_path());
++        cursor += offset + 1;
++    }
++    let mut per_file: Vec<(SourcePath, usize)> = Vec::new();
++    for item in &capped {
++        let path = item.file.relative_path();
++        match per_file.iter_mut().find(|(seen, _)| seen == path) {
++            Some((_, count)) => *count += 1,
++            None => per_file.push((path.clone(), 1)),
++        }
++    }
++    assert!(per_file.iter().all(|(_, count)| *count <= 2));
++}
++
++#[test]
++fn file_window_cap_off_and_above_the_population_keep_every_candidate() {
++    let hits = vec![
++        hit("A1", 1, "a.rs", 0.90, 1, None),
++        hit("A2", 1, "a.rs", 0.80, 2, None),
++        hit("B1", 2, "b.rs", 0.70, 3, None),
++    ];
++    for cap in [0, 3] {
++        let capped = cap_file_windows(hits.clone(), cap);
++        assert_eq!(capped.len(), hits.len());
++        for (left, right) in capped.iter().zip(hits.iter()) {
++            assert_eq!(left.entity.id(), right.entity.id());
++            assert_eq!(left.score, right.score);
++            assert_eq!(left.rank, right.rank);
++        }
++    }
++}
