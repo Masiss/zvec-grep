@@ -143,6 +143,35 @@ conclusions must be restated).
 cross-encoder rerank (dependency not authorized and the CPU/latency budget is already 4.15 s/case at depth
 200), graph-first retrieval replacement (no relation extractor emits records; see `11-PRODUCT-…md`).
 
+## 6b. Borrow guardrails — unit and scale mismatches that would make an import wrong
+
+A verification pass is re-reading the call graph of the four rules we are closest to borrowing
+(`e13-candidate-pruning-20261129/verify/BORROW-CHECK.md`, pending). These mismatches are already known
+from our own numbers and must be resolved before any of them enters a prereg:
+
+1. **Unit mismatch.** Sweet Search's `maxCandidates:100` caps the candidate list **before** its rerank/MMR
+   step, on *their* retrieval unit. Ours stack as fragment ⊂ entity ⊂ file and we deliver ~40 items.
+   "100" therefore means three different things depending on which of our units it is applied to (100
+   fragments? 100 entities? 100 files?) — the earlier D2 proposal means **100 files**, which is not what
+   their constant says.
+2. **Scale mismatch.** `minRelevance` "relative to the top" only transfers if the score is comparable
+   within a request. Ours is `rrf / maximum_rrf` clamped to [0,1] with RRF ties and observed values as low
+   as 0.0013, plus a 0.02-weighted coverage term. A 1 % cut could delete everything or nothing; the cut
+   must be expressed in a quantity we have measured, not borrowed.
+3. **Precondition mismatch.** Gortex's file-diversity is **concept-query only**; E10 measured that a
+   file-level reallocation at constant bytes costs −31 % of hits. Borrowing the rule without its query
+   classifier would repeat E10 under a different name.
+4. **Cost rationale mismatch.** RAGFlow's `rerank_candidates_count = 64` exists because their reranker is a
+   **cross-encoder**: the number prices model calls, not evidence. We have no reranker, so 64 has no
+   meaning here and must not be confused with our 64-item delivery cap.
+5. **Floor warning applies to us too.** Repowise's note that "it cannot be a score floor" is the reason our
+   thresholds must be relative and measured per request; copying an absolute floor from any project would
+   be wrong on our own BM25 leg as well.
+6. **Room for a "pin" is zero.** E12's collateral is window substitution inside a file that stays in the
+   pack, and a depth-50 pack is already byte-full (p50 7 B free). So a "seed the old pack, extend with the
+   new pool" arm has **no budget to extend with** unless it explicitly reserves a slice (e.g. seed 75 % +
+   exploration 25 %). That slice, not the pin, is the variable a follow-up must test.
+
 ## 7. Source register
 
 **Our receipts (durable, in-repo).** `receipts/e11-entity-alloc-20261129/`,
