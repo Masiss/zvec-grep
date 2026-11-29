@@ -21,7 +21,7 @@ and the disagreement is recorded in §5.
 | 6 | Statistical re-read of 3–5 | gate "+5 total" is arm-dependent: correct at σ≈0.13, blind at σ≈1.7 | `receipts/statistics-20261129.md` |
 | 7 | Candidate pool: depth 50 → 334–383 fragments; depth 200 → 1,367–2,761; delivered 23–64 ⇒ **97–98 % discarded**; `truncated=true` at both depths | pool is not the scarce resource; the ordering is | `/tmp` probe + §3 of `receipts/e13-candidate-pruning-20261129/RESEARCH.md` |
 | 8 | Depth 50 → 200 changes 17/18 packs, ≤ 24,576 B delivered, wall/case 2.28 → 4.15 s | deeper list changes delivery at zero token cost, +82 % CPU | `/tmp/depth-probe` + E12 prereg `11112f29…` |
-| 9 | E12 (depth 200, same 24 KiB) | see `receipts/e12-recall-depth-20261129/` — verdict taken below | `receipts/e12-recall-depth-20261129/RECEIPT.md` |
+| 9 | E12 (depth 200, same 24 KiB) | 770 → **800** (+30), **net(T19) +15** (5 cases 0→full, 0 T19 loss), other 221 **9 gains / 4 losses**, CI [+0.021, +0.233], σ 0.84, MDE 36 ⇒ **direction positive, total just under MDE**; `loss 4 > 3` ⇒ **GATE_MISSED_ON_LOSS**, not POSITIVE; ≈ +82 % CPU, 0 extra tokens; the 4 losses keep the gold file and change only its window | `receipts/e12-recall-depth-20261129/RECEIPT.md` |
 | 10 | The 64-item cap binds before the byte cap in some cases (HR04: 64 items / 20,962 B, 14 % of the budget unused) | a real, cheap-to-fix waste | probe 2026-11-29; `receipts/e12-…` instrumentation |
 
 ## 2. Code corrections established today (the diagram review)
@@ -104,7 +104,7 @@ dumps at `--limit 200`: distinct files in pool, windows/file, rank of the gold *
 busiest file implies a file-rank compression of roughly one order of magnitude). *If pool files < 300*, D2
 is inert and the finding is recorded as "pool ≈100 is unsupported by the measured rank distribution".
 
-**P1 — score E12 (already run).** `--limit 200`, same 24 KiB. *Expected:* between 0 and +6 T19; the dispersion
+**P1 — score E12 (run; result in §1 row 9).** Outcome: `GATE_MISSED_ON_LOSS` — the T19 criterion is met with +15 and no T19 loss, the loss criterion is missed by one case (4 vs 3). The four losses are window-level, not coverage-level, so a top-1 pin would not address them. Next check: the **L2 gate partition as an explicitly exploratory transfer test**; promotion still needs the reserve, which stays closed. `--limit 200`, same 24 KiB. *Expected:* between 0 and +6 T19; the dispersion
 that matters is E10's (σ≈1.7) if it churns packs, so MDE ≈ 74 ⇒ **a result under ~70 hits must be called
 "no detectable effect", not "kept"**. *Falsifier of the depth hypothesis:* CI straddling 0 with ≥95 % of packs
 changed — that would mean depth changes the evidence but not the answer, and the bottleneck is ordering.
