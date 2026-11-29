@@ -29,7 +29,7 @@ rules so a future prereg cannot inherit the gap.
 | other 221 | — | — | **9 gained (+26)**, 4 lost (−11) |
 | median delivered bytes | 24,500 | 24,487 | −13 |
 | cases over 24,576 B | 0 | **0** | — |
-| median items | 42 | 41 | −1 |
+| median items | 40 | 39 | −1 |
 | distinct files / pack (median) | 19 | 19 | 0 |
 | wall / case | 2.28 s (clean probe) | 4.53 s median, 6.61 s mean (contended) | ≈ +82 % CPU, **0 extra tokens** |
 | `items_cap_bound` cases (items == cap, bytes < cap) | — | **8** | instrumented for the first time |
@@ -98,3 +98,11 @@ required deliverable of that lane, not of this receipt.
 `E12-PREREG.md` · `sha256.txt` · `arm-on/RESULTS.json` (raw runner output, no hits) ·
 `arm-on/RESULTS-scored.json` (authoritative hits) · `arm-on/*/pack.json` (240 packs, cache only) ·
 `run.log`
+
+## Parent correction, 2026-11-29 (after the fix-lane harness re-measured)
+
+The table's item medians were taken from my ad-hoc runner's summary (42 / 41). Recounted directly from
+the 240 pack directories by both the parent and the durable harness (`rust/scripts/rag-arm.py --rescore`,
+see `receipts/fix-budget-instrumentation-20261129/RESULTS-e12-rescore.json`): **off 40, on 39**, bytes
+medians 24,500 / 24,487. Everything else in the table — hits 770 → 800, net(T19) +15, 9 gains / 4 losses,
+CI, σ, MDE, latency — is unchanged and reproduced exactly by the harness.
