@@ -78,3 +78,27 @@ lexically today; whether `from_string` is one token or three remains unmeasured.
   reported three ways (0.34 % / 0.39 % / 3.4 %); the conclusion holds in all three.
 - Single measurement, one binary/config; no repeats. Token counts validated exact (28/28) against
   `count_tokens_full` + the model's `tokenizer.json` (sha256 `107bbdcb…`).
+
+## Amendment (2026-11-29, after probing the 17 "no covering entity" spans)
+
+Row 2's 5.6 % (17/301) **over-counted**, and its "lower bound" caveat pointed the wrong way: the dump-based
+check could only see entities that appeared in some pool, so entities that existed but were never retrieved
+were counted as absent. Probing each span against the index, the other cases' dumps and the benchmarks
+(`receipts/uncovered-spans-20261129/UNCOVERED.md`) gives:
+
+| class | count |
+|---|---|
+| covered by an entity that simply was not in that case's pool | **7** |
+| dissolves when benchmark BOM-inclusive offsets are compared to BOM-stripped index ranges | **1** |
+| benchmark/coordinate suspect (6 start one byte early on a `\n` the recorded `spans[].text` contains, 1 runs 26 B into the next item's doc comment, 1 spans two items, 1 SQL span straddles two fallback windows) | **9** |
+| chunk artifact (the span itself straddles windows) | **1** |
+| **real extraction blind spot** | **0** |
+
+Only **292 B of 212 667 gold bytes (0.14 %)** fall outside every entity, and those bytes are doc text that
+already rides in `metadata.documentation`, which is prepended to the embedded chunk. So a gap-entity pass for
+Rust would recover **none** of the 17 spans.
+
+The orthogonal, real gap is different: **9.5 % of the Rust corpus (3 322 segments, mostly `#[…]` attributes and
+`///` doc lines) is not covered by any entity**, so it is never retrievable on its own. Mirroring C#'s
+`append_csharp_gap_entities` would add ≈ **736 entities (+15 %, estimate)**. That is a coverage/robustness
+improvement, not a quality fix, and it should not be prioritised over selection work.
