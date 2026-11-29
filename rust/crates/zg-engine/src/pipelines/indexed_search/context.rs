@@ -303,6 +303,21 @@ fn build_context_result(
         direct_changed = changed;
         direct_deduplicated = deduplicated;
     }
+    // E10 (opt-in): cap each file's delivered windows and reallocate the freed bytes from the
+    // candidate pool in global rank order, so the pack spreads across files instead of shrinking.
+    // The rewrite runs on the rendered surface before the budget choke point, which stays the only
+    // owner of delivery size.
+    if let Some(cap) = policy.per_file_cap
+        && rendered_surface_is_items(&items, &group_items)
+    {
+        let budget = request.budget.unwrap_or(ContextBudget {
+            max_bytes: policy.byte_budget,
+            max_items: policy.item_budget,
+        });
+        let pool = flat_items();
+        let stats = super::per_file_cap::apply(&mut items, &pool, cap, budget);
+        super::per_file_cap::record(&stats, &request.display_query);
+    }
     // One budget owner for the delivered surface: the request-scoped bound is
     // applied after every selector/overlay has contributed, so no transport can
     // receive more than it asked for. `None` keeps the legacy behavior.
@@ -486,6 +501,16 @@ impl BudgetCursor {
     }
 }
 
+/// True when a transport renders `items` rather than the per-group lists.
+///
+/// Ordinary indexed search renders the group lists; fragment and coverage delivery render `items`.
+fn rendered_surface_is_items(items: &[ContextItem], group_items: &[Vec<ContextItem>]) -> bool {
+    group_items.is_empty()
+        || items
+            .iter()
+            .any(|item| item.fragment_id.is_some() || item.coverage_group.is_some())
+}
+
 /// Applies the request budget to the surface a transport will render.
 ///
 /// Mirrors the CLI/MCP presentation rule: ordinary indexed search renders the
@@ -500,10 +525,7 @@ fn apply_request_budget(
     let Some(budget) = budget else {
         return false;
     };
-    let grouped = !group_items.is_empty()
-        && !items
-            .iter()
-            .any(|item| item.fragment_id.is_some() || item.coverage_group.is_some());
+    let grouped = !rendered_surface_is_items(items, group_items);
     let mut cursor = BudgetCursor::new(budget);
     if grouped {
         for group in group_items.iter_mut() {

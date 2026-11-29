@@ -66,6 +66,8 @@ pub(crate) struct SelectionPolicy {
     pub facet_source_completion: bool,
     pub targeted_evidence: bool,
     pub answerability_reserve: bool,
+    /// E10 per-file delivered-window cap; `None` keeps the rank-depth-first pack.
+    pub per_file_cap: Option<usize>,
     pub item_budget: usize,
     pub byte_budget: usize,
     /// Optional lower byte cap for the coverage selector only.
@@ -127,6 +129,28 @@ impl SelectionPolicy {
         let byte_budget =
             number(&mut lookup, "ZVEC_RAG_BYTE_BUDGET").unwrap_or(DEFAULT_BYTE_BUDGET);
         let coverage_byte_cap = number(&mut lookup, "ZVEC_RAG_SELECT_BYTE_CAP");
+        let per_file_cap = match lookup("ZVEC_RAG_PER_FILE_CAP").as_deref() {
+            None => None,
+            Some(raw) => match raw.trim().parse::<usize>() {
+                Ok(0) => {
+                    tracing::warn!(
+                        variable = "ZVEC_RAG_PER_FILE_CAP",
+                        value = raw,
+                        "per-file cap 0 disables the cap"
+                    );
+                    None
+                }
+                Ok(cap) => Some(cap),
+                Err(_) => {
+                    tracing::warn!(
+                        variable = "ZVEC_RAG_PER_FILE_CAP",
+                        value = raw,
+                        "ignoring unparsable number"
+                    );
+                    None
+                }
+            },
+        };
 
         let relevance = fragment_relevance || fragment_select_v2;
         let mode = if query_coverage_select {
@@ -177,6 +201,7 @@ impl SelectionPolicy {
             facet_source_completion,
             targeted_evidence,
             answerability_reserve: answerability_reserve && relevance,
+            per_file_cap,
             item_budget,
             byte_budget,
             coverage_byte_cap,
