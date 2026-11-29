@@ -1,0 +1,263 @@
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+index 77a5f0d8..d8fe42e6 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/fragment_recovery.rs
+@@ -159,12 +159,14 @@ pub(super) fn select(
+         || options.targeted_evidence
+         || options.answerability_reserve;
+     let candidates = candidates(items, query, rank_only, fragment_flow, recovery_enabled);
++    let route_consensus = super::selection::flag("ZVEC_RAG_ROUTE_CONSENSUS");
+     let baseline = baseline_select(
+         &candidates,
+         item_budget,
+         byte_budget,
+         rank_only,
+         recovery_enabled,
++        route_consensus,
+     );
+     if !recovery_enabled {
+         return finish(baseline);
+@@ -331,7 +333,14 @@ fn select_with_facet_source(
+         .filter(|(index, _)| !accepted_facet_indices.contains(index))
+         .map(|(_, candidate)| candidate.clone())
+         .collect::<Vec<_>>();
+-    let baseline = baseline_select(&remaining, item_budget, byte_budget, rank_only, true);
++    let baseline = baseline_select(
++        &remaining,
++        item_budget,
++        byte_budget,
++        rank_only,
++        true,
++        super::selection::flag("ZVEC_RAG_ROUTE_CONSENSUS"),
++    );
+     let reserve = options
+         .path_facet_reserve
+         .then(|| choose_reserve(query, &remaining, &baseline, &facet_present))
+@@ -464,10 +473,72 @@ fn baseline_select(
+     byte_budget: usize,
+     rank_only: bool,
+     recovery_enabled: bool,
++    route_consensus: bool,
+ ) -> Vec<Planned> {
+-    let mut candidates = candidates.to_vec();
+     let mut selected = Vec::new();
+     let mut used = 0usize;
++    if route_consensus {
++        let (agreed, single) = partition_by_route_consensus(candidates);
++        fill(
++            &mut selected,
++            &mut used,
++            agreed,
++            item_budget,
++            byte_budget,
++            rank_only,
++            recovery_enabled,
++        );
++        fill(
++            &mut selected,
++            &mut used,
++            single,
++            item_budget,
++            byte_budget,
++            rank_only,
++            recovery_enabled,
++        );
++        return selected;
++    }
++    fill(
++        &mut selected,
++        &mut used,
++        candidates.to_vec(),
++        item_budget,
++        byte_budget,
++        rank_only,
++        recovery_enabled,
++    );
++    selected
++}
++
++/// E21 route-consensus prior: candidates both routes retrieved are offered before single-route ones.
++///
++/// Both-leg depth-50 candidates carry gold at 3.13 % against 0.64 % (vector only) and 0.17 % (FTS
++/// only), so agreement is the only measured signal about *whether* a fragment answers. The
++/// partition never reorders inside a group: `order` keeps the ranking's position, so the existing
++/// tie-breaks and the rank-only walk still follow the original rank order.
++fn partition_by_route_consensus(candidates: &[Candidate]) -> (Vec<Candidate>, Vec<Candidate>) {
++    let mut agreed = Vec::new();
++    let mut single = Vec::new();
++    for candidate in candidates {
++        if candidate.item.matched_by == MatchedBy::FtsAndVector {
++            agreed.push(candidate.clone());
++        } else {
++            single.push(candidate.clone());
++        }
++    }
++    (agreed, single)
++}
++
++fn fill(
++    selected: &mut Vec<Planned>,
++    used: &mut usize,
++    mut candidates: Vec<Candidate>,
++    item_budget: usize,
++    byte_budget: usize,
++    rank_only: bool,
++    recovery_enabled: bool,
++) {
+     while selected.len() < item_budget && !candidates.is_empty() {
+         let utility = |index: usize| -> f64 {
+             let candidate = &candidates[index];
+@@ -503,8 +574,8 @@ fn baseline_select(
+         accept_with_caps(
+             candidate.item,
+             Role::GlobalFill,
+-            &mut selected,
+-            &mut used,
++            selected,
++            used,
+             if recovery_enabled {
+                 item_budget
+             } else {
+@@ -513,7 +584,6 @@ fn baseline_select(
+             byte_budget,
+         );
+     }
+-    selected
+ }
+ 
+ fn selected_items(selected: &[Planned]) -> Vec<ContextItem> {
+@@ -2224,6 +2294,134 @@ mod tests {
+         }
+     }
+ 
++    fn both_legs(mut value: ContextItem) -> ContextItem {
++        value.matched_by = MatchedBy::FtsAndVector;
++        value
++    }
++
++    #[test]
++    fn route_consensus_off_matches_legacy_selection_byte_for_byte() {
++        let items = vec![
++            both_legs(item(
++                "agreed-first",
++                "same.rs",
++                1,
++                4.0,
++                "a",
++                0,
++                "alpha bravo",
++            )),
++            item("vector-only", "same.rs", 2, 3.0, "b", 11, "bravo"),
++            both_legs(item("agreed-second", "other.rs", 3, 2.0, "c", 0, "charlie")),
++            item(
++                "fts-only",
++                "third.rs",
++                4,
++                1.0,
++                "d",
++                0,
++                "alpha charlie bravo",
++            ),
++        ];
++        for rank_only in [false, true] {
++            for byte_budget in [0, 4, 11, 24, 1024] {
++                for query in ["", "alpha bravo"] {
++                    let expected =
++                        legacy_baseline_select(items.clone(), query, 64, byte_budget, rank_only);
++                    let actual = baseline_select(
++                        &candidates(items.clone(), query, rank_only, true, true),
++                        64,
++                        byte_budget,
++                        rank_only,
++                        true,
++                        false,
++                    );
++                    assert_eq!(
++                        finish(actual),
++                        expected,
++                        "rank_only={rank_only} bytes={byte_budget} query={query:?}"
++                    );
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn route_consensus_admits_agreed_first_and_keeps_single_route_gold_when_budget_remains() {
++        let items = vec![
++            item("single-gold", "gold.rs", 1, 10.0, "gold", 0, "gold span"),
++            both_legs(item("agreed-a", "a.rs", 2, 9.0, "a", 0, "alpha")),
++            both_legs(item("agreed-b", "b.rs", 3, 8.0, "b", 0, "bravo")),
++            item("single-tail", "tail.rs", 4, 7.0, "tail", 0, "delta"),
++        ];
++        let off = finish(baseline_select(
++            &candidates(items.clone(), "alpha", true, true, true),
++            64,
++            1024,
++            true,
++            true,
++            false,
++        ));
++        assert_eq!(
++            ids(&off),
++            ["single-gold", "agreed-a", "agreed-b", "single-tail"]
++        );
++        let on = finish(baseline_select(
++            &candidates(items, "alpha", true, true, true),
++            64,
++            1024,
++            true,
++            true,
++            true,
++        ));
++        assert_eq!(
++            ids(&on),
++            ["agreed-a", "agreed-b", "single-gold", "single-tail"]
++        );
++        let gold = on
++            .iter()
++            .find(|item| item.fragment_id.as_deref() == Some("single-gold"))
++            .expect("single-route gold candidate stays admitted");
++        assert_eq!(gold.content, "gold span");
++        assert_eq!(
++            on.iter().map(|item| item.content.len()).sum::<usize>(),
++            9 + 5 + 5 + 5
++        );
++    }
++
++    #[test]
++    fn route_consensus_skips_oversized_agreed_candidate_and_continues() {
++        let items = vec![
++            both_legs(item(
++                "agreed-huge",
++                "huge.rs",
++                1,
++                10.0,
++                "huge",
++                0,
++                &"h".repeat(64),
++            )),
++            item("single-small", "single.rs", 2, 9.0, "single", 0, "gold"),
++            both_legs(item("agreed-small", "small.rs", 3, 8.0, "small", 0, "abc")),
++        ];
++        let selected = finish(baseline_select(
++            &candidates(items, "gold", true, true, true),
++            64,
++            8,
++            true,
++            true,
++            true,
++        ));
++        assert_eq!(ids(&selected), ["agreed-small", "single-small"]);
++        assert_eq!(
++            selected
++                .iter()
++                .map(|item| item.content.len())
++                .sum::<usize>(),
++            7
++        );
++    }
++
+     #[test]
+     fn both_flags_keep_reserve_out_of_a1_parent_and_companion_roles() {
+         let baseline = item("baseline", "src/Main.cs", 1, 10.0, "base", 0, "main");
