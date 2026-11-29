@@ -42,3 +42,14 @@ Cheap follow-up that is still worth one run before P5: re-measure the **gold-ora
 writer (not the simulation) — if the engine's oracle pack also lands near its 908-hit ceiling, the writer is fine and
 P5 is the only remaining question; if it lands far below, the writer is the bottleneck and the simulation's 33 %
 under-credit was the warning sign.
+
+## Errata (2026-11-30) — the file-split collapse was the harness
+
+The claim above that "the file split collapses to 43,6 ⇒ the +3,4 spans are file memorisation" is **withdrawn**.
+Controls on the same stitching path: rank order gives **131,4** through the old path and **161** through the fixed
+one, so the old comparison was instrument error. With per-case score normalisation, gradient boosting holds
+**175 spans (R 0,215)** and logistic 163 (R 0,031) under a file-grouped split, and the same numbers under
+leave-one-corpus-out. See `HARNESS-FIX.md`.
+
+The verdict `NOT_SCORING` stands (0,215 < 0,35), but the reason changes: the cheap feature set reaches about one
+fifth of the ordering headroom and **does** transfer across files; it is below the bar, not absent.
