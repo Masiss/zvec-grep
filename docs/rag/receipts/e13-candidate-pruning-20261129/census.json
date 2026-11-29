@@ -1,0 +1,3365 @@
+[
+ {
+  "cohort": "v31",
+  "case_id": "H3R01",
+  "wall": 4.12,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/os_str.rs"
+  ],
+  "pool_fragments": 1361,
+  "pool_files": 169,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 114
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R02",
+  "wall": 4.69,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/derive.rs"
+  ],
+  "pool_fragments": 1331,
+  "pool_files": 202,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 216
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R03",
+  "wall": 5.46,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/output/help_template.rs"
+  ],
+  "pool_fragments": 1306,
+  "pool_files": 176,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 224
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R04",
+  "wall": 7.21,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/range.rs"
+  ],
+  "pool_fragments": 1264,
+  "pool_files": 149,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 149
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R05",
+  "wall": 5.0,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/styled_str.rs"
+  ],
+  "pool_fragments": 1371,
+  "pool_files": 173,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 149
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R06",
+  "wall": 3.94,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/matches/matched_arg.rs"
+  ],
+  "pool_fragments": 1313,
+  "pool_files": 158,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 137
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R07",
+  "wall": 5.2,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/arg_matcher.rs"
+  ],
+  "pool_fragments": 2289,
+  "pool_files": 214,
+  "gold_file_min_rank": 14,
+  "gold_in_pool": true,
+  "max_windows_one_file": 242
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R08",
+  "wall": 3.26,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/arg_group.rs"
+  ],
+  "pool_fragments": 1298,
+  "pool_files": 182,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 150
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R09",
+  "wall": 4.95,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/utils/doc_comments.rs"
+  ],
+  "pool_fragments": 2296,
+  "pool_files": 276,
+  "gold_file_min_rank": 11,
+  "gold_in_pool": true,
+  "max_windows_one_file": 253
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R10",
+  "wall": 3.3,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/env/mod.rs",
+   "clap_complete/src/env/shells.rs"
+  ],
+  "pool_fragments": 1286,
+  "pool_files": 159,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 130
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R11",
+  "wall": 3.39,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/engine/custom.rs"
+  ],
+  "pool_fragments": 1338,
+  "pool_files": 181,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 147
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R12",
+  "wall": 3.41,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/possible_value.rs"
+  ],
+  "pool_fragments": 1303,
+  "pool_files": 164,
+  "gold_file_min_rank": 8,
+  "gold_in_pool": true,
+  "max_windows_one_file": 159
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R13",
+  "wall": 5.89,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/output/usage.rs"
+  ],
+  "pool_fragments": 2147,
+  "pool_files": 231,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 272
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R14",
+  "wall": 4.08,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/utils/ty.rs"
+  ],
+  "pool_fragments": 1410,
+  "pool_files": 192,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 112
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R15",
+  "wall": 3.85,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/action.rs"
+  ],
+  "pool_fragments": 1268,
+  "pool_files": 167,
+  "gold_file_min_rank": 104,
+  "gold_in_pool": true,
+  "max_windows_one_file": 197
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3R16",
+  "wall": 5.85,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/derive.rs",
+   "clap_derive/src/dummies.rs"
+  ],
+  "pool_fragments": 2371,
+  "pool_files": 232,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 269
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C01",
+  "wall": 18.1,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogCommand.cs"
+  ],
+  "pool_fragments": 2759,
+  "pool_files": 490,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 76
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C02",
+  "wall": 23.7,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Address/AddressCommand.cs"
+  ],
+  "pool_fragments": 2797,
+  "pool_files": 496,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 141
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C03",
+  "wall": 22.64,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee04Many.cs"
+  ],
+  "pool_fragments": 2653,
+  "pool_files": 540,
+  "gold_file_min_rank": 7,
+  "gold_in_pool": true,
+  "max_windows_one_file": 162
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C04",
+  "wall": 13.14,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs"
+  ],
+  "pool_fragments": 2487,
+  "pool_files": 476,
+  "gold_file_min_rank": 14,
+  "gold_in_pool": true,
+  "max_windows_one_file": 68
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C05",
+  "wall": 7.21,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs"
+  ],
+  "pool_fragments": 1409,
+  "pool_files": 453,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 45
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C06",
+  "wall": 7.38,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Training/TrainingController.cs"
+  ],
+  "pool_fragments": 1458,
+  "pool_files": 408,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 63
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C07",
+  "wall": 5.78,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/TimekeepingController.cs"
+  ],
+  "pool_fragments": 1547,
+  "pool_files": 452,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 107
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C08",
+  "wall": 17.41,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Kpi/KpiController.cs"
+  ],
+  "pool_fragments": 2600,
+  "pool_files": 502,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 62
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C09",
+  "wall": 9.77,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Recruitment/2.2/CandidateController.cs"
+  ],
+  "pool_fragments": 1490,
+  "pool_files": 417,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 71
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C10",
+  "wall": 17.99,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/WorkHolidayController.cs"
+  ],
+  "pool_fragments": 2888,
+  "pool_files": 537,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 55
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C11",
+  "wall": 20.83,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/ContractResignController.cs"
+  ],
+  "pool_fragments": 2895,
+  "pool_files": 555,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 167
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C12",
+  "wall": 12.12,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/BonusController.cs"
+  ],
+  "pool_fragments": 1545,
+  "pool_files": 470,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 63
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C13",
+  "wall": 11.49,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee03Many.cs"
+  ],
+  "pool_fragments": 1528,
+  "pool_files": 437,
+  "gold_file_min_rank": 8,
+  "gold_in_pool": true,
+  "max_windows_one_file": 54
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C14",
+  "wall": 5.31,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Training/TrainingController.cs"
+  ],
+  "pool_fragments": 1390,
+  "pool_files": 567,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 78
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C15",
+  "wall": 7.71,
+  "rc": 0,
+  "gold_files": [
+   "DB/Views/EmployeeBaseViews.sql",
+   "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee03Many.cs"
+  ],
+  "pool_fragments": 1453,
+  "pool_files": 405,
+  "gold_file_min_rank": 6,
+  "gold_in_pool": true,
+  "max_windows_one_file": 55
+ },
+ {
+  "cohort": "v31",
+  "case_id": "H3C16",
+  "wall": 8.08,
+  "rc": 0,
+  "gold_files": [
+   "DB/Store/sp_UpdateOrgTotalEmployee.sql"
+  ],
+  "pool_fragments": 1428,
+  "pool_files": 437,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 63
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust1",
+  "wall": 3.1,
+  "rc": 0,
+  "gold_files": [
+   "clap_mangen/src/lib.rs"
+  ],
+  "pool_fragments": 1397,
+  "pool_files": 210,
+  "gold_file_min_rank": 15,
+  "gold_in_pool": true,
+  "max_windows_one_file": 197
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust2",
+  "wall": 3.07,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/derives/subcommand.rs"
+  ],
+  "pool_fragments": 1420,
+  "pool_files": 218,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 216
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust3",
+  "wall": 2.89,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/features/suggestions.rs"
+  ],
+  "pool_fragments": 1357,
+  "pool_files": 197,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 190
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust4",
+  "wall": 3.95,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/value_parser.rs"
+  ],
+  "pool_fragments": 1436,
+  "pool_files": 202,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 174
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust5",
+  "wall": 4.33,
+  "rc": 0,
+  "gold_files": [
+   "examples/repl-derive.rs"
+  ],
+  "pool_fragments": 1309,
+  "pool_files": 282,
+  "gold_file_min_rank": 122,
+  "gold_in_pool": true,
+  "max_windows_one_file": 160
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust6",
+  "wall": 4.03,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/validator.rs"
+  ],
+  "pool_fragments": 1402,
+  "pool_files": 201,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 173
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust7",
+  "wall": 3.0,
+  "rc": 0,
+  "gold_files": [
+   "examples/git-derive.rs"
+  ],
+  "pool_fragments": 1338,
+  "pool_files": 211,
+  "gold_file_min_rank": 11,
+  "gold_in_pool": true,
+  "max_windows_one_file": 174
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust8",
+  "wall": 3.06,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/engine/candidate.rs"
+  ],
+  "pool_fragments": 1369,
+  "pool_files": 213,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 191
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust9",
+  "wall": 2.96,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/arg.rs"
+  ],
+  "pool_fragments": 1294,
+  "pool_files": 190,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 175
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust10",
+  "wall": 3.83,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/engine/complete.rs"
+  ],
+  "pool_fragments": 1338,
+  "pool_files": 190,
+  "gold_file_min_rank": 39,
+  "gold_in_pool": true,
+  "max_windows_one_file": 140
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust11",
+  "wall": 3.49,
+  "rc": 0,
+  "gold_files": [
+   "examples/tutorial_derive/04_02_validate.rs"
+  ],
+  "pool_fragments": 1349,
+  "pool_files": 276,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 144
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust12",
+  "wall": 2.97,
+  "rc": 0,
+  "gold_files": [
+   "clap_mangen/src/render.rs"
+  ],
+  "pool_fragments": 1325,
+  "pool_files": 196,
+  "gold_file_min_rank": 10,
+  "gold_in_pool": true,
+  "max_windows_one_file": 213
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust13",
+  "wall": 3.02,
+  "rc": 0,
+  "gold_files": [
+   "examples/typed-derive/implicit.rs"
+  ],
+  "pool_fragments": 1375,
+  "pool_files": 207,
+  "gold_file_min_rank": 321,
+  "gold_in_pool": true,
+  "max_windows_one_file": 150
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust14",
+  "wall": 3.36,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/error.rs"
+  ],
+  "pool_fragments": 1443,
+  "pool_files": 193,
+  "gold_file_min_rank": 38,
+  "gold_in_pool": true,
+  "max_windows_one_file": 174
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust15",
+  "wall": 3.41,
+  "rc": 0,
+  "gold_files": [
+   "examples/tutorial_builder/04_01_enum.rs"
+  ],
+  "pool_fragments": 1447,
+  "pool_files": 221,
+  "gold_file_min_rank": 70,
+  "gold_in_pool": true,
+  "max_windows_one_file": 134
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust16",
+  "wall": 4.14,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/error/mod.rs"
+  ],
+  "pool_fragments": 1408,
+  "pool_files": 217,
+  "gold_file_min_rank": 36,
+  "gold_in_pool": true,
+  "max_windows_one_file": 188
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust17",
+  "wall": 3.44,
+  "rc": 0,
+  "gold_files": [
+   "examples/find.rs"
+  ],
+  "pool_fragments": 1322,
+  "pool_files": 276,
+  "gold_file_min_rank": 27,
+  "gold_in_pool": true,
+  "max_windows_one_file": 145
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust18",
+  "wall": 4.04,
+  "rc": 0,
+  "gold_files": [
+   "examples/typed-derive/foreign_crate.rs"
+  ],
+  "pool_fragments": 1381,
+  "pool_files": 193,
+  "gold_file_min_rank": 433,
+  "gold_in_pool": true,
+  "max_windows_one_file": 179
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust19",
+  "wall": 4.03,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/aot/shells/bash.rs"
+  ],
+  "pool_fragments": 1333,
+  "pool_files": 204,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 155
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust20",
+  "wall": 5.08,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/examples/dynamic.rs"
+  ],
+  "pool_fragments": 1340,
+  "pool_files": 192,
+  "gold_file_min_rank": null,
+  "gold_in_pool": false,
+  "max_windows_one_file": 226
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust21",
+  "wall": 5.1,
+  "rc": 0,
+  "gold_files": [
+   "examples/typed-derive/fn_parser.rs"
+  ],
+  "pool_fragments": 1455,
+  "pool_files": 213,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 184
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust22",
+  "wall": 3.76,
+  "rc": 0,
+  "gold_files": [
+   "examples/tutorial_builder/04_02_validate.rs"
+  ],
+  "pool_fragments": 1314,
+  "pool_files": 262,
+  "gold_file_min_rank": 67,
+  "gold_in_pool": true,
+  "max_windows_one_file": 177
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust23",
+  "wall": 3.72,
+  "rc": 0,
+  "gold_files": [
+   "examples/tutorial_derive/04_02_parse.rs"
+  ],
+  "pool_fragments": 1324,
+  "pool_files": 260,
+  "gold_file_min_rank": 262,
+  "gold_in_pool": true,
+  "max_windows_one_file": 163
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust24",
+  "wall": 4.08,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/aot/generator/mod.rs"
+  ],
+  "pool_fragments": 1385,
+  "pool_files": 196,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 176
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust25",
+  "wall": 4.2,
+  "rc": 0,
+  "gold_files": [
+   "examples/tutorial_builder/04_02_parse.rs"
+  ],
+  "pool_fragments": 1329,
+  "pool_files": 266,
+  "gold_file_min_rank": 180,
+  "gold_in_pool": true,
+  "max_windows_one_file": 165
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust26",
+  "wall": 2.92,
+  "rc": 0,
+  "gold_files": [
+   "examples/cargo-example.rs"
+  ],
+  "pool_fragments": 1286,
+  "pool_files": 260,
+  "gold_file_min_rank": 49,
+  "gold_in_pool": true,
+  "max_windows_one_file": 179
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust27",
+  "wall": 3.09,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/examples/completion.rs"
+  ],
+  "pool_fragments": 1380,
+  "pool_files": 223,
+  "gold_file_min_rank": 19,
+  "gold_in_pool": true,
+  "max_windows_one_file": 165
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust28",
+  "wall": 3.85,
+  "rc": 0,
+  "gold_files": [
+   "examples/multicall-busybox.rs"
+  ],
+  "pool_fragments": 1379,
+  "pool_files": 200,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 196
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust29",
+  "wall": 3.69,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/matches/arg_matches.rs"
+  ],
+  "pool_fragments": 1367,
+  "pool_files": 189,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 136
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust30",
+  "wall": 3.32,
+  "rc": 0,
+  "gold_files": [
+   "examples/escaped-positional.rs"
+  ],
+  "pool_fragments": 1291,
+  "pool_files": 254,
+  "gold_file_min_rank": 630,
+  "gold_in_pool": true,
+  "max_windows_one_file": 173
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust31",
+  "wall": 3.75,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete_nushell/examples/sub_subcommands.rs"
+  ],
+  "pool_fragments": 1358,
+  "pool_files": 267,
+  "gold_file_min_rank": 315,
+  "gold_in_pool": true,
+  "max_windows_one_file": 185
+ },
+ {
+  "cohort": "B64",
+  "case_id": "rust32",
+  "wall": 4.0,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete_nushell/src/lib.rs"
+  ],
+  "pool_fragments": 1360,
+  "pool_files": 197,
+  "gold_file_min_rank": 49,
+  "gold_in_pool": true,
+  "max_windows_one_file": 169
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp1",
+  "wall": 9.49,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CbGlones/CbGloneMany.cs"
+  ],
+  "pool_fragments": 1523,
+  "pool_files": 447,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 61
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp2",
+  "wall": 9.63,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Developer/DashboardController.cs"
+  ],
+  "pool_fragments": 1543,
+  "pool_files": 445,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 29
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp3",
+  "wall": 8.94,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/ISign/ISignController.cs"
+  ],
+  "pool_fragments": 1522,
+  "pool_files": 400,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 46
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp4",
+  "wall": 6.99,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Setting/EmployeeOptionController.cs"
+  ],
+  "pool_fragments": 1531,
+  "pool_files": 461,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 50
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp5",
+  "wall": 8.26,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/General/DocumentTemplateController.cs"
+  ],
+  "pool_fragments": 1549,
+  "pool_files": 424,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 27
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp6",
+  "wall": 6.7,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/General/GroupController.cs"
+  ],
+  "pool_fragments": 1527,
+  "pool_files": 437,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 36
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp7",
+  "wall": 8.82,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/BirthdayCoverTemplates/BirthdayCoverTemplateMany.cs"
+  ],
+  "pool_fragments": 1537,
+  "pool_files": 455,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 35
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp8",
+  "wall": 7.32,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Developer/FileController.cs"
+  ],
+  "pool_fragments": 1540,
+  "pool_files": 454,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 37
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp9",
+  "wall": 8.59,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Export/Image/EmployeeController.cs"
+  ],
+  "pool_fragments": 1514,
+  "pool_files": 438,
+  "gold_file_min_rank": 7,
+  "gold_in_pool": true,
+  "max_windows_one_file": 49
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp10",
+  "wall": 7.31,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Setting/SettingController.cs"
+  ],
+  "pool_fragments": 1547,
+  "pool_files": 463,
+  "gold_file_min_rank": 108,
+  "gold_in_pool": true,
+  "max_windows_one_file": 40
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp11",
+  "wall": 5.49,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Schools/SchoolMany.cs"
+  ],
+  "pool_fragments": 1575,
+  "pool_files": 611,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 32
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp12",
+  "wall": 6.83,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/OrganizationDataGroups/OrganizationDataGroupMany.cs"
+  ],
+  "pool_fragments": 1550,
+  "pool_files": 412,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 49
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp13",
+  "wall": 7.73,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeSuggestion.cs"
+  ],
+  "pool_fragments": 1513,
+  "pool_files": 519,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 43
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp14",
+  "wall": 8.61,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/General/ProjectController.cs"
+  ],
+  "pool_fragments": 1494,
+  "pool_files": 454,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 28
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp15",
+  "wall": 12.32,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/ApproveProcesses/ApproveCommand.cs"
+  ],
+  "pool_fragments": 1571,
+  "pool_files": 398,
+  "gold_file_min_rank": 7,
+  "gold_in_pool": true,
+  "max_windows_one_file": 160
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp16",
+  "wall": 6.15,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Category/Banks/BankMany.cs"
+  ],
+  "pool_fragments": 1569,
+  "pool_files": 540,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 65
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp17",
+  "wall": 7.73,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationHrs/TalentEvaluationHrOne.cs"
+  ],
+  "pool_fragments": 1542,
+  "pool_files": 398,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 55
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp18",
+  "wall": 9.1,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueOne.cs"
+  ],
+  "pool_fragments": 1559,
+  "pool_files": 474,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 50
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp19",
+  "wall": 9.82,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Salary/SalaryController.cs"
+  ],
+  "pool_fragments": 1555,
+  "pool_files": 443,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 44
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp20",
+  "wall": 9.64,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/PropertyController.cs"
+  ],
+  "pool_fragments": 1531,
+  "pool_files": 441,
+  "gold_file_min_rank": 7,
+  "gold_in_pool": true,
+  "max_windows_one_file": 44
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp21",
+  "wall": 6.8,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/AuthController.cs"
+  ],
+  "pool_fragments": 1541,
+  "pool_files": 513,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 38
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp22",
+  "wall": 9.09,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/UnionizedController.cs"
+  ],
+  "pool_fragments": 1546,
+  "pool_files": 428,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 43
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp23",
+  "wall": 7.31,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/CbLeaderships/CbLeadershipMany.cs"
+  ],
+  "pool_fragments": 1578,
+  "pool_files": 579,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 37
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp24",
+  "wall": 8.75,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CodeSyntaxs/CodeSyntaxOne.cs"
+  ],
+  "pool_fragments": 1582,
+  "pool_files": 446,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 48
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp25",
+  "wall": 8.32,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentMany.cs"
+  ],
+  "pool_fragments": 1548,
+  "pool_files": 445,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 40
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp26",
+  "wall": 8.56,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/CbEmployees/CbEmployeeMany.cs"
+  ],
+  "pool_fragments": 1546,
+  "pool_files": 438,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 43
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp27",
+  "wall": 10.67,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/EmployeeLevels/EmployeeLevelOne.cs"
+  ],
+  "pool_fragments": 1530,
+  "pool_files": 441,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 42
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp28",
+  "wall": 11.38,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/DocumentController.cs"
+  ],
+  "pool_fragments": 1562,
+  "pool_files": 439,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 35
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp29",
+  "wall": 13.94,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/EmailTemplates/EmailTemplateCommand.cs"
+  ],
+  "pool_fragments": 1522,
+  "pool_files": 407,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 61
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp30",
+  "wall": 8.87,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationMany.cs"
+  ],
+  "pool_fragments": 1556,
+  "pool_files": 433,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 57
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp31",
+  "wall": 8.21,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/DocumentTemplates/DocTemplateCommand.cs"
+  ],
+  "pool_fragments": 1535,
+  "pool_files": 412,
+  "gold_file_min_rank": 25,
+  "gold_in_pool": true,
+  "max_windows_one_file": 34
+ },
+ {
+  "cohort": "B64",
+  "case_id": "csharp32",
+  "wall": 14.42,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Holidays/HolidayMany.cs"
+  ],
+  "pool_fragments": 1544,
+  "pool_files": 436,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 61
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR01",
+  "wall": 6.5,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/mkeymap.rs"
+  ],
+  "pool_fragments": 1459,
+  "pool_files": 194,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 138
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR02",
+  "wall": 3.37,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/output/help_template.rs"
+  ],
+  "pool_fragments": 1378,
+  "pool_files": 192,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 164
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR03",
+  "wall": 5.27,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/derives/args.rs"
+  ],
+  "pool_fragments": 2333,
+  "pool_files": 237,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 207
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR04",
+  "wall": 3.04,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/range.rs"
+  ],
+  "pool_fragments": 1373,
+  "pool_files": 194,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 114
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR05",
+  "wall": 2.91,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/output/textwrap/mod.rs"
+  ],
+  "pool_fragments": 1329,
+  "pool_files": 193,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 123
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR06",
+  "wall": 2.94,
+  "rc": 0,
+  "gold_files": [
+   "clap_lex/src/ext.rs"
+  ],
+  "pool_fragments": 1390,
+  "pool_files": 197,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 134
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR07",
+  "wall": 2.88,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/derives/into_app.rs"
+  ],
+  "pool_fragments": 1315,
+  "pool_files": 197,
+  "gold_file_min_rank": 1266,
+  "gold_in_pool": true,
+  "max_windows_one_file": 170
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR08",
+  "wall": 3.12,
+  "rc": 0,
+  "gold_files": [
+   "clap_lex/src/lib.rs"
+  ],
+  "pool_fragments": 1393,
+  "pool_files": 201,
+  "gold_file_min_rank": 7,
+  "gold_in_pool": true,
+  "max_windows_one_file": 125
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR09",
+  "wall": 3.0,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/utils/ty.rs"
+  ],
+  "pool_fragments": 1344,
+  "pool_files": 230,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 101
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR10",
+  "wall": 3.1,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/env/shells.rs"
+  ],
+  "pool_fragments": 1376,
+  "pool_files": 246,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 89
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR11",
+  "wall": 3.37,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/util/any_value.rs"
+  ],
+  "pool_fragments": 1301,
+  "pool_files": 181,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 118
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR12",
+  "wall": 4.08,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/parser.rs"
+  ],
+  "pool_fragments": 1466,
+  "pool_files": 188,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 163
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR13",
+  "wall": 4.56,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/item.rs"
+  ],
+  "pool_fragments": 1462,
+  "pool_files": 217,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 146
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR14",
+  "wall": 4.63,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/aot/generator/utils.rs"
+  ],
+  "pool_fragments": 1466,
+  "pool_files": 207,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 182
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR15",
+  "wall": 4.13,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete_nushell/src/lib.rs"
+  ],
+  "pool_fragments": 1363,
+  "pool_files": 252,
+  "gold_file_min_rank": 10,
+  "gold_in_pool": true,
+  "max_windows_one_file": 96
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR16",
+  "wall": 4.33,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/styled_str.rs"
+  ],
+  "pool_fragments": 1387,
+  "pool_files": 226,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 114
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR17",
+  "wall": 4.1,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/derives/subcommand.rs"
+  ],
+  "pool_fragments": 1293,
+  "pool_files": 193,
+  "gold_file_min_rank": 87,
+  "gold_in_pool": true,
+  "max_windows_one_file": 210
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR18",
+  "wall": 7.15,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/command.rs"
+  ],
+  "pool_fragments": 2364,
+  "pool_files": 234,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 282
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR19",
+  "wall": 3.6,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/action.rs"
+  ],
+  "pool_fragments": 1363,
+  "pool_files": 199,
+  "gold_file_min_rank": 163,
+  "gold_in_pool": true,
+  "max_windows_one_file": 136
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR20",
+  "wall": 4.23,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/dummies.rs"
+  ],
+  "pool_fragments": 1416,
+  "pool_files": 202,
+  "gold_file_min_rank": 628,
+  "gold_in_pool": true,
+  "max_windows_one_file": 140
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR21",
+  "wall": 6.58,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/matches/arg_matches.rs"
+  ],
+  "pool_fragments": 2445,
+  "pool_files": 238,
+  "gold_file_min_rank": 6,
+  "gold_in_pool": true,
+  "max_windows_one_file": 253
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR22",
+  "wall": 4.81,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/possible_value.rs"
+  ],
+  "pool_fragments": 1419,
+  "pool_files": 177,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 186
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR23",
+  "wall": 6.06,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/error/mod.rs"
+  ],
+  "pool_fragments": 2416,
+  "pool_files": 217,
+  "gold_file_min_rank": 57,
+  "gold_in_pool": true,
+  "max_windows_one_file": 261
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HR24",
+  "wall": 4.55,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/engine/complete.rs"
+  ],
+  "pool_fragments": 1341,
+  "pool_files": 170,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 138
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC01",
+  "wall": 11.19,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Training/TrainingController.cs"
+  ],
+  "pool_fragments": 1491,
+  "pool_files": 462,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 99
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC02",
+  "wall": 11.2,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/WorkProcessController.cs"
+  ],
+  "pool_fragments": 1566,
+  "pool_files": 453,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 50
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC03",
+  "wall": 24.87,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/SalaryImportController.cs"
+  ],
+  "pool_fragments": 3010,
+  "pool_files": 558,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 57
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC04",
+  "wall": 10.94,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/AllowanceController.cs"
+  ],
+  "pool_fragments": 1574,
+  "pool_files": 438,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 43
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC05",
+  "wall": 13.44,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee02Many.cs"
+  ],
+  "pool_fragments": 1505,
+  "pool_files": 440,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 43
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC06",
+  "wall": 11.16,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Propose/ProposeController.cs"
+  ],
+  "pool_fragments": 1557,
+  "pool_files": 433,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 44
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC07",
+  "wall": 6.61,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CbOrgTypeConfigs/CbOrgTypeConfigMany.cs"
+  ],
+  "pool_fragments": 1573,
+  "pool_files": 437,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 67
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC08",
+  "wall": 18.81,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/ISign/ISignQueuesController.cs"
+  ],
+  "pool_fragments": 2870,
+  "pool_files": 478,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 75
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC09",
+  "wall": 7.3,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/General/DocumentTemplateController.cs"
+  ],
+  "pool_fragments": 1480,
+  "pool_files": 279,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 54
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC10",
+  "wall": 11.93,
+  "rc": -7,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Email/EmailTaskCommand.cs"
+  ],
+  "pool_fragments": 958,
+  "pool_files": 187,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 61
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC11",
+  "wall": 9.6,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EmployeeOrganizationViews/EmployeeOrganizationViewMany.cs"
+  ],
+  "pool_fragments": 1477,
+  "pool_files": 306,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 53
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC12",
+  "wall": 19.05,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/WorkLogs/WorkLogMany.cs"
+  ],
+  "pool_fragments": 1530,
+  "pool_files": 266,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 44
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC13",
+  "wall": 9.84,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/DashboardReportGroups/DashboardReportGroupMany.cs"
+  ],
+  "pool_fragments": 1537,
+  "pool_files": 357,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 33
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC14",
+  "wall": 6.71,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolMany.cs"
+  ],
+  "pool_fragments": 1421,
+  "pool_files": 319,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 32
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC15",
+  "wall": 12.57,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Base/LocalService.cs"
+  ],
+  "pool_fragments": 1492,
+  "pool_files": 481,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 32
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC16",
+  "wall": 8.49,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/OrganizationResourcePlanController.cs"
+  ],
+  "pool_fragments": 1403,
+  "pool_files": 310,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 51
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC17",
+  "wall": 19.57,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Kpi/KpiController.cs"
+  ],
+  "pool_fragments": 2747,
+  "pool_files": 509,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 72
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC18",
+  "wall": 14.15,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/Employees/Employee01Many.cs"
+  ],
+  "pool_fragments": 2612,
+  "pool_files": 512,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 76
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC19",
+  "wall": 13.48,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CbCompanies/CbCompanyOne.cs"
+  ],
+  "pool_fragments": 2666,
+  "pool_files": 583,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 77
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC20",
+  "wall": 6.65,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Organizations/OrganizationManyTree.cs"
+  ],
+  "pool_fragments": 1534,
+  "pool_files": 408,
+  "gold_file_min_rank": 449,
+  "gold_in_pool": true,
+  "max_windows_one_file": 59
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC21",
+  "wall": 18.83,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/ApproveProcesses/ApproveCommand.cs"
+  ],
+  "pool_fragments": 2815,
+  "pool_files": 535,
+  "gold_file_min_rank": 115,
+  "gold_in_pool": true,
+  "max_windows_one_file": 163
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC22",
+  "wall": 18.75,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Warehouses/WarehouseCommand.cs"
+  ],
+  "pool_fragments": 2631,
+  "pool_files": 532,
+  "gold_file_min_rank": 460,
+  "gold_in_pool": true,
+  "max_windows_one_file": 84
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC23",
+  "wall": 14.02,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CbCompanies/CbCompanyCommand.cs"
+  ],
+  "pool_fragments": 2761,
+  "pool_files": 637,
+  "gold_file_min_rank": 34,
+  "gold_in_pool": true,
+  "max_windows_one_file": 74
+ },
+ {
+  "cohort": "H1",
+  "case_id": "HC24",
+  "wall": 14.02,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Developer/ProcessController.cs"
+  ],
+  "pool_fragments": 1556,
+  "pool_files": 444,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 159
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR01",
+  "wall": 4.75,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/matches/matched_arg.rs"
+  ],
+  "pool_fragments": 1398,
+  "pool_files": 192,
+  "gold_file_min_rank": 9,
+  "gold_in_pool": true,
+  "max_windows_one_file": 113
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR02",
+  "wall": 6.91,
+  "rc": 0,
+  "gold_files": [
+   "clap_mangen/src/render.rs"
+  ],
+  "pool_fragments": 2470,
+  "pool_files": 245,
+  "gold_file_min_rank": 5,
+  "gold_in_pool": true,
+  "max_windows_one_file": 202
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR03",
+  "wall": 3.56,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/ext.rs"
+  ],
+  "pool_fragments": 1342,
+  "pool_files": 188,
+  "gold_file_min_rank": 12,
+  "gold_in_pool": true,
+  "max_windows_one_file": 145
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR04",
+  "wall": 3.55,
+  "rc": 0,
+  "gold_files": [
+   "clap_mangen/src/lib.rs"
+  ],
+  "pool_fragments": 1363,
+  "pool_files": 220,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 152
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR05",
+  "wall": 3.53,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/value_parser.rs"
+  ],
+  "pool_fragments": 1314,
+  "pool_files": 188,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 264
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR06",
+  "wall": 3.22,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/util/flat_map.rs"
+  ],
+  "pool_fragments": 1408,
+  "pool_files": 200,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 121
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR07",
+  "wall": 5.5,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/arg.rs"
+  ],
+  "pool_fragments": 2262,
+  "pool_files": 240,
+  "gold_file_min_rank": 27,
+  "gold_in_pool": true,
+  "max_windows_one_file": 205
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR08",
+  "wall": 3.68,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/features/suggestions.rs"
+  ],
+  "pool_fragments": 1376,
+  "pool_files": 195,
+  "gold_file_min_rank": 7,
+  "gold_in_pool": true,
+  "max_windows_one_file": 121
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR09",
+  "wall": 3.08,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/aot/shells/elvish.rs"
+  ],
+  "pool_fragments": 1363,
+  "pool_files": 252,
+  "gold_file_min_rank": 7,
+  "gold_in_pool": true,
+  "max_windows_one_file": 96
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR10",
+  "wall": 3.11,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/env/mod.rs"
+  ],
+  "pool_fragments": 1329,
+  "pool_files": 246,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 73
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR11",
+  "wall": 3.46,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/error/format.rs"
+  ],
+  "pool_fragments": 1282,
+  "pool_files": 226,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 95
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR12",
+  "wall": 4.33,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/attr.rs"
+  ],
+  "pool_fragments": 1364,
+  "pool_files": 246,
+  "gold_file_min_rank": 48,
+  "gold_in_pool": true,
+  "max_windows_one_file": 159
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR13",
+  "wall": 4.32,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/lib.rs"
+  ],
+  "pool_fragments": 1396,
+  "pool_files": 218,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 166
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR14",
+  "wall": 4.11,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/engine/custom.rs"
+  ],
+  "pool_fragments": 1329,
+  "pool_files": 246,
+  "gold_file_min_rank": 8,
+  "gold_in_pool": true,
+  "max_windows_one_file": 73
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR15",
+  "wall": 4.45,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/debug_asserts.rs"
+  ],
+  "pool_fragments": 1358,
+  "pool_files": 236,
+  "gold_file_min_rank": 9,
+  "gold_in_pool": true,
+  "max_windows_one_file": 93
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR16",
+  "wall": 4.77,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/arg_group.rs"
+  ],
+  "pool_fragments": 1362,
+  "pool_files": 232,
+  "gold_file_min_rank": 232,
+  "gold_in_pool": true,
+  "max_windows_one_file": 113
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR17",
+  "wall": 7.01,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/output/usage.rs"
+  ],
+  "pool_fragments": 2393,
+  "pool_files": 238,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 271
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR18",
+  "wall": 4.12,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/aot/shells/bash.rs"
+  ],
+  "pool_fragments": 1336,
+  "pool_files": 183,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 177
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR19",
+  "wall": 4.07,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/derive.rs"
+  ],
+  "pool_fragments": 1403,
+  "pool_files": 188,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 165
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR20",
+  "wall": 3.65,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/error/context.rs"
+  ],
+  "pool_fragments": 1362,
+  "pool_files": 181,
+  "gold_file_min_rank": 132,
+  "gold_in_pool": true,
+  "max_windows_one_file": 139
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR21",
+  "wall": 3.92,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/aot/shells/powershell.rs"
+  ],
+  "pool_fragments": 1390,
+  "pool_files": 182,
+  "gold_file_min_rank": 6,
+  "gold_in_pool": true,
+  "max_windows_one_file": 201
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR22",
+  "wall": 5.4,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/arg_matcher.rs"
+  ],
+  "pool_fragments": 2431,
+  "pool_files": 239,
+  "gold_file_min_rank": 71,
+  "gold_in_pool": true,
+  "max_windows_one_file": 255
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR23",
+  "wall": 3.56,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/utils/doc_comments.rs"
+  ],
+  "pool_fragments": 1366,
+  "pool_files": 176,
+  "gold_file_min_rank": 179,
+  "gold_in_pool": true,
+  "max_windows_one_file": 203
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SR24",
+  "wall": 4.18,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/os_str.rs"
+  ],
+  "pool_fragments": 1413,
+  "pool_files": 168,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 150
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC01",
+  "wall": 25.2,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Base/AppController.cs"
+  ],
+  "pool_fragments": 2938,
+  "pool_files": 563,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 62
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC02",
+  "wall": 12.06,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Address/AddressMany.cs"
+  ],
+  "pool_fragments": 1491,
+  "pool_files": 424,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 40
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC03",
+  "wall": 9.08,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Categories/OtherCategoryController.cs"
+  ],
+  "pool_fragments": 1593,
+  "pool_files": 558,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 30
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC04",
+  "wall": 10.06,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CbRoles/CbRoleMany.cs"
+  ],
+  "pool_fragments": 1553,
+  "pool_files": 421,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 74
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC05",
+  "wall": 8.12,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/ProjectGalleries/ProjectGalleryCommand.cs"
+  ],
+  "pool_fragments": 1555,
+  "pool_files": 463,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 46
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC06",
+  "wall": 9.41,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/TimekeepingController.cs"
+  ],
+  "pool_fragments": 1533,
+  "pool_files": 412,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 116
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC07",
+  "wall": 20.33,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Document/DocumentController.cs"
+  ],
+  "pool_fragments": 2852,
+  "pool_files": 536,
+  "gold_file_min_rank": 11,
+  "gold_in_pool": true,
+  "max_windows_one_file": 61
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC08",
+  "wall": 26.11,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Maneuve/ManeuveSalaryCoefficientController.cs"
+  ],
+  "pool_fragments": 2947,
+  "pool_files": 536,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 91
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC09",
+  "wall": 6.81,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Export/Image/EmployeeController.cs"
+  ],
+  "pool_fragments": 1482,
+  "pool_files": 311,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 57
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC10",
+  "wall": 6.59,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EmployeeReplaceApproves/EmployeeReplaceApproveCommand.cs"
+  ],
+  "pool_fragments": 1470,
+  "pool_files": 289,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 60
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC11",
+  "wall": 8.41,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/ReportController.cs"
+  ],
+  "pool_fragments": 1478,
+  "pool_files": 299,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 51
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC12",
+  "wall": 10.11,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Holidays/HolidayOne.cs"
+  ],
+  "pool_fragments": 1426,
+  "pool_files": 305,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 44
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC13",
+  "wall": 7.97,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EducationLevels/EmployeeEducationLevelCommand.cs"
+  ],
+  "pool_fragments": 1498,
+  "pool_files": 307,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 39
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC14",
+  "wall": 6.99,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/ToolAllocations/ToolAllocationOne.cs"
+  ],
+  "pool_fragments": 1434,
+  "pool_files": 317,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 31
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC15",
+  "wall": 6.16,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CbExecutorConfigs/CbExecutorConfigMany.cs"
+  ],
+  "pool_fragments": 1363,
+  "pool_files": 267,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 68
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC16",
+  "wall": 5.83,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Questions/QuestionCommand.cs"
+  ],
+  "pool_fragments": 1485,
+  "pool_files": 330,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 58
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC17",
+  "wall": 10.51,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/LaborGradeGroups/LaborGradeGroupMany.cs"
+  ],
+  "pool_fragments": 1522,
+  "pool_files": 407,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 71
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC18",
+  "wall": 10.27,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Setting/RecruimentController.cs"
+  ],
+  "pool_fragments": 1546,
+  "pool_files": 464,
+  "gold_file_min_rank": 55,
+  "gold_in_pool": true,
+  "max_windows_one_file": 49
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC19",
+  "wall": 9.52,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Test/Test2Controller.cs"
+  ],
+  "pool_fragments": 1490,
+  "pool_files": 435,
+  "gold_file_min_rank": 102,
+  "gold_in_pool": true,
+  "max_windows_one_file": 40
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC20",
+  "wall": 7.45,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/DelegacyDecisions/DelegacyDecisionCommand.cs"
+  ],
+  "pool_fragments": 1534,
+  "pool_files": 435,
+  "gold_file_min_rank": 5,
+  "gold_in_pool": true,
+  "max_windows_one_file": 47
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC21",
+  "wall": 15.99,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationOwners/TalentEvaluationOwnerOne.cs"
+  ],
+  "pool_fragments": 2716,
+  "pool_files": 499,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 66
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC22",
+  "wall": 9.02,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Maneuve/EmpPlanController.cs"
+  ],
+  "pool_fragments": 1481,
+  "pool_files": 424,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 38
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC23",
+  "wall": 11.36,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/CbGlones/CbGloneMany.cs"
+  ],
+  "pool_fragments": 1486,
+  "pool_files": 447,
+  "gold_file_min_rank": 848,
+  "gold_in_pool": true,
+  "max_windows_one_file": 60
+ },
+ {
+  "cohort": "H2",
+  "case_id": "SC24",
+  "wall": 18.64,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/Procedures/ProcedureCommand.cs"
+  ],
+  "pool_fragments": 2785,
+  "pool_files": 597,
+  "gold_file_min_rank": 558,
+  "gold_in_pool": true,
+  "max_windows_one_file": 164
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR01",
+  "wall": 3.3,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/output/help_template.rs"
+  ],
+  "pool_fragments": 1383,
+  "pool_files": 200,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 173
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR02",
+  "wall": 3.49,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/range.rs"
+  ],
+  "pool_fragments": 1373,
+  "pool_files": 194,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 114
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR03",
+  "wall": 4.1,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/output/textwrap/mod.rs"
+  ],
+  "pool_fragments": 1345,
+  "pool_files": 189,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 118
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR04",
+  "wall": 3.95,
+  "rc": 0,
+  "gold_files": [
+   "clap_lex/src/ext.rs"
+  ],
+  "pool_fragments": 1278,
+  "pool_files": 181,
+  "gold_file_min_rank": 65,
+  "gold_in_pool": true,
+  "max_windows_one_file": 138
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR05",
+  "wall": 4.27,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/derives/into_app.rs"
+  ],
+  "pool_fragments": 1355,
+  "pool_files": 204,
+  "gold_file_min_rank": 163,
+  "gold_in_pool": true,
+  "max_windows_one_file": 159
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR06",
+  "wall": 4.55,
+  "rc": 0,
+  "gold_files": [
+   "clap_lex/src/lib.rs"
+  ],
+  "pool_fragments": 1392,
+  "pool_files": 205,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 131
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR07",
+  "wall": 4.22,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/utils/ty.rs"
+  ],
+  "pool_fragments": 1393,
+  "pool_files": 189,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 110
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR08",
+  "wall": 3.81,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/env/shells.rs"
+  ],
+  "pool_fragments": 1375,
+  "pool_files": 189,
+  "gold_file_min_rank": 6,
+  "gold_in_pool": true,
+  "max_windows_one_file": 108
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR09",
+  "wall": 3.88,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/util/any_value.rs"
+  ],
+  "pool_fragments": 1375,
+  "pool_files": 260,
+  "gold_file_min_rank": 698,
+  "gold_in_pool": true,
+  "max_windows_one_file": 103
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR10",
+  "wall": 3.61,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/parser.rs"
+  ],
+  "pool_fragments": 1473,
+  "pool_files": 182,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 164
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR11",
+  "wall": 3.54,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/item.rs"
+  ],
+  "pool_fragments": 1383,
+  "pool_files": 168,
+  "gold_file_min_rank": 36,
+  "gold_in_pool": true,
+  "max_windows_one_file": 128
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR12",
+  "wall": 3.28,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/aot/generator/utils.rs"
+  ],
+  "pool_fragments": 1408,
+  "pool_files": 252,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 117
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR13",
+  "wall": 3.26,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete_nushell/src/lib.rs"
+  ],
+  "pool_fragments": 1417,
+  "pool_files": 229,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 91
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR14",
+  "wall": 3.51,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/styled_str.rs"
+  ],
+  "pool_fragments": 1447,
+  "pool_files": 187,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 103
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR15",
+  "wall": 3.33,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/command.rs"
+  ],
+  "pool_fragments": 1351,
+  "pool_files": 196,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 127
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR16",
+  "wall": 3.73,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/action.rs"
+  ],
+  "pool_fragments": 1433,
+  "pool_files": 246,
+  "gold_file_min_rank": 31,
+  "gold_in_pool": true,
+  "max_windows_one_file": 114
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR17",
+  "wall": 4.18,
+  "rc": 0,
+  "gold_files": [
+   "clap_derive/src/dummies.rs"
+  ],
+  "pool_fragments": 1416,
+  "pool_files": 202,
+  "gold_file_min_rank": 628,
+  "gold_in_pool": true,
+  "max_windows_one_file": 140
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR18",
+  "wall": 7.45,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/matches/arg_matches.rs"
+  ],
+  "pool_fragments": 2440,
+  "pool_files": 231,
+  "gold_file_min_rank": 42,
+  "gold_in_pool": true,
+  "max_windows_one_file": 241
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR19",
+  "wall": 4.57,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/error/mod.rs"
+  ],
+  "pool_fragments": 1320,
+  "pool_files": 168,
+  "gold_file_min_rank": 12,
+  "gold_in_pool": true,
+  "max_windows_one_file": 181
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR20",
+  "wall": 4.33,
+  "rc": 0,
+  "gold_files": [
+   "clap_complete/src/engine/complete.rs"
+  ],
+  "pool_fragments": 1371,
+  "pool_files": 171,
+  "gold_file_min_rank": 47,
+  "gold_in_pool": true,
+  "max_windows_one_file": 174
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR21",
+  "wall": 6.03,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/parser/matches/matched_arg.rs"
+  ],
+  "pool_fragments": 2420,
+  "pool_files": 230,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 273
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR22",
+  "wall": 3.87,
+  "rc": 0,
+  "gold_files": [
+   "clap_mangen/src/render.rs"
+  ],
+  "pool_fragments": 1380,
+  "pool_files": 177,
+  "gold_file_min_rank": 15,
+  "gold_in_pool": true,
+  "max_windows_one_file": 183
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR23",
+  "wall": 3.55,
+  "rc": 0,
+  "gold_files": [
+   "clap_mangen/src/lib.rs"
+  ],
+  "pool_fragments": 1414,
+  "pool_files": 190,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 204
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TR24",
+  "wall": 3.31,
+  "rc": 0,
+  "gold_files": [
+   "clap_builder/src/builder/value_parser.rs"
+  ],
+  "pool_fragments": 1359,
+  "pool_files": 173,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 246
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC01",
+  "wall": 6.95,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/OptionValues/OptionValueMany.cs"
+  ],
+  "pool_fragments": 1478,
+  "pool_files": 475,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 44
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC02",
+  "wall": 6.81,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EmployeeOrganizations/EmployeeOrganizationMany.cs"
+  ],
+  "pool_fragments": 1512,
+  "pool_files": 460,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 57
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC03",
+  "wall": 7.07,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/CbLeaderships/CbLeadershipOne.cs"
+  ],
+  "pool_fragments": 1558,
+  "pool_files": 496,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 46
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC04",
+  "wall": 8.71,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Prefer/RequestController.cs"
+  ],
+  "pool_fragments": 1567,
+  "pool_files": 485,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 40
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC05",
+  "wall": 11.85,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/ReportController.cs"
+  ],
+  "pool_fragments": 1550,
+  "pool_files": 485,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 35
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC06",
+  "wall": 18.19,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/WorkTools/WorkToolCommand.cs"
+  ],
+  "pool_fragments": 2871,
+  "pool_files": 503,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 67
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC07",
+  "wall": 8.0,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EmailSignatures/EmailSignatureOne.cs"
+  ],
+  "pool_fragments": 1548,
+  "pool_files": 419,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 61
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC08",
+  "wall": 9.92,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/ProjectPhases/ProjectPhaseCommand.cs"
+  ],
+  "pool_fragments": 1558,
+  "pool_files": 436,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 67
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC09",
+  "wall": 7.34,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/JobDescriptions/JobDescriptions/JobDescriptionOne.cs"
+  ],
+  "pool_fragments": 1438,
+  "pool_files": 323,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 42
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC10",
+  "wall": 8.23,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/JobDescriptions/JobDescriptions/JobDescriptionMany.cs"
+  ],
+  "pool_fragments": 1481,
+  "pool_files": 468,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 31
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC11",
+  "wall": 8.88,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/Employees/EmployeeCertificateMany.cs"
+  ],
+  "pool_fragments": 1484,
+  "pool_files": 278,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 84
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC12",
+  "wall": 7.38,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/WorkExperienceController.cs"
+  ],
+  "pool_fragments": 1504,
+  "pool_files": 327,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 48
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC13",
+  "wall": 6.99,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/WorkLogController.cs"
+  ],
+  "pool_fragments": 1378,
+  "pool_files": 265,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 35
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC14",
+  "wall": 5.21,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Category/JobPositionProcedures/JobPositionProcedureCommand.cs"
+  ],
+  "pool_fragments": 1523,
+  "pool_files": 363,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 40
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC15",
+  "wall": 6.8,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Setting/CbController.cs"
+  ],
+  "pool_fragments": 1388,
+  "pool_files": 315,
+  "gold_file_min_rank": 71,
+  "gold_in_pool": true,
+  "max_windows_one_file": 63
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC16",
+  "wall": 8.64,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EmployeeOrganizations/EmployeeOrganizationCommand.cs"
+  ],
+  "pool_fragments": 1482,
+  "pool_files": 316,
+  "gold_file_min_rank": 2,
+  "gold_in_pool": true,
+  "max_windows_one_file": 40
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC17",
+  "wall": 11.91,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/CB/InsuranceHealthController.cs"
+  ],
+  "pool_fragments": 1543,
+  "pool_files": 468,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 82
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC18",
+  "wall": 20.16,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentCommand.cs"
+  ],
+  "pool_fragments": 2678,
+  "pool_files": 539,
+  "gold_file_min_rank": 56,
+  "gold_in_pool": true,
+  "max_windows_one_file": 64
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC19",
+  "wall": 9.26,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/Talent/TalentEvaluationCriterias/TalentEvaluationCriteriaCommand.cs"
+  ],
+  "pool_fragments": 1514,
+  "pool_files": 401,
+  "gold_file_min_rank": 4,
+  "gold_in_pool": true,
+  "max_windows_one_file": 47
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC20",
+  "wall": 19.61,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Components/Component.cs"
+  ],
+  "pool_fragments": 2685,
+  "pool_files": 580,
+  "gold_file_min_rank": 19,
+  "gold_in_pool": true,
+  "max_windows_one_file": 97
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC21",
+  "wall": 12.01,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs"
+  ],
+  "pool_fragments": 1516,
+  "pool_files": 391,
+  "gold_file_min_rank": 3,
+  "gold_in_pool": true,
+  "max_windows_one_file": 47
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC22",
+  "wall": 9.21,
+  "rc": 0,
+  "gold_files": [
+   "Services/HRIS/Service.Core/Executes/General/EmployeeOptions/EmployeeOptionCommand.cs"
+  ],
+  "pool_fragments": 1411,
+  "pool_files": 429,
+  "gold_file_min_rank": 222,
+  "gold_in_pool": true,
+  "max_windows_one_file": 56
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC23",
+  "wall": 11.09,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Categories/WorkCategoryController.cs"
+  ],
+  "pool_fragments": 1527,
+  "pool_files": 457,
+  "gold_file_min_rank": 66,
+  "gold_in_pool": true,
+  "max_windows_one_file": 90
+ },
+ {
+  "cohort": "H3",
+  "case_id": "TC24",
+  "wall": 10.17,
+  "rc": 0,
+  "gold_files": [
+   "Webs/HRM/Controllers/Training/EmployeePlanController.cs"
+  ],
+  "pool_fragments": 1535,
+  "pool_files": 423,
+  "gold_file_min_rank": 1,
+  "gold_in_pool": true,
+  "max_windows_one_file": 43
+ }
+]

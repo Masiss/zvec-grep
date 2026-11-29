@@ -97,7 +97,7 @@ the assumption that a wider pool without a head pin is harmless (Sweet Search's 
 Ordered by (information per CPU-minute), not by ambition. Every step names its **falsifier** and its
 **expected result**; a step whose result is inside its MDE is reported as "no detectable effect".
 
-**P0 — finish the census (zero arms, ~20 min CPU).** From `ZVEC_DISCOVERY_TRACE_FILE` `ranked`/`fragment_fused`
+**P0 — finish the census (zero arms).** DONE: `receipts/e13-candidate-pruning-20261129/G0-CENSUS.md`. Pool 1,468 fragments over **271 files** (median), gold **file** rank median **2** and ≤100 in 89.6 % of cases, while the gold *fragment* rank is 449; the busiest file carries a median of **102** candidate windows (max 282). The frozen D2 guard **fails its second condition** (pool files ≥300), so D2 is **not authorised**; the census instead motivates a file-first allocator with a within-file window rule (new prereg). From `ZVEC_DISCOVERY_TRACE_FILE` `ranked`/`fragment_fused`
 dumps at `--limit 200`: distinct files in pool, windows/file, rank of the gold **file**, pool fragments.
 *Proceed to P2 only if* gold-file rank ≤ 100 in ≥16/18 gold-in-pool cases **and** pool files ≥ 300.
 *Expected:* ~300–700 pool files, gold-file rank well below the gold-fragment rank (8–43 windows on the
