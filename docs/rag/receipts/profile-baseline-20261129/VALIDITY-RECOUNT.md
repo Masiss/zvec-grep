@@ -40,3 +40,23 @@ drops nothing.
   budget (proposed as E16).
 - Whether the 3 `snippet_budget_exceeded`-free default cases are benchmark-suspect (no); no case failed to
   appear in both arms' packs in a way that suggests a gold/coverage defect.
+
+## Correction (2026-11-29, after the E16 seam check) — the mechanism sentence above is wrong
+
+Point 2 of "What this establishes" says the writer "drops the tail". It does not. `assemble`
+(`crates/zg-engine/src/api/evidence.rs:167-260`) walks the selector's items in order and, when an item
+does not fit the remaining bytes, records `SnippetBudgetExceeded` and **`continue`s** — it skips that item
+and goes on, so later small items still fit. The production Legacy path (`context.rs:273 → :1139`) also
+returns every candidate uncapped, so nothing is truncated before the writer.
+
+What the numbers mean under the correct mechanism: the delivered set is the **selector's order** walked
+until the byte budget is exhausted, with non-fitting items skipped. The 3 563 gaps are therefore *refused
+admits* (an item that did not fit at its turn), not a dropped tail, and the 46 lost cases are cases where
+the gold-bearing item sits behind items that already consumed the budget — an **ordering and granularity**
+problem, not a truncation bug. The measured facts in the table above are unaffected; only this sentence is.
+
+Consequence for the plan: an arm that makes selection plan the byte budget (E16) is **INERT** by
+construction — the admission rule it would add is the writer's existing rule — so E16 was cancelled before
+implementation (`docs/rag/receipts/e16-legacy-budget-20261129/E16-INERT.md`). The default-path gap is a
+design difference (entity-level pool of 50 vs fragment pool of 380, plus ordering), which is an owner
+decision, not a bug fix.
