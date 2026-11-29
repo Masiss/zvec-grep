@@ -92,3 +92,73 @@ enabled alone (it flips `mode` to `Fragment`) — the default must be a named pr
 - A second rater is a human dependency; without it, L4 stays open and every P5 number stays provisional.
 - The 240-case set is exposed — any scorer trained on it must be evaluated with the file-grouped split and, if it
   passes, on L2.
+
+---
+
+# Revision 2 — after adversarial review `2c208a22` (APPROVE-WITH-CHANGES)
+
+Supersedes §5/L2/h1 and the residue framing in §4. The review found three blockers; all three are accepted after
+verification, and the numbers below were recomputed from `fate-classes.json`.
+
+## R2.1 Residue restated in gold bytes, near-miss split out (blocker 2)
+
+My "≤34 spans" counted **spans**, which hid the fact that most of them are numerically trivial. Per-span loss, depth 50:
+
+| slice | spans | gold bytes lost | orderable? |
+|---|---|---|---|
+| `in-ceiling` **near-miss** (≤ 26 B missing) | 12 | **58 B** | not a target — noise |
+| `outside-slice` near-miss (≤ 26 B) | 5 | ~26 B | noise |
+| `in-ceiling` **material** (> 26 B) | 4 | **4 876 B** | target |
+| `outside-slice` **material** | 13 | **12 213 B** | target |
+| `no-window` (any size) | 27 | 13 218 B | **not orderable** — pool only |
+
+So the orderable residue is **17 spans / 17 089 B of material loss** plus 17 near-miss spans worth 84 B, and the
+"16 in-ceiling spans" I quoted earlier are mostly spans already delivered to within a few dozen bytes. **h1 must be
+decided in gold bytes, not spans**, and the near-miss split must be declared in the prereg.
+
+Depth 200 for the same split: near-miss 11 spans / 68 B; material 26 spans / 21 538 B, of which `outside-slice` is 24.
+
+## R2.2 h1's acceptance rule, corrected (blocker 1)
+
+The old falsifier (`oracle ≥ 270 spans`) sat **inside its own bound** (240 + 34 = 274), so a bound-confirming run would
+have read as a refutation. Corrected rule:
+
+```
+control   flag off     : 770 hits, 240 full spans, packs identical to arm-fragment (byte-level)
+dose      flag on      : packs differ on ≥ 95 % of cases with material residue, and gold-bearing candidates' median
+                         delivered position moves to the front — otherwise ARM_INVALID (the override did not take)
+decide    in gold bytes: orderable residue today = 17 089 B (d50)
+          POSITIVE if the oracle recovers ≥ 50 % of that residue (≥ 8 544 B) in material spans,
+          NEGATIVE if < 25 % (< 4 272 B), INERT between — and INERT is reported as "ordering exhausted"
+guard     the run must also report P5 answer-level through the same packs (the answer-level ceiling has never been
+          measured through the real writer; quoting O1/oracle.py for it repeats the error this project keeps making)
+```
+
+## R2.3 Injection point, corrected (blocker 3)
+
+Sorting the candidate list is a **no-op**: `baseline_select` (`fragment_recovery.rs:461`) re-picks the maximum of
+
+```
+utility = score + 0,25·coverage − 0,35·overlap − 0,05·(size / byte_budget)
+```
+
+on **every** iteration, and `accept_actions` (line 526) re-orders the reserve path afterwards. The override must
+therefore enter **inside the utility closure**, not before it:
+
+- `ZVEC_RAG_ORACLE_SPANS` = path to a per-case JSON of `[[start, end], …]`, read only when set;
+- inside the utility closure, if a candidate's path matches and it overlaps a span, add a large constant (e.g. `1e6`);
+- everything else unchanged — same budgets, same clipping, same reserve path;
+- **test builds only**: the variable is rejected outside `cfg!(test)` or a `--features oracle-override` build, and
+  `checks.jsonl` records that the arm binary's sha is not the product binary.
+
+The harness sets the variable per case (one process per case in `rag-arm.py`), so no case lookup is needed inside the
+engine.
+
+## R2.4 What the review also caught, and I accept
+
+- §4 of this plan quoted **O1 (`oracle.py`, in-memory packer)** as the answer-level ceiling. That is the same error class
+  as the retracted +65: a number from an instrument the `checks.jsonl` entry itself marks as "NOT the engine writer".
+  O1 numbers may be quoted only as an emulation bound, never as the pipeline's ceiling.
+- §5 said "add-one (already running)": at that moment the sweep had aborted on its own 672 control and no `add-*` arm
+  existed. It is running now under a corrected driver (`driver6.log`), and no result is claimed until its three controls
+  (645 / 672 / 770) pass.
