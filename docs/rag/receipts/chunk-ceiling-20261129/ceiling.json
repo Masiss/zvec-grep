@@ -1,0 +1,229 @@
+{
+ "generated_from": {
+  "dumps": "/home/masis/.cache/zvec-grep/e13-candidate-pruning-20261129/dumps-20261129.tar.gz",
+  "dumps_sha256": "a10652da77332041fb9f78246faf9622bfbfcdfa35c230f8eb7099b9a52903e2",
+  "dumps_extracted_to": "/tmp/chunk-ceiling/dumps (deleted after measurement)",
+  "gold": {
+   "v31": "/home/masis/.cache/zvec-grep/rag-narrow-recall-20261127/benchmark-v3.1.json",
+   "B64": "/home/masis/.cache/zvec-grep/rag-blind-b64-20261127/batch.json",
+   "H1": "/home/masis/.cache/zvec-grep/rag-answerability-20261128/benchmark-holdout.json",
+   "H2": "/home/masis/.cache/zvec-grep/rag-answerability-20261128/benchmark-holdout2.json",
+   "H3": "/home/masis/.cache/zvec-grep/rag-answerability-20261128/benchmark-holdout3.json"
+  },
+  "corpora": {
+   "rust": "/home/masis/.cache/zvec-grep/h3r10-index-fix-20261127/corpus-v2",
+   "csharp": "/home/masis/.cache/zvec-grep/rag-phase5-heldout-eval-20261127/work/csharp-corpus"
+  },
+  "packs": "/home/masis/.cache/zvec-grep/profile-baseline-20261129/arm-fragment/*/pack.json",
+  "tokenizer": "/home/masis/.cache/zvec-grep/csharp-sql-benchmark-v2-20261126/bin/tokenizer.json",
+  "tokenizer_sha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45",
+  "token_counter": "/home/masis/.cache/zvec-grep/csharp-sql-benchmark-v2-20261126/bin/count_tokens_full"
+ },
+ "q1_span_vs_fragment": {
+  "spans_total": 301,
+  "spans_with_intersecting_fragment": 296,
+  "spans_without_fragment": 5,
+  "rule": "intersecting fragment with largest overlap; tie -> smallest fragment (variant A)",
+  "variant_A_largest_overlap_tie_smallest": {
+   "ratio": {
+    "p10": 0.18,
+    "p25": 0.32,
+    "p50": 0.72,
+    "p75": 1.0,
+    "p90": 1.0,
+    "p99": 2.1,
+    "n": 296,
+    "min": 0.05,
+    "max": 5.18,
+    "mean": 0.71
+   },
+   "share_le_10pct": 0.34,
+   "share_le_25pct": 16.55,
+   "share_ge_90pct": 44.93
+  },
+  "variant_A_largest_overlap_tie_largest": {
+   "ratio_median_pct": 40.0,
+   "ratio_p90_pct": 100.0,
+   "share_le_10pct": 3.38
+  },
+  "variant_B_tightest_fully_containing_fragment": {
+   "n": 259,
+   "ratio": {
+    "p10": 0.17,
+    "p25": 0.3,
+    "p50": 0.57,
+    "p75": 1.0,
+    "p90": 1.0,
+    "p99": 1.0,
+    "n": 259,
+    "min": 0.05,
+    "max": 1.0,
+    "mean": 0.61
+   },
+   "share_le_10pct": 0.39
+  },
+  "span_bytes": {
+   "p10": 199.0,
+   "p25": 288.0,
+   "p50": 520.0,
+   "p75": 834.0,
+   "p90": 1279.0,
+   "p99": 3469.0,
+   "n": 301,
+   "min": 74,
+   "max": 9332,
+   "mean": 706.53
+  },
+  "containing_fragment_bytes": {
+   "p10": 223.0,
+   "p25": 550.25,
+   "p50": 1390.0,
+   "p75": 1777.5,
+   "p90": 1815.0,
+   "p99": 1852.3,
+   "n": 296,
+   "min": 74,
+   "max": 1949,
+   "mean": 1185.06
+  },
+  "span_fully_inside_A": 259,
+  "span_spanning_multiple_fragments": 37,
+  "n_intersecting_fragments": {
+   "p10": 1.0,
+   "p25": 2.0,
+   "p50": 2.0,
+   "p75": 2.0,
+   "p90": 3.0,
+   "p99": 5.05,
+   "n": 296,
+   "min": 1,
+   "max": 10,
+   "mean": 2.18
+  },
+  "per_case_container_overhead": {
+   "cases_with_gold_in_pool": 235,
+   "gold_bearing_fragment_bytes_median": 2283.0,
+   "gold_span_bytes_median": 547.0,
+   "overhead_bytes_median": 1770.0,
+   "overhead_bytes_p90": 3953.2,
+   "overhead_share_of_24576_budget_median_pct": 7.2,
+   "overhead_over_gold_bytes_median": 2.6
+  }
+ },
+ "q2_entities": {
+  "spans_total": 301,
+  "smallest_covering_entity_gt_3600": 99,
+  "smallest_covering_entity_gt_3600_share_pct": 32.89,
+  "smallest_covering_entity_gt_1894_active_chunk_ceiling": 148,
+  "smallest_covering_entity_gt_1894_share_pct": 49.17,
+  "no_entity_covering_in_any_dump": 17,
+  "no_entity_covering_share_pct": 5.65,
+  "entity_covered_but_no_ranked_fragment": 0,
+  "entity_covered_share_with_ranked_fragment_pct": 100.0,
+  "covering_entity_bytes": {
+   "p10": 220.3,
+   "p25": 567.0,
+   "p50": 2033.5,
+   "p75": 5975.0,
+   "p90": 29436.7,
+   "p99": 53889.83,
+   "n": 284,
+   "min": 74,
+   "max": 67698,
+   "mean": 7485.77
+  },
+  "nested_entities_covering_a_span": {
+   "p10": 1.0,
+   "p25": 1.0,
+   "p50": 1.0,
+   "p75": 1.0,
+   "p90": 2.0,
+   "p99": 2.0,
+   "n": 284,
+   "min": 1,
+   "max": 2,
+   "mean": 1.2
+  },
+  "visible_entities": 15689,
+  "caveat": "entity coverage is observed only through entities whose fragment entered the candidate pool; \"no entity in any dump\" is a LOWER BOUND on real non-coverage (an entity absent from the pool is indistinguishable from an entity that does not exist)"
+ },
+ "q3_fragment_census_pool_only": {
+  "distinct_fragments_in_dumps": 20427,
+  "bytes": {
+   "p10": 34.0,
+   "p25": 48.0,
+   "p50": 271.0,
+   "p75": 1444.5,
+   "p90": 1787.0,
+   "p99": 1842.0,
+   "n": 20427,
+   "min": 7,
+   "max": 2076,
+   "mean": 643.76
+  },
+  "share_gt_3600_bytes_pct": 0.0,
+  "share_gt_1894_bytes_pct": 0.279,
+  "fragments_gt_1894_utf16_units": 0,
+  "max_utf16_units": 1894,
+  "window_geometry_measured": {
+   "median_window_bytes": 1761,
+   "max_window_bytes": 2076,
+   "median_next_window_stride_bytes": 1493,
+   "median_overlap_bytes": 284,
+   "implied_max_chunk_chars": 1894,
+   "implied_overlap_pct": 15.0
+  },
+  "caveat": "pool only: dumps at --limit 200 carry ~1847 raw candidates/case; small entities are over-represented"
+ },
+ "q4_token_limit": {
+  "tokenizer": "local/potion-code-16m-v2 tokenizer.json (BERT WordPiece, lowercased)",
+  "method": "tokenizers python package unavailable; python reimplementation of BertNormalizer+BertPreTokenizer+WordPiece, validated exact (28/28 identical) against the Rust count_tokens_full binary on the same tokenizer.json",
+  "tokens": {
+   "n_fragments": 20427,
+   "tokens_median": 73.0,
+   "tokens_p90": 412.0,
+   "tokens_p99": 593.5,
+   "tokens_max": 834,
+   "chars_per_token_median": 3.9,
+   "over_1024": 0,
+   "over_1024_share": 0.0,
+   "over_1024_gold_bearing": 0,
+   "over_1024_max_tokens": 0,
+   "over_1024_examples": [],
+   "over_1024_pessimistic_meta": 3,
+   "over_1024_pessimistic_share": 0.01,
+   "gold_bearing_fragments": 581,
+   "gold_bearing_tokens_median": 234.0,
+   "tie_break": {
+    "A_small_container_share_le10pct": 0.34,
+    "A_large_container_share_le10pct": 3.38,
+    "A_small_ratio_median": 70.0,
+    "A_large_ratio_median": 40.0,
+    "A_large_ratio_p90": 100.0,
+    "n": 296
+   }
+  },
+  "over_1024": 0,
+  "over_1024_share_pct": 0.0
+ },
+ "q5_identifiers": {
+  "jieba_available": false,
+  "tokenizers_package_available": false,
+  "fts_config_source": "rust/crates/zg-engine/src/domain/index.rs:260-264 FTS_CONFIG { tokenizer: \"jieba\", filters: [\"lowercase\"] }",
+  "no_word_delimiter_filter_configured": true,
+  "queries_total": 240,
+  "queries_with_snake_case_identifier": 80,
+  "queries_with_lowercase_camel_case_identifier": 0,
+  "distinct_snake_identifiers_in_gold_spans": 292,
+  "fts_route_reached_gold_file_pct": 97.1,
+  "identifier_query_and_identifier_in_gold_span_cases": 51,
+  "of_those_fts_reached_gold_file": 51,
+  "verdict": "UNVERIFIED (jieba not installed). No word_delimiter is configured, so no case/snake splitting is configured; whether jieba itself splits \"from_string\" was NOT measured."
+ },
+ "coverage": {
+  "dumps_parsed": 240,
+  "truncated_dump": "H1-HC10.jsonl: last JSON line truncated (1 unparsable line); all earlier stages intact",
+  "gold_spans": 301,
+  "cases": 240
+ }
+}
