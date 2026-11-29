@@ -1,6 +1,6 @@
 # ADR 0005 — one shared tokeniser for every selector
 
-**Status:** accepted (2026-11-29). Implemented on `experiment/rag-single-tokenizer`, merged into the
+**Status:** accepted and **merged** 2026-11-29 (`d763b2dd`, formatting fix `a11a28d6`). Implemented on `experiment/rag-single-tokenizer`, merged into the
 research branch after a byte-identical gate.
 
 ## Context
@@ -21,6 +21,17 @@ All selectors use the single `indexed_search::text` tokeniser (`query_terms`, `i
 - The merge must stay quality-neutral: it is accepted only with `NODRIFT_OK` and packs byte-identical.
 - Code that needs identifiers takes them from `text::*`, not from `ranking::explicit_identifiers`
   (which only sees backtick-quoted names).
+
+## Merge record
+
+- Rebase `3b79c87` → `d763b2d`: conflict-free. The merged tree was checked to contain both sides
+  (`text::*` delegation *and* `verify_delivered_ranges`, `resolve_pack_path`, the ambiguous-stem rule).
+- Gate: `NODRIFT_OK` — flag-off 128/128, flag-on 240/240, zero differs, zero missing. The gate process was
+  killed by its agent's timeout *after* producing all 368 packs but *before* writing `SUMMARY.json`; the
+  verdict was recomputed from those packs with the same reference paths and byte comparison, and the
+  binary used was built after the rebase (`191bfee8…`, 08:55:27 vs rebase 08:47:11).
+- Suites after merge: engine lib 874/0/28 (869 base + 5 tokeniser tests; the earlier 879 included 10
+  `symbol_anchor` tests that were reverted with E6), CLI 183+6, MCP 63; `cargo fmt --all --check` clean.
 
 ## Evidence
 
