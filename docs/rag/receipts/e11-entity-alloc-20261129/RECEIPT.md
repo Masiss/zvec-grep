@@ -54,13 +54,17 @@ Total delivered bytes moved by **−2,340 B over 240 packs** (windows are only e
 
 | | off | on | Δ |
 |---|---|---|---|
-| total hits | 768 | 766 | **−2** |
+| total hits | 770 | 768 | **−2** |
 | assertions | 927 | 927 | 0 |
 | T19 hard cases (19) | — | — | **net 0** (0 gains, 0 losses) |
 | other 221 | — | — | 1 loss, 0 gains |
 
-- The off arm reproduces the historical 24 KiB baseline exactly (`runs-e8-32k` = 768 hits / 927
-  assertions), so the harness and binary are consistent with the frozen receipt.
+- The off arm reproduces the frozen **24 KiB** baseline exactly: 770 hits / 927 assertions, which is
+  the figure E8 recorded for this budget (E8: 24k **770**, 32k 768, 48k 779 — the 32k/48k receipts are
+  *not* the baseline).
+- Cross-build inertness: the E10 arm was measured later from a different commit and binary
+  (`b1e3dd5a…`) and its off arm is **per-case identical** to this one (same hits, same bytes), so the two
+  default-off builds agree and the flag-off path did not drift between arms.
 - The single loss is **B64/rust29: 2 → 0 hits** — a real regression, not noise in the counter.
 - 68/240 packs changed; T19 in detail: 16 cases flat at 0, three cases flat at 1, 4, 4 — the same cases
   that were flat before. No T19 case gained.
