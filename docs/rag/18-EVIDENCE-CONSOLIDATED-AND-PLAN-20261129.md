@@ -47,7 +47,7 @@ project; clones were deleted after reading, so re-verification means re-cloning 
 
 | project (SHA) | stage in their code | signal / limit | transfers to us? |
 |---|---|---|---|
-| Sweet Search `13b0df8` | `applyMMR` λ=0.9; `maxCandidates:100`, `minRelevance` **relative to top**; `computeAdaptiveK` kMin 3 kMax 20; **top-1 pin** | score gap elbow + file/type weights; without the pin a wider pool lost top-1 (0.321→0.299), with it recall@5 0.311→0.328 (their dev, n=137) | **yes, two ideas**: relative-not-absolute threshold; pin the head when widening |
+| Sweet Search `13b0df8` | `applyMMR` λ=0.9; `maxCandidates:100`, `minRelevance` **relative to top**; `computeAdaptiveK` kMin 3 kMax 20; **top-1 pin** | score gap elbow + file/type weights; with the pin recall@5 0.311→0.328 is *comment-only* and unconfirmed (n and provenance contradict each other in their tree — see BORROW-CHECK *unconfirmed*) | **yes, two ideas**: relative-not-absolute threshold; pin the head when widening |
 | Gortex `25b4fd3` | `applyFileDiversity` (xQuAD-lite) | 2 rows/file, +3 positions per extra row, **concept queries only**, identifier/path exempt | partly — a file-diversity rule must exempt identifier/path queries or it will collide with E10's failure |
 | Kensaku `9619248` | semantic-only admission | `(limit/10).clamp(1,5)` above floor 0.28–0.35, lexical tier merged regardless | signal shape only; our ranks are RRF-normalised, not cosine |
 | RAGFlow `70ed4c9` | rerank pool | `rerank_candidates_count 64`, threshold on the **normalised** fused score, knn_top_k 1024 | pool-size discipline (64 ≈ our item cap) + normalised threshold |
@@ -143,34 +143,29 @@ conclusions must be restated).
 cross-encoder rerank (dependency not authorized and the CPU/latency budget is already 4.15 s/case at depth
 200), graph-first retrieval replacement (no relation extractor emits records; see `11-PRODUCT-…md`).
 
-## 6b. Borrow guardrails — unit and scale mismatches that would make an import wrong
+## 6b. Borrow guardrails — verified against the call graph, not the docs
 
-A verification pass is re-reading the call graph of the four rules we are closest to borrowing
-(`e13-candidate-pruning-20261129/verify/BORROW-CHECK.md`, pending). These mismatches are already known
-from our own numbers and must be resolved before any of them enters a prereg:
+`receipts/e13-candidate-pruning-20261129/BORROW-CHECK.md` re-read four projects' call graphs at the pinned
+SHAs (sweet-search `13b0df8`, gortex `25b4fd3`, repowise `aee873a`, ragflow `70ed4c9`) and found **11
+misreadings in the first pass**. The verdicts that matter for us:
 
-1. **Unit mismatch.** Sweet Search's `maxCandidates:100` caps the candidate list **before** its rerank/MMR
-   step, on *their* retrieval unit. Ours stack as fragment ⊂ entity ⊂ file and we deliver ~40 items.
-   "100" therefore means three different things depending on which of our units it is applied to (100
-   fragments? 100 entities? 100 files?) — the earlier D2 proposal means **100 files**, which is not what
-   their constant says.
-2. **Scale mismatch.** `minRelevance` "relative to the top" only transfers if the score is comparable
-   within a request. Ours is `rrf / maximum_rrf` clamped to [0,1] with RRF ties and observed values as low
-   as 0.0013, plus a 0.02-weighted coverage term. A 1 % cut could delete everything or nothing; the cut
-   must be expressed in a quantity we have measured, not borrowed.
-3. **Precondition mismatch.** Gortex's file-diversity is **concept-query only**; E10 measured that a
-   file-level reallocation at constant bytes costs −31 % of hits. Borrowing the rule without its query
-   classifier would repeat E10 under a different name.
-4. **Cost rationale mismatch.** RAGFlow's `rerank_candidates_count = 64` exists because their reranker is a
-   **cross-encoder**: the number prices model calls, not evidence. We have no reranker, so 64 has no
-   meaning here and must not be confused with our 64-item delivery cap.
-5. **Floor warning applies to us too.** Repowise's note that "it cannot be a score floor" is the reason our
-   thresholds must be relative and measured per request; copying an absolute floor from any project would
-   be wrong on our own BM25 leg as well.
-6. **Room for a "pin" is zero.** E12's collateral is window substitution inside a file that stays in the
-   pack, and a depth-50 pack is already byte-full (p50 7 B free). So a "seed the old pack, extend with the
-   new pool" arm has **no budget to extend with** unless it explicitly reserves a slice (e.g. seed 75 % +
-   exploration 25 %). That slice, not the pin, is the variable a follow-up must test.
+| idea | verified mechanics | verdict for us |
+|---|---|---|
+| relative floor `minRelevance × top` | correct arithmetic, applied to the set **entering** MMR, not to delivery; `0.01×max` on a max-normalised RRF sits at ≈ rank 6040 | **inert at 1.4k candidates** — borrowing it would measure nothing |
+| `maxCandidates: 100` | never binds in their pipeline (their pool arrives at ~100: lexical 50 + semantic 50) | **do not borrow** — a 100-item cap on a 1.4k pool is our question, not their safety valve |
+| greedy MMR select | keeps only `k`, drops the rest before rerank; similarity is file/type/package (their `_embedding` leg is never populated outside tests) | **do not borrow** — on fragments-in-entities, same-file sibling windows are near-duplicate, so it prunes exactly the later windows of a busy entity |
+| final-list MMR (λ=0.8, span overlap) | pure **reordering** inside the final *k*, drops nothing, byte-identical | safe, but it is an **order** rule: our metric is order-blind, so it belongs after P5, not before |
+| "top-1 pin" | `pinNarrowTop1` re-injects the **narrow pool's** head into the **wide pool's** result; it is not an exemption from a cut, and it needs both acquisitions to run | **borrow with change** — this is exactly an "acquire narrow + acquire wide" design, i.e. a **budget-split arm**, not a flag |
+| `computeAdaptiveK` | sizes the **cross-encoder batch**; unrelated to pruning | do not borrow (no reranker here) |
+| Gortex file diversity | purely **positional** on `FilePath`, drops nothing, changes no score, runs after per-channel fetch and before `[:limit]`; gated on a **lexical** query-class fallthrough (concept = "not identifier/path/signature/soup") | borrowable as ordering only; **no** delivered-byte effect, so again a P5-era rule |
+| "raw FTS/vector ranks as separate signals" | they are `1/(60+rank+1)` RRF kernels, max-normalised — the arithmetic we already run | misreading; nothing new |
+| Repowise 200-candidate pre-cut / 3-leg RRF | a pre-cut **before** index lookups ordered by match count; the fusion compares ordinals only, no scores; one leg is PageRank (no analogue here) | borrow the **pattern** (bound the pool with a signal cheaper than the score), not the number or the legs |
+| "Repowise bans score floors" | the quote belongs to the **zero-result rescue** gate, not the triage | borrow the *reason* (cross-engine constants are meaningless), not the claim |
+| RAGFlow `rerank_candidates_count = 64`, `similarity_threshold 0.2` | 64 is the engine **page size** (rerank input *and* first-pass output); default chat path has **no** rerank model; the fused score is never min-maxed and gets PageRank added after the blend, so it can exceed 1 | 2nd is **do not borrow** (absolute floor on an unbounded composite: on our scale 0.2 ≈ top 245 ranks); the first has no analogue because we have no expensive stage to cap |
+
+Consequences for the plan: the only borrowable mechanisms that could change **quality** are (a) the
+narrow+wide re-injection (a budget-split arm), and (b) order-only rules — and (b) cannot be judged before
+P5. Everything else that survives is either inert at our scale or already what we do.
 
 ## 7. Source register
 
