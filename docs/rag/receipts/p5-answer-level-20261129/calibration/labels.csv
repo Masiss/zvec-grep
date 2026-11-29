@@ -1,0 +1,21 @@
+case_key,stratum,assert_hits,assert_total,grader_level,rater_level,binary_cell,note
+B64-csharp11,allhit,4,4,2,2,ans_ans,SchoolMany decl+body + SchoolData decl+body; SchoolMany body continues in item3 but key ops visible
+B64-rust12,partial,2,4,2,2,ans_ans,subcommand_heading and about both declared with complete bodies
+B64-rust23,zero,0,2,0,0,noans_noans,04_02_parse.rs not delivered at all; named file absent
+B64-csharp2,allhit,4,4,2,2,ans_ans,Both methods complete in one item each
+v31-H3C04,allhit,4,4,2,2,ans_ans,EmailTaskCommand decl + GetReceiverByListEmail body with Split(';') delivered (item24)
+v31-H3R16,partial,2,4,1,1,noans_noans,Trait FromArgMatches delivered as signatures; dummy impl only as a call in lib.rs, not its shape
+v31-H3R08,allhit,4,4,2,2,ans_ans,multiple + requires with reset branch (aliases.clear) delivered; ArgGroup struct too
+v31-H3R12,allhit,4,4,2,2,ans_ans,alias push/clear + get_visible_quoted_name hide branch both delivered
+H1-HC11,allhit,4,4,2,2,ans_ans,Whole function in one item
+H1-HR18,zero,0,4,2,0,ans_noans,GRAder FALSE POSITIVE: some into() call site delivered but not the keyed one inside new(); question names no entity, gold-blind call site cannot be told apart
+H1-HR19,zero,0,4,1,0,noans_noans,Max_num_args span not delivered; no functional body in action.rs items
+H1-HC02,allhit,4,4,2,2,ans_ans,Whole function in one item
+H2-SC06,allhit,4,4,2,2,ans_ans,Whole function in one item
+H2-SR14,partial,1,4,2,1,ans_noans,GRAder FALSE POSITIVE: delivered 'complete' is the nushell test helper; the keyed complete in custom.rs is absent
+H2-SR01,zero,0,4,0,0,noans_noans,eq not declared anywhere in the delivered matched_arg.rs items
+H2-SC04,extra,4,4,2,2,ans_ans,CbRoleDetailsByAdmin decl + body start; continuation items present
+H3-TC18,allhit,4,4,2,2,ans_ans,FirstOrDefault site inside EmployeeDocumentCommand delivered
+H3-TR11,partial,1,4,2,1,ans_noans,GRAder FALSE POSITIVE: delivered iter_to_vals is the macro-quoted inner helper, keyed span only partly delivered (1/4)
+H3-TR20,zero,0,4,2,0,ans_noans,GRAder FALSE POSITIVE: cmd.get_name() in complete_subcommand delivered, keyed longs_and_visible_aliases absent
+H3-TR10,extra,4,4,2,2,ans_ans,Whole function in one item

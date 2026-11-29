@@ -1,0 +1,403 @@
+{
+ "arms": {
+  "default": {
+   "cases": 240,
+   "gradable": 218,
+   "ungradable": 22,
+   "assertions": 927,
+   "hits": 645,
+   "cases_all_hit": 155,
+   "answered": 172,
+   "answered_of_gradable": 172,
+   "partial": 14,
+   "xtab_graded": {
+    "allhit_ans": 143,
+    "allhit_noans": 3,
+    "miss_ans": 29,
+    "miss_noans": 43
+   }
+  },
+  "fragment": {
+   "cases": 240,
+   "gradable": 218,
+   "ungradable": 22,
+   "assertions": 927,
+   "hits": 770,
+   "cases_all_hit": 186,
+   "answered": 188,
+   "answered_of_gradable": 188,
+   "partial": 13,
+   "xtab_graded": {
+    "allhit_ans": 168,
+    "allhit_noans": 2,
+    "miss_ans": 20,
+    "miss_noans": 28
+   }
+  },
+  "o1": {
+   "cases": 240,
+   "gradable": 216,
+   "ungradable": 24,
+   "assertions": 927,
+   "hits": 926,
+   "cases_all_hit": 239,
+   "answered": 207,
+   "answered_of_gradable": 207,
+   "partial": 8,
+   "xtab_graded": {
+    "allhit_ans": 206,
+    "allhit_noans": 9,
+    "miss_ans": 1,
+    "miss_noans": 0
+   }
+  }
+ },
+ "per_cohort": {
+  "B64": {
+   "default": {
+    "n": 64,
+    "gradable": 64,
+    "hits": 147,
+    "assertions": 192,
+    "all_hit": 40,
+    "answered": 48,
+    "answered_of_gradable": 48
+   },
+   "fragment": {
+    "n": 64,
+    "gradable": 64,
+    "hits": 149,
+    "assertions": 192,
+    "all_hit": 41,
+    "answered": 49,
+    "answered_of_gradable": 49
+   },
+   "o1": {
+    "n": 64,
+    "gradable": 64,
+    "hits": 192,
+    "assertions": 192,
+    "all_hit": 64,
+    "answered": 61,
+    "answered_of_gradable": 61
+   }
+  },
+  "v31": {
+   "default": {
+    "n": 32,
+    "gradable": 10,
+    "hits": 101,
+    "assertions": 159,
+    "all_hit": 17,
+    "answered": 9,
+    "answered_of_gradable": 9
+   },
+   "fragment": {
+    "n": 32,
+    "gradable": 10,
+    "hits": 136,
+    "assertions": 159,
+    "all_hit": 25,
+    "answered": 9,
+    "answered_of_gradable": 9
+   },
+   "o1": {
+    "n": 32,
+    "gradable": 8,
+    "hits": 159,
+    "assertions": 159,
+    "all_hit": 32,
+    "answered": 6,
+    "answered_of_gradable": 6
+   }
+  },
+  "H1": {
+   "default": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 136,
+    "assertions": 192,
+    "all_hit": 34,
+    "answered": 38,
+    "answered_of_gradable": 38
+   },
+   "fragment": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 160,
+    "assertions": 192,
+    "all_hit": 40,
+    "answered": 42,
+    "answered_of_gradable": 42
+   },
+   "o1": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 192,
+    "assertions": 192,
+    "all_hit": 48,
+    "answered": 46,
+    "answered_of_gradable": 46
+   }
+  },
+  "H2": {
+   "default": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 129,
+    "assertions": 192,
+    "all_hit": 32,
+    "answered": 38,
+    "answered_of_gradable": 38
+   },
+   "fragment": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 161,
+    "assertions": 192,
+    "all_hit": 40,
+    "answered": 44,
+    "answered_of_gradable": 44
+   },
+   "o1": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 192,
+    "assertions": 192,
+    "all_hit": 48,
+    "answered": 47,
+    "answered_of_gradable": 47
+   }
+  },
+  "H3": {
+   "default": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 132,
+    "assertions": 192,
+    "all_hit": 32,
+    "answered": 39,
+    "answered_of_gradable": 39
+   },
+   "fragment": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 164,
+    "assertions": 192,
+    "all_hit": 40,
+    "answered": 44,
+    "answered_of_gradable": 44
+   },
+   "o1": {
+    "n": 48,
+    "gradable": 48,
+    "hits": 191,
+    "assertions": 192,
+    "all_hit": 47,
+    "answered": 47,
+    "answered_of_gradable": 47
+   }
+  }
+ },
+ "paired": {
+  "fragment_over_default": {
+   "p5_b": 20,
+   "p5_c": 4,
+   "p5_delta_cases": 16,
+   "mcnemar_exact_p": 0.001543879508972168,
+   "assert_allhit_b": 33,
+   "assert_allhit_c": 2,
+   "assert_delta_cases": 31,
+   "mcnemar_exact_p_assert": 3.6729034036397934e-08,
+   "p5_only_cases": [
+    "B64-csharp15",
+    "B64-rust10",
+    "B64-rust12",
+    "B64-rust31",
+    "B64-rust9",
+    "H1-HC22",
+    "H1-HC23",
+    "H1-HR17",
+    "H1-HR18",
+    "H2-SC19",
+    "H2-SC23",
+    "H2-SC24",
+    "H2-SR02",
+    "H2-SR18",
+    "H2-SR19",
+    "H3-TC19",
+    "H3-TR04",
+    "H3-TR07",
+    "H3-TR18",
+    "H3-TR24"
+   ],
+   "p5_only_reverse_cases": [
+    "B64-csharp5",
+    "B64-rust1",
+    "B64-rust18",
+    "B64-rust30"
+   ],
+   "assert_only_cases": [
+    "B64-csharp7",
+    "B64-rust3",
+    "B64-rust5",
+    "H1-HC18",
+    "H1-HC21",
+    "H1-HC22",
+    "H1-HC23",
+    "H1-HR02",
+    "H1-HR05",
+    "H2-SC19",
+    "H2-SC22",
+    "H2-SC24",
+    "H2-SR02",
+    "H2-SR10",
+    "H2-SR15",
+    "H2-SR18",
+    "H2-SR19",
+    "H3-TC19",
+    "H3-TC20",
+    "H3-TR02",
+    "H3-TR04",
+    "H3-TR07",
+    "H3-TR18",
+    "H3-TR19",
+    "H3-TR22",
+    "v31-H3C08",
+    "v31-H3C09",
+    "v31-H3C12",
+    "v31-H3C13",
+    "v31-H3C14",
+    "v31-H3C16",
+    "v31-H3R08",
+    "v31-H3R13"
+   ]
+  },
+  "o1_over_fragment": {
+   "p5_b": 22,
+   "p5_c": 3,
+   "p5_delta_cases": 19,
+   "mcnemar_exact_p": 0.00015652179718017578,
+   "assert_allhit_b": 53,
+   "assert_allhit_c": 0,
+   "assert_delta_cases": 53,
+   "mcnemar_exact_p_assert": 2.220446049250313e-16,
+   "p5_only_cases": [
+    "B64-csharp1",
+    "B64-csharp30",
+    "B64-csharp5",
+    "B64-rust1",
+    "B64-rust13",
+    "B64-rust14",
+    "B64-rust18",
+    "B64-rust20",
+    "B64-rust27",
+    "B64-rust30",
+    "B64-rust4",
+    "B64-rust7",
+    "H1-HC20",
+    "H1-HR07",
+    "H1-HR21",
+    "H1-HR23",
+    "H2-SR01",
+    "H2-SR07",
+    "H2-SR24",
+    "H3-TC15",
+    "H3-TC22",
+    "H3-TR09"
+   ],
+   "p5_only_reverse_cases": [
+    "v31-H3C04",
+    "v31-H3R06",
+    "v31-H3R08"
+   ],
+   "assert_only_cases": [
+    "B64-csharp10",
+    "B64-csharp15",
+    "B64-csharp30",
+    "B64-csharp31",
+    "B64-rust1",
+    "B64-rust10",
+    "B64-rust12",
+    "B64-rust13",
+    "B64-rust14",
+    "B64-rust16",
+    "B64-rust18",
+    "B64-rust2",
+    "B64-rust20",
+    "B64-rust22",
+    "B64-rust23",
+    "B64-rust25",
+    "B64-rust27",
+    "B64-rust30",
+    "B64-rust31",
+    "B64-rust32",
+    "B64-rust4",
+    "B64-rust7",
+    "B64-rust9",
+    "H1-HC20",
+    "H1-HR07",
+    "H1-HR17",
+    "H1-HR18",
+    "H1-HR19",
+    "H1-HR20",
+    "H1-HR21",
+    "H1-HR23",
+    "H2-SC23",
+    "H2-SR01",
+    "H2-SR07",
+    "H2-SR14",
+    "H2-SR16",
+    "H2-SR20",
+    "H2-SR23",
+    "H2-SR24",
+    "H3-TC15",
+    "H3-TC22",
+    "H3-TR09",
+    "H3-TR11",
+    "H3-TR17",
+    "H3-TR20",
+    "H3-TR24",
+    "v31-H3C03",
+    "v31-H3C05",
+    "v31-H3C11",
+    "v31-H3R03",
+    "v31-H3R10",
+    "v31-H3R15",
+    "v31-H3R16"
+   ]
+  }
+ },
+ "correction": {
+  "sampled": {
+   "assert_allhit_agree": {
+    "n": 11,
+    "agree": 11,
+    "answered": 11
+   },
+   "assert_miss_agree": {
+    "n": 9,
+    "agree": 5,
+    "answered": 1
+   }
+  },
+  "population_miss_answered_measured": 20,
+  "estimate_partial_hit_half": 5,
+  "note": "4 sampled assert-miss \"answered\" verdicts were all false positives; a rater accepted 1 of 4 partial-hit and 0 of 5 zero-hit assert-miss cases, so the 20 measured P5-positive/assertion-miss cases are estimated at ~4-5 real"
+ },
+ "headline": {
+  "offdiag_fragment": {
+   "assert_hit_answer_failed": 2,
+   "answer_without_hits": 20
+  },
+  "offdiag_default": {
+   "allhit_ans": 143,
+   "allhit_noans": 3,
+   "miss_ans": 29,
+   "miss_noans": 43
+  },
+  "delta_A_fragment_minus_default": 16,
+  "delta_assert_cases": 31,
+  "conversion_answerable_per_allhit_gain": 0.52
+ }
+}

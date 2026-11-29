@@ -1,0 +1,36 @@
+{
+ "n": 20,
+ "rater": "single (worker), saw answer_key and the grader verdict; not blind, not independent",
+ "binary_cells": {
+  "both_answered": 12,
+  "grader_only": 4,
+  "rater_only": 0,
+  "neither": 4
+ },
+ "raw_agreement": 0.8,
+ "cohens_kappa": 0.5454545454545456,
+ "kappa_boot_ci95": [
+  0.1666666666666667,
+  0.8863636363636362
+ ],
+ "gwet_ac1": 0.6551724137931035,
+ "marginal_answered_grader": 16,
+ "marginal_answered_rater": 12,
+ "by_assert_state": {
+  "assert_hit": {
+   "n": 11,
+   "agree": 11,
+   "answered": 11
+  },
+  "assert_miss": {
+   "n": 9,
+   "agree": 5,
+   "answered": 1
+  }
+ },
+ "design_gate": {
+  "threshold": 0.7,
+  "kappa_met": false,
+  "human_human_ceiling": "not measured (requires 2 independent raters)"
+ }
+}

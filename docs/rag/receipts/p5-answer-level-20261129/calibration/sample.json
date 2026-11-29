@@ -1,0 +1,87 @@
+{
+ "seed": 20261129,
+ "n": 20,
+ "cases": [
+  {
+   "stratum": "allhit",
+   "key": "B64-csharp11"
+  },
+  {
+   "stratum": "partial",
+   "key": "B64-rust12"
+  },
+  {
+   "stratum": "zero",
+   "key": "B64-rust23"
+  },
+  {
+   "stratum": "extra",
+   "key": "B64-csharp2"
+  },
+  {
+   "stratum": "allhit",
+   "key": "v31-H3C04"
+  },
+  {
+   "stratum": "partial",
+   "key": "v31-H3R16"
+  },
+  {
+   "stratum": "extra",
+   "key": "v31-H3R08"
+  },
+  {
+   "stratum": "extra",
+   "key": "v31-H3R12"
+  },
+  {
+   "stratum": "allhit",
+   "key": "H1-HC11"
+  },
+  {
+   "stratum": "zero",
+   "key": "H1-HR18"
+  },
+  {
+   "stratum": "extra",
+   "key": "H1-HR19"
+  },
+  {
+   "stratum": "extra",
+   "key": "H1-HC02"
+  },
+  {
+   "stratum": "allhit",
+   "key": "H2-SC06"
+  },
+  {
+   "stratum": "partial",
+   "key": "H2-SR14"
+  },
+  {
+   "stratum": "zero",
+   "key": "H2-SR01"
+  },
+  {
+   "stratum": "extra",
+   "key": "H2-SC04"
+  },
+  {
+   "stratum": "allhit",
+   "key": "H3-TC18"
+  },
+  {
+   "stratum": "partial",
+   "key": "H3-TR11"
+  },
+  {
+   "stratum": "zero",
+   "key": "H3-TR20"
+  },
+  {
+   "stratum": "extra",
+   "key": "H3-TR10"
+  }
+ ],
+ "note": "labels are recorded in calibration/labels.csv; grader verdicts from grades-fragment.jsonl"
+}
