@@ -1,0 +1,2858 @@
+{
+ "summary": {
+  "binary": "b1e3dd5a1b8a3c593d2620be644d577a31abfaaba53d59cf05b210becf99b446",
+  "cases": 240,
+  "errors": 0,
+  "hits": 528,
+  "assertions": 927
+ },
+ "rows": [
+  {
+   "cohort": "v31",
+   "case_id": "H3R01",
+   "hits": [
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R02",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R03",
+   "hits": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R04",
+   "hits": [
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R05",
+   "hits": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R06",
+   "hits": [
+    false,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R07",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24551
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R08",
+   "hits": [
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R09",
+   "hits": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24499
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R10",
+   "hits": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24564
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R11",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24557
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R12",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R13",
+   "hits": [
+    true,
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24545
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R14",
+   "hits": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R15",
+   "hits": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3R16",
+   "hits": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C01",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24556
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C02",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24553
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C03",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C04",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C05",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C06",
+   "hits": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C07",
+   "hits": [
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24560
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C08",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C09",
+   "hits": [
+    true,
+    true,
+    false,
+    false,
+    true
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C10",
+   "hits": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C11",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C12",
+   "hits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24562
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C13",
+   "hits": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24545
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C14",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C15",
+   "hits": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "v31",
+   "case_id": "H3C16",
+   "hits": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust1",
+   "hits": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24563
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust2",
+   "hits": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust3",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24554
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust4",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust5",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust6",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust7",
+   "hits": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24567
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust8",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24567
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust9",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24562
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust10",
+   "hits": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24545
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust11",
+   "hits": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust12",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust13",
+   "hits": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust14",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust15",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust16",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust17",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust18",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": false,
+   "bytes": 24559
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust19",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust20",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": false,
+   "bytes": 24572
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust21",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust22",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust23",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": false,
+   "bytes": 24571
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust24",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust25",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": false,
+   "bytes": 24557
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust26",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust27",
+   "hits": [
+    false,
+    true
+   ],
+   "gold": true,
+   "bytes": 24558
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust28",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24547
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust29",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust30",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": false,
+   "bytes": 24569
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust31",
+   "hits": [
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "B64",
+   "case_id": "rust32",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp1",
+   "hits": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24514
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp2",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24554
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp3",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24553
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp4",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24547
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp5",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24554
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp6",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24546
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp7",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24556
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp8",
+   "hits": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24547
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp9",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24542
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp10",
+   "hits": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24553
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp11",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24559
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp12",
+   "hits": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24561
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp13",
+   "hits": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24537
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp15",
+   "hits": [
+    true,
+    false,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp16",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp17",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24562
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp18",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24539
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp19",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24547
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp20",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp21",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp22",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24542
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp23",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp24",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24562
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp25",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24553
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp26",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24544
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp27",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp28",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24539
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp29",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24566
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp30",
+   "hits": [
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp31",
+   "hits": [
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24566
+  },
+  {
+   "cohort": "B64",
+   "case_id": "csharp32",
+   "hits": [
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24545
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR01",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR02",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR03",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR04",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR05",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR06",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR07",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR08",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR09",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR10",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR11",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24557
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR13",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24564
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR15",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR16",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24563
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR17",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR18",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR19",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR20",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR21",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR22",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR23",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 23889
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HR24",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC01",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC02",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24562
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC03",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC04",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24544
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC05",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC06",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24556
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC07",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC08",
+   "hits": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC09",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24541
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC10",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC11",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24563
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24537
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC13",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24558
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24562
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC15",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC16",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC17",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24551
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC18",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC19",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC20",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24556
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC21",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC22",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC23",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H1",
+   "case_id": "HC24",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24561
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR01",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24564
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR02",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR03",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR04",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR05",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR06",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR07",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24560
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR08",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR09",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR10",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR11",
+   "hits": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24553
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR13",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24291
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR14",
+   "hits": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR15",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR16",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": false,
+   "bytes": 24542
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR17",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR18",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR19",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR20",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24567
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR21",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR22",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR23",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SR24",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC01",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24554
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC02",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24561
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC03",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC04",
+   "hits": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24555
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC05",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24542
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC06",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24564
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC07",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC08",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC09",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC10",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24541
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC11",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24566
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC13",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24546
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC15",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC16",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24536
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC17",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24553
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC18",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24566
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC19",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC20",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC21",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC22",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24547
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC23",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24550
+  },
+  {
+   "cohort": "H2",
+   "case_id": "SC24",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR01",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR02",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR03",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24409
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR04",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR05",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24561
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR06",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR07",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24564
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR08",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR09",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": false,
+   "bytes": 24538
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR10",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR11",
+   "hits": [
+    false,
+    false,
+    false,
+    true
+   ],
+   "gold": true,
+   "bytes": 24545
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR13",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24558
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR15",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR16",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24567
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR17",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR18",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24564
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR19",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR20",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR21",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24569
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR22",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24567
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR23",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24563
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TR24",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC01",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC02",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC03",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24566
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC04",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24574
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC05",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC06",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC07",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24554
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC08",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24561
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC09",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24553
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC10",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24559
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC11",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24567
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC12",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24559
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC13",
+   "hits": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "gold": true,
+   "bytes": 24575
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC14",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24539
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC15",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24559
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC16",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24565
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC17",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24576
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC18",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24570
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC19",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24572
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC20",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24564
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC21",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24571
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC22",
+   "hits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "gold": true,
+   "bytes": 24568
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC23",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 24573
+  },
+  {
+   "cohort": "H3",
+   "case_id": "TC24",
+   "hits": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "gold": true,
+   "bytes": 23549
+  }
+ ]
+}

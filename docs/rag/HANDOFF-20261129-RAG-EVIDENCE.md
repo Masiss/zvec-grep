@@ -158,3 +158,28 @@ Consequences for §4, in order: (1) E10 next but **only as a constant-bytes arm*
 not a negative; (2) E9b's eviction-by-density must be framed as a byte **exchange** (denser-in for
 less-dense-out, budget constant), never as `score + coverage − overlap − size`; (3) the `rust29` 2 → 0
 regression is a named case to inspect first; (4) E8's budget run and the 20-case reserve stay untouched.
+
+### Addendum 2 — E10 measured, 2026-11-29
+
+E10 (per-file cap) was run **as a constant-bytes arm** (cap 2 + rank-order refill from the pool), because
+the prior-evidence pass showed a plain cap evicts 27.3 % of the bytes with ~9 candidates left — the
+under-fill parameter failure, not a negative. Prereg `8145bdae…`, receipt
+`docs/rag/receipts/e10-per-file-cap-20261129/RECEIPT.md`, arm `9dee324c`, reverted `e323de2c`.
+
+**Result: hits 770 → 528 (−242, −31 %).** 75 of the other 221 cases lose 1–7 hits (−247), one gains +1,
+T19 is **net +4** (two cases 0→2). Cap bound in 240/240 packs, refill restored the bytes (median 24,569 B,
+100.28 %), so this is not under-fill and not `DOSE_NULL` — **allocation at fixed width was genuinely
+tested and it destroys head quality**. Same sign as R4b's fair-share cap on its own cohort.
+
+Two consequences that override parts of §4:
+
+1. **E9b is now weak.** `eviction by evidence density` moves bytes the same way E10 did (admit pool
+   pieces, displace selected ones); E10 admitted 2,805 pool pieces, replaced 3,117 selected ones and lost
+   242 hits. If E9b is run at all it must be a **narrow exchange** (density-gated, ≤1–2 per request,
+   never in the head), and its prior probability is low. Do not run it as "the last lever with a
+   mechanism" without acknowledging this.
+2. **The remaining verifiable paths are not selection-side.** `P5` (answer-level + token-cost harness)
+   and the two-stage delivery contract are the only ones that can show whether any of this matters to an
+   agent; both need an owner decision. Budget stays 24 KiB (ADR 0001).
+3. Ledger rule 5 is new: a verdict ladder may not rest on a net alone (`loss <= 3` and
+   `gains >= losses` and `total >= 0`). E10 is the case that motivated it.
