@@ -120,6 +120,10 @@ def parse_selection(stdout: str) -> dict | None:
         "delivered_bytes": int(delivered.group("bytes")) if delivered else None,
         "distinct_files": _int(field("files")),
         "items_cap_bound": _bool(field("cap_bound")),
+        # Only the window-coverage arm prints these; absent means the rule did not run.
+        "deferred_candidates": _int(field("deferred")),
+        "admitted_after_deferral": _int(field("admitted_after_deferral")),
+        "deferred_not_admitted": _int(field("deferred_not_admitted")),
     }
     layers = field("layers")
     selection["layers"] = layers.split(",") if layers else []

@@ -581,6 +581,15 @@ pub mod result {
         /// True when the item cap bound while the byte cap still had room.
         #[serde(default)]
         pub items_cap_bound: bool,
+        /// Candidates held aside because their own range was already covered.
+        #[serde(default)]
+        pub deferred_candidates: usize,
+        /// Deferred candidates that still contributed a piece to the pack.
+        #[serde(default)]
+        pub admitted_after_deferral: usize,
+        /// Deferred candidates the budget could no longer hold.
+        #[serde(default)]
+        pub deferred_not_admitted: usize,
         /// Enabled selection layers, in stable order.
         pub layers: Vec<String>,
         /// Policy warnings (inert or mutually exclusive switches).
