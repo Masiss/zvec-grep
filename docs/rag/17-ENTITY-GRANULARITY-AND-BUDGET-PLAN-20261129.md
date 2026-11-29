@@ -148,3 +148,37 @@ fitting (the pack is full — but it is full of *repeats of the same few files*)
 Caveat before running: a per-file cap was already preregistered in the R4b round (`fair-share byte budget` +
 `distinct-declaration per-file cap`). Read that receipt first; if it was measured, E10 must restate its
 evidence rather than re-derive it, and the population/machine may differ.
+
+## E11 — entity allocates, fragment delivers (proposed 2026-11-29, owner's shape)
+
+Three designs share the word "entity" and only this one is untested:
+
+| design | allocation unit | delivery unit | status |
+|---|---|---|---|
+| E7 | fragment | **entity body** (coalesced) | dead: body is 10–29 KB, 19 changed unions moved 0 assertions |
+| E10 | fragment | fragment, with a **per-file cap** | untested, crude proxy |
+| **E11** | **entity** | **the best fragment inside it** | **untested, and the only one that uses a scoped choice** |
+
+E11 as specified: pick entities (not fragments) as the ranked units, give each selected entity a small
+budget (start 2 windows), and inside that entity choose the window(s) with the highest
+aspect/definition density — the declaration line and the body head — instead of whatever window happened to
+rank highest globally.
+
+Why this is not E2: E2 took the densest identifier window *inside an anchored file*, and was inert because
+it only applied when the question named a file. E11 applies the same local choice to every selected entity,
+so it also covers questions that name no file.
+
+Why it can fix a measured failure: `delivered-but-wrong-span` occurs in 3/11 control cases — the right file
+is in the pack, the answering window is not. Today that is possible because entity identity is not a
+selection unit: a file's 8 windows (p50 on the busiest file, max 43) are accepted purely by rank, and a
+window that carries the signature can lose to a window that merely shares terms. Under E11 the entity is
+selected once and the *local* decision (which 600 B of it) is made with signals that are decisive at that
+scale — definition sites, aspect density, adjacency to the declaration.
+
+Risks to measure: (a) the answer may live in a later code path of a long function, so a head-biased choice
+can miss it; (b) entity ranking needs a score that is not just "max fragment rank", or E11 degenerates into
+E10.
+
+Gates unchanged: T19 net ≥ +5, other 221 lose ≤ 3, `NODRIFT_OK` for the default path, then L2 ≥ 124, then
+the reserve. Instrumentation: how often the chosen window differs from the rank-first window, and how often
+the gold window is inside the selected entity but was not chosen.
