@@ -56,3 +56,23 @@ from stage dumps or `--trace`); **gold-file presence** (the `b`-class proxy, tod
 
 One run per arm; exposed cohorts (L2 partition not run unless gate 1 passes); assertions proxy answerability;
 CPU cost of the rebuild is measured but not optimised.
+
+## Errata (2026-11-29, before the arm's results were read) — the 449 number is a subset number
+
+The mechanism gate above says "gold-fragment rank median ≤ 349 (from 449)". That baseline is **T19-only**, and the
+prereg did not say so. Re-derived from `loss-analysis-20261129/classes.json` (best gold-window pool rank per case):
+
+| population | median | p75 | p90 | p95 | share ≤ 40 |
+|---|---|---|---|---|---|
+| all 235 cases with gold in the pool | **2** | 19 | 168 | 449 | 188/235 (80 %) |
+| the 19 T19 cases (the deliberately hard subset) | **441** | — | — | — | — |
+
+So "gold file rank 2 but gold fragment rank 449" is a **subset artifact**: overall the gold window already sits at
+median rank 2, and the tail (35 cases above rank 100) is where the number comes from. Consequences, fixed here
+rather than after seeing the arm:
+
+1. **The mechanism gate applies to the T19 subset only**: T19 median must fall from ~441 to **≤ 349**. The global
+   median (2) has no headroom and is reported for information, not gated.
+2. The claim "fragment-level vectors are weak" is **limited to the hard tail**; for most cases the fragment is
+   already ranked 1–2, which means any gain from metadata-lite must show up in the tail or it is noise.
+3. Gates on hits, full-span (≥171), file presence (≥226) and `truncated == 0` are unchanged.
