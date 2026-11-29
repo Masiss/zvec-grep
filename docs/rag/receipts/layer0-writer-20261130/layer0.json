@@ -1,0 +1,17 @@
+{
+ "depth": "d50",
+ "cases": 240,
+ "spans": 301,
+ "engine_sel_full_spans": 240,
+ "rank_walk_full_spans": 161,
+ "engine_order_walk_full_spans": 193,
+ "cases_delivering_in_rank_order": 6,
+ "range_relation": {
+  "candidate_exact": 9009,
+  "entity_subset": 520,
+  "no_candidate": 107,
+  "partial_overlap": 99,
+  "entity_superset": 21
+ },
+ "retraction": "+65 span ordering headroom withdrawn: engine 240 > emulated gold oracle 226"
+}
