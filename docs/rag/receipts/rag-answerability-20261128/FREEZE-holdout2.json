@@ -1,0 +1,10 @@
+{
+ "frozen_at_utc": "2026-11-28T13:51:47+07:00",
+ "benchmark": {"path": "benchmark-holdout2.json", "sha256": "133d24e90c3c4aff49c2772153a87cc8f96e1c4ce1cb5ac35274bc30d7c841be", "cases": 48, "assertions": 192},
+ "prereg": {"path": "PREREG-holdout2.md", "sha256": "7fb256e260224227ce3eb119ccccebdda306645edca7e9b6b1bf865f8b69e993"},
+ "policy": {"path": "work/policy.py", "sha256": "b0f4df035b56de6fee424e9e0bcb1ffa66362a0105db4bf78fbfbf88f6c34bdb", "note": "byte-identical to holdout-1"},
+ "evaluator": {"path": "work/evaluate.py", "sha256": "16afa6ccf7eee54cfef5f9815cdd102930517277094f809397c449d0bb0b7ed1"},
+ "rejected_variant": {"path": "work/policy_v2.py", "sha256": "d4b8ebe7013e61be09b98c3bd6d991ceb8ca3542eeb6cb31dce80147a66c7b9a", "disposition": "not run on holdout-2; development numbers +0/+0/+12 vs +8/+11/+16"},
+ "binary": {"path": "/home/masis/.cache/zvec-grep/rag-engine-port-20261127/bundle-tes-clean/bin/zg", "sha256": "6572433457d3fc6a8c81060d3ebd1b34de06aee979ba26b8733309801bf0637f"},
+ "note": "Policy, gates and batch frozen before any holdout-2 run."
+}

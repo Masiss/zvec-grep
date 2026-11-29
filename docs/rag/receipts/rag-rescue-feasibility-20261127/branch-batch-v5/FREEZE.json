@@ -1,0 +1,33 @@
+{
+  "frozen_at_utc": "2026-11-27T15:00:48.839837+00:00",
+  "benchmark_sha256": "63b75ba151149d93df059f3b9a660c69164c9c709003fc176ddbe20c5a28192f",
+  "case_ids": [
+    "H5R01",
+    "H5R02",
+    "H5R03",
+    "H5R04",
+    "H5R05",
+    "H5R06",
+    "H5C01",
+    "H5C02",
+    "H5C03",
+    "H5C04",
+    "H5C05",
+    "H5C06"
+  ],
+  "questions": {
+    "H5R01": "In lib.rs, how does append_value_completion_and_help handle takes_values versus !possible_values.is_empty()?",
+    "H5R02": "In command.rs, how does arg_internal handle let Some(current_disp_ord) = self.current_disp_ord.as_mut() versus !arg.is_positional()?",
+    "H5R03": "In arg_matches.rs, how does get_subcommand handle let Some(ref sc) = self.subcommand versus sc.name == name?",
+    "H5R04": "In complete.rs, how does complete_subcommand handle cmd.is_allow_external_subcommands_set() versus let Some(completer) = external_completer?",
+    "H5R05": "In render.rs, how does description handle let Some(about) = cmd.get_long_about().or_else(|| cmd.get_ab versus line.trim().is_empty()?",
+    "H5R06": "In lib.rs, how does render handle app_has_arguments(&self.cmd) versus app_has_subcommands(&self.cmd)?",
+    "H5C01": "In EmployeeBirthdayPostRemindViewMany.cs, how does EmployeeBirthdayPostRemindViewList handle model.Id.HasValue versus model.Day.HasValue?",
+    "H5C02": "In FeatureMany.cs, how does FeatureMany handle model.Cache versus options != null && options.Unlimited?",
+    "H5C03": "In AppSettingMany.cs, how does AppSettingMany handle cache versus !string.IsNullOrEmpty(dataStr?",
+    "H5C04": "In EmployeeOrganizationViewMany.cs, how does EmployeeOrganizationLevelViewMany handle model.JobPositionId.HasValue versus model.OrganizationId.HasValue?",
+    "H5C05": "In WorkLogMany.cs, how does FindEntity handle idProp == null versus idProp.PropertyType == typeof(Guid?",
+    "H5C06": "In DashboardReportGroupMany.cs, how does DashboardReportsByGroupId handle cache versus !string.IsNullOrEmpty(dataStr?"
+  },
+  "selection_rule": "First 6 Rust and 6 C# functions with >=2 branch conditions by sha256(relative path), excluding prior benchmark paths; frozen before TES."
+}

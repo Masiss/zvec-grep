@@ -1,0 +1,30 @@
+{
+  "benchmark_version": 3,
+  "frozen_utc": "2026-11-26T17:42:40.776378+00:00",
+  "cases_path": "/home/masis/.cache/zvec-grep/rag-phase3-benchmark-v3-20261127/frozen/csharp-cases-v3.json",
+  "cases_sha256": "8816d5ecfff2bd767d52f3fa62d985e9cedb80518bd9e0b9ff35bc308da4fe7b",
+  "erratum_path": "/home/masis/.cache/zvec-grep/rag-phase3-benchmark-v3-20261127/ERRATUM-PHASE3-QUERY-CONTEXT-001.md",
+  "erratum_sha256": "90f083f7c3250f7e0eb25be958217730894fa6629d4cbf4aa2173847b05de666",
+  "source_v2_sha256": "e4013b880a5c9f8ef350d9287bcd209d74d2f8e788ba22a59e8e07ad6a628247",
+  "case_ids": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "D09",
+    "D10",
+    "D11",
+    "D12"
+  ],
+  "question_changes": [
+    "D07",
+    "D12"
+  ],
+  "gold_ref_count": 22,
+  "gold_span_count": 25,
+  "candidates_run_before_freeze": 0
+}

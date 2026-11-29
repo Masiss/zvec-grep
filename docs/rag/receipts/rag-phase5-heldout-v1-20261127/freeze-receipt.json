@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "benchmark_id": "rag-phase5-heldout-v1",
+  "benchmark_version": 1,
+  "status": "FROZEN_BEFORE_PHASE5_EVALUATION",
+  "frozen_at_utc": "2026-11-26T17:43:33.236129+00:00",
+  "case_counts": {
+    "total": 16,
+    "rust": 8,
+    "csharp": 8
+  },
+  "source_counts": {
+    "rust": 8,
+    "csharp_non_sql": 4,
+    "supplemental_sql": 4
+  },
+  "candidate_execution": "not run",
+  "candidate_results_inspected": "none",
+  "phase5_evaluation_started": false,
+  "repository_files_modified": false,
+  "development_cases_or_gold_modified": false,
+  "downloads": 0,
+  "reindex_or_model_changes": 0,
+  "commits_or_deployments": 0,
+  "separate_heldout_corpus_required": true,
+  "separate_heldout_corpus_reason": "Four SQL cases use owner-authorized existing local HRM2.0 SQL files absent from the frozen development corpus; Phase 5 requires a separate held-out index/corpus and must not mutate the development index.",
+  "manifest": "MANIFEST.sha256 covers every other regular file in this directory except itself."
+}

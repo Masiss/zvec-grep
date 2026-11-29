@@ -1,0 +1,15 @@
+{
+ "frozen_at_utc": "2026-11-28T13:44:56+07:00",
+ "benchmark": {"path": "benchmark-holdout.json", "sha256": "0f91740e6ede8644aaf57090606f18d0519f071872661f50b0956b537c5bbebe", "cases": 48, "assertions": 192},
+ "prereg": {"path": "PREREG.md", "sha256": "d9c8941efd2fc5b4a060a8c5244f28768ee7664a17ba581f4d9806842437b1b7"},
+ "policy": {"path": "work/policy.py", "sha256": "b0f4df035b56de6fee424e9e0bcb1ffa66362a0105db4bf78fbfbf88f6c34bdb"},
+ "evaluator": {"path": "work/evaluate.py", "sha256": "16afa6ccf7eee54cfef5f9815cdd102930517277094f809397c449d0bb0b7ed1"},
+ "generator": {"path": "work/make_holdout.py", "sha256": "503bfaced7743471f2078da2b17f67828f252292c0397ef170383e223308455d"},
+ "inherited": {
+   "replay": {"path": "/home/masis/.cache/zvec-grep/rag-fusion-replay-20261128/replay.py", "sha256": "4c9a86dbb1fb0b98145185d151b142d69b7a936a53c3586b91145872c911294b"},
+   "scorer": {"path": "/home/masis/.cache/zvec-grep/h3r10-index-fix-20261127/run_quality.py", "sha256": "8fcb6e3623e74f9349972af9c1b13f1077cd0813fd44578dba170be657b3f5b9"},
+   "runner": {"path": "/home/masis/.cache/zvec-grep/rag-roadmap-20261128/run_batch_generic.py", "sha256": "14a892e00faaf5495339e64615668cc244a36be5476e5630f0b14f6089e8a2ed"}
+ },
+ "binary": {"path": "/home/masis/.cache/zvec-grep/rag-engine-port-20261127/bundle-tes-clean/bin/zg", "sha256": "6572433457d3fc6a8c81060d3ebd1b34de06aee979ba26b8733309801bf0637f", "commit": "3178c8fcba40697054ed564c31a6c1be200dda3c"},
+ "note": "Policy, benchmark and gates frozen before any holdout run. No tuning afterwards."
+}

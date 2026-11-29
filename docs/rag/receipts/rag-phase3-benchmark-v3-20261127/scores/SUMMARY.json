@@ -1,0 +1,555 @@
+{
+  "method": "Independent per-source union of half-open UTF-8 byte ranges; exact span requires union coverage; precision = union gold-hit bytes / union delivered bytes; macro precision is unweighted per-case mean.",
+  "tokens": "Existing count_tokens_full over concatenated path/range headers and item content.",
+  "freeze": {
+    "benchmark_version": 3,
+    "frozen_utc": "2026-11-26T17:42:40.776378+00:00",
+    "cases_path": "/home/masis/.cache/zvec-grep/rag-phase3-benchmark-v3-20261127/frozen/csharp-cases-v3.json",
+    "cases_sha256": "8816d5ecfff2bd767d52f3fa62d985e9cedb80518bd9e0b9ff35bc308da4fe7b",
+    "erratum_path": "/home/masis/.cache/zvec-grep/rag-phase3-benchmark-v3-20261127/ERRATUM-PHASE3-QUERY-CONTEXT-001.md",
+    "erratum_sha256": "90f083f7c3250f7e0eb25be958217730894fa6629d4cbf4aa2173847b05de666",
+    "source_v2_sha256": "e4013b880a5c9f8ef350d9287bcd209d74d2f8e788ba22a59e8e07ad6a628247",
+    "case_ids": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D07",
+      "D08",
+      "D09",
+      "D10",
+      "D11",
+      "D12"
+    ],
+    "question_changes": [
+      "D07",
+      "D12"
+    ],
+    "gold_ref_count": 22,
+    "gold_span_count": 25,
+    "candidates_run_before_freeze": 0
+  },
+  "token_counter_sha256": "0e1f190ac741bd683867a903f9312f9d5c07b05aa6fb039bc4fe48bb04276372",
+  "tokenizer_sha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45",
+  "arms": {
+    "v3_C0": {
+      "cases": 12,
+      "all_gold_cases": 2,
+      "exact_spans": 5,
+      "gold_spans": 25,
+      "macro_precision": 0.01582275149517105,
+      "mean_tokens": 6609.333333333333,
+      "total_tokens": 79312,
+      "total_bytes": 294760,
+      "integrity_errors": []
+    },
+    "v3_direct": {
+      "cases": 12,
+      "all_gold_cases": 3,
+      "exact_spans": 7,
+      "gold_spans": 25,
+      "macro_precision": 0.02161326456202015,
+      "mean_tokens": 6567.416666666667,
+      "total_tokens": 78809,
+      "total_bytes": 294275,
+      "integrity_errors": []
+    },
+    "v2_C0": {
+      "cases": 12,
+      "all_gold_cases": 2,
+      "exact_spans": 3,
+      "gold_spans": 25,
+      "macro_precision": 0.012356252949315773,
+      "mean_tokens": 6590.416666666667,
+      "total_tokens": 79085,
+      "total_bytes": 294747,
+      "integrity_errors": []
+    },
+    "v2_direct": {
+      "cases": 12,
+      "all_gold_cases": 3,
+      "exact_spans": 5,
+      "gold_spans": 25,
+      "macro_precision": 0.014628389167988353,
+      "mean_tokens": 6583.916666666667,
+      "total_tokens": 79007,
+      "total_bytes": 294525,
+      "integrity_errors": []
+    }
+  },
+  "v3_C0_vs_direct": {
+    "gained_all_gold": [
+      "D10"
+    ],
+    "lost_all_gold": [],
+    "changed_packs": [
+      "D07",
+      "D10",
+      "D12"
+    ],
+    "unchanged_packs": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D08",
+      "D09",
+      "D11"
+    ],
+    "exact_delta": 2,
+    "macro_precision_delta": 0.0057905130668491,
+    "mean_tokens_delta": -41.91666666666606,
+    "token_ratio": 0.9936579584426065
+  },
+  "v3_vs_v2_pack_changes": {
+    "C0": [
+      "D07",
+      "D12"
+    ],
+    "direct": [
+      "D07",
+      "D12"
+    ]
+  },
+  "timing": {
+    "C0": {
+      "total_wall_seconds": 37.51,
+      "mean_wall_seconds": 3.1258333333333335,
+      "nearest_rank_p95_seconds": 4.17,
+      "max_wall_seconds": 4.17,
+      "mean_user_seconds": 2.5016666666666665,
+      "mean_system_seconds": 0.5983333333333334,
+      "peak_max_rss_kib": 435868,
+      "pss_available": false,
+      "peak_sampled_swap_kib": 0,
+      "single_run": true
+    },
+    "direct": {
+      "total_wall_seconds": 38.82,
+      "mean_wall_seconds": 3.235,
+      "nearest_rank_p95_seconds": 4.17,
+      "max_wall_seconds": 4.17,
+      "mean_user_seconds": 2.6641666666666666,
+      "mean_system_seconds": 0.6141666666666666,
+      "peak_max_rss_kib": 435408,
+      "pss_available": false,
+      "peak_sampled_swap_kib": 0,
+      "single_run": true
+    }
+  },
+  "per_case_comparison": {
+    "D01": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6589,
+        "items": 23,
+        "bytes": 24552
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6589,
+        "items": 23,
+        "bytes": 24552
+      },
+      "v3_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6589,
+        "items": 23,
+        "bytes": 24552
+      },
+      "v3_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6589,
+        "items": 23,
+        "bytes": 24552
+      }
+    },
+    "D02": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.057033446042286225,
+        "tokens": 6452,
+        "items": 32,
+        "bytes": 24547
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.057033446042286225,
+        "tokens": 6452,
+        "items": 32,
+        "bytes": 24547
+      },
+      "v3_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.057033446042286225,
+        "tokens": 6452,
+        "items": 32,
+        "bytes": 24547
+      },
+      "v3_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.057033446042286225,
+        "tokens": 6452,
+        "items": 32,
+        "bytes": 24547
+      }
+    },
+    "D03": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7185,
+        "items": 26,
+        "bytes": 24575
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7185,
+        "items": 26,
+        "bytes": 24575
+      },
+      "v3_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7185,
+        "items": 26,
+        "bytes": 24575
+      },
+      "v3_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7185,
+        "items": 26,
+        "bytes": 24575
+      }
+    },
+    "D04": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6303,
+        "items": 24,
+        "bytes": 24556
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6303,
+        "items": 24,
+        "bytes": 24556
+      },
+      "v3_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6303,
+        "items": 24,
+        "bytes": 24556
+      },
+      "v3_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6303,
+        "items": 24,
+        "bytes": 24556
+      }
+    },
+    "D05": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6195,
+        "items": 25,
+        "bytes": 24561
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6195,
+        "items": 25,
+        "bytes": 24561
+      },
+      "v3_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6195,
+        "items": 25,
+        "bytes": 24561
+      },
+      "v3_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6195,
+        "items": 25,
+        "bytes": 24561
+      }
+    },
+    "D06": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7160,
+        "items": 25,
+        "bytes": 24571
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7160,
+        "items": 25,
+        "bytes": 24571
+      },
+      "v3_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7160,
+        "items": 25,
+        "bytes": 24571
+      },
+      "v3_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 7160,
+        "items": 25,
+        "bytes": 24571
+      }
+    },
+    "D07": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6703,
+        "items": 22,
+        "bytes": 24561
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6703,
+        "items": 22,
+        "bytes": 24561
+      },
+      "v3_C0": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.020802800846767628,
+        "tokens": 6811,
+        "items": 23,
+        "bytes": 24564
+      },
+      "v3_direct": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.020864807480298887,
+        "tokens": 6633,
+        "items": 23,
+        "bytes": 24491
+      }
+    },
+    "D08": {
+      "v2_C0": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.028401692708333332,
+        "tokens": 6824,
+        "items": 27,
+        "bytes": 24576
+      },
+      "v2_direct": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.028401692708333332,
+        "tokens": 6824,
+        "items": 27,
+        "bytes": 24576
+      },
+      "v3_C0": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.028401692708333332,
+        "tokens": 6824,
+        "items": 27,
+        "bytes": 24576
+      },
+      "v3_direct": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.028401692708333332,
+        "tokens": 6824,
+        "items": 27,
+        "bytes": 24576
+      }
+    },
+    "D09": {
+      "v2_C0": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.034786150712830956,
+        "tokens": 7292,
+        "items": 32,
+        "bytes": 24550
+      },
+      "v2_direct": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.034786150712830956,
+        "tokens": 7292,
+        "items": 32,
+        "bytes": 24550
+      },
+      "v3_C0": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.034786150712830956,
+        "tokens": 7292,
+        "items": 32,
+        "bytes": 24550
+      },
+      "v3_direct": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.034786150712830956,
+        "tokens": 7292,
+        "items": 32,
+        "bytes": 24550
+      }
+    },
+    "D10": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 5636,
+        "items": 21,
+        "bytes": 24575
+      },
+      "v2_direct": {
+        "exact_spans": 2,
+        "all_gold": true,
+        "precision": 0.027265634624070955,
+        "tokens": 5558,
+        "items": 21,
+        "bytes": 24353
+      },
+      "v3_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 5636,
+        "items": 21,
+        "bytes": 24575
+      },
+      "v3_direct": {
+        "exact_spans": 2,
+        "all_gold": true,
+        "precision": 0.027265634624070955,
+        "tokens": 5558,
+        "items": 21,
+        "bytes": 24353
+      }
+    },
+    "D11": {
+      "v2_C0": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.02805374592833876,
+        "tokens": 6395,
+        "items": 25,
+        "bytes": 24560
+      },
+      "v2_direct": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.02805374592833876,
+        "tokens": 6395,
+        "items": 25,
+        "bytes": 24560
+      },
+      "v3_C0": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.02805374592833876,
+        "tokens": 6395,
+        "items": 25,
+        "bytes": 24560
+      },
+      "v3_direct": {
+        "exact_spans": 1,
+        "all_gold": true,
+        "precision": 0.02805374592833876,
+        "tokens": 6395,
+        "items": 25,
+        "bytes": 24560
+      }
+    },
+    "D12": {
+      "v2_C0": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6351,
+        "items": 22,
+        "bytes": 24563
+      },
+      "v2_direct": {
+        "exact_spans": 0,
+        "all_gold": false,
+        "precision": 0.0,
+        "tokens": 6351,
+        "items": 22,
+        "bytes": 24563
+      },
+      "v3_C0": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.020795181703495706,
+        "tokens": 6470,
+        "items": 19,
+        "bytes": 24573
+      },
+      "v3_direct": {
+        "exact_spans": 1,
+        "all_gold": false,
+        "precision": 0.06295369724808268,
+        "tokens": 6223,
+        "items": 20,
+        "bytes": 24383
+      }
+    }
+  },
+  "interpretation_limit": "v2 and v3 differ for D07/D12 query text, so cross-version quality changes are not a controlled candidate effect."
+}

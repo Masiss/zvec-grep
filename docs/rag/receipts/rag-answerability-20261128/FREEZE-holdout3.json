@@ -1,0 +1,11 @@
+{
+ "frozen_at_utc": "2026-11-28T15:10:53+07:00",
+ "benchmark": {"path": "benchmark-holdout3.json", "sha256": "d89d98faf5c3d07be49a500858f76df912238222bd055fb596f9f8cf8f3739ef", "cases": 48, "assertions": 192, "file_reuse_splits": ["rust"]},
+ "prereg": {"path": "PREREG-holdout3.md", "sha256": "8a4b4330a53936070002b8cc5096f1f6db760e9a16cec5029ef87aefa694d1fe"},
+ "candidate": {"path": "work/policy_v3.py", "sha256": "92bb94eda0a12eaa69678dddb8b7d554c1a425746b3b4d343db2286ded65f355"},
+ "checkpoint": {"path": "work/policy.py", "sha256": "b0f4df035b56de6fee424e9e0bcb1ffa66362a0105db4bf78fbfbf88f6c34bdb"},
+ "evaluator": {"path": "work/evaluate_v3.py", "sha256": "3f54f6b2d72ddecaf854a75a9c64ffccb8f41e518bdc9cb3d71734c5a475a6c8"},
+ "lab": {"path": "work/lab.py", "sha256": "2fc7907b21bf343c01d2fee922bebfd18a9d98b50be35cac8f198af3eb49cf61"},
+ "binary": {"path": "/home/masis/.cache/zvec-grep/rag-engine-port-20261127/bundle-tes-clean/bin/zg", "sha256": "6572433457d3fc6a8c81060d3ebd1b34de06aee979ba26b8733309801bf0637f"},
+ "note": "Both policies and the gates frozen before any holdout-3 run; no tuning afterwards."
+}

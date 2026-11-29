@@ -1,0 +1,143 @@
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
+index c09df8a..0bf0f51 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/context.rs
+@@ -1,4 +1,6 @@
+-use super::storage::SearchStorage;
++// `mod.rs` is owned elsewhere this round; the opt-in E6 overlay lives beside the hook.
++#[path = "symbol_anchor.rs"]
++mod symbol_anchor;
+ 
+ use std::{
+     collections::HashSet,
+@@ -23,6 +25,7 @@ use crate::{
+     },
+     api::evidence::{EvidenceBudget, EvidenceRequest, assemble as assemble_evidence},
+     domain::{Content, FileRecord, Range, TextRange, Workspace},
++    storage::IndexStore,
+     utils::sha256_hex,
+ };
+ 
+@@ -152,7 +155,7 @@ pub(crate) fn normalize_context_request(
+ pub(crate) async fn context_from_index(
+     root: &Path,
+     workspace: &Workspace,
+-    storage: &dyn SearchStorage,
++    store: &IndexStore,
+     embedding_models: &[&dyn SearchEmbeddingRuntime],
+     options: &ContextOptions,
+     request: &NormalizedContextRequest,
+@@ -188,7 +191,7 @@ pub(crate) async fn context_from_index(
+                     prefer_symbol: options.prefer_symbol,
+                     filter: options.filter.clone(),
+                 },
+-                storage,
++                store,
+                 embedding_models,
+             )
+             .await?,
+@@ -196,7 +199,7 @@ pub(crate) async fn context_from_index(
+     }
+ 
+     let direct_file_paths = if super::direct_file::enabled() {
+-        storage
++        store
+             .list_file_paths()
+             .ok()
+             .map(|paths| paths.into_iter().map(|(_, path)| path).collect::<Vec<_>>())
+@@ -206,6 +209,7 @@ pub(crate) async fn context_from_index(
+     build_context_result(
+         root,
+         workspace,
++        Some(store),
+         request,
+         options.trace,
+         direct_file_paths.as_deref(),
+@@ -217,6 +221,7 @@ pub(crate) async fn context_from_index(
+ fn build_context_result(
+     root: &Path,
+     workspace: &Workspace,
++    store: Option<&IndexStore>,
+     request: &NormalizedContextRequest,
+     trace_requested: bool,
+     direct_file_paths: Option<&[PathBuf]>,
+@@ -303,10 +308,31 @@ fn build_context_result(
+         direct_changed = changed;
+         direct_deduplicated = deduplicated;
+     }
++    // E6: an identifier the question names is delivered as its verified declaration body.
++    // The anchors go first so the existing delivery bound cuts the tail (displacement), not the
++    // pack size; `request.budget` alone does not bound this surface when the selector already
++    // applied `policy.byte_budget`, so the same numbers are reused for the overlay cut.
++    let mut budget_truncated = false;
++    if let Some(store) = store {
++        let anchored = symbol_anchor::apply(
++            workspace.source_root(),
++            store,
++            &request.display_query,
++            &mut items,
++        );
++        if anchored && request.budget.is_none() {
++            let mut cursor = BudgetCursor::new(ContextBudget {
++                max_bytes: policy.byte_budget,
++                max_items: policy.item_budget,
++            });
++            items = cursor.take(std::mem::take(&mut items));
++            budget_truncated = cursor.truncated;
++        }
++    }
+     // One budget owner for the delivered surface: the request-scoped bound is
+     // applied after every selector/overlay has contributed, so no transport can
+     // receive more than it asked for. `None` keeps the legacy behavior.
+-    let budget_truncated = apply_request_budget(&mut items, &mut group_items, request.budget);
++    budget_truncated |= apply_request_budget(&mut items, &mut group_items, request.budget);
+     // P0-2: a delivered range is compared with the bytes on disk before it is reported as fresh.
+     let delivery = verify_delivered_ranges(workspace.source_root(), &mut items);
+     if delivery.stale > 0 {
+@@ -1778,6 +1804,7 @@ mod tests {
+             let result = super::build_context_result(
+                 &requested_root,
+                 &workspace,
++                None,
+                 &request,
+                 false,
+                 None,
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
+index 521c920..74a1fa2 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
+@@ -13,7 +13,8 @@ use crate::{
+ };
+ use paths::Roles;
+ use query::QueryFeatures;
+-pub(in crate::pipelines::indexed_search) use query::explicit_identifiers;
++// Temporary re-export until `experiment/rag-single-tokenizer` (2c) merges `indexed_search::text`.
++pub(in crate::pipelines::indexed_search) use query::{explicit_identifiers, identifiers, informative};
+ 
+ const FILE_DECAY: f64 = 0.50;
+ 
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/query.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/query.rs
+index 0e62bf1..f5b0280 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/query.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/query.rs
+@@ -346,7 +346,9 @@ fn related(a: &str, b: &str) -> bool {
+         && long.chars().count() - short.chars().count() <= 3
+ }
+ 
+-fn identifiers(query: &str) -> Vec<String> {
++// Temporary: branch `experiment/rag-single-tokenizer` (2c) moves this tokenizer into
++// `indexed_search::text`; keep the `ranking` copy as the single source until it merges.
++pub(in crate::pipelines::indexed_search) fn identifiers(query: &str) -> Vec<String> {
+     let mut result = identifiers_in(query).collect::<Vec<_>>();
+     result.sort();
+     result.dedup();
+@@ -361,7 +363,8 @@ fn identifiers_in(query: &str) -> impl Iterator<Item = String> + '_ {
+         .map(str::to_owned)
+ }
+ 
+-fn informative(s: &str) -> bool {
++// Temporary: see `identifiers` above; 2c moves this filter into `indexed_search::text`.
++pub(in crate::pipelines::indexed_search) fn informative(s: &str) -> bool {
+     s.chars().count() >= 3
+         && !matches!(
+             s.to_lowercase().as_str(),

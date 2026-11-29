@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "benchmark_id": "rag-heldout-v2-20261127",
+  "benchmark_version": "2.0",
+  "status": "FROZEN_BEFORE_CANDIDATE_EXECUTION",
+  "frozen_at_utc": "2026-11-27T05:43:10.989926+00:00",
+  "benchmark_sha256": "9d7a1556690fbaef7b07cab8e4c94256c6cb323210b1720cc0b16aa2dc39ff38",
+  "validation_report_sha256": "6cac687539f529f548b73f8d581cfdb6680ffdd2ed5d536c051a74dfc22b7315",
+  "semantic_review_sha256": "9a57a4e255fc181860c7466e20ecaeb7105509e3ebc934610a0d245b3a917b5a",
+  "overlap_proof_sha256": "ff6d91e042b8f1dd853aabefedba7d71b6ff4ae6e5179d9013571874f8660f52",
+  "coverage_matrix_sha256": "d05f7c80e038b1352bd0d5d0c7ee66871d1bfe4177e0ebf6c9552a7e714ad914",
+  "protocol_sha256": "40a033de9591f3b7a1561533fb3eca58bb7b9156f89f81aa901810ca453358d8",
+  "protocol_erratum_1_sha256": "90e5bf7cf062ca0a3c3f2a02e4d0940256cbb6799caf21d9c47acd11cf10cbf9",
+  "candidate_binary_sha256": "626c87c2754714dc702673044a9308e060024cfd804cd185a474d252c1576f8e",
+  "case_counts": {
+    "total": 32,
+    "rust": 16,
+    "csharp": 8,
+    "sql": 8
+  },
+  "query_style_counts": {
+    "explicit-file-identifier": 19,
+    "implicit": 13
+  },
+  "facet_counts": {
+    "positive_enumerated_multifacet_sql": 8,
+    "negative_two_facets": 1,
+    "negative_wrong_noun": 1,
+    "negative_non_enumerated_prose": 1,
+    "negative_no_sql_source_agreement": 1
+  },
+  "unique_source_paths": 29,
+  "unique_sql_source_paths": 5,
+  "gold_content_bytes": 43773,
+  "gold_content_tokens": 12038,
+  "validation_pass": true,
+  "validation_errors": [],
+  "legacy_overlap": {
+    "ids": 0,
+    "normalized_questions": 0,
+    "exact_gold_tuples": 0,
+    "semantic_targets": 0
+  },
+  "protected_input_mutation_errors": [],
+  "candidate_execution": "not run",
+  "candidate_queries_run": 0,
+  "zg_invocations": 0,
+  "reindex_or_model_changes": 0,
+  "repository_writes": 0,
+  "manifest": "MANIFEST.sha256 covers every other regular file and excludes itself; written last.",
+  "limitations": [
+    "Reduced SQL source diversity and nested interval independence under protocol erratum 1.",
+    "Static semantic review only; no runtime/database/shell/terminal execution."
+  ]
+}

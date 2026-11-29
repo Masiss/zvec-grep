@@ -1,0 +1,30 @@
+{
+ "binary": "/home/masis/.cache/zvec-grep/rag-arch-20261128/target/release/zg",
+ "binary_sha256": "db226ad0de9a86cd4e353f7f9b15c844e8997f26c7a3a5f5dcf0be367c5850c1",
+ "cohorts": {
+  "v31": {
+   "cases": 32,
+   "identical": 32,
+   "differ": 0,
+   "missing_reference": 0,
+   "errors": 0,
+   "details": []
+  },
+  "H1": {
+   "cases": 48,
+   "identical": 48,
+   "differ": 0,
+   "missing_reference": 0,
+   "errors": 0,
+   "details": []
+  },
+  "H3": {
+   "cases": 48,
+   "identical": 48,
+   "differ": 0,
+   "missing_reference": 0,
+   "errors": 0,
+   "details": []
+  }
+ }
+}

@@ -1,0 +1,806 @@
+[
+ {
+  "case": "D01",
+  "arm": "arm-a",
+  "wall_s": 1.69,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 13,
+   "read_ops": 15,
+   "distinct_files": 13,
+   "delivered_bytes": 41291
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 164
+ },
+ {
+  "case": "D01",
+  "arm": "arm-b",
+  "wall_s": 6.49,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 32,
+   "read_ops": 42,
+   "distinct_files": 8,
+   "delivered_bytes": 16654
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 115
+ },
+ {
+  "case": "D01",
+  "arm": "arm-c",
+  "wall_s": 1.26,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 34577
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 88
+ },
+ {
+  "case": "D02",
+  "arm": "arm-a",
+  "wall_s": 1.63,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 11,
+   "read_ops": 14,
+   "distinct_files": 11,
+   "delivered_bytes": 41069
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 131
+ },
+ {
+  "case": "D02",
+  "arm": "arm-b",
+  "wall_s": 5.92,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 23,
+   "read_ops": 32,
+   "distinct_files": 7,
+   "delivered_bytes": 13197
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 126
+ },
+ {
+  "case": "D02",
+  "arm": "arm-c",
+  "wall_s": 1.21,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 31630
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 86
+ },
+ {
+  "case": "D03",
+  "arm": "arm-a",
+  "wall_s": 1.65,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 13,
+   "read_ops": 15,
+   "distinct_files": 13,
+   "delivered_bytes": 38847
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 164
+ },
+ {
+  "case": "D03",
+  "arm": "arm-b",
+  "wall_s": 5.62,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 32,
+   "read_ops": 42,
+   "distinct_files": 7,
+   "delivered_bytes": 17299
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 124
+ },
+ {
+  "case": "D03",
+  "arm": "arm-c",
+  "wall_s": 1.25,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 32133
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 88
+ },
+ {
+  "case": "D04",
+  "arm": "arm-a",
+  "wall_s": 1.62,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 11,
+   "read_ops": 14,
+   "distinct_files": 11,
+   "delivered_bytes": 38023
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 164
+ },
+ {
+  "case": "D04",
+  "arm": "arm-b",
+  "wall_s": 4.81,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 25,
+   "read_ops": 35,
+   "distinct_files": 7,
+   "delivered_bytes": 14575
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 129
+ },
+ {
+  "case": "D04",
+  "arm": "arm-c",
+  "wall_s": 1.22,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 9,
+   "read_ops": 11,
+   "distinct_files": 9,
+   "delivered_bytes": 31307
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 88
+ },
+ {
+  "case": "D05",
+  "arm": "arm-a",
+  "wall_s": 1.65,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 14,
+   "read_ops": 14,
+   "distinct_files": 14,
+   "delivered_bytes": 41052
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 125
+ },
+ {
+  "case": "D05",
+  "arm": "arm-b",
+  "wall_s": 5.29,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 32,
+   "read_ops": 38,
+   "distinct_files": 6,
+   "delivered_bytes": 14662
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 134
+ },
+ {
+  "case": "D05",
+  "arm": "arm-c",
+  "wall_s": 1.26,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 31759
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 86
+ },
+ {
+  "case": "D06",
+  "arm": "arm-a",
+  "wall_s": 1.67,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 12,
+   "read_ops": 13,
+   "distinct_files": 12,
+   "delivered_bytes": 36678
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 125
+ },
+ {
+  "case": "D06",
+  "arm": "arm-b",
+  "wall_s": 5.22,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 32,
+   "read_ops": 41,
+   "distinct_files": 6,
+   "delivered_bytes": 14819
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 148
+ },
+ {
+  "case": "D06",
+  "arm": "arm-c",
+  "wall_s": 1.3,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 9,
+   "read_ops": 11,
+   "distinct_files": 9,
+   "delivered_bytes": 27397
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 88
+ },
+ {
+  "case": "D07",
+  "arm": "arm-a",
+  "wall_s": 1.68,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 12,
+   "read_ops": 13,
+   "distinct_files": 12,
+   "delivered_bytes": 41578
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 164
+ },
+ {
+  "case": "D07",
+  "arm": "arm-b",
+  "wall_s": 3.59,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 32,
+   "read_ops": 42,
+   "distinct_files": 7,
+   "delivered_bytes": 16762
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 149
+ },
+ {
+  "case": "D07",
+  "arm": "arm-c",
+  "wall_s": 1.23,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 8,
+   "read_ops": 10,
+   "distinct_files": 8,
+   "delivered_bytes": 34798
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 86
+ },
+ {
+  "case": "D08",
+  "arm": "arm-a",
+  "wall_s": 1.62,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 12,
+   "read_ops": 14,
+   "distinct_files": 12,
+   "delivered_bytes": 37417
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 126
+ },
+ {
+  "case": "D08",
+  "arm": "arm-b",
+  "wall_s": 6.11,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 15,
+   "read_ops": 25,
+   "distinct_files": 10,
+   "delivered_bytes": 12772
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 129
+ },
+ {
+  "case": "D08",
+  "arm": "arm-c",
+  "wall_s": 1.23,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 26576
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 88
+ },
+ {
+  "case": "D09",
+  "arm": "arm-a",
+  "wall_s": 1.59,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 13,
+   "read_ops": 14,
+   "distinct_files": 13,
+   "delivered_bytes": 24809
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 112
+ },
+ {
+  "case": "D09",
+  "arm": "arm-b",
+  "wall_s": 2.21,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 24,
+   "read_ops": 34,
+   "distinct_files": 9,
+   "delivered_bytes": 13175
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 85
+ },
+ {
+  "case": "D09",
+  "arm": "arm-c",
+  "wall_s": 1.18,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 17648
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 86
+ },
+ {
+  "case": "D10",
+  "arm": "arm-a",
+  "wall_s": 1.72,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 12,
+   "read_ops": 14,
+   "distinct_files": 12,
+   "delivered_bytes": 44506
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 131
+ },
+ {
+  "case": "D10",
+  "arm": "arm-b",
+  "wall_s": 6.41,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 32,
+   "read_ops": 42,
+   "distinct_files": 7,
+   "delivered_bytes": 17093
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 139
+ },
+ {
+  "case": "D10",
+  "arm": "arm-c",
+  "wall_s": 1.36,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 35060
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 85
+ },
+ {
+  "case": "D11",
+  "arm": "arm-a",
+  "wall_s": 1.66,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 13,
+   "read_ops": 14,
+   "distinct_files": 13,
+   "delivered_bytes": 38867
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 126
+ },
+ {
+  "case": "D11",
+  "arm": "arm-b",
+  "wall_s": 2.89,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 16,
+   "read_ops": 26,
+   "distinct_files": 8,
+   "delivered_bytes": 12699
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 129
+ },
+ {
+  "case": "D11",
+  "arm": "arm-c",
+  "wall_s": 1.25,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 10,
+   "read_ops": 12,
+   "distinct_files": 10,
+   "delivered_bytes": 28225
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 88
+ },
+ {
+  "case": "D12",
+  "arm": "arm-a",
+  "wall_s": 1.75,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 9,
+   "read_ops": 12,
+   "distinct_files": 9,
+   "delivered_bytes": 44630
+  },
+  "final_verification": {
+   "verified": null,
+   "packs": 0,
+   "reason": "no pack produced by this arm"
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 125
+ },
+ {
+  "case": "D12",
+  "arm": "arm-b",
+  "wall_s": 5.17,
+  "violations": [],
+  "rounds_used": 1,
+  "transport_requests": 2,
+  "accounting": {
+   "calls_used": 1,
+   "internal_calls": 5,
+   "read_files": 32,
+   "read_ops": 42,
+   "distinct_files": 8,
+   "delivered_bytes": 16555
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 149
+ },
+ {
+  "case": "D12",
+  "arm": "arm-c",
+  "wall_s": 1.72,
+  "violations": [],
+  "rounds_used": 2,
+  "transport_requests": 3,
+  "accounting": {
+   "calls_used": 2,
+   "internal_calls": 0,
+   "read_files": 8,
+   "read_ops": 10,
+   "distinct_files": 8,
+   "delivered_bytes": 35434
+  },
+  "final_verification": {
+   "verified": true,
+   "packs": 1
+  },
+  "frozen_answer": true,
+  "final_answer_chars": 88
+ }
+]

@@ -1,0 +1,17 @@
+{
+ "binary_sha256": "ab9f15810ebaea67dac5e9310ca76e90321c5fa90460df16c39918eacfc5210d",
+ "arms": {
+  "off": {
+   "cases": 128,
+   "identical": 128,
+   "differs": [],
+   "errors": []
+  },
+  "on": {
+   "cases": 240,
+   "identical": 240,
+   "differs": [],
+   "errors": []
+  }
+ }
+}

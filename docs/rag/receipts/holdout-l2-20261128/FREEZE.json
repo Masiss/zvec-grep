@@ -1,0 +1,107 @@
+{
+ "frozen_at_utc": "2026-11-28T16:21:54.638434+00:00",
+ "benchmark": {
+  "path": "bench/benchmark-holdout-l2.json",
+  "sha256": "cfb094fa23b3f885a363090604b8d27f28e330594f2a68f6c71ddb7dace9203b",
+  "cases": 60,
+  "assertions": 200,
+  "file_reuse_splits": [
+   "rust"
+  ]
+ },
+ "partitions": {
+  "seed": 20261129,
+  "gate": {
+   "count": 40,
+   "ids": [
+    "L2R01",
+    "L2R05",
+    "L2R07",
+    "L2R08",
+    "L2R09",
+    "L2R12",
+    "L2R14",
+    "L2R15",
+    "L2R17",
+    "L2R18",
+    "L2R21",
+    "L2R22",
+    "L2R23",
+    "L2R24",
+    "L2R25",
+    "L2R27",
+    "L2R29",
+    "L2R30",
+    "L2R32",
+    "L2R33",
+    "L2R34",
+    "L2R35",
+    "L2R36",
+    "L2R37",
+    "L2R38",
+    "L2R39",
+    "L2R40",
+    "L2R42",
+    "L2R43",
+    "L2R45",
+    "L2R46",
+    "L2R48",
+    "L2R49",
+    "L2R51",
+    "L2R52",
+    "L2R53",
+    "L2R54",
+    "L2R57",
+    "L2R58",
+    "L2R59"
+   ]
+  },
+  "reserve": {
+   "count": 20,
+   "ids": [
+    "L2R02",
+    "L2R03",
+    "L2R04",
+    "L2R06",
+    "L2R10",
+    "L2R11",
+    "L2R13",
+    "L2R16",
+    "L2R19",
+    "L2R20",
+    "L2R26",
+    "L2R28",
+    "L2R31",
+    "L2R41",
+    "L2R44",
+    "L2R47",
+    "L2R50",
+    "L2R55",
+    "L2R56",
+    "L2R60"
+   ]
+  }
+ },
+ "corpus": {
+  "repo": "https://github.com/masis/zvec-grep (local /home/masis/src/zvec-grep)",
+  "commit": "7a2d1baf04f7cd39c7a49b1638272651e63dcd6d",
+  "snapshot_dir": "corpus",
+  "git_archive_sha256": "7f4f06711bb19717dc68243b54b2d6d7c742bfa85b7b5dc3dfdd1dab053543ba",
+  "manifest_all_sha256": "7f7a156e7d232f636968c7ea4ed0e32f4eeeb63ea3d61488364fb372c1722d40",
+  "manifest_rust_sha256": "927440cb718357185d0ed8033b08cd7d255b750f81b688dc4d21f4c59e46ea50",
+  "rust_files": 302,
+  "rust_bytes": 5406938,
+  "all_files": 5202,
+  "all_bytes": 279269652
+ },
+ "index": {
+  "binary": "/home/masis/.cache/zvec-grep/holdout-l2-20261128/zg",
+  "binary_sha256": "16d9437618291442105a2680b1df357bbfbf5fba18ed0a3bf26a4946fd9360b5",
+  "indexed_files": 302,
+  "entities": 7105,
+  "index_dir": "corpus/.zvec-grep",
+  "index_dir_bytes": 58384376,
+  "manifest_sha256": "4e7994aaf6db8969269292d4e14bb0431e52a3c1d23e5e5b7ab391ef31f1ead3"
+ },
+ "retrieval": "None. No search/query/scoring command was run over this corpus before this file was written; only `zg --index` and `zg --status` (management commands) were executed."
+}

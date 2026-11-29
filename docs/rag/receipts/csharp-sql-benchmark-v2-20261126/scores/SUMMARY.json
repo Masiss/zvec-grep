@@ -1,0 +1,172 @@
+{
+  "method": "existing score_arms.score_pack union-by-(relative_path,source_sha256) exact containment",
+  "gold_v2": "explicit byte_spans from csharp-cases-v2.json",
+  "c0_v1": {
+    "all_gold_cases": 1,
+    "exact_spans": 2,
+    "single_item_exact_spans_legacy": 2,
+    "gold_spans": 25,
+    "macro_precision": 0.00945740705657986,
+    "mean_tokens": 6596.5,
+    "total_bytes": 294768,
+    "integrity_errors": []
+  },
+  "c0_v2": {
+    "all_gold_cases": 2,
+    "exact_spans": 3,
+    "single_item_exact_spans_legacy": 3,
+    "gold_spans": 25,
+    "macro_precision": 0.012356252949315773,
+    "mean_tokens": 6590.416666666667,
+    "total_bytes": 294747,
+    "integrity_errors": []
+  },
+  "c0_v2_with_v1_gold_counterfactual": {
+    "all_gold_cases": 1,
+    "exact_spans": 2,
+    "single_item_exact_spans_legacy": 2,
+    "gold_spans": 25,
+    "macro_precision": 0.012356252949315773,
+    "mean_tokens": 6590.416666666667,
+    "total_bytes": 294747,
+    "integrity_errors": []
+  },
+  "gained_all_gold_vs_v1": [
+    "D09"
+  ],
+  "lost_all_gold_vs_v1": [],
+  "gold_correction_effect": {
+    "D09": {
+      "v1_gold_exact": 0,
+      "v2_gold_exact": 1,
+      "v1_gold_all_gold": false,
+      "v2_gold_all_gold": true
+    }
+  },
+  "prior_receipt_recomputation": {
+    "v1_scores_identical": true,
+    "prior_v2_v1_gold_scores_identical": true
+  },
+  "per_case": {
+    "D01": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 6589,
+      "v2_tokens": 6589
+    },
+    "D02": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.057033446042286225,
+      "v2_precision": 0.057033446042286225,
+      "v1_tokens": 6452,
+      "v2_tokens": 6452
+    },
+    "D03": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 7185,
+      "v2_tokens": 7185
+    },
+    "D04": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 6303,
+      "v2_tokens": 6303
+    },
+    "D05": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 6195,
+      "v2_tokens": 6195
+    },
+    "D06": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 7160,
+      "v2_tokens": 7160
+    },
+    "D07": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 6703,
+      "v2_tokens": 6703
+    },
+    "D08": {
+      "v1_exact": 1,
+      "v2_exact": 1,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.028401692708333332,
+      "v2_precision": 0.028401692708333332,
+      "v1_tokens": 6824,
+      "v2_tokens": 6824
+    },
+    "D09": {
+      "v1_exact": 0,
+      "v2_exact": 1,
+      "v1_all_gold": false,
+      "v2_all_gold": true,
+      "v1_precision": 0.0,
+      "v2_precision": 0.034786150712830956,
+      "v1_tokens": 7365,
+      "v2_tokens": 7292
+    },
+    "D10": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 5636,
+      "v2_tokens": 5636
+    },
+    "D11": {
+      "v1_exact": 1,
+      "v2_exact": 1,
+      "v1_all_gold": true,
+      "v2_all_gold": true,
+      "v1_precision": 0.02805374592833876,
+      "v2_precision": 0.02805374592833876,
+      "v1_tokens": 6395,
+      "v2_tokens": 6395
+    },
+    "D12": {
+      "v1_exact": 0,
+      "v2_exact": 0,
+      "v1_all_gold": false,
+      "v2_all_gold": false,
+      "v1_precision": 0.0,
+      "v2_precision": 0.0,
+      "v1_tokens": 6351,
+      "v2_tokens": 6351
+    }
+  }
+}

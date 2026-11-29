@@ -1,0 +1,43 @@
+diff --git a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
+index 521c920..521a97c 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs
+@@ -1,4 +1,5 @@
+ //! Deterministic rule ranking over the complete recalled entity pool.
++mod anchor;
+ mod paths;
+ mod query;
+ mod support;
+@@ -99,6 +100,10 @@ pub(super) fn rank_fragments(
+         .map(|hit| route_score(hit, SearchRouteMode::Vector))
+         .fold(0.0_f64, f64::max);
+     let query_features = QueryFeatures::new(&query);
++    // E5: opt-in definition/aspect anchor. Computed over the whole pool so "specific" means
++    // "few pool files define this identifier", then applied as a bounded additive term.
++    let anchor =
++        anchor::enabled().then(|| anchor::AnchorSignals::new(&query, &hits, fragment_text));
+     let mut scored = hits
+         .into_iter()
+         .map(|hit| {
+@@ -126,11 +131,19 @@ pub(super) fn rank_fragments(
+                     }
+                 };
+             let metadata_bonus = (symbol_bonus + definition_bonus).min(0.08);
++            let anchor_bonus = anchor
++                .as_ref()
++                .map_or(0.0, |signals| signals.bonus(fragment_text(&hit), &terms));
+             let relevance =
+                 if crate::pipelines::indexed_search::selection::flag("ZVEC_RAG_RANK_RRF_ONLY") {
+-                    rrf + 0.02 * coverage + metadata_bonus
++                    rrf + 0.02 * coverage + metadata_bonus + anchor_bonus
+                 } else {
+-                    0.45 * rrf + 0.25 * fts + 0.20 * vector + 0.10 * coverage + metadata_bonus
++                    0.45 * rrf
++                        + 0.25 * fts
++                        + 0.20 * vector
++                        + 0.10 * coverage
++                        + metadata_bonus
++                        + anchor_bonus
+                 };
+             (
+                 hit,
