@@ -1,0 +1,284 @@
+{
+  "instrument": "extraction::metadata_share",
+  "note": "Each run is the exact METADATA_SHARE_JSON object printed by the ignored test.",
+  "runs": [
+    {
+      "label": "rust",
+      "command": "METADATA_SHARE_ROOT=/home/masis/.cache/zvec-grep/h3r10-index-fix-20261127/corpus-v2 METADATA_SHARE_GLOB='**/*.rs' cargo test -p zg-engine --lib metadata_share -- --ignored --nocapture",
+      "report": {
+        "by_symbol_type": {
+          "alias": {
+            "content_chars_p50": 26,
+            "fragments": 87,
+            "metadata_chars_p50": 82,
+            "metadata_gt_content_share": 1.0,
+            "ratio_p50": 3.2222
+          },
+          "class": {
+            "content_chars_p50": 375,
+            "fragments": 1171,
+            "metadata_chars_p50": 67,
+            "metadata_gt_content_share": 0.1247,
+            "ratio_p50": 0.1877
+          },
+          "enum": {
+            "content_chars_p50": 114,
+            "fragments": 108,
+            "metadata_chars_p50": 53,
+            "metadata_gt_content_share": 0.1759,
+            "ratio_p50": 0.5135
+          },
+          "function": {
+            "content_chars_p50": 324,
+            "fragments": 3897,
+            "metadata_chars_p50": 102,
+            "metadata_gt_content_share": 0.2276,
+            "ratio_p50": 0.3041
+          },
+          "interface": {
+            "content_chars_p50": 362,
+            "fragments": 51,
+            "metadata_chars_p50": 130,
+            "metadata_gt_content_share": 0.3529,
+            "ratio_p50": 0.634
+          },
+          "module": {
+            "content_chars_p50": 24,
+            "fragments": 213,
+            "metadata_chars_p50": 45,
+            "metadata_gt_content_share": 0.554,
+            "ratio_p50": 2.5263
+          },
+          "none": {
+            "content_chars_p50": 1735,
+            "fragments": 55,
+            "metadata_chars_p50": 0,
+            "metadata_gt_content_share": 0.0,
+            "ratio_p50": 0.0
+          },
+          "value": {
+            "content_chars_p50": 152,
+            "fragments": 86,
+            "metadata_chars_p50": 190,
+            "metadata_gt_content_share": 0.8837,
+            "ratio_p50": 1.2093
+          }
+        },
+        "chunk_options": {
+          "max_chunk_chars_histogram": {
+            "1024": 8,
+            "1894": 329
+          },
+          "max_input_tokens": 1024
+        },
+        "chunked_entities": {
+          "count": 1008,
+          "ratio": {
+            "max": 1.5307,
+            "p10": 0.0276,
+            "p50": 0.0474,
+            "p90": 0.1982,
+            "p99": 0.5646
+          }
+        },
+        "corpus_root": "/home/masis/.cache/zvec-grep/h3r10-index-fix-20261127/corpus-v2",
+        "entities": {
+          "chunked": 221,
+          "single_fragment": 4660,
+          "total": 4881
+        },
+        "estimated_tokens_at_1_85_chars_per_token": {
+          "chars_per_token": 1.85,
+          "content_chars_p50": 306,
+          "content_tokens_p50": 165.41,
+          "estimate": true,
+          "metadata_chars_p50": 90,
+          "metadata_tokens_p50": 48.65,
+          "ratio_p50": 0.3202614379084967
+        },
+        "file_limit": 400,
+        "files": {
+          "extract_errors": 0,
+          "matched": 337,
+          "panics": 0,
+          "parsed": 337,
+          "skipped_non_utf8": 0,
+          "skipped_unreadable": 0,
+          "skipped_unsupported": 0
+        },
+        "fragments": {
+          "metadata_gt_content": 1351,
+          "metadata_gt_content_share": 0.2384,
+          "metadata_truncated": 297,
+          "skipped_unreadable_ranges": 0,
+          "total": 5668,
+          "with_metadata": 5613
+        },
+        "glob": "**/*.rs",
+        "instrument": "extraction::metadata_share",
+        "percentiles": {
+          "content_chars": {
+            "max": 1893,
+            "p10": 66,
+            "p50": 306,
+            "p90": 1746,
+            "p99": 1839
+          },
+          "metadata_chars": {
+            "max": 473,
+            "p10": 49,
+            "p50": 90,
+            "p90": 226,
+            "p99": 473
+          },
+          "ratio": {
+            "max": 59.125,
+            "p10": 0.0459,
+            "p50": 0.3203,
+            "p90": 1.9708,
+            "p99": 5.5
+          }
+        },
+        "single_fragment_entities": {
+          "count": 4660,
+          "ratio": {
+            "max": 59.125,
+            "p10": 0.1062,
+            "p50": 0.4555,
+            "p90": 2.3226,
+            "p99": 6.2237
+          }
+        },
+        "units": "utf16_code_units"
+      }
+    },
+    {
+      "label": "csharp",
+      "command": "METADATA_SHARE_ROOT=/home/masis/.cache/zvec-grep/rag-phase5-heldout-eval-20261127/work/csharp-corpus METADATA_SHARE_GLOB='**/*.cs' cargo test -p zg-engine --lib metadata_share -- --ignored --nocapture",
+      "report": {
+        "by_symbol_type": {
+          "class": {
+            "content_chars_p50": 1750,
+            "fragments": 1590,
+            "metadata_chars_p50": 69,
+            "metadata_gt_content_share": 0.0277,
+            "ratio_p50": 0.0408
+          },
+          "function": {
+            "content_chars_p50": 1248,
+            "fragments": 1292,
+            "metadata_chars_p50": 133,
+            "metadata_gt_content_share": 0.0085,
+            "ratio_p50": 0.1198
+          },
+          "module": {
+            "content_chars_p50": 26,
+            "fragments": 399,
+            "metadata_chars_p50": 89,
+            "metadata_gt_content_share": 1.0,
+            "ratio_p50": 3.4231
+          },
+          "none": {
+            "content_chars_p50": 158,
+            "fragments": 549,
+            "metadata_chars_p50": 0,
+            "metadata_gt_content_share": 0.0,
+            "ratio_p50": 0.0
+          },
+          "value": {
+            "content_chars_p50": 39,
+            "fragments": 7040,
+            "metadata_chars_p50": 60,
+            "metadata_gt_content_share": 0.9966,
+            "ratio_p50": 1.561
+          }
+        },
+        "chunk_options": {
+          "max_chunk_chars_histogram": {
+            "1894": 400
+          },
+          "max_input_tokens": 1024
+        },
+        "chunked_entities": {
+          "count": 1728,
+          "ratio": {
+            "max": 1.6143,
+            "p10": 0.038,
+            "p50": 0.0478,
+            "p90": 0.1481,
+            "p99": 0.4232
+          }
+        },
+        "corpus_root": "/home/masis/.cache/zvec-grep/rag-phase5-heldout-eval-20261127/work/csharp-corpus",
+        "entities": {
+          "chunked": 355,
+          "single_fragment": 9142,
+          "total": 9497
+        },
+        "estimated_tokens_at_1_85_chars_per_token": {
+          "chars_per_token": 1.85,
+          "content_chars_p50": 43,
+          "content_tokens_p50": 23.24,
+          "estimate": true,
+          "metadata_chars_p50": 66,
+          "metadata_tokens_p50": 35.68,
+          "ratio_p50": 1.5172413793103448
+        },
+        "file_limit": 400,
+        "files": {
+          "extract_errors": 0,
+          "matched": 400,
+          "panics": 0,
+          "parsed": 400,
+          "skipped_non_utf8": 0,
+          "skipped_unreadable": 0,
+          "skipped_unsupported": 0
+        },
+        "fragments": {
+          "metadata_gt_content": 7470,
+          "metadata_gt_content_share": 0.6872,
+          "metadata_truncated": 15,
+          "skipped_unreadable_ranges": 0,
+          "total": 10870,
+          "with_metadata": 10321
+        },
+        "glob": "**/*.cs",
+        "instrument": "extraction::metadata_share",
+        "percentiles": {
+          "content_chars": {
+            "max": 1824,
+            "p10": 31,
+            "p50": 43,
+            "p90": 1722,
+            "p99": 1819
+          },
+          "metadata_chars": {
+            "max": 473,
+            "p10": 47,
+            "p50": 66,
+            "p90": 118,
+            "p99": 199
+          },
+          "ratio": {
+            "max": 4.4286,
+            "p10": 0.0387,
+            "p50": 1.5172,
+            "p90": 1.641,
+            "p99": 3.6087
+          }
+        },
+        "single_fragment_entities": {
+          "count": 9142,
+          "ratio": {
+            "max": 4.4286,
+            "p10": 0.1402,
+            "p50": 1.5429,
+            "p90": 1.65,
+            "p99": 3.6087
+          }
+        },
+        "units": "utf16_code_units"
+      }
+    }
+  ]
+}
