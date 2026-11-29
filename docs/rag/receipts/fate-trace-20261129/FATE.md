@@ -50,3 +50,21 @@ failed), the second needs a deeper pool (E12: +30 exposed, **L2 124 → 124, non
 - The oracle packs contain only gold-bearing candidates (typically 2 items, ~1.9 KB), which is why they score so
   high: they spend the whole budget on relevant material.
 - Not computed: the same fate table at depth 200 (would show how much of the +79 is slice vs pool).
+
+## Addendum — the same fate table at depth 200 (240 cases, 301 spans)
+
+| fate | depth 50 | depth 200 |
+|---|---|---|
+| `delivered-full` | 240 spans | **259 spans** |
+| `no-window` | **27 spans / 13 218 B** | **5 / 3 366 B** |
+| `outside-slice` | 18 / 12 239 B | **28 / 17 055 B** |
+| `in-ceiling` (candidate inside the ceiling, not delivered) | 16 / 4 934 B | 9 / 1 185 B |
+
+So the +79 hits the depth-200 oracle adds are **not purely pool**: deepening removes 22 `no-window` spans but
+**creates 10 more `outside-slice` spans**, because the delivered prefix stays at ~64 items while the candidate pool
+quadruples. Net gain is 19 fully covered spans. In other words depth **moves** the loss from "the window does not
+exist" to "the window exists but the slice cannot hold it", and the slice is bounded by the 24 KiB / 64-item
+budget, which no arm in this session has been able to spend better (E10, E11, E14, E17, E19 all negative).
+
+`in-ceiling` misses fall 16 → 9 with depth, i.e. the residue that a *selection* rule could reach is small at both
+depths — consistent with E21 targeting ~15 spans at depth 50, not 138 hits.
