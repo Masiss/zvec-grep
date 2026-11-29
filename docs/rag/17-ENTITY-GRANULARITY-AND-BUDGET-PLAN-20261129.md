@@ -123,3 +123,28 @@ Consequence, and why 24 KiB stays the default: a global budget increase trades ~
 assertions on the hardest 19 cases and a worse average ratio. The productive version of this finding is
 **not** "raise the cap" but "spend the last bytes better" (E9) or "deliver a second, targeted slice only
 when the first pack reports an unresolved question" — a two-stage contract, which needs the cost harness.
+
+## E10 — hybrid as *diversity*, not as bigger pieces (proposed 2026-11-29)
+
+"Entity + fragment hybrid" can mean two different things, and only one of them is untested:
+
+1. **Same entity, bigger piece** — deliver the entity body *instead of* its windows. This is E7, and it is
+   measured dead: the index "entity" is the whole impl/file (10–29 KB), coalescing exceeded the 4 KiB cap in
+   1,061 groups, and the 19 groups whose delivered union did change moved **0** assertions.
+2. **Fewer windows per file, more files** — keep fragments, but cap how much of the budget one file may
+   take, and spend the freed room on files that currently fall off the end of the prefix.
+
+Concentration in the current packs settles which one is worth testing. Measured over the 240 exposed packs
+(`runs-e5-off`, current policy): **19 distinct files per pack** (mean 20.5, max 53), **8 windows on the
+busiest single file** (p90 14, max 43), mean window 613 B. So a 24 KiB pack shows ~40 windows of ~19 files,
+and a handful of files hold 20–35 % of the bytes.
+
+That is the untested shape: **depth-first by rank, with no per-file limit**. E10 would be
+`ZVEC_RAG_PER_FILE_CAP` (start: 2 windows per file) with the freed budget filled from further down the
+rank order. Gates unchanged: T19 net ≥ +5, other 221 lose ≤ 3, then L2 ≥ 124, then the reserve. It is one
+knob, it needs no evidence-shaped utility, and it attacks the one thing E9a showed cannot be fixed by
+fitting (the pack is full — but it is full of *repeats of the same few files*).
+
+Caveat before running: a per-file cap was already preregistered in the R4b round (`fair-share byte budget` +
+`distinct-declaration per-file cap`). Read that receipt first; if it was measured, E10 must restate its
+evidence rather than re-derive it, and the population/machine may differ.
