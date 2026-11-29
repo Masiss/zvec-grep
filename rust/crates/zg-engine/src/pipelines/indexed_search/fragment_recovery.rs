@@ -27,6 +27,10 @@ const FACET_SOURCE_BYTE_CAP: usize = 8 * 1024;
 
 const COMPANION_CAP: usize = 1024;
 const RESERVE_CAP: usize = 2048;
+/// A candidate whose clipping remainder is below this is a sliver, not evidence.
+const EARLY_STOP_NEW_BYTES: usize = 128;
+/// Slivers in a row after which the ranked walk is a dead tail worth cutting.
+const EARLY_STOP_CONSECUTIVE_SLIVERS: usize = 3;
 const STOPWORDS: &[&str] = &[
     "a",
     "an",
@@ -113,6 +117,7 @@ pub(super) struct RecoveryOptions {
     pub facet_source_completion: bool,
     pub targeted_evidence: bool,
     pub answerability_reserve: bool,
+    pub early_stop: bool,
 }
 
 #[derive(Clone)]
@@ -165,6 +170,7 @@ pub(super) fn select(
         byte_budget,
         rank_only,
         recovery_enabled,
+        options.early_stop,
     );
     if !recovery_enabled {
         return finish(baseline);
@@ -331,7 +337,14 @@ fn select_with_facet_source(
         .filter(|(index, _)| !accepted_facet_indices.contains(index))
         .map(|(_, candidate)| candidate.clone())
         .collect::<Vec<_>>();
-    let baseline = baseline_select(&remaining, item_budget, byte_budget, rank_only, true);
+    let baseline = baseline_select(
+        &remaining,
+        item_budget,
+        byte_budget,
+        rank_only,
+        true,
+        options.early_stop,
+    );
     let reserve = options
         .path_facet_reserve
         .then(|| choose_reserve(query, &remaining, &baseline, &facet_present))
@@ -464,10 +477,12 @@ fn baseline_select(
     byte_budget: usize,
     rank_only: bool,
     recovery_enabled: bool,
+    early_stop: bool,
 ) -> Vec<Planned> {
     let mut candidates = candidates.to_vec();
     let mut selected = Vec::new();
     let mut used = 0usize;
+    let mut slivers = 0usize;
     while selected.len() < item_budget && !candidates.is_empty() {
         let utility = |index: usize| -> f64 {
             let candidate = &candidates[index];
@@ -498,6 +513,20 @@ fn baseline_select(
             })
             .unwrap_or(0);
         let candidate = candidates.swap_remove(best);
+        if early_stop {
+            // "New bytes" is what clipping leaves over and above what is already delivered.
+            let new = remainder_bytes(&candidate.item, &selected);
+            slivers = if new < EARLY_STOP_NEW_BYTES {
+                slivers + 1
+            } else {
+                0
+            };
+            // The third sliver in a row ends the walk and is not admitted; two slivers can still
+            // be the only evidence a case has.
+            if slivers >= EARLY_STOP_CONSECUTIVE_SLIVERS {
+                break;
+            }
+        }
         // Legacy flag-off selection checks capacity around the whole candidate.
         // Recovery actions instead cap every overlap-clipped piece individually.
         accept_with_caps(
@@ -514,6 +543,13 @@ fn baseline_select(
         );
     }
     selected
+}
+
+fn remainder_bytes(item: &ContextItem, selected: &[Planned]) -> usize {
+    clip_fragment_overlap(item.clone(), &selected_items(selected))
+        .iter()
+        .map(|piece| piece.content.len())
+        .sum()
 }
 
 fn selected_items(selected: &[Planned]) -> Vec<ContextItem> {
@@ -1136,6 +1172,7 @@ mod tests {
         facet_source_completion: false,
         targeted_evidence: false,
         answerability_reserve: false,
+        early_stop: false,
     };
     const C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
@@ -1143,6 +1180,7 @@ mod tests {
         facet_source_completion: false,
         targeted_evidence: false,
         answerability_reserve: false,
+        early_stop: false,
     };
     const FACET: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
@@ -1150,6 +1188,7 @@ mod tests {
         facet_source_completion: true,
         targeted_evidence: false,
         answerability_reserve: false,
+        early_stop: false,
     };
     const FACET_C1: RecoveryOptions = RecoveryOptions {
         entity_continuation: false,
@@ -1157,6 +1196,7 @@ mod tests {
         facet_source_completion: true,
         targeted_evidence: false,
         answerability_reserve: false,
+        early_stop: false,
     };
     const FACET_A1: RecoveryOptions = RecoveryOptions {
         entity_continuation: true,
@@ -1164,6 +1204,7 @@ mod tests {
         facet_source_completion: true,
         targeted_evidence: false,
         answerability_reserve: false,
+        early_stop: false,
     };
 
     #[test]
@@ -1464,6 +1505,7 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
+                early_stop: false,
             },
         );
         assert_eq!(ids(&legacy), ["parent", "split", "split"]);
@@ -1517,6 +1559,7 @@ mod tests {
                     facet_source_completion: false,
                     targeted_evidence: false,
                     answerability_reserve: false,
+                    early_stop: false,
                 },
             );
             assert_eq!(
@@ -1536,6 +1579,7 @@ mod tests {
                     facet_source_completion: false,
                     targeted_evidence: false,
                     answerability_reserve: false,
+                    early_stop: false,
                 },
             );
             assert_eq!(ids(&selected), ["second"]);
@@ -1812,6 +1856,7 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
+                early_stop: false,
             },
         );
         assert_eq!(ids(&selected), ["parent", "companion", "winner", "chained"]);
@@ -1956,6 +2001,7 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
+                early_stop: false,
             },
         );
         assert_eq!(ids(&selected), ["eligible"]);
@@ -2163,6 +2209,7 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
+                early_stop: false,
             },
         );
         assert_eq!(ids(&selected), ["first", "overlap", "last"]);
@@ -2212,6 +2259,7 @@ mod tests {
                                 facet_source_completion: false,
                                 targeted_evidence: false,
                                 answerability_reserve: false,
+                                early_stop: false,
                             },
                         );
                         assert_eq!(
@@ -2265,6 +2313,7 @@ mod tests {
                 facet_source_completion: false,
                 targeted_evidence: false,
                 answerability_reserve: false,
+                early_stop: false,
             },
         );
         assert_eq!(
@@ -2283,5 +2332,72 @@ mod tests {
             selected[3].selection_reason,
             Some(ContextSelectionReason::GlobalFill)
         );
+    }
+
+    // E17: base covers [0,512); each `sliver` window starts 64 B before the delivered end and clips
+    // to a 64 B remainder, so three of them in a row are the dead tail the rule cuts.
+    fn sliver_walk() -> Vec<ContextItem> {
+        let base = "a".repeat(512);
+        let window = "b".repeat(128);
+        let tail_item = "c".repeat(256);
+        vec![
+            item("base", "src/a.rs", 1, 1.0, "e", 0, &base),
+            item("s1", "src/a.rs", 2, 1.0, "e", 448, &window),
+            item("s2", "src/a.rs", 3, 1.0, "e", 512, &window),
+            item("s3", "src/a.rs", 4, 1.0, "e", 576, &window),
+            item("big", "src/b.rs", 5, 1.0, "e", 0, &tail_item),
+        ]
+    }
+
+    fn early_stop_options(early_stop: bool) -> RecoveryOptions {
+        RecoveryOptions {
+            entity_continuation: false,
+            path_facet_reserve: false,
+            facet_source_completion: false,
+            targeted_evidence: false,
+            answerability_reserve: false,
+            early_stop,
+        }
+    }
+
+    #[test]
+    fn early_stop_off_keeps_the_sliver_tail() {
+        let selected = select(sliver_walk(), "q", 1 << 20, early_stop_options(false));
+        assert_eq!(ids(&selected), ["base", "s1", "s2", "s3", "big"]);
+        assert_eq!(selected[2].content.len(), 64);
+        assert_eq!(selected[3].content.len(), 64);
+    }
+
+    #[test]
+    fn early_stop_ends_the_walk_on_the_third_consecutive_sliver() {
+        let selected = select(sliver_walk(), "q", 1 << 20, early_stop_options(true));
+        // Two slivers stay (they can be the only evidence a case has); the third ends the walk.
+        assert_eq!(ids(&selected), ["base", "s1", "s2"]);
+    }
+
+    #[test]
+    fn one_sliver_does_not_stop_the_walk() {
+        let items = vec![
+            item("base", "src/a.rs", 1, 1.0, "e", 0, &"a".repeat(512)),
+            item("s1", "src/a.rs", 2, 1.0, "e", 448, &"b".repeat(128)),
+            item("big", "src/b.rs", 3, 1.0, "e", 0, &"c".repeat(256)),
+        ];
+        let selected = select(items, "q", 1 << 20, early_stop_options(true));
+        assert_eq!(ids(&selected), ["base", "s1", "big"]);
+    }
+
+    #[test]
+    fn a_large_remainder_between_slivers_resets_the_count() {
+        let items = vec![
+            item("base", "src/a.rs", 1, 1.0, "e", 0, &"a".repeat(512)),
+            item("s1", "src/a.rs", 2, 1.0, "e", 448, &"b".repeat(128)),
+            item("s2", "src/a.rs", 3, 1.0, "e", 512, &"b".repeat(128)),
+            item("big", "src/b.rs", 4, 1.0, "e", 0, &"c".repeat(256)),
+            item("s3", "src/a.rs", 5, 1.0, "e", 576, &"b".repeat(128)),
+            item("s4", "src/a.rs", 6, 1.0, "e", 640, &"b".repeat(128)),
+        ];
+        let selected = select(items, "q", 1 << 20, early_stop_options(true));
+        assert_eq!(ids(&selected), ["base", "s1", "s2", "big", "s3", "s4"]);
+        assert_eq!(selected[3].content.len(), 256);
     }
 }
