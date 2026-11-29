@@ -19,6 +19,10 @@ Usage:
 
 `--rescore` expects the layout this script writes: `OUT_DIR/{cohort}-{case_id}/pack.json`.
 
+`--oracle-spans DIR` sets `ZVEC_RAG_ORACLE_SPANS` per case from `DIR/{cohort}-{case_id}.json`
+(the L2/h1 instrument of a `--features oracle-override` build); without the flag the variable
+is cleared for every case so an ambient value cannot leak into the control arm.
+
 The arm environment defaults to the recorded one (TES + answerability reserve + direct-file header
 overlay on top of `PREFLIGHT-v3.1`); `--extra-env` overrides single variables of it, and
 `--strip-env PREFIX` (repeatable) removes every merged key with that prefix afterwards. Stripping
@@ -139,7 +143,7 @@ def _bool(raw: str | None) -> bool | None:
 
 
 def run_case(binary: pathlib.Path, out_dir: pathlib.Path, tmp: pathlib.Path, case: dict,
-             base_env: dict, corpora: dict, limit: int, caps: dict) -> dict:
+             base_env: dict, case_env: dict, corpora: dict, limit: int, caps: dict) -> dict:
     corpus = corpora[case["split"]]
     case_dir = out_dir / f"{case['cohort']}-{case['id']}"
     case_dir.mkdir(parents=True, exist_ok=True)
@@ -161,6 +165,10 @@ def run_case(binary: pathlib.Path, out_dir: pathlib.Path, tmp: pathlib.Path, cas
         "ZVEC_RAG_EVIDENCE_PACK_FILE": str(pack),
     })
     env.update(base_env)
+    # Per-case instrumentation (L2/h1 oracle spans): an ambient value must not leak
+    # into the control arm, so the variable is cleared before `case_env` is applied.
+    env.pop("ZVEC_RAG_ORACLE_SPANS", None)
+    env.update(case_env)
     started = time.monotonic()
     completed = subprocess.run(
         [str(binary), "--hybrid", case["question"], "--fuse", "--limit", str(limit),
@@ -312,6 +320,8 @@ def main() -> int:
     parser.add_argument("--strip-env", action="append", default=[], metavar="PREFIX",
                         help="remove every merged environment key with this prefix (repeatable)")
     parser.add_argument("--baseline", default=None, help="RESULTS.json to compare against")
+    parser.add_argument("--oracle-spans", metavar="DIR", default=None,
+                        help="set ZVEC_RAG_ORACLE_SPANS per case from DIR/{cohort}-{case_id}.json")
     parser.add_argument("--byte-cap", type=int, default=24 * 1024)
     parser.add_argument("--item-cap", type=int, default=64)
     arguments = parser.parse_args()
@@ -351,8 +361,14 @@ def main() -> int:
         if arguments.rescore:
             row = rescore_case(pack_root, case, caps)
         else:
+            case_env = {}
+            if arguments.oracle_spans:
+                spans = pathlib.Path(arguments.oracle_spans).resolve() / f"{case['cohort']}-{case['id']}.json"
+                if spans.exists():
+                    case_env["ZVEC_RAG_ORACLE_SPANS"] = str(spans)
             row = run_case(pathlib.Path(arguments.binary).resolve(), out_dir, tmp, case,
-                           base_env, corpora, arguments.limit, caps)
+                           base_env, case_env, corpora, arguments.limit, caps)
+            row["oracle_spans"] = bool(case_env)
         if row["error"] is None:
             pack = pack_root / f"{case['cohort']}-{case['id']}" / "pack.json"
             row.update(score_case(scorer, case, pack, corpora))
@@ -372,6 +388,9 @@ def main() -> int:
         },
         "scorer": {"path": str(SCORER), "sha256": sha256(SCORER), "version": SCORE_VERSION},
         "baseline_env": base_env,
+        "oracle_spans_dir": None if arguments.rescore or not arguments.oracle_spans
+        else str(pathlib.Path(arguments.oracle_spans).resolve()),
+        "oracle_spans_cases": sum(1 for row in rows if row.get("oracle_spans")),
         "stripped_env_prefixes": list(arguments.strip_env),
         "stripped_env_keys": sorted(set(stripped)),
         "limit": None if arguments.rescore else arguments.limit,

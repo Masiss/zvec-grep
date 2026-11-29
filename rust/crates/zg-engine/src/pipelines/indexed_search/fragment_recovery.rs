@@ -27,6 +27,89 @@ const FACET_SOURCE_BYTE_CAP: usize = 8 * 1024;
 
 const COMPANION_CAP: usize = 1024;
 const RESERVE_CAP: usize = 2048;
+
+/// Test-only implementation of `ZVEC_RAG_ORACLE_SPANS` (L2/h1). It can reorder
+/// the candidate pool, never widen it: the file maps a relative path to
+/// `[[start, end], …]` gold byte spans and a candidate whose path matches and
+/// whose range overlaps one of them gains a large constant in the selector's
+/// utility. Compiled only under `--features oracle-override`, so a product
+/// build cannot carry it.
+#[cfg(feature = "oracle-override")]
+mod oracle_override {
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+
+    use crate::api::context::result::ContextItem;
+
+    use super::context_byte_offsets;
+
+    const ORACLE_BOOST: f64 = 1_000_000.0;
+    const ENV: &str = "ZVEC_RAG_ORACLE_SPANS";
+
+    #[derive(Default)]
+    pub(super) struct GoldSpans {
+        by_path: HashMap<PathBuf, Vec<(usize, usize)>>,
+    }
+
+    pub(super) fn load() -> GoldSpans {
+        let Ok(path) = std::env::var(ENV) else {
+            return GoldSpans::default();
+        };
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("{ENV}={path}: {error}"));
+        let value: serde_json::Value =
+            serde_json::from_str(&text).unwrap_or_else(|error| panic!("{ENV}={path}: {error}"));
+        let serde_json::Value::Object(entries) = value else {
+            panic!("{ENV}={path}: expected an object mapping a path to [[start, end], …]");
+        };
+        let mut by_path = HashMap::with_capacity(entries.len());
+        for (relative_path, spans) in entries {
+            by_path.insert(PathBuf::from(relative_path), parse_spans(&path, &spans));
+        }
+        GoldSpans { by_path }
+    }
+
+    fn parse_spans(path: &str, spans: &serde_json::Value) -> Vec<(usize, usize)> {
+        let rows = spans
+            .as_array()
+            .unwrap_or_else(|| panic!("{ENV}={path}: spans must be a list of [start, end] pairs"));
+        let number = |value: &serde_json::Value| -> usize {
+            value
+                .as_u64()
+                .and_then(|value| usize::try_from(value).ok())
+                .unwrap_or_else(|| {
+                    panic!("{ENV}={path}: span offsets must be non-negative integers, got {value}")
+                })
+        };
+        rows.iter()
+            .map(|row| {
+                let pair = row
+                    .as_array()
+                    .filter(|pair| pair.len() == 2)
+                    .unwrap_or_else(|| panic!("{ENV}={path}: span {row} must be [start, end]"));
+                (number(&pair[0]), number(&pair[1]))
+            })
+            .filter(|&(start, end)| start < end)
+            .collect()
+    }
+
+    pub(super) fn boost(spans: &GoldSpans, item: &ContextItem) -> f64 {
+        let Some(gold) = spans.by_path.get(&item.relative_path) else {
+            return 0.0;
+        };
+        let Some((start, end)) = context_byte_offsets(&item.content_range) else {
+            return 0.0;
+        };
+        if gold
+            .iter()
+            .any(|&(gold_start, gold_end)| start < gold_end && gold_start < end)
+        {
+            ORACLE_BOOST
+        } else {
+            0.0
+        }
+    }
+}
 const STOPWORDS: &[&str] = &[
     "a",
     "an",
@@ -466,21 +549,27 @@ fn baseline_select(
     recovery_enabled: bool,
 ) -> Vec<Planned> {
     let mut candidates = candidates.to_vec();
+    #[cfg(feature = "oracle-override")]
+    let oracle_spans = oracle_override::load();
     let mut selected = Vec::new();
     let mut used = 0usize;
     while selected.len() < item_budget && !candidates.is_empty() {
         let utility = |index: usize| -> f64 {
             let candidate = &candidates[index];
-            if rank_only {
-                return -(candidate.item.rank as f64);
-            }
-            let overlap = selected
-                .iter()
-                .map(|selected: &Planned| source_overlap_ratio(&candidate.item, &selected.item))
-                .fold(0.0_f64, f64::max);
-            candidate.item.score.unwrap_or(0.0).max(0.0) + 0.25 * candidate.coverage
-                - 0.35 * overlap
-                - 0.05 * (candidate.item.content.len() as f64 / byte_budget.max(1) as f64)
+            let base = if rank_only {
+                -(candidate.item.rank as f64)
+            } else {
+                let overlap = selected
+                    .iter()
+                    .map(|selected: &Planned| source_overlap_ratio(&candidate.item, &selected.item))
+                    .fold(0.0_f64, f64::max);
+                candidate.item.score.unwrap_or(0.0).max(0.0) + 0.25 * candidate.coverage
+                    - 0.35 * overlap
+                    - 0.05 * (candidate.item.content.len() as f64 / byte_budget.max(1) as f64)
+            };
+            #[cfg(feature = "oracle-override")]
+            let base = base + oracle_override::boost(&oracle_spans, &candidate.item);
+            base
         };
         let best = (0..candidates.len())
             .max_by(|&left, &right| {
@@ -2283,5 +2372,68 @@ mod tests {
             selected[3].selection_reason,
             Some(ContextSelectionReason::GlobalFill)
         );
+    }
+
+    #[cfg(feature = "oracle-override")]
+    const NO_RECOVERY: RecoveryOptions = RecoveryOptions {
+        entity_continuation: false,
+        path_facet_reserve: false,
+        facet_source_completion: false,
+        targeted_evidence: false,
+        answerability_reserve: false,
+    };
+
+    #[cfg(feature = "oracle-override")]
+    fn oracle_fixture() -> Vec<ContextItem> {
+        vec![
+            item("first", "src/First.cs", 1, 10.0, "first-entity", 0, "alpha"),
+            item("decoy", "src/Oracle.cs", 2, 9.0, "decoy-entity", 0, "beta"),
+            item("last", "src/Last.cs", 3, 8.0, "last-entity", 0, "gamma"),
+            item(
+                "gold",
+                "src/Oracle.cs",
+                4,
+                0.0,
+                "gold-entity",
+                100,
+                "beta gamma",
+            ),
+        ]
+    }
+
+    /// The set half runs in a child process: `set_var` is `unsafe` and the crate
+    /// forbids unsafe code, so the variable is inherited instead.
+    #[cfg(feature = "oracle-override")]
+    #[test]
+    fn oracle_override_is_inert_without_spans_and_promotes_the_overlapping_candidate() {
+        assert!(
+            std::env::var_os("ZVEC_RAG_ORACLE_SPANS").is_none(),
+            "the unset control needs ZVEC_RAG_ORACLE_SPANS absent from the test process"
+        );
+        let baseline = select(oracle_fixture(), "alpha", 1024, NO_RECOVERY);
+        assert_eq!(ids(&baseline), ["first", "decoy", "last", "gold"]);
+
+        let dir = tempfile::tempdir().expect("oracle spans temp dir");
+        let spans = dir.path().join("spans.json");
+        std::fs::write(&spans, r#"{"src/Oracle.cs": [[104, 108]]}"#).expect("write oracle spans");
+        let status = std::process::Command::new(std::env::current_exe().expect("test binary path"))
+            .arg("oracle_override_child_with_spans_env")
+            .env("ZVEC_RAG_ORACLE_SPANS", &spans)
+            .status()
+            .expect("run the oracle child test");
+        assert!(
+            status.success(),
+            "child test with ZVEC_RAG_ORACLE_SPANS failed"
+        );
+    }
+
+    #[cfg(feature = "oracle-override")]
+    #[test]
+    fn oracle_override_child_with_spans_env() {
+        if std::env::var_os("ZVEC_RAG_ORACLE_SPANS").is_none() {
+            return; // only the parent test sets it; a bare `cargo test` skips this half
+        }
+        let boosted = select(oracle_fixture(), "alpha", 1024, NO_RECOVERY);
+        assert_eq!(ids(&boosted), ["gold", "first", "decoy", "last"]);
     }
 }
