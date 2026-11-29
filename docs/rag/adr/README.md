@@ -11,3 +11,4 @@ superseded by a later one, never edited away.
 | [0004](adr/0004-opt-in-flags-and-byte-gates.md) | Research changes ship as opt-in flags and must keep the default path byte-identical | accepted |
 | [0005](adr/0005-single-tokeniser.md) | One shared tokeniser for every selector | accepted |
 | [0006](adr/0006-no-guessing-anchors.md) | An ambiguous file stem or symbol name is never anchored | accepted |
+| [0007](adr/0007-admission-ledger-shape.md) | The admission ledger is a deterministic sorted prefix, counts stay exact | accepted |
