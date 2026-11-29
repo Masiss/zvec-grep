@@ -390,13 +390,7 @@ pub(crate) async fn search_workspace_index(
         .map(|_| 1.0 / (RRF_K + 1.0))
         .sum();
     let hits = if fragment_flow {
-        let ranked = super::ranking::rank_fragments(hits, &routes, maximum_rrf);
-        // The per-file window cap runs after ranking and before the fit walk; it only removes
-        // candidates, so surviving scores and order are unchanged.
-        match super::ranking::file_window_cap() {
-            Some(cap) => super::ranking::cap_file_windows(ranked, cap),
-            None => ranked,
-        }
+        super::ranking::rank_fragments(hits, &routes, maximum_rrf)
     } else {
         super::ranking::rank(hits, &routes, &plan.filter, maximum_rrf, rank_limit)
     };
