@@ -70,3 +70,11 @@ cannot stand.
 What the run still establishes: the instrument works (control 240/240 byte-identical; dose 15/15), and **ordering knowledge
 recovers only ~30 % of the real material residue**. The other ~26 KB is unreachable by re-ordering the same candidates ⇒
 layer 3 (budget/clipping), not a better scorer.
+
+## ERRATA 2 — verdict is ARM_INVALID, not INERT
+
+The 16 617 B denominator and its 8 309 B POSITIVE cutoff were derived from a classifier that used entity ranges, not
+`content_range`/packed delivery. The measurement gate is invalid. **Do not substitute a corrected denominator after the
+run and call the result INERT**; the preregistered threshold is no longer valid. Verdict: **ARM_INVALID**. The 11 066 B
+recovery, dose 15/15 and P5 188→196 remain exploratory. A fresh preregistration and run would be required after the
+correct denominator is recomputed and frozen.

@@ -42,3 +42,10 @@ is required before any default-profile claim.
 Two CPU jobs · one writer per worktree · scratch in `./.tmp` · controls before results · no post-hoc gate re-basing ·
 provenance (file#pointer+sha) on every number · retractions first-class · a check may never point at prose · a classifier
 must state the coordinate system it uses (entity range vs fragment window) — that mistake cost one span and one gate.
+
+## Errata (2026-11-30): h1b verdict is **ARM_INVALID**, not INERT
+
+The 16 617 B denominator came from a classifier that used entity `range`, not candidate `content_range` or delivered
+pack ranges. Its 8 309 B absolute POSITIVE threshold is therefore invalid. Do **not** re-base the verdict on a corrected
+denominator after seeing the run. h1b's 11 066 B, 15/15 dose and P5 +8 are exploratory only. The original h1b POSITIVE
+and the later INERT label are both superseded. Correct d50 trace rerun is in `./.tmp/l3-d50/`; L3/h1 remains unresolved.

@@ -59,6 +59,6 @@
  },
  "host": "load 8.77 at start (a leftover flag-ablation-20261129 rag-arm was running); both arms measured under the same contention",
  "verdict_original": "POSITIVE",
- "verdict": "INERT",
- "errata": "denominator was under-counted: the residue was computed from context_selected (PRE-clip) ranges. With delivered coverage from pack.json and reachability from candidate windows (fate-v3.py) the material residue is 33 spans / 37 055 B over 30 cases, so the measured 11 066 B is 29,9 % -> frozen INERT band (25-50 %). The old POSITIVE ruling rested on a 16 617 B denominator that the pre-clip ranges understated; the band rule, which is the prereg intent, gives INERT."
+ "verdict": "ARM_INVALID",
+ "errata": "The preregistered denominator (16,617 B) was derived from a fate classifier using context_selected.range (entity range), not content_range/packed delivery. The denominator and its absolute 8,309 B POSITIVE threshold are invalid. Do not relabel the run INERT by substituting a new denominator post hoc. Recovered bytes, dose and P5 remain exploratory; re-preregister and rerun only after the corrected classifier and denominator are frozen."
 }
