@@ -21,10 +21,6 @@ vulkan = ["llama-cpp-2/vulkan", "ort/webgpu"]
 # E4 experiment only: adds uncatalogued candidate GGUF entries for the
 # embedding-model selection benchmark. Never enabled in production builds.
 e4-experiment = []
-# Test-only instrument: honours `ZVEC_RAG_ORACLE_SPANS` inside the fragment
-# selector's utility function (L2/h1 oracle-ordering bound). Never enabled in
-# production builds.
-oracle-override = []
 
 [dependencies]
 async-trait.workspace = true
