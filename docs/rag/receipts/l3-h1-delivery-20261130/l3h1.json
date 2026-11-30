@@ -1,24 +1,153 @@
 {
- "verdict": "INVALID_MEASUREMENT",
- "interpretation": "registered overlap-culprit hypothesis falsified; 20,545 B are selected-range bytes absent from the delivered pack and are not covered by another delivered item on the same path",
- "selected_not_delivered_gold_bytes": 20545,
- "attribution": {
-  "covered_by_other_delivered_item": 0,
-  "covered_by_no_delivered_item": 20545
+ "verdict": "CLIPPING_HYPOTHESIS_FALSIFIED_AS_A_LOSS_CHANNEL",
+ "run": {
+  "cases": 240,
+  "exit_errors": 0,
+  "dumps": 240,
+  "packs": 240,
+  "product_binary_sha256": "5acec01629c756d112e7ab2094c0a921226d27801360385fc8e1b09d25571133"
  },
- "delivered_items": {
-  "total": 9756,
-  "contained_in_selected_range": 8086,
-  "partially_overlapping": 1665,
-  "no_overlap": 5,
-  "narrowed_count": 3708,
-  "narrowed_size_ratio_median": 0.08,
-  "narrowed_size_ratio_p10": 0.005
+ "trace_pack_control": {
+  "selected_content_range_equals_pack_ranges": 240,
+  "cases": 240,
+  "baseline_packs_byte_identical": 240
  },
- "control": {
-  "pre_post_span_table_estimate": 20525,
-  "difference_bytes": 20
+ "candidate": {
+  "ranked_identities": 92200,
+  "context_group_item_identities": 92200,
+  "identity_mismatches": 0,
+  "duplicate_context_group_rows": 0,
+  "selector_identity_dedup_loss": "no duplicate group-item rows observed; this does not prove no deduplication inside fragment_recovery selection or the direct-file overlay",
+  "coordinate_audit": {
+   "non_full_fragment_ranges": 32518,
+   "full_ranges_without_byte_range": 59682,
+   "relative_vs_absolute_different": 32453,
+   "relative_vs_absolute_equal": 65,
+   "distinct_entity_origins": 869,
+   "interpretation": "ranked.fragment_range is entity-relative; context_group_items.content_range is source-absolute. The 32,453 differences are pure same-length translations, not content mismatches."
+  },
+  "entity_vs_source_range": {
+   "rows": 92200,
+   "rows_with_exact_plus3_shift": 17719,
+   "reason": "decoded/entity coordinates vs source-byte content_range on BOM-prefixed files; do not use range for source-byte coverage"
+  },
+  "coverage_coordinate": "context_group_items.content_range; source-absolute, same coordinate space as selected content_range and pack range"
  },
- "caveat": "This is not evidence that overlap clipping removes these gold bytes. It supports budget-driven range narrowing; preregistered culprit-gold falsifier is inapplicable.",
- "retraction": "See ERRATA.md: selected ranges were parsed from entity range, and missing-byte attribution was tautological."
+ "coverage": {
+  "spans": 301,
+  "gold_bytes": 212667,
+  "candidate_covered": 181351,
+  "selected_covered": 161751,
+  "pack_covered": 161751,
+  "not_in_candidate": 31316,
+  "candidate_not_selected": 22582,
+  "selected_not_packed": 0,
+  "candidate_and_selected": 158769,
+  "selected_outside_candidate": 2982,
+  "neither_candidate_nor_selected": 28334,
+  "candidate_full": 253,
+  "selected_full": 229,
+  "pack_full": 229,
+  "selected_items": 9756,
+  "selected_bytes": 5833342,
+  "pack_items": 9756,
+  "direct_file_skipped_items": 400
+ },
+ "limitations": [
+  "candidate_not_selected 22,582 B is measured after direct-file overlay and targeted-evidence/answerability re-accept; it cannot be attributed to selector byte rejection from final pack size.",
+  "28,334 B neither in offered candidate windows nor delivered; direct overlay may have skipped source evidence, but per-item skip reasons are not emitted.",
+  "2,982 B outside-candidate gold coverage is delivered by direct-file overlay in this 240-case profile; overlay is limited to at most two files and 1,024-byte windows, so do not generalize to other query shapes.",
+  "400 direct-file skipped base items across 118 cases; counter mixes fully covered items and byte/item-cap skips. It may account for some candidate-not-selected and absent-candidate gold.",
+  "84,199 counts candidate-fragment byte instances outside each same-identity final range, not unique source bytes and not a causal attribution to clip_fragment_overlap. All are covered elsewhere in final selected output.",
+  "No duplicate group-item identity rows; deduplication inside fragment_recovery selection is not independently traced.",
+  "Binary source commit is not attested. The worktree source snapshot used for call-graph review is recorded in source_provenance.",
+  "Of 301 gold spans, 243 source-file references match their recorded SHA-256. Of the spans with a benchmark text payload, 205/205 match source bytes exactly at the recorded offsets; 96 spans have no text payload and their offsets were not independently byte-verified."
+ ],
+ "selector_profile": {
+  "environment": {
+   "ZVEC_RAG_FRAGMENT_FLOW": "1",
+   "ZVEC_RAG_FRAGMENT_RELEVANCE": "1",
+   "ZVEC_RAG_RANK_RRF_ONLY": "1",
+   "ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY": "1",
+   "ZVEC_RAG_BUDGET_SELECT": "1",
+   "ZVEC_RAG_DIRECT_FILE_HEADERS": "1",
+   "ZVEC_RAG_TARGETED_EVIDENCE": "1",
+   "ZVEC_RAG_ANSWERABILITY_RESERVE": "1",
+   "ZVEC_RAG_BYTE_BUDGET": 24576,
+   "ZVEC_RAG_ITEM_BUDGET": 64
+  },
+  "resolution": "FRAGMENT_RELEVANCE selects Fragment mode before BUDGET_SELECT; targeted evidence and answerability reserve run through fragment_recovery::select. Therefore BUDGET_SELECT is set but does not imply BudgetSelect mode."
+ },
+ "caps": {
+  "candidate_not_selected_bytes": 22582,
+  "in_cases_with_final_item_count_below_64": 22578,
+  "in_final_64_item_cases": 4,
+  "final_64_item_case": "H2-SR15",
+  "reason": "These are final item-count correlations only, not causal selector decisions: context_selected is after direct-file overlay and targeted-evidence/answerability re-accept.",
+  "interpretation": "The 22,578 B in cases with final item count <64 are not proven byte-budget rejects; final counts follow direct-file overlay and reserve re-accept."
+ },
+ "direct_file_overlay_skips": {
+  "reported_deduplicated": 400,
+  "cases_with_skips": 118,
+  "meaning": "context.rs overwrites the pack deduplicated field with direct_deduplicated when the overlay changes the pack. direct_file.rs adds `skipped` increments for missing-range base items, fully-covered items, and byte/item-cap remainders; increments can be per segment. Independent exact-duplicate pack count is zero.",
+  "limitation": "No per-item reason is emitted; the scalar is not an evidence-request duplicate count and cannot attribute gold fate.",
+  "unique_gold_loss": "Unresolved for the 400 overlay-skipped base items. The 84,199 candidate/final same-identity range-difference byte instances are covered elsewhere, but that does not account for every skipped base item."
+ },
+ "direct_file_overlay": {
+  "selected_items": 229,
+  "selected_item_bytes": 220748,
+  "gold_bytes_outside_candidate_union": 2982,
+  "cases_with_skips": 118,
+  "skipped_reason": "mixed: fully covered by direct windows and rejected by overlay byte/item caps; trace lacks per-item reason",
+  "skip_count_increments": 400,
+  "selected_cases": 119,
+  "max_files_per_query": 2,
+  "max_window_bytes": 1024,
+  "skip_count_semantics": "Mixed missing-range, full-coverage, and capacity skips; some increments are per segment, not distinct base items."
+ },
+ "source_provenance": {
+  "executed_binary_path": "/home/masis/.cache/zvec-grep/rust-target-recovered-20261105/release/zg",
+  "executed_binary_sha256": "5acec01629c756d112e7ab2094c0a921226d27801360385fc8e1b09d25571133",
+  "reviewed_source_worktree": "/home/masis/src/zvec-grep-rust-rag-20261126",
+  "reviewed_source_commit": "c5051e3855ad04fc8c9f58e885be0ce4c25f7024",
+  "binary_source_commit_attested": false,
+  "note": "The current main worktree does not contain the executed fragment_recovery/direct_file selection path. Call-graph conclusions refer to the recorded worktree snapshot, not a proven exact source commit for this binary.",
+  "build_time_head_candidate": "00ee48cd",
+  "rust_tree_code_equivalent_to_reviewed_commit": "c5051e3855ad04fc8c9f58e885be0ce4c25f7024",
+  "rust_tree_diff_build_candidate_to_reviewed_commit": "empty",
+  "as_executed_child_environment_captured": false,
+  "as_executed_benchmark_hashes_captured": false
+ },
+ "gold_offset_validation": {
+  "source_file_refs_checked": 243,
+  "source_file_sha256_matches": 243,
+  "spans": 301,
+  "spans_with_text_payload": 205,
+  "text_payloads_byte_exact_at_recorded_source_offsets": 205,
+  "spans_without_text_payload": 96,
+  "unverified_offsets": 96
+ },
+ "range_delta_retention": {
+  "same_identity_range_delta_gold_instances": 84199,
+  "covered_by_earlier_final_selected": 84199,
+  "uncovered_by_earlier_final_selected": 0,
+  "first_prior_gold_bearing_item": 84199,
+  "first_prior_direct_file_cover": 27423,
+  "first_prior_fragment_cover": 56776
+ },
+ "pack_integrity": {
+  "packs": 240,
+  "packs_with_gaps": 0,
+  "exact_duplicate_path_sha_range_items": 0,
+  "sum_pack_deduplicated_field": 400,
+  "packs_with_nonzero_deduplicated": 118,
+  "interpretation": "The exact-key assemble dedup count was zero in all packs; direct-file overlay skip increments sum to 400. These increments are not distinct duplicate requests."
+ },
+ "notes": [
+  "400 is the sum of direct-file overlay skip-count increments across 118 packs, not a count of distinct items or duplicate requests; some increments are per segment.",
+  "84,199 counts candidate-fragment byte instances outside each same-identity final range, not unique source bytes or a causal attribution to clip_fragment_overlap. All are covered elsewhere in final selected output.",
+  "The 22,582 B candidate-not-final channel is not attributable from this post-overlay trace. The 28,334 B neither-candidate-nor-delivered is an acquisition/content-window gap, not overlay displacement; direct-file adds 2,982 B outside candidate windows.",
+  "Exact pack audit: 0 duplicate (relative_path, source_sha256, range) items and 0 gaps in 240 packs; exact assemble dedup contributes zero to the 400 overlay skip increments.",
+  "Binary source commit is not attested. Build-time HEAD candidate and code-tree equivalence are in source_provenance; input/env hashes were not captured at execution."
+ ]
 }

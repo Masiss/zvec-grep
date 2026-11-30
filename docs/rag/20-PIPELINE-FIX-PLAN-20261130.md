@@ -255,3 +255,55 @@ L3 verdict is valid until candidate → selected → pack transitions are joined
 20 525 B aggregate is independently reproduced in the correct coordinate system. The question remains: among gold bytes
 inside offered candidate windows but absent from packs, how many were removed by overlap clipping, budget rejection, or
 never selected? No product change is authorized or implied by the withdrawn measurement.
+
+
+---
+
+# Revision 6 — corrected L3/h1 measurement and next diagnostic plan
+
+The 240-case depth-50 run captured source-absolute candidate and selected `content_range` plus written packs. All 240 commands succeeded, packs were byte-identical to the frozen baseline in 240/240, and selected ranges equaled pack ranges in 240/240. Binary SHA-256: `5acec01629c756d112e7ab2094c0a921226d27801360385fc8e1b09d25571133`. Exact runner and raw artifact hashes are in `receipts/l3-h1-delivery-20261130/`.
+
+| gold fate (301 spans, 212 667 B) | bytes |
+|---|---:|
+| covered by offered candidate content windows | 181 351 |
+| covered by selected/packed items | 161 751 |
+| candidate bytes not in final output | **22 582** |
+| neither candidate nor delivered | **28 334** |
+| selected outside candidate union, via direct-file overlay | 2 982 |
+| fully covered spans, candidate → pack | 253 → **229** |
+
+Correct reconciliation: 158 769 B candidate-and-selected + 22 582 B candidate-not-selected + 2 982 B selected-outside-candidate + 28 334 B neither = 212 667 B. Undelivered gold is 22 582 + 28 334 = 50 916 B. The 2 982 B is delivered, not loss; 31 316 B is outside candidates, partitioned into 2 982 B delivered + 28 334 B not delivered.
+
+The trace is post direct-file overlay and targeted-evidence/answerability re-accept. The 22 582 B candidate-not-final channel therefore cannot be split into base-selector rejection, overlay overlap, or overlay caps. The 28 334 B neither-candidate-nor-delivered channel is not overlay-confounded: the overlay is additive for bytes absent from candidates; the 2 982 B direct-file contribution is recorded separately. The final `<64` item count is not proof that the selector exhausted candidates: 22 578 B are in cases with fewer than 64 final items; the remaining 4 B are in H2-SR15, whose pack has 64 items. The pack's `deduplicated` field is 0 from `assemble` exact-key dedup plus a direct-file overlay skip counter: 400 skip-count increments across 118 packs. Those increments mix whole-item and per-segment reasons, and include fully covered, no-range, and capacity cases; they are not 400 distinct skipped items or 400 duplicate requests. Exact pack identity audit: 0 duplicate `(path, range, sha)` items and `gaps=[]` in 240/240 packs.
+
+The 84 199 number counts candidate-fragment gold-byte instances outside their same-identity final range, not unique source bytes. All are covered by an earlier final selected gold-bearing item. A descriptive first-prior cover partition is 27 423 B direct-file / 56 776 B fragment / 0 B both; it does not identify which stage caused the narrowing. Thus clipping is **not established as net lost evidence**, and these numbers are not causal attribution to `clip_fragment_overlap`.
+
+Coordinate/source controls: `ranked.fragment_range` is entity-relative and `content_range` source-absolute; 35 406 was an invalid comparison. Of 32 518 comparable non-Full ranges, 32 453 are same-length translations and 65 match. Separately, decoded/entity `range` differs by +3 from source `content_range` on 17 719/92 200 BOM rows. All coverage uses only `content_range`. Referenced source hashes match 243/243; benchmark text bytes match at offsets 205/205 where text is provided; 96 spans lack text and their offsets remain unverified.
+
+The run used `DIRECT_FILE_HEADERS=1`, `TARGETED_EVIDENCE=1`, and `ANSWERABILITY_RESERVE=1`; `BUDGET_SELECT=1` was set but Fragment mode wins precedence. The executed binary SHA is pinned. High-reasoning review found the build-time HEAD likely `00ee48cd` and verified that the `rust/` trees at `00ee48cd` and reviewed `c5051e38` are code-identical; exact build worktree, toolchain, benchmark hashes, and inherited environment were not attested. See `receipts/l3-h1-delivery-20261130/ERRATA.md` and `PLAN-REVIEW.md` for the evidence and assumptions.
+
+## Revision 7 — instrument actual selector and direct-file fate (reviewed GO, conditions C1–C6)
+
+**Scope:** diagnostic instrumentation only; no ranking, admission, byte-budget, item-budget, pack schema, or public behavior changes. High-reasoning review verdict: **GO for this instrumentation loop only**, conditional on C1–C6 in `receipts/l3-h1-delivery-20261130/PLAN-REVIEW.md`. No selector optimization is authorized by this result.
+
+### Measurement target
+
+The current `context_selected` trace is after `fragment_recovery::select` and after `direct_file` overlay. It cannot assign the 22 582 B candidate-not-final channel to the base selector versus overlay behavior. Capture the following intermediate transitions, preserving every existing stage name and the pack's existing `deduplicated` aggregate:
+
+1. At `fragment_budget_select` in `context.rs` (before direct-file overlay), emit `selection_diagnostics()` rows from stdout plus a trace-only snapshot of each canonical base candidate's visit/accept/reject decision and any pre-selector identity merge. Capture bytes/item budget before/after selection, accepted piece ranges, and role. Record `clip_fragment_overlap` retained/removed pieces and no-offset, unequal-length, or non-character-boundary fail-closed cases. Existing `coverage_group` identifies roles on selected items; do not re-derive it. Include a bounded `never_visited` fate for candidates not reached before selector exit; do not instrument the utility closure.
+2. In `direct_file.rs`, trace each direct header window's offer/admission/drop, and each base-item transformation with source ranges and reason: fully covered; partially retained; missing offsets; non-text range; invalid byte range; too long; item-cap skip; byte-cap skip; and exact unchanged-return reason (`no_direct_windows`, `all_windows_already_covered`, `assemble_error`, `gaps_or_item_count_mismatch`). Account for all 400 skip-count increments without relabeling them as duplicate requests. Track displacement: base ranges removed or shortened because accepted direct windows used the shared 24 KiB/64-item capacity. Preserve pre/post overlay data.
+3. At the output boundary, distinguish selector/base items, overlay-added direct items, exact `assemble_evidence` dedup, and final writer/pack outcomes. Record writer gaps and ensure byte-range/hash checks are explicit. Keep `EvidencePack.deduplicated` and the current aggregation untouched; use new trace-only diagnostics, not a public schema change.
+4. Add reason-specific unit tests and a join verifier. Reconcile per-case item/range-instance fates through candidate → base selection → overlay → writer. Separately report unique source-byte unions so repeated overlapping item instances are not misreported as unique evidence. Expected outcome is a fully classified trace, not a quality gain.
+
+### Conditions before accepting a run
+
+- **C1 — source/build control:** build the baseline and instrumented binaries from the source-equivalent `c5051e38` tree using pinned Rust **1.98.0** (ambient rustc 1.98.1 is not acceptable). First run baseline with diagnostics disabled and require byte-identical packs to the frozen 240-case baseline. Then require instrumented/diagnostics-off to match baseline, and diagnostics-on to match it too. Any mismatch => `ARM_INVALID`; do not interpret instrumentation data. Source review found build-time HEAD candidate `00ee48cd` and an empty `rust/` diff to `c5051e38`, but binary's exact build command/toolchain are not proven.
+- **C2 — frozen inputs/environment:** hash and record all five benchmark files and the configuration; launch with an explicit environment allowlist and assert no unlisted `ZVEC_*` variables survive. Record executable path/hash, source commit, toolchain, config/input hashes, env allowlist/hash, flags, and run commands before execution. The prior runner inherited `os.environ`, and its effective child environment was not captured; it is not sufficient as a new-run control.
+- **C3 — preserve trace compatibility:** do not rename, delete, reorder, or change semantics of existing discovery-trace stages/rows. Do not add a fourth `assemble` call; collect exact-duplicate diagnostics where the existing dedup occurs. New rows are opt-in and must have a distinct versioned stage tag.
+- **C4 — conservation:** every selector candidate has one terminal state, including `never_visited`; every accepted base piece is partitioned into retained base bytes, direct-window-covered bytes, and bytes dropped by overlay with an explicit reason. Direct windows have their own offered/admitted/dropped accounting. Reconcile range-instance bytes per case and then compute unique source-byte unions. No unexplained residual is permitted.
+- **C5 — exact baseline controls:** 240/240 success; **770/927 assertions**, **229/301 fully covered spans**, no pack gaps, zero exact duplicate `(path, source SHA, range)` items, and pack bytes identical in all 240 cases for each control arm. P5 is irrelevant to this mechanical instrumentation run and is not a gate. No quality claim is implied.
+- **C6 — boundedness and safety:** one trace row per decision/candidate (≤1,000 per case; fail closed above that), no utility-closure instrumentation, no public `EvidencePack` changes, no CPU/run concurrency, and task outputs under `/home/masis/.cache/zvec-grep/l3-stage-trace-20261130/`. Before build/run inspect disk and memory; expected target ≤2 GB and trace ≤1 GB, abort if free disk <4 GB or trace exceeds 1.5 GB.
+
+### Execution and next decision
+
+After documentation of C1–C6, use one execution subagent in the existing experiment worktree and no parallel writers. The next source code change is instrumentation-only; run focused unit tests before the three-way 240-case control. Independently verify receipts with a separate reviewer or deterministic script. If any gate fails, classify the failure, identify cause, update plan and obtain another high-reasoning review before implementation. If the trace passes, review the measured mechanism and only then draft a single bounded product change with an expected result and falsifier. The 28 334 B outside candidate and final output are an acquisition/content-window issue, not direct-overlay displacement; the 2 982 B direct-file addition is reported separately. Overlay displacement is a distinct, unmeasured mechanism to quantify. No product implementation has started.
