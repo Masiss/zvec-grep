@@ -239,3 +239,19 @@ material orderable residue. So **ordering knowledge is not the biggest lever** �
 
 L2/h1b is closed as INERT: the instrument is proven (control byte-identical, dose 15/15) but ordering recovers 29,9 % of
 the orderable residue, not half.
+
+---
+
+# Revision 5 — withdraw the initial L3/h1 attribution; correct measurement is running
+
+The claims in Revision 4 that the loss was 20 525 B of overlap clipping, 20 545 B of budget narrowing, and that L3/h1
+was positive are **withdrawn**. Both numbers were produced by comparing `context_selected.range` (entity range) with
+pack item ranges, not `content_range`. The reported "narrowed item" count mostly reflects ordinary fragment windows
+inside entities. The previous `lost_to_budget` split was tautological, not causal. See
+`receipts/l3-h1-delivery-20261130/ERRATA.md`.
+
+The new depth-50 dump (`.tmp/l3-d50/`) is retaining both candidate and selected `content_range`, alongside packs. No
+L3 verdict is valid until candidate → selected → pack transitions are joined on fragment/source identity and the
+20 525 B aggregate is independently reproduced in the correct coordinate system. The question remains: among gold bytes
+inside offered candidate windows but absent from packs, how many were removed by overlap clipping, budget rejection, or
+never selected? No product change is authorized or implied by the withdrawn measurement.

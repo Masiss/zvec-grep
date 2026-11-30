@@ -1,9 +1,24 @@
 {
- "verdict":"POSITIVE_MECHANISM_CORRECTED",
- "interpretation":"registered overlap-culprit hypothesis falsified; 20,545 B are selected-range bytes absent from the delivered pack and are not covered by another delivered item on the same path",
- "selected_not_delivered_gold_bytes":20545,
- "attribution":{"covered_by_other_delivered_item":0,"covered_by_no_delivered_item":20545},
- "delivered_items":{"total":9756,"contained_in_selected_range":8086,"partially_overlapping":1665,"no_overlap":5,"narrowed_count":3708,"narrowed_size_ratio_median":0.08,"narrowed_size_ratio_p10":0.005},
- "control":{"pre_post_span_table_estimate":20525,"difference_bytes":20},
- "caveat":"This is not evidence that overlap clipping removes these gold bytes. It supports budget-driven range narrowing; preregistered culprit-gold falsifier is inapplicable."
+ "verdict": "INVALID_MEASUREMENT",
+ "interpretation": "registered overlap-culprit hypothesis falsified; 20,545 B are selected-range bytes absent from the delivered pack and are not covered by another delivered item on the same path",
+ "selected_not_delivered_gold_bytes": 20545,
+ "attribution": {
+  "covered_by_other_delivered_item": 0,
+  "covered_by_no_delivered_item": 20545
+ },
+ "delivered_items": {
+  "total": 9756,
+  "contained_in_selected_range": 8086,
+  "partially_overlapping": 1665,
+  "no_overlap": 5,
+  "narrowed_count": 3708,
+  "narrowed_size_ratio_median": 0.08,
+  "narrowed_size_ratio_p10": 0.005
+ },
+ "control": {
+  "pre_post_span_table_estimate": 20525,
+  "difference_bytes": 20
+ },
+ "caveat": "This is not evidence that overlap clipping removes these gold bytes. It supports budget-driven range narrowing; preregistered culprit-gold falsifier is inapplicable.",
+ "retraction": "See ERRATA.md: selected ranges were parsed from entity range, and missing-byte attribution was tautological."
 }
