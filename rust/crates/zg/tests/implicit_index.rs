@@ -2,6 +2,7 @@ use std::{
     fs,
     io::Read,
     net::TcpListener,
+    path::Path,
     process::{Command, Output, Stdio},
     sync::{
         Arc,
@@ -30,6 +31,33 @@ struct Fixture {
     server_started: bool,
 }
 
+fn write_workspace(root: &Path, index_state: &str) {
+    let root = fs::canonicalize(root).expect("canonical workspace");
+    let home = root.join(".zvec-grep");
+    fs::create_dir_all(&home).expect("workspace metadata directory");
+    let manifest = json!({
+        "sourceRoot": {
+            "recordedPath": root.to_string_lossy(),
+            "recordedUsername": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok(),
+        },
+        "scan": {},
+        "indexVersion": null,
+        "createdTime": 0,
+        "updatedTime": 0,
+        "index": { "state": index_state }
+    });
+    fs::write(
+        home.join("manifest.json"),
+        serde_json::to_vec(&manifest).expect("disabled workspace manifest"),
+    )
+    .expect("save workspace");
+}
+
+fn assert_unindexed(root: &Path) {
+    assert!(!root.join(".zvec-grep/index").exists());
+    assert!(!root.join(".zvec-grep/authorization.json").exists());
+}
+
 fn assert_ready_coverage(output: &str) {
     let coverage = output.lines().next().expect("coverage field");
     assert!(coverage.starts_with("  Coverage    "), "{output}");
@@ -49,8 +77,11 @@ fn assert_ready_coverage(output: &str) {
 
 impl Fixture {
     fn new() -> Self {
+        let root = TempDir::new().expect("empty workspace");
+        // Keep in-tree TempDir tests inside their own workspace boundary.
+        write_workspace(root.path(), "uninitialized");
         Self {
-            root: TempDir::new().expect("empty workspace"),
+            root,
             user: TempDir::new().expect("isolated user home"),
             server_started: false,
         }
@@ -184,7 +215,7 @@ fn status_shows_only_four_fields_and_respects_explicit_color_policy() {
         "{colored:?}"
     );
     assert!(
-        !fixture.root.path().join(".zvec-grep").exists(),
+        !fixture.root.path().join(".zvec-grep/index").exists(),
         "status must not create an index"
     );
 }
@@ -202,6 +233,7 @@ fn status_debug_preserves_exit_behavior_in_non_utf8_workspace() {
         .join(OsString::from_vec(b"workspace-\xff".to_vec()));
     fs::create_dir(&root).expect("non-UTF-8 workspace");
     let root = fs::canonicalize(root).expect("canonical workspace");
+    write_workspace(&root, "uninitialized");
     for check_ready in [false, true] {
         let mut args = vec!["--status", "--mode", "direct", "--color", "never"];
         if check_ready {
@@ -240,7 +272,7 @@ fn status_debug_preserves_exit_behavior_in_non_utf8_workspace() {
             "{stderr}"
         );
     }
-    assert!(!root.join(".zvec-grep").exists());
+    assert_unindexed(&root);
 }
 
 #[test]
@@ -728,7 +760,7 @@ fn noninteractive_missing_index_requires_explicit_creation() {
         "{stderr}"
     );
     assert!(output.stdout.is_empty());
-    assert!(!fixture.root.path().join(".zvec-grep").exists());
+    assert_unindexed(fixture.root.path());
 }
 
 #[test]
@@ -972,6 +1004,7 @@ fn auto_and_server_build_at_the_query_root_not_the_daemon_working_directory() {
             fixture.start_server();
         }
         let workspace = TempDir::new().expect("query workspace distinct from daemon cwd");
+        write_workspace(workspace.path(), "uninitialized");
         let mut command = fixture.command(&["--mode", mode, "--fts", "needle", "--color", "never"]);
         command.current_dir(workspace.path());
         if mode == "server" {
@@ -999,7 +1032,7 @@ fn auto_and_server_build_at_the_query_root_not_the_daemon_working_directory() {
             stdout.contains(&format!("  Embedding   {expected}")),
             "{stdout}"
         );
-        assert!(!fixture.root.path().join(".zvec-grep").exists());
+        assert_unindexed(fixture.root.path());
     }
 }
 
@@ -1007,24 +1040,7 @@ fn auto_and_server_build_at_the_query_root_not_the_daemon_working_directory() {
 fn disabled_workspace_is_not_rebuilt_from_a_nested_query_directory() {
     let mut fixture = Fixture::new();
     let root = fs::canonicalize(fixture.root.path()).expect("canonical workspace");
-    let home = root.join(".zvec-grep");
-    fs::create_dir(&home).expect("workspace metadata directory");
-    fs::write(
-        home.join("manifest.json"),
-        serde_json::to_vec(&json!({
-            "sourceRoot": {
-                "recordedPath": root.to_string_lossy(),
-                "recordedUsername": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok(),
-            },
-            "scan": {},
-            "indexVersion": null,
-            "createdTime": 0,
-            "updatedTime": 0,
-            "index": { "state": "disabled" }
-        }))
-        .expect("disabled metadata"),
-    )
-    .expect("save disabled workspace");
+    write_workspace(&root, "disabled");
     let nested = root.join("nested");
     fs::create_dir(&nested).expect("nested query directory");
     fixture.start_server();
@@ -1063,7 +1079,7 @@ fn rg_never_inspects_or_builds_an_index_even_in_server_mode() {
         );
         assert_eq!(String::from_utf8_lossy(&output.stdout), "No matches.\n");
         assert!(!String::from_utf8_lossy(&output.stderr).contains("No index found"));
-        assert!(!fixture.root.path().join(".zvec-grep").exists());
+        assert_unindexed(fixture.root.path());
     }
 }
 
@@ -1353,7 +1369,7 @@ fn cancelling_model_selection_exits_without_error_or_index() {
                 stderr.contains("Choose a model to build the index and continue this search."),
                 "{mode}: {stderr}"
             );
-            assert!(!fixture.root.path().join(".zvec-grep").exists());
+            assert_unindexed(fixture.root.path());
             assert!(!fixture.user.path().join("models").exists());
         }
     }
@@ -1598,7 +1614,7 @@ fn cancelling_missing_credential_input_does_not_save_or_build() {
             assert!(output.stdout.is_empty());
             assert!(!String::from_utf8_lossy(&output.stderr).contains("unsaved-test-secret"));
             assert!(!fixture.user.path().join(".zvec-grep/config.json").exists());
-            assert!(!fixture.root.path().join(".zvec-grep").exists());
+            assert_unindexed(fixture.root.path());
             assert!(!fixture.user.path().join("models").exists());
         }
     }
@@ -1632,7 +1648,7 @@ fn escaping_remote_authorization_leaves_no_index_or_grant() {
     );
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
-    assert!(!fixture.root.path().join(".zvec-grep").exists());
+    assert_unindexed(fixture.root.path());
     assert!(!fixture.user.path().join("models").exists());
 }
 
