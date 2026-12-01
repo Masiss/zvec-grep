@@ -942,6 +942,27 @@ mod tests {
         assert_eq!(fs::read(&path).expect("unchanged manifest"), bytes);
     }
 
+    fn write_uninitialized_workspace(root: &Path) {
+        let root = fs::canonicalize(root).expect("canonical workspace root");
+        let layout = WorkspaceLayout::new(root.join(".zvec-grep")).expect("workspace layout");
+        let workspace = crate::domain::Workspace::new(
+            &root,
+            layout,
+            crate::domain::ScanRules::default(),
+            None,
+            None,
+            0,
+            0,
+            crate::domain::IndexState::Uninitialized,
+        )
+        .expect("uninitialized workspace");
+        crate::workspace::manifest::write_workspace_manifest(
+            workspace.layout().manifest_path(),
+            &workspace,
+        )
+        .expect("workspace manifest");
+    }
+
     #[test]
     fn invalid_version_capability_or_scope_explains_revoke_before_regrant() {
         let Some(root) = isolated_authorization_root(
@@ -950,6 +971,7 @@ mod tests {
             return;
         };
         let root = fs::canonicalize(root).expect("canonical root");
+        write_uninitialized_workspace(&root);
         let path = WorkspaceLayout::new(root.join(".zvec-grep"))
             .expect("layout")
             .authorization_path()
@@ -1276,6 +1298,7 @@ mod tests {
         };
         let original = directory.join("original");
         fs::create_dir(&original).expect("source directory");
+        write_uninitialized_workspace(&original);
         let endpoint = "https://provider.test/embeddings";
         grant(&original, Some("qwen/text-embedding-v4"), Some(endpoint)).expect("original consent");
         let moved = directory.join("moved");

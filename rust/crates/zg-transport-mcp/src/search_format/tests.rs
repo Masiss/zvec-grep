@@ -1,4 +1,5 @@
 use std::{
+    fs,
     path::Path,
     sync::{Arc, Mutex},
 };
@@ -29,6 +30,29 @@ fn fixtures() -> Vec<McpSearchPresentationCase> {
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compat/mcp/search-presentation.json"),
     )
     .expect("captured Node.js MCP fixtures")
+}
+
+fn write_uninitialized_workspace(root: &Path) {
+    let root = fs::canonicalize(root).expect("canonical workspace root");
+    let home = root.join(".zvec-grep");
+    fs::create_dir_all(&home).expect("workspace home");
+    let manifest = serde_json::json!({
+        "sourceRoot": {
+            "recordedPath": root.to_string_lossy(),
+            "recordedUsername": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok(),
+        },
+        "scan": {},
+        "indexVersion": null,
+        "storageGeneration": null,
+        "createdTime": 0,
+        "updatedTime": 0,
+        "index": { "state": "uninitialized" },
+    });
+    fs::write(
+        home.join("manifest.json"),
+        serde_json::to_vec(&manifest).expect("workspace manifest"),
+    )
+    .expect("write workspace manifest");
 }
 
 fn cli_output(result: &ContextResult, preview: PreviewMode) -> String {
@@ -344,6 +368,10 @@ impl IndexOperationProvider for FixedSearch {
 
 #[tokio::test]
 async fn public_tool_preview_matches_cli_without_changing_retrieval() {
+    let temporary = tempfile::tempdir().expect("workspace");
+    let root = fs::canonicalize(temporary.path()).expect("canonical workspace");
+    write_uninitialized_workspace(&root);
+    let root = root.to_string_lossy().into_owned();
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
         let cases = fixtures().into_iter().chain(source_range_cases()).chain(generated_outline_cases()).chain(grouped_cases()).chain(global_staleness_cases()).collect::<Vec<_>>();
         for toolset in [McpToolset::Agent, McpToolset::Full] {
@@ -364,7 +392,7 @@ async fn public_tool_preview_matches_cli_without_changing_retrieval() {
                 *backend.result.lock().expect("result") = original.clone();
                 backend.requests.lock().expect("requests").clear();
                 for preview in [None, Some("short"), Some("full")] {
-                    let mut args = serde_json::json!({"root": std::env::temp_dir(), "fts": "fixture", "autoUpdate": false, "limit": 2});
+                    let mut args = serde_json::json!({"root": root.as_str(), "fts": "fixture", "autoUpdate": false, "limit": 2});
                     if let Some(preview) = preview { args["preview"] = preview.into(); }
                     let mut request = CallToolRequestParams::new("zvec_grep_search");
                     request.arguments = args.as_object().cloned();

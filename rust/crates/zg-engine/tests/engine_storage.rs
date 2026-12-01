@@ -670,10 +670,14 @@ async fn public_engine_persists_searches_updates_and_drops_real_storage() -> Tes
     let temporary = tempfile::Builder::new()
         .prefix("engine storage ")
         .tempdir()?;
-    // Windows canonical paths have a verbatim prefix; the native boundary must handle it.
-    let canonical_root = fs::canonicalize(temporary.path())?;
-    let root = canonical_root.as_path();
+    let boundary_root = fs::canonicalize(temporary.path())?;
     let server = EmbeddingServer::start()?;
+    configure_remote_model(&boundary_root, server.address)?;
+    let source_root = boundary_root.join("workspace");
+    fs::create_dir(&source_root)?;
+    // Windows canonical paths have a verbatim prefix; the native boundary must handle it.
+    let canonical_root = fs::canonicalize(source_root)?;
+    let root = canonical_root.as_path();
     configure_remote_model(root, server.address)?;
     fs::write(
         root.join("auth.rs"),

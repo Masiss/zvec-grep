@@ -284,6 +284,7 @@ mod tests {
 
     fn fixture(files: &[&str]) -> tempfile::TempDir {
         let root = tempfile::tempdir().expect("workspace");
+        save_scan(root.path(), ScanRules::default());
         for file in files {
             let path = root.path().join(file);
             fs::create_dir_all(path.parent().expect("parent")).expect("directories");
@@ -298,6 +299,12 @@ mod tests {
             root: Some(root.to_path_buf()),
             ..PathsOptions::default()
         }
+    }
+
+    fn assert_no_index(root: &Path) {
+        let layout = WorkspaceLayout::new(root.join(".zvec-grep")).expect("fixture layout");
+        assert!(layout.has_manifest().expect("fixture manifest"));
+        assert!(!layout.index_dir().exists());
     }
 
     fn save_scan(root: &Path, scan: ScanRules) {
@@ -355,7 +362,7 @@ mod tests {
             .expect("absolute lookup");
         assert_eq!(result.paths, [PathBuf::from("src/auth.ts")]);
         assert_eq!(engine.runtime_snapshot().loaded_models, 0);
-        assert!(!root.path().join(".zvec-grep").exists());
+        assert_no_index(root.path());
         engine.close();
     }
 
@@ -424,7 +431,7 @@ mod tests {
             );
         }
         assert_eq!(engine.runtime_snapshot().loaded_models, 0);
-        assert!(!root.path().join(".zvec-grep").exists());
+        assert_no_index(root.path());
         engine.close();
     }
 
@@ -676,6 +683,7 @@ mod tests {
             ("md", "# Reference\n\nauth.ts\n\npadding\n\n"),
         ] {
             let root = tempfile::tempdir().expect("workspace");
+            save_scan(root.path(), ScanRules::default());
             for index in 0..101 {
                 let repeated = if index == 100 { "auth.ts\n" } else { "" };
                 let content = if extension == "ts" {
@@ -867,7 +875,7 @@ mod tests {
             );
         }
         assert_eq!(engine.runtime_snapshot().loaded_models, 0);
-        assert!(!root.path().join(".zvec-grep").exists());
+        assert_no_index(root.path());
         engine.close();
     }
 
