@@ -27,6 +27,7 @@ use std::{collections::HashSet, path::Path};
 use crate::api::context::result::{ContentRange, ContextItem};
 
 use super::{Candidate, Planned, Role, accept_actions, clip_fragment_overlap};
+use crate::pipelines::indexed_search::stage_trace::{AcceptPass, StageTrace};
 
 pub(super) const ITEM_CAP: usize = 3;
 pub(super) const BYTE_CAP: usize = 4096;
@@ -519,6 +520,7 @@ pub(super) fn reserve_actions(
     let mut accepted: Vec<(usize, Signal)> = Vec::new();
     let mut used = 0usize;
     let mut attempts = 0usize;
+    let mut trial_trace = StageTrace::disabled();
     for (index, signal) in ranked {
         if accepted.len() >= ITEM_CAP || attempts >= MAX_ATTEMPTS {
             break;
@@ -534,17 +536,26 @@ pub(super) fn reserve_actions(
             .map(|(index, _)| Planned {
                 item: candidates[*index].item.clone(),
                 role: Role::GlobalFill,
+                candidate: candidates[*index].index,
             })
             .collect();
         trial.push(Planned {
             item: candidates[index].item.clone(),
             role: Role::GlobalFill,
+            candidate: candidates[index].index,
         });
         trial.extend(baseline.iter().map(|planned| Planned {
             item: planned.item.clone(),
             role: Role::GlobalFill,
+            candidate: planned.candidate,
         }));
-        let selected = accept_actions(trial, item_budget, byte_budget);
+        let selected = accept_actions(
+            trial,
+            item_budget,
+            byte_budget,
+            AcceptPass::Trial,
+            &mut trial_trace,
+        );
         let kept: HashSet<(String, Option<String>, usize, usize)> = selected
             .iter()
             .map(|planned| item_key(&planned.item))
@@ -573,6 +584,7 @@ pub(super) fn reserve_actions(
                     "aspect"
                 },
             },
+            candidate: candidates[index].index,
         })
         .collect()
 }

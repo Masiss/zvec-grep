@@ -10,6 +10,7 @@ mod pipeline;
 mod ranking;
 pub(crate) mod selection;
 pub(crate) mod service;
+mod stage_trace;
 pub(crate) mod storage;
 mod text;
 

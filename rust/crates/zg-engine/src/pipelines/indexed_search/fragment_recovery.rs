@@ -14,9 +14,10 @@ use crate::api::context::result::{
 };
 
 use super::context::{
-    clip_fragment_overlap, context_byte_offsets, context_item_dedupe_key, same_source,
-    source_overlap_ratio,
+    clip_fragment_overlap, clip_fragment_overlap_with_report, context_byte_offsets,
+    context_item_dedupe_key, same_source, source_overlap_ratio,
 };
+use super::stage_trace::{AcceptPass, StageTrace};
 
 mod answerability;
 mod targeted;
@@ -120,6 +121,7 @@ struct Candidate {
     item: ContextItem,
     coverage: f64,
     order: usize,
+    index: usize,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -132,9 +134,27 @@ enum Role {
     Answerability { tier: u8, kind: &'static str },
 }
 
+impl Role {
+    /// The single spelling used by both `coverage_group` and the stage trace.
+    fn label(self) -> String {
+        match self {
+            Self::GlobalFill => "global_fill".to_owned(),
+            Self::EntityContinuation => "entity-continuation".to_owned(),
+            Self::PathFacetReserve { tier, kind } => format!("path-facet:tier{tier}:{kind}"),
+            Self::FacetSource => "facet-source".to_owned(),
+            Self::Targeted { tier, kind } => format!("targeted:tier{tier}:{kind}"),
+            Self::Answerability { tier, kind } => {
+                format!("answerability:tier{tier}:{kind}")
+            }
+        }
+    }
+}
+
 struct Planned {
     item: ContextItem,
     role: Role,
+    /// Canonical candidate index; carried so the trace can join every accepted piece.
+    candidate: usize,
 }
 
 struct ReserveChoice {
@@ -143,6 +163,7 @@ struct ReserveChoice {
     kind: &'static str,
 }
 
+#[cfg(test)]
 pub(super) fn select(
     items: Vec<ContextItem>,
     query: &str,
@@ -152,19 +173,50 @@ pub(super) fn select(
     fragment_flow: bool,
     options: RecoveryOptions,
 ) -> Vec<ContextItem> {
+    let mut trace = StageTrace::disabled();
+    select_traced(
+        items,
+        query,
+        item_budget,
+        byte_budget,
+        rank_only,
+        fragment_flow,
+        options,
+        &mut trace,
+    )
+}
+
+pub(super) fn select_traced(
+    items: Vec<ContextItem>,
+    query: &str,
+    item_budget: usize,
+    byte_budget: usize,
+    rank_only: bool,
+    fragment_flow: bool,
+    options: RecoveryOptions,
+    trace: &mut StageTrace,
+) -> Vec<ContextItem> {
     let facet_enabled = options.facet_source_completion && fragment_flow;
     let recovery_enabled = options.entity_continuation
         || options.path_facet_reserve
         || facet_enabled
         || options.targeted_evidence
         || options.answerability_reserve;
-    let candidates = candidates(items, query, rank_only, fragment_flow, recovery_enabled);
+    let candidates = candidates(
+        items,
+        query,
+        rank_only,
+        fragment_flow,
+        recovery_enabled,
+        trace,
+    );
     let baseline = baseline_select(
         &candidates,
         item_budget,
         byte_budget,
         rank_only,
         recovery_enabled,
+        trace,
     );
     if !recovery_enabled {
         return finish(baseline);
@@ -180,7 +232,7 @@ pub(super) fn select(
             Vec::new()
         };
         a0_actions.extend(baseline);
-        let a0 = accept_actions(a0_actions, item_budget, byte_budget);
+        let a0 = accept_actions(a0_actions, item_budget, byte_budget, AcceptPass::A0, trace);
         if !options.answerability_reserve {
             return finish(a0);
         }
@@ -189,7 +241,13 @@ pub(super) fn select(
         let mut actions =
             answerability::reserve_actions(query, &candidates, &a0, item_budget, byte_budget);
         actions.extend(a0);
-        return finish(accept_actions(actions, item_budget, byte_budget));
+        return finish(accept_actions(
+            actions,
+            item_budget,
+            byte_budget,
+            AcceptPass::Final,
+            trace,
+        ));
     }
     if facet_enabled {
         return select_with_facet_source(
@@ -199,6 +257,7 @@ pub(super) fn select(
             byte_budget,
             rank_only,
             options,
+            trace,
         );
     }
 
@@ -209,21 +268,21 @@ pub(super) fn select(
     let reserve_item = reserve
         .as_ref()
         .and_then(|choice| candidates.get(choice.candidate_index))
-        .map(|candidate| candidate.item.clone());
+        .map(|candidate| (candidate.item.clone(), candidate.index));
     let mut remaining = candidates;
     if let Some(choice) = &reserve {
         remaining.remove(choice.candidate_index);
     }
 
     let baseline = if options.entity_continuation {
-        select_with_companions(remaining, item_budget, byte_budget, rank_only)
+        select_with_companions(remaining, item_budget, byte_budget, rank_only, trace)
     } else {
         baseline
     };
     let Some(choice) = reserve else {
         return finish(baseline);
     };
-    let Some(reserve_item) = reserve_item else {
+    let Some((reserve_item, reserve_index)) = reserve_item else {
         return finish(baseline);
     };
 
@@ -235,9 +294,16 @@ pub(super) fn select(
             tier: choice.tier,
             kind: choice.kind,
         },
+        candidate: reserve_index,
     }];
     actions.extend(baseline);
-    finish(accept_actions(actions, item_budget, byte_budget))
+    finish(accept_actions(
+        actions,
+        item_budget,
+        byte_budget,
+        AcceptPass::Final,
+        trace,
+    ))
 }
 
 fn select_with_facet_source(
@@ -247,6 +313,7 @@ fn select_with_facet_source(
     byte_budget: usize,
     rank_only: bool,
     options: RecoveryOptions,
+    trace: &mut StageTrace,
 ) -> Vec<ContextItem> {
     let mut supported_sources = HashMap::<(PathBuf, String), HashSet<String>>::new();
     let facet_routes = candidates
@@ -317,6 +384,7 @@ fn select_with_facet_source(
             facet_actions.push(Planned {
                 item: piece,
                 role: Role::FacetSource,
+                candidate: candidates[index].index,
             });
             accepted_facet_indices.push(index);
         }
@@ -331,7 +399,7 @@ fn select_with_facet_source(
         .filter(|(index, _)| !accepted_facet_indices.contains(index))
         .map(|(_, candidate)| candidate.clone())
         .collect::<Vec<_>>();
-    let baseline = baseline_select(&remaining, item_budget, byte_budget, rank_only, true);
+    let baseline = baseline_select(&remaining, item_budget, byte_budget, rank_only, true, trace);
     let reserve = options
         .path_facet_reserve
         .then(|| choose_reserve(query, &remaining, &baseline, &facet_present))
@@ -347,6 +415,7 @@ fn select_with_facet_source(
                         tier: choice.tier,
                         kind: choice.kind,
                     },
+                    candidate: candidate.index,
                 })
         })
         .flatten();
@@ -354,14 +423,20 @@ fn select_with_facet_source(
         remaining.remove(choice.candidate_index);
     }
     let baseline = if options.entity_continuation {
-        select_with_companions(remaining, item_budget, byte_budget, rank_only)
+        select_with_companions(remaining, item_budget, byte_budget, rank_only, trace)
     } else {
         baseline
     };
     let mut actions = facet_actions;
     actions.extend(reserve_action);
     actions.extend(baseline);
-    finish(accept_actions(actions, item_budget, byte_budget))
+    finish(accept_actions(
+        actions,
+        item_budget,
+        byte_budget,
+        AcceptPass::Final,
+        trace,
+    ))
 }
 
 fn candidates(
@@ -370,16 +445,18 @@ fn candidates(
     rank_only: bool,
     fragment_flow: bool,
     merge_provenance: bool,
+    trace: &mut StageTrace,
 ) -> Vec<Candidate> {
     let terms = query_terms(query);
-    let mut candidates = Vec::new();
-    let mut seen = HashMap::new();
+    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut seen: HashMap<String, usize> = HashMap::new();
     for item in items {
         let key = context_item_dedupe_key(&item, fragment_flow);
         if let Some(&index) = seen.get(&key) {
             if merge_provenance {
                 merge_candidate_provenance(&mut candidates[index], item);
             }
+            trace.merge_duplicate(candidates[index].index);
             continue;
         }
         seen.insert(key, candidates.len());
@@ -393,10 +470,13 @@ fn candidates(
                 .count() as f64
                 / terms.len() as f64
         };
+        let index = candidates.len();
+        trace.candidate(index, &item);
         candidates.push(Candidate {
             item,
             coverage,
-            order: candidates.len(),
+            order: index,
+            index,
         });
     }
     candidates
@@ -464,6 +544,7 @@ fn baseline_select(
     byte_budget: usize,
     rank_only: bool,
     recovery_enabled: bool,
+    trace: &mut StageTrace,
 ) -> Vec<Planned> {
     let mut candidates = candidates.to_vec();
     let mut selected = Vec::new();
@@ -502,6 +583,7 @@ fn baseline_select(
         // Recovery actions instead cap every overlap-clipped piece individually.
         accept_with_caps(
             candidate.item,
+            candidate.index,
             Role::GlobalFill,
             &mut selected,
             &mut used,
@@ -511,6 +593,8 @@ fn baseline_select(
                 usize::MAX
             },
             byte_budget,
+            AcceptPass::Baseline,
+            trace,
         );
     }
     selected
@@ -523,17 +607,26 @@ fn selected_items(selected: &[Planned]) -> Vec<ContextItem> {
         .collect()
 }
 
-fn accept_actions(actions: Vec<Planned>, item_budget: usize, byte_budget: usize) -> Vec<Planned> {
+fn accept_actions(
+    actions: Vec<Planned>,
+    item_budget: usize,
+    byte_budget: usize,
+    pass: AcceptPass,
+    trace: &mut StageTrace,
+) -> Vec<Planned> {
     let mut selected = Vec::new();
     let mut used = 0usize;
     for action in actions {
         accept_with_caps(
             action.item,
+            action.candidate,
             action.role,
             &mut selected,
             &mut used,
             item_budget,
             byte_budget,
+            pass,
+            trace,
         );
     }
     selected
@@ -544,6 +637,7 @@ fn select_with_companions(
     item_budget: usize,
     byte_budget: usize,
     rank_only: bool,
+    trace: &mut StageTrace,
 ) -> Vec<Planned> {
     let mut candidates = candidates;
     let mut selected: Vec<Planned> = Vec::new();
@@ -576,11 +670,14 @@ fn select_with_companions(
         let parent = candidates.swap_remove(best);
         let accepted_parent = accept_with_caps(
             parent.item.clone(),
+            parent.index,
             Role::GlobalFill,
             &mut selected,
             &mut used,
             item_budget,
             byte_budget,
+            AcceptPass::Baseline,
+            trace,
         );
         if accepted_parent == 0 {
             continue;
@@ -619,11 +716,14 @@ fn select_with_companions(
         let before = selected.len();
         accept_with_caps(
             companion.item.clone(),
+            companion.index,
             Role::EntityContinuation,
             &mut selected,
             &mut used,
             item_budget,
             byte_budget,
+            AcceptPass::Baseline,
+            trace,
         );
         let accepted_bytes = selected[before..]
             .iter()
@@ -642,22 +742,50 @@ fn select_with_companions(
 
 fn accept_with_caps(
     item: ContextItem,
+    candidate: usize,
     role: Role,
     selected: &mut Vec<Planned>,
     used: &mut usize,
     item_budget: usize,
     byte_budget: usize,
+    pass: AcceptPass,
+    trace: &mut StageTrace,
 ) -> usize {
     let before = selected.len();
+    let requested_range = context_byte_offsets(&item.content_range);
+    let requested_bytes = item.content.len();
     let selected_items = selected_items(selected);
-    for piece in clip_fragment_overlap(item, &selected_items) {
+    let (pieces, clip) = clip_fragment_overlap_with_report(item, &selected_items);
+    let mut kept = Vec::new();
+    let mut dropped = Vec::new();
+    for piece in pieces {
         let cost = piece.content.len();
-        if selected.len() >= item_budget || used.saturating_add(cost) > byte_budget {
+        let range = context_byte_offsets(&piece.content_range).unwrap_or((0, 0));
+        if selected.len() >= item_budget {
+            dropped.push((range.0, range.1, cost, "item_cap"));
+            continue;
+        }
+        if used.saturating_add(cost) > byte_budget {
+            dropped.push((range.0, range.1, cost, "byte_cap"));
             continue;
         }
         *used += cost;
-        selected.push(Planned { item: piece, role });
+        kept.push((range.0, range.1, cost, role.label()));
+        selected.push(Planned {
+            item: piece,
+            role,
+            candidate,
+        });
     }
+    trace.visit(
+        candidate,
+        pass,
+        requested_range,
+        requested_bytes,
+        &clip,
+        &kept,
+        &dropped,
+    );
     selected.len() - before
 }
 
@@ -670,20 +798,7 @@ fn finish(selected: Vec<Planned>) -> Vec<ContextItem> {
             item.rank = index + 1;
             item.selection_reason = Some(ContextSelectionReason::GlobalFill);
             if planned.role != Role::GlobalFill {
-                item.coverage_group = Some(match planned.role {
-                    Role::EntityContinuation => "entity-continuation".to_owned(),
-                    Role::PathFacetReserve { tier, kind } => {
-                        format!("path-facet:tier{tier}:{kind}")
-                    }
-                    Role::FacetSource => "facet-source".to_owned(),
-                    Role::Targeted { tier, kind } => {
-                        format!("targeted:tier{tier}:{kind}")
-                    }
-                    Role::Answerability { tier, kind } => {
-                        format!("answerability:tier{tier}:{kind}")
-                    }
-                    Role::GlobalFill => unreachable!("global fill handled above"),
-                });
+                item.coverage_group = Some(planned.role.label());
             }
             item
         })
@@ -956,6 +1071,7 @@ mod tests {
         ContextQueryGroupRole, MatchedBy, SearchFinalTrace, SearchFusionTrace, SearchHitTrace,
         SearchRecallTrace,
     };
+    use crate::pipelines::indexed_search::stage_trace::StageTrace;
 
     fn item(
         fragment_id: &str,
@@ -1402,7 +1518,14 @@ mod tests {
         let items = vec![first, second, third];
 
         for fragment_flow in [false, true] {
-            let candidates = super::candidates(items.clone(), "first", true, fragment_flow, true);
+            let candidates = super::candidates(
+                items.clone(),
+                "first",
+                true,
+                fragment_flow,
+                true,
+                &mut StageTrace::disabled(),
+            );
             assert_eq!(candidates.len(), 1);
             let candidate = &candidates[0];
             assert_eq!(candidate.item.content, "first");
@@ -1424,7 +1547,14 @@ mod tests {
                 MatchedBy::FtsAndVector
             );
 
-            let legacy = super::candidates(items.clone(), "first", true, fragment_flow, false);
+            let legacy = super::candidates(
+                items.clone(),
+                "first",
+                true,
+                fragment_flow,
+                false,
+                &mut StageTrace::disabled(),
+            );
             assert_eq!(legacy.len(), 1);
             assert_eq!(legacy[0].item.content, "first");
             assert_eq!(legacy[0].item.rank, 7);
@@ -2149,6 +2279,37 @@ mod tests {
     }
 
     #[test]
+    fn role_labels_are_stable() {
+        assert_eq!(Role::GlobalFill.label(), "global_fill");
+        assert_eq!(Role::EntityContinuation.label(), "entity-continuation");
+        assert_eq!(
+            Role::PathFacetReserve {
+                tier: 2,
+                kind: "definition"
+            }
+            .label(),
+            "path-facet:tier2:definition"
+        );
+        assert_eq!(Role::FacetSource.label(), "facet-source");
+        assert_eq!(
+            Role::Targeted {
+                tier: 3,
+                kind: "declaration"
+            }
+            .label(),
+            "targeted:tier3:declaration"
+        );
+        assert_eq!(
+            Role::Answerability {
+                tier: 1,
+                kind: "body"
+            }
+            .label(),
+            "answerability:tier1:body"
+        );
+    }
+
+    #[test]
     fn flags_off_preserve_baseline_order_clipping_and_metadata() {
         let first = item("first", "same.rs", 1, 10.0, "a", 0, "alpha");
         let overlap = item("overlap", "same.rs", 2, 9.0, "b", 2, "pha beta");
@@ -2283,5 +2444,260 @@ mod tests {
             selected[3].selection_reason,
             Some(ContextSelectionReason::GlobalFill)
         );
+    }
+
+    fn candidate_row<'a>(rows: &'a [serde_json::Value], index: usize) -> &'a serde_json::Value {
+        rows.iter()
+            .find(|row| row["row"] == "candidate" && row["candidate"] == index)
+            .expect("candidate trace row")
+    }
+
+    #[test]
+    fn trace_records_item_and_byte_cap_rejections() {
+        for (budget_items, budget_bytes, reason) in
+            [(0usize, 1024usize, "item_cap"), (64, 2, "byte_cap")]
+        {
+            let mut trace = StageTrace::test_trace(20);
+            let candidate = item("f1", "a.rs", 1, 1.0, "entity", 0, "abcdef");
+            trace.candidate(0, &candidate);
+            let mut selected = Vec::new();
+            let mut used = 0usize;
+            let accepted = super::accept_with_caps(
+                candidate,
+                0,
+                Role::GlobalFill,
+                &mut selected,
+                &mut used,
+                budget_items,
+                budget_bytes,
+                AcceptPass::Baseline,
+                &mut trace,
+            );
+            assert_eq!(accepted, 0);
+            let (rows, overflow) = trace.render_rows();
+            assert!(!overflow);
+            let row = candidate_row(&rows, 0);
+            assert_eq!(row["fate"], "rejected");
+            assert_eq!(row["reason"], reason);
+            assert_eq!(row["events"][0]["dropped"][0]["reason"], reason);
+        }
+    }
+
+    #[test]
+    fn trace_records_fully_covered_and_fail_closed_classes() {
+        let covering = item("f1", "a.rs", 1, 1.0, "entity", 0, "abcdef");
+        let duplicate = item("f2", "a.rs", 2, 1.0, "entity", 0, "abcdef");
+        let mut trace = StageTrace::test_trace(20);
+        trace.candidate(0, &duplicate);
+        let mut selected = vec![Planned {
+            item: covering,
+            role: Role::GlobalFill,
+            candidate: 0,
+        }];
+        let mut used = duplicate.content.len();
+        let accepted = super::accept_with_caps(
+            duplicate,
+            0,
+            Role::GlobalFill,
+            &mut selected,
+            &mut used,
+            64,
+            1024,
+            AcceptPass::Baseline,
+            &mut trace,
+        );
+        assert_eq!(accepted, 0);
+        let (rows, _) = trace.render_rows();
+        assert_eq!(candidate_row(&rows, 0)["events"][0]["clip"], "blocked");
+
+        let mut broken = item("f3", "b.rs", 3, 1.0, "entity", 0, "abcdef");
+        if let ContentRange::Text {
+            end_byte_offset, ..
+        } = &mut broken.content_range
+        {
+            *end_byte_offset += 1;
+        }
+        let mut trace = StageTrace::test_trace(20);
+        trace.candidate(0, &broken);
+        let mut selected = Vec::new();
+        let mut used = 0usize;
+        let accepted = super::accept_with_caps(
+            broken,
+            0,
+            Role::GlobalFill,
+            &mut selected,
+            &mut used,
+            64,
+            1024,
+            AcceptPass::Baseline,
+            &mut trace,
+        );
+        assert_eq!(accepted, 1);
+        let (rows, _) = trace.render_rows();
+        assert_eq!(
+            candidate_row(&rows, 0)["events"][0]["clip"],
+            "length_mismatch"
+        );
+    }
+
+    #[test]
+    fn select_traced_merges_duplicate_candidate_identity() {
+        let duplicate = item("same", "a.rs", 1, 1.0, "entity", 0, "alpha");
+        let mut trace = StageTrace::test_trace(20);
+        let selected = super::select_traced(
+            vec![duplicate.clone(), duplicate],
+            "alpha",
+            4,
+            1024,
+            true,
+            true,
+            RecoveryOptions {
+                entity_continuation: false,
+                path_facet_reserve: false,
+                facet_source_completion: false,
+                targeted_evidence: false,
+                answerability_reserve: false,
+            },
+            &mut trace,
+        );
+        assert_eq!(ids(&selected), ["same"]);
+        let (rows, _) = trace.render_rows();
+        let candidates = rows
+            .iter()
+            .filter(|row| row["row"] == "candidate")
+            .collect::<Vec<_>>();
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0]["merged_duplicates"], 1);
+    }
+
+    #[test]
+    fn traced_entity_companion_uses_its_original_candidate_index() {
+        let mut trace = StageTrace::test_trace(20);
+        let selected = super::select_traced(
+            vec![
+                item("parent", "same.rs", 1, 10.0, "entity", 0, "alpha"),
+                item("later", "later.rs", 3, 8.0, "other", 0, "later"),
+                item("companion", "same.rs", 2, 0.0, "entity", 5, "beta"),
+            ],
+            "alpha",
+            64,
+            1024,
+            true,
+            true,
+            A1,
+            &mut trace,
+        );
+        assert_eq!(ids(&selected), ["parent", "companion", "later"]);
+        let (rows, _) = trace.render_rows();
+        assert_eq!(candidate_row(&rows, 2)["fragment_id"], "companion");
+        let kept = candidate_row(&rows, 2)["events"]
+            .as_array()
+            .expect("events array")
+            .iter()
+            .flat_map(|e| e["kept"].as_array().expect("kept array"))
+            .collect::<Vec<_>>();
+        assert!(
+            kept.iter()
+                .any(|piece| { piece["role"].as_str() == selected[1].coverage_group.as_deref() })
+        );
+    }
+
+    #[test]
+    fn traced_facet_source_uses_its_original_candidate_index() {
+        let mut trace = StageTrace::test_trace(20);
+        let selected = super::select_traced(
+            vec![
+                item(
+                    "c1",
+                    "src/PayrollAudit/File.cs",
+                    50,
+                    1.0,
+                    "c1",
+                    0,
+                    "payroll",
+                ),
+                with_facet_routes(
+                    item("facet", "src/History.sql", 100, 0.1, "facet", 0, "holiday"),
+                    &["facet-01", "facet-02"],
+                ),
+            ],
+            "payroll audit",
+            3,
+            24576,
+            true,
+            true,
+            FACET_C1,
+            &mut trace,
+        );
+        assert_eq!(ids(&selected)[0], "facet");
+        let (rows, _) = trace.render_rows();
+        assert_eq!(candidate_row(&rows, 1)["fragment_id"], "facet");
+        assert!(
+            candidate_row(&rows, 1)["events"]
+                .as_array()
+                .expect("events array")
+                .iter()
+                .flat_map(|event| event["kept"].as_array().expect("kept array"))
+                .any(|piece| { piece["role"].as_str() == selected[0].coverage_group.as_deref() })
+        );
+    }
+
+    #[test]
+    fn trace_candidate_storage_is_capped_to_canonical_prefix() {
+        let mut trace = StageTrace::test_trace(4);
+        for index in 0..10 {
+            let candidate = item(
+                &format!("f{index}"),
+                "a.rs",
+                index,
+                1.0,
+                &format!("e{index}"),
+                0,
+                "x",
+            );
+            trace.candidate(index, &candidate);
+        }
+        let (rows, overflow) = trace.render_rows();
+        assert!(overflow);
+        assert!(rows.len() <= 4);
+        assert_eq!(rows[0]["candidate"], 0);
+        assert_eq!(rows[1]["candidate"], 1);
+        assert_eq!(rows[2]["candidate"], 2);
+        assert_eq!(rows.last().expect("summary row")["row"], "summary");
+        assert!(
+            rows.last().expect("summary row")["overflow"]
+                .as_bool()
+                .expect("overflow bool")
+        );
+        assert_eq!(rows.last().expect("summary row")["candidates"], 3);
+    }
+
+    #[test]
+    fn trace_records_never_visited_candidates() {
+        let first = item("f1", "a.rs", 1, 1.0, "e1", 0, "alpha");
+        let second = item("f2", "b.rs", 2, 0.5, "e2", 0, "beta");
+        let mut trace = StageTrace::test_trace(20);
+        let selected = super::select_traced(
+            vec![first, second],
+            "alpha",
+            1,
+            1024,
+            true,
+            true,
+            RecoveryOptions {
+                entity_continuation: false,
+                path_facet_reserve: false,
+                facet_source_completion: false,
+                targeted_evidence: false,
+                answerability_reserve: false,
+            },
+            &mut trace,
+        );
+        assert_eq!(ids(&selected), ["f1"]);
+        let (rows, overflow) = trace.render_rows();
+        assert!(!overflow);
+        assert_eq!(rows[0]["fate"], "accepted");
+        assert_eq!(rows[1]["fate"], "never_visited");
+        assert_eq!(rows[1]["reason"], "pool_not_reached");
     }
 }

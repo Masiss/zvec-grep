@@ -333,6 +333,7 @@ pub(super) fn reserve_actions(
                 tier: candidate.tier,
                 kind: candidate.kind,
             },
+            candidate: candidates[candidate.candidate_index].index,
         });
         selected_items.push(item);
         let stop = candidate.raw_exact
@@ -510,6 +511,7 @@ mod tests {
             item,
             coverage: 0.0,
             order,
+            index: order,
         }
     }
 
@@ -517,6 +519,7 @@ mod tests {
         Planned {
             item,
             role: Role::GlobalFill,
+            candidate: 0,
         }
     }
 
