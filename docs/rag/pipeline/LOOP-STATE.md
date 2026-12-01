@@ -41,6 +41,25 @@ P5 remains provisional: κ 0.55 < 0.70, and that κ comes from one **worker-agen
 
 Two repeats each: `add-both` (FLOW + RELEVANCE) **775, 775**; full five-flag `add-all` **770, 770**. This is repeatable on the measured assertion proxy, but is not yet a product-default decision; P5/L2 and a broader regression gate remain.
 
+## Where 2026-12-01 left the loop
+
+Closed today, each with a receipt under `../receipts/`: owner nomination (NEGATIVE, −7 599 B and
+171 → 164 complete, owner gold identical), behaviour-query rewrite (NEGATIVE, `on` ≡ `placebo`), behaviour
+cards (NEGATIVE, `bag_null` ties the treatment exactly), identifier lane (NEGATIVE, 4/4 definition-site
+tasks both arms, reverted), cross-encoder (NEGATIVE, 6/22 = RRF), member completion (PARTIAL, only the
+512 B dose gains, 171 → 173), declaration gate on the 240 set (PARTIAL, +2 665 B but 171 → 170).
+
+The one positive result is task-level and unshipped: a prose cap of 15 % of the byte budget moved
+**strict first-pack success 2/8 → 4/8** on eight blind-reader tasks on a fresh repository, with prose
+falling 42 % → 18 % of pack bytes and D7/D8 regressing. The code was reverted; the measurement is in
+`../receipts/dogfood-20261201/RESULT.md`.
+
+State of the reasoning: `92,3 %` of gold sits in owners the pipeline already loads, `76,1 %` is delivered,
+and the oracle over *loaded* owners reaches only 173 complete cases against 203 over the whole index. The
+binding constraint is therefore not reach and not budget but **what a delivery unit is** — 27 cases are
+owner-complete and pack-incomplete because the deciding body is not a unit the pipeline can deliver
+(`PIPELINE-LOSS-STATE.md` §11).
+
 ## Rules in force
 
 Two CPU jobs · one writer per worktree · scratch under `./.tmp` · controls before interpretation · never rebase a frozen gate after seeing results · every claim names its coordinate system · a fail triggers diagnosis and a new prereg, not a verdict rescue.
