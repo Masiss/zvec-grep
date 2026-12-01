@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "explainer",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/masis/.cache/zvec-grep/rag-diagram-20261130/candidate.archify.md",
+    "sha256": "9f0da85b074d22b586ce3d518ec1e9f91d63a67d76b1d6d65995d920faf63ff6",
+    "bytes": 38380
+  },
+  "artifact": {
+    "path": "/home/masis/src/zvec-grep/docs/rag/diagrams/rag-pipeline-and-stage-loss-20261201.html",
+    "sha256": "3fa847f8fd72b27bf66a2f2d3a5ea52f5eb8fb63f855054dbdafddc77b6a9376",
+    "bytes": 2539063
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "not-run"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/masis/src/zvec-grep/docs/rag/diagrams/rag-pipeline-and-stage-loss-20261201.finalize.json",
+    "summaryReceipt": "/home/masis/src/zvec-grep/docs/rag/diagrams/rag-pipeline-and-stage-loss-20261201.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.2",
+    "availableVersion": "3.3.2",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-30T14:02:24.936Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1557,
+  "browserCheck": {
+    "requested": false,
+    "ran": false
+  }
+}

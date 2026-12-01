@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "10d74221-fa11-484c-83e7-6668388fc9b9",
+  "status": "current",
+  "command": "deliver",
+  "type": "explainer",
+  "input": "/home/masis/.cache/zvec-grep/rag-diagram-20261130/candidate.archify.md",
+  "output": "/home/masis/src/zvec-grep/docs/rag/diagrams/rag-pipeline-and-stage-loss-20261201.html",
+  "specification": {
+    "sha256": "9f0da85b074d22b586ce3d518ec1e9f91d63a67d76b1d6d65995d920faf63ff6",
+    "bytes": 38380
+  },
+  "artifact": {
+    "sha256": "3fa847f8fd72b27bf66a2f2d3a5ea52f5eb8fb63f855054dbdafddc77b6a9376",
+    "bytes": 2539063
+  },
+  "explainer": {
+    "preparedSha256": "f5fbc3259ff829614594ee00c9590f8070e415a5acef652fe55354d41054d0ac",
+    "dependencies": [
+      {
+        "kind": "repository",
+        "id": "scan-flow",
+        "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "6b2fbaaf1163bc6d8154d16ef518f4753f12d1e0711487fd12df9a55c266db6f",
+        "bytes": 218358
+      },
+      {
+        "kind": "repository",
+        "id": "scan-policy",
+        "path": "rust/crates/zg-engine/src/file_selection/policy.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "a58a59130b57d3988fa5ae585343ea25d446c457b57c0f239cbff4ec6caffc75",
+        "bytes": 20135
+      },
+      {
+        "kind": "repository",
+        "id": "ledger-write",
+        "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "6b2fbaaf1163bc6d8154d16ef518f4753f12d1e0711487fd12df9a55c266db6f",
+        "bytes": 218358
+      },
+      {
+        "kind": "repository",
+        "id": "extract-route",
+        "path": "rust/crates/zg-engine/src/extraction/service.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "8ffd223da088a987bc2b0f61cecb945fb29bf11ab1e500bba3a99db25563917b",
+        "bytes": 9625
+      },
+      {
+        "kind": "repository",
+        "id": "extract-grammar",
+        "path": "rust/crates/zg-engine/src/extraction/code.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "14fdad85598a0d5bcc971041b928d6b05e9a9329990f61d18bea48673245e814",
+        "bytes": 82377
+      },
+      {
+        "kind": "repository",
+        "id": "chunk",
+        "path": "rust/crates/zg-engine/src/extraction/code.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "14fdad85598a0d5bcc971041b928d6b05e9a9329990f61d18bea48673245e814",
+        "bytes": 82377
+      },
+      {
+        "kind": "repository",
+        "id": "entity-id",
+        "path": "rust/crates/zg-engine/src/domain/entity.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "0af9d3c013abca77b59d7e73313b17f3dcfc3ae3b50ea4036b1aa5afdfe49358",
+        "bytes": 4409
+      },
+      {
+        "kind": "repository",
+        "id": "entity-bind",
+        "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "6b2fbaaf1163bc6d8154d16ef518f4753f12d1e0711487fd12df9a55c266db6f",
+        "bytes": 218358
+      },
+      {
+        "kind": "repository",
+        "id": "model",
+        "path": "rust/crates/zg-engine/src/models/catalog/entries.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "5026c728136622911d2f30cdba0ae0efd072479941d405a796bf4e38d69c6a73",
+        "bytes": 32818
+      },
+      {
+        "kind": "repository",
+        "id": "store-schema",
+        "path": "rust/crates/zg-engine/src/storage/fragments/mod.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "dd8af84747519fd9b98d162d6e932ee578290846dd72a720011c04901e37c438",
+        "bytes": 29991
+      },
+      {
+        "kind": "repository",
+        "id": "store-filters",
+        "path": "rust/crates/zg-engine/src/storage/fragments/mod.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "dd8af84747519fd9b98d162d6e932ee578290846dd72a720011c04901e37c438",
+        "bytes": 29991
+      },
+      {
+        "kind": "repository",
+        "id": "wal",
+        "path": "rust/crates/zg-engine/src/storage/graph/mod.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "5c397b01991b521fa1f24f1d9407db0974d565ce8028187927db6861444b4a71",
+        "bytes": 5244
+      },
+      {
+        "kind": "repository",
+        "id": "version",
+        "path": "rust/crates/zg-engine/src/workspace/mod.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "6a58e048a37bb6e717d54ecc6f9be46833bd3bc3f0c1c80dd8acec4691061929",
+        "bytes": 11003
+      },
+      {
+        "kind": "repository",
+        "id": "manifest",
+        "path": "rust/crates/zg-engine/src/workspace/manifest.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "b147d372e1cfd1dac3c5ae5cec8046777e397f1d4fa5d5f204e8f36cc6e8ab4d",
+        "bytes": 59547
+      },
+      {
+        "kind": "repository",
+        "id": "refresh",
+        "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "6b2fbaaf1163bc6d8154d16ef518f4753f12d1e0711487fd12df9a55c266db6f",
+        "bytes": 218358
+      },
+      {
+        "kind": "repository",
+        "id": "clean-scan",
+        "path": "rust/crates/zg-engine/src/pipelines/indexing/clean_scan.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "8adf16ce228ac41b64d54b238a9c4a0bdde496c8d53580457b59738c9f43ebd6",
+        "bytes": 24575
+      },
+      {
+        "kind": "repository",
+        "id": "reuse-vector",
+        "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "6b2fbaaf1163bc6d8154d16ef518f4753f12d1e0711487fd12df9a55c266db6f",
+        "bytes": 218358
+      },
+      {
+        "kind": "repository",
+        "id": "transport",
+        "path": "rust/crates/zg-cli/src/lib.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "93a2f6faedf0a028d29b1592a8d266be5db7c26d149b360bb06d5aa489519622",
+        "bytes": 126274
+      },
+      {
+        "kind": "repository",
+        "id": "no-budget",
+        "path": "rust/crates/zg-engine/src/api/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "b6a5b7a402b20d6f965e18f9cd8143e28c0fdb0f833f85fbbf88602b42972e52",
+        "bytes": 29697
+      },
+      {
+        "kind": "repository",
+        "id": "groups",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "recall",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "3d17c24411d5681667a4f8702ec4200126412a35b23875629bd60bd35f7a5980",
+        "bytes": 96350
+      },
+      {
+        "kind": "repository",
+        "id": "recall-loop",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "3d17c24411d5681667a4f8702ec4200126412a35b23875629bd60bd35f7a5980",
+        "bytes": 96350
+      },
+      {
+        "kind": "repository",
+        "id": "rrf",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/pipeline.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "3d17c24411d5681667a4f8702ec4200126412a35b23875629bd60bd35f7a5980",
+        "bytes": 96350
+      },
+      {
+        "kind": "repository",
+        "id": "rank",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "e0a63a501fab1d0f98b246e40560fd781a65063dfc56cd24bf56d2d59c57574b",
+        "bytes": 12991
+      },
+      {
+        "kind": "repository",
+        "id": "selection-policy",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "selector",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "request-budget",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "cursor",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "pack-budget",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "verify",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "bom",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "repository",
+        "id": "assemble",
+        "path": "rust/crates/zg-engine/src/api/evidence.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "f9f233db907b16c765bf45186c045f83cc21c4e08d7bc6e04ed14f232dc4449b",
+        "bytes": 28472
+      },
+      {
+        "kind": "repository",
+        "id": "status",
+        "path": "rust/crates/zg-engine/src/pipelines/indexed_search/context.rs",
+        "revision": "5390e0ca5b535c25597f348d62bb66967d0b45d4",
+        "sha256": "9257651b174fde5756917a0e2a90c723d35857cd3c4b7867b45a4e05b1069c7b",
+        "bytes": 75340
+      },
+      {
+        "kind": "diagram-spec",
+        "id": "index-flow",
+        "inline": true,
+        "sha256": "7f870a8c0dfc85b084fc5f3ddd41521861eb04c15fe119361ba662ce58ade93f",
+        "bytes": 1717
+      },
+      {
+        "kind": "diagram-spec",
+        "id": "query-flow",
+        "inline": true,
+        "sha256": "6ddde968570d96f83b91c14e01973d5bba85cfec892a8dd5e5d19df1d5c843b0",
+        "bytes": 2138
+      }
+    ]
+  }
+}
