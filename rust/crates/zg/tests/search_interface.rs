@@ -14,6 +14,35 @@ fn run(root: &std::path::Path, arguments: &[&str]) -> Output {
         .expect("run zg")
 }
 
+fn uninitialized_workspace() -> tempfile::TempDir {
+    let root = tempfile::tempdir().expect("workspace");
+    let root_path = std::fs::canonicalize(root.path()).expect("workspace root");
+    let home = root_path.join(".zvec-grep");
+    std::fs::create_dir_all(&home).expect("workspace metadata directory");
+    let manifest = serde_json::json!({
+        "sourceRoot": {
+            "recordedPath": root_path.to_string_lossy(),
+            "recordedUsername": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok(),
+        },
+        "scan": {},
+        "indexVersion": null,
+        "createdTime": 0,
+        "updatedTime": 0,
+        "index": { "state": "uninitialized" }
+    });
+    std::fs::write(
+        home.join("manifest.json"),
+        serde_json::to_vec(&manifest).expect("workspace manifest"),
+    )
+    .expect("save uninitialized workspace");
+    root
+}
+
+fn assert_no_index(root: &std::path::Path) {
+    assert!(!root.join(".zvec-grep/index").exists());
+    assert!(!root.join(".zvec-grep/authorization.json").exists());
+}
+
 #[test]
 fn command_shaped_queries_warn_once_and_still_search() {
     let root = tempfile::tempdir().expect("workspace");
@@ -181,7 +210,7 @@ const TEXT_FALLBACK_NOTICE: &str =
 
 #[test]
 fn file_lookup_prints_ranked_path_matches_in_every_client_mode_without_a_daemon() {
-    let root = tempfile::tempdir().expect("workspace");
+    let root = uninitialized_workspace();
     for file in [
         "auth.ts",
         "src/auth.ts",
@@ -223,7 +252,7 @@ fn file_lookup_prints_ranked_path_matches_in_every_client_mode_without_a_daemon(
             assert_eq!(actual, expected, "{args:?}");
         }
     }
-    assert!(!root.path().join(".zvec-grep").exists());
+    assert_no_index(root.path());
     assert!(!root.path().join("state").exists());
 }
 
@@ -282,7 +311,7 @@ fn explicit_routes_continue_to_indexed_search() {
 
 #[test]
 fn path_queries_use_current_literal_text_and_truthful_no_matches_without_an_index() {
-    let root = tempfile::tempdir().expect("workspace");
+    let root = uninitialized_workspace();
     for (file, content) in [
         (
             "src/notes.md",
@@ -327,13 +356,13 @@ fn path_queries_use_current_literal_text_and_truthful_no_matches_without_an_inde
             );
         }
     }
-    assert!(!root.path().join(".zvec-grep").exists());
+    assert_no_index(root.path());
     assert!(!root.path().join("state").exists());
 }
 
 #[test]
 fn path_lookup_reports_file_and_text_truncation_without_indexing_in_all_modes() {
-    let root = tempfile::tempdir().expect("workspace");
+    let root = uninitialized_workspace();
     let contract_path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compat/cli/path-lookup.json");
     let contract =
@@ -374,13 +403,13 @@ fn path_lookup_reports_file_and_text_truncation_without_indexing_in_all_modes() 
         assert!(stderr.contains("coverage is incomplete"), "{stderr}");
         assert!(!stderr.contains("No index found"), "{stderr}");
     }
-    assert!(!root.path().join(".zvec-grep").exists());
+    assert_no_index(root.path());
     assert!(!root.path().join("state").exists());
 }
 
 #[test]
 fn path_lookup_deduplicates_entities_beyond_100_files_in_every_mode() {
-    let root = tempfile::tempdir().expect("workspace");
+    let root = uninitialized_workspace();
     for index in 0..101 {
         let repeated = if index == 100 { "  // auth.ts\n" } else { "" };
         std::fs::write(
@@ -427,13 +456,13 @@ fn path_lookup_deduplicates_entities_beyond_100_files_in_every_mode() {
             100
         );
     }
-    assert!(!root.path().join(".zvec-grep").exists());
+    assert_no_index(root.path());
     assert!(!root.path().join("state").exists());
 }
 
 #[test]
 fn path_lookup_smart_case_highlights_only_literal_matches_in_every_mode() {
-    let root = tempfile::tempdir().expect("workspace");
+    let root = uninitialized_workspace();
     std::fs::write(root.path().join("refs.txt"), "auth.ts\nAUTH.ts\nAUTHXts\n")
         .expect("source references");
     for mode in ["direct", "server", "auto"] {
@@ -453,13 +482,13 @@ fn path_lookup_smart_case_highlights_only_literal_matches_in_every_mode() {
             "{mode}"
         );
     }
-    assert!(!root.path().join(".zvec-grep").exists());
+    assert_no_index(root.path());
     assert!(!root.path().join("state").exists());
 }
 
 #[test]
 fn path_lookup_deduplicates_symbols_before_the_limit_and_highlights_only_matching_text() {
-    let root = tempfile::tempdir().expect("workspace");
+    let root = uninitialized_workspace();
     std::fs::write(
         root.path().join("refs.ts"),
         "export function load() {\n  const first = 'src/auth.ts';\n  const second = 'src/auth.ts';\n  return first + second;\n}\n\nexport function other() {\n  return 'src/auth.ts';\n}\n",
