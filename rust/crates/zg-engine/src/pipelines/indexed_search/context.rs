@@ -5,6 +5,7 @@ use std::{
     env, fs,
     io::Read,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 use crate::{
@@ -30,6 +31,7 @@ use super::pipeline::{
     SearchEmbeddingRuntime, SearchHit, SearchPlan, SearchPlanResult, search_workspace_index,
 };
 use super::selection::{SelectionMode, SelectionPolicy};
+use super::stage_trace::{ClipReport, StageTrace};
 
 const DEFAULT_CONTEXT_LIMIT: usize = 10;
 const DEFAULT_CONTEXT_TOTAL_LIMIT: usize = 30;
@@ -228,8 +230,7 @@ fn build_context_result(
         .zip(groups)
         .map(|(search, group)| search_plan_to_context_items(search, workspace.source_root(), group))
         .collect::<Result<Vec<_>, _>>()?;
-    super::pipeline::dump_stage(
-        "context_group_items",
+    super::pipeline::dump_stage_lazy("context_group_items", || {
         group_items
             .iter()
             .flatten()
@@ -246,8 +247,8 @@ fn build_context_result(
                     "query_groups": item.query_groups,
                 })
             })
-            .collect(),
-    );
+            .collect()
+    });
     let coverage_groups = groups
         .iter()
         .filter(|group| group.role == ContextQueryGroupRole::Primary)
@@ -258,6 +259,7 @@ fn build_context_result(
     // here instead of by an if/else ladder reading process state at several depths.
     let policy = SelectionPolicy::from_env();
     policy.log_warnings();
+    let mut stage_trace = StageTrace::new();
     let candidates_offered = group_items.iter().map(Vec::len).sum::<usize>();
     let mut items = match policy.mode {
         SelectionMode::Coverage => coverage_budget_select(
@@ -266,15 +268,23 @@ fn build_context_result(
             policy.item_budget,
             policy.coverage_byte_cap(),
         ),
-        SelectionMode::Fragment => {
-            fragment_budget_select(flat_items(), &request.display_query, &policy)
-        }
+        SelectionMode::Fragment => fragment_budget_select(
+            flat_items(),
+            &request.display_query,
+            &policy,
+            &mut stage_trace,
+        ),
         SelectionMode::BudgetSelect => rag_budget_select(flat_items(), &policy),
         SelectionMode::Legacy => select_and_rank_context_items(
             group_items.iter().flatten().cloned().collect(),
             &coverage_groups,
         ),
     };
+    stage_trace.selector_summary(
+        &items,
+        candidates_offered,
+        policy.mode == SelectionMode::Fragment,
+    );
     let mut direct_changed = false;
     let mut direct_deduplicated = 0usize;
     if super::direct_file::enabled()
@@ -296,6 +306,7 @@ fn build_context_result(
             paths,
             &items,
             direct_group.as_ref(),
+            &mut stage_trace,
         );
         items = transformed;
         direct_changed = changed;
@@ -311,6 +322,18 @@ fn build_context_result(
     let delivered = delivered_surface(&items, &policy, request.budget);
     // P0-2: a delivered range is compared with the bytes on disk before it is reported as fresh.
     let delivery = verify_delivered_ranges(workspace.source_root(), &mut items);
+    stage_trace.extra_lazy(|| {
+        serde_json::json!({
+            "row": "delivery",
+            "v": 1,
+            "delivered_items": items.len(),
+            "delivered_bytes": items.iter().map(|item| item.content.len()).sum::<usize>(),
+            "budget_truncated": budget_truncated,
+            "verified": delivery.verified,
+            "stale": delivery.stale,
+            "index_only": delivery.index_only,
+        })
+    });
     if delivery.stale > 0 {
         // The same status the section below derives from; set here so `context_status` sees it.
     }
@@ -328,6 +351,7 @@ fn build_context_result(
             &policy,
             direct_changed,
             direct_deduplicated,
+            &mut stage_trace,
         ) {
             Ok(written) if written < items.len() => {
                 pack_gap = Some(ContextGap {
@@ -352,8 +376,7 @@ fn build_context_result(
             item.trace = None;
         }
     }
-    super::pipeline::dump_stage(
-        "context_selected",
+    super::pipeline::dump_stage_lazy("context_selected", || {
         items
             .iter()
             .map(|item| {
@@ -372,8 +395,9 @@ fn build_context_result(
                     "trace": item.trace,
                 })
             })
-            .collect(),
-    );
+            .collect()
+    });
+    stage_trace.flush();
     let timings = searches
         .iter()
         .flat_map(|search| search.timings.iter().cloned())
@@ -700,15 +724,30 @@ pub(super) fn clip_fragment_overlap(
     item: ContextItem,
     selected: &[ContextItem],
 ) -> Vec<ContextItem> {
+    clip_fragment_overlap_with_report(item, selected).0
+}
+
+/// Same clipping, plus the trace-only report of the fail-closed reason and the
+/// absolute source ranges removed. Selection behavior is unchanged.
+pub(super) fn clip_fragment_overlap_with_report(
+    item: ContextItem,
+    selected: &[ContextItem],
+) -> (Vec<ContextItem>, ClipReport) {
     let Some((start, end)) = context_byte_offsets(&item.content_range) else {
-        return vec![item];
+        return (vec![item], ClipReport::fail("no_byte_offsets"));
     };
     let len = item.content.len();
-    if end < start
-        || end.saturating_sub(start) != len
-        || !matches!(item.content_range, ContentRange::Text { .. })
-    {
-        return vec![item];
+    let fail_closed = if !matches!(item.content_range, ContentRange::Text { .. }) {
+        Some("non_text_range")
+    } else if end < start {
+        Some("invalid_range")
+    } else if end.saturating_sub(start) != len {
+        Some("length_mismatch")
+    } else {
+        None
+    };
+    if let Some(reason) = fail_closed {
+        return (vec![item], ClipReport::fail(reason));
     }
     let mut blocked = Vec::new();
     for other in selected.iter().filter(|other| same_source(&item, other)) {
@@ -724,12 +763,12 @@ pub(super) fn clip_fragment_overlap(
             continue;
         }
         if !item.content.is_char_boundary(from) || !item.content.is_char_boundary(to) {
-            return vec![item];
+            return (vec![item], ClipReport::fail("char_boundary"));
         }
         blocked.push((from, to));
     }
     if blocked.is_empty() {
-        return vec![item];
+        return (vec![item], ClipReport::default());
     }
     blocked.sort_unstable();
     let mut merged: Vec<(usize, usize)> = Vec::new();
@@ -744,7 +783,7 @@ pub(super) fn clip_fragment_overlap(
     }
     let mut remainders = Vec::new();
     let mut cursor = 0usize;
-    for (from, to) in merged {
+    for &(from, to) in &merged {
         if from > cursor {
             remainders.push((cursor, from));
         }
@@ -770,7 +809,17 @@ pub(super) fn clip_fragment_overlap(
         piece.excerpt_range = Some(range);
         clipped.push(piece);
     }
-    clipped
+    (
+        clipped,
+        ClipReport {
+            fail_closed: None,
+            blocked: true,
+            removed: merged
+                .iter()
+                .map(|(from, to)| (start + from, start + to))
+                .collect(),
+        },
+    )
 }
 
 #[cfg(test)]
@@ -783,11 +832,12 @@ fn fragment_budget_select(
     items: Vec<ContextItem>,
     query: &str,
     policy: &SelectionPolicy,
+    trace: &mut StageTrace,
 ) -> Vec<ContextItem> {
     let Some(recovery) = policy.recovery() else {
         return items;
     };
-    super::fragment_recovery::select(
+    super::fragment_recovery::select_traced(
         items,
         query,
         policy.item_budget,
@@ -795,6 +845,7 @@ fn fragment_budget_select(
         policy.rank_only,
         policy.fragment_flow,
         recovery,
+        trace,
     )
 }
 
@@ -1068,6 +1119,7 @@ fn write_verified_pack(
     policy: &SelectionPolicy,
     direct_changed: bool,
     direct_deduplicated: usize,
+    trace: &mut StageTrace,
 ) -> Result<usize, String> {
     let requests = items
         .iter()
@@ -1099,16 +1151,93 @@ fn write_verified_pack(
         })
         .collect::<Vec<_>>();
     let budget = pack_verification_budget(policy, items.len(), direct_changed);
-    let mut pack = assemble_evidence(root, &requests, budget).map_err(|error| error.to_string())?;
+    let mut pack = match assemble_evidence(root, &requests, budget) {
+        Ok(pack) => pack,
+        Err(error) => {
+            trace.extra_lazy(|| {
+                serde_json::json!({
+                    "row": "writer",
+                    "v": 1,
+                    "requests": requests.len(),
+                    "assemble_error": error.to_string(),
+                    "direct_changed": direct_changed,
+                })
+            });
+            return Err(error.to_string());
+        }
+    };
+    let assemble_deduplicated = pack.deduplicated;
     if direct_changed {
         pack.deduplicated = direct_deduplicated;
     }
+    let final_field = pack.deduplicated;
+    let packed_items = pack.items.len();
     let mut text = serde_json::to_string_pretty(&pack)
         .map_err(|error| format!("cannot serialize evidence pack: {error}"))?;
     if direct_changed {
         text.push('\n');
     }
-    fs::write(path, text).map_err(|error| format!("cannot write evidence pack: {error}"))?;
+    if let Err(error) = fs::write(path, text.as_bytes()) {
+        let message = format!("cannot write evidence pack: {error}");
+        trace.extra_lazy(|| {
+            serde_json::json!({
+                "row": "writer_failure",
+                "v": 1,
+                "requests": requests.len(),
+                "direct_changed": direct_changed,
+                "error": message,
+            })
+        });
+        return Err(message);
+    }
+    trace.extra_lazy(|| {
+        let pack_bytes = pack
+            .items
+            .iter()
+            .map(|item| item.content.len())
+            .sum::<usize>();
+        let gap_count = pack.gaps.len();
+        let gap_codes = pack
+            .gaps
+            .iter()
+            .map(|gap| format!("{:?}", gap.code))
+            .collect::<Vec<_>>();
+        let fragment_items = items
+            .iter()
+            .filter(|item| item.fragment_id.is_some())
+            .count();
+        let direct_items = items.len() - fragment_items;
+        let fragment_bytes = items
+            .iter()
+            .filter(|item| item.fragment_id.is_some())
+            .map(|item| item.content.len())
+            .sum::<usize>();
+        let direct_bytes = items
+            .iter()
+            .filter(|item| item.fragment_id.is_none())
+            .map(|item| item.content.len())
+            .sum::<usize>();
+        let pack_sha256 = sha256_hex(text.as_bytes());
+        serde_json::json!({
+            "row": "writer",
+            "v": 1,
+            "requests": requests.len(),
+            "packed_items": packed_items,
+            "pack_bytes": pack_bytes,
+            "gaps": gap_count,
+            "gap_codes": gap_codes,
+            "assemble_deduplicated": assemble_deduplicated,
+            "written_deduplicated": direct_deduplicated,
+            "final_field": final_field,
+            "direct_changed": direct_changed,
+            "pack_sha256": pack_sha256,
+            "fragment_items": fragment_items,
+            "direct_items": direct_items,
+            "fragment_bytes": fragment_bytes,
+            "direct_bytes": direct_bytes,
+            "written": packed_items,
+        })
+    });
     Ok(pack.items.len())
 }
 
@@ -1365,9 +1494,283 @@ fn shifted_text_range(range: TextRange, shift: usize) -> Result<TextRange, Engin
     .map_err(|error| EngineError::storage_failure(format!("invalid BOM-adjusted range: {error}")))
 }
 
+
+/// `ZVEC_RAG_MEMBER_COMPLETE` (off by default): extend a delivered fragment slice outward inside
+/// its own entity by at most [`MEMBER_COMPLETE_MAX_EXTRA_BYTES`] bytes, so the answer is not cut
+/// off by a window that ends mid-member. This is a *bounded neighbourhood* rule, not "deliver the
+/// whole entity": the cap keeps a 34 KB class from displacing the rest of the pack.
+///
+/// Motivation (measured, 240-case set, 2026-12-01): of the 14 447 B that reach a loaded entity and
+/// then stop, 99,96 % sit in regions of that entity that no window covers, and 63 % are within
+/// 2 KB of the nearest window; 70 % of the band is in two 34-41 KB C# classes.
+const MEMBER_COMPLETE_SWITCH: &str = "ZVEC_RAG_MEMBER_COMPLETE";
+/// Largest number of extra bytes one item may gain from the extension.
+const MEMBER_COMPLETE_MAX_EXTRA_BYTES: usize = 2048;
+
+fn member_complete_mode() -> bool {
+    matches!(
+        super::selection::parse_flag(env::var(MEMBER_COMPLETE_SWITCH).ok().as_deref()),
+        Some(true)
+    )
+}
+
+/// Expands `[start, end)` outward inside `text`, forward first, for at most `max_extra` bytes.
+/// Stays inside the buffer, snaps to UTF-8 boundaries, and never shrinks the input span.
+fn extend_span(
+    text: &str,
+    start: usize,
+    end: usize,
+    max_extra: usize,
+    enabled: bool,
+) -> (usize, usize) {
+    if !enabled || max_extra == 0 || end <= start || end > text.len() {
+        return (start, end);
+    }
+    let mut new_end = (end + max_extra).min(text.len());
+    while new_end > end && !text.is_char_boundary(new_end) {
+        new_end -= 1;
+    }
+    let remaining = max_extra.saturating_sub(new_end - end);
+    let mut new_start = start.saturating_sub(remaining);
+    while new_start < start && !text.is_char_boundary(new_start) {
+        new_start += 1;
+    }
+    (new_start, new_end)
+}
+
+/// `ZVEC_RAG_MEMBER_COMPLETE_BYTES` overrides the per-item cap for dose-response runs; anything
+/// unparsable or above [`MEMBER_COMPLETE_MAX_EXTRA_BYTES`] falls back to the constant.
+fn member_complete_budget() -> usize {
+    env::var("ZVEC_RAG_MEMBER_COMPLETE_BYTES")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<usize>().ok())
+        .filter(|value| *value > 0 && *value <= MEMBER_COMPLETE_MAX_EXTRA_BYTES)
+        .unwrap_or(MEMBER_COMPLETE_MAX_EXTRA_BYTES)
+}
+
+/// `ZVEC_RAG_MEMBER_COMPLETE_MIN_ENTITY` (default 0): only widen when the enclosing entity is at
+/// least this large. Set to `8192` to keep the widening away from small entities, where it can only
+/// displace gold; 70 % of the slice band lives in two 34-41 KB classes.
+fn member_complete_min_entity() -> usize {
+    env::var("ZVEC_RAG_MEMBER_COMPLETE_MIN_ENTITY")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<usize>().ok())
+        .unwrap_or(0)
+}
+
+fn member_complete_span(text: &str, start: usize, end: usize, enabled: bool) -> (usize, usize) {
+    if !enabled || text.len() < member_complete_min_entity() {
+        return (start, end);
+    }
+    extend_span(text, start, end, member_complete_budget(), true)
+}
+
+#[cfg(test)]
+mod member_complete_tests {
+    use super::{extend_span, MEMBER_COMPLETE_MAX_EXTRA_BYTES};
+
+    #[test]
+    fn disabled_is_a_no_op() {
+        assert_eq!(extend_span("abcdefghij", 2, 5, 4, false), (2, 5));
+    }
+
+    #[test]
+    fn extends_forward_first_then_backward() {
+        // 10 bytes, span [2,5): four extra bytes go forward to 9, so nothing is left for the start.
+        assert_eq!(extend_span("abcdefghij", 2, 5, 4, true), (2, 9));
+        // Near the end of the buffer the remainder comes off the front instead.
+        assert_eq!(extend_span("abcdefghij", 2, 9, 4, true), (0, 10));
+    }
+
+    #[test]
+    fn clamps_to_the_buffer() {
+        assert_eq!(extend_span("abcdef", 4, 6, 100, true), (0, 6));
+    }
+
+    #[test]
+    fn respects_utf8_boundaries() {
+        let text = "aé👋z"; // 1 + 2 + 4 + 1 bytes
+        let (start, end) = extend_span(text, 1, 3, 2, true);
+        assert!(text.is_char_boundary(start) && text.is_char_boundary(end));
+        assert!(end <= text.len());
+    }
+
+    #[test]
+    fn cap_is_two_kibibytes() {
+        assert_eq!(MEMBER_COMPLETE_MAX_EXTRA_BYTES, 2048);
+        let text = "x".repeat(8192);
+        assert_eq!(extend_span(&text, 100, 200, MEMBER_COMPLETE_MAX_EXTRA_BYTES, true), (100, 2248));
+    }
+}
+/// `ZVEC_RAG_DECLARATION_UNIT` (off by default): deliver the enclosing declaration of a matched
+/// fragment when it fits [`DECLARATION_UNIT_MAX_BYTES`], instead of only the fragment slice.
+/// `placebo` runs the same gate with the same budget but delivers a shifted window instead.
+const DECLARATION_UNIT_SWITCH: &str = "ZVEC_RAG_DECLARATION_UNIT";
+/// Largest enclosing declaration the gate delivers whole.
+const DECLARATION_UNIT_MAX_BYTES: usize = 8 * 1024;
+
+/// Three-way gate mode. `Placebo` is the control arm: identical budget and delivery shape, but the
+/// range is wrong - see [`placebo_window`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DeclarationUnit {
+    Off,
+    On,
+    Placebo,
+}
+
+fn declaration_unit_mode() -> DeclarationUnit {
+    declaration_unit_switch(env::var(DECLARATION_UNIT_SWITCH).ok().as_deref())
+}
+
+/// Resolves the gate in one place. `placebo` (case-insensitive, surrounding whitespace ignored)
+/// selects the wrong-range arm; the strict `selection::parse_flag` parser selects
+/// [`DeclarationUnit::On`] for `1`/`true`/`yes`/`on`; unset, `0`/`false`/`no`/`off`/empty and any
+/// unrecognised value are [`DeclarationUnit::Off`]. Takes an injected value so the three-way
+/// resolution is unit-testable without mutating the process environment.
+fn declaration_unit_switch(raw: Option<&str>) -> DeclarationUnit {
+    if raw.is_some_and(|value| value.trim().eq_ignore_ascii_case("placebo")) {
+        return DeclarationUnit::Placebo;
+    }
+    match super::selection::parse_flag(raw) {
+        Some(true) => DeclarationUnit::On,
+        Some(false) | None => DeclarationUnit::Off,
+    }
+}
+
+/// Byte length covered by an entity source range, or `None` when it is unbounded.
+fn range_byte_len(range: &Range) -> Option<usize> {
+    match range {
+        Range::Text(range) => range
+            .end_byte_offset()
+            .checked_sub(range.start_byte_offset()),
+        Range::Byte(range) => {
+            usize::try_from(range.end_offset().checked_sub(range.start_offset())?).ok()
+        }
+        Range::Full => None,
+    }
+}
+
+/// The whole range of a loaded entity that fits the declaration cap, or `None` when the entity is
+/// larger or unbounded (a `Range::Full` entity has no delivery bound to check).
+fn declaration_unit_range(entity_source: &Range) -> Option<ContentRange> {
+    (range_byte_len(entity_source)? <= DECLARATION_UNIT_MAX_BYTES)
+        .then_some((*entity_source).into())
+}
+
+/// Files above this size are not read for the placebo window; the gate keeps the `on` delivery.
+const PLACEBO_MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+/// Placebo deliveries that fell back to `on` (file not larger than the declaration, size guard,
+/// unreadable/non-UTF-8 source, or no boundary-safe window). The debug log is the production
+/// signal; the counter lets the fallback tests assert the path was taken.
+static PLACEBO_DEGENERATE_FALLBACKS: AtomicU64 = AtomicU64::new(0);
+
+fn placebo_degenerate(reason: &'static str, file_len: u64, declaration_len: usize) {
+    PLACEBO_DEGENERATE_FALLBACKS.fetch_add(1, Ordering::Relaxed);
+    tracing::debug!(
+        mode = "placebo",
+        fallback = reason,
+        file_bytes = file_len,
+        declaration_bytes = declaration_len,
+        "declaration-unit placebo degrades to on"
+    );
+}
+
+/// Absolute on-disk byte offsets of the declaration (entity source range) as `[start, end)`.
+fn declaration_file_offsets(range: &Range) -> Option<(usize, usize)> {
+    match range {
+        Range::Text(range) => Some((range.start_byte_offset(), range.end_byte_offset())),
+        Range::Byte(range) => Some((
+            usize::try_from(range.start_offset()).ok()?,
+            usize::try_from(range.end_offset()).ok()?,
+        )),
+        Range::Full => None,
+    }
+}
+
+/// Deterministic placebo window in on-disk file byte coordinates.
+///
+/// `declaration` is `[decl_start, decl_end)`, `L` is its length and `file_len > L` is required.
+/// The nominal start is `(decl_end + L) mod (file_len - L)`, which keeps `start + L <= file_len`;
+/// when the window still overlaps the declaration it is advanced once by `L` modulo
+/// `(file_len - L)`. The result is then snapped to UTF-8 boundaries by the caller (inward).
+/// For `file_len >= 3 * L` the window is disjoint from the declaration; `2 * L <= file_len < 3 * L`
+/// can still leave it overlapping, which the gate accepts as the spec's single-advance rule.
+fn placebo_start(declaration: (usize, usize), declaration_len: usize, file_len: usize) -> usize {
+    let modulus = file_len - declaration_len;
+    let mut start = declaration.1.saturating_add(declaration_len) % modulus;
+    if start < declaration.1 && start.saturating_add(declaration_len) > declaration.0 {
+        start = start.saturating_add(declaration_len) % modulus;
+    }
+    start
+}
+
+/// Reads the source file and cuts the placebo window `[start, start + L)` out of it, in on-disk
+/// coordinates. Returns `None` (and records a degenerate fallback) when there is no usable window,
+/// in which case the gate keeps the `on` delivery. `Image` content has no on-disk text to slice.
+fn placebo_target(
+    hit: &SearchHit,
+    workspace_root: &Path,
+    entity_source: &Range,
+    excerpt_range: Option<ContentRange>,
+    declaration_len: usize,
+) -> Option<ContextItemTarget> {
+    if matches!(hit.entity.content(), Content::Image(_)) {
+        placebo_degenerate("image_content", 0, declaration_len);
+        return None;
+    }
+    let path = workspace_root.join(hit.file.relative_path().as_ref());
+    let metadata = fs::metadata(&path).ok()?;
+    if metadata.len() > PLACEBO_MAX_FILE_BYTES {
+        placebo_degenerate("file_over_size_guard", metadata.len(), declaration_len);
+        return None;
+    }
+    let bytes = fs::read(&path).ok()?;
+    let file_len = bytes.len();
+    if file_len <= declaration_len {
+        placebo_degenerate(
+            "file_not_larger_than_declaration",
+            file_len as u64,
+            declaration_len,
+        );
+        return None;
+    }
+    let text = std::str::from_utf8(&bytes).ok()?;
+    let declaration = declaration_file_offsets(entity_source)?;
+    let start = placebo_start(declaration, declaration_len, file_len);
+    // Keep the window inside the file, then snap inward so no character is split.
+    let mut start = start.min(file_len - declaration_len);
+    let mut end = (start + declaration_len).min(file_len);
+    while start < end && !text.is_char_boundary(start) {
+        start += 1;
+    }
+    while end > start && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    if end <= start {
+        placebo_degenerate("no_boundary_safe_window", file_len as u64, declaration_len);
+        return None;
+    }
+    let lines = crate::utils::line_byte_offsets(text);
+    let range = crate::utils::text_range_from_offsets(text, &lines, start, end).ok()?;
+    Some(ContextItemTarget {
+        content: text.get(start..end)?.to_owned(),
+        content_range: Range::Text(range).into(),
+        content_role: ContextContentRole::Source,
+        excerpt_range,
+    })
+}
+
 fn context_item_target(
     hit: &SearchHit,
     workspace_root: &Path,
+) -> Result<ContextItemTarget, EngineError> {
+    context_item_target_with(hit, workspace_root, declaration_unit_mode())
+}
+
+fn context_item_target_with(
+    hit: &SearchHit,
+    workspace_root: &Path,
+    declaration_unit: DeclarationUnit,
 ) -> Result<ContextItemTarget, EngineError> {
     let shift = source_bom_shift(workspace_root, hit.file.relative_path().as_ref());
     let entity_source = match hit.entity.source_range() {
@@ -1389,6 +1792,7 @@ fn context_item_target(
             fragment.id.as_str()
         ))
     };
+    let mut extended_range: Option<ContentRange> = None;
     let (content, excerpt_range) = match (fragment.range, hit.entity.content()) {
         (Range::Full, content) => (content_to_text(content), None),
         (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
@@ -1402,22 +1806,40 @@ fn context_item_target(
                     "fragment end offset exceeds platform limits",
                 ))
             })?;
+            let (matched_start, matched_end) = (start, end);
+            let (start, end) = member_complete_span(text, start, end, member_complete_mode());
+            let widened = start != matched_start || end != matched_end;
             let content = crate::utils::slice_text(text, start, end).map_err(invalid_fragment)?;
             let lines = crate::utils::line_byte_offsets(text);
-            let local = crate::utils::text_range_from_offsets(text, &lines, start, end)
-                .map_err(invalid_fragment)?;
-            let source = match entity_source {
-                Range::Full => local,
-                Range::Text(origin) => {
-                    crate::utils::map_text_range(local, origin).map_err(invalid_fragment)?
-                }
-                Range::Byte(_) => {
-                    return Err(invalid_fragment(EngineError::invalid_argument(
+            let map_source = |range| -> Result<TextRange, EngineError> {
+                match entity_source {
+                    Range::Full => Ok(range),
+                    Range::Text(origin) => {
+                        crate::utils::map_text_range(range, origin).map_err(invalid_fragment)
+                    }
+                    Range::Byte(_) => Err(invalid_fragment(EngineError::invalid_argument(
                         "fragment content coordinates cannot be mapped to this entity source",
-                    )));
+                    ))),
                 }
             };
-            (content.to_owned(), Some(Range::Text(source).into()))
+            let delivered = map_source(
+                crate::utils::text_range_from_offsets(text, &lines, start, end)
+                    .map_err(invalid_fragment)?,
+            )?;
+            // The excerpt stays the matched fragment so downstream coverage/answerability logic
+            // still sees which bytes the query actually hit; only the delivered range widens.
+            let excerpt = if widened {
+                map_source(
+                    crate::utils::text_range_from_offsets(text, &lines, matched_start, matched_end)
+                        .map_err(invalid_fragment)?,
+                )?
+            } else {
+                delivered
+            };
+            if widened {
+                extended_range = Some(Range::Text(delivered).into());
+            }
+            (content.to_owned(), Some(Range::Text(excerpt).into()))
         }
         _ => {
             return Err(invalid_fragment(EngineError::invalid_argument(
@@ -1425,11 +1847,38 @@ fn context_item_target(
             )));
         }
     };
+    // Gated delivery unit: a bounded enclosing declaration is delivered whole, with the matched
+    // fragment kept as the excerpt. Everything else (selection, budgets, overlay, writer) is
+    // untouched; the fragment slice below stays byte-for-byte the default behaviour.
+    if declaration_unit != DeclarationUnit::Off
+        && let Some(declaration_range) = declaration_unit_range(&entity_source)
+    {
+        if declaration_unit == DeclarationUnit::Placebo
+            && let Some(declaration_len) = range_byte_len(&entity_source)
+            && let Some(target) = placebo_target(
+                hit,
+                workspace_root,
+                &entity_source,
+                excerpt_range.clone(),
+                declaration_len,
+            )
+        {
+            return Ok(target);
+        }
+        return Ok(ContextItemTarget {
+            content: content_to_text(hit.entity.content()),
+            content_range: declaration_range,
+            content_role: ContextContentRole::Source,
+            excerpt_range,
+        });
+    }
     Ok(ContextItemTarget {
         content,
-        content_range: excerpt_range
-            .clone()
-            .unwrap_or_else(|| entity_source.into()),
+        content_range: extended_range.unwrap_or_else(|| {
+            excerpt_range
+                .clone()
+                .unwrap_or_else(|| entity_source.into())
+        }),
         content_role: ContextContentRole::Source,
         excerpt_range,
     })
@@ -1506,7 +1955,11 @@ fn content_to_text(content: &Content) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::{env, path::PathBuf};
+    use std::{
+        env, fs,
+        path::PathBuf,
+        sync::atomic::{AtomicU64, Ordering},
+    };
 
     use crate::api::context::{
         ContextOptions,
@@ -1520,12 +1973,15 @@ mod tests {
 
     use super::SelectionPolicy;
     use super::{
-        apply_request_budget, clip_fragment_overlap, context_status, coverage_budget_select,
-        delivered_surface, fragment_budget_select, fragment_budgets, normalize_context_request,
-        pack_verification_budget, rag_budget_select, resolve_pack_path,
-        select_and_rank_context_items, selection_diagnostics, verify_delivered_ranges,
+        apply_request_budget, clip_fragment_overlap, clip_fragment_overlap_with_report,
+        context_status, coverage_budget_select, delivered_surface, fragment_budget_select,
+        fragment_budgets, normalize_context_request, pack_verification_budget, rag_budget_select,
+        resolve_pack_path, select_and_rank_context_items, selection_diagnostics,
+        verify_delivered_ranges, write_verified_pack,
     };
+    use crate::pipelines::indexed_search::pipeline::SearchHit;
     use crate::pipelines::indexed_search::selection::{DEFAULT_BYTE_BUDGET, DEFAULT_ITEM_BUDGET};
+    use crate::pipelines::indexed_search::stage_trace::StageTrace;
 
     /// Policy used by the selector-level tests: fragment recovery enabled, everything else off.
     fn fragment_policy() -> SelectionPolicy {
@@ -1635,6 +2091,373 @@ mod tests {
             .err()
             .expect("invalid fragment must fail");
         assert_eq!(error.code(), crate::EngineError::STORAGE_FAILURE);
+    }
+
+    /// One entity spanning all of `source`, with a single byte-range fragment over `needle`.
+    fn declaration_hit(source: &str, needle: std::ops::Range<usize>) -> SearchHit {
+        use crate::domain::Range;
+
+        let lines = crate::utils::line_byte_offsets(source);
+        let source_range = Range::Text(
+            crate::utils::text_range_from_offsets(source, &lines, 0, source.len())
+                .expect("entity range"),
+        );
+        declaration_entity_hit(source, source_range, needle)
+    }
+
+    /// One entity whose content is all of `source` but whose source range is `entity_range`,
+    /// with a single byte-range fragment over `needle` (offsets into the content).
+    fn declaration_entity_hit(
+        source: &str,
+        entity_range: crate::domain::Range,
+        needle: std::ops::Range<usize>,
+    ) -> SearchHit {
+        use crate::{
+            domain::{
+                ByteRange, Content, Entity, EntityFragment, EntityId, FileId, FileIndexStatus,
+                FileRecord, FileSnapshot, FragmentId, Range, SourcePath,
+            },
+            pipelines::indexed_search::pipeline::SearchEvidence,
+        };
+        let file_id = FileId::new(1);
+        let content = Content::Text(source.to_owned());
+        let entity_id = EntityId::new(file_id, &content, entity_range).expect("entity id");
+        let fragment = EntityFragment {
+            id: FragmentId::new(&entity_id, 0),
+            range: Range::Byte(
+                ByteRange::new(needle.start as u64, needle.end as u64).expect("fragment range"),
+            ),
+        };
+        SearchHit {
+            entity: Entity::new(
+                entity_id,
+                file_id,
+                entity_range,
+                content,
+                None,
+                vec![fragment.clone()],
+            )
+            .expect("entity"),
+            file: FileRecord::new(
+                file_id,
+                SourcePath::new("sample.cs").expect("source path"),
+                FileSnapshot {
+                    size_bytes: source.len() as u64,
+                    modified_epoch_ms: None,
+                    content_hash: None,
+                },
+                FileIndexStatus::NotIndexed,
+            )
+            .expect("file"),
+            evidence: vec![SearchEvidence { fragment }],
+            rank: 1,
+            score: 1.0,
+            matched_by: MatchedBy::Fts,
+            signals: None,
+            trace: None,
+        }
+    }
+
+    const DECLARATION_SOURCE: &str = "class A\n{\n    int needle = 1;\n}\n";
+
+    /// Scratch workspace holding `sample.cs` so the file-based placebo arm has a real source.
+    struct TempWorkspace {
+        path: PathBuf,
+    }
+
+    impl TempWorkspace {
+        fn new(label: &str, file: &[u8]) -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "zg-declaration-unit-{}-{}-{label}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir_all(&path).expect("temp workspace");
+            fs::write(path.join("sample.cs"), file).expect("temp source file");
+            Self { path }
+        }
+    }
+
+    impl Drop for TempWorkspace {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    #[test]
+    fn declaration_unit_off_delivers_the_fragment_slice() {
+        let hit = declaration_hit(DECLARATION_SOURCE, 18..24);
+        let target = super::context_item_target_with(
+            &hit,
+            std::path::Path::new("."),
+            super::DeclarationUnit::Off,
+        )
+        .expect("fragment target");
+        assert_eq!(target.content, "needle");
+        assert!(matches!(
+            &target.content_range,
+            ContentRange::Text {
+                start_line: 3,
+                end_line: 3,
+                start_byte_offset: 18,
+                end_byte_offset: 24,
+                start_byte_column: 8,
+                end_byte_column: 14,
+            }
+        ));
+        assert_eq!(target.excerpt_range, Some(target.content_range.clone()));
+    }
+
+    #[test]
+    fn declaration_unit_on_delivers_the_whole_small_declaration() {
+        let hit = declaration_hit(DECLARATION_SOURCE, 18..24);
+        let target = super::context_item_target_with(
+            &hit,
+            std::path::Path::new("."),
+            super::DeclarationUnit::On,
+        )
+        .expect("declaration target");
+        assert_eq!(target.content, DECLARATION_SOURCE);
+        assert!(matches!(
+            &target.content_range,
+            ContentRange::Text {
+                start_line: 1,
+                end_line: 5,
+                start_byte_offset: 0,
+                end_byte_offset,
+                ..
+            } if *end_byte_offset == DECLARATION_SOURCE.len()
+        ));
+        assert!(matches!(
+            &target.excerpt_range,
+            Some(ContentRange::Text {
+                start_line: 3,
+                end_line: 3,
+                start_byte_offset: 18,
+                end_byte_offset: 24,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn declaration_unit_over_the_cap_keeps_the_fragment_slice() {
+        use crate::domain::{Range, TextRange};
+
+        let padding = "    // filler line\n".repeat(600);
+        let source = format!("class A\n{{\n    int needle = 1;\n}}\n{padding}");
+        assert!(source.len() > super::DECLARATION_UNIT_MAX_BYTES);
+        let start = source.find("needle").expect("needle");
+        let hit = declaration_hit(&source, start..start + 6);
+        let target = super::context_item_target_with(
+            &hit,
+            std::path::Path::new("."),
+            super::DeclarationUnit::On,
+        )
+        .expect("fragment target");
+        assert_eq!(target.content, "needle");
+        assert!(matches!(
+            &target.content_range,
+            ContentRange::Text {
+                start_byte_offset,
+                end_byte_offset,
+                ..
+            } if *start_byte_offset == start && *end_byte_offset == start + 6
+        ));
+        assert_eq!(target.excerpt_range, Some(target.content_range.clone()));
+
+        let at_cap = Range::Text(
+            TextRange::from_coordinates(
+                0,
+                super::DECLARATION_UNIT_MAX_BYTES,
+                1,
+                2,
+                0,
+                super::DECLARATION_UNIT_MAX_BYTES - 2,
+            )
+            .expect("at-cap range"),
+        );
+        assert!(super::declaration_unit_range(&at_cap).is_some());
+        let over_cap = Range::Text(
+            TextRange::from_coordinates(
+                0,
+                super::DECLARATION_UNIT_MAX_BYTES + 1,
+                1,
+                2,
+                0,
+                super::DECLARATION_UNIT_MAX_BYTES - 1,
+            )
+            .expect("over-cap range"),
+        );
+        assert!(super::declaration_unit_range(&over_cap).is_none());
+    }
+
+    #[test]
+    fn declaration_unit_switch_is_off_for_unset_and_falsy_values() {
+        assert_eq!(
+            super::declaration_unit_switch(None),
+            super::DeclarationUnit::Off
+        );
+        for raw in ["0", "false", "no", "off", "", "maybe"] {
+            assert_eq!(
+                super::declaration_unit_switch(Some(raw)),
+                super::DeclarationUnit::Off,
+                "{raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn declaration_unit_switch_resolves_on_and_placebo() {
+        for raw in ["1", "true", "yes", "on"] {
+            assert_eq!(
+                super::declaration_unit_switch(Some(raw)),
+                super::DeclarationUnit::On,
+                "{raw:?}"
+            );
+        }
+        for raw in ["placebo", "PLACEBO", " placebo "] {
+            assert_eq!(
+                super::declaration_unit_switch(Some(raw)),
+                super::DeclarationUnit::Placebo,
+                "{raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn declaration_unit_placebo_delivers_a_file_window_not_the_declaration() {
+        let declaration_len = DECLARATION_SOURCE.len();
+        let file = DECLARATION_SOURCE.repeat(4);
+        assert!(file.len() >= 2 * declaration_len);
+        let workspace = TempWorkspace::new("file-window", file.as_bytes());
+        // Real shape: the entity content is exactly its source range; only the file is larger.
+        let hit = declaration_hit(DECLARATION_SOURCE, 18..24);
+
+        let on = super::context_item_target_with(&hit, &workspace.path, super::DeclarationUnit::On)
+            .expect("on target");
+        let placebo =
+            super::context_item_target_with(&hit, &workspace.path, super::DeclarationUnit::Placebo)
+                .expect("placebo target");
+
+        let (
+            ContentRange::Text {
+                start_byte_offset: on_start,
+                end_byte_offset: on_end,
+                ..
+            },
+            ContentRange::Text {
+                start_byte_offset: placebo_start,
+                end_byte_offset: placebo_end,
+                ..
+            },
+        ) = (&on.content_range, &placebo.content_range)
+        else {
+            panic!("both arms must deliver text ranges");
+        };
+        assert_eq!(
+            (*on_start, *on_end),
+            (0, declaration_len),
+            "on delivers exactly the entity range"
+        );
+        assert_eq!(
+            placebo_end - placebo_start,
+            declaration_len,
+            "placebo length equals on length"
+        );
+        assert_ne!(
+            (placebo_start, placebo_end),
+            (on_start, on_end),
+            "placebo must not reuse the declaration range"
+        );
+        assert!(
+            *placebo_start >= *on_end || *placebo_end <= *on_start,
+            "placebo range {placebo_start}..{placebo_end} must not overlap on range {on_start}..{on_end}"
+        );
+        assert_eq!(placebo.content, DECLARATION_SOURCE);
+        assert_eq!(placebo.excerpt_range, on.excerpt_range);
+    }
+
+    #[test]
+    fn declaration_unit_placebo_falls_back_when_the_file_is_not_larger() {
+        let workspace = TempWorkspace::new("tiny-file", DECLARATION_SOURCE.as_bytes());
+        let hit = declaration_hit(DECLARATION_SOURCE, 18..24);
+        let before = super::PLACEBO_DEGENERATE_FALLBACKS.load(Ordering::Relaxed);
+        let target =
+            super::context_item_target_with(&hit, &workspace.path, super::DeclarationUnit::Placebo)
+                .expect("placebo target");
+        let after = super::PLACEBO_DEGENERATE_FALLBACKS.load(Ordering::Relaxed);
+        // file_len == declaration_len: degenerate to the `on` delivery and record the fallback.
+        assert_eq!(target.content, DECLARATION_SOURCE);
+        assert!(matches!(
+            &target.content_range,
+            ContentRange::Text {
+                start_byte_offset: 0,
+                end_byte_offset,
+                ..
+            } if *end_byte_offset == DECLARATION_SOURCE.len()
+        ));
+        assert!(after > before, "degenerate fallback must be recorded");
+    }
+
+    #[test]
+    fn declaration_unit_placebo_snaps_a_mid_character_window() {
+        let declaration = "class A\n"; // 8 bytes
+        let declaration_len = declaration.len();
+        let file = format!("{declaration}{}", "€".repeat(5));
+        // Nominal start (8+8) % 15 = 1 overlaps, advance gives 9, which is inside the first €
+        // (bytes 8..11). The delivered window must move inward to 11..17.
+        assert_eq!(
+            super::placebo_start((0, declaration_len), declaration_len, file.len()),
+            9
+        );
+        assert!(!file.is_char_boundary(9));
+        let workspace = TempWorkspace::new("mid-char", file.as_bytes());
+        let hit = declaration_hit(declaration, 0..5);
+        let target =
+            super::context_item_target_with(&hit, &workspace.path, super::DeclarationUnit::Placebo)
+                .expect("placebo target");
+        let ContentRange::Text {
+            start_byte_offset: start,
+            end_byte_offset: end,
+            ..
+        } = &target.content_range
+        else {
+            panic!("placebo must deliver a text range");
+        };
+        assert!(
+            file.is_char_boundary(*start) && file.is_char_boundary(*end),
+            "window {start}..{end} splits a character"
+        );
+        assert!(*start < *end && *end <= file.len());
+        assert_eq!(&file[*start..*end], target.content);
+        assert_ne!((*start, *end), (0, declaration_len));
+    }
+
+    #[test]
+    fn declaration_unit_placebo_over_the_cap_keeps_the_fragment_slice() {
+        let padding = "    // filler line\n".repeat(600);
+        let source = format!("class A\n{{\n    int needle = 1;\n}}\n{padding}");
+        assert!(source.len() > super::DECLARATION_UNIT_MAX_BYTES);
+        let start = source.find("needle").expect("needle");
+        let hit = declaration_hit(&source, start..start + 6);
+        let target = super::context_item_target_with(
+            &hit,
+            std::path::Path::new("."),
+            super::DeclarationUnit::Placebo,
+        )
+        .expect("fragment target");
+        assert_eq!(target.content, "needle");
+        assert!(matches!(
+            &target.content_range,
+            ContentRange::Text {
+                start_byte_offset,
+                end_byte_offset,
+                ..
+            } if *start_byte_offset == start && *end_byte_offset == start + 6
+        ));
+        assert_eq!(target.excerpt_range, Some(target.content_range.clone()));
     }
 
     #[test]
@@ -2074,8 +2897,12 @@ mod tests {
             end_byte_column: 0,
         };
         second.score = Some(0.9);
-        let selected =
-            fragment_budget_select(vec![first, second], "bravo charlie", &fragment_policy());
+        let selected = fragment_budget_select(
+            vec![first, second],
+            "bravo charlie",
+            &fragment_policy(),
+            &mut StageTrace::disabled(),
+        );
         assert_eq!(selected.len(), 2);
         let kept = selected
             .iter()
@@ -2114,7 +2941,12 @@ mod tests {
         second.fragment_id = Some("frag-b".to_owned());
         second.content = "alpha\n".to_owned();
         second.content_range = first.content_range.clone();
-        let selected = fragment_budget_select(vec![first, second], "alpha", &fragment_policy());
+        let selected = fragment_budget_select(
+            vec![first, second],
+            "alpha",
+            &fragment_policy(),
+            &mut StageTrace::disabled(),
+        );
         assert_eq!(selected.len(), 2);
         assert!(
             selected
@@ -2682,6 +3514,37 @@ mod tests {
     }
 
     #[test]
+    fn failed_pack_write_emits_failure_without_success_claim() {
+        let dir = tempfile::tempdir().expect("fixture");
+        let target = dir.path().join("existing-directory");
+        std::fs::create_dir(&target).expect("directory fixture");
+        let policy = SelectionPolicy::from_lookup(|_| None);
+        let mut trace = super::super::stage_trace::StageTrace::test_trace(10);
+        let error = write_verified_pack(
+            dir.path(),
+            &[],
+            target.to_str().expect("path"),
+            &policy,
+            true,
+            0,
+            &mut trace,
+        )
+        .expect_err("writing to a directory must fail");
+        assert!(error.starts_with("cannot write evidence pack:"));
+        let (rows, _) = trace.render_rows();
+        let failure = rows
+            .iter()
+            .find(|row| row["row"] == "writer_failure")
+            .expect("failure row");
+        assert_eq!(failure["requests"], 0);
+        assert_eq!(failure["direct_changed"], true);
+        assert!(failure["error"].as_str().is_some());
+        assert!(!rows.iter().any(|row| row["row"] == "writer"));
+        assert!(failure.get("pack_sha256").is_none());
+        assert!(failure.get("written").is_none());
+    }
+
+    #[test]
     fn the_legacy_pack_writer_uses_the_unified_item_cap() {
         // Intentional change: the writer used to fall back to 10 items while the selector's cap was
         // 64. The recorded path is `no_prune`, so this only affects the legacy selector.
@@ -2796,5 +3659,77 @@ mod tests {
         assert_eq!(counts.index_only, 1);
         assert_eq!(counts.stale, 0);
         assert_eq!(items[0].status, ContextItemStatus::Fresh);
+    }
+
+    #[test]
+    fn clip_report_preserves_each_fail_closed_reason_and_removed_ranges() {
+        use crate::api::context::result::ContextQueryGroupRole;
+        let group = ContextQueryGroupMatch {
+            id: "Q1".to_owned(),
+            query: "Q1".to_owned(),
+            role: ContextQueryGroupRole::Primary,
+            rank: 1,
+            matched_by: MatchedBy::Lexical,
+        };
+        let mut candidate = item("abcdef", group.clone());
+        if let ContentRange::Text {
+            end_byte_offset, ..
+        } = &mut candidate.content_range
+        {
+            *end_byte_offset = 6;
+        }
+
+        candidate.content_range = ContentRange::File;
+        let (_, report) = clip_fragment_overlap_with_report(candidate.clone(), &[]);
+        assert_eq!(report.fail_closed, Some("no_byte_offsets"));
+
+        candidate.content_range = ContentRange::Byte {
+            start_offset: 0,
+            end_offset: 1,
+        };
+        let (_, report) = clip_fragment_overlap_with_report(candidate.clone(), &[]);
+        assert_eq!(report.fail_closed, Some("non_text_range"));
+
+        candidate.content_range = ContentRange::Text {
+            start_line: 1,
+            end_line: 1,
+            start_byte_offset: 0,
+            end_byte_offset: 2,
+            start_byte_column: 0,
+            end_byte_column: 2,
+        };
+        let (_, report) = clip_fragment_overlap_with_report(candidate.clone(), &[]);
+        assert_eq!(report.fail_closed, Some("length_mismatch"));
+
+        candidate.content_range = ContentRange::Text {
+            start_line: 1,
+            end_line: 1,
+            start_byte_offset: 0,
+            end_byte_offset: 6,
+            start_byte_column: 0,
+            end_byte_column: 6,
+        };
+        let mut covered = item("cd", group);
+        covered.content = "cd".to_owned();
+        covered.content_range = ContentRange::Text {
+            start_line: 1,
+            end_line: 1,
+            start_byte_offset: 2,
+            end_byte_offset: 4,
+            start_byte_column: 2,
+            end_byte_column: 4,
+        };
+        let (pieces, report) = clip_fragment_overlap_with_report(candidate, &[covered]);
+        assert_eq!(report.fail_closed, None);
+        assert!(report.blocked);
+        assert_eq!(report.removed, vec![(2, 4)]);
+        assert_eq!(pieces.len(), 2);
+        assert_eq!(
+            pieces
+                .iter()
+                .map(|piece| piece.content.as_str())
+                .collect::<Vec<_>>(),
+            ["ab", "ef"]
+        );
     }
 }

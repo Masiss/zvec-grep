@@ -1,7 +1,7 @@
 use super::storage::SearchStorage;
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs::OpenOptions,
     io::Write,
     path::Path,
@@ -20,7 +20,7 @@ use crate::{
         },
     },
     domain::{
-        Content, Entity, EntityFragment, EntityId, FileId, FileRecord,
+        Content, Entity, EntityFragment, EntityId, FileId, FileRecord, SourcePath,
         model::{EmbeddingModelInfo, EmbeddingPurpose},
     },
     file_selection::GlobMatcher,
@@ -163,12 +163,17 @@ struct RecallRoute {
 
 /// Env-gated stage dumper for isolated research. No output unless explicitly enabled.
 pub(crate) fn dump_stage(stage: &str, rows: Vec<serde_json::Value>) {
+    dump_stage_lazy(stage, || rows);
+}
+
+pub(crate) fn dump_stage_lazy(stage: &str, make_rows: impl FnOnce() -> Vec<serde_json::Value>) {
     let Ok(path) = std::env::var("ZVEC_DISCOVERY_TRACE_FILE") else {
         return;
     };
     let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) else {
         return;
     };
+    let rows = make_rows();
     for row in rows {
         let mut value = serde_json::json!({"stage": stage});
         if let (Some(object), Some(fields)) = (value.as_object_mut(), row.as_object()) {
@@ -206,7 +211,11 @@ struct InternalEvidence {
     hit: StorageSearchHit,
     path: SearchRouteMode,
     route_id: String,
+    /// Raw route position, reported in traces.
     rank: usize,
+    /// Rank used by reciprocal-rank fusion. Equal to `rank` for every ordinary
+    /// recall route; only the default-off file-scoped experiment offsets it.
+    fusion_rank: usize,
 }
 
 pub(crate) async fn search_workspace_index(
@@ -289,8 +298,7 @@ pub(crate) async fn search_workspace_index(
         )?;
     }
     let recall_duration = recall_started.elapsed();
-    dump_stage(
-        "raw",
+    dump_stage_lazy("raw", || {
         candidates
             .values()
             .flat_map(|candidate| {
@@ -311,14 +319,24 @@ pub(crate) async fn search_workspace_index(
                     })
                     .collect::<Vec<_>>()
             })
-            .collect(),
-    );
+            .collect()
+    });
+
+    // Default-off Rev7 second pass: one bounded FTS call per shortlisted existing
+    // file, before fragment fusion. Inert outside fragment flow and untouched
+    // when the flag is absent.
+    maybe_collect_file_scoped_recall(
+        fragment_flow && super::selection::flag(FILE_SCOPED_FLAG),
+        &routes[0].query,
+        filter.as_ref(),
+        storage,
+        &mut candidates,
+    )?;
 
     let fusion_started = Instant::now();
     let (hits, fusion_duration, load_duration) = if fragment_flow {
         let fused_fragments = fuse_fragment_candidates(&candidates);
-        dump_stage(
-            "fragment_fused",
+        dump_stage_lazy("fragment_fused", || {
             fused_fragments
                 .iter()
                 .map(|candidate| {
@@ -331,8 +349,8 @@ pub(crate) async fn search_workspace_index(
                         "recall": candidate.recall,
                     })
                 })
-                .collect(),
-        );
+                .collect()
+        });
         let fusion_duration = fusion_started.elapsed();
         let load_started = Instant::now();
         // Facet provenance is retained internally for source selection even when
@@ -341,7 +359,8 @@ pub(crate) async fn search_workspace_index(
         let mut loaded =
             load_fragment_candidates(fused_fragments, rank_limit, internal_trace, storage)?;
         facet_recovery::merge_source(&mut loaded, &facet_completion, internal_trace);
-        dump_stage("loaded", loaded.iter().map(|hit| serde_json::json!({
+        dump_stage_lazy("loaded", || {
+            loaded.iter().map(|hit| serde_json::json!({
             "entity_id": hit.entity.id().as_str(),
             "fragment_id": hit.evidence.first().map(|e| e.fragment.id.as_str()),
             "path": hit.file.relative_path().as_ref(),
@@ -351,23 +370,25 @@ pub(crate) async fn search_workspace_index(
             "rank": hit.rank,
             "score": hit.score,
             "trace": hit.trace,
-        })).collect());
+        })).collect()
+        });
         (loaded, fusion_duration, load_started.elapsed())
     } else {
         let fused = fuse_candidates(candidates);
-        dump_stage("fused", fused.iter().map(|candidate| serde_json::json!({
+        dump_stage_lazy("fused", || {
+            fused.iter().map(|candidate| serde_json::json!({
             "entity_id": candidate.id.as_str(),
             "file_id": candidate.file_id.get(),
             "score": candidate.score,
             "rank": candidate.rank,
             "sources": candidate.sources.iter().map(|src| format!("{src:?}")).collect::<Vec<_>>(),
-        })).collect());
+        })).collect()
+        });
         let fusion_duration = fusion_started.elapsed();
         let load_started = Instant::now();
         // Every recalled entity must be eligible for structural boosts before cutoff.
         let loaded = load_candidates(fused, rank_limit, plan.trace, storage)?;
-        dump_stage(
-            "loaded",
+        dump_stage_lazy("loaded", || {
             loaded
                 .iter()
                 .map(|hit| {
@@ -380,8 +401,8 @@ pub(crate) async fn search_workspace_index(
                         "trace": hit.trace,
                     })
                 })
-                .collect(),
-        );
+                .collect()
+        });
         (loaded, fusion_duration, load_started.elapsed())
     };
     let ranking_started = Instant::now();
@@ -394,8 +415,7 @@ pub(crate) async fn search_workspace_index(
     } else {
         super::ranking::rank(hits, &routes, &plan.filter, maximum_rrf, rank_limit)
     };
-    dump_stage(
-        "ranked",
+    dump_stage_lazy("ranked", || {
         hits.iter()
             .map(|hit| {
                 serde_json::json!({
@@ -410,8 +430,8 @@ pub(crate) async fn search_workspace_index(
                     "trace": hit.trace,
                 })
             })
-            .collect(),
-    );
+            .collect()
+    });
     let ranking_duration = ranking_started.elapsed();
 
     Ok(SearchPlanResult {
@@ -498,7 +518,7 @@ async fn embed_vector_routes(
     for batch in vector_routes.chunks(maximum) {
         let queries = batch
             .iter()
-            .map(|route| route.query.clone())
+            .map(|route| behavior_query(&route.query, behavior_query_mode()))
             .collect::<Vec<_>>();
         let embedded = model
             .embed_queries(&queries)
@@ -520,6 +540,92 @@ async fn embed_vector_routes(
         }
     }
     Ok(vectors)
+}
+
+
+/// `ZVEC_RAG_BEHAVIOR_QUERY` (off by default): what the *vector* route embeds. `on` strips file
+/// names, code identifiers and question boilerplate from the query so the embedding sees the
+/// behaviour the question describes rather than the names it happens to mention; `placebo` keeps the
+/// same token count but destroys the order, which is the dose-matched control for "any rewritten
+/// query searches differently". The FTS route always keeps the original text.
+const BEHAVIOR_QUERY_SWITCH: &str = "ZVEC_RAG_BEHAVIOR_QUERY";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum BehaviorQuery {
+    Off,
+    On,
+    Placebo,
+}
+
+fn behavior_query_mode() -> BehaviorQuery {
+    match std::env::var(BEHAVIOR_QUERY_SWITCH).ok().as_deref() {
+        Some(raw) if raw.trim().eq_ignore_ascii_case("placebo") => BehaviorQuery::Placebo,
+        other => match super::selection::parse_flag(other) {
+            Some(true) => BehaviorQuery::On,
+            _ => BehaviorQuery::Off,
+        },
+    }
+}
+
+/// Words that carry no behavioural signal in a question about code.
+fn behavior_stop_word(word: &str) -> bool {
+    matches!(
+        word,
+        "in" | "the" | "a" | "an" | "of" | "to" | "for" | "with" | "that" | "this" | "it" | "on"
+            | "by" | "from" | "as" | "at" | "be" | "is" | "are" | "was" | "were" | "do" | "does"
+            | "did" | "can" | "could" | "should" | "would" | "will" | "how" | "what" | "which"
+            | "where" | "when" | "why" | "who" | "and" | "or" | "if" | "then" | "than" | "so"
+            | "we" | "you" | "i" | "they" | "he" | "she" | "there" | "here" | "its" | "their"
+            | "this" | "these" | "those" | "into" | "over" | "under" | "about" | "after" | "before"
+    )
+}
+
+/// A word that names a code artifact rather than describing behaviour: file names, dotted paths,
+/// CamelCase, snake_case, SCREAMING_CASE, or anything carrying digits.
+fn behavior_identifier(word: &str) -> bool {
+    if word.contains('.') || word.contains('/') || word.contains('_') || word.contains('(') {
+        return true;
+    }
+    if word.chars().any(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    let mut inner_upper = false;
+    for (index, ch) in word.char_indices() {
+        if ch.is_ascii_uppercase() && index > 0 {
+            inner_upper = true;
+        }
+        if !ch.is_ascii_alphanumeric() {
+            return false;
+        }
+    }
+    inner_upper
+}
+
+fn behavior_query_text(question: &str) -> Vec<String> {
+    question
+        .split_whitespace()
+        .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric() && c != '.' && c != '_'))
+        .filter(|word| !word.is_empty())
+        .filter(|word| !behavior_identifier(word))
+        .map(str::to_ascii_lowercase)
+        .filter(|word| !behavior_stop_word(word))
+        .filter(|word| word.len() > 2)
+        .collect()
+}
+
+fn behavior_query(question: &str, mode: BehaviorQuery) -> String {
+    if mode == BehaviorQuery::Off {
+        return question.to_owned();
+    }
+    let mut words = behavior_query_text(question);
+    if words.is_empty() {
+        return question.to_owned();
+    }
+    if mode == BehaviorQuery::Placebo {
+        // Deterministic reversal: same tokens, same count, different order.
+        words.reverse();
+    }
+    words.join(" ")
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -645,6 +751,7 @@ fn add_recall_hits(
             if rank < existing.rank {
                 existing.hit = hit.clone();
                 existing.rank = rank;
+                existing.fusion_rank = rank;
             }
         } else {
             candidate.evidence.push(InternalEvidence {
@@ -652,6 +759,7 @@ fn add_recall_hits(
                 path: route.mode,
                 route_id: route.id.clone(),
                 rank,
+                fusion_rank: rank,
             });
         }
         add_or_update_recall(
@@ -687,16 +795,421 @@ fn add_or_update_recall(recall: &mut Vec<SearchRecallTrace>, next: SearchRecallT
     }
 }
 
+// ---------------------------------------------------------------------------
+// Rev7 file-scoped second-pass recall (default off; experiment only).
+//
+// One bounded, file-filtered FTS call per shortlisted file that the first pass
+// already recalled. The additions are new fragment identities only: existing
+// evidence is never rewritten or boosted. `fusion_rank` offsets their reciprocal
+// rank contribution so a filtered rank 1 cannot act like a global rank 1.
+// ---------------------------------------------------------------------------
+
+const FILE_SCOPED_FLAG: &str = "ZVEC_RAG_FILE_SCOPED_FTS";
+const FILE_SCOPED_MAX_FILES: usize = 2;
+const FILE_SCOPED_CONSENSUS_FILES: usize = 10;
+// Matches the phase-1 d200 reference pool and this tree's initial recall depth:
+// a shallow call would mostly re-read first-pass identities and measure the cap.
+const FILE_SCOPED_FTS_DEPTH: usize = 200;
+const FILE_SCOPED_ADMIT_PER_FILE: usize = 4;
+const FILE_SCOPED_RRF_OFFSET: usize = 100;
+const FILE_SCOPED_ROUTE_PREFIX: &str = "file-scoped-fts:";
+
+#[derive(Clone, Debug)]
+struct FileScopedFile {
+    file_id: FileId,
+    path: SourcePath,
+}
+
+#[derive(Clone, Debug)]
+struct FileScopedShortlistEntry {
+    file: FileScopedFile,
+    reason: &'static str,
+    reciprocal_score: Option<f64>,
+}
+
+fn maybe_collect_file_scoped_recall(
+    enabled: bool,
+    query: &str,
+    filter: Option<&StorageSearchFilter>,
+    storage: &dyn SearchStorage,
+    candidates: &mut HashMap<EntityId, Candidate>,
+) -> Result<(), EngineError> {
+    if !enabled {
+        return Ok(());
+    }
+    collect_file_scoped_recall(query, filter, storage, candidates)
+}
+
+fn collect_file_scoped_recall(
+    query: &str,
+    filter: Option<&StorageSearchFilter>,
+    storage: &dyn SearchStorage,
+    candidates: &mut HashMap<EntityId, Candidate>,
+) -> Result<(), EngineError> {
+    if candidates.is_empty() {
+        dump_stage_lazy("file_scoped_v1", || {
+            vec![serde_json::json!({
+                "kind": "request",
+                "query": query,
+                "eligible_files": 0,
+                "abstained": true,
+                "reason": "empty_candidate_pool",
+            })]
+        });
+        return Ok(());
+    }
+
+    let present = candidates
+        .values()
+        .map(|candidate| candidate.file_id)
+        .collect::<HashSet<_>>();
+    let mut eligible = storage
+        .list_file_paths()?
+        .into_iter()
+        .filter(|(file_id, _)| present.contains(file_id))
+        .map(|(file_id, path)| SourcePath::new(path).map(|path| FileScopedFile { file_id, path }))
+        .collect::<Result<Vec<_>, EngineError>>()?;
+    eligible.sort_by(|left, right| {
+        left.path
+            .cmp(&right.path)
+            .then_with(|| left.file_id.cmp(&right.file_id))
+    });
+
+    let (shortlist, explicit) = file_scoped_shortlist(query, &eligible, candidates);
+    let path_by_id = eligible
+        .iter()
+        .map(|file| {
+            (
+                file.file_id,
+                file.path.as_path().to_string_lossy().into_owned(),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let mut rows = vec![serde_json::json!({
+        "kind": "request",
+        "query": query,
+        "eligible_files": eligible.len(),
+        "explicit_matches": explicit
+            .iter()
+            .map(|file_id| serde_json::json!({
+                "file_id": file_id.get(),
+                "path": path_by_id.get(file_id).map_or("", String::as_str),
+            }))
+            .collect::<Vec<_>>(),
+        "explicit_unique": explicit.len() == 1,
+        "selected": shortlist
+            .iter()
+            .map(|entry| serde_json::json!({
+                "file_id": entry.file.file_id.get(),
+                "path": entry.file.path.as_path().to_string_lossy(),
+                "reason": entry.reason,
+                "reciprocal_score": entry.reciprocal_score,
+            }))
+            .collect::<Vec<_>>(),
+        "abstained": shortlist.is_empty(),
+    })];
+
+    let mut seen = candidates
+        .values()
+        .flat_map(|candidate| candidate.evidence.iter())
+        .map(|evidence| evidence.hit.document_id.clone())
+        .collect::<HashSet<_>>();
+
+    for entry in &shortlist {
+        let path_text = entry.file.path.as_path().to_string_lossy().into_owned();
+        let Some(scoped_filter) = file_scoped_filter(filter, entry.file.file_id) else {
+            rows.push(serde_json::json!({
+                "kind": "skip",
+                "file_id": entry.file.file_id.get(),
+                "path": path_text.as_str(),
+                "reason": "filter_intersection_empty",
+            }));
+            continue;
+        };
+        let hits = storage.search_fts(query, FILE_SCOPED_FTS_DEPTH, Some(&scoped_filter))?;
+        let mut admitted = 0usize;
+        let mut deduped = 0usize;
+        let mut capped = 0usize;
+        for (index, hit) in hits.iter().enumerate() {
+            let raw_position = index + 1;
+            if hit.file_id != entry.file.file_id {
+                return Err(EngineError::storage_failure(format!(
+                    "file-scoped FTS returned fragment {} outside selected file {}",
+                    hit.document_id,
+                    entry.file.file_id.get()
+                )));
+            }
+            if seen.contains(&hit.document_id) {
+                deduped += 1;
+                rows.push(serde_json::json!({
+                    "kind": "skip",
+                    "file_id": entry.file.file_id.get(),
+                    "path": path_text.as_str(),
+                    "fragment_id": hit.document_id.as_str(),
+                    "raw_position": raw_position,
+                    "reason": "duplicate_identity",
+                }));
+                continue;
+            }
+            if admitted >= FILE_SCOPED_ADMIT_PER_FILE {
+                capped += 1;
+                rows.push(serde_json::json!({
+                    "kind": "skip",
+                    "file_id": entry.file.file_id.get(),
+                    "path": path_text.as_str(),
+                    "fragment_id": hit.document_id.as_str(),
+                    "raw_position": raw_position,
+                    "reason": "per_file_cap",
+                }));
+                continue;
+            }
+            let route_id = format!("{}{}", FILE_SCOPED_ROUTE_PREFIX, entry.file.file_id.get());
+            let fusion_rank = FILE_SCOPED_RRF_OFFSET + raw_position;
+            let candidate = candidates
+                .entry(hit.entity_id.clone())
+                .or_insert_with(|| Candidate {
+                    id: hit.entity_id.clone(),
+                    file_id: hit.file_id,
+                    sources: HashSet::new(),
+                    recall: Vec::new(),
+                    evidence: Vec::new(),
+                    score: 0.0,
+                    rank: usize::MAX,
+                });
+            if candidate.file_id != hit.file_id {
+                return Err(EngineError::storage_failure(
+                    "search hits disagree on entity file ownership",
+                ));
+            }
+            candidate.sources.insert(SearchRouteMode::Fts);
+            candidate.evidence.push(InternalEvidence {
+                hit: hit.clone(),
+                path: SearchRouteMode::Fts,
+                route_id: route_id.clone(),
+                rank: raw_position,
+                fusion_rank,
+            });
+            add_or_update_recall(
+                &mut candidate.recall,
+                SearchRecallTrace {
+                    path: SearchRouteMode::Fts,
+                    route_id,
+                    query: query.to_owned(),
+                    found: true,
+                    rank: Some(raw_position),
+                    score: Some(hit.score),
+                    forced: false,
+                    reason: Some(format!(
+                        "file-scoped filtered pass; fusion_rank={fusion_rank}"
+                    )),
+                },
+            );
+            seen.insert(hit.document_id.clone());
+            admitted += 1;
+            rows.push(serde_json::json!({
+                "kind": "admit",
+                "file_id": entry.file.file_id.get(),
+                "path": path_text.as_str(),
+                "fragment_id": hit.document_id.as_str(),
+                "entity_id": hit.entity_id.as_str(),
+                "raw_position": raw_position,
+                "fusion_rank": fusion_rank,
+                "score": hit.score,
+            }));
+        }
+        rows.push(serde_json::json!({
+            "kind": "call",
+            "file_id": entry.file.file_id.get(),
+            "path": path_text.as_str(),
+            "depth": FILE_SCOPED_FTS_DEPTH,
+            "returned": hits.len(),
+            "admitted": admitted,
+            "deduped": deduped,
+            "capped": capped,
+        }));
+    }
+
+    dump_stage_lazy("file_scoped_v1", || rows);
+    Ok(())
+}
+
+/// Intersect the original storage filter with the selected file owner. `None`
+/// means the original filter already excludes that file, so no call is made.
+fn file_scoped_filter(
+    filter: Option<&StorageSearchFilter>,
+    file_id: FileId,
+) -> Option<StorageSearchFilter> {
+    let mut scoped = filter.cloned().unwrap_or_default();
+    match scoped.file_ids.as_mut() {
+        Some(ids) => {
+            if !ids.contains(&file_id) {
+                return None;
+            }
+            *ids = vec![file_id];
+        }
+        None => scoped.file_ids = Some(vec![file_id]),
+    }
+    Some(scoped)
+}
+
+fn file_scoped_shortlist(
+    query: &str,
+    eligible: &[FileScopedFile],
+    candidates: &HashMap<EntityId, Candidate>,
+) -> (Vec<FileScopedShortlistEntry>, Vec<FileId>) {
+    let mut explicit = file_scoped_explicit_matches(query, eligible);
+    // A mention that matches more than one eligible file is ambiguous. The frozen
+    // phase-1/phase-2 rule keeps the explicit slot for a unique path/basename only,
+    // so ambiguity must fall back to consensus (and must not be reported as explicit).
+    if explicit.len() > 1 {
+        explicit.clear();
+    }
+    let mut selected = Vec::new();
+    if explicit.len() == 1
+        && let Some(file) = eligible.iter().find(|file| file.file_id == explicit[0])
+    {
+        selected.push(FileScopedShortlistEntry {
+            file: file.clone(),
+            reason: "explicit",
+            reciprocal_score: None,
+        });
+    }
+    for (file, reciprocal_score) in file_scoped_consensus(eligible, candidates) {
+        if selected.len() >= FILE_SCOPED_MAX_FILES {
+            break;
+        }
+        if selected
+            .iter()
+            .any(|entry| entry.file.file_id == file.file_id)
+        {
+            continue;
+        }
+        selected.push(FileScopedShortlistEntry {
+            file,
+            reason: "consensus",
+            reciprocal_score: Some(reciprocal_score),
+        });
+    }
+    (selected, explicit)
+}
+
+/// Case-sensitive literal path/basename occurrences with token boundaries.
+/// A basename inside a slash-qualified path does not count; a trailing prose
+/// period is allowed unless it continues an extension.
+fn file_scoped_explicit_matches(query: &str, eligible: &[FileScopedFile]) -> Vec<FileId> {
+    let mut matches = Vec::new();
+    for file in eligible {
+        let Some(path) = file.path.as_path().to_str() else {
+            continue;
+        };
+        let Some(basename) = file
+            .path
+            .as_path()
+            .file_name()
+            .and_then(|name| name.to_str())
+        else {
+            continue;
+        };
+        if file_scoped_token_match(query, path) || file_scoped_token_match(query, basename) {
+            matches.push(file.file_id);
+        }
+    }
+    matches
+}
+
+fn file_scoped_token_match(query: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return false;
+    }
+    for (start, _) in query.match_indices(needle) {
+        let before = query[..start].chars().next_back();
+        let after = query[start + needle.len()..].chars().next();
+        if before
+            .is_some_and(|ch| ch.is_alphanumeric() || matches!(ch, '_' | '-' | '.' | '/' | '\\'))
+        {
+            continue;
+        }
+        if after.is_some_and(|ch| ch.is_alphanumeric() || matches!(ch, '_' | '-' | '/' | '\\')) {
+            continue;
+        }
+        if after == Some('.') {
+            let rest = &query[start + needle.len() + 1..];
+            if rest
+                .chars()
+                .next()
+                .is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+            {
+                continue;
+            }
+        }
+        return true;
+    }
+    false
+}
+
+/// Per route, keep the ten distinct files with the best raw rank (ties by
+/// path); score each kept file by the sum of reciprocal ranks across routes.
+fn file_scoped_consensus(
+    eligible: &[FileScopedFile],
+    candidates: &HashMap<EntityId, Candidate>,
+) -> Vec<(FileScopedFile, f64)> {
+    let by_id = eligible
+        .iter()
+        .map(|file| (file.file_id, file))
+        .collect::<HashMap<_, _>>();
+    let mut per_route: BTreeMap<&str, BTreeMap<FileId, usize>> = BTreeMap::new();
+    for candidate in candidates.values() {
+        if !by_id.contains_key(&candidate.file_id) {
+            continue;
+        }
+        for evidence in &candidate.evidence {
+            let ranks = per_route.entry(evidence.route_id.as_str()).or_default();
+            ranks
+                .entry(candidate.file_id)
+                .and_modify(|rank| *rank = (*rank).min(evidence.rank))
+                .or_insert(evidence.rank);
+        }
+    }
+    let mut scores = HashMap::<FileId, f64>::new();
+    for ranks in per_route.values() {
+        let mut top = ranks
+            .iter()
+            .map(|(file_id, rank)| (*file_id, *rank))
+            .collect::<Vec<_>>();
+        top.sort_by(|left, right| {
+            left.1
+                .cmp(&right.1)
+                .then_with(|| by_id[&left.0].path.cmp(&by_id[&right.0].path))
+        });
+        for (file_id, rank) in top.into_iter().take(FILE_SCOPED_CONSENSUS_FILES) {
+            *scores.entry(file_id).or_insert(0.0) += 1.0 / rank_as_f64(rank);
+        }
+    }
+    let mut ordered = scores
+        .into_iter()
+        .filter_map(|(file_id, score)| by_id.get(&file_id).map(|file| ((**file).clone(), score)))
+        .collect::<Vec<_>>();
+    ordered.sort_by(|left, right| {
+        right
+            .1
+            .total_cmp(&left.1)
+            .then_with(|| left.0.path.cmp(&right.0.path))
+            .then_with(|| left.0.file_id.cmp(&right.0.file_id))
+    });
+    ordered
+}
+
 fn fuse_fragment_candidates(candidates: &HashMap<EntityId, Candidate>) -> Vec<FragmentCandidate> {
     let mut fragments: HashMap<String, FragmentCandidate> = HashMap::new();
     for candidate in candidates.values() {
         for evidence in &candidate.evidence {
             let id = evidence.hit.document_id.clone();
-            let route_query = candidate
+            let trace = candidate
                 .recall
                 .iter()
-                .find(|trace| trace.route_id == evidence.route_id)
-                .map_or_else(String::new, |trace| trace.query.clone());
+                .find(|trace| trace.route_id == evidence.route_id);
+            let route_query = trace.map_or_else(String::new, |trace| trace.query.clone());
+            let route_reason = trace.and_then(|trace| trace.reason.clone());
             let entry = fragments
                 .entry(id.clone())
                 .or_insert_with(|| FragmentCandidate {
@@ -710,7 +1223,7 @@ fn fuse_fragment_candidates(candidates: &HashMap<EntityId, Candidate>) -> Vec<Fr
                     rank: 0,
                 });
             entry.sources.insert(evidence.path);
-            entry.score += 1.0 / (RRF_K + rank_as_f64(evidence.rank));
+            entry.score += 1.0 / (RRF_K + rank_as_f64(evidence.fusion_rank));
             match evidence.path {
                 SearchRouteMode::Fts => {
                     entry.signals.fts = entry.signals.fts.max(evidence.hit.score)
@@ -727,7 +1240,7 @@ fn fuse_fragment_candidates(candidates: &HashMap<EntityId, Candidate>) -> Vec<Fr
                 rank: Some(evidence.rank),
                 score: Some(evidence.hit.score),
                 forced: false,
-                reason: None,
+                reason: route_reason,
             });
         }
     }
@@ -1722,6 +2235,7 @@ mod tests {
                         path: SearchRouteMode::Fts,
                         route_id: "fts".to_owned(),
                         rank: rank + 1,
+                        fusion_rank: rank + 1,
                     })
                     .collect(),
                 score: 1.0,
@@ -2564,6 +3078,298 @@ mod tests {
         );
     }
 
+    fn scoped_file(id: u32, path: &str) -> super::FileScopedFile {
+        super::FileScopedFile {
+            file_id: FileId::new(id),
+            path: crate::domain::SourcePath::new(path).expect("source path"),
+        }
+    }
+
+    fn scoped_candidate(
+        file_id: FileId,
+        document_id: &str,
+        route_id: &str,
+        path: StorageSearchPath,
+        rank: usize,
+    ) -> (EntityId, Candidate) {
+        let entity_id = EntityId::from_string(format!("entity:{document_id}"));
+        let mode = match path {
+            StorageSearchPath::Fts => SearchRouteMode::Fts,
+            StorageSearchPath::Vector => SearchRouteMode::Vector,
+        };
+        (
+            entity_id.clone(),
+            Candidate {
+                id: entity_id.clone(),
+                file_id,
+                sources: HashSet::from([mode]),
+                recall: Vec::new(),
+                evidence: vec![InternalEvidence {
+                    hit: StorageSearchHit {
+                        document_id: document_id.to_owned(),
+                        entity_id,
+                        file_id,
+                        path,
+                        score: 1.0,
+                    },
+                    path: mode,
+                    route_id: route_id.to_owned(),
+                    rank,
+                    fusion_rank: rank,
+                }],
+                score: 0.0,
+                rank: usize::MAX,
+            },
+        )
+    }
+
+    #[test]
+    fn file_scoped_shortlist_prefers_the_unique_explicit_path_then_consensus() {
+        let files = vec![
+            scoped_file(1, "src/apple.rs"),
+            scoped_file(2, "lib/apple.rs"),
+            scoped_file(3, "src/pear.rs"),
+        ];
+        let mut candidates = HashMap::new();
+        for (file_id, document_id, rank) in [(1, "one", 1usize), (2, "two", 2), (3, "three", 3)] {
+            let (entity_id, candidate) = scoped_candidate(
+                FileId::new(file_id),
+                document_id,
+                "fts",
+                StorageSearchPath::Fts,
+                rank,
+            );
+            candidates.insert(entity_id, candidate);
+        }
+
+        let (selected, explicit) =
+            super::file_scoped_shortlist("explain src/apple.rs", &files, &candidates);
+        assert_eq!(explicit, vec![FileId::new(1)]);
+        assert_eq!(selected.len(), 2);
+        assert_eq!(selected[0].file.file_id, FileId::new(1));
+        assert_eq!(selected[0].reason, "explicit");
+        assert_eq!(selected[1].file.file_id, FileId::new(2));
+        assert_eq!(selected[1].reason, "consensus");
+
+        let (selected, explicit) =
+            super::file_scoped_shortlist("explain apple.rs", &files, &candidates);
+        assert!(explicit.is_empty());
+        assert_eq!(selected.len(), 2);
+        assert!(selected.iter().all(|entry| entry.reason == "consensus"));
+    }
+
+    #[test]
+    fn file_scoped_explicit_match_requires_token_boundaries() {
+        assert!(super::file_scoped_token_match(
+            "read src/apple.rs.",
+            "src/apple.rs"
+        ));
+        assert!(!super::file_scoped_token_match(
+            "read pkg/src/apple.rs",
+            "src/apple.rs"
+        ));
+        assert!(!super::file_scoped_token_match(
+            "read src/apple.rs",
+            "apple.rs"
+        ));
+        assert!(super::file_scoped_token_match(
+            "read apple.rs, then",
+            "apple.rs"
+        ));
+        assert!(!super::file_scoped_token_match("apple.rsx", "apple.rs"));
+        assert!(!super::file_scoped_token_match("apple.rs.bak", "apple.rs"));
+    }
+
+    #[test]
+    fn file_scoped_consensus_sums_reciprocal_ranks_and_breaks_ties_by_path() {
+        let files = vec![scoped_file(1, "src/b.rs"), scoped_file(2, "src/a.rs")];
+        let mut candidates = HashMap::new();
+        let (b_id, b) = scoped_candidate(
+            FileId::new(1),
+            "b-fragment",
+            "fts",
+            StorageSearchPath::Fts,
+            1,
+        );
+        candidates.insert(b_id, b);
+        let (a_id, mut a) = scoped_candidate(
+            FileId::new(2),
+            "a-fragment",
+            "fts",
+            StorageSearchPath::Fts,
+            2,
+        );
+        let vector = InternalEvidence {
+            hit: StorageSearchHit {
+                document_id: "a-vector".to_owned(),
+                entity_id: a.id.clone(),
+                file_id: FileId::new(2),
+                path: StorageSearchPath::Vector,
+                score: 1.0,
+            },
+            path: SearchRouteMode::Vector,
+            route_id: "vector".to_owned(),
+            rank: 2,
+            fusion_rank: 2,
+        };
+        a.evidence.push(vector);
+        candidates.insert(a_id, a);
+
+        let ordered = super::file_scoped_consensus(&files, &candidates);
+        assert_eq!(ordered[0].0.file_id, FileId::new(2));
+        assert_eq!(ordered[1].0.file_id, FileId::new(1));
+        assert!((ordered[0].1 - 1.0).abs() < f64::EPSILON);
+        assert!((ordered[1].1 - 1.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn file_scoped_filter_intersects_the_original_owner_set() {
+        assert_eq!(
+            super::file_scoped_filter(None, FileId::new(1)).and_then(|filter| filter.file_ids),
+            Some(vec![FileId::new(1)])
+        );
+        let disjoint = StorageSearchFilter {
+            file_ids: Some(vec![FileId::new(2)]),
+            ..StorageSearchFilter::default()
+        };
+        assert!(super::file_scoped_filter(Some(&disjoint), FileId::new(1)).is_none());
+        let overlapping = StorageSearchFilter {
+            file_ids: Some(vec![FileId::new(1), FileId::new(2)]),
+            ..StorageSearchFilter::default()
+        };
+        let scoped =
+            super::file_scoped_filter(Some(&overlapping), FileId::new(1)).expect("intersection");
+        assert_eq!(scoped.file_ids, Some(vec![FileId::new(1)]));
+    }
+
+    fn scoped_fixture() -> (FixtureStorage, StoredEntity, HashMap<EntityId, Candidate>) {
+        let source = file(1, "src/one.rs", 10);
+        let mut storage = pushdown_storage();
+        storage.forbid_enumeration = false;
+        storage.files = vec![source.clone()];
+        let entities = (0..7)
+            .map(|index| entity(&source, &format!("fragment {index}")))
+            .collect::<Vec<_>>();
+        storage.fts.insert(
+            "query".to_owned(),
+            entities
+                .iter()
+                .enumerate()
+                .map(|(index, stored)| {
+                    hit(stored, 0, StorageSearchPath::Fts, 1.0 - index as f64 * 0.01)
+                })
+                .collect(),
+        );
+        for stored in &entities {
+            storage
+                .entities
+                .insert(stored.entity.id().as_str().to_owned(), stored.clone());
+        }
+        let first = &entities[0];
+        let first_document = FragmentId::new(first.entity.id(), 0).as_str().to_owned();
+        let entity_id = first.entity.id().clone();
+        let mut candidates = HashMap::new();
+        candidates.insert(
+            entity_id.clone(),
+            Candidate {
+                id: entity_id.clone(),
+                file_id: source.id(),
+                sources: HashSet::from([SearchRouteMode::Fts]),
+                recall: Vec::new(),
+                evidence: vec![InternalEvidence {
+                    hit: StorageSearchHit {
+                        document_id: first_document,
+                        entity_id,
+                        file_id: source.id(),
+                        path: StorageSearchPath::Fts,
+                        score: 1.0,
+                    },
+                    path: SearchRouteMode::Fts,
+                    route_id: "fts".to_owned(),
+                    rank: 1,
+                    fusion_rank: 1,
+                }],
+                score: 0.0,
+                rank: usize::MAX,
+            },
+        );
+        (storage, first.clone(), candidates)
+    }
+
+    #[test]
+    fn file_scoped_second_pass_admits_at_most_four_new_identities() {
+        let (storage, first, mut candidates) = scoped_fixture();
+        super::maybe_collect_file_scoped_recall(true, "query", None, &storage, &mut candidates)
+            .expect("file-scoped pass");
+
+        assert_eq!(candidates.len(), 5);
+        let recalled = &candidates[first.entity.id()];
+        assert_eq!(recalled.evidence.len(), 1);
+        assert_eq!(recalled.evidence[0].rank, 1);
+
+        let mut admitted = candidates
+            .values()
+            .flat_map(|candidate| candidate.evidence.iter())
+            .filter(|evidence| evidence.route_id.starts_with("file-scoped-fts:"))
+            .map(|evidence| (evidence.rank, evidence.fusion_rank))
+            .collect::<Vec<_>>();
+        admitted.sort_unstable();
+        assert_eq!(admitted, vec![(2, 102), (3, 103), (4, 104), (5, 105)]);
+
+        let fused = super::fuse_fragment_candidates(&candidates);
+        let file_scoped = fused
+            .iter()
+            .flat_map(|fragment| fragment.recall.iter())
+            .filter(|trace| trace.route_id.starts_with("file-scoped-fts:"))
+            .collect::<Vec<_>>();
+        assert_eq!(file_scoped.len(), 4);
+        assert!(file_scoped.iter().all(|trace| {
+            trace.rank.is_some_and(|rank| (2..=5).contains(&rank))
+                && trace
+                    .reason
+                    .as_deref()
+                    .is_some_and(|reason| reason.starts_with("file-scoped filtered pass"))
+        }));
+
+        let filters = storage.filters.lock().expect("filter mutex").clone();
+        assert_eq!(filters.len(), 1);
+        assert_eq!(
+            filters[0]
+                .as_ref()
+                .and_then(|filter| filter.file_ids.clone()),
+            Some(vec![first.file.id()])
+        );
+    }
+
+    #[test]
+    fn file_scoped_second_pass_abstains_on_an_empty_pool() {
+        let mut storage = pushdown_storage();
+        storage.forbid_enumeration = false;
+        let mut candidates = HashMap::new();
+        super::maybe_collect_file_scoped_recall(true, "query", None, &storage, &mut candidates)
+            .expect("empty pool");
+        assert!(candidates.is_empty());
+        assert!(storage.filters.lock().expect("filter mutex").is_empty());
+    }
+
+    #[test]
+    fn file_scoped_second_pass_is_inert_when_disabled() {
+        let (storage, _, mut candidates) = scoped_fixture();
+        let before = candidates
+            .values()
+            .map(|candidate| candidate.evidence.len())
+            .sum::<usize>();
+        super::maybe_collect_file_scoped_recall(false, "query", None, &storage, &mut candidates)
+            .expect("disabled pass");
+        let after = candidates
+            .values()
+            .map(|candidate| candidate.evidence.len())
+            .sum::<usize>();
+        assert_eq!(before, after);
+        assert!(storage.filters.lock().expect("filter mutex").is_empty());
+        assert!(!super::super::selection::flag(super::FILE_SCOPED_FLAG));
+    }
+
     fn glob_rules(patterns: &[&str]) -> Vec<GlobRule> {
         patterns
             .iter()
@@ -2665,6 +3471,7 @@ mod tests {
                 path: SearchRouteMode::Fts,
                 route_id: "Q1".to_owned(),
                 rank: 3,
+                fusion_rank: 3,
             }],
             score: 0.0,
             rank: 0,
@@ -2677,5 +3484,45 @@ mod tests {
         assert_eq!(fragment.recall[0].score, Some(12.5));
         assert_eq!(fragment.signals.fts, 12.5);
         assert!((fragment.score - 1.0 / 63.0).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod behavior_query_tests {
+    use super::{behavior_query, BehaviorQuery};
+
+    #[test]
+    fn off_is_identity() {
+        let q = "In BaseData.CS, how does IsBksKpi decide?";
+        assert_eq!(behavior_query(q, BehaviorQuery::Off), q);
+    }
+
+    #[test]
+    fn on_drops_identifiers_and_boilerplate() {
+        let q = "In BaseData.CS, how does IsBksKpi determine whether the current user belongs to the list?";
+        let out = behavior_query(q, BehaviorQuery::On);
+        assert!(!out.contains("BaseData"), "{out}");
+        assert!(!out.contains("IsBksKpi"), "{out}");
+        assert!(out.contains("determine"), "{out}");
+        assert!(out.contains("belongs"), "{out}");
+    }
+
+    #[test]
+    fn placebo_keeps_tokens_but_not_order() {
+        let q = "when the import finishes how does the command report failure";
+        let on = behavior_query(q, BehaviorQuery::On);
+        let placebo = behavior_query(q, BehaviorQuery::Placebo);
+        let mut a: Vec<_> = on.split(' ').collect();
+        let mut b: Vec<_> = placebo.split(' ').collect();
+        a.sort_unstable();
+        b.sort_unstable();
+        assert_eq!(a, b);
+        assert_ne!(on, placebo);
+    }
+
+    #[test]
+    fn empty_result_falls_back_to_the_question() {
+        let q = "the a of to";
+        assert_eq!(behavior_query(q, BehaviorQuery::On), q);
     }
 }
