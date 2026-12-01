@@ -211,6 +211,11 @@ Kept scripts/hashes: `waterfall.py` → `waterfall.json` (`c7b376c9…`), `outsi
   the stage-1 index-coverage probe (4 876 B present / 913 B UNKNOWN); a one-minute recompute block.
 - 2026-12-01 — added the offline `--limit 200` measurement for the stage-1 bucket (2 298 / 5 789 B recovered, from existing E12 packs) and the overlay-redundancy number (1 503 / 1 699 B).
 - 2026-12-01 — added the stage-1 cross-tab (index presence × limit-200 recovery: 2 298 / 2 578 / 913).
+- 2026-12-01 — appended §11 “Dogfood and delivery unit”: 8-task pilot (6/8 lenient, 2/8 → 4/8 strict with
+the prose cap), 42 % → 18 % prose, 92,3 % in loaded owners vs 76,1 % delivered, and the two named
+delivery-unit failures. Section numbers in this file have drifted (two §9s, changelog numbered 10); the new
+section is appended as §11 without renumbering history, and sections should be cited by title, and its arithmetic open question about
+16 412 / 16 182 / 14 611 B is left open rather than resolved.
 
 ## 9. Correction (2026-12-01, later the same day): 86,7 % was the ceiling of the *candidate set*, not the pipeline
 
@@ -237,3 +242,56 @@ remains correct only as "ceiling given the current candidate generation".
 Caveat, stated once: the oracle knows the gold and may load owners that some *other* case loaded, so it
 establishes reach, not a method. Candidate generation, item-cap feasibility and fragment offering are still
 unproven; the 64 KiB row also shows the cap binds for 25 of the 240 cases.
+
+## 11. Dogfood and delivery unit (2026-12-01)
+
+*Numbering note: this file already carries two §9 sections and a `## 10. Changelog`. This section is
+appended as the newest §10 rather than renumbering history.*
+
+Gold-byte coverage cannot see whether a delivered pack answers a question. The dogfood pilot replaces it with
+a task-level metric on a corpus this pipeline never tuned on (`BurntSushi/ripgrep`, 173 files, 5 453
+entities; the `ZVEC_RAG_*` flag profile is the one set in `~/.cache/zvec-grep/dogfood-20261201/pilot.py`,
+not the un-flagged product default): 8 real tasks, one query each, packs 24,0–24,6 KiB, four blind readers
+who see only pack text and may request one extra read. Source:
+`docs/rag/receipts/dogfood-20261201/RESULT.md` (commits `0c8a104c`, `9def5371`), packs in
+`~/.cache/zvec-grep/dogfood-20261201/runs-{off,cap15}/`.
+
+| metric | cap off | 15 % prose cap |
+|---|---:|---:|
+| first-pack success, lenient (cited range is in the pack) | 6/8 | 6/8 |
+| **first-pack success, strict (the implementation is in the pack)** | **2/8** | **4/8** |
+| prose share of delivered bytes | 42 % (83 046 B) | 18 % (34 366 B) |
+
+The strict column is what moves. The lenient number is flat because the cap converts two prose-backed
+answers (D1, D2) into code-backed ones and loses two prose-backed ones (D7, D8) — the aggregate hides both
+the gain and the loss. D2's heuristic body in `crates/core/flags/hiargs.rs` goes from 7/29 to 21/29 covered
+lines, so the prose-crowding hypothesis held there; n = 8, one repository, one reader per pack, and the
+scoring was done by an LLM, so this is a mechanism measurement, not a ship decision.
+
+**Delivery unit.** 92,3 % of gold sits in owners the pipeline already loads (§1) while only 76,1 % is
+delivered: 198 owner-complete cases against 171 pack-complete ⇒ **27 cases** where the material is in hand
+and the unit boundary loses it. This is consistent with §9, not a contradiction of it: perfect choice of
+whole owners *among those already loaded* reaches 194 684 B / 173 complete, so re-selecting the same owners
+buys only ~2 of the 27.
+
+Paths are relative to the pilot checkout `~/.cache/zvec-grep/dogfood-20261201/repo`.
+
+| task | delivery unit | what the first pack contained |
+|---|---|---|
+| D3 `--files` | `impl Flag for Files`, `crates/core/flags/defs.rs:2137` | indirect mentions only; gold lines **0/3** covered, cap-off and cap-on |
+| D2 thread count | `default_thread_count`, `crates/core/flags/hiargs.rs:1367` | only the `self.threads` getter; the deciding heuristic body is absent and one follow-up read was needed |
+
+Both are decision bodies: the answer is a branch/`update` body, not a name or a doc sentence. The prose cap
+fixed the *contest* for D2 but not the *boundary* for D3.
+
+**Open question — three numbers for the same quantity do not reconcile.** "Gold in owners no case loaded"
+is **16 412 B** = 212 667 − 196 255 (`docs/rag/receipts/owner-nomination-20261201/RESULT.md`). §9's
+correction instead reports **16 182 B** in owners the case never loaded, plus **1 801 B** outside every
+entity, which sums to 17 983 B > 16 412 B; and the same section's all-owner oracle implies 210 866 −
+196 255 = **14 611 B**. One of the three premises is mis-stated. Until it is re-derived, treat **16 412 B**
+as the measured residual and do not cite 16 182 / 1 801 / 14 611 as a decomposition.
+
+**What this does not establish.** No transfer: the 240 cases are exposed, the pilot's stratum "c" (no loaded
+entity from the gold path) is empty in all 93 pilot cases, and the pilot therefore cannot test acquisition
+at all (`docs/rag/receipts/declaration-unit-20261201/REVIEW-GPT62SOL-20261201.md`).
+
