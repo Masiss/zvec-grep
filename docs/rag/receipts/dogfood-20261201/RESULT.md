@@ -52,3 +52,37 @@ fix it without touching the index, and is not done.
    the delivery-unit problem, now visible in a task-level metric.
 3. Do **not** pursue tokenizer surgery or an embedding-model swap: the 0,6B model measured +12/60
    owner-recall cases at r@20 but costs 1,28 GB RSS and ~30 min index builds.
+
+## Prose cap (measured)
+
+`ZVEC_RAG_DOC_CAP_PCT` limits the share of the byte budget that prose files (`.md`, `.txt`, `.rst`, …)
+may take in the baseline selection pass. Eight packs, same tasks: documentation fell from **42 %**
+(83 046 B) to **18 %** (34 366 B) at a 15 % cap.
+
+Machine check on the two tasks that had failed: the thread heuristic's ground-truth lines in
+`core/flags/hiargs.rs` went from **7/29 covered to 21/29** — the prose-crowding hypothesis held for D2.
+`impl Flag for Files` stayed at **0/3**; that is a delivery-unit problem, not a prose/code contest.
+
+Blind readers scored every pack with an explicit `IMPLEMENTATION_IN_PACK` column, so "answered" and
+"answered from the code that decides" are no longer the same number:
+
+| task | off | 15 % cap |
+|---|---|---|
+| D1 memory maps | answered, implementation absent | **answered, implementation present** |
+| D2 thread count | INSUFFICIENT | **answered, implementation present** |
+| D3 `--files` | INSUFFICIENT | INSUFFICIENT |
+| D4 exit code | answered from CHANGELOG | answered from CHANGELOG |
+| D5 gitignore | answered, implementation present | answered, implementation present |
+| D6 JSON match | answered, implementation present | answered, implementation present |
+| D7 binary detection | answered from GUIDE | INSUFFICIENT |
+| D8 colour choice | answered from flag enum only | INSUFFICIENT |
+
+**Strict first-pack success (the deciding code is in the pack): 2/8 → 4/8.** Lenient success moves
+6/8 → 6/8; the prose cap converts two prose-backed answers into two code-backed ones and loses two
+prose-backed ones, so the lenient number hides the real change.
+
+Caveat that keeps this from being a ship decision: n = 8, one repository, one reader per pack, and the
+reader scoring was done by an LLM. D7/D8 regressing means the cap can also evict the item that carried
+the answer when that item happened to be prose-adjacent. The mechanism is a single constant and fully
+reversible; the next step is the same 8 tasks plus a second repository, with the strict column, and
+either a question-type condition or a smaller cap (25–30 %).
