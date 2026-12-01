@@ -10,8 +10,15 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
+        let root = tempfile::tempdir().expect("authorization test fixture operation");
+        // TMPDIR may be inside the repository. Mark this as the fixture workspace
+        // so workspace discovery does not climb to the caller's home directory.
+        let boundary = root.path().join(".zvec-grep");
+        fs::create_dir_all(&boundary).expect("authorization test workspace boundary");
+        fs::write(boundary.join("authorization.lock"), b"")
+            .expect("authorization test workspace boundary");
         Self {
-            root: tempfile::tempdir().expect("authorization test fixture operation"),
+            root,
             state: tempfile::tempdir().expect("authorization test fixture operation"),
         }
     }
@@ -77,7 +84,14 @@ fn grants_are_workspace_local_scoped_and_revocable_without_remote_requests() {
         missing.contains("\n\nRun\n  zg --auth grant --capability embedding --scope workspace\n")
     );
     assert!(!missing.contains("\x1b["));
-    assert!(!fixture.root.path().join(".zvec-grep").exists());
+    assert!(
+        !fixture
+            .root
+            .path()
+            .join(".zvec-grep/authorization.json")
+            .exists()
+    );
+    assert!(!fixture.root.path().join(".zvec-grep/index").exists());
     fixture.grant();
     let status = fixture.success(&["--auth", "status", ".", "--color", "never"]);
     assert!(status.starts_with("✓ Remote Embedding is authorized\n  "));
@@ -149,7 +163,6 @@ fn grants_are_workspace_local_scoped_and_revocable_without_remote_requests() {
 fn malformed_grants_can_be_revoked_without_claiming_a_record_count() {
     let fixture = Fixture::new();
     let home = fixture.root.path().join(".zvec-grep");
-    fs::create_dir(&home).expect("authorization directory");
     let path = home.join("authorization.json");
     fs::write(&path, "{malformed authorization").expect("malformed grant fixture");
     assert!(!fixture.run(&["--auth", "status"]).status.success());
