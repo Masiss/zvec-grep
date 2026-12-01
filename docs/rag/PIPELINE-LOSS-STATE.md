@@ -211,3 +211,29 @@ Kept scripts/hashes: `waterfall.py` → `waterfall.json` (`c7b376c9…`), `outsi
   the stage-1 index-coverage probe (4 876 B present / 913 B UNKNOWN); a one-minute recompute block.
 - 2026-12-01 — added the offline `--limit 200` measurement for the stage-1 bucket (2 298 / 5 789 B recovered, from existing E12 packs) and the overlay-redundancy number (1 503 / 1 699 B).
 - 2026-12-01 — added the stage-1 cross-tab (index presence × limit-200 recovery: 2 298 / 2 578 / 913).
+
+## 9. Correction (2026-12-01, later the same day): 86,7 % was the ceiling of the *candidate set*, not the pipeline
+
+The ceiling above was computed as "gold reachable by perfect ordering over what retrieval offered". An
+oracle that may load **any whole entity present in the index** — chosen with knowledge of the gold, under
+the same 24 KiB — gives a different picture on the same 240 cases:
+
+| selection universe | gold covered | complete cases | mean bytes used |
+|---|---:|---:|---:|
+| shipped pack | 161 751 (76,1 %) | 171 | ~24 500 |
+| owners **already loaded in that case**, whole, perfect choice, 24 KiB | **194 684 (91,5 %)** | **173** | — |
+| any owner in the index, whole, perfect choice, 24 KiB | **210 866 (99,2 %)** | **203** | 3 778 |
+| any owner in the index, whole, perfect choice, 64 KiB | 211 051 | 228 | 7 834 |
+
+Decomposition: **32 933 B** sit in owners the case already loaded but never delivered (reach 76,1 → 91,5 %,
+worth only **+2 complete answers**); **16 182 B** sit in owners the case never loaded but the index holds
+(worth **+30 complete answers**, 173 → 203). The 1 801 B outside every entity is the index-gap residue.
+
+**So the bottleneck is which owners get loaded, not the delivery budget and not the granularity.** Delivery
+levers were the wrong target: on this data they are worth ~2 answers, while owner reach is worth ~30. This
+inverts the ranking used earlier today and supersedes the 86,7 % ceiling as a planning number — that number
+remains correct only as "ceiling given the current candidate generation".
+
+Caveat, stated once: the oracle knows the gold and may load owners that some *other* case loaded, so it
+establishes reach, not a method. Candidate generation, item-cap feasibility and fragment offering are still
+unproven; the 64 KiB row also shows the cap binds for 25 of the 240 cases.
