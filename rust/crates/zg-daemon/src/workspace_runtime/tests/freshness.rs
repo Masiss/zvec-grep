@@ -102,7 +102,6 @@ fn overlapping_status_requests_both_return_ready() {
         let options = InfoOptions {
             root: Some(root),
             include_status: true,
-            include_counts: false,
         };
 
         let (release, wait) = std::sync::mpsc::channel();
@@ -1427,7 +1426,6 @@ async fn waited_rebuild_drains_buffered_workspace_changes_before_returning() {
             InfoOptions {
                 root: Some(root),
                 include_status: true,
-                include_counts: false,
             },
         )
         .await
