@@ -132,6 +132,7 @@ fn legacy_daemon_fails_closed_until_explicit_authenticated_restart() -> Result<(
     let _permit = server_test_permit();
     let binary = PathBuf::from(env!("CARGO_BIN_EXE_zg"));
     let home = TempDir::new()?;
+    write_uninitialized_workspace(home.path())?;
     let token_file = home.path().join("token.txt");
     std::fs::write(&token_file, "legacy-transition-token-01234567890123456789")?;
     let (mut guard, _) = start_server(&binary, &home, "agent", Some(&token_file), |command| {
@@ -160,11 +161,12 @@ fn legacy_daemon_fails_closed_until_explicit_authenticated_restart() -> Result<(
     assert_healthy(&guard.listen)?;
 
     let workspace = TempDir::new()?;
+    write_uninitialized_workspace(workspace.path())?;
     let workspace_path = workspace.path().to_str().ok_or("workspace path")?;
     let auto_index = cli(&guard, &["--index", workspace_path, "--mode", "auto"]).output()?;
     assert_failure(&auto_index, "legacy zvec-grep daemon");
     assert!(
-        !workspace.path().join(".zvec-grep").exists(),
+        !workspace.path().join(".zvec-grep/index").exists(),
         "auto mode must not build directly after a protocol refusal"
     );
     assert_eq!(instance_record(home.path())?, legacy);
@@ -182,6 +184,7 @@ fn concurrent_starts_fail_closed_until_explicit_stop_then_reuse_current_protocol
     let _permit = server_test_permit();
     let binary = PathBuf::from(env!("CARGO_BIN_EXE_zg"));
     let home = TempDir::new()?;
+    write_uninitialized_workspace(home.path())?;
     let token_file = home.path().join("token.txt");
     std::fs::write(
         &token_file,
