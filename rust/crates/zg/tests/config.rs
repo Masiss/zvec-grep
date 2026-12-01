@@ -79,6 +79,27 @@ fn available_port() -> u16 {
 #[test]
 fn client_mode_uses_cli_then_environment_then_global_config() {
     let fixture = Fixture::new();
+    // This test uses in-tree TempDir fixtures. Give direct status a valid empty
+    // workspace so discovery cannot walk into the caller's home directory.
+    let root = fs::canonicalize(fixture.root.path()).expect("workspace root");
+    let home = root.join(".zvec-grep");
+    fs::create_dir_all(&home).expect("workspace boundary");
+    fs::write(
+        home.join("manifest.json"),
+        serde_json::to_vec(&json!({
+            "sourceRoot": {
+                "recordedPath": root.to_string_lossy(),
+                "recordedUsername": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok(),
+            },
+            "scan": {},
+            "indexVersion": null,
+            "createdTime": 0,
+            "updatedTime": 0,
+            "index": { "state": "disabled" }
+        }))
+        .expect("empty workspace manifest"),
+    )
+    .expect("workspace boundary");
     fixture.write_config(&json!({"version": 1, "client": {"mode": "server"}}));
 
     let configured = fixture.run(&["--status"]);
