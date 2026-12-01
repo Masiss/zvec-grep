@@ -22,7 +22,8 @@ be reviewed adversarially before any executor touches the engine.
    entity expansion to fix. Delivery order comes from the selection metric (**only 6/240 cases deliver in rank order**).
 4. **Answer-level headroom is real but ~3× smaller than assertion headroom**: gold-only packs give 207 answerable vs
    188 for the fragment arm (+19 cases), while assertions move +156 hits; conversion **0,36** at the ceiling and
-   **0,52** for default → fragment (`receipts/p5-answer-level-20261129`, κ 0,55 — provisional).
+   **0,52** for default → fragment (`receipts/p5-answer-level-20261129`, κ 0,55 — provisional, and measured by one **worker-agent rater,
+   non-blind, non-independent**, so it is checker consistency, not agreement).
 5. **Flag contributions**: legacy 645 · five-selector-flags-off-but-ARM_ENV-on **672** (+27 = the ARM_ENV trio) ·
    full profile **770**; drop-one: `FRAGMENT_FLOW` −87, `FRAGMENT_RELEVANCE` −112 **but that arm runs `BudgetSelect`,
    not legacy**, `RANK_RRF_ONLY` −7, the other two inert. add-one (running) will say whether each is usable alone.
@@ -198,7 +199,7 @@ configuration. That is a candidate layer-3 item (chunk boundaries), and it is no
 |---|---|
 | control (flag off) | 240/240 packs byte-identical, **770 hits / 927**, 0 errors ✓ |
 | dose (registered) | **15/16 = 93,75 %**, gate **FAILED** |
-| exploratory recovery | **11 066 B**, **12/17** material spans, P5 188 → **196** of 218 (κ 0,55) |
+| exploratory recovery | **11 066 B**, **12/17** material spans, P5 188 → **196** of 218 (κ 0,55 from one worker agent, non-blind, non-independent) |
 | code | reverted, `l2-h1-oracle.patch` kept, product binary `5acec016…` untouched |
 
 The worker proposed excluding the failing case on a dedupe mechanism; I checked the fragment ids and **refuted it** —

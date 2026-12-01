@@ -1,5 +1,11 @@
 # 19 — Pipeline fix plan, after the L2 transfer check (2026-11-29)
 
+> **2026-12-01 note.** This plan's statements that depth 200 is "non-transferable" predate the
+> discovery that the L2 gate partition has only **8 assertions of headroom** (control 124/132).
+> The transfer claim is **unverified**, not established — see the amended E12 row in
+> `EXPERIMENT-LEDGER.md` and `docs/rag/AGENTS.md` §4. Read "non-transferable"
+> below as "not demonstrated on a saturated instrument".
+
 Supersedes the "next steps" ordering in `18-…md` §6 where the two disagree; the evidence base is
 `18-…md` §1 plus the new L2 line below. Fixed already and **not** part of this plan: FIX-1…5
 (`receipts/fix-budget-instrumentation-20261129/RECEIPT.md`, commit `46870624`, `NODRIFT_OK`,

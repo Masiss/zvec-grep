@@ -13,7 +13,7 @@ and the disagreement is recorded in §5.
 
 | # | what | result | source |
 |---|---|---|---|
-| 1 | Selected set saturates at the head: 24 KiB / 64 items, median 40 items, 19 distinct files, 8 windows on the busiest file (max 43), mean window 613 B, gold at pool rank 38–1266 (median 449), 2.7 % of delivered bytes are gold, p50 7 B of room when a piece is refused | the pack is room-bound and precision-poor | `docs/rag/HANDOFF-20261129-RAG-EVIDENCE.md` §2–3; `docs/rag/16-…md` |
+| 1 | Selected set saturates at the head: 24 KiB / 64 items, median 40 items, 19 distinct files, 8 windows on the busiest file (max 43), mean window 613 B, gold at pool rank 38–1266 (median 449), 2.7 % of delivered bytes are gold, p50 7 B of room when a piece is refused | the pack is room-bound and precision-poor | `docs/rag/pipeline/HANDOFF-20261129-RAG-EVIDENCE.md` §2–3; `docs/rag/16-…md` |
 | 2 | E8 budget: 24 KiB **770**, 32 KiB 768, 48 KiB 779 hits; T19 +4/+6 with 0 losses; assertions/MiB 133.7 → 100.0 → 67.6 | budget binds for the hard class, marginal bytes inefficient ⇒ 24 KiB stays (ADR 0001) | `receipts/e2-window-cache-only/runs-e8-*` |
 | 3 | E11 (1:1 byte-neutral density swap inside an entity) | 0 hits on T19; total −2, 1 case moved; Δ −0.008/case, CI [−0.025, +0.000], σ 0.13, MDE 5.6 ⇒ **no detectable effect**; 93.5 % of eligible swaps refused by the no-growth guard | `receipts/e11-entity-alloc-20261129/RECEIPT.md` |
 | 4 | E10 (per-file cap 2 + rank-order refill, constant bytes) | 770 → 528 (**−31 %**), 75 cases down, 53 lost any hit, CI [−1.233, −0.792], σ 1.71, MDE 74, effect 3.3× MDE ⇒ **decisively negative**; cap bound 240/240, median bytes 24,569 (100.28 %) so **not** under-fill | `receipts/e10-per-file-cap-20261129/RECEIPT.md` |
@@ -26,7 +26,7 @@ and the disagreement is recorded in §5.
 
 ## 2. Code corrections established today (the diagram review)
 
-Full list with `file:line` in `docs/rag/diagrams/README-20261129.md`. The ones that change reasoning:
+Full list with `file:line` in `docs/rag/pipeline/diagrams/README-20261129.md`. The ones that change reasoning:
 
 1. **The 24 KiB is enforced by `SelectionPolicy`, not by `apply_request_budget`** — transports construct
    `ContextOptions{budget: None}` (`api/context.rs:183`), so the "single choke point" is a contract, not the

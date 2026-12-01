@@ -69,7 +69,7 @@ unaffected because the vector route finds the definition when the question names
 
 Also settled earlier and unchanged by today: writer/expansion is not the bottleneck (gold-first order →
 835 / 256 spans at 24 KiB); dynamic depth is `NOT_IDENTIFIABLE`; the A+ holdout is
-`INCONCLUSIVE_BY_DESIGN`; L2 is spent. Sources: `docs/rag/HANDOFF-20261201-STATE.md` (the morning handoff).
+`INCONCLUSIVE_BY_DESIGN`; L2 is spent. Sources: `docs/rag/pipeline/HANDOFF-20261201-STATE.md` (the morning handoff).
 
 ## 3. Open, with the evidence that keeps it open
 

@@ -119,7 +119,7 @@ The band is the largest (22 582 B / 44,3 % of loss), but every deterministic ord
 | enclosing symbol | usable ≤4 KiB: **0** nearest symbol, **1** ancestor container (2 = whole file) | closed | `~/.cache/zvec-grep/enclosing-symbol-20261130/RESULT.md` |
 | depth | d200 gives **800 hits / 240 spans** (+30, net T19 +15) at +82 % CPU; L2 check has only 8 assertions of headroom ⇒ **no transfer demonstrated**, non-transfer reading unverified | closed as default lever | `receipts/e12-recall-depth-20261129/RECEIPT.md`; `receipts/d200-rerun-20261130/RECEIPT.md` |
 | writer | 92,3 % of delivered ranges equal the candidate range; engine pack 240 vs rank-order emulation 161 under the old counter | excluded | `receipts/layer0-writer-20261130/RECEIPT.md` |
-| 24 → 32 KiB | 770 → **768 (−2)**, T19 **+4/−0**, 32 768 B | not a fix | `docs/rag/17-ENTITY-GRANULARITY-AND-BUDGET-PLAN-20261129.md:108-110`; `adr/0001-delivery-budget-24kib.md` |
+| 24 → 32 KiB | 770 → **768 (−2)**, T19 **+4/−0**, 32 768 B | not a fix | `docs/rag/pipeline/17-ENTITY-GRANULARITY-AND-BUDGET-PLAN-20261129.md:108-110`; `adr/0001-delivery-budget-24kib.md` |
 | 24 → 48 KiB | 770 → **779 (+9)**, T19 **+6/−0**, 49 152 B | token purchase, not engineering | same |
 | assertions / MiB | **133,7 → 100,0 → 67,6** at 24/32/48 KiB | diminishing | same |
 

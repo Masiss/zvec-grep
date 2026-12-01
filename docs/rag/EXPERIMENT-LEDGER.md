@@ -2,7 +2,7 @@
 
 Receipts are mirrored under docs/rag/receipts/ (see INDEX.md).
 Where the pipeline loses gold, per stage, with the numbers already measured:
-`docs/rag/PIPELINE-LOSS-STATE.md` — read it before re-measuring, and update it in place.
+`docs/rag/pipeline/PIPELINE-LOSS-STATE.md` — read it before re-measuring, and update it in place.
 
 Every experiment that produced a decision, where its prereg and receipt live, and what it concluded.
 Receipts were written outside the repo (cache dirs are prunable) and are now mirrored in-repo; a ⚠ marks a

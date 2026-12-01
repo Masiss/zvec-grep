@@ -101,10 +101,10 @@ retrieved — a *collection* problem, not a *delivery size* problem.
 5. Anything in §3 that suggests the whole approach (byte-budgeted slices) is the wrong abstraction for
    an agent's evidence needs, and what the alternative would be.
 
-Ground truth for every number and caveat: `docs/rag/PIPELINE-LOSS-STATE.md`,
+Ground truth for every number and caveat: `docs/rag/pipeline/PIPELINE-LOSS-STATE.md`,
 `docs/rag/receipts/declaration-unit-20261201/{PREREG.md,PILOT-LOG.md}`,
 `docs/rag/receipts/rev7-stage-waterfall-20261201/RECEIPT.md`,
-`docs/rag/UPSTREAM-SYNC-HANDOFF-20261201.md` (default-path risks R1–R9).
+`docs/rag/pipeline/UPSTREAM-SYNC-HANDOFF-20261201.md` (default-path risks R1–R9).
 
 ## 7. Hard resource constraint (added after the first draft)
 
