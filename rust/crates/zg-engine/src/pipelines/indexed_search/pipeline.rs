@@ -718,13 +718,34 @@ fn build_recall_routes(
     output
 }
 
+
+/// `ZVEC_RAG_OWNER_NOMINATION` (off by default): a recall slot goes to an *owner*, not to a fragment.
+/// The best-ranked hit for an entity is kept and later sibling hits of the same entity are dropped,
+/// so the fixed recall depth nominates that many distinct owners instead of a few large classes.
+/// Downstream loading, targets, selection and the writer are unchanged.
+const OWNER_NOMINATION_SWITCH: &str = "ZVEC_RAG_OWNER_NOMINATION";
+
+fn owner_nomination_mode() -> bool {
+    matches!(
+        super::selection::parse_flag(std::env::var(OWNER_NOMINATION_SWITCH).ok().as_deref()),
+        Some(true)
+    )
+}
+
 fn add_recall_hits(
     candidates: &mut HashMap<EntityId, Candidate>,
     hits: &[StorageSearchHit],
     route: &ResolvedSearchRoute,
 ) -> Result<(), EngineError> {
     // Increasing top-k can change its prefix, including which fragments appear there.
+    let mut nominated: HashSet<EntityId> = HashSet::new();
+    let nominate = owner_nomination_mode();
     for (index, hit) in hits.iter().enumerate() {
+        // Owner nomination: the first (best-ranked) hit for an owner takes the slot, so a handful of
+        // large classes cannot consume the recall depth with sibling fragments of themselves.
+        if nominate && !nominated.insert(hit.entity_id.clone()) {
+            continue;
+        }
         let rank = index + 1;
         let candidate = candidates
             .entry(hit.entity_id.clone())
