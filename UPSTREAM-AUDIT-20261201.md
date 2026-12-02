@@ -294,6 +294,27 @@ Consequence for this merge: #409 is now the second item with a reproduced defect
 binary-skip fix), and it is the only one whose fix route carries a dependency bump on a storage layer
 the fork rewrote. Routes, with the measured trade-offs, are recorded in §D.
 
+#### C5. Recovery fixed without porting #409 — measured
+
+Route taken: fork-native self-heal, not the dependency bump. Before the fix a truncated collection gave
+**exit 0 with `0 scanned` and "No indexable files were found"** (false success; `--status` said
+`storage unavailable`), and the crash shape failed every later `--index` until `--rebuild`. After the fix
+(`ed973f6f`): `is_unusable_index` classifies native open failures by shape and excludes environmental
+causes; `stored_index_unusable` probes an enabled index read-only before the clean-scan decision, then
+invalidates the clean-scan cache, rebuilds and warns.
+
+| Case | Result after fix |
+|---|---|
+| truncated `scalar.*.ipc` (`Invalid: File is too small: 0`) | WARN → rebuild 300 added / 420 entities, exit 0, status 100% |
+| truncated SST (`recovery idmap failed`) | rebuild 300 added / 360 entities, status 100% |
+| pass after recovery | `0 added, 300 unchanged` — no rebuild loop |
+| healthy index | untouched, no warning |
+
+Verified: workspace check + fmt clean, engine lib 785, engine integration suites, `zg` config/server_lifecycle/
+implicit_index, plus `tests/index_corruption_recovery.rs`. Cost stated: recovery is a full re-embed.
+Still unported: `#409` (WAL) and staged publish for incremental updates — the incremental write remains
+non-atomic, it now heals instead of bricking. Receipt `.tmp/receipts/J-corruption-recovery-20261202.md`.
+
 #### C3. Environment trap (found while measuring, cost 20 false test failures)
 
 The invoking shell exports `ZVEC_GREP_OBSERVABILITY_HOME`, `ZVEC_GREP_OBSERVABILITY_MODE=research`,
