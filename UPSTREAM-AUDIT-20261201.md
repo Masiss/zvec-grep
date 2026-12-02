@@ -373,6 +373,22 @@ No merge regression (inside noise). Stage profile (branch): `index_embedding` do
 `index_optimize` 9–12% with a single-threaded fragment tail. Main already had this profile; the merge did
 not add a bottleneck. Receipt `.tmp/receipts/K-status-latency-and-index-bottleneck-20261202.md`.
 
+#### C9. Resource A/B and optimisation candidates
+
+`/usr/bin/time -v`, csharp corpus, one cold index each (host load 3.0–4.0, 5.7 GB available):
+
+| Binary | wall | user | sys | %CPU | peak RSS |
+|---|---|---|---|---|---|
+| main | 48.59 s | 90.86 s | 1.73 s | 190% | ≈757 MB |
+| branch `481721d2` | 47.93 s | 90.46 s | 1.54 s | 191% | ≈756 MB |
+
+No CPU or memory regression (<0.5%). ~190% CPU on a 15 GB host confirms the pipeline is embedding-bound,
+not machine-bound. Ranked levers: embedding concurrency/batch (dominant term); commit batching (27–30% of
+wall); the single-threaded fragment optimize tail (2.4–5.0 s); prepare (16%); and single-flight status
+coalescing after #451. Instrumentation gap: `Index diagnostics` carries wall timings only — no thread CPU
+time, no RSS, and `prepare`/`commit` are single buckets. Receipt §"Resource A/B" in
+`.tmp/receipts/K-status-latency-and-index-bottleneck-20261202.md`.
+
 ### D. PENDING_MEASUREMENT (design fixed, no numbers yet)
 
 | Item | Measurement design | Why not run yet |
