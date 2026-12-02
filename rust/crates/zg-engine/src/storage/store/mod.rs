@@ -434,6 +434,11 @@ impl IndexStore {
     pub(crate) fn verify_storage(&self) -> EngineResult<()> {
         let shared = self.shared()?;
         let state = lock_state(&shared)?;
+        // Tables are opened eagerly, but opening a collection reads only native
+        // metadata. Read one row set per table so a damaged table surfaces here
+        // instead of on first use; entity payloads are only checked when fetched.
+        state.files.list()?;
+        state.directories.load()?;
         state.fragments.verify_storage()
     }
 

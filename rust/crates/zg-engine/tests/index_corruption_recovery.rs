@@ -17,16 +17,19 @@ use zg_engine::{ZvecGrep, api::info::result::IndexStatus};
 
 /// Truncates the planner's scalar index inside the fragment collection, which is
 /// one of the shapes a killed native writer leaves behind.
-fn corrupt_fragment_collection(index_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+fn corrupt_collection(
+    index_path: &Path,
+    prefix: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let fragments = fs::read_dir(index_path)?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .find(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("fragments_"))
+                .is_some_and(|name| name.starts_with(prefix))
         })
-        .expect("fragment collection");
+        .unwrap_or_else(|| panic!("{prefix} collection"));
     let mut truncated = 0;
     for entry in walk(&fragments) {
         if entry
@@ -78,7 +81,7 @@ async fn unreadable_storage_rebuilds_instead_of_failing_or_claiming_success()
     let embeddings_before = server.inputs.load(Ordering::Acquire);
     let requests_before = server.requests.load(Ordering::Acquire);
 
-    corrupt_fragment_collection(&index_path)?;
+    corrupt_collection(&index_path, "fragments_")?;
 
     let recovered = engine.index(index_options(root)).await?;
     assert_eq!(recovered.files_failed, 0, "recovery must not fail the pass");
@@ -101,6 +104,34 @@ async fn unreadable_storage_rebuilds_instead_of_failing_or_claiming_success()
     let second = engine.index(index_options(root)).await?;
     assert_eq!(second.files_added, 0);
     assert_eq!(second.files_unchanged, 2);
+
+    engine.close();
+    Ok(())
+}
+
+#[tokio::test]
+async fn damaged_files_table_is_detected_before_it_is_used()
+-> Result<(), Box<dyn std::error::Error>> {
+    // The probe must not verify fragments only: a damaged `files` table used to
+    // surface on first use (or not at all when the clean-scan cache answered).
+    let temporary = tempfile::tempdir()?;
+    let root = temporary.path();
+    fs::write(root.join("one.txt"), "Orchard apples in the garden.")?;
+    let server = EmbeddingServer::start()?;
+    configure_remote_model(root, server.address)?;
+    let engine = ZvecGrep::new();
+    assert_eq!(engine.index(index_options(root)).await?.files_added, 1);
+
+    let index_path = root.join(".zvec-grep").join("index");
+    corrupt_collection(&index_path, "files")?;
+
+    let recovered = engine.index(index_options(root)).await?;
+    assert_eq!(recovered.files_failed, 0);
+    assert_eq!(recovered.files_added, 1, "damaged files table is rebuilt");
+    assert_eq!(
+        engine.info(info_options(root)).await?.index_status(),
+        IndexStatus::Ready
+    );
 
     engine.close();
     Ok(())
