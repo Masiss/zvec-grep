@@ -83,9 +83,41 @@ pub(crate) fn jieba_dict_dir() -> EngineResult<Option<std::path::PathBuf>> {
     ))
 }
 
+/// Whether a storage error means the index can no longer be opened.
+///
+/// `failed to open scalar indexer` is what a native collection reports after a
+/// crash during maintenance; it carries no "corrupt"/"checksum" wording, so it
+/// has to be matched explicitly or the workspace fails every later pass.
 pub(crate) fn is_corruption(message: &str) -> bool {
     let message = message.to_ascii_lowercase();
-    message.contains("checksum") || message.contains("corrupt")
+    message.contains("checksum")
+        || message.contains("corrupt")
+        || message.contains("failed to open scalar indexer")
+}
+
+/// Whether a storage error means the index can no longer be opened at all.
+///
+/// Native collections report several shapes for an unusable store — `failed to
+/// open scalar indexer`, `recovery idmap failed`, RocksDB corruption — and only
+/// the last one spells "corrupt". Environmental failures (permissions, missing
+/// dictionary, missing path) are explicitly excluded so they do not trigger a
+/// rebuild.
+pub(crate) fn is_unusable_index(message: &str) -> bool {
+    if is_corruption(message) {
+        return true;
+    }
+    let message = message.to_ascii_lowercase();
+    if message.contains("permission denied")
+        || message.contains("jieba")
+        || message.contains("no such file")
+        || message.contains("does not exist")
+    {
+        return false;
+    }
+    (message.contains("open collection")
+        || message.contains("recovery")
+        || message.contains("failed to open"))
+        && message.contains("zvec error")
 }
 
 fn actionable_storage_error(error: EngineError) -> EngineError {
@@ -530,6 +562,26 @@ mod tests {
         ));
         assert!(super::is_corruption("open collection: corrupt record"));
         assert!(!super::is_corruption("permission denied"));
+        assert!(super::is_corruption(
+            "open collection /w/.zvec-grep/index/fragments_bf8b: zvec error InternalError: Failed to open scalar indexer"
+        ));
+    }
+
+    #[test]
+    fn unusable_index_recognises_every_native_open_failure_shape() {
+        assert!(super::is_unusable_index(
+            "open collection /w/.zvec-grep/index/fragments_bf8b: zvec error InternalError: recovery idmap failed, path: /w/idmap.0"
+        ));
+        assert!(super::is_unusable_index(
+            "open collection /w/.zvec-grep/index/fragments_bf8b: zvec error InternalError: Failed to open scalar indexer"
+        ));
+        assert!(super::is_unusable_index("open collection: corrupt record"));
+        assert!(!super::is_unusable_index(
+            "open collection /w: io error: permission denied"
+        ));
+        assert!(!super::is_unusable_index(
+            "jieba_dict_dir does not contain jieba.dict.utf8"
+        ));
         assert!(!super::is_corruption("jieba_dict_dir not configured"));
     }
 

@@ -61,6 +61,7 @@ async fn binary_content_is_skipped_then_settles_and_reindexes_as_text()
 
     // The settled skip is not new work, not a retry, and needs no new vectors.
     let embeddings = server.inputs.load(Ordering::Acquire);
+    let requests = server.requests.load(Ordering::Acquire);
     let second = engine.index(index_options(root)).await?;
     assert_eq!(second.files_added, 0);
     assert_eq!(second.files_modified, 0);
@@ -68,6 +69,7 @@ async fn binary_content_is_skipped_then_settles_and_reindexes_as_text()
     assert_eq!(second.files_unchanged, 2);
     assert_eq!(second.entities_created, 0);
     assert_eq!(server.inputs.load(Ordering::Acquire), embeddings);
+    assert_eq!(server.requests.load(Ordering::Acquire), requests);
 
     // Rewriting the path as text must index it again.
     fs::write(root.join("logo.txt"), "now it is readable text\n")?;
