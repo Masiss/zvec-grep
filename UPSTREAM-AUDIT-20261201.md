@@ -207,16 +207,18 @@ Status values: **MERGED** (in `main`), **VERIFIED_UNMERGED** (branch, evidence r
 |---|---|---|---|
 | #381 | `--install` ignores directory dotenv candidates | `a1bc173a`; `-p zg --test upgrade_installed` 24/24 post-merge (`.tmp/upstream-381-postmerge.log`) | MERGED |
 
-### B. Ported on `work/upstream-jsonc-safe-20261202` (HEAD `ae1a9119`), not merged
+### B. Ported on `work/upstream-jsonc-safe-20261202` (HEAD `ae1a9119`, extended to `481721d2`), not merged
 
 | Upstream | What the change is | Evidence | Status |
 |---|---|---|---|
 | #396 | filter watcher access events before queueing | 3 unit + 1 integration test (E receipts) | VERIFIED_UNMERGED |
 | #451 | serialize workspace status inspections | focused test only | VERIFIED_UNMERGED, burst latency PENDING_MEASUREMENT |
 | #456 | drain buffered watcher changes before manual-index return | focused + failure-path test | VERIFIED_UNMERGED, liveness PENDING_MEASUREMENT |
-| #380 | accept JSONC in editor MCP configs | `ae1a9119` adds duplicate-key rejection at both parse entry points; `tests/install.rs` 21/21, `tests/upgrade_installed.rs` 26/26, `zg-cli --lib` 182/182 (`.tmp/jsonc-verify-20261202.log`, sha256 `1cdc3d5d369f…`) | VERIFIED_UNMERGED |
+| #380 | accept JSONC in editor MCP configs | `ae1a9119` adds duplicate-key rejection at both parse entry points; `tests/install.rs` 21/21, `tests/upgrade_installed.rs` 26/26, `zg-cli --lib` 182/182 (`.tmp/jsonc-verify-20261202.log`, sha256 `1cdc3d5d369f…`; receipt `.tmp/receipts/F-jsonc-duplicate-keys-verified-20261202.md`) | VERIFIED_UNMERGED |
 | local fix (from #465's split) | binary content becomes a `binary` skip instead of a failed, retried file; `MalformedBom` stays a failure | `99be2e18`; fixture 2 failed → 1, retried 2 → 1 (`.tmp/receipts/G-binary-skip-20261202.md`) | superseded by `f4fded2e` |
-| local fix (full #465 semantics) | skip is **persisted** with its snapshot: `FileIndexStatus::Skipped { reason }`, file-codec `skipped` row, `mark_file_skipped`, diff keeps a matching skipped path unchanged, `pending_files`/declaration coverage exclude it | `f4fded2e`; second pass 0 added / 0 retried / 2 unchanged / 0 new embeddings, coverage 50% → 100%, text rewrite re-indexes, binary rewrite settles again; engine lib 785, index suites 43, CLI 48, workspace check + fmt clean (`.tmp/receipts/I-persisted-skip-20261202.md`) | VERIFIED_UNMERGED |
+| local fix (full #465 semantics) | skip is **persisted** with its snapshot: `FileIndexStatus::Skipped { reason }`, file-codec `skipped` row, `mark_file_skipped`, diff keeps a matching skipped path unchanged, `pending_files`/declaration coverage exclude it | `f4fded2e`; second pass 0 added / 0 retried / 2 unchanged / 0 new embeddings, coverage 50% → 100%, text rewrite re-indexes, binary rewrite settles again; engine lib 785, index suites 43, CLI 48, workspace check + fmt clean, malformed BOM stays a retried failure, zg server_lifecycle 36 / config 12 (`.tmp/receipts/I-persisted-skip-20261202.md`) | VERIFIED_UNMERGED |
+| local fix (unreadable index) | a stored index that can no longer be opened is rebuilt instead of failing every later pass or falsely succeeding | `ed973f6f`; the four measured cases are in §C5 (`.tmp/receipts/J-corruption-recovery-20261202.md`) | VERIFIED_UNMERGED |
+| local fix (table verification) | `verify_storage` reads one row set per table (`files.list()`, `directories.load()`) before fragment verification, so a damaged table is caught before it is used | `481721d2`; with `index/files/*/scalar.0.ipc` truncated, `--status` exits 1 with `ZG.ENGINE.STORAGE_FAILURE … Invalid: File is too small: 0`, `--index` rebuilds (300 added / 420 entities) and returns to 100%; new test `damaged_files_table_is_detected_before_it_is_used`; see §C6 (`.tmp/receipts/J-corruption-recovery-20261202.md`) | VERIFIED_UNMERGED |
 | #358 | Model2Vec catalog token limits | affects vectors above the old serialized limit; clean-scan reuse is decided without backend identity | DEFERRED (embedding identity) |
 | fixture commits `b2a2af9e`, `664d09a5`, `dd6dcf4f`, `6e5a2212` | create `.zvec-grep/manifest.json` before tests; replace "metadata dir absent" assertions with narrower ones | independent reviewer finding in this audit | NOT promoted as coverage; only 3 files overlap the RAG branch and they are `#[cfg(test)]` fixtures |
 
@@ -315,6 +317,24 @@ implicit_index, plus `tests/index_corruption_recovery.rs`. Cost stated: recovery
 Still unported: `#409` (WAL) and staged publish for incremental updates — the incremental write remains
 non-atomic, it now heals instead of bricking. Receipt `.tmp/receipts/J-corruption-recovery-20261202.md`.
 
+#### C6. Verify every table before trusting a stored index
+
+Method: 300-file index, `index/files/*/scalar.0.ipc` truncated, then `--status` and a plain `--index`.
+Receipt `.tmp/receipts/J-corruption-recovery-20261202.md` (addendum).
+
+Finding: opening a collection reads only native metadata, so fragment verification alone accepted a store
+whose files table could not be read — `--status` reported a plausible status for it. `481721d2` reads one
+row set per table (`files.list()`, `directories.load()`) before the existing fragment verification.
+
+| Case | Result after the change |
+|---|---|
+| `--status`, `index/files/*/scalar.0.ipc` truncated | **exit 1**, `ZG.ENGINE.STORAGE_FAILURE: zvec open collection …/index/files: … Invalid: File is too small: 0` (previously a plausible status could be reported) |
+| `--index`, same state | WARN → rebuild 300 added / 420 entities, status back to 100% |
+
+Residual, recorded not hidden: this is a per-table row-set read, not a payload scan. An entity row that
+opens but fails on fetch is still only detected when it is fetched; no full payload scan is attempted.
+New test `damaged_files_table_is_detected_before_it_is_used`.
+
 #### C3. Environment trap (found while measuring, cost 20 false test failures)
 
 The invoking shell exports `ZVEC_GREP_OBSERVABILITY_HOME`, `ZVEC_GREP_OBSERVABILITY_MODE=research`,
@@ -330,12 +350,28 @@ fixtures. Evidence: `.tmp/jsonc-verify-20261202-envdefect.log`, sha256 `def9d83c
 | #448 same-file decay for targeted functions, #447 rule-ranking scope | port onto the RAG branch, replay the frozen 240-case set, compare strict first-pack success, case-split and pack bytes; fork's `ranking/query.rs` and upstream's diverge (upstream needs `SymbolType`, `names_function_file_or_scope`, `QueryFeatures::from_queries`) | ranking is owned by the RAG rebuild; measuring in `main` measures code that will be deleted |
 | #451 status burst latency | daemon + warm index, N = 1/8/32 concurrent `zg --status`, record p50/p95/max and CPU; A/B against the serialized implementation | needs the daemon harness; no baseline captured yet |
 | #456 liveness | continuous actionable watcher events during a manual index, assert completion within a bound; then close the watcher with a non-empty queue | requires an event generator and an intentionally hostile fixture |
-| #409 zvec 0.8.1 WAL recovery, #407 v2 index preservation | **Measured (§C4): reproduced.** Remaining decision is the fix route: (a) port #409 and re-verify on the fork's storage overlay; (b) fork-native self-heal — on `zvec open collection` failure during finalize, drop and rebuild once; (c) make the incremental update staged like the initial build (`temp/new` + publish). (b) is smallest but destroys index state automatically; (c) is the design fix; (a) is upstream's route and the riskiest for divergence | touches `storage/zvec.rs` (fork rewrote 321 lines) plus the uncommitted resource overlay; (b)/(c) are fork-native and need an explicit owner decision because both change crash behaviour |
+| #409 zvec 0.8.1 WAL recovery, #407 v2 index preservation | **Measured (§C4): reproduced.** Remaining decision is the fix route: (a) port #409 and re-verify on the fork's storage overlay; (b) fork-native self-heal — on `zvec open collection` failure during finalize, drop and rebuild once; (c) make the incremental update staged like the initial build (`temp/new` + publish). (b) is smallest but destroys index state automatically; (c) is the design fix; (a) is upstream's route and the riskiest for divergence. **Re-scoped 2026-12-02: not done, and no longer urgent.** `zvec-rust` is pinned `=0.8.0` in `rust/Cargo.toml`, and `0.8.1` is already in the local cargo registry (`~/.cargo/registry/src/.../zvec-rust-0.8.1`), so the bump itself is offline-feasible. Upstream #409 (`99237e58`) is 11 files / 303 insertions: on 0.8.0 a collection with an unfinished WAL fails read-only open with `FailedPrecondition` and `Collection requires WAL recovery;`, and the patch adds `recover_collection` (open, flush, close, under the exclusive storage lock) to replay it. That is a **different state** from the class measured in §C4/§C5 (`Failed to open scalar indexer`, `recovery idmap failed`, `Invalid: File is too small`), which is a partially written scalar index, not a pending WAL: #409 is complementary, not a fix for the measured class. The real fix for that class is a staged publish for incremental updates, which remains unported. | touches `storage/zvec.rs` (fork rewrote 321 lines) plus the uncommitted resource overlay; (b)/(c) are fork-native and need an explicit owner decision because both change crash behaviour; (b) has since been taken as `ed973f6f` (§C5) |
 | #360 MCP output schema | diff generated schema contracts, run parity tests | needs the public-contract decision first |
 | #373/#457/#413/#468/#350/#348/#411 (model catalog, HTTP models, llama 0.1.162, ORT threading) | index-time and query-time A/B on the frozen corpus, including vector-identity check | changes embedding identity and/or runtime; invalidates content-addressed reuse and the current measurement baseline |
 | graph family #291/#309/#365/#273/#440/#435/#427/#404/#399 | port `extraction/graph` + storage graph tables, then measure whether evidence selection gains anything | ~5k lines with a new persisted structure; must be an explicit RAG-plan decision, not a merge side effect |
 | #386 PDF (143 files, prot=59) | measure PDF extraction quality and index cost on a PDF corpus | new surface, no fork baseline; largest single upstream commit |
 | #441 stage diagnostics | upstream opt-in trace vs the RAG branch's own `stage_trace.rs` | redundant: the RAG branch already implements stage tracing, so porting would duplicate |
+
+#### Pending classification — 2026-12-02
+
+State of every row above after the 2026-12-02 measurements. **Not blocked** means only the listed harness
+work is missing; **blocked** means a decision or dependency outside this audit must come first.
+
+| Item | Classification | Constraint / what unblocks it |
+|---|---|---|
+| #451 burst latency | not done, **not blocked** | daemon plus N = 1/8/32 concurrent `zg --status`, recording p50/p95/max |
+| #456 liveness | not done, **not blocked** | needs an event generator and a completion bound |
+| #448/#447 ranking | not done, **sequencing constraint** | measure on the RAG branch's 240-case harness, never in `main` |
+| #360 MCP output schema | not done, **needs a public-contract decision** | schema parity cannot be judged before that decision |
+| model family #373/#457/#413/#468/#350/#348/#411 | **blocked** on an explicit re-baseline decision | embedding identity affects content-addressed reuse and the frozen measurement baseline |
+| graph family #291/#309/#365/#273/#440/#435/#427/#404/#399 | **blocked** on a product decision plus index-schema work | ~5k lines with a new persisted structure; not a merge side effect |
+| #386 PDF | not started | no baseline corpus |
+| #441 stage diagnostics | skipped | redundant with the RAG branch's own `stage_trace.rs` |
 
 ### E. Indexing pipeline design constraints (why wholesale import is not available)
 
