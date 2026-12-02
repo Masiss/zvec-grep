@@ -1319,6 +1319,7 @@ struct BufferedWatcher {
     session: ManualWatchSession,
     sender: mpsc::Sender<WorkspaceChangeBatch>,
     pending: AtomicBool,
+    fail_flush: AtomicBool,
     flushed: mpsc::UnboundedSender<()>,
 }
 
@@ -1329,6 +1330,12 @@ impl WorkspaceWatchSessionPort for BufferedWatcher {
     }
 
     async fn flush_pending(&self) -> Result<(), HostError> {
+        if self.fail_flush.load(Ordering::Acquire) {
+            return Err(HostError::storage_failure(
+                "fixture",
+                "injected flush failure",
+            ));
+        }
         if self.pending.swap(false, Ordering::AcqRel) {
             self.sender
                 .send(WorkspaceChangeBatch {
@@ -1369,9 +1376,54 @@ fn buffered_watcher() -> (Arc<BufferedWatcher>, mpsc::UnboundedReceiver<()>) {
         },
         sender,
         pending: AtomicBool::new(false),
+        fail_flush: AtomicBool::new(false),
         flushed,
     });
     (watcher, barriers)
+}
+
+#[tokio::test]
+async fn failed_post_index_flush_does_not_prove_freshness() {
+    let workspace = tempdir().expect("workspace");
+    let root = workspace.path().canonicalize().expect("root");
+    let (started, mut jobs) = mpsc::unbounded_channel();
+    let executor = Arc::new(GatedExecutor {
+        started,
+        release: tokio::sync::Semaphore::new(0),
+    });
+    let (watcher, _barriers) = buffered_watcher();
+    let manager = WorkspaceRuntimeManager::new(
+        executor.clone(),
+        Arc::new(BufferedWatcherFactory(watcher.clone())),
+        SchedulerConfig::default(),
+    );
+    let options = IndexOptions {
+        root: Some(root.clone()),
+        ..Default::default()
+    };
+    let runtime = manager.runtime(root, &options).expect("runtime");
+    manager
+        .ensure_watching(Arc::clone(&runtime))
+        .await
+        .expect("watcher");
+    let submission = tokio::spawn({
+        let manager = manager.clone();
+        async move { manager.submit_index(options, true).await }
+    });
+    jobs.recv().await.expect("manual job");
+    watcher.pending.store(true, Ordering::Release);
+    watcher.fail_flush.store(true, Ordering::Release);
+    executor.release.add_permits(1);
+    submission.await.expect("task").expect("index completed");
+    assert!(
+        watcher.pending.load(Ordering::Acquire),
+        "event remains buffered"
+    );
+    assert!(
+        !runtime.is_reconciled(),
+        "failed flush must not prove freshness"
+    );
+    manager.shutdown_all().await.expect("shutdown");
 }
 
 #[tokio::test]
