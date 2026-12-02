@@ -49,7 +49,7 @@ use crate::{
         ModelRuntimeLease,
     },
     storage::{manifest::FileManifest, types::IndexedFragment},
-    utils::{collapse_whitespace, decode_index_text, sha256_hex},
+    utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
 };
 
 use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
@@ -332,6 +332,7 @@ struct IndexPassResult {
 struct IndexWriteStats {
     files_indexed: usize,
     files_failed: usize,
+    skipped_files: Vec<SkippedFile>,
     entities_created: usize,
     failed_files: Vec<PathBuf>,
     failed_reasons: Vec<String>,
@@ -550,8 +551,8 @@ async fn run_index_pass(
     timings.record("index_scan", planned.scan_elapsed, planned.scanned_len);
     let mut diff = planned.diff;
     timings.record("index_diff", planned.diff_elapsed, diff.files_scanned);
-    let skipped = planned.skipped;
-    let skipped_counts = planned.skipped_counts;
+    let mut skipped = planned.skipped;
+    let mut skipped_counts = planned.skipped_counts;
     report(
         context,
         IndexProgress {
@@ -587,6 +588,11 @@ async fn run_index_pass(
         model_prepared,
     )
     .await?;
+    for file in &stats.skipped_files {
+        *skipped_counts.entry("binary".to_owned()).or_default() += 1;
+        skipped.push(file.clone());
+    }
+    skipped.truncate(MAX_SKIPPED_FILE_SAMPLES);
     Ok(IndexPassResult {
         files_scanned: diff.files_scanned,
         diff,
@@ -775,6 +781,9 @@ struct PreparedFile {
 enum PreparedCandidate {
     File(Box<PreparedFile>),
     Unchanged(FileRecord),
+    /// Byte content that carries no text: skipped like the scanner's binary skips,
+    /// so the rest of the pass publishes and the path is not retried as a failure.
+    Skipped(FileRecord),
 }
 
 type EmbeddingFuture<'context> =
@@ -864,6 +873,26 @@ async fn index_candidates_inner<'context>(
                 continue;
             }
             Ok(PreparedCandidate::File(prepared)) => *prepared,
+            Ok(PreparedCandidate::Skipped(file)) => {
+                stats.skipped_files.push(SkippedFile {
+                    path: file.relative_path().to_path_buf(),
+                    reason: SkippedFileReason::Binary,
+                    size_bytes: Some(file.snapshot().size_bytes),
+                    limit_bytes: None,
+                });
+                report_indexing(
+                    context,
+                    &stats,
+                    diff,
+                    progress_base,
+                    Some(format!(
+                        "skipped {}",
+                        candidate.scanned.relative_path.display()
+                    )),
+                    None,
+                );
+                continue;
+            }
             Err(error) if error.code() == EngineError::CANCELLED => {
                 return Err(error);
             }
@@ -1304,12 +1333,16 @@ async fn prepare_candidate(
             file.relative_path().display()
         )));
     }
-    let source_text = decode_index_text(formats, &source.bytes).ok_or_else(|| {
-        EngineError::invalid_argument(format!(
-            "cannot extract text from {}: binary content or malformed BOM-marked text",
-            file.relative_path().display()
-        ))
-    })?;
+    let source_text = match decode_index_text(formats, &source.bytes) {
+        Ok(text) => text,
+        Err(DecodeFailure::Binary) => return Ok(PreparedCandidate::Skipped(file)),
+        Err(DecodeFailure::MalformedBom) => {
+            return Err(EngineError::invalid_argument(format!(
+                "cannot extract text from {}: malformed BOM-marked text",
+                file.relative_path().display()
+            )));
+        }
+    };
     let model = model_for_content(context, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
     let text = TextSource {
