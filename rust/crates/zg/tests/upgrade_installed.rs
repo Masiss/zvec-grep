@@ -782,3 +782,18 @@ fn directory_dotenv_candidates_do_not_block_qwen_migration() {
         );
     }
 }
+
+#[test]
+fn duplicate_keys_block_upgrade_for_json_and_jsonc_without_writing() {
+    for name in [".cursor/mcp.json", ".claude.json"] {
+        for dry_run in [true, false] {
+            let fixture = Fixture::new();
+            let source = r#"{"mcpServers":{"zvec_grep":{"command":"other"},"zvec_grep":{"command":"zg","args":["server","--stdio"]}}}"#;
+            let path = fixture.write(name, source);
+            let output = fixture.run(dry_run);
+            assert!(!output.status.success(), "{output:?}");
+            assert_eq!(fs::read_to_string(&path).expect("unchanged"), source);
+            assert!(backups(&path).is_empty());
+        }
+    }
+}

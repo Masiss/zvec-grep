@@ -1022,3 +1022,44 @@ fn vscode_portable_http_uses_supported_schema_and_env_token() {
         "Bearer ${TOKEN}"
     );
 }
+
+#[test]
+fn cursor_duplicate_keys_never_modify_configuration() {
+    let temporary = TempDir::new().expect("tempdir");
+    let home = temporary.path().join("cursor");
+    fs::create_dir_all(&home).expect("mkdir");
+    let path = home.join("mcp.json");
+    let sources = [
+        r#"{"mcpServers":{"other":{"url":"https://example.test"},"zvec_grep":{"command":"other"},"zvec_grep":{"command":"zg","args":["--server","--stdio"]}}}"#,
+        r#"{"mcpServers":{"zvec_grep":{"command":"zg","args":["--server","--stdio"]}},"mcpServers":{"zvec_grep":{"command":"zg","args":["--server","--stdio"]}}}"#,
+        r#"{"mcpServers":{"zvec_grep":{"command":"other","command":"zg","args":["--server","--stdio"]}}}"#,
+        r#"{"mcpServers":{"zvec_grep":{"command":"other"},"zvec_\u0067rep":{"command":"zg","args":["--server","--stdio"]}}}"#,
+        r#"{"mcpServers":{"zvec_grep":{"command":"zg","args":["--server","--stdio"],"env":{"TOKEN":"private-test-value","TOKEN":"private-test-value"}}}}"#,
+    ];
+    for source in sources {
+        for (action, force) in [
+            ("--install", false),
+            ("--install", true),
+            ("--uninstall", false),
+        ] {
+            fs::write(&path, source).expect("config");
+            let mut command = zg();
+            command
+                .args([action, "--target", "cursor", "--yes"])
+                .env("HOME", temporary.path())
+                .env("CURSOR_CONFIG_DIR", &home)
+                .env("ZVEC_GREP_HOME", temporary.path().join(".zvec-grep"));
+            if action == "--install" {
+                command.args(["--mcp-transport", "stdio", "--mcp-toolset", "full"]);
+            }
+            if force {
+                command.arg("--force");
+            }
+            let output = command.output().expect("run zg");
+            assert!(!output.status.success(), "{action}: {output:?}");
+            assert_eq!(fs::read_to_string(&path).expect("unchanged config"), source);
+            assert!(!String::from_utf8_lossy(&output.stdout).contains("private-test-value"));
+            assert!(!String::from_utf8_lossy(&output.stderr).contains("private-test-value"));
+        }
+    }
+}

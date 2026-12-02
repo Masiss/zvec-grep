@@ -2056,6 +2056,12 @@ fn parse_json_object(path: &Path, source: &str) -> Result<Map<String, Value>, In
     let value: Value = serde_json::from_str(source).map_err(|error| {
         InstallError::Message(format!("Invalid JSON in {}: {error}", path.display()))
     })?;
+    crate::jsonc::validate_unique_keys(source).map_err(|_| {
+        InstallError::Message(format!(
+            "Ambiguous duplicate properties in {}; original file left unchanged.",
+            path.display()
+        ))
+    })?;
     value.as_object().cloned().ok_or_else(|| {
         InstallError::Message(format!("Expected a JSON object in {}.", path.display()))
     })
@@ -2670,6 +2676,11 @@ fn parse_jsonc_object_options(
             "Invalid {label} configuration in {}.",
             path.display()
         ))
+    })?;
+    crate::jsonc::validate_unique_keys(source).map_err(|_| {
+        InstallError::Message(
+            "Ambiguous configuration properties; original file left unchanged.".to_owned(),
+        )
     })?;
     value.as_object().cloned().ok_or_else(|| {
         InstallError::Message(format!(

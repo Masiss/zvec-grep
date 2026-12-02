@@ -228,6 +228,32 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// Reject ambiguous object keys after JSON strings have been decoded.
+/// Call only after serde_json has validated syntax and nesting depth.
+pub(crate) fn validate_unique_keys(source: &str) -> Result<(), JsoncEditError> {
+    fn check(node: &Node) -> Result<(), JsoncEditError> {
+        match &node.kind {
+            Kind::Object(properties) => {
+                let mut keys = std::collections::HashSet::new();
+                for property in properties {
+                    if !keys.insert(&property.key) {
+                        return Err(JsoncEditError::Invalid);
+                    }
+                    check(&property.value)?;
+                }
+            }
+            Kind::Array(elements) => {
+                for element in elements {
+                    check(&element.value)?;
+                }
+            }
+            Kind::Scalar => {}
+        }
+        Ok(())
+    }
+    check(&Parser::parse(source)?)
+}
+
 pub(crate) fn set_path(
     source: &str,
     path: &[&str],
@@ -548,6 +574,12 @@ pub(crate) fn without_trailing_commas(source: &str) -> Result<String, JsoncEditE
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn unique_keys_distinguish_objects_and_decode_escaped_names() {
+        assert!(validate_unique_keys(r#"{"a":{"key":1},"b":{"key":2}}"#).is_ok());
+        assert!(validate_unique_keys(r#"{"a":[{"key":1,"k\u0065y":2}]}"#).is_err());
+    }
 
     #[test]
     fn edits_nested_property_without_losing_comments() {
