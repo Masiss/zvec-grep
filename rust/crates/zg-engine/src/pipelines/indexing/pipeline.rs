@@ -272,7 +272,7 @@ pub(crate) async fn get_workspace_index_status(
 
     let pending_files = stored_files
         .iter()
-        .filter(|file| !file.index_status().is_indexed())
+        .filter(|file| !file.index_status().is_indexed() && !file.index_status().is_skipped())
         .collect::<Vec<_>>();
     let indexed_files = stored_files
         .iter()
@@ -664,6 +664,16 @@ fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> Dif
                 continue;
             }
             None => CandidateKind::Added,
+            Some(existing)
+                if existing.index_status().is_skipped()
+                    && scanned.detection_error.is_none()
+                    && snapshot_matches(existing, &scanned.discovered) =>
+            {
+                // Binary content that has not changed stays settled: it is not
+                // pending work, and re-reading it would only produce the same skip.
+                plan.unchanged += 1;
+                continue;
+            }
             Some(existing) if !existing.index_status().is_indexed() => CandidateKind::Pending,
             Some(existing)
                 if scanned.detection_error.is_none()
@@ -688,8 +698,13 @@ fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> Dif
 }
 
 fn file_is_unchanged(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
-    existing.index_status().is_indexed()
-        && existing.snapshot().modified_epoch_ms.is_some()
+    existing.index_status().is_indexed() && snapshot_matches(existing, discovered)
+}
+
+/// Whether the discovered file carries the same snapshot as the stored row, so a
+/// settled status (indexed or skipped) still answers for the path.
+fn snapshot_matches(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
+    existing.snapshot().modified_epoch_ms.is_some()
         && existing.snapshot().size_bytes == discovered.size_bytes
         && existing.snapshot().modified_epoch_ms == discovered.modified_epoch_ms
         && existing.snapshot().content_hash.is_some()
@@ -874,6 +889,7 @@ async fn index_candidates_inner<'context>(
             }
             Ok(PreparedCandidate::File(prepared)) => *prepared,
             Ok(PreparedCandidate::Skipped(file)) => {
+                mark_file_skipped(context.storage, &file, "binary")?;
                 stats.skipped_files.push(SkippedFile {
                     path: file.relative_path().to_path_buf(),
                     reason: SkippedFileReason::Binary,
@@ -1724,6 +1740,23 @@ fn mark_file_failed(
             ))
         })?;
     Ok(reason)
+}
+
+/// Records that a path carries no indexable text, keeping its snapshot so later
+/// passes see it unchanged instead of re-reading it as new work.
+fn mark_file_skipped(
+    storage: &dyn IndexStorage,
+    file: &FileRecord,
+    reason: &str,
+) -> Result<(), EngineError> {
+    storage
+        .mark_file_skipped(file, reason)
+        .map_err(|mark_error| {
+            EngineError::storage_failure(format!(
+                "record skip for {}: {mark_error}",
+                file.relative_path().display()
+            ))
+        })
 }
 
 fn record_file_failed(stats: &mut IndexWriteStats, file: &FileRecord, reason: &str) {
@@ -4035,6 +4068,31 @@ mod tests {
             let mut stored = file.clone();
             stored.set_index_status(FileIndexStatus::Failed {
                 error: error.to_owned(),
+            })?;
+            let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(existing) = files
+                .iter_mut()
+                .find(|existing| existing.id() == stored.id())
+            {
+                *existing = stored;
+            } else {
+                files.push(stored);
+            }
+            Ok(())
+        }
+
+        fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()> {
+            self.graphs
+                .lock()
+                .expect("stored graphs")
+                .remove(&file.id());
+            self.entries
+                .lock()
+                .expect("stored entries")
+                .remove(&file.id());
+            let mut stored = file.clone();
+            stored.set_index_status(FileIndexStatus::Skipped {
+                reason: reason.to_owned(),
             })?;
             let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(existing) = files

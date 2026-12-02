@@ -46,6 +46,9 @@ enum IndexStatusRecord<'a> {
     Failed {
         error: Cow<'a, str>,
     },
+    Skipped {
+        reason: Cow<'a, str>,
+    },
 }
 
 impl<'a> From<&'a FileIndexStatus> for IndexStatusRecord<'a> {
@@ -62,6 +65,9 @@ impl<'a> From<&'a FileIndexStatus> for IndexStatusRecord<'a> {
             FileIndexStatus::Deleting => Self::Deleting {},
             FileIndexStatus::Failed { error } => Self::Failed {
                 error: error.as_str().into(),
+            },
+            FileIndexStatus::Skipped { reason } => Self::Skipped {
+                reason: reason.as_str().into(),
             },
         }
     }
@@ -81,6 +87,9 @@ impl From<IndexStatusRecord<'_>> for FileIndexStatus {
             IndexStatusRecord::Deleting {} => Self::Deleting,
             IndexStatusRecord::Failed { error } => Self::Failed {
                 error: error.into_owned(),
+            },
+            IndexStatusRecord::Skipped { reason } => Self::Skipped {
+                reason: reason.into_owned(),
             },
         }
     }
@@ -224,6 +233,9 @@ mod tests {
             FileIndexStatus::Deleting,
             FileIndexStatus::Failed {
                 error: "extraction failed".into(),
+            },
+            FileIndexStatus::Skipped {
+                reason: "binary".into(),
             },
         ] {
             file.set_index_status(status).expect("file status");

@@ -582,6 +582,16 @@ impl IndexStore {
         self.write(|state| replace_file(state, &file, &[], &[], &FileGraphResult::default()))
     }
 
+    /// Persist why a path carries no indexable text, keeping its snapshot so a
+    /// later pass sees it unchanged instead of re-reading and re-reporting it.
+    pub(crate) fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()> {
+        let mut file = file.clone();
+        file.set_index_status(FileIndexStatus::Skipped {
+            reason: reason.to_owned(),
+        })?;
+        self.write(|state| replace_file(state, &file, &[], &[], &FileGraphResult::default()))
+    }
+
     pub(crate) fn update_file_snapshot(&self, file: &FileRecord) -> EngineResult<()> {
         self.write(|state| {
             let existing = state.files.fetch(&[file.id()])?.remove(&file.id());
