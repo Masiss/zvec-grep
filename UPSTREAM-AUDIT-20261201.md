@@ -343,12 +343,42 @@ fails with `ZG.OBSERVABILITY.CONFIG` (tests) or `ZG.OBSERVABILITY.CONFIG_MISMATC
 daemon). Rule: run these suites with `env -u …` for those four variables, and use `--mode direct` for CLI
 fixtures. Evidence: `.tmp/jsonc-verify-20261202-envdefect.log`, sha256 `def9d83c01d2…`.
 
+#### C7. Status burst latency — #451 measured (A/B)
+
+Isolated daemon (`--listen 127.0.0.1:799x`, isolated HOME); 300-file warm index; whole-burst wall time.
+The first attempt was discarded: `zg --server` defaults to a fixed `127.0.0.1:7999`, which the operator's
+daemon already owns, so those numbers measured the wrong process.
+
+| Concurrent status | main (no #451) | branch (#451) |
+|---|---|---|
+| 1 | 182–226 ms | 206–250 ms |
+| 8 | 227–271 ms | 1457–1654 ms |
+| 32 | 675–721 ms | 5101–5958 ms |
+
+#451 serializes inspections per workspace: ~10% on the single-request path, **~8× on a 32-request burst**.
+Cheap improvement available without giving up the serialization: coalesce in-flight inspections
+(single-flight per workspace) so N waiters share one scan.
+
+#### C8. Indexing bottleneck audit — main vs merged ports
+
+Same corpora, cold index, two runs each (branch HEAD `481721d2`, main binary with its dirty storage overlay):
+
+| Corpus | files | entities | main | branch |
+|---|---|---|---|---|
+| rust (clap) | 496 | 6,560 | 24.25 / 18.11 s | 22.84 / 20.83 s |
+| csharp (HRIS) | 822 | 15,045 | 49.25 / 49.98 s | 51.16 / 49.99 s |
+
+No merge regression (inside noise). Stage profile (branch): `index_embedding` dominant (30.7 s rust /
+77.4 s csharp, summed across concurrent workers), `index_commit` 27–30% of wall, `index_prepare` 16%,
+`index_optimize` 9–12% with a single-threaded fragment tail. Main already had this profile; the merge did
+not add a bottleneck. Receipt `.tmp/receipts/K-status-latency-and-index-bottleneck-20261202.md`.
+
 ### D. PENDING_MEASUREMENT (design fixed, no numbers yet)
 
 | Item | Measurement design | Why not run yet |
 |---|---|---|
 | #448 same-file decay for targeted functions, #447 rule-ranking scope | port onto the RAG branch, replay the frozen 240-case set, compare strict first-pack success, case-split and pack bytes; fork's `ranking/query.rs` and upstream's diverge (upstream needs `SymbolType`, `names_function_file_or_scope`, `QueryFeatures::from_queries`) | ranking is owned by the RAG rebuild; measuring in `main` measures code that will be deleted |
-| #451 status burst latency | daemon + warm index, N = 1/8/32 concurrent `zg --status`, record p50/p95/max and CPU; A/B against the serialized implementation | needs the daemon harness; no baseline captured yet |
+| #451 status burst latency | **measured (§C7)**: 32 concurrent → 5.1–6.0 s with #451 vs 0.68–0.72 s without; single request 206–250 ms vs 182–226 ms. Remaining lever: single-flight coalescing per workspace | burst cost confirmed, coalescing not implemented |
 | #456 liveness | continuous actionable watcher events during a manual index, assert completion within a bound; then close the watcher with a non-empty queue | requires an event generator and an intentionally hostile fixture |
 | #409 zvec 0.8.1 WAL recovery, #407 v2 index preservation | **Measured (§C4): reproduced.** Remaining decision is the fix route: (a) port #409 and re-verify on the fork's storage overlay; (b) fork-native self-heal — on `zvec open collection` failure during finalize, drop and rebuild once; (c) make the incremental update staged like the initial build (`temp/new` + publish). (b) is smallest but destroys index state automatically; (c) is the design fix; (a) is upstream's route and the riskiest for divergence. **Re-scoped 2026-12-02: not done, and no longer urgent.** `zvec-rust` is pinned `=0.8.0` in `rust/Cargo.toml`, and `0.8.1` is already in the local cargo registry (`~/.cargo/registry/src/.../zvec-rust-0.8.1`), so the bump itself is offline-feasible. Upstream #409 (`99237e58`) is 11 files / 303 insertions: on 0.8.0 a collection with an unfinished WAL fails read-only open with `FailedPrecondition` and `Collection requires WAL recovery;`, and the patch adds `recover_collection` (open, flush, close, under the exclusive storage lock) to replay it. That is a **different state** from the class measured in §C4/§C5 (`Failed to open scalar indexer`, `recovery idmap failed`, `Invalid: File is too small`), which is a partially written scalar index, not a pending WAL: #409 is complementary, not a fix for the measured class. The real fix for that class is a staged publish for incremental updates, which remains unported. | touches `storage/zvec.rs` (fork rewrote 321 lines) plus the uncommitted resource overlay; (b)/(c) are fork-native and need an explicit owner decision because both change crash behaviour; (b) has since been taken as `ed973f6f` (§C5) |
 | #360 MCP output schema | diff generated schema contracts, run parity tests | needs the public-contract decision first |
