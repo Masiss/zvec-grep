@@ -373,6 +373,11 @@ No merge regression (inside noise). Stage profile (branch): `index_embedding` do
 `index_optimize` 9–12% with a single-threaded fragment tail. Main already had this profile; the merge did
 not add a bottleneck. Receipt `.tmp/receipts/K-status-latency-and-index-bottleneck-20261202.md`.
 
+#### C7–C9 and #456 liveness live in `ENGINE-PERF-20261202.md`
+
+Consolidated record (wall time, CPU, peak RSS, stage profile, status burst, liveness matrix, ranked
+levers, instrumentation gap): `ENGINE-PERF-20261202.md`. The summaries in C7–C9 below are kept.
+
 #### C9. Resource A/B and optimisation candidates
 
 `/usr/bin/time -v`, csharp corpus, one cold index each (host load 3.0–4.0, 5.7 GB available):
