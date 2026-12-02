@@ -215,6 +215,7 @@ Status values: **MERGED** (in `main`), **VERIFIED_UNMERGED** (branch, evidence r
 | #451 | serialize workspace status inspections | focused test only | VERIFIED_UNMERGED, burst latency PENDING_MEASUREMENT |
 | #456 | drain buffered watcher changes before manual-index return | focused + failure-path test | VERIFIED_UNMERGED, liveness PENDING_MEASUREMENT |
 | #380 | accept JSONC in editor MCP configs | `ae1a9119` adds duplicate-key rejection at both parse entry points; `tests/install.rs` 21/21, `tests/upgrade_installed.rs` 26/26, `zg-cli --lib` 182/182 (`.tmp/jsonc-verify-20261202.log`, sha256 `1cdc3d5d369f…`) | VERIFIED_UNMERGED |
+| local fix (from #465's split) | binary content becomes a `binary` skip instead of a failed, retried file; `MalformedBom` stays a failure | `99be2e18`; fixture 2 failed → 1, retried 2 → 1; `zg-engine` lib 111, `engine_storage`/`scan_failures`/`index_version`/`noop_fast_path` 33 (`.tmp/receipts/G-binary-skip-20261202.md`) | VERIFIED_UNMERGED |
 | #358 | Model2Vec catalog token limits | affects vectors above the old serialized limit; clean-scan reuse is decided without backend identity | DEFERRED (embedding identity) |
 | fixture commits `b2a2af9e`, `664d09a5`, `dd6dcf4f`, `6e5a2212` | create `.zvec-grep/manifest.json` before tests; replace "metadata dir absent" assertions with narrower ones | independent reviewer finding in this audit | NOT promoted as coverage; only 3 files overlap the RAG branch and they are `#[cfg(test)]` fixtures |
 
@@ -269,6 +270,29 @@ The other half of #465 (partial index semantics for skipped content, `pipeline.r
 is PENDING_MEASUREMENT; its measurement harness is upstream's own `tests/index_skipped_content.rs`
 (207 lines) plus `tests/index_empty_names.rs` (125 lines), which must be ported as the test, not as the fix.
 
+#### C4. Crash recovery — #409 / #407 (measured, defect reproduced)
+
+Method: 300-file workspace, `setsid` + `kill -9 -$PG` at fixed delays, then `--status` and a plain
+`--index`. Receipt `.tmp/receipts/H-crash-recovery-20261202.md`. A first attempt was discarded because
+`kill -9 $!` on `cd … && cmd &` kills the subshell and leaves `zg` running (it completed normally).
+
+| Kill point | Index after kill | Status after | Next `--index` |
+|---|---|---|---|
+| initial build, 1.5/2.5/3.5/4.5 s | absent (`temp/new` staged) | `Unavailable (index not configured)` | clean rebuild, 300/300, 0 failed |
+| incremental, 2.0 s | 8.0 MB | 80% `(needs update)` | 60 modified / 240 unchanged — recovers |
+| incremental, 3.0 s | 12 MB | 80% `(needs update)` | 60 modified / 240 unchanged — recovers |
+| **incremental, 3.8 s (Optimizing)** | 15 MB | 100% `(storage unavailable)`, `Health native storage unavailable` | **`ZG.ENGINE.STORAGE_FAILURE`: `zvec open collection …/fragments_bf8b: Failed to open scalar indexer`** |
+
+Findings: the initial build is staged in `.zvec-grep/temp/new` and published atomically, so a crash
+leaves no index and the next run rebuilds — no defect. The incremental path mutates `index/` in place;
+a kill during optimize leaves a collection that cannot be reopened, and **every later `--index` fails
+until `--rebuild`** (measured: 300 added, 480 entities, status back to 100%). Status reports
+`storage unavailable`, so the failure is detectable rather than silent, but it needs a manual rebuild.
+
+Consequence for this merge: #409 is now the second item with a reproduced defect behind it (after the
+binary-skip fix), and it is the only one whose fix route carries a dependency bump on a storage layer
+the fork rewrote. Routes, with the measured trade-offs, are recorded in §D.
+
 #### C3. Environment trap (found while measuring, cost 20 false test failures)
 
 The invoking shell exports `ZVEC_GREP_OBSERVABILITY_HOME`, `ZVEC_GREP_OBSERVABILITY_MODE=research`,
@@ -284,7 +308,7 @@ fixtures. Evidence: `.tmp/jsonc-verify-20261202-envdefect.log`, sha256 `def9d83c
 | #448 same-file decay for targeted functions, #447 rule-ranking scope | port onto the RAG branch, replay the frozen 240-case set, compare strict first-pack success, case-split and pack bytes; fork's `ranking/query.rs` and upstream's diverge (upstream needs `SymbolType`, `names_function_file_or_scope`, `QueryFeatures::from_queries`) | ranking is owned by the RAG rebuild; measuring in `main` measures code that will be deleted |
 | #451 status burst latency | daemon + warm index, N = 1/8/32 concurrent `zg --status`, record p50/p95/max and CPU; A/B against the serialized implementation | needs the daemon harness; no baseline captured yet |
 | #456 liveness | continuous actionable watcher events during a manual index, assert completion within a bound; then close the watcher with a non-empty queue | requires an event generator and an intentionally hostile fixture |
-| #409 zvec 0.8.1 WAL recovery, #407 v2 index preservation | `kill -9` during commit at several points, reopen, assert no loss and no silent rebuild; then A/B index size | touches `storage/zvec.rs` where the fork rewrote 321 lines; must be measured on the fork's own index, not upstream's |
+| #409 zvec 0.8.1 WAL recovery, #407 v2 index preservation | **Measured (§C4): reproduced.** Remaining decision is the fix route: (a) port #409 and re-verify on the fork's storage overlay; (b) fork-native self-heal — on `zvec open collection` failure during finalize, drop and rebuild once; (c) make the incremental update staged like the initial build (`temp/new` + publish). (b) is smallest but destroys index state automatically; (c) is the design fix; (a) is upstream's route and the riskiest for divergence | touches `storage/zvec.rs` (fork rewrote 321 lines) plus the uncommitted resource overlay; (b)/(c) are fork-native and need an explicit owner decision because both change crash behaviour |
 | #360 MCP output schema | diff generated schema contracts, run parity tests | needs the public-contract decision first |
 | #373/#457/#413/#468/#350/#348/#411 (model catalog, HTTP models, llama 0.1.162, ORT threading) | index-time and query-time A/B on the frozen corpus, including vector-identity check | changes embedding identity and/or runtime; invalidates content-addressed reuse and the current measurement baseline |
 | graph family #291/#309/#365/#273/#440/#435/#427/#404/#399 | port `extraction/graph` + storage graph tables, then measure whether evidence selection gains anything | ~5k lines with a new persisted structure; must be an explicit RAG-plan decision, not a merge side effect |
@@ -315,6 +339,20 @@ Consequences that decide individual items:
    must be evaluated on top of that overlay, never merged under it.
 5. Default-off, flag-gated ports only. Any behaviour change visible without a flag needs its own
    measurement row before merge.
+
+6. RAG depends on this engine's index, so the engine is **upstream of every RAG number**. The
+   required order is: (a) freeze the engine base = `main` plus the accepted ports, (b) pass the engine
+   index-contract tests, (c) re-freeze gold coordinates on the RAG corpus **once**, (d) run the RAG
+   campaign, (e) never port an extraction/index-contract change in the middle of (d). The RAG lab
+   (`docs/rag/evidence-unit/RUN.md`) also builds its own index with this storage layer and already
+   instructs "rebuild into a new file when the workspace changes", which avoids the in-place update
+   path measured in §C4.
+   Practical reading of the current state: the RAG line has not re-frozen a post-upstream baseline yet
+   (G0), which makes *now* the cheapest moment to decide engine-level ports, and every one of them is
+   expensive after that freeze. That is the answer to "the RAG indexing follows zg-engine indexing":
+   decide the engine contract first, then freeze, then measure — and treat §C4 as part of the contract,
+   because an index that a crash can leave unopenable is a measurement hazard as well as an
+   availability defect.
 
 ### F. Guard for future ports
 
