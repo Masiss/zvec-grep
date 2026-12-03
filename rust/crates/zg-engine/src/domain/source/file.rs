@@ -112,6 +112,11 @@ pub(crate) enum FileIndexStatus {
     Failed {
         error: String,
     },
+    /// Byte content that carries no text. Persisted so the snapshot answers for
+    /// the path: status, coverage and diffs do not treat it as pending work.
+    Skipped {
+        reason: String,
+    },
 }
 
 impl FileIndexStatus {
@@ -119,26 +124,31 @@ impl FileIndexStatus {
         self.indexed_epoch_ms().is_some()
     }
 
+    /// A skipped path is settled: it is not pending work and not a failure.
+    pub(crate) const fn is_skipped(&self) -> bool {
+        matches!(self, Self::Skipped { .. })
+    }
+
     pub(crate) const fn indexed_epoch_ms(&self) -> Option<u64> {
         match self {
             Self::Indexed {
                 indexed_epoch_ms, ..
             } => Some(*indexed_epoch_ms),
-            Self::NotIndexed | Self::Deleting | Self::Failed { .. } => None,
+            Self::NotIndexed | Self::Deleting | Self::Failed { .. } | Self::Skipped { .. } => None,
         }
     }
 
     pub(crate) const fn entity_count(&self) -> u64 {
         match self {
             Self::Indexed { entity_count, .. } => *entity_count,
-            Self::NotIndexed | Self::Deleting | Self::Failed { .. } => 0,
+            Self::NotIndexed | Self::Deleting | Self::Failed { .. } | Self::Skipped { .. } => 0,
         }
     }
 
     pub(crate) fn error(&self) -> Option<&str> {
         match self {
             Self::Failed { error } => Some(error),
-            Self::NotIndexed | Self::Indexed { .. } | Self::Deleting => None,
+            Self::NotIndexed | Self::Indexed { .. } | Self::Deleting | Self::Skipped { .. } => None,
         }
     }
 }

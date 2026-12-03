@@ -110,8 +110,24 @@ impl WorkspaceIndexService {
         options.scan.normalize_ignore_paths(&requested_root)?;
         let scan = resolve_scan(existing.as_ref().map(Workspace::scan), &options)?;
         crate::file_selection::ScanPolicy::new(&requested_root, &scan)?;
-        let Some((clean_scan_eligible, source_before_index, source_checked)) =
+        // A stored index whose collections cannot be opened is not usable: neither the
+        // clean-scan cache nor an incremental pass may answer for it.
+        let stored_unusable = !options.rebuild
+            && existing.as_ref().is_some_and(Workspace::index_enabled)
+            && stored_index_unusable(&layout);
+        if stored_unusable {
+            tracing::warn!(
+                root = %requested_root.display(),
+                "stored index storage is unreadable; rebuilding it instead of failing"
+            );
+            clean_scan::invalidate(layout.storage_dir());
+        }
+        let clean_scan_state = if stored_unusable {
+            Some((false, None, false))
+        } else {
             verify_clean_scan_before_index(&requested_root, &layout, existing.as_ref(), &options)?
+        };
+        let Some((clean_scan_eligible, source_before_index, source_checked)) = clean_scan_state
         else {
             return Ok(IndexResult::default());
         };
@@ -130,8 +146,9 @@ impl WorkspaceIndexService {
                 "indexing was cancelled before model preparation",
             ));
         }
-        let rebuilding =
-            options.rebuild || !existing.as_ref().is_some_and(Workspace::index_enabled);
+        let rebuilding = options.rebuild
+            || stored_unusable
+            || !existing.as_ref().is_some_and(Workspace::index_enabled);
         let (workspace, acquired) = prepare_workspace_index(
             models,
             &requested_root,
@@ -697,6 +714,31 @@ fn model_configs_match(
 fn report_index_completion(options: &IndexOptions, completed: Option<IndexProgress>) {
     if let (Some(reporter), Some(progress)) = (&options.on_progress, completed) {
         reporter.report(progress);
+    }
+}
+
+/// Whether a stored index exists whose collections cannot be opened.
+///
+/// A crash during native maintenance (or a damaged disk) can leave a collection
+/// that never opens again; every later incremental pass then fails forever. The
+/// probe is read-only and only runs when a manifest says an index is enabled.
+fn stored_index_unusable(layout: &WorkspaceLayout) -> bool {
+    let index_dir = layout.index_dir();
+    if !index_dir.is_dir() {
+        return false;
+    }
+    match IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {
+        storage_path: index_dir.to_path_buf(),
+    }) {
+        Ok(storage) => {
+            let verified = storage
+                .verify_storage()
+                .err()
+                .is_some_and(|error| crate::storage::zvec::is_unusable_index(&error.to_string()));
+            let _ = storage.close();
+            verified
+        }
+        Err(error) => crate::storage::zvec::is_unusable_index(&error.to_string()),
     }
 }
 

@@ -218,7 +218,13 @@ fn modern_http_rg_files_matches_direct_listing_without_an_index() -> Result<(), 
         }
     }
     check_rg_file_bounds(port, workspace.path())?;
-    assert!(!workspace.path().join(".zvec-grep").exists());
+    assert!(!workspace.path().join(".zvec-grep/index").exists());
+    assert!(
+        !workspace
+            .path()
+            .join(".zvec-grep/authorization.json")
+            .exists()
+    );
     assert!(!home.path().join("models").exists());
     assert_command_success(&guard.stop()?);
     Ok(())
@@ -267,6 +273,7 @@ fn modern_http_missing_index_requires_selection_and_survives_request_completion(
     let binary = PathBuf::from(env!("CARGO_BIN_EXE_zg"));
     let home = TempDir::new()?;
     let workspace = TempDir::new()?;
+    write_uninitialized_workspace(workspace.path())?;
     let (mut guard, _) = start_server(&binary, &home, "agent", None, |_| {})?;
     let port = guard.listen.parse::<SocketAddr>()?.port();
     let original = json!({"name": "zvec_grep_search", "arguments": {"root": workspace.path(), "fts": "needle"}});
@@ -275,7 +282,13 @@ fn modern_http_missing_index_requires_selection_and_survives_request_completion(
         selection["result"]["resultType"], "input_required",
         "{selection}"
     );
-    assert!(!workspace.path().join(".zvec-grep").exists());
+    assert!(!workspace.path().join(".zvec-grep/index").exists());
+    assert!(
+        !workspace
+            .path()
+            .join(".zvec-grep/authorization.json")
+            .exists()
+    );
     let mut accepted = original.clone();
     accepted["requestState"] = selection["result"]["requestState"].clone();
     accepted["inputResponses"] = json!({"index_setup": {"action": "accept", "content": {"model": "local/potion-code-16m-v2"}}});

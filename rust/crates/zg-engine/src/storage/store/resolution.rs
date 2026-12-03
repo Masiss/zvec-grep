@@ -214,6 +214,8 @@ impl IndexStore {
                     FileIndexStatus::NotIndexed | FileIndexStatus::Deleting => {
                         coverage.unfinished += 1;
                     }
+                    // Settled with no declarations: neither indexed nor unfinished.
+                    FileIndexStatus::Skipped { .. } => {}
                 }
             }
             Ok(SymbolDeclarationPage {

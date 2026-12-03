@@ -7,8 +7,8 @@ mod hash;
 mod text;
 
 // Encoding.
-pub(crate) use encoding::decode_index_text;
 pub(crate) use encoding::decode_text;
+pub(crate) use encoding::{DecodeFailure, decode_index_text};
 
 // Filesystem.
 pub(crate) use filesystem::atomic_write;

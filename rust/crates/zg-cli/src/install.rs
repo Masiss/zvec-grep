@@ -1279,14 +1279,20 @@ fn install_cursor(options: &AgentOptions) -> Result<(), InstallError> {
             server
         }
     };
-    install_strict_json_server(&path, "mcpServers", server, options.force, "Cursor")
+    update_jsonc_server(
+        &path,
+        &server,
+        options.force,
+        "Cursor",
+        is_managed_json_server,
+    )
 }
 
 fn uninstall_cursor() -> Result<(), InstallError> {
     let path = env_path("CURSOR_CONFIG_DIR")
         .unwrap_or_else(|| home_dir().join(".cursor"))
         .join("mcp.json");
-    remove_strict_json_server(&path, "mcpServers")
+    remove_jsonc_server(&path, "Cursor", is_managed_json_server)
 }
 
 fn install_qwen(options: &AgentOptions) -> Result<(), InstallError> {
@@ -2050,6 +2056,12 @@ fn parse_json_object(path: &Path, source: &str) -> Result<Map<String, Value>, In
     let value: Value = serde_json::from_str(source).map_err(|error| {
         InstallError::Message(format!("Invalid JSON in {}: {error}", path.display()))
     })?;
+    crate::jsonc::validate_unique_keys(source).map_err(|_| {
+        InstallError::Message(format!(
+            "Ambiguous duplicate properties in {}; original file left unchanged.",
+            path.display()
+        ))
+    })?;
     value.as_object().cloned().ok_or_else(|| {
         InstallError::Message(format!("Expected a JSON object in {}.", path.display()))
     })
@@ -2540,6 +2552,7 @@ fn update_jsonc_container(
         return Ok(());
     }
     let next = jsonc_set_path(&source, &[container, "zvec_grep"], server)?;
+    parse_jsonc_object_options(path, &next, label, allow_trailing_comma)?;
     atomic_write(path, &ensure_newline(next))
 }
 
@@ -2582,6 +2595,7 @@ fn remove_jsonc_container(
     };
     let next = jsonc_remove_path(&source, path_to_remove)?;
     if next != source {
+        parse_jsonc_object_options(path, &next, label, allow_trailing_comma)?;
         atomic_write(path, &ensure_newline(next))?;
     }
     Ok(())
@@ -2662,6 +2676,11 @@ fn parse_jsonc_object_options(
             "Invalid {label} configuration in {}.",
             path.display()
         ))
+    })?;
+    crate::jsonc::validate_unique_keys(source).map_err(|_| {
+        InstallError::Message(
+            "Ambiguous configuration properties; original file left unchanged.".to_owned(),
+        )
     })?;
     value.as_object().cloned().ok_or_else(|| {
         InstallError::Message(format!(

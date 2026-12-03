@@ -49,7 +49,7 @@ use crate::{
         ModelRuntimeLease,
     },
     storage::{manifest::FileManifest, types::IndexedFragment},
-    utils::{collapse_whitespace, decode_index_text, sha256_hex},
+    utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
 };
 
 use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
@@ -272,7 +272,7 @@ pub(crate) async fn get_workspace_index_status(
 
     let pending_files = stored_files
         .iter()
-        .filter(|file| !file.index_status().is_indexed())
+        .filter(|file| !file.index_status().is_indexed() && !file.index_status().is_skipped())
         .collect::<Vec<_>>();
     let indexed_files = stored_files
         .iter()
@@ -332,6 +332,7 @@ struct IndexPassResult {
 struct IndexWriteStats {
     files_indexed: usize,
     files_failed: usize,
+    skipped_files: Vec<SkippedFile>,
     entities_created: usize,
     failed_files: Vec<PathBuf>,
     failed_reasons: Vec<String>,
@@ -550,8 +551,8 @@ async fn run_index_pass(
     timings.record("index_scan", planned.scan_elapsed, planned.scanned_len);
     let mut diff = planned.diff;
     timings.record("index_diff", planned.diff_elapsed, diff.files_scanned);
-    let skipped = planned.skipped;
-    let skipped_counts = planned.skipped_counts;
+    let mut skipped = planned.skipped;
+    let mut skipped_counts = planned.skipped_counts;
     report(
         context,
         IndexProgress {
@@ -587,6 +588,11 @@ async fn run_index_pass(
         model_prepared,
     )
     .await?;
+    for file in &stats.skipped_files {
+        *skipped_counts.entry("binary".to_owned()).or_default() += 1;
+        skipped.push(file.clone());
+    }
+    skipped.truncate(MAX_SKIPPED_FILE_SAMPLES);
     Ok(IndexPassResult {
         files_scanned: diff.files_scanned,
         diff,
@@ -658,6 +664,16 @@ fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> Dif
                 continue;
             }
             None => CandidateKind::Added,
+            Some(existing)
+                if existing.index_status().is_skipped()
+                    && scanned.detection_error.is_none()
+                    && snapshot_matches(existing, &scanned.discovered) =>
+            {
+                // Binary content that has not changed stays settled: it is not
+                // pending work, and re-reading it would only produce the same skip.
+                plan.unchanged += 1;
+                continue;
+            }
             Some(existing) if !existing.index_status().is_indexed() => CandidateKind::Pending,
             Some(existing)
                 if scanned.detection_error.is_none()
@@ -682,8 +698,13 @@ fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> Dif
 }
 
 fn file_is_unchanged(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
-    existing.index_status().is_indexed()
-        && existing.snapshot().modified_epoch_ms.is_some()
+    existing.index_status().is_indexed() && snapshot_matches(existing, discovered)
+}
+
+/// Whether the discovered file carries the same snapshot as the stored row, so a
+/// settled status (indexed or skipped) still answers for the path.
+fn snapshot_matches(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
+    existing.snapshot().modified_epoch_ms.is_some()
         && existing.snapshot().size_bytes == discovered.size_bytes
         && existing.snapshot().modified_epoch_ms == discovered.modified_epoch_ms
         && existing.snapshot().content_hash.is_some()
@@ -775,6 +796,9 @@ struct PreparedFile {
 enum PreparedCandidate {
     File(Box<PreparedFile>),
     Unchanged(FileRecord),
+    /// Byte content that carries no text: skipped like the scanner's binary skips,
+    /// so the rest of the pass publishes and the path is not retried as a failure.
+    Skipped(FileRecord),
 }
 
 type EmbeddingFuture<'context> =
@@ -864,6 +888,27 @@ async fn index_candidates_inner<'context>(
                 continue;
             }
             Ok(PreparedCandidate::File(prepared)) => *prepared,
+            Ok(PreparedCandidate::Skipped(file)) => {
+                mark_file_skipped(context.storage, &file, "binary")?;
+                stats.skipped_files.push(SkippedFile {
+                    path: file.relative_path().to_path_buf(),
+                    reason: SkippedFileReason::Binary,
+                    size_bytes: Some(file.snapshot().size_bytes),
+                    limit_bytes: None,
+                });
+                report_indexing(
+                    context,
+                    &stats,
+                    diff,
+                    progress_base,
+                    Some(format!(
+                        "skipped {}",
+                        candidate.scanned.relative_path.display()
+                    )),
+                    None,
+                );
+                continue;
+            }
             Err(error) if error.code() == EngineError::CANCELLED => {
                 return Err(error);
             }
@@ -1304,12 +1349,16 @@ async fn prepare_candidate(
             file.relative_path().display()
         )));
     }
-    let source_text = decode_index_text(formats, &source.bytes).ok_or_else(|| {
-        EngineError::invalid_argument(format!(
-            "cannot extract text from {}: binary content or malformed BOM-marked text",
-            file.relative_path().display()
-        ))
-    })?;
+    let source_text = match decode_index_text(formats, &source.bytes) {
+        Ok(text) => text,
+        Err(DecodeFailure::Binary) => return Ok(PreparedCandidate::Skipped(file)),
+        Err(DecodeFailure::MalformedBom) => {
+            return Err(EngineError::invalid_argument(format!(
+                "cannot extract text from {}: malformed BOM-marked text",
+                file.relative_path().display()
+            )));
+        }
+    };
     let model = model_for_content(context, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
     let text = TextSource {
@@ -1691,6 +1740,23 @@ fn mark_file_failed(
             ))
         })?;
     Ok(reason)
+}
+
+/// Records that a path carries no indexable text, keeping its snapshot so later
+/// passes see it unchanged instead of re-reading it as new work.
+fn mark_file_skipped(
+    storage: &dyn IndexStorage,
+    file: &FileRecord,
+    reason: &str,
+) -> Result<(), EngineError> {
+    storage
+        .mark_file_skipped(file, reason)
+        .map_err(|mark_error| {
+            EngineError::storage_failure(format!(
+                "record skip for {}: {mark_error}",
+                file.relative_path().display()
+            ))
+        })
 }
 
 fn record_file_failed(stats: &mut IndexWriteStats, file: &FileRecord, reason: &str) {
@@ -4002,6 +4068,31 @@ mod tests {
             let mut stored = file.clone();
             stored.set_index_status(FileIndexStatus::Failed {
                 error: error.to_owned(),
+            })?;
+            let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(existing) = files
+                .iter_mut()
+                .find(|existing| existing.id() == stored.id())
+            {
+                *existing = stored;
+            } else {
+                files.push(stored);
+            }
+            Ok(())
+        }
+
+        fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()> {
+            self.graphs
+                .lock()
+                .expect("stored graphs")
+                .remove(&file.id());
+            self.entries
+                .lock()
+                .expect("stored entries")
+                .remove(&file.id());
+            let mut stored = file.clone();
+            stored.set_index_status(FileIndexStatus::Skipped {
+                reason: reason.to_owned(),
             })?;
             let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(existing) = files

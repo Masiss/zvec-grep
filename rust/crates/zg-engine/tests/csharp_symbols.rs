@@ -26,6 +26,26 @@ use zg_engine::{
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+fn write_uninitialized_workspace(root: &Path) -> TestResult {
+    let root = fs::canonicalize(root)?;
+    let home = root.join(".zvec-grep");
+    fs::create_dir_all(&home)?;
+    let manifest = serde_json::json!({
+        "sourceRoot": {
+            "recordedPath": root.to_string_lossy(),
+            "recordedUsername": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok(),
+        },
+        "scan": {},
+        "indexVersion": null,
+        "storageGeneration": null,
+        "createdTime": 0,
+        "updatedTime": 0,
+        "index": { "state": "uninitialized" },
+    });
+    fs::write(home.join("manifest.json"), serde_json::to_vec(&manifest)?)?;
+    Ok(())
+}
+
 fn symbols(root: &Path, name: &str) -> SymbolsOptions {
     SymbolsOptions {
         root: Some(root.to_path_buf()),
@@ -378,6 +398,7 @@ async fn csharp_symbols_track_rename_delete_incremental_refresh_and_restart() ->
 async fn symbols_fail_closed_without_an_index_and_validate_bounds() -> TestResult {
     let temporary = tempdir()?;
     let root = temporary.path();
+    write_uninitialized_workspace(root)?;
     let engine = ZvecGrep::new();
     let error = engine
         .symbols(symbols(root, "Order"))

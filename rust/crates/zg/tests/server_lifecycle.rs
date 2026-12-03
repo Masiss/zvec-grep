@@ -34,6 +34,25 @@ const SERVER_START_ATTEMPTS: usize = 5;
 const MAX_CONCURRENT_SERVER_TESTS: usize = 2;
 static SERVER_TESTS: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
 
+fn write_uninitialized_workspace(root: &Path) -> Result<(), Box<dyn Error>> {
+    let root = std::fs::canonicalize(root)?;
+    let home = root.join(".zvec-grep");
+    std::fs::create_dir_all(&home)?;
+    let manifest = json!({
+        "sourceRoot": {
+            "recordedPath": root.to_string_lossy(),
+            "recordedUsername": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok(),
+        },
+        "scan": {},
+        "indexVersion": null,
+        "createdTime": 0,
+        "updatedTime": 0,
+        "index": { "state": "uninitialized" }
+    });
+    std::fs::write(home.join("manifest.json"), serde_json::to_vec(&manifest)?)?;
+    Ok(())
+}
+
 struct ServerTestPermit;
 
 fn server_test_permit() -> ServerTestPermit {
@@ -601,6 +620,7 @@ fn server_on_exposes_only_agent_search_and_off_stops_it() -> Result<(), Box<dyn 
     let _permit = server_test_permit();
     let binary = PathBuf::from(env!("CARGO_BIN_EXE_zg"));
     let home = TempDir::new()?;
+    write_uninitialized_workspace(home.path())?;
     let (mut guard, output) = start_server(&binary, &home, "agent", None, |_| {})?;
     let port = guard.listen.parse::<SocketAddr>()?.port();
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -697,6 +717,7 @@ fn full_toolset_exposes_lifecycle_tools_and_runs_managed_rg() -> Result<(), Box<
     let binary = PathBuf::from(env!("CARGO_BIN_EXE_zg"));
     let home = TempDir::new()?;
     let workspace = TempDir::new()?;
+    write_uninitialized_workspace(workspace.path())?;
     let embedding = EmbeddingServer::start()?;
     std::fs::write(
         workspace.path().join("sample.txt"),
@@ -1996,6 +2017,7 @@ fn token_file_protects_daemon_requests_and_is_forwarded_to_child() -> Result<(),
     connection.read_to_string(&mut response)?;
     assert!(response.starts_with("HTTP/1.1 401"), "{response}");
     let workspace = TempDir::new()?;
+    write_uninitialized_workspace(workspace.path())?;
     let status = Command::new(&binary)
         .current_dir(workspace.path())
         .args(["--status", "--mode", "server", "--home"])

@@ -73,7 +73,10 @@ impl<'a> Parser<'a> {
             }
             Some(_) => {
                 while let Some(byte) = self.byte() {
-                    if byte.is_ascii_whitespace() || matches!(byte, b',' | b']' | b'}') {
+                    if byte.is_ascii_whitespace()
+                        || matches!(byte, b',' | b']' | b'}')
+                        || (byte == b'/' && matches!(self.byte_at(1), Some(b'/' | b'*')))
+                    {
                         break;
                     }
                     self.position += 1;
@@ -223,6 +226,32 @@ impl<'a> Parser<'a> {
     fn byte_at(&self, offset: usize) -> Option<u8> {
         self.source.as_bytes().get(self.position + offset).copied()
     }
+}
+
+/// Reject ambiguous object keys after JSON strings have been decoded.
+/// Call only after `serde_json` has validated syntax and nesting depth.
+pub(crate) fn validate_unique_keys(source: &str) -> Result<(), JsoncEditError> {
+    fn check(node: &Node) -> Result<(), JsoncEditError> {
+        match &node.kind {
+            Kind::Object(properties) => {
+                let mut keys = std::collections::HashSet::new();
+                for property in properties {
+                    if !keys.insert(&property.key) {
+                        return Err(JsoncEditError::Invalid);
+                    }
+                    check(&property.value)?;
+                }
+            }
+            Kind::Array(elements) => {
+                for element in elements {
+                    check(&element.value)?;
+                }
+            }
+            Kind::Scalar => {}
+        }
+        Ok(())
+    }
+    check(&Parser::parse(source)?)
 }
 
 pub(crate) fn set_path(
@@ -547,6 +576,12 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn unique_keys_distinguish_objects_and_decode_escaped_names() {
+        assert!(validate_unique_keys(r#"{"a":{"key":1},"b":{"key":2}}"#).is_ok());
+        assert!(validate_unique_keys(r#"{"a":[{"key":1,"k\u0065y":2}]}"#).is_err());
+    }
+
+    #[test]
     fn edits_nested_property_without_losing_comments() {
         let source = "{\n  // theme\n  \"theme\": \"dark\",\n  /* servers */\n  \"mcpServers\": {\"other\": {\"url\": \"x\"}}\n}\n";
         let installed = set_path(
@@ -561,6 +596,43 @@ mod tests {
         let removed = remove_path(&installed, &["mcpServers", "zvec_grep"]).expect("remove");
         assert!(removed.contains("\"other\""));
         assert!(!removed.contains("\"zvec_grep\""));
+    }
+
+    #[test]
+    fn edits_scalars_without_consuming_adjacent_comments() {
+        for scalar in ["true", "false", "null", "42", "-1.25e2"] {
+            for comment in ["//keep\n", "/* keep */"] {
+                let source = format!("{{\"custom\":{scalar}{comment}}}");
+                let original: Value =
+                    serde_json::from_str(&source.replace(comment, "")).expect("original JSON");
+                let installed = set_path(&source, &["added"], &json!(7)).expect("insert");
+                assert!(installed.contains(comment), "{installed}");
+                let mut expected = original.clone();
+                expected["added"] = json!(7);
+                assert_eq!(
+                    serde_json::from_str::<Value>(&installed.replace(comment, ""))
+                        .expect("inserted JSON"),
+                    expected
+                );
+
+                let replaced = set_path(&source, &["custom"], &json!(0)).expect("replace");
+                assert_eq!(replaced, source.replacen(scalar, "0", 1));
+                let removed = remove_path(&installed, &["added"]).expect("remove added");
+                assert!(removed.contains(comment), "{removed}");
+                assert_eq!(
+                    serde_json::from_str::<Value>(&removed.replace(comment, ""))
+                        .expect("removed JSON"),
+                    original
+                );
+                let removed = remove_path(&source, &["custom"]).expect("remove scalar");
+                assert!(removed.contains(comment), "{removed}");
+                assert_eq!(
+                    serde_json::from_str::<Value>(&removed.replace(comment, ""))
+                        .expect("empty JSON"),
+                    json!({})
+                );
+            }
+        }
     }
 
     #[test]

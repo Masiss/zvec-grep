@@ -1016,6 +1016,8 @@ mod output_tests {
             matched_by: MatchedBy::Fts,
             metadata: None,
             entity_id: None,
+            fragment_id: None,
+            file_sha256: None,
             container: None,
             trace: None,
             query_groups: vec![],

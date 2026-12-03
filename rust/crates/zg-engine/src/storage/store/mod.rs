@@ -434,6 +434,11 @@ impl IndexStore {
     pub(crate) fn verify_storage(&self) -> EngineResult<()> {
         let shared = self.shared()?;
         let state = lock_state(&shared)?;
+        // Tables are opened eagerly, but opening a collection reads only native
+        // metadata. Read one row set per table so a damaged table surfaces here
+        // instead of on first use; entity payloads are only checked when fetched.
+        state.files.list()?;
+        state.directories.load()?;
         state.fragments.verify_storage()
     }
 
@@ -578,6 +583,16 @@ impl IndexStore {
         let mut file = file.clone();
         file.set_index_status(FileIndexStatus::Failed {
             error: error.to_owned(),
+        })?;
+        self.write(|state| replace_file(state, &file, &[], &[], &FileGraphResult::default()))
+    }
+
+    /// Persist why a path carries no indexable text, keeping its snapshot so a
+    /// later pass sees it unchanged instead of re-reading and re-reporting it.
+    pub(crate) fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()> {
+        let mut file = file.clone();
+        file.set_index_status(FileIndexStatus::Skipped {
+            reason: reason.to_owned(),
         })?;
         self.write(|state| replace_file(state, &file, &[], &[], &FileGraphResult::default()))
     }
