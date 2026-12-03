@@ -151,8 +151,48 @@ The differential review is saved at
 `.tmp/receipts/ENGINE-MERGE-DIFFERENTIAL-REVIEW-20261203.md`.
 
 This unblocks RAG development from the merged `main`. It does not complete
-production qualification. `#409` WAL recovery remains unported and undecided;
-the earlier instrumentation/optimization lever-selection work is closed by the
-owner's new direction. Decide the `#409` release disposition and regenerate
-release notes/manifest for `345759df` before tagging. The existing
-`0.3.0-rc.2` package describes a different baseline.
+production qualification. The `#409` follow-up below is now ported. The earlier
+instrumentation/optimization lever-selection work is closed by the owner's new
+direction. Regenerate release notes/manifest for the resulting main commit
+before tagging. The existing `0.3.0-rc.2` package describes a different
+baseline.
+
+## 9. Upstream #409 WAL recovery port (2026-12-03)
+
+Upstream commit `99237e58` was cherry-picked as `0cede526` and adapted to the
+current storage API in `ce7f3abc`. Dependencies `zvec-rust`, `zvec-rust-build`,
+and `zvec-rust-sys` are pinned to `0.8.1`.
+
+The read-only collection open recognizes only the native
+`FailedPrecondition` with the `Collection requires WAL recovery;` prefix. The
+storage open drops partial readers, releases its shared storage lock, acquires
+the exclusive storage lock, opens/flushes/closes every existing collection,
+then reacquires shared access and reopens the tables read-only. It holds the
+outer workspace lock throughout. Missing collections are not created during
+recovery. The path is tested with an interrupted writer process and verifies
+exclusive-lock refusal before succeeding after the competing reader exits.
+
+The main worktree's dirty RAG/resource overlay was applied on top of the
+candidate for testing, but was not staged or committed with #409. It remains
+dirty in `main`; the backup stash is retained as
+`preserve main RAG work before engine merge 2026-12-03`.
+
+Verification on the candidate with the RAG overlay present:
+
+- WAL recovery tests: **3 passed, 0 failed** (search with cached/automatic
+  refresh modes, status inspection, and exclusive-lock/read-session behavior).
+- `cargo test --workspace --locked --offline -- --test-threads=1`: **pass**;
+  engine library 789 passed / 0 failed / 28 ignored, and every workspace test
+  binary completed with no failures.
+- `cargo fmt --all -- --check`: **pass**.
+- `cargo build -p zg --release --locked --offline`: **pass** against the cached
+  upstream x86_64 zvec 0.8.1 prebuilt. Release `zg --version` and `--help`
+  smoke: **pass**, version `0.3.0-rc.3`.
+- Strict clippy still reports existing `indexed_search` warnings and warnings
+  in the dirty, uncommitted `zvec_resources.rs` overlay. Workspace clippy
+  passes when only those pre-existing/dirty-overlay lint classes are allowed;
+  the #409 implementation adds no clippy diagnostics.
+
+The #409 WAL case is now addressed by the merge candidate. Production
+qualification, release-manifest refresh, and the other §4 follow-ups remain
+separate decisions; no push, tag, install, or deployment was performed.
