@@ -115,3 +115,44 @@ The merge line is done when: the branch is pushed and merged into `main` by owne
 contract tests pass on the merged tree; the instrumentation from §4.1 exists and the chosen lever has
 before/after numbers on both corpora; and `#409` is either ported with a WAL-recovery test or explicitly
 deferred in writing with the reason.
+
+## 8. Post-merge update (2026-12-03)
+
+The audited engine branch was merged locally into `main` by merge commit
+`345759df` (`merge: integrate audited engine fixes`). The RAG worktree state was
+saved to `stash@{0}` as `preserve main RAG work before engine merge 2026-12-03`,
+then reapplied after the fast-forward. Its dirty and untracked files remain
+present. The audit worktree's unrelated dirty model/indexing changes were not
+merged. No push, install, or deployment was performed.
+
+The merge contains only the committed engine branch range through
+`481721d2`; the HNSW FP32 construction trial and current structural-graph POC
+were excluded. Owner direction on 2026-12-03: close HNSW algorithm/kernel
+optimization, do not promote the structural-graph implementation, place
+structural representation in Pipeline v2 design, and leave semantic embeddings
+unchanged pending structural-retrieval evidence.
+
+The sole test conflict was in `rust/crates/zg/tests/upgrade_installed.rs`.
+Both independent tests were retained. Verification on the clean merge
+candidate passed:
+
+- `cargo test --workspace --locked --offline` (loopback permitted for local
+  auth/server tests): exit 0, no failures.
+- `cargo fmt --all -- --check`: pass.
+- `cargo build -p zg --release --locked --offline`: pass using the cached
+  x86_64 zvec 0.8.0 library via `ZVEC_LIB_DIR`; no download or install.
+- Release CLI `--version` and `--help`: pass (`0.3.0-rc.3`).
+- Strict all-target clippy remains non-clean due to 29 lints in unchanged
+  `indexed_search` files (27 library, 2 test). With only those existing lint
+  classes allowed, workspace/all-target clippy passes; merge-changed files
+  introduce no remaining clippy diagnostics.
+
+The differential review is saved at
+`.tmp/receipts/ENGINE-MERGE-DIFFERENTIAL-REVIEW-20261203.md`.
+
+This unblocks RAG development from the merged `main`. It does not complete
+production qualification. `#409` WAL recovery remains unported and undecided;
+the earlier instrumentation/optimization lever-selection work is closed by the
+owner's new direction. Decide the `#409` release disposition and regenerate
+release notes/manifest for `345759df` before tagging. The existing
+`0.3.0-rc.2` package describes a different baseline.
