@@ -209,8 +209,9 @@ Agent/MCP 连接。JavaScript 异常可以捕获，但原生 abort 可能在 CPU
 
 ## 📊 性能测试
 
-每项测试均采用配对 A/B 评测：任务、Agent/模型、Prompt、环境和
-资源限制保持一致，仅 zg 访问权限及使用说明不同。
+Agent Benchmark 采用配对 A/B 评测：任务、Agent/模型、Prompt、环境和
+资源限制保持一致，仅 zg 访问权限及使用说明不同。下面的引擎对比使用相同的
+本地语料和资源配置运行两个固定版本，测量索引开销和检索指标，不测量 Agent 答案质量。
 
 完整结果和复现细节参见[性能测试文档](./benchmarks/README_CN.md)。
 
@@ -270,6 +271,46 @@ Profile 均使用 Qwen3.7 Text Embedding。
 
 > zg 最适合目标位置未知、证据跨文件或模块分布的调用链、数据流和架构问题。
 > Agent 会自主决定何时及如何调用，结果因此会随模型和运行波动；多次运行均值更可靠。
+
+### 3. 固定引擎版本的索引对比
+
+在相同的 Rust 与 Apache Arrow C# 本地语料上运行三次，报告中位数；两边均使用
+Potion CPU 模型和两个索引 worker：
+
+| 语料 | 版本 | 冷索引 | 进程 CPU | 峰值 RSS | 索引存储 | Entity 单元 |
+|---|---|---:|---:|---:|---:|---:|
+| Rust，300 个文件 | `main` `b58103a7` | 14.51 秒 | 19.15 秒 | 628 MiB | 58.93 MB | 7,106 |
+| Rust，300 个文件 | `upstream/main` `ebe0f56f` | 11.32 秒 | 16.45 秒 | 475 MiB | 52.10 MB | 7,160 |
+| C#，391 个文件 | `main` `b58103a7` | 9.77 秒 | 11.38 秒 | 520 MiB | 36.99 MB | 6,442 |
+| C#，391 个文件 | `upstream/main` `ebe0f56f` | 2.54 秒 | 3.41 秒 | 321 MiB | 15.09 MB | 1,380 |
+
+CPU 为 user + system；所有耗时均包含 CLI 启动。`main` 的 Rust 冷索引慢 28%，C# 慢
+285%；峰值 RSS 分别高 32% 和 62%。`main` 的 C# 索引存储是 upstream 的 2.45 倍，Entity
+单元数为 4.67 倍。无变更索引在 Rust 上分别为 0.54/0.26 秒，在 C# 上为 0.52/0.28 秒
+（`main`/upstream）；单文件更新分别为 2.92/2.00 秒和 2.34/1.28 秒。每次启动 CLI
+并加载模型的查询 p50 在 Rust 上为 0.77/0.26 秒，在 C# 上为 0.80/0.27 秒。
+
+release `zg` 可执行文件在 `main` 上为 64.86 MB，upstream 为 68.56 MB；两边使用相同的
+40.56 MB zvec 库。该数据只表示可执行文件大小，不代表完整安装包大小。
+
+### AACR 检索质量
+
+在固定的 AACR 代码审查语料上（6 个语义问题，另有一个精确查找控制问题），upstream
+的 Hybrid 和 FTS File/Entity Recall@10 以及 Vector Entity Recall@10 更高；`main` 的
+Vector File Recall@10 更高：
+
+| 路由 | `main` File R@10 | upstream File R@10 | `main` Entity R@10 | upstream Entity R@10 |
+|---|---:|---:|---:|---:|
+| Hybrid | 0.461 | 0.628 | 0.100 | 0.292 |
+| FTS | 0.322 | 0.433 | 0.050 | 0.208 |
+| Vector | **0.539** | 0.483 | 0.063 | 0.264 |
+
+AACR 标签由 AI 辅助并经 AI 审阅，未经过人工验证，应作为诊断数据。常驻 MCP 会话中的
+`main` p50 查询延迟较低（Hybrid/FTS/Vector 为 19.4/15.2/12.8 毫秒，upstream 为
+24.4/22.3/18.7 毫秒）；该口径不同于上面的逐进程启动测试。
+
+这两个版本的提取行为不同。Entity 数更多本身不能证明质量更好；本地 Rust/C# 语料没有
+gold 标签。请参阅[完整协议、AACR 结果与限制](./docs/release/ENGINE-BENCHMARK-MAIN-UPSTREAM-20261203.md)。
 
 ## 📚 文档
 

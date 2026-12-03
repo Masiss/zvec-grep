@@ -231,9 +231,11 @@ concurrency; it does not prevent every GPU failure. You can also retry with
 
 ## 📊 Benchmarks
 
-Each benchmark uses paired A/B runs with tasks, agent/model, prompt,
-environment, and limits held constant; only zg access and usage guidance
-differ.
+Agent benchmarks use paired A/B runs with tasks, agent/model, prompt,
+environment, and limits held constant; only zg access and usage guidance differ.
+The engine comparison below pairs two pinned builds on the same local corpora and
+resource settings; it measures indexing cost and retrieval metrics rather than
+agent answer quality.
 
 See the [benchmark documentation](./benchmarks/README.md) for full results and
 reproduction details.
@@ -301,6 +303,51 @@ Embedding.
 > unknown, especially for call-chain, data-flow, and architectural questions.
 > Since agents decide when and how to use it, results vary by model and run;
 > repeated-run averages are more reliable.
+
+### 3. Pinned engine snapshot comparison
+
+Three-run medians on the same local Rust and Apache Arrow C# corpora, using the
+Potion CPU model with two indexing workers:
+
+| Corpus | Build | Cold index | Process CPU | Peak RSS | Index storage | Entity units |
+|---|---|---:|---:|---:|---:|---:|
+| Rust, 300 files | `main` `b58103a7` | 14.51 s | 19.15 s | 628 MiB | 58.93 MB | 7,106 |
+| Rust, 300 files | `upstream/main` `ebe0f56f` | 11.32 s | 16.45 s | 475 MiB | 52.10 MB | 7,160 |
+| C#, 391 files | `main` `b58103a7` | 9.77 s | 11.38 s | 520 MiB | 36.99 MB | 6,442 |
+| C#, 391 files | `upstream/main` `ebe0f56f` | 2.54 s | 3.41 s | 321 MiB | 15.09 MB | 1,380 |
+
+Process CPU is user + system time. All operation walls include CLI startup.
+`main` cold index was 28% slower on Rust and 285% slower on C#; peak RSS was
+32% and 62% higher, respectively. C# storage was 2.45× larger on `main`, which
+also indexed 4.67× as many entity units. No-op indexing was 0.54/0.26 s on Rust
+and 0.52/0.28 s on C# (`main`/upstream); one-file updates were 2.92/2.00 s and
+2.34/1.28 s. Process-per-query p50 was 0.77/0.26 s on Rust and 0.80/0.27 s on
+C#, including CLI/model startup.
+
+The release `zg` executable was 64.86 MB on `main` and 68.56 MB upstream; both
+used the same 40.56 MB zvec library. This is executable size, not full install size.
+
+### Retrieval quality on AACR
+
+On the pinned AACR suite, which has six semantic code-review queries and a
+separate exact-lookup control, the upstream build scored higher on Hybrid and
+FTS File/Entity Recall@10 and on Vector Entity Recall@10. `main` scored higher
+on Vector File Recall@10:
+
+| Route | `main` File R@10 | Upstream File R@10 | `main` Entity R@10 | Upstream Entity R@10 |
+|---|---:|---:|---:|---:|
+| Hybrid | 0.461 | 0.628 | 0.100 | 0.292 |
+| FTS | 0.322 | 0.433 | 0.050 | 0.208 |
+| Vector | **0.539** | 0.483 | 0.063 | 0.264 |
+
+AACR labels were AI-assisted and AI-reviewed, not human-validated. Treat these
+scores as diagnostics. In the persistent MCP session, `main` had lower median
+query latency (19.4/15.2/12.8 ms vs 24.4/22.3/18.7 ms for Hybrid/FTS/Vector);
+this latency profile differs from the process-per-query measurements above.
+
+These are divergent versions with different extraction behavior. Entity count
+alone does not prove quality; the local Rust/C# corpora have no gold labels.
+See the [full protocol, AACR scores, and limitations](./docs/release/ENGINE-BENCHMARK-MAIN-UPSTREAM-20261203.md).
 
 ## 📚 Documentation
 
