@@ -193,6 +193,8 @@ Verification on the candidate with the RAG overlay present:
   passes when only those pre-existing/dirty-overlay lint classes are allowed;
   the #409 implementation adds no clippy diagnostics.
 
+Focused recovery/locking review: `.tmp/receipts/WAL-RECOVERY-UPSTREAM-PORT-REVIEW-20261203.md`.
+
 The #409 WAL case is now addressed by the merge candidate. Production
 qualification, release-manifest refresh, and the other §4 follow-ups remain
 separate decisions; no push, tag, install, or deployment was performed.
