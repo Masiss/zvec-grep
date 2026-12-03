@@ -280,7 +280,7 @@ impl IndexStore {
         let (files, directories, entities, fragments) = match tables {
             Err(error) if read_only && error.code() == WAL_RECOVERY_REQUIRED => {
                 // open_tables drops every partial native reader before recovery.
-                (lock, schema) = recover_wal(&path, options.clone(), lock)?;
+                (lock, schema) = recover_wal(&path, options, lock)?;
                 open_tables(&path, &schema, true)?
             }
             result => result?,

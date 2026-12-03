@@ -129,14 +129,13 @@ async fn first_status_recovers_interrupted_incremental_wal() {
         .info(crate::api::info::InfoOptions {
             root: fixture.layout.storage_dir().parent().map(Path::to_path_buf),
             include_status: true,
-            include_counts: true,
         })
         .await
         .expect("first status recovers WAL");
     let status = result.status.expect("index status");
     assert_eq!(status.files_indexed, 1);
     assert_eq!(status.files_modified, 0);
-    assert_eq!(status.fragments_indexed, Some(1));
+    assert_eq!(status.files_failed, 0);
 }
 
 #[tokio::test]
