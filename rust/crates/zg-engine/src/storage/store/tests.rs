@@ -3141,3 +3141,337 @@ fn e2_real_index_vector_equivalence() {
     });
     println!("{summary}");
 }
+
+// --- E1 bounded maintenance prototype -------------------------------------
+
+fn open_policy(path: &Path, policy: crate::storage::maintenance::MaintenancePolicy) -> IndexStore {
+    IndexStore::open_with_graph_policy(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: path.to_owned(),
+            embeddings: vec![schema()],
+        },
+        false,
+        policy,
+    )
+    .expect("open storage with policy")
+}
+
+fn marker_path(directory: &tempfile::TempDir) -> std::path::PathBuf {
+    directory.path().join("optimize.pending")
+}
+
+fn marker_record(directory: &tempfile::TempDir) -> Option<crate::storage::maintenance::DebtRecord> {
+    let bytes = std::fs::read(marker_path(directory)).ok()?;
+    crate::storage::maintenance::DebtRecord::decode(&bytes)
+}
+
+/// `false` means the fragment indexes still owe maintenance.
+///
+/// Fragment collections open lazily (2026-11-11), so the native completeness
+/// probe only reports debt once the indexes exist. Force the open in this
+/// test helper; production callers keep the lazy behaviour.
+fn fragments_optimized(storage: &IndexStore) -> bool {
+    !storage
+        .read(|state| {
+            let _ = state.fragments.indexes();
+            state.fragments.needs_optimize()
+        })
+        .expect("fragment completeness")
+}
+
+#[test]
+fn scalar_deferred_policy_optimizes_fragments_and_defers_scalars() {
+    use crate::storage::maintenance::MaintenancePolicy;
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = open_policy(
+        directory.path(),
+        MaintenancePolicy::ScalarDeferred { limit: 3 },
+    );
+    let (file, entry) = fixture(
+        Some(&storage),
+        "scalar-deferred",
+        "deferred scalar",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write file");
+    storage.finalize_writes().expect("deferred finalize");
+
+    assert!(
+        fragments_optimized(&storage),
+        "fragments must keep optimizing under scalar deferral"
+    );
+    let record = marker_record(&directory).expect("debt record persists");
+    assert_eq!(record.pending, 1);
+    assert_eq!(
+        record.dirty & DIRTY_FRAGMENTS,
+        0,
+        "fragments were optimized in this pass"
+    );
+    assert_eq!(
+        record.dirty,
+        DIRTY_ALL & !DIRTY_FRAGMENTS,
+        "only the scalar collections remain owed"
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn bounded_policy_defers_until_the_bound_then_catches_up() {
+    use crate::storage::maintenance::MaintenancePolicy;
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 2 });
+    let (first, first_entry) = fixture(Some(&storage), "bounded-a", "alpha", vec![1.0, 0.0, 0.0]);
+    storage
+        .replace_fixture_file(&first, std::slice::from_ref(&first_entry))
+        .expect("first write");
+    storage.finalize_writes().expect("deferred finalize");
+
+    assert!(
+        !fragments_optimized(&storage),
+        "fragments stay unoptimized while deferred"
+    );
+    assert_eq!(marker_record(&directory).expect("debt").pending, 1);
+    // Deferred state must still serve the written rows on both paths.
+    assert_eq!(storage.search_fts("alpha", 10, None).expect("fts").len(), 1);
+    let reference = schema().model().reference().clone();
+    assert_eq!(
+        storage
+            .search_vector(&reference, &[1.0, 0.0, 0.0], 10, None)
+            .expect("vector")
+            .len(),
+        1,
+        "deferred fragments must stay vector-searchable"
+    );
+
+    let (second, second_entry) = fixture(Some(&storage), "bounded-b", "beta", vec![0.0, 1.0, 0.0]);
+    storage
+        .replace_fixture_file(&second, std::slice::from_ref(&second_entry))
+        .expect("second write");
+    storage.finalize_writes().expect("catch-up finalize");
+
+    assert!(
+        fragments_optimized(&storage),
+        "the bound triggers optimization"
+    );
+    assert!(!marker_path(&directory).exists(), "settled debt is cleared");
+    assert_eq!(storage.search_fts("beta", 10, None).expect("fts").len(), 1);
+    let mut total = 0;
+    for (path, text) in [("bounded-a", "alpha"), ("bounded-b", "beta")] {
+        let hits = storage.search_fts(text, 10, None).expect("fts");
+        assert_eq!(hits.len(), 1, "row for {path} is present exactly once");
+        total += hits.len();
+    }
+    assert_eq!(
+        total, 2,
+        "no rows lost or duplicated across the deferred pass"
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn legacy_empty_marker_forces_one_full_catch_up_under_deferral() {
+    use crate::storage::maintenance::MaintenancePolicy;
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    {
+        let storage = open_policy(directory.path(), MaintenancePolicy::Immediate);
+        let (file, entry) = fixture(
+            Some(&storage),
+            "legacy",
+            "legacy marker",
+            vec![1.0, 0.0, 0.0],
+        );
+        storage
+            .replace_fixture_file(&file, std::slice::from_ref(&entry))
+            .expect("write file");
+        storage.finalize_writes().expect("optimize");
+        storage.close().expect("close");
+    }
+    // Simulate a crash barrier written by an older binary (zero-byte marker).
+    std::fs::write(marker_path(&directory), b"").expect("legacy marker");
+
+    let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 100 });
+    assert!(marker_record(&directory).is_none());
+    storage.finalize_writes().expect("legacy catch-up");
+    assert!(
+        !marker_path(&directory).exists(),
+        "legacy marker must be consumed by one catch-up"
+    );
+    assert!(fragments_optimized(&storage));
+    assert_eq!(
+        storage
+            .search_fts("legacy marker", 10, None)
+            .expect("fts")
+            .len(),
+        1
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn deferred_debt_survives_reopen_without_forcing_maintenance() {
+    use crate::storage::maintenance::MaintenancePolicy;
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    {
+        let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 8 });
+        let (file, entry) = fixture(
+            Some(&storage),
+            "reopen-debt",
+            "alpha reopen",
+            vec![1.0, 0.0, 0.0],
+        );
+        storage
+            .replace_fixture_file(&file, std::slice::from_ref(&entry))
+            .expect("write file");
+        storage.finalize_writes().expect("defer");
+        assert!(marker_path(&directory).exists());
+        storage.close().expect("close");
+    }
+    let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 8 });
+    // Reopening restores the debt and its counter; it must not silently turn
+    // every session into an immediate optimize.
+    assert_eq!(marker_record(&directory).expect("debt survives").pending, 1);
+    storage
+        .finalize_writes()
+        .expect("deferred finalize after reopen");
+    assert!(
+        !fragments_optimized(&storage),
+        "debt within the bound stays deferred across sessions"
+    );
+    assert_eq!(marker_record(&directory).expect("debt").pending, 1);
+    assert_eq!(
+        storage
+            .search_fts("alpha reopen", 10, None)
+            .expect("fts")
+            .len(),
+        1
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn deferred_catch_up_failure_keeps_debt_and_retries_after_reopen() {
+    use crate::storage::fragments::set_optimize_test_hook;
+    use crate::storage::maintenance::MaintenancePolicy;
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    {
+        // limit 1 forces the catch-up so the native failure hits the marker path.
+        let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 1 });
+        let (file, entry) = fixture(
+            Some(&storage),
+            "deferred-failure",
+            "deferred failure",
+            vec![1.0, 0.0, 0.0],
+        );
+        storage
+            .replace_fixture_file(&file, std::slice::from_ref(&entry))
+            .expect("write file");
+        set_optimize_test_hook(0, true);
+        assert!(
+            storage.finalize_writes().is_err(),
+            "injected native failure must surface"
+        );
+        set_optimize_test_hook(0, false);
+        let record = marker_record(&directory).expect("debt survives the failure");
+        assert!(
+            record.dirty & DIRTY_FRAGMENTS != 0,
+            "failed fragment maintenance stays owed"
+        );
+        assert!(record.pending >= 1);
+        storage.close().expect("close");
+    }
+
+    let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 8 });
+    storage.finalize_writes().expect("retry after reopen");
+    assert!(
+        !marker_path(&directory).exists(),
+        "successful retry clears the debt"
+    );
+    assert!(fragments_optimized(&storage));
+    assert_eq!(
+        storage
+            .search_fts("deferred failure", 10, None)
+            .expect("fts")
+            .len(),
+        1
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn write_during_deferred_optimize_keeps_the_new_debt() {
+    use crate::storage::fragments::{OPTIMIZE_TEST_ACTIVE, set_optimize_test_hook};
+    use crate::storage::maintenance::MaintenancePolicy;
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = Arc::new(open_policy(
+        directory.path(),
+        MaintenancePolicy::Bounded { limit: 1 },
+    ));
+    let (first, first_entry) = fixture(
+        Some(&storage),
+        "during-opt-a",
+        "alpha first",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&first, std::slice::from_ref(&first_entry))
+        .expect("first write");
+
+    let finalizer = Arc::clone(&storage);
+    let worker = std::thread::spawn(move || {
+        set_optimize_test_hook(800, false);
+        finalizer.finalize_writes()
+    });
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !OPTIMIZE_TEST_ACTIVE.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "fragment optimize did not start");
+        std::thread::yield_now();
+    }
+
+    let (second, second_entry) = fixture(
+        Some(&storage),
+        "during-opt-b",
+        "beta second",
+        vec![0.0, 1.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&second, std::slice::from_ref(&second_entry))
+        .expect("concurrent write");
+    worker.join().expect("finalizer").expect("finalize");
+
+    let record = marker_record(&directory).expect("concurrent write keeps debt");
+    assert_eq!(
+        record.dirty, DIRTY_ALL,
+        "the new write re-dirties every table"
+    );
+    assert!(!record.retry, "the pass completed; only new debt remains");
+    assert_eq!(
+        storage.search_fts("beta", 10, None).expect("fts").len(),
+        1,
+        "the concurrent row is visible immediately"
+    );
+
+    storage.finalize_writes().expect("bounded retry");
+    assert!(
+        !marker_path(&directory).exists(),
+        "the next bounded pass settles the remaining debt"
+    );
+    assert!(fragments_optimized(&storage));
+    storage.close().expect("close");
+}

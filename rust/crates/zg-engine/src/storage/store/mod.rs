@@ -3,6 +3,7 @@
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
+    io::Read,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, OnceLock, Weak},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -99,7 +100,7 @@ use crate::{
     domain::{Entity, FileId, FileIndexStatus, FileRecord},
     utils::{
         atomic_write as write_record, directory_exists, ensure_directory, file_exists,
-        reject_symlink, sync_directory,
+        open_regular_file, reject_symlink, sync_directory,
     },
 };
 
@@ -109,6 +110,7 @@ use super::{
     files::Files,
     fragments::{self, Fragments},
     graph::{self, OpenMode, SqliteGraphStorage},
+    maintenance::{DebtRecord, MaintenancePolicy},
     manifest::{FileManifest, ManifestStore},
     types::{
         IndexedFragment, StorageSearchFilter, StorageSearchHit, StoredEntity, StoredFileAttributes,
@@ -143,6 +145,10 @@ const DIRTY_FILES: u8 = 1 << 2;
 const DIRTY_FRAGMENTS: u8 = 1 << 3;
 const DIRTY_ALL: u8 = DIRTY_DIRECTORIES | DIRTY_ENTITIES | DIRTY_FILES | DIRTY_FRAGMENTS;
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent lifecycle gate with existing tests"
+)]
 struct StoreState {
     files: Files,
     directories: Directories,
@@ -154,6 +160,11 @@ struct StoreState {
     optimize_marker: PathBuf,
     needs_optimize: bool,
     dirty: u8,
+    /// Writes since the last successful scalar optimization (deferral bound).
+    pending_writes: usize,
+    /// Set when a persisted debt record forces a catch-up on this session.
+    forced_maintenance: bool,
+    policy: MaintenancePolicy,
     write_generation: u64,
     /// Number of accepted writes since the storage was opened. `close` uses it
     /// to skip the native flush for a session that changed nothing.
@@ -238,6 +249,14 @@ impl IndexStore {
         options: WorkspaceIndexStorageOptions,
         graph_enabled: bool,
     ) -> EngineResult<Self> {
+        Self::open_with_graph_policy(options, graph_enabled, MaintenancePolicy::from_env())
+    }
+
+    fn open_with_graph_policy(
+        options: WorkspaceIndexStorageOptions,
+        graph_enabled: bool,
+        policy: MaintenancePolicy,
+    ) -> EngineResult<Self> {
         if let WorkspaceIndexStorageOptions::ReadWrite { embeddings, .. } = &options {
             validate_models(embeddings)?;
         }
@@ -276,6 +295,20 @@ impl IndexStore {
         let manifest = ManifestStore::open(&path, read_only)?;
         let optimize_marker = path.join("optimize.pending");
         let needs_optimize = file_exists(&optimize_marker)?;
+        // A persisted debt record is authoritative when it parses: the debt and
+        // its write counter are restored so the bound keeps applying across
+        // sessions. An empty or unknown marker keeps the historical fail-safe
+        // "everything is dirty, catch up now".
+        let record = if needs_optimize {
+            read_debt(&optimize_marker).and_then(|bytes| DebtRecord::decode(&bytes))
+        } else {
+            None
+        };
+        let (dirty, pending_writes) = match record {
+            Some(record) => (record.dirty, record.pending),
+            None if needs_optimize => (DIRTY_ALL, 0),
+            None => (0, 0),
+        };
         let tables = open_tables(&path, &schema, read_only);
         let (files, directories, entities, fragments) = match tables {
             Err(error) if read_only && error.code() == WAL_RECOVERY_REQUIRED => {
@@ -316,7 +349,10 @@ impl IndexStore {
                 graph,
                 optimize_marker,
                 needs_optimize,
-                dirty: if needs_optimize { DIRTY_ALL } else { 0 },
+                dirty,
+                pending_writes,
+                forced_maintenance: record.map_or(needs_optimize, |record| record.retry),
+                policy,
                 write_generation: 0,
                 writes: 0,
                 optimizing: false,
@@ -629,6 +665,7 @@ impl IndexStore {
             state.writes = state.writes.saturating_add(1);
             state.needs_optimize = true;
             state.dirty = DIRTY_ALL;
+            state.pending_writes = state.pending_writes.saturating_add(1);
             let old_ids = invalidation_entity_ids(state, file_id)?;
             state.files.mark_deleting(file_id)?;
             if let Some(graph) = state.graph.as_mut() {
@@ -663,61 +700,39 @@ impl IndexStore {
 
     /// Same as [`Self::finalize_writes`], also returning each maintenance
     /// stage's wall duration.
+    ///
+    /// The deferred policies keep the same durability barrier: the debt record
+    /// is written before any native work starts and rewritten with whatever is
+    /// still owed after the pass. Only the bits optimized in this pass are
+    /// cleared, so a write that lands during native work keeps its debt.
     pub(crate) fn finalize_writes_detailed(&self) -> EngineResult<OptimizeStageTimings> {
         if self.read_only {
             return Ok(Vec::new());
         }
-        let work = self.write(|state| {
-            if state.optimizing {
-                return Ok(None);
-            }
-            let fragments_pending = state.fragments.needs_optimize()?;
-            if state.needs_optimize || fragments_pending || state.dirty != 0 {
-                state.needs_optimize = true;
-                state.optimizing = true;
-                if fragments_pending {
-                    state.dirty |= DIRTY_FRAGMENTS;
-                }
-                write_record(&state.optimize_marker, b"")?;
-                let fragments =
-                    (state.dirty & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
-                return Ok(Some((fragments, state.dirty, state.write_generation)));
-            }
-            Ok(None)
-        })?;
-        let Some((fragments, dirty, generation)) = work else {
+        let plan = self.write(plan_maintenance)?;
+        let Some(plan) = plan else {
             return Ok(Vec::new());
         };
         let fragment_started = Instant::now();
-        let fragment_result = fragments
+        let fragment_result = plan
+            .fragments
             .as_ref()
             .map_or(Ok(()), |fragments| fragments.optimize());
         let fragment_elapsed = fragment_started.elapsed();
         let mut stage_timings = Vec::new();
-        if fragments.is_some() {
+        if plan.fragments.is_some() {
             stage_timings.push(("index_optimize_fragments".to_owned(), fragment_elapsed));
         }
         self.write(|state| {
             let mut dirty_timings = Vec::new();
-            let result =
-                fragment_result.and_then(|()| optimize_dirty(state, dirty, &mut dirty_timings));
+            let result = fragment_result
+                .and_then(|()| optimize_dirty(state, plan.scalar_dirty, &mut dirty_timings));
             stage_timings.extend(dirty_timings);
             state.optimizing = false;
-            match result {
-                Ok(()) => {
-                    // A concurrent write after the snapshot keeps the debt.
-                    if state.write_generation == generation {
-                        fs::remove_file(&state.optimize_marker).map_err(|error| {
-                            io_error("clear pending optimization", &state.optimize_marker, &error)
-                        })?;
-                        state.needs_optimize = false;
-                        state.dirty = 0;
-                    }
-                    Ok(stage_timings)
-                }
-                Err(error) => Err(error),
-            }
+            result?;
+            settle_debt_after_pass(state, &plan)
         })
+        .map(|()| stage_timings)
     }
 
     #[cfg(test)]
@@ -802,6 +817,101 @@ impl IndexStore {
             .map_or(Ok(()), |graph| graph.close().map_err(graph_error));
         flush_result.and(graph_close)
     }
+}
+
+/// One pass of maintenance: which collections run now and what they cover.
+struct MaintenancePlan {
+    fragments: Option<Arc<Fragments>>,
+    fragment_dirty: bool,
+    scalar_dirty: u8,
+    generation: u64,
+}
+
+/// Decides whether this pass optimizes now or defers under the debt record.
+/// Returns `None` when there is no work at all.
+fn plan_maintenance(state: &mut StoreState) -> EngineResult<Option<MaintenancePlan>> {
+    if state.optimizing {
+        return Ok(None);
+    }
+    if state.fragments.needs_optimize()? {
+        state.dirty |= DIRTY_FRAGMENTS;
+    }
+    if !state.needs_optimize && state.dirty == 0 {
+        return Ok(None);
+    }
+    let dirty = state.dirty;
+    let fragment_dirty = dirty & DIRTY_FRAGMENTS != 0;
+    let scalar_dirty = dirty & !DIRTY_FRAGMENTS;
+    let forced = state.forced_maintenance || MaintenancePolicy::forced();
+    let due = match state.policy.limit() {
+        None => true,
+        Some(limit) => forced || state.pending_writes >= limit.max(1),
+    };
+    let run_fragments = fragment_dirty && (!state.policy.defers_fragments() || due);
+    let run_scalar = scalar_dirty != 0 && due;
+
+    if !run_fragments && !run_scalar {
+        // Debt is real but under the bound: persist it and publish as usual.
+        state.needs_optimize = true;
+        write_debt(&state.optimize_marker, dirty, state.pending_writes, false)?;
+        return Ok(None);
+    }
+
+    let plan = MaintenancePlan {
+        fragments: (run_fragments && fragment_dirty).then(|| Arc::clone(&state.fragments)),
+        fragment_dirty: run_fragments && fragment_dirty,
+        scalar_dirty: if run_scalar { scalar_dirty } else { 0 },
+        generation: state.write_generation,
+    };
+    state.needs_optimize = true;
+    state.optimizing = true;
+    state.forced_maintenance = false;
+    // Crash barrier: record what this pass intends to maintain.
+    let in_flight = (if plan.fragment_dirty {
+        DIRTY_FRAGMENTS
+    } else {
+        0
+    }) | plan.scalar_dirty;
+    write_debt(
+        &state.optimize_marker,
+        in_flight,
+        state.pending_writes,
+        true,
+    )?;
+    Ok(Some(plan))
+}
+
+/// Clears only the debt the pass actually settled and persists the remainder.
+fn settle_debt_after_pass(state: &mut StoreState, plan: &MaintenancePlan) -> EngineResult<()> {
+    let mut settled = 0u8;
+    if plan.fragment_dirty {
+        settled |= DIRTY_FRAGMENTS;
+    }
+    settled |= plan.scalar_dirty;
+    // A write that landed during native work was not part of this pass, so its
+    // debt is kept in full (the historical conservative behaviour).
+    if state.write_generation == plan.generation {
+        state.dirty &= !settled;
+        if plan.scalar_dirty != 0 {
+            state.pending_writes = 0;
+        }
+    }
+    state.needs_optimize = state.dirty != 0;
+    if state.dirty == 0 {
+        if file_exists(&state.optimize_marker)? {
+            fs::remove_file(&state.optimize_marker).map_err(|error| {
+                io_error("clear pending optimization", &state.optimize_marker, &error)
+            })?;
+        }
+    } else {
+        write_debt(
+            &state.optimize_marker,
+            state.dirty,
+            state.pending_writes,
+            false,
+        )?;
+    }
+    Ok(())
 }
 
 fn optimize_dirty(
@@ -944,6 +1054,7 @@ fn replace_file(
     state.fragments.validate_ownership(entries, file.id())?;
     state.needs_optimize = true;
     state.dirty = DIRTY_ALL;
+    state.pending_writes = state.pending_writes.saturating_add(1);
     let directories = state.directories.ensure(file.relative_path())?;
     // Encode every projection before removing any of the previous file's data.
     let entity_docs = Entities::prepare(entities)?;
@@ -1185,6 +1296,23 @@ fn load_schema(
         &serde_json::to_vec(&SchemaRecord::new(&embeddings)).map_err(|error| json_error(&error))?,
     )?;
     Ok(embeddings)
+}
+
+/// Reads the raw debt record. Any damage degrades to `None`, which callers
+/// interpret as the fail-safe "all dirty, catch up now" marker.
+fn read_debt(path: &Path) -> Option<Vec<u8>> {
+    let file = open_regular_file(path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(4096).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+fn write_debt(path: &Path, dirty: u8, pending: usize, retry: bool) -> EngineResult<()> {
+    let record = DebtRecord::new(dirty, pending, retry);
+    match record.encode() {
+        Some(bytes) => write_record(path, &bytes),
+        None => write_record(path, b""),
+    }
 }
 
 fn registry() -> EngineResult<MutexGuard<'static, HashMap<PathBuf, Weak<SharedStore>>>> {
