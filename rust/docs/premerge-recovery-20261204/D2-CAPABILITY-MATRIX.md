@@ -33,7 +33,7 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 | SQL facts (definitions + `ExecuteSqlCommand`/`SqlQuery`) | `sql_facts.rs` | present | present | PRESERVED_AND_ACTIVE | module present; no behavior change in merge diff |
 | Multi-term FTS correction, C# scope crowding | `894b71ee` | present | present | PRESERVED_AND_ACTIVE | commit in `main`; `fts_query` test |
 | Exact-symbol lookup | `path_lookup` + exact-symbol fields | present | present | PRESERVED_AND_ACTIVE | `--symbol` path; `csharp_symbols` integration test |
-| Entity reconciliation / graph | `IndexStore` graph tables | present | present | PRESERVED_BUT_BYPASSED | graph storage is disabled in index passes (`graph_enabled`), extractors produce no graph; structural graph POC not promoted |
+| Entity reconciliation / graph | `IndexStore` graph tables | present | present | PRESENT_BUT_BYPASSED | graph storage is disabled in index passes (`graph_enabled`), extractors produce no graph; structural graph POC not promoted |
 | Fragment cardinality | `prepare_fragments` | 732,907 / 16,848 files (43/file) | same | PRESERVED_AND_CHANGED (no merge effect) | cold profile |
 | Uppercase language suffixes (`.CS`) | catalog case rules | `.CS` unsupported | `.CS` unsupported | UNRESOLVED (long-standing) | measured: `Upper.CS` reported `Unsupported` while `lower.cs` indexes; the Ricons copy contains 73 `.CS` files and at least three selected Esign files (`WardMany.CS`, `WardOne.CS`, `CATEGORY.CS`) are reported `Unsupported`. Deliberate per `canonical_names_and_extension_aliases_have_separate_case_rules`, but it is a coverage gap |
 
@@ -89,7 +89,7 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 | Capability | Original implementation | Pre-merge state | Post-merge / current state | Status | Evidence |
 |---|---|---|---|---|---|
 | FTS / vector / hybrid route contracts | `7013a471`, E6 | present | present | PRESERVED_AND_ACTIVE | 4-query parity check: FTS and vector top-10 file sets identical between deferred and optimized states (D3 §6) |
-| Reads while maintenance is deferred | E1 test claim | n/a | proven on the port | PRESERVED (of the port) | query on a deferred Ricons index returned the edited file's symbols; unit test asserts FTS results |
+| Reads while maintenance is deferred | E1 test claim | n/a | proven on the port | PRESERVED_AND_ACTIVE (candidate only) | query on a deferred Ricons index returned the edited file's symbols; unit test asserts FTS results |
 | Query behavior after merge | recovery line | present | present | PRESERVED_AND_ACTIVE | `main`-vs-upstream AACR run: hybrid/FTS/vector all answered; local hybrid below upstream (0.461 vs 0.628 File Recall@10) — mixed, AI-labeled |
 | Ranking quality | local weights | unchanged by merge | unchanged | PRESERVED_BUT_NOT_BETTER | AACR diagnostic says current upstream is stronger on 5 of 6 semantic comparisons |
 | Index format compatibility (v3) | recovery line | v3 | v3 | PRESERVED_AND_ACTIVE | 0.8.0-built index opens under 0.8.1 binary in this audit (arms ran against the same tree) |
@@ -98,17 +98,21 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 
 ## G. Summary counts
 
+57 capability rows:
+
 | Status | Count |
 |---|---:|
-| PRESERVED_AND_ACTIVE | 27 |
-| PRESERVED_BUT_CHANGED / GATED / COSTLY | 6 |
+| PRESERVED_AND_ACTIVE | 36 |
+| PRESERVED_BUT_CHANGED / GATED / COSTLY / NOT_BETTER | 5 |
+| PRESERVED_AND_ACTIVE (candidate only) | 1 |
 | PRESENT_BUT_BYPASSED | 2 |
 | NEVER_MERGED | 9 |
-| INTENTIONALLY_REVERTED / DEFERRED | 4 |
+| INTENTIONALLY_REVERTED or DEFERRED | 3 |
 | UNRESOLVED (defect) | 1 |
 
-No row was classified `REMOVED`, `PARTIALLY_LOST` or `REPLACED_WITH_REGRESSION`
-for the 2026-12-03 merge: source comparison and measurements agree that the
-merge did not delete a working capability. The gaps are work that was never on
-`main` (E1 deferral, G1–G4, cgroup config, tokenizer) plus one long-standing
-coverage defect (`.CS`).
+No row is classified `REMOVED`, `PARTIALLY_LOST` or `REPLACED_WITH_REGRESSION`
+for the 2026-12-03 merge: source comparison and measurements agree that the merge
+did not delete a working capability. The gaps are work that was never on `main`
+(E1 deferral, G1–G4, cgroup config, tokenizer) plus one long-standing coverage
+defect (`.CS`) and one merge-introduced cost (per-pass native fragment
+verification, D3 §5b).
