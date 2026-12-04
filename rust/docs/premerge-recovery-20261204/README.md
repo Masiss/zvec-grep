@@ -2,7 +2,8 @@
 
 Date: 2026-12-04/05. Audit branch `audit/premerge-recovery-20261204` (worktree
 `/home/masis/src/zvec-grep-audit-20261204`), based on `main` `e783d594`.
-Candidate branch `audit/e1-bounded-port-20261204`.
+Candidate branches `recovery/e1-bounded-20261204` (clean, one commit on `main`)
+and `audit/e1-bounded-port-20261204` (per-commit port history).
 
 **Verdict: `TARGETED_RECOVERY_RECOMMENDED`.**
 
@@ -19,7 +20,7 @@ into **9.87 s / 0.56 GB / 47 MB**, with 54 storage tests green.
 | Doc | Content |
 |---|---|
 | [D1-GIT-ARCHAEOLOGY.md](D1-GIT-ARCHAEOLOGY.md) | actual timeline, refs/merge map, preservation receipts, what was never merged, native dependency map |
-| [D2-CAPABILITY-MATRIX.md](D2-CAPABILITY-MATRIX.md) | ~45 capabilities with original implementation, qualification, pre/post-merge behavior, status, recovery feasibility |
+| [D2-CAPABILITY-MATRIX.md](D2-CAPABILITY-MATRIX.md) | 57 capabilities with original implementation, qualification, pre/post-merge behavior, status, gap register with origin/feasibility/action |
 | [D3-REGRESSION-EVIDENCE.md](D3-REGRESSION-EVIDENCE.md) | controlled comparisons, raw numbers, root cause, first-bad commits, reproduction, limitations |
 | [D4-UPSTREAM-VALUE.md](D4-UPSTREAM-VALUE.md) | what the merge bought, what upstream still offers, what a recovery must forward-port |
 | [D5-RECOVERY-STRATEGY.md](D5-RECOVERY-STRATEGY.md) | Strategy A/B/C comparison, the measured candidate, remaining blockers |
