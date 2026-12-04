@@ -83,6 +83,17 @@ pub fn write_index_with_options(
             theme.muted(&format!("({duration_ms}ms)")),
         ),
     )?;
+    if options.debug {
+        for entry in &result.timings {
+            writeln!(
+                writer,
+                "timing\t{}\t{}\t{}",
+                entry.name,
+                entry.duration_micros,
+                entry.count.unwrap_or(0)
+            )?;
+        }
+    }
     let filters = scan.map(scan_filters).unwrap_or_default();
     let roots = if filters.is_empty() {
         output_path(root).display().to_string()
