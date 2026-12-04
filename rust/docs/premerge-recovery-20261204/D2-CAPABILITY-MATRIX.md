@@ -96,7 +96,30 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 | Cancellation / concurrent search+index | recovery line | present | present | PRESERVED_AND_ACTIVE | cancellation tokens, locks; not re-measured here |
 | Correctness test suite | — | passing | passing at merge | PRESERVED_AND_ACTIVE | merge verification: workspace suite pass (789 engine tests); this audit re-ran 54 storage-store tests on the candidate |
 
-## G. Summary counts
+## G. Gap register — origin, feasibility, action
+
+Rows that are not `PRESERVED_AND_ACTIVE`, with the fields the compact tables
+compress. Qualification is the evidence that existed when the work was made.
+
+| Capability | Original implementation + qualification | Regression origin | Recovery feasibility | Recommended action |
+|---|---|---|---|---|
+| E1 bounded/deferred maintenance | `cc567c47`…`47cb38b4`; E1 results doc `6012ef4` (300-file dense corpus, NO-GO against a 50 % wall gate; write amplification −62 % at K=4; crash/reopen/concurrency tests) | never merged; explicitly excluded at E8-P2 | **high** — one engine commit on `main`, 54 tests green, measured on a 2.72 GB index | **RESTORE** (`recovery/e1-bounded-20261204`) |
+| G1 copy-free embedding input | `05cf15a7`; microbench −31 % (0.80→0.55 µs/call), byte-equality oracle | never merged (foundation branch) | high mechanically, low yield | archive; revisit only if profiled |
+| G2 typed scalar projections | `26df0035`; microbench −27 % (0.26→0.21 µs), persisted-bytes regression test | never merged | high, low yield | archive |
+| G3 narrow ownership/vector fetch | `c7e21c1d`; microbench −30…−32 % (≈103→70 µs per call), native projection tests | never merged | medium: storage API changed since (WAL, lazy open) | archive; revisit with a commit-path profile |
+| G4 manifest hash index + vector move | `e97f4e12`; 200-entry lookup 47.4→9.7 µs; equivalence over unsorted manifests | never merged | medium: `reuse_existing_vectors` changed with E2 hardening | archive; the current 135 ms fetch for 566 vectors is not a bottleneck |
+| G5 streaming fingerprints | `10968cac` | rejected by its own benchmark (slower) | n/a | keep archived |
+| cgroup-aware native pool config | `2e7d0f90` (cgroup v2 walk, memory/thread budget, 348 lines + tests) | committed on `main`, removed by the 2026-12-03 reset | **high** — independent commit | **RESTORE** after E1 |
+| ASCII WordPiece / `encode_batch` | uncommitted in the profiling worktree | never committed | medium: needs clean-index qualification | preserve patch, then qualify |
+| Model2Vec tokenizer truncation change | `work/upstream-audit-qualified-20261202` | intentionally deferred (`abdbb1d4`) | blocked on embedding identity | keep deferred |
+| Per-pass native fragment verification | `ed973f6f` (call) + pre-existing `verify_storage` (open) | introduced by the merge | **high** — move to cadence/stream, keep the intent | **FIX** (D3 §5b, D6 §1) |
+| `#451` status serialization burst cost | `dc7ca336` | upstream fix, 8× burst latency | high — single-flight coalescing is designed | **FIX** |
+| Selective dirty mask | `ff4f4ac9` | bypassed: every replace touches all tables | not a lever | leave as is |
+| Graph extraction | graph tables present, extractors silent | bypassed by design | needs product + schema work | product decision |
+| Uppercase `.CS` coverage | catalog case rules | long-standing (not a merge effect) | trivial | optional alias if owner accepts semantics |
+| Deferred-state read parity | E1 tests; this audit 4-query parity | n/a (candidate) | needs labelled set | qualify with gold before defaulting |
+
+## H. Summary counts
 
 57 capability rows:
 
