@@ -13,13 +13,15 @@ Runtime: `ORT_DYLIB_PATH=/home/masis/.local/lib/libonnxruntime.so.1`
 | main, earlier build of the same source (runs 1–2) | not preserved: that path was rebuilt with the E1 candidate; run 3 is the hash-bound receipt | 0.8.1 `f9d83ee1…` |
 | pre-merge `b463708e` (+ instrumentation) | `1de973993682f87d795c8c4212095d2c1de88dcf8d330a75942ed45483e80635` | 0.8.0 `5093c7d7…` |
 | pre-merge rust + 0.8.1 native | `1de97399…` (same binary, 0.8.1 `.so` beside it) | 0.8.1 `f9d83ee1…` |
-| E1 candidate | `5e5f38f6b8115eb8cb4f0234a5c063c0094625dcc4acf178519e5ab2a9097c49` | 0.8.1 `f9d83ee1…` |
+| E1 candidate (per-commit branch, instrumented) | `5e5f38f6b8115eb8cb4f0234a5c063c0094625dcc4acf178519e5ab2a9097c49` | 0.8.1 `f9d83ee1…` |
+| clean recovery branch `recovery/e1-bounded-20261204` | `858a200dfe96156a3b02b13275a83c7f7ac295ff8f2462c40c22379f4ab6b79f` | 0.8.1 `f9d83ee1…` |
 | ablation variants B/C (temporary builds of `03002241`) | not preserved; patches described in D3 §5b | 0.8.1 `f9d83ee1…` |
 
 ## Files
 
 | file | sha256 |
 |---|---|
+| `clean-branch-bounded-check.out` | `47227bb42bde1a9f17a65bd9a698bce690e295885a0ccc1c3ba42cfd50f98639` |
 | `e1-bounded4-seq2.out` | `f27bc4519375ffa47b9d569a2c0796497b420534866706953b0e74a9278a07c5` |
 | `e1-bounded4-seq3.out` | `0110e20b2893a65db072df8d8b5fd13a906938d2fca315fc7287eba8c87cb106` |
 | `e1-bounded4-seq4.out` | `1b81a8c750a99fc2ad802add572a6b681052d0bab5267a35a99364b1dc4663a8` |

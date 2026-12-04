@@ -53,7 +53,7 @@ the shelf.
 | Recovered capability | `MaintenancePolicy` (`immediate` default, `scalar-deferred:K`, `bounded:K` via `ZVEC_GREP_MAINTENANCE_POLICY`), durable `{version,dirty,pending,retry}` debt record in `optimize.pending`, per-pass planning, settlement that keeps debt from concurrent writes, fail-safe legacy marker |
 | Retained upstream changes | all of `main` (`#380/#381/#396/#409/#451/#456`, skipped content, rebuild probe, table verification) — the candidate is `main` + E1 only |
 | Known missing | no CLI entry point to settle debt without a write; no age/time trigger; default remains `immediate`; no native segment statistics; ANN parity only sampled (D3 §6) |
-| Tests | `cargo test -p zg-engine --lib storage::store::tests::` → **54 passed, 0 failed, 6 ignored**; `cargo fmt --all -- --check` → pass |
+| Tests | on the clean branch: `cargo test -p zg-engine --lib storage::store::tests::` → **54 passed, 0 failed, 6 ignored**; `cargo fmt --all -- --check` → pass; functional check `ZVEC_GREP_MAINTENANCE_POLICY=bounded:4` on the medium corpus wrote `{version:1,dirty:15,pending:1,retry:false}` and skipped optimize (2.7 s pass, receipt `clean-branch-bounded-check.out`) |
 | Measured result (Ricons-derived, 2.72 GB index, one-file edit) | pipeline **39.99 s → 9.87 s**, optimize **33.5 s → 0.039 s**, peak RSS **1.95 GB → 0.56 GB**, FS output **5.95 M → 92 k blocks**; 4-edit amortized **15.3 s/edit** vs ~50 s |
 | Measured result (medium corpus) | line-shift edit **6.77 s → 2.01 s**, optimize **4.71 s → 0.004 s**, RSS **949 MB → 452 MB**, FS **802 k → 37 k blocks** |
 | Behaviour risk | deferred states answer queries; FTS/vector top-10 identical on 4/4 queries, hybrid 3/4 (one file lost from top 10); index growth +0.68 % after 3 deferred edits at 2.7 GB |
