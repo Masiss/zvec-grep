@@ -237,4 +237,6 @@ their exact commands in the audit session log. Branches:
 - `audit/premerge-recovery-20261204` — documents + instrumentation commit;
 - `audit/premerge-b463708e-20261204` — pre-merge tree + same instrumentation;
 - `audit/e1-bounded-port-20261204` — `main` + E1 commits, default `immediate`,
-  tested (54 passed / 0 failed / 6 ignored in `storage::store`).
+  tested (54 passed / 0 failed / 6 ignored in `storage::store`);
+- `recovery/e1-bounded-20261204` — the same engine tree as one commit on `main`
+  (no instrumentation, no docs).

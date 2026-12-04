@@ -47,9 +47,9 @@ the shelf.
 
 | Field | Value |
 |---|---|
-| Branch | `audit/e1-bounded-port-20261204` (worktree `/home/masis/src/zvec-grep-audit-20261204`) |
-| Base | `e783d594` (`main`) + one measurement-instrumentation commit |
-| Commits | `cc567c47` (policy + debt record), `f152526c` (bench knob), `0a09b71a` (debt restored across sessions), `90de9d68` (crash/concurrency tests), `47cb38b4` (clippy), plus one test-helper adaptation for lazy fragment open |
+| Branch | `recovery/e1-bounded-20261204` — one commit directly on `main` `e783d594`, engine files only (`storage/maintenance.rs`, `storage/mod.rs`, `storage/store/mod.rs`, `storage/store/tests.rs`). The per-commit port history lives on `audit/e1-bounded-port-20261204` |
+| Base | `e783d594` (`main`); the measurement-instrumentation commit exists only on the audit branch |
+| Original commits | `cc567c47` (policy + debt record), `f152526c` (bench knob), `0a09b71a` (debt restored across sessions), `90de9d68` (crash/concurrency tests), `47cb38b4` (clippy), plus one test-helper adaptation for lazy fragment open |
 | Recovered capability | `MaintenancePolicy` (`immediate` default, `scalar-deferred:K`, `bounded:K` via `ZVEC_GREP_MAINTENANCE_POLICY`), durable `{version,dirty,pending,retry}` debt record in `optimize.pending`, per-pass planning, settlement that keeps debt from concurrent writes, fail-safe legacy marker |
 | Retained upstream changes | all of `main` (`#380/#381/#396/#409/#451/#456`, skipped content, rebuild probe, table verification) — the candidate is `main` + E1 only |
 | Known missing | no CLI entry point to settle debt without a write; no age/time trigger; default remains `immediate`; no native segment statistics; ANN parity only sampled (D3 §6) |
@@ -61,7 +61,9 @@ the shelf.
 
 The candidate is deliberately **not** merged into `main` and defaults to today's
 behavior. Setting `ZVEC_GREP_MAINTENANCE_POLICY=bounded:4` is what changes the
-cost, so the existing production contract is unchanged unless opted in.
+cost, so the existing production contract is unchanged unless opted in. The
+measurement-instrumentation commit (`03002241`) is **not** part of the recovery
+branch.
 
 ## 5. If the owner prefers to keep `main` untouched
 
