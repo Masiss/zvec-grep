@@ -1,0 +1,29 @@
+Scanning — scanning files
+Indexing: 0/0 files
+Optimizing index: 0/0 files
+Saving index: 0/0 files
+Finishing index: 0/0 files
+Index diagnostics: {"files_scanned":4417,"files_added":0,"files_modified":0,"files_pending":0,"files_deleted":0,"files_unchanged":4417,"files_failed":0,"failed_files":[],"entities_created":0,"duration_micros":1060189,"timings":[{"name":"index_scan","duration_micros":959392,"count":4417},{"name":"index_diff","duration_micros":8738,"count":4417},{"name":"index_delete_stale","duration_micros":0,"count":0},{"name":"index_optimize","duration_micros":5,"count":1},{"name":"index_reconcile_manifest_load","duration_micros":0,"count":0},{"name":"index_reconcile_manifest_hit","duration_micros":0,"count":0},{"name":"index_reconcile_manifest_miss","duration_micros":0,"count":0},{"name":"index_reconcile_vector_fetch","duration_micros":0,"count":0},{"name":"index_reconcile_embeddings_computed","duration_micros":0,"count":0},{"name":"index_reconcile_manifest_publish","duration_micros":0,"count":0},{"name":"index_reconcile_manifest_readback","duration_micros":0,"count":0},{"name":"index_reconcile_content_addressed_reused","duration_micros":0,"count":0},{"name":"index_embedding_requests","duration_micros":0,"count":0},{"name":"index_embedding_unique_inputs","duration_micros":0,"count":0},{"name":"index_embedding_cross_file_duplicates","duration_micros":0,"count":0}],"skipped":[{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Webs/CB/Controllers/Export/Pdf/IsignController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Webs/CB/Controllers/Export/Pdf/RequestController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Apps/CheckLogin/CheckLogin.csproj","reason":"unsupported","size_bytes":4062,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.AuthSharing/DBContext.AuthSharing.csproj","reason":"unsupported","size_bytes":5823,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.CB/DBContext.CB.csproj","reason":"unsupported","size_bytes":12481,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Communicate/DBContext.Communicate.csproj","reason":"unsupported","size_bytes":5018,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Core/DBContext.Core.csproj","reason":"unsupported","size_bytes":13626,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Develop/DBContext.Develop.csproj","reason":"unsupported","size_bytes":4268,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Development/DBContext.Prefer.csproj","reason":"unsupported","size_bytes":5432,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Kpi/DBContext.Kpi.csproj","reason":"unsupported","size_bytes":7137,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Maneuve/DBContext.Maneuve.csproj","reason":"unsupported","size_bytes":6345,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Propose/DBContext.Propose.csproj","reason":"unsupported","size_bytes":4849,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Recruitment.Empty/DBContext.Recruitment.Empty.csproj","reason":"unsupported","size_bytes":6523,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.RecruitmentExtension/DBContext.RecruitmentExtension.csproj","reason":"unsupported","size_bytes":6511,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Termination/DBContext.Termination.csproj","reason":"unsupported","size_bytes":5411,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Timekeeping/DBContext.Timekeeping.csproj","reason":"unsupported","size_bytes":6852,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Training/DBContext.Training.csproj","reason":"unsupported","size_bytes":6468,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/HRM/HRM.csproj","reason":"unsupported","size_bytes":12119,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/HRM/Views/Home/About.cshtml","reason":"unsupported","size_bytes":145,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/HRM/Views/Home/Contact.cshtml","reason":"unsupported","size_bytes":441,"limit_bytes":null}],"skipped_counts":{"binary":0,"empty":2,"too_large":0,"unsupported":20}}
+	Command being timed: "./target/main-081/debug/zg --index bench/ws2 --mode direct --debug"
+	User time (seconds): 3.02
+	System time (seconds): 0.33
+	Percent of CPU this job got: 86%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.87
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 313520
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 132112
+	Voluntary context switches: 6383
+	Involuntary context switches: 134
+	Swaps: 0
+	File system inputs: 118608
+	File system outputs: 3024
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

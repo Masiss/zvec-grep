@@ -1,0 +1,10 @@
+File: Webs/API/Controllers/Export/Pdf/TrainingController.cs
+File: Webs/API/Controllers/Export/Pdf/ExportPdfController.cs
+File: Webs/API/Controllers/Export/Pdf/GeneralController.cs
+File: Webs/HRM/Controllers/Export/Pdf/ExportPdfController.cs
+File: Webs/CB/Controllers/Export/Pdf/ExportPdfController.cs
+File: Webs/API/Controllers/Export/Pdf/TerminationController.cs
+File: Webs/Portal/Controllers/Export/ExportController.cs
+File: Webs/HRM/Controllers/Export/Pdf/TrainingController.cs
+File: Webs/API/Controllers/Export/Pdf/CBController.cs
+File: Webs/CB/Controllers/Export/Excel/GeneralController.cs

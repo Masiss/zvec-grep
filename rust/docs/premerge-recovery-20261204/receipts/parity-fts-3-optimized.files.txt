@@ -1,0 +1,10 @@
+File: Webs/HRM/Controllers/Employee/ContractLabor.2.1Controller.cs
+File: Webs/HRM/Controllers/Employee/ContractLabor.2.2Controller.cs
+File: Webs/API/Controllers/Employee/ContractController.cs
+File: Webs/API/Controllers/Export/Word/EmployeeController.cs
+File: Webs/Portal/assets/js/1.0/web/employee/contract-labors.js
+File: Services/Service.Core/Executes/Employee/DelegacyDecisions/DelegacyDecisionCommand.cs
+File: Webs/HRM/assets/js/1.0/web/employee/contract-labors.js
+File: Services/Service.Core/Executes/Employees/ContractLabors/ContractLaborCommand.cs
+File: Services/Service.Recruitment/Executes/RecruitmentStages/RecruitmentStageModels.cs
+File: Webs/HRM/Controllers/Export/Word/ExportController.cs

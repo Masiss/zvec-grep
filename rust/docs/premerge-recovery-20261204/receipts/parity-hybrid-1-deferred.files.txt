@@ -1,0 +1,10 @@
+File: Webs/CB/assets/js/web/allowance/allowance-detail.js
+File: Webs/CB/Controllers/ReportController.cs
+File: Webs/HRM/Controllers/CB/ReportController.cs
+File: Services/Service.CB/Executes/Allowance/CbAllowanceConditions/CbAllowanceConditionModels.cs
+File: Services/Service.CB/Executes/Allowance/CbAllowanceTypes/CbAllowanceTypeModels.cs
+File: Webs/CB/Controllers/Salary/SalaryPayrollScaleController.cs
+File: Webs/CB/Controllers/Salary/TimekeepingController.cs
+File: Webs/CB/assets/js/web/allowance/allowance-conditions.js
+File: Webs/HRM/assets/js/1.0/web/cb/allowance/allowance-conditions.js
+File: Webs/HRM/assets/js/1.0/web/cb/allowance/allowances.js

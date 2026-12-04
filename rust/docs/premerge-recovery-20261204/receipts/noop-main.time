@@ -1,0 +1,25 @@
+Finishing index: 0/16848 files — index is already up to date
+Index diagnostics: {"files_scanned":16848,"files_added":0,"files_modified":0,"files_pending":0,"files_deleted":0,"files_unchanged":16848,"files_failed":0,"failed_files":[],"entities_created":0,"duration_micros":5375125,"timings":[],"skipped":[{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Webs/CMS/Controllers/Export/Pdf/RequestController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM/Webs/CB/Controllers/Export/Pdf/IsignController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM/Webs/CB/Controllers/Export/Pdf/RequestController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/CB/Controllers/Export/Pdf/IsignController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/CB/Controllers/Export/Pdf/RequestController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/HRM/assets/js/2.0/web/test2/sum/summernote.css","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/HRM/assets/test2/sum/summernote.css","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/NewSolution/Webs/TrinhKy/Views/Web/Shared/footer.cshtml","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Ricons/Webs/CMS/Controllers/Export/Pdf/RequestController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Ricons/Webs/SSO/Controllers/Export/Pdf/RequestController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Apps/AppConsole/AppConsole.csproj","reason":"unsupported","size_bytes":13605,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Apps/MinifySrc/MinifySrc.csproj","reason":"unsupported","size_bytes":15058,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Apps/Test2/Test2.csproj","reason":"unsupported","size_bytes":4905,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/DBContexts/DBLocalhost/DBLocalhost.csproj","reason":"unsupported","size_bytes":5893,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/DBContexts/DBServer/DBServer.csproj","reason":"unsupported","size_bytes":6821,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Esign.sln","reason":"unsupported","size_bytes":4418,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Services/Service.Core/Executes/General/Wards/WardMany.CS","reason":"unsupported","size_bytes":1563,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Services/Service.Core/Executes/General/Wards/WardOne.CS","reason":"unsupported","size_bytes":292,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Services/Service.Core/Service.Core.csproj","reason":"unsupported","size_bytes":14946,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Services/Service.Core/Variables/CATEGORY.CS","reason":"unsupported","size_bytes":236,"limit_bytes":null}],"skipped_counts":{"binary":0,"empty":10,"too_large":0,"unsupported":20}}
+	Command being timed: "./target/main-081/debug/zg --index bench/ws --mode direct --embedding local/potion-code-16m-v2 --model-cache /home/masis/.cache/zvec-grep/rag-cli-smoke-20261203/model-cache --device cpu --embedding-concurrency 1 --debug"
+	User time (seconds): 5.83
+	System time (seconds): 0.55
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.46
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 379172
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 88
+	Minor (reclaiming a frame) page faults: 143318
+	Voluntary context switches: 2538
+	Involuntary context switches: 266
+	Swaps: 0
+	File system inputs: 1153904
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

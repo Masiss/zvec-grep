@@ -1,0 +1,33 @@
+Workspace index
+files	16848 scanned, 0 added, 1 modified, 0 retried, 16847 unchanged, 0 deleted, 0 failed
+skipped	binary 0, empty 10, too_large 0, unsupported 20
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Webs/CMS/Controllers/Export/Pdf/RequestController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM/Webs/CB/Controllers/Export/Pdf/IsignController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM/Webs/CB/Controllers/Export/Pdf/RequestController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/CB/Controllers/Export/Pdf/IsignController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/CB/Controllers/Export/Pdf/RequestController.cs: Empty
+entities	7
+duration	40s (39547ms)
+timing	index_scan	4868379	16848
+timing	index_diff	41352	16848
+timing	index_delete_stale	1	0
+timing	index_prepare	131740	1
+timing	index_embedding	1896	1
+timing	index_commit	29286	1
+timing	index_optimize	33488412	1
+timing	index_optimize_fragments	30616675	1
+timing	index_optimize_directories	179	1
+timing	index_optimize_entities	2846513	1
+timing	index_optimize_files	571898	1
+timing	index_reconcile_manifest_load	162	1
+timing	index_reconcile_manifest_hit	0	1
+timing	index_reconcile_manifest_miss	0	0
+timing	index_reconcile_vector_fetch	124109	13
+timing	index_reconcile_embeddings_computed	0	1
+timing	index_reconcile_manifest_publish	1381	1
+timing	index_reconcile_manifest_readback	1186	1
+timing	index_reconcile_content_addressed_reused	0	0
+timing	index_embedding_requests	0	1
+timing	index_embedding_unique_inputs	0	1
+timing	index_embedding_cross_file_duplicates	0	0
+roots	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws

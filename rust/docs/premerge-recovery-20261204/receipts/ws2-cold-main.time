@@ -1,0 +1,52 @@
+Scanning — scanning files
+Indexing: 0/4417 files
+Preparing model: local/potion-code-16m-v2
+Indexing: 0/4417 files — reading DBContexts/DBContext.AuthSharing/Entities/LocalFeature.cs
+Indexing: 464/4417 files — indexed DBContexts/DBContext.RecruitmentExtension/Entities/RecruitmentJobDescription.cs
+Indexing: 817/4417 files — indexed Services/Service.CB/Executes/Insurance/CbInsuranceHealthRequests/CbInsuranceHealthRequestModels.cs
+Indexing: 1065/4417 files — indexed Services/Service.CB/Executes/WorkHoliday/CbWorkHolidaySalaries/CbWorkHolidaySalaryModels.cs
+Indexing: 1446/4417 files — indexed Services/Service.Core/Executes/Employees/ContractLabors/ContractLaborModels.cs
+Indexing: 1737/4417 files — indexed Services/Service.Core/Executes/General/ProcessStates/ProcessState02Command.cs
+Indexing: 1925/4417 files — indexed Services/Service.Kpi/Executes/KpiPersonals/KpiPersonalCommand01.cs
+Indexing: 2060/4417 files — indexed Services/Service.Prefer/Executes/PreferBoards/PreferBoardCommand.cs
+Indexing: 2320/4417 files — indexed Services/Service.Training/Executes/TrainingReports/TrainingReportModels.cs
+Indexing: 2416/4417 files — indexed Webs/API/Controllers/Export/Word/EmployeeController.cs
+Indexing: 2524/4417 files — indexed Webs/API/assets/js/general/help-tree.js
+Indexing: 2640/4417 files — reading Webs/CB/Controllers/ApprovalController.cs
+Indexing: 2783/4417 files — indexed Webs/CB/assets/css/v2/components.css
+Indexing: 2962/4417 files — indexed Webs/CB/assets/js/web/salary/salary-leadership-detail-tab4.js
+Indexing: 3157/4417 files — indexed Webs/HRM/Controllers/Employee/ContractResignController.cs
+Indexing: 3266/4417 files — indexed Webs/HRM/Controllers/Recruitment/2.1/CandidateController.cs
+Indexing: 3498/4417 files — indexed Webs/HRM/assets/js/1.0/web/employee/contract-labor-edit.js
+Indexing: 3636/4417 files — indexed Webs/HRM/assets/js/1.0/web/maneuve/maneuve-advertise-edit.js
+Indexing: 3816/4417 files — indexed Webs/HRM/assets/js/1.0/web/setting/general.js
+Indexing: 4090/4417 files — indexed Webs/Portal/assets/js/1.0/web/employee/change-request-edit.js
+Indexing: 4298/4417 files — indexed Webs/Recruitment/Controllers/Recruitment/StageCandidateController.cs
+Files processed: 4417/4417 files — indexed Webs/Recruitment/assets/shared/fonts/stroke/css/pe-icon-7-stroke.css
+Optimizing index: 4417/4417 files
+Saving index: 4417/4417 files
+Finishing index: 4417/4417 files
+Index diagnostics: {"files_scanned":4417,"files_added":4417,"files_modified":0,"files_pending":0,"files_deleted":0,"files_unchanged":0,"files_failed":0,"failed_files":[],"entities_created":64502,"duration_micros":328191011,"timings":[{"name":"index_scan","duration_micros":936093,"count":4417},{"name":"index_diff","duration_micros":3205,"count":4417},{"name":"index_delete_stale","duration_micros":0,"count":0},{"name":"index_prepare","duration_micros":36134800,"count":4417},{"name":"index_embedding","duration_micros":217514332,"count":4386},{"name":"index_commit","duration_micros":65857571,"count":4417},{"name":"index_optimize","duration_micros":11956794,"count":1},{"name":"index_optimize_fragments","duration_micros":11381921,"count":1},{"name":"index_optimize_directories","duration_micros":156528,"count":1},{"name":"index_optimize_entities","duration_micros":212051,"count":1},{"name":"index_optimize_files","duration_micros":560372,"count":1},{"name":"index_reconcile_manifest_load","duration_micros":0,"count":0},{"name":"index_reconcile_manifest_hit","duration_micros":0,"count":0},{"name":"index_reconcile_manifest_miss","duration_micros":0,"count":0},{"name":"index_reconcile_vector_fetch","duration_micros":0,"count":0},{"name":"index_reconcile_embeddings_computed","duration_micros":0,"count":81120},{"name":"index_reconcile_manifest_publish","duration_micros":19894643,"count":4417},{"name":"index_reconcile_manifest_readback","duration_micros":11033118,"count":0},{"name":"index_reconcile_content_addressed_reused","duration_micros":0,"count":0},{"name":"index_embedding_requests","duration_micros":0,"count":81120},{"name":"index_embedding_unique_inputs","duration_micros":0,"count":63304},{"name":"index_embedding_cross_file_duplicates","duration_micros":0,"count":11826}],"skipped":[{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Webs/CB/Controllers/Export/Pdf/IsignController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Webs/CB/Controllers/Export/Pdf/RequestController.cs","reason":"empty","size_bytes":0,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Apps/CheckLogin/CheckLogin.csproj","reason":"unsupported","size_bytes":4062,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.AuthSharing/DBContext.AuthSharing.csproj","reason":"unsupported","size_bytes":5823,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.CB/DBContext.CB.csproj","reason":"unsupported","size_bytes":12481,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Communicate/DBContext.Communicate.csproj","reason":"unsupported","size_bytes":5018,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Core/DBContext.Core.csproj","reason":"unsupported","size_bytes":13626,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Develop/DBContext.Develop.csproj","reason":"unsupported","size_bytes":4268,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Development/DBContext.Prefer.csproj","reason":"unsupported","size_bytes":5432,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Kpi/DBContext.Kpi.csproj","reason":"unsupported","size_bytes":7137,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Maneuve/DBContext.Maneuve.csproj","reason":"unsupported","size_bytes":6345,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Propose/DBContext.Propose.csproj","reason":"unsupported","size_bytes":4849,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Recruitment.Empty/DBContext.Recruitment.Empty.csproj","reason":"unsupported","size_bytes":6523,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.RecruitmentExtension/DBContext.RecruitmentExtension.csproj","reason":"unsupported","size_bytes":6511,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Termination/DBContext.Termination.csproj","reason":"unsupported","size_bytes":5411,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Timekeeping/DBContext.Timekeeping.csproj","reason":"unsupported","size_bytes":6852,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.Training/DBContext.Training.csproj","reason":"unsupported","size_bytes":6468,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/HRM/HRM.csproj","reason":"unsupported","size_bytes":12119,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/HRM/Views/Home/About.cshtml","reason":"unsupported","size_bytes":145,"limit_bytes":null},{"path":"/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/HRM/Views/Home/Contact.cshtml","reason":"unsupported","size_bytes":441,"limit_bytes":null}],"skipped_counts":{"binary":0,"empty":2,"too_large":0,"unsupported":20}}
+	Command being timed: "./target/main-081/debug/zg --index bench/ws2 --mode direct --embedding local/potion-code-16m-v2 --model-cache /home/masis/.cache/zvec-grep/rag-cli-smoke-20261203/model-cache --device cpu --embedding-concurrency 1 --debug"
+	User time (seconds): 387.42
+	System time (seconds): 8.98
+	Percent of CPU this job got: 120%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:29.47
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1353292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 104
+	Minor (reclaiming a frame) page faults: 381103
+	Voluntary context switches: 581935
+	Involuntary context switches: 38582
+	Swaps: 0
+	File system inputs: 250664
+	File system outputs: 3253120
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,11 @@
+Workspace index
+files	16848 scanned, 0 added, 0 modified, 0 retried, 16848 unchanged, 0 deleted, 0 failed
+skipped	binary 0, empty 10, too_large 0, unsupported 20
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/Esign/Webs/CMS/Controllers/Export/Pdf/RequestController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM/Webs/CB/Controllers/Export/Pdf/IsignController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM/Webs/CB/Controllers/Export/Pdf/RequestController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/CB/Controllers/Export/Pdf/IsignController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws/HRM2.0/Webs/CB/Controllers/Export/Pdf/RequestController.cs: Empty
+entities	0
+duration	5s (5375ms)
+roots	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws
