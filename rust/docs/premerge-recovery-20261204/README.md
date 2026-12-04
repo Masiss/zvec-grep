@@ -37,6 +37,12 @@ port, and it does not touch the write→optimize path. The only "missing" work i
 work that was **never on `main`**: E1 bounded maintenance, foundation G1–G4, the
 cgroup-aware native config, and the ASCII WordPiece tokenizer experiment.
 
+The merge did introduce one measurable cost: the new `stored_index_unusable`
+probe opens every native fragment collection (FTS + HNSW) on every pass to verify
+checksums, so a no-op pass on 16,848 files went from 148 MB / 5.9–6.5 s to
+374 MB / 6.8–7.4 s (+226 MB, +0.7 s; ablation in D3 §5b). That is a fixable
+probe, not a lost capability.
+
 One real loss is administrative: `2e7d0f90` (cgroup-aware zvec pools) and
 `1b4bfb79` (docs) were committed on `main` and then removed by the 2026-12-03
 20:20 reset to `origin/main`. They survive only on

@@ -1,0 +1,12 @@
+# No-op floor: main vs pre-merge, same 2.72 GB index, alternating arms
+# date 2026-12-04T17:43:08Z host load 2.31 2.25 2.30
+arm wall_s peak_rss_kb
+main-clean-081 6.91 373964
+premerge-080 6.42 148168
+premerge-081 9.24 146264
+main-clean-081 11.39 373604
+premerge-080 11.34 147444
+premerge-081 8.73 146740
+main-clean-081 12.78 373676
+premerge-080 8.80 147712
+premerge-081 7.58 146668

@@ -35,7 +35,7 @@ not upstream):
 | Item | Cost | Recommended follow-up |
 |---|---|---|
 | `#451` status serialization | 32 concurrent status requests: 0.68–0.72 s → 5.1–6.0 s (`ENGINE-PERF-20261202.md` §4); single request +~10 % | single-flight coalescing per workspace (design already recorded) |
-| `verify_storage` on every pass | reads the `files` table, loads `directories`, opens every fragment collection before an incremental pass | keep the check but make it cheap: verify a manifest fingerprint, or run it on a bounded cadence / after unclean shutdown only |
+| `verify_storage` on every pass | no-op peak RSS 148 MB → 374 MB, wall +0.7 s on 16,848 files (D3 §5b); reads the `files` table, loads `directories`, opens every fragment collection before an incremental pass | keep the check but make it cheap: verify a manifest fingerprint, or run it on a bounded cadence / after unclean shutdown only |
 | `#456` drain | bounded to ~200 events/s in the only measured run | measure above 200 events/s and under real editing |
 
 These are deliberate correctness trade-offs, not regressions of the merge.

@@ -19,7 +19,7 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 | Persisted skipped content (`Skipped{reason}`) | merge port `f4fded2e` | **absent** (only `Failed`) | present | PRESERVED_AND_ACTIVE (new value) | repeated no-op reports `10 empty, 20 unsupported` and stays at `16,848 unchanged`; without it the same files re-read and re-fail every pass |
 | Binary content becomes a skip, not a failure | `99be2e18` | absent | present | PRESERVED_AND_ACTIVE (new value) | `DecodeFailure::{Binary,MalformedBom}`; `skipped binary` counter |
 | Unusable stored index rebuild probe | `ed973f6f` | absent | present | PRESERVED_AND_ACTIVE (new value) | `stored_index_unusable` + `is_unusable_index`; integration test `index_corruption_recovery.rs` |
-| Table verification before trusting an index | `481721d2` | absent | present | PRESERVED_BUT_CHANGED | `verify_storage` now reads `files.list()` + `directories.load()` and opens fragment collections; adds per-pass work on large indexes (see D3 §5) |
+| Table verification before trusting an index | `ed973f6f` + `481721d2` | absent | present | PRESERVED_BUT_COSTLY | `stored_index_unusable` → `verify_storage` opens every native fragment collection on every pass; no-op RSS 148 MB → 374 MB and wall +0.6 s on 16,848 files; the native open is ~209 MB of that (ablation, D3 §5b) |
 | Rename/delete handling | recovery line | present | present | PRESERVED_AND_ACTIVE | `index_delete_stale`; status counters |
 | Watcher access-event filtering | `#396` `cd956ce3` | absent | present | PRESERVED_AND_ACTIVE (new value) | `zg-host-native/src/watcher.rs` |
 | Watcher drain before index returns | `#456` `5d8ae93d` | absent | present | PRESERVED_AND_ACTIVE (new value) | `workspace_runtime` + `#456` liveness matrix in `ENGINE-PERF-20261202.md` |
@@ -35,7 +35,7 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 | Exact-symbol lookup | `path_lookup` + exact-symbol fields | present | present | PRESERVED_AND_ACTIVE | `--symbol` path; `csharp_symbols` integration test |
 | Entity reconciliation / graph | `IndexStore` graph tables | present | present | PRESERVED_BUT_BYPASSED | graph storage is disabled in index passes (`graph_enabled`), extractors produce no graph; structural graph POC not promoted |
 | Fragment cardinality | `prepare_fragments` | 732,907 / 16,848 files (43/file) | same | PRESERVED_AND_CHANGED (no merge effect) | cold profile |
-| Uppercase language suffixes (`.CS`) | catalog case rules | `.CS` unsupported | `.CS` unsupported | UNRESOLVED (long-standing) | measured: `Upper.CS` reported `Unsupported` while `lower.cs` indexes; Ricons has 4 such files. Deliberate per `canonical_names_and_extension_aliases_have_separate_case_rules`, but it is a coverage gap |
+| Uppercase language suffixes (`.CS`) | catalog case rules | `.CS` unsupported | `.CS` unsupported | UNRESOLVED (long-standing) | measured: `Upper.CS` reported `Unsupported` while `lower.cs` indexes; the Ricons copy contains 73 `.CS` files and at least three selected Esign files (`WardMany.CS`, `WardOne.CS`, `CATEGORY.CS`) are reported `Unsupported`. Deliberate per `canonical_names_and_extension_aliases_have_separate_case_rules`, but it is a coverage gap |
 
 ## C. Embedding engine
 

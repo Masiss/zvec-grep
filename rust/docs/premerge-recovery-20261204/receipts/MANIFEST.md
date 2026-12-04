@@ -1,6 +1,6 @@
 # Receipt provenance
 
-Date: 2026-12-04/05 (+0700). Host: shared workstation, load 2.5–3.8 during runs.
+Date: 2026-12-04/05 (+0700). Host: shared workstation, load 2.2–3.8 during runs.
 
 Runtime: `ORT_DYLIB_PATH=/home/masis/.local/lib/libonnxruntime.so.1`
 (sha256 `3c8181b339025dd18899916357e74290029722e1d5a5778b4071a733f813420d`).
@@ -14,6 +14,7 @@ Runtime: `ORT_DYLIB_PATH=/home/masis/.local/lib/libonnxruntime.so.1`
 | pre-merge `b463708e` (+ instrumentation) | `1de973993682f87d795c8c4212095d2c1de88dcf8d330a75942ed45483e80635` | 0.8.0 `5093c7d7…` |
 | pre-merge rust + 0.8.1 native | `1de97399…` (same binary, 0.8.1 `.so` beside it) | 0.8.1 `f9d83ee1…` |
 | E1 candidate | `5e5f38f6b8115eb8cb4f0234a5c063c0094625dcc4acf178519e5ab2a9097c49` | 0.8.1 `f9d83ee1…` |
+| ablation variants B/C (temporary builds of `03002241`) | not preserved; patches described in D3 §5b | 0.8.1 `f9d83ee1…` |
 
 ## Files
 
@@ -34,8 +35,14 @@ Runtime: `ORT_DYLIB_PATH=/home/masis/.local/lib/libonnxruntime.so.1`
 | `main-081b.time` | `fcf194a0d3730025b79522ad661825107d3d9352a9f57fd135c842be8853cbc3` |
 | `main-clean-081.out` | `2918b8321184b0a709bacea5a220e3d91b29012668054d1b668b84b99615765f` |
 | `main-clean-081.time` | `14b815b1ee8d0523c3734447237bec087a62f802af1426fed13dd828043a93b8` |
+| `noop-floor-rss.txt` | `deea2f3da299d8a81f082416f4bdabc78de1da375e56d6fc4e8dc4f062ca3989` |
+| `noop-main-clean-081.out` | `d3abfa3a5df0d0732a81ccb6fc2cbac87d1eb8f6138ca66ca090fee6fd8d33b5` |
+| `noop-main-clean-081.time` | `b4ff871b8224c35d56586fa26b7b534bec230009bdaee0b4e79814728ee95fe5` |
 | `noop-main.out` | `589e276601e3068c4607b14e69d21b926076e179cdf36c6c83b8c9a10a997674` |
 | `noop-main.time` | `0ff9dcb925d56fcf6d2d3ad173f3e1fea1e066dd82c77ff9ab2e0a6cf03ca4f8` |
+| `noop-premerge-080.out` | `626d5da4c3bc520f81120abeeebfd992350bfbc026d75c7bd7dd7ef83aeffb05` |
+| `noop-premerge-080.time` | `3b5c6a8d1ff63a2e2c3580b95a206023c88a163b31ea43f8bc1f4a8fa528ad51` |
+| `noop-verify-ablation.txt` | `60f98e6dd3dcf578a6f12b8633c339d4c8b4e220b1c4c71a46f1597b672c0345` |
 | `parity-fts-1-deferred.files.txt` | `e8f1b395a0d79314f70460b1eb374863260a0acd63935a41f0ab53d7afbe0117` |
 | `parity-fts-1-optimized.files.txt` | `e8f1b395a0d79314f70460b1eb374863260a0acd63935a41f0ab53d7afbe0117` |
 | `parity-fts-2-deferred.files.txt` | `70b09999aafb962101dfc0f14ca678e81dd29fa7fc1079c5ef0fe0a876288777` |

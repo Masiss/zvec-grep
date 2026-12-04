@@ -142,6 +142,38 @@ From the 2026-12-04 profile artifacts (`run-cold`), Ricons 16,848 files, 1,341 s
 Cold optimize is *not* the dominant term; incremental optimize is, because it is
 paid per edit against a fixed, large index.
 
+## 5b. A real merge-introduced cost: every pass opens all native fragment collections
+
+`ed973f6f` added `stored_index_unusable`, which calls `verify_storage()` before
+every index pass. `verify_storage` opens **every native fragment collection**
+(FTS + HNSW) to check checksums, plus (since `481721d2`) reads the `files` and
+`directories` tables. On an index whose fragment stores are ~2.6 GB, that open is
+not free even when nothing changed.
+
+Ablation on the same 2.72 GB index, no writes, alternating runs; peak RSS is
+stable to a few MB across runs (raw: `receipts/noop-verify-ablation.txt`):
+
+| Variant | Peak RSS | No-op wall (quiet runs) |
+|---|---:|---:|
+| A — merged `main` (table reads + native fragment open) | **373.0–374.8 MB** | 6.8–7.4 s |
+| B — A minus the `files.list()` + `directories.load()` reads | 357.1–357.6 MB | — |
+| C — B minus `fragments.verify_storage()` (no per-pass verification) | 148.2–149.1 MB | — |
+| D — pre-merge `b463708e` (no `stored_index_unusable`) | 146.3–148.2 MB | 5.9–6.5 s |
+
+Attribution:
+
+- the **native fragment open is the cost**: ~+209 MB of the +226 MB delta;
+- the table reads cost ~16 MB;
+- the pre-merge binary with the new 0.8.1 native library matches pre-merge, so
+  the native upgrade is not involved.
+
+This is not the 45 s incremental problem, but it is a real price paid on every
+automatic refresh and on every incremental edit, and it scales with index size.
+Candidate fix: verify on a bounded cadence / after an unclean shutdown only, or
+verify without opening the vector/FTS indexes (manifest or metadata probe) — the
+correctness intent (do not trust an index that cannot be opened) is preserved by
+opening lazily on first use and rebuilding only on failure there (D6 §1).
+
 ## 6. Retrieval parity while maintenance is deferred
 
 4 queries × 3 routes, run against a one-segment-deferred state and again after

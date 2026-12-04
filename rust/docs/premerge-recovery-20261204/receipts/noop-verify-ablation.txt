@@ -1,0 +1,28 @@
+# No-op peak RSS ablation on the 2.72 GB index (main e783d594 + instrumentation)
+# date 2026-12-04T17:49:52Z load 2.22 3.10 2.77
+# variant A: merged main (files/directories reads + native fragment open)
+# variant B: table reads removed, fragment verify kept
+# variant C: fragment verify removed as well (table reads also down)
+# variant D: pre-merge b463708e (no per-pass verification)
+variant wall_s peak_rss_kb
+A 6.91 373964
+A 11.39 373604
+A 12.78 373676
+A 10.32 373024
+A 11.45 373000
+A 8.51 374796
+A 7.09 373672
+A 9.45 374104
+A 10.68 374020
+B 13.95 357140
+B 9.29 357552
+B 8.40 357484
+C 7.75 149124
+C 13.71 148344
+C 11.26 148176
+D 6.42 148168
+D 11.34 147444
+D 8.80 147712
+D 5.85 147808
+D 6.49 147728
+D 6.50 147988

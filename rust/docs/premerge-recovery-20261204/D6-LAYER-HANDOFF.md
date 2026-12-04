@@ -11,8 +11,8 @@ measurement before code). Nothing here re-opens the RAG research line.
 |---|---|---|
 | No-op preflight is active and cheap (5.38–5.85 s on 16,848 files, of which `index_scan` 5.4 s, `index_diff` 0.036 s, optimize ≤ 9 µs) | — | D3 §2 |
 | The scan itself is the no-op floor: 5.4 s to stat/hash 16,848 files | RESEARCH | the 2026-11-10 no-op work already concluded the fixed cost is scan + process start; a scoped scan or mtime-first prefilter is the only lever, and it needs its own experiment |
-| `verify_storage` reads `files`, `directories` and opens fragments on every pass (post-merge) | FIX | keep verification but move it to a bounded cadence / unclean-shutdown path; measure the per-pass delta first |
-| Uppercase language suffixes are unsupported (`.CS` reported `Unsupported`; Ricons has 4) | FIX | catalog case rules are deliberate; adding `.CS` is a one-line alias if the owner accepts the semantics |
+| `verify_storage` reads `files`, `directories` and opens fragments on every pass (post-merge); measured +226 MB RSS and +0.7 s no-op (D3 §5b) | FIX | keep verification but move it to a bounded cadence / unclean-shutdown path, or stream it |
+| Uppercase language suffixes are unsupported (`Upper.CS` → `Unsupported`; 73 `.CS` files in the Ricons copy, at least 3 selected and skipped) | FIX | catalog case rules are deliberate; adding `.CS` is a one-line alias if the owner accepts the semantics |
 | Clean-scan cache exists (Unix, bounded) but was not exercised in these runs | — | covered by `clean_scan` tests; no action |
 
 ## 2. Extraction & fragmentation
