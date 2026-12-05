@@ -1,3 +1,31 @@
+diff --git a/src/binding/c/c_api.cc b/src/binding/c/c_api.cc
+index bf91508..58c0ba9 100644
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -6842,7 +6842,22 @@ zvec_error_code_t zvec_collection_optimize(zvec_collection_t *collection) {
+       "Exception occurred",
+       auto coll_ptr =
+           reinterpret_cast<std::shared_ptr<zvec::Collection> *>(collection);
+-      zvec::Status status = (*coll_ptr)->optimize();
++      // Research-only switch used by the segment-only benchmark. The public
++      // API remains full-merge by default and keeps the existing ABI.
++      const char *segment_only = std::getenv("ZVEC_RESEARCH_SEGMENT_ONLY");
++      zvec::OptimizeOptions options;
++      options.merge_segments_ =
++          segment_only == nullptr || std::strcmp(segment_only, "1") != 0;
++      // Research-only: bound the native merge thread pool for the GC lane.
++      const char *gc_concurrency = std::getenv("ZVEC_RESEARCH_GC_CONCURRENCY");
++      if (gc_concurrency != nullptr && *gc_concurrency != '\0') {
++        char *end = nullptr;
++        long parsed = std::strtol(gc_concurrency, &end, 10);
++        if (end != gc_concurrency && parsed > 0) {
++          options.concurrency_ = static_cast<int>(parsed);
++        }
++      }
++      zvec::Status status = (*coll_ptr)->optimize(options);
+       return handle_status(status);)
+ }
+ 
 diff --git a/src/db/collection.cc b/src/db/collection.cc
 index 080fdc4..c8e4377 100644
 --- a/src/db/collection.cc
