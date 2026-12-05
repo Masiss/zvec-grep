@@ -787,6 +787,411 @@ index 080fdc4..b3b0e9a 100644
  }
  
  Result<DocPtrList> CollectionImpl::query_unsafe(const MultiQuery &query) const {
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index eb847ff..3fe411c 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -13,9 +13,12 @@
+ // limitations under the License.
+ 
+ #include "segment.h"
++#include <time.h>
+ #include <algorithm>
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdio>
++#include <cstdlib>
+ #include <limits>
+ #include <map>
+ #include <memory>
+@@ -65,6 +68,64 @@
+ 
+ namespace zvec {
+ 
++namespace {
++#if defined(__linux__)
++uint64_t native_trace_clock_ns(clockid_t clock_id) {
++  timespec value{};
++  if (::clock_gettime(clock_id, &value) != 0 || value.tv_sec < 0 ||
++      value.tv_nsec < 0) {
++    return 0;
++  }
++  return static_cast<uint64_t>(value.tv_sec) * 1000000000ULL +
++         static_cast<uint64_t>(value.tv_nsec);
++}
++
++bool native_flush_timeline_enabled() {
++  static const bool enabled = []() {
++    const char *value = std::getenv("M4_NATIVE_FLUSH_TIMELINE");
++    return value != nullptr && value[0] == '1' && value[1] == 0;
++  }();
++  return enabled;
++}
++
++template <typename Operation>
++auto trace_native_flush_stage(const char *stage, int segment_id,
++                              Operation operation) -> decltype(operation()) {
++  if (!native_flush_timeline_enabled()) {
++    return operation();
++  }
++  const uint64_t wall_start_ns = native_trace_clock_ns(CLOCK_MONOTONIC);
++  const uint64_t cpu_start_ns = native_trace_clock_ns(CLOCK_THREAD_CPUTIME_ID);
++  auto result = operation();
++  const uint64_t cpu_end_ns = native_trace_clock_ns(CLOCK_THREAD_CPUTIME_ID);
++  const uint64_t wall_end_ns = native_trace_clock_ns(CLOCK_MONOTONIC);
++  const bool clock_ok = wall_start_ns != 0 && wall_end_ns != 0 &&
++                        cpu_start_ns != 0 && cpu_end_ns != 0;
++  const uint64_t wall_ns =
++      wall_end_ns >= wall_start_ns ? wall_end_ns - wall_start_ns : 0;
++  const uint64_t thread_cpu_ns =
++      cpu_end_ns >= cpu_start_ns ? cpu_end_ns - cpu_start_ns : 0;
++  std::fprintf(
++      stderr,
++      "NATIVE_PROFILE event=segment_flush_stage stage=%s segment_id=%d "
++      "wall_start_ns=%llu wall_end_ns=%llu wall_ns=%llu thread_cpu_ns=%llu "
++      "clock_ok=%d\n",
++      stage, segment_id, static_cast<unsigned long long>(wall_start_ns),
++      static_cast<unsigned long long>(wall_end_ns),
++      static_cast<unsigned long long>(wall_ns),
++      static_cast<unsigned long long>(thread_cpu_ns), clock_ok ? 1 : 0);
++  std::fflush(stderr);
++  return result;
++}
++#else
++template <typename Operation>
++auto trace_native_flush_stage(const char *, int, Operation operation)
++    -> decltype(operation()) {
++  return operation();
++}
++#endif
++}  // namespace
++
+ void global_init() {
+   static std::once_flag once;
+   // run once
+@@ -276,6 +337,8 @@ class SegmentImpl : public Segment,
+   Status close();
+   Status cleanup();
+   bool ready_for_dump_block();
++  Status flush_locked();
++  Status flush_impl(bool segment_lock_held);
+ 
+   // Helper functions for Open()
+   Status load_persist_scalar_blocks();
+@@ -579,10 +642,10 @@ Status SegmentImpl::create(const SegmentOptions &options, uint64_t min_doc_id) {
+ }
+ 
+ Status SegmentImpl::close() {
+-  // Exclusive: flush() below rewrites the stores readers read; destroy()
+-  // reaches here without the lock.
++  // Exclusive: close() flushes and then releases the stores readers read;
++  // destroy() reaches here without the lock.
+   std::lock_guard<std::shared_mutex> lock(seg_mtx_);
+-  flush();
++  flush_locked();
+   if (invert_indexers_) {
+     invert_indexers_.reset();
+   }
+@@ -904,7 +967,7 @@ Status SegmentImpl::internal_insert(Doc &doc) {
+   doc.set_doc_id(g_doc_id);
+ 
+   if (ready_for_dump_block()) {
+-    auto s = flush();
++    auto s = flush_locked();
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+@@ -2138,7 +2201,7 @@ Status SegmentImpl::dump() {
+   if (sealed_) {
+     return Status::NotSupported("Segment has been dumped.");
+   }
+-  auto s = flush();
++  auto s = flush_locked();
+   CHECK_RETURN_STATUS(s);
+ 
+   if (invert_indexers_) {
+@@ -2162,9 +2225,17 @@ void SegmentImpl::remove_writing_forward_block() {
+ }
+ 
+ Status SegmentImpl::flush() {
+-  // Requires seg_mtx_ (Insert's buffer-full path, dump, close) or the
+-  // collection's exclusive schema lock (CollectionImpl::flush): finish_/
+-  // init_memory_components() below do not lock.
++  return flush_impl(false);
++}
++
++Status SegmentImpl::flush_locked() {
++  return flush_impl(true);
++}
++
++Status SegmentImpl::flush_impl(bool segment_lock_held) {
++  // The collection writer lock prevents mutations during a collection flush.
++  // Public flushes leave seg_mtx_ available during component I/O, then take it
++  // exclusively for the metadata/store swap. Internal callers already hold it.
+   CHECK_SEGMENT_READONLY_RETURN_STATUS;
+ 
+   if (wal_file_ == nullptr || !wal_file_->has_record()) {
+@@ -2172,7 +2243,9 @@ Status SegmentImpl::flush() {
+   }
+ 
+   if (wal_file_) {
+-    if (wal_file_->flush() != 0) {
++    const auto ret = trace_native_flush_stage(
++        "wal_flush", id(), [&]() { return wal_file_->flush(); });
++    if (ret != 0) {
+       LOG_ERROR("WAL flush failed: segment[%d]", id());
+       return Status::InternalError("Failed to flush WAL: segment[", id(), "]");
+     }
+@@ -2181,26 +2254,30 @@ Status SegmentImpl::flush() {
+   Status s;
+ 
+   if (memory_store_) {
+-    s = memory_store_->flush();
++    s = trace_native_flush_stage("memory_store", id(),
++                                 [&]() { return memory_store_->flush(); });
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+   // flush scalar indexer
+   if (invert_indexers_) {
+-    s = invert_indexers_->flush();
++    s = trace_native_flush_stage("inverted_indexers", id(),
++                                 [&]() { return invert_indexers_->flush(); });
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+   // flush FTS indexers
+   if (has_fts_) {
+-    s = flush_fts_indexers();
++    s = trace_native_flush_stage("fts_indexers", id(),
++                                 [&]() { return flush_fts_indexers(); });
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+   // flush vector indexer
+   for (const auto &indexer : memory_vector_indexers_) {
+     if (indexer.second) {
+-      s = indexer.second->flush();
++      s = trace_native_flush_stage("vector_indexer", id(),
++                                   [&]() { return indexer.second->flush(); });
+       CHECK_RETURN_STATUS(s);
+     }
+   }
+@@ -2208,16 +2285,23 @@ Status SegmentImpl::flush() {
+   // flush quant vector indexer
+   for (const auto &indexer : quant_memory_vector_indexers_) {
+     if (indexer.second) {
+-      s = indexer.second->flush();
++      s = trace_native_flush_stage("quant_vector_indexer", id(),
++                                   [&]() { return indexer.second->flush(); });
+       CHECK_RETURN_STATUS(s);
+     }
+   }
+ 
+   if (id_map_) {
+-    s = id_map_->flush();
++    s = trace_native_flush_stage("id_map", id(),
++                                 [&]() { return id_map_->flush(); });
+     CHECK_RETURN_STATUS(s);
+   }
+ 
++  std::unique_lock<std::shared_mutex> segment_lock;
++  if (!segment_lock_held) {
++    segment_lock = std::unique_lock<std::shared_mutex>(seg_mtx_);
++  }
++
+   auto block = segment_meta_->writing_forward_block().value();
+ 
+   uint32_t delete_snapshot_path_suffix = UINT32_MAX;
+@@ -2230,14 +2314,17 @@ Status SegmentImpl::flush() {
+           version_manager_->delete_snapshot_path_suffix() + 1;
+       std::string delete_store_path = FileHelper::MakeFilePath(
+           path_, FileID::DELETE_FILE, delete_snapshot_path_suffix);
+-      s = delete_store_->flush(delete_store_path);
++      s = trace_native_flush_stage("delete_store", id(), [&]() {
++        return delete_store_->flush(delete_store_path);
++      });
+       CHECK_RETURN_STATUS(s);
+     }
+   }
+ 
+   if (memory_store_) {
+     // update segment meta with memory components
+-    s = finish_memory_components();
++    s = trace_native_flush_stage("finish_memory_components", id(),
++                                 [&]() { return finish_memory_components(); });
+     CHECK_RETURN_STATUS(s);
+ 
+     // set a new mem block
+@@ -2248,12 +2335,15 @@ Status SegmentImpl::flush() {
+   }
+ 
+   // update version and flush
+-  s = update_version(delete_snapshot_path_suffix);
++  s = trace_native_flush_stage("update_version", id(), [&]() {
++    return update_version(delete_snapshot_path_suffix);
++  });
+   CHECK_RETURN_STATUS(s);
+ 
+   // clear WAL file
+   if (wal_file_) {
+-    auto ret = wal_file_->remove();
++    auto ret = trace_native_flush_stage("wal_remove", id(),
++                                        [&]() { return wal_file_->remove(); });
+     if (ret != 0) {
+       LOG_ERROR("WAL cleanup failed: unable to remove file, segment[%d]", id());
+       return Status::InternalError("Failed to remove WAL file: segment[", id(),
+@@ -4282,11 +4372,13 @@ Status SegmentImpl::recover() {
+   WalFilePtr recover_wal_file;
+   WalOptions wal_option;
+   wal_option.create_new = false;
++  wal_option.read_only = options_.read_only_;
+   if (WalFile::CreateAndOpen(wal_file_path, wal_option, &recover_wal_file) !=
+       0) {
+     LOG_ERROR("WAL recovery failed: unable to open WAL file [%s]",
+               wal_file_path.c_str());
+-    return Status::OK();
++    return Status::InternalError("Failed to open WAL file for recovery: ",
++                                 wal_file_path);
+   }
+   std::array<uint64_t, static_cast<size_t>(Operator::DELETE) + 1>
+       recovered_doc_count{};
+@@ -4303,6 +4395,18 @@ Status SegmentImpl::recover() {
+         "], segment[", id(), "], ret[", ret, "]");
+   }
+ 
++  // WAL replay modifies persistent state, even for deletes, and requires
++  // an exclusive collection lock.
++  if (options_.read_only_) {
++    if (recover_wal_file->has_record()) {
++      return Status::FailedPrecondition(
++          "Collection requires WAL recovery; open with read_only=false and "
++          "close it before opening read-only. WAL path: ",
++          wal_file_path);
++    }
++    return Status::OK();
++  }
++
+   LOG_INFO("WAL recovery started: path[%s], segment[%d]", wal_file_path.c_str(),
+            id());
+ 
+@@ -4327,22 +4431,23 @@ Status SegmentImpl::recover() {
+     Status status;
+     switch (doc->get_operator()) {
+       case Operator::INSERT: {
+-        internal_insert(*doc);
++        status = internal_insert(*doc);
+         break;
+       }
+       case Operator::UPDATE: {
+-        internal_update(*doc);
++        status = internal_update(*doc);
+         break;
+       }
+       case Operator::UPSERT: {
+-        internal_upsert(*doc);
++        status = internal_upsert(*doc);
+         break;
+       }
+       case Operator::DELETE: {
+-        internal_delete(*doc);
++        status = internal_delete(*doc);
+         break;
+       }
+       default:
++        status = Status::InvalidArgument("Unknown WAL operator");
+         LOG_ERROR(
+             "WAL record recovery failed: path[%s], segment[%d], record[%zu], "
+             "operator[%d], reason[unknown operator]",
+@@ -4357,7 +4462,7 @@ Status SegmentImpl::recover() {
+           "operator[%d], reason[%s]",
+           wal_file_path.c_str(), id(), (size_t)total_recovered_doc_count,
+           static_cast<int>(doc->get_operator()), status.message().c_str());
+-      continue;
++      return status;
+     }
+ 
+     recovered_doc_count[static_cast<size_t>(doc->get_operator())]++;
+diff --git a/src/db/index/storage/wal/local_wal_file.cc b/src/db/index/storage/wal/local_wal_file.cc
+index 6a50e5c..dc292c6 100644
+--- a/src/db/index/storage/wal/local_wal_file.cc
++++ b/src/db/index/storage/wal/local_wal_file.cc
+@@ -69,6 +69,10 @@ std::string LocalWalFile::next() {
+ 
+ int LocalWalFile::open(const WalOptions &wal_option) {
+   CHECK_STATUS(opened_, false);
++  if (wal_option.read_only && wal_option.create_new) {
++    WLOG_ERROR("Cannot create a read-only WAL file");
++    return -1;
++  }
+   if (wal_option.create_new) {
+     if (FileHelper::FileExists(wal_path_)) {
+       WLOG_ERROR("Wal open error. file already exist create_new[%d]",
+@@ -96,7 +100,7 @@ int LocalWalFile::open(const WalOptions &wal_option) {
+       return -1;
+     }
+ 
+-    if (!file_.open(wal_path_.c_str(), false)) {
++    if (!file_.open(wal_path_.c_str(), wal_option.read_only)) {
+       WLOG_ERROR("Wal open error. create_new[%d]", wal_option.create_new);
+       return -1;
+     }
+@@ -106,6 +110,7 @@ int LocalWalFile::open(const WalOptions &wal_option) {
+   }
+ 
+   max_docs_wal_flush_ = wal_option.max_docs_wal_flush;
++  read_only_ = wal_option.read_only;
+   opened_ = true;
+ 
+   WLOG_INFO("Wal open success. create_new[%d]", wal_option.create_new);
+@@ -121,6 +126,7 @@ int LocalWalFile::close() {
+ }
+ 
+ int LocalWalFile::remove() {
++  CHECK_STATUS(read_only_, false);
+   if (opened_) {
+     close();
+   }
+@@ -132,6 +138,7 @@ int LocalWalFile::remove() {
+ }
+ 
+ int LocalWalFile::flush() {
++  CHECK_STATUS(read_only_, false);
+   CHECK_STATUS(opened_, true);
+   if (!file_.flush()) {
+     WLOG_ERROR("Wal flush error.");
+diff --git a/src/db/index/storage/wal/local_wal_file.h b/src/db/index/storage/wal/local_wal_file.h
+index b0f0ce5..411e8b9 100644
+--- a/src/db/index/storage/wal/local_wal_file.h
++++ b/src/db/index/storage/wal/local_wal_file.h
+@@ -93,6 +93,7 @@ class LocalWalFile : public WalFile {
+   WalHeader header_;
+ 
+   bool opened_{false};
++  bool read_only_{false};
+ };
+ 
+ 
+diff --git a/src/db/index/storage/wal/wal_file.h b/src/db/index/storage/wal/wal_file.h
+index 6e17f73..7ff88f3 100644
+--- a/src/db/index/storage/wal/wal_file.h
++++ b/src/db/index/storage/wal/wal_file.h
+@@ -13,6 +13,7 @@
+ // limitations under the License.
+ #pragma once
+ 
++#include <cstdint>
+ #include <memory>
+ #include <string>
+ 
+@@ -26,6 +27,7 @@ using WalFilePtr = std::shared_ptr<WalFile>;
+ struct WalOptions {
+   uint32_t max_docs_wal_flush{0};
+   bool create_new{false};
++  bool read_only{false};
+ };
+ 
+ class WalFile {
 diff --git a/src/include/zvec/c_api.h b/src/include/zvec/c_api.h
 index 2998d2a..6dc8b0a 100644
 --- a/src/include/zvec/c_api.h

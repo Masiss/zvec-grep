@@ -1,0 +1,33 @@
+# Native WAL recovery port (2026-12-05)
+
+The research profile (`8f6d600` + local GC/plan changes) had no native
+read-only WAL guard: a read-only open with a pending WAL **succeeded**, and
+`SegmentImpl::recover()` replayed the WAL into a read-only idmap. The engine
+WAL tests only passed before because they ran against the official 0.8.1
+prebuilt (`lib/zvec-081`), not the profile.
+
+Ported from tag `v0.8.1` (`30d662db4d2467937d843443074b34743bcc9baa`):
+
+- `SegmentImpl::recover()`: replace the profile's replay path with the upstream
+  one — open the WAL with `WalOptions.read_only`, `prepare_for_read()`, then
+  return `FailedPrecondition("Collection requires WAL recovery; ...")` when
+  `has_record()`; replay only for writable opens; propagate replay errors.
+- `WalOptions`: add `read_only`.
+- `LocalWalFile`: honour read-only mode (open flag, reject append/flush/remove).
+
+Trap found while testing: the test binary's RPATH loads
+`target/gc/debug/libzvec_c_api.so`, which shadows `LD_LIBRARY_PATH`. Rebuilding
+the native library alone is not enough; copy it:
+
+    cp .local/native/zvec-native-build/lib/libzvec_c_api.so \
+       target/gc/debug/libzvec_c_api.so
+
+Results:
+
+- `storage::read_session::tests::wal_recovery`: 3 passed / 0 failed.
+- `storage`: 201 passed / 0 failed / 7 ignored (serial).
+- Parallel storage runs can race the test-only `SEGMENT_CAP_TEST_OVERRIDE`
+  used by the maintenance tests; run the storage suite with
+  `--test-threads=1` until that override is per-store.
+
+No engine change was needed for this fix.

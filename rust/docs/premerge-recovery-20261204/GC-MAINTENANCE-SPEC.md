@@ -158,7 +158,7 @@ delete only after the first successful plan.
 7. Queries: search succeeds during the action; `list_*` waits only for the
    native call.
 
-## 10. Native WAL regression found during phase 3
+## 10. Native WAL regression found during phase 3 (resolved)
 
 The rebuilt research library makes the three `read_session::tests::wal_recovery`
 tests fail: an interrupted incremental write no longer leaves a pending WAL.
@@ -168,6 +168,10 @@ engine changes are therefore not the cause. The research tree has pre-existing
 uncommitted changes in `memory_forward_store`, `segment_helper`, `rocksdb_context`
 and `wal_file.h`; one of them consumes the WAL earlier. This is tracked
 separately from the maintenance planner.
+
+Resolved on 2026-12-05 by porting the v0.8.1 WAL recovery changes
+(`SegmentImpl::recover`, `WalOptions.read_only`, `LocalWalFile` read-only mode);
+see `receipts/wal-recovery-native-port-20261205.txt`.
 
 ## 11. Phases
 
