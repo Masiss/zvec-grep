@@ -113,6 +113,13 @@ path.write_text(text.replace(old, new))
 PATCH_CMAKE
 fi
 
+# RaBitQ 0.3.8 uses _mm512_storeu_epi32, which GCC 9 (Ubuntu 20.04) does
+# not declare. The si512 form has the same signature.
+RABITQ=$(find "$SRC/thirdparty/RaBitQ-Library" -name fastscan_avx512.cpp 2>/dev/null | head -1)
+if [ -n "$RABITQ" ]; then
+  sed -i 's/_mm512_storeu_epi32/_mm512_storeu_si512/g' "$RABITQ"
+fi
+
 for patch in "$ROOT"/native/patches/*.patch; do
   if git -C "$SRC" apply --reverse --check "$patch" 2>/dev/null; then
     continue
