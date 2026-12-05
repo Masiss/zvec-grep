@@ -131,8 +131,10 @@ jobs:
           python3 -m pip install --no-cache-dir onnxruntime==1.21.0
           ORT=$(python3 -c 'import onnxruntime, os; print(os.path.join(os.path.dirname(onnxruntime.__file__), "capi", "libonnxruntime.so.1.21.0"))')
           test -f "$ORT"
-          echo "ORT_DYLIB_PATH=$ORT" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$(dirname "$ORT"):${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ort"
+          ln -sf "$ORT" "$RUNNER_TEMP/ort/libonnxruntime.so.1"
+          echo "ORT_DYLIB_PATH=$RUNNER_TEMP/ort/libonnxruntime.so.1" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ort:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Check packages independently
@@ -361,8 +363,10 @@ jobs:
           python3 -m pip install --no-cache-dir onnxruntime==1.21.0
           ORT=$(python3 -c 'import onnxruntime, os; print(os.path.join(os.path.dirname(onnxruntime.__file__), "capi", "libonnxruntime.so.1.21.0"))')
           test -f "$ORT"
-          echo "ORT_DYLIB_PATH=$ORT" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$(dirname "$ORT"):${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ort"
+          ln -sf "$ORT" "$RUNNER_TEMP/ort/libonnxruntime.so.1"
+          echo "ORT_DYLIB_PATH=$RUNNER_TEMP/ort/libonnxruntime.so.1" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ort:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Test installed npm command lifecycle on this OS
         run: node --test scripts/npm-installed-cli.test.mjs
       - name: Use a short Windows Cargo home
