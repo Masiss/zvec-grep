@@ -32,3 +32,16 @@ rewrites the whole collection: ~373 MB here, 4.6 GB on Ricons
 - Flush costs ~0.6 s and +1 MB per edit; optimize costs 9.5-14.3 s (97 s on
   Ricons) and rewrites the collection. Compaction is still needed for tombstones
   and segment count, but on a size/edits policy rather than every pass.
+
+## Segment-only optimize (rebuilt native, ZVEC_RESEARCH_SEGMENT_ONLY=1)
+# copy of the same 373 MB index, one edit, immediate policy
+index_commit      520.4 ms
+index_optimize    905.2 ms   (no merge; builds the missing segment index)
+index size        373 -> 376 MB
+segment dirs      2 -> 3     (optimize seals the writing segment: +1 per run)
+pass wall         12.9 s     (profile build; first open with the rebuilt lib)
+
+Full-merge optimize on the same state: 9.5-14.3 s (97.4 s on Ricons) and a
+whole-collection rewrite. Segment-only is 10-16x cheaper per run, but adds one
+segment each time, so it needs a bounded merge (merge the smallest segments)
+or an occasional full merge.

@@ -197,6 +197,16 @@ the "build missing indexes only" mode exists in native source but not in the
 shipped 0.8.1 library. The fix is therefore a policy change: flush on
 incremental passes, compact on a size/tombstone policy.
 
+### Segment-only optimize (no merge)
+
+With the rebuilt native (`ZVEC_RESEARCH_SEGMENT_ONLY=1`, absent from the
+shipped 0.8.1 library): `index_optimize` **905 ms** vs 9.5–14.3 s for the full
+merge, +3 MB, **+1 segment per run** (optimize seals the writing segment).
+That is the building block for a write path that never rewrites the collection:
+flush per pass, segment-only compaction, and a bounded merge when the segment
+count crosses a limit. The bounded merge itself is not in the shipped API; it
+needs a small native addition (merge only a subset of segments).
+
 ## 4. Medium corpus (4,417 files, 366 MB index) — independent build
 
 Cold-built by the audit with the clean `main` binary (so reuse identities are
