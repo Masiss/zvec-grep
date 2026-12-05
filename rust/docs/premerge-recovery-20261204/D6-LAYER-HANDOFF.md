@@ -175,6 +175,25 @@ Cadence backstop: run the full check anyway every N passes or T hours (bit rot
 is not observable through the record). A single counter in the record is
 enough; no new storage format.
 
+### B2.1 Where the check moves to (lifecycle)
+
+The point is not to check less often in total, but to check where it is free:
+
+1. **No-op / clean-scan path**: record matches → no native open, no verify.
+2. **Writing pass**: no preflight. The pass already opens every collection, so
+   after the write (and after the pass's own maintenance decision) call
+   `verify_storage` inline — the open is already paid, the marginal cost is the
+   row reads plus checksums. On success, mark the session verified.
+3. **Clean close** (`close()`): if the session is verified and the flush
+   succeeded, write the trust record. If the session wrote anything and could
+   not verify, remove the record (pessimistic).
+4. **First pass after a crash / version change / hash mismatch**: full
+   preflight, exactly today's code path.
+
+This turns "open everything twice, once to verify and once to use" into "verify
+the thing you already opened", which is the part that was wrong in the first
+place. It also removes the write→next-no-op penalty that a naive gate would add.
+
 ### B3. Why not replace it
 
 - Deleting it re-opens the bricked-index and false-success bugs.
