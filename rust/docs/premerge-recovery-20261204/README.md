@@ -32,7 +32,8 @@ re-assessment and fixed in `7e580ae0` (D3 §3b).
 Follow-ups already started from this audit: `recovery/e1-bounded-20261204`
 (engine, two commits, 55 storage tests) and `feat/ascii-wordpiece-20261205`
 (tokenizer, `24234c9c`, 791 engine tests) and `fix/verify-trust-20261205`
-(`3e1eb6b9`, verification gate: 3.03 s/314 MB → 2.62 s/115 MB on a no-op).
+(`3e1eb6b9`, verification gate: 314–318 MB → 115–120 MB RSS on a no-op,
+probe 420–460 ms).
 The verification design is in D6 App. B.
 
 ## Direct answers
