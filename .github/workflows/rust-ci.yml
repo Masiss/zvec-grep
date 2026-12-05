@@ -126,15 +126,12 @@ jobs:
             ~/.cargo/llama-cpp-sources/
             ~/.cargo/llama-cpp-runtimes/
           save-if: ${{ github.event_name != 'pull_request' }}
-      - name: Use a local ONNX Runtime
+      - name: Use the committed ONNX Runtime
         run: |
-          python3 -m pip install --no-cache-dir onnxruntime==1.21.0
-          ORT=$(python3 -c 'import onnxruntime, os; print(os.path.join(os.path.dirname(onnxruntime.__file__), "capi", "libonnxruntime.so.1.21.0"))')
+          ORT="$GITHUB_WORKSPACE/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1"
           test -f "$ORT"
-          mkdir -p "$RUNNER_TEMP/ort"
-          ln -sf "$ORT" "$RUNNER_TEMP/ort/libonnxruntime.so.1"
-          echo "ORT_DYLIB_PATH=$RUNNER_TEMP/ort/libonnxruntime.so.1" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ort:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          echo "ORT_DYLIB_PATH=$ORT" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$(dirname "$ORT"):${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Check packages independently
@@ -358,15 +355,12 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Use a local ONNX Runtime
+      - name: Use the committed ONNX Runtime
         run: |
-          python3 -m pip install --no-cache-dir onnxruntime==1.21.0
-          ORT=$(python3 -c 'import onnxruntime, os; print(os.path.join(os.path.dirname(onnxruntime.__file__), "capi", "libonnxruntime.so.1.21.0"))')
+          ORT="$GITHUB_WORKSPACE/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1"
           test -f "$ORT"
-          mkdir -p "$RUNNER_TEMP/ort"
-          ln -sf "$ORT" "$RUNNER_TEMP/ort/libonnxruntime.so.1"
-          echo "ORT_DYLIB_PATH=$RUNNER_TEMP/ort/libonnxruntime.so.1" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ort:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          echo "ORT_DYLIB_PATH=$ORT" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$(dirname "$ORT"):${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Test installed npm command lifecycle on this OS
         run: node --test scripts/npm-installed-cli.test.mjs
       - name: Use a short Windows Cargo home
