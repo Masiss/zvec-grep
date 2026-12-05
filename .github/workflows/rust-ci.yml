@@ -179,15 +179,12 @@ jobs:
             dist/native/linux-x86_64
             /root/.ccache
           key: native-sdk-v1-linux-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh', 'native/ci-sdk.sh') }}
-      - name: Use the committed prebuilt SDK or build
+      - name: Build the SDK (cache miss only)
         env:
           CC: gcc-10
           CXX: g++-10
         run: |
-          mkdir -p dist/native
-          if [ -d native/prebuilt/linux-x86_64 ]; then
-            cp -a native/prebuilt/linux-x86_64 dist/native/
-          elif ! bash native/build.sh --check dist/native/linux-x86_64; then
+          if ! bash native/build.sh --check dist/native/linux-x86_64; then
             JOBS=$(nproc) bash native/build.sh dist/native/linux-x86_64
           fi
       - uses: actions/upload-artifact@v4
