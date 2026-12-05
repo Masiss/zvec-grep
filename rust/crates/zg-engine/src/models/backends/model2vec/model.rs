@@ -7,7 +7,7 @@ use std::{
 
 use async_trait::async_trait;
 use serde_json::Value;
-use tokenizers::Tokenizer;
+use tokenizers::{Tokenizer, utils::parallelism::MaybeParallelIterator};
 use tokio::{fs, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -32,6 +32,9 @@ use crate::{
 };
 
 use super::safetensors::{StaticEmbeddingTable, load_static_embedding_table};
+use ascii_wordpiece::AsciiWordPiece;
+
+mod ascii_wordpiece;
 
 pub(crate) struct Model2VecEmbeddingModel {
     entry: Model2VecConfig,
@@ -296,6 +299,9 @@ struct Model2VecResolvedArtifacts {
 
 trait TokenizerRuntime: Send + Sync {
     fn encode(&self, text: &str) -> Result<Vec<u32>, ModelError>;
+    fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
+        texts.iter().map(|text| self.encode(text)).collect()
+    }
     fn unknown_token_id(&self) -> Option<u32>;
 }
 
@@ -372,13 +378,23 @@ impl Model2VecDependencies for DefaultModel2VecDependencies {
         let tokenizer_json = fs::read(&tokenizer_path).await.map_err(|error| {
             ModelError::storage_failure(format!("Unable to read Model2Vec tokenizer: {error}"))
         })?;
-        let tokenizer = Tokenizer::from_bytes(&tokenizer_json).map_err(|error| {
+        let mut tokenizer = Tokenizer::from_bytes(&tokenizer_json).map_err(|error| {
             ModelError::storage_failure("Unable to load Model2Vec tokenizer").with_cause(error)
         })?;
-        let unknown_token_id = resolve_unknown_token_id(&tokenizer, &tokenizer_json);
+        // Indexing pools vectors independently, so BatchLongest padding is
+        // unused. Disabling it avoids allocating padded IDs in encode_batch.
+        tokenizer.with_padding(None);
+        let config = serde_json::from_slice(&tokenizer_json).ok();
+        let unknown_token_id = config
+            .as_ref()
+            .and_then(|config| resolve_unknown_token_id(&tokenizer, config));
+        let ascii = config
+            .as_ref()
+            .and_then(|config| AsciiWordPiece::for_tokenizer(&tokenizer, config));
         Ok(Arc::new(HuggingFaceTokenizer {
             tokenizer,
             unknown_token_id,
+            ascii,
         }))
     }
 
@@ -395,15 +411,55 @@ impl Model2VecDependencies for DefaultModel2VecDependencies {
 struct HuggingFaceTokenizer {
     tokenizer: Tokenizer,
     unknown_token_id: Option<u32>,
+    ascii: Option<AsciiWordPiece>,
 }
 
 impl TokenizerRuntime for HuggingFaceTokenizer {
     fn encode(&self, text: &str) -> Result<Vec<u32>, ModelError> {
+        if let Some(ids) = self
+            .ascii
+            .as_ref()
+            .and_then(|ascii| ascii.encode(&self.tokenizer, text))
+        {
+            return Ok(ids);
+        }
         self.tokenizer
             .encode(text, false)
             .map(|encoding| encoding.get_ids().to_vec())
             .map_err(|error| {
                 ModelError::internal("Model2Vec tokenization failed").with_cause(error)
+            })
+    }
+
+    fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
+        if self.ascii.is_some() {
+            // Only a tokenizer with no padding or post-processor uses this arm.
+            // Honor the same Rayon and TOKENIZERS_PARALLELISM policy as encode_batch.
+            return texts
+                .into_maybe_par_iter()
+                .map(|text| self.encode(text))
+                .collect();
+        }
+        let inputs = texts.iter().map(String::as_str).collect::<Vec<_>>();
+        self.tokenizer
+            .encode_batch(inputs, false)
+            .map(|encodings| {
+                encodings
+                    .into_iter()
+                    .map(|encoding| {
+                        encoding
+                            .get_ids()
+                            .iter()
+                            .zip(encoding.get_attention_mask())
+                            .filter_map(|(token_id, attention)| {
+                                (*attention != 0).then_some(*token_id)
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .map_err(|error| {
+                ModelError::internal("Model2Vec batch tokenization failed").with_cause(error)
             })
     }
 
@@ -423,9 +479,10 @@ fn embed_model2vec_texts(
     let mut vectors = Vec::with_capacity(texts.len());
     let mut truncated = Vec::new();
     let unknown_token_id = tokenizer.unknown_token_id();
-    for (index, text) in texts.iter().enumerate() {
+    check_cancelled(signal)?;
+    let encodings = tokenizer.encode_batch(texts)?;
+    for (index, encoded) in encodings.into_iter().enumerate() {
         check_cancelled(signal)?;
-        let encoded = tokenizer.encode(text)?;
         if encoded.len() > max_input_tokens {
             truncated.push(index);
         }
@@ -500,9 +557,8 @@ fn check_cancelled(signal: Option<&CancellationToken>) -> Result<(), ModelError>
     Ok(())
 }
 
-fn resolve_unknown_token_id(tokenizer: &Tokenizer, bytes: &[u8]) -> Option<u32> {
-    let json: Value = serde_json::from_slice(bytes).ok()?;
-    let model = json.get("model")?;
+fn resolve_unknown_token_id(tokenizer: &Tokenizer, config: &Value) -> Option<u32> {
+    let model = config.get("model")?;
     if let Some(id) = model
         .get("unk_id")
         .and_then(Value::as_u64)
