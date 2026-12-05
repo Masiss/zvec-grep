@@ -89,6 +89,34 @@ candidate is the smallest evidence-backed step.
 6. Keep the staged-publish-for-incremental design as the next durability item
    (D4 §4), separate from maintenance.
 
+## The bound was already swept — K = 4 is the measured choice
+
+`rust/docs/e1-bounded-maintenance-results-20261110.md` (commit `6012ef4e`) ran
+the arms on a dense 300-file corpus with 8 chained trailing edits each:
+
+| Arm | Wall/edit | FS blocks | Growth | Vector p50 | Verdict |
+|---|---:|---:|---:|---:|---|
+| control | 1.58–1.61 s | 208 k | 1.000 | reference | reference |
+| A4 `scalar-deferred:4` | 1.66 s (−3 %) | 172 k (−18 %) | 1.000 | PASS | FAIL |
+| B2 `bounded:2` | 1.31 s (−17 %) | 122 k (−41 %) | 1.022 | PASS | FAIL |
+| B4 `bounded:4` | **0.97 s (−38 %)** | 78 k (−62 %) | **1.072** | p50 PASS, p95 inconclusive | best safe arm |
+| B8 `bounded:8` | 0.81–0.91 s (−42…−50 %) | 56–57 k (−73 %) | 1.134 (thin) | p50 PASS, p95 inconclusive | acceptable, thinner margin |
+| B16 `bounded:16` | 0.88 s (−44 %) | 33 k (−84 %) | **1.159 ✗** | **FAIL (1.41×)** | reject |
+
+Why K = 4:
+- growth stays at 1.07× (K = 8 is 1.13×, one segment away from the 1.15 gate);
+- vector p50 stays inside the noise band in every run; K = 8's p95 straddles
+  1.25× and K = 16 clearly fails p50;
+- process FS output drops 62 % already at K = 4, and the Ricons-scale run
+  (D3 §4) measured +0.68 % index growth after 3 deferred edits at 2.7 GB, which
+  is far below the 1.072× of the dense corpus.
+
+The old gate failed K = 4 on wall time because that corpus spends ~0.85–0.9 s
+per edit outside maintenance (`≥50 %` was unreachable). On the Ricons-scale
+index the same K removes 84 % of the pass, so that objection does not transfer;
+the growth/latency constraints that chose K = 4 do. K = 8 is defensible only if
+the p95 question is settled on a quiet host; K > 8 is rejected by evidence.
+
 ## Annex — index type: HNSW, IVF or exact (Flat)?
 
 "HNSW vs ANN" is a category error: HNSW **is** an ANN structure. The choice is

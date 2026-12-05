@@ -141,7 +141,7 @@ Interaction points reviewed:
 | Upgrade from a legacy marker | old marker is an empty file | parse fails → `forced = needs_optimize` (true) → one immediate settle |
 | Public status/CLI | no consumer reads `needs_optimize` outside storage | verified: no `needs_optimize` reference in `zg-cli` or the status API |
 | Concurrent readers during deferral | reads must stay correct | same multi-segment query path as a post-crash index; unit tests assert FTS results while deferred |
-| WAL recovery (0.8.1) | recovery opens and may flush collections | **not covered by an E1 test** — add one crash-recovery test (truncate WAL with debt pending, reopen) before defaulting |
+| WAL recovery (0.8.1) | recovery opens and may flush collections | **covered**: `interrupted_wal_keeps_deferred_debt_and_settles_after_recovery` (`test/e1-wal-debt-20261205`, `6572c91d`) kills a deferred writer, asserts the WAL and the debt record both survive, that the first read recovers and still serves the row, that recovery keeps the marker byte-identical, and that a later pass settles it |
 
 The algorithmic consequence is the drift already measured (§5): FTS is exact and
 identical, vector top-10 identical 4/4, hybrid 3/4 with one file leaving the

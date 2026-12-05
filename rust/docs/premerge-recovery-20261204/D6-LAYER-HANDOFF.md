@@ -52,6 +52,7 @@ measurement before code). Nothing here re-opens the RAG research line.
 | Bounded/deferred maintenance with durable debt | **RESTORE (done in candidate)** | `recovery/e1-bounded-20261204`; 39.99 s → 9.87 s, 1.95 GB → 0.56 GB, 5.95 M → 92 k FS blocks; 55 tests green; full builds forced immediate and clean-scan debt blocked (D3 §3b) |
 | CLI settle-without-a-write (`--maintain`) | FIX | required so a quiet workspace with debt can be compacted; no entry point exists yet |
 | Age/time trigger so debt cannot stay deferred indefinitely | RESEARCH (small) | E1 left this out; a scheduler hook or "debt older than N hours" check is needed |
+| WAL crash with debt pending | **DONE** | `test/e1-wal-debt-20261205` `6572c91d`: kill a deferred writer, recover, debt preserved, later pass settles (D3 §3c) |
 | Native segment statistics | RESEARCH | `stats` exposes only completeness; a segment-count metric is needed to bound deferral by segments rather than writes |
 | HNSW construction parameters / FP32 trial | closed | owner decision (2026-12-03); do not reopen |
 
