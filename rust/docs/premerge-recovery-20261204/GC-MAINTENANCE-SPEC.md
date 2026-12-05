@@ -179,3 +179,27 @@ see `receipts/wal-recovery-native-port-20261205.txt`.
 2. Precise dirty bits + flush-all-dirty + global lease.
 3. `SEAL` / `EVACUATE` / `CONSOLIDATE` apply paths + dynamic target.
 4. Tests and one Ricons measurement with a full 65 k segment.
+
+## 14. Daemon lane (implemented 2026-12-05)
+
+Idle workspaces that stop receiving passes never settle their debt. The daemon
+now closes that gap without a user-facing `--maintain` flag:
+
+- The resident `WorkspaceRuntimeManager` lifecycle loop already ticks every
+  minute; each tick also calls `settle_idle_maintenance()`.
+- For every resident workspace it skips roots with an active index job
+  (`scheduler.has_active_root`). A workspace whose
+  `.zvec-grep/index/optimize.pending` marker is at least **10 minutes** old is
+  settled.
+- Settlement calls `ZvecGrep::maintain(root)` →
+  `WorkspaceIndexService::maintain`: acquire the workspace lock (2 s wait),
+  open the index read-write with the stored schema's embeddings,
+  `finalize_writes()` (flush all dirty collections plus at most one global
+  action), then `close()` (verify + trust record). No scan, model load or
+  embedding.
+- Failure is logged at debug level and retried on the next tick; the global
+  lease in the engine still guarantees one action at a time.
+
+Coverage: the marker-age unit test (old marker settles, fresh/missing does
+not); workspace runtime suite **57 passed** (includes the new test). The
+end-to-end daemon→settle path is not yet exercised by an integration test.
