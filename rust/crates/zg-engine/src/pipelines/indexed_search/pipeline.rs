@@ -175,7 +175,7 @@ pub(crate) fn dump_stage(stage: &str, rows: Vec<serde_json::Value>) {
                 object.insert(key.clone(), item.clone());
             }
         }
-        let _ = writeln!(file, "{}", value);
+        let _ = writeln!(file, "{value}");
     }
 }
 

@@ -288,6 +288,7 @@ impl Fragments {
     /// Reports pending native maintenance. An unopened collection has no known
     /// debt; the durable `optimize.pending` marker is the authority for that
     /// case, so this must not force an open just to probe completeness.
+    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
     pub(super) fn needs_optimize(&self) -> EngineResult<bool> {
         let Some(indexes) = self.indexes.get() else {
             return Ok(false);
@@ -356,6 +357,7 @@ impl Fragments {
         Ok(())
     }
 
+    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
     pub(super) fn seal(&self, name: &str) -> EngineResult<()> {
         self.run_test_hook()?;
         let indexes = self.ensure_indexes()?;
@@ -405,6 +407,7 @@ impl Fragments {
         Ok(())
     }
 
+    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
     pub(super) fn optimize(&self) -> EngineResult<()> {
         self.run_test_hook()?;
         for index in self.ensure_indexes()?.values() {

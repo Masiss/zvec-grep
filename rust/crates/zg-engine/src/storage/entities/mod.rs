@@ -279,6 +279,7 @@ impl Entities {
         }
     }
 
+    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
     pub(super) fn optimize(&self) -> EngineResult<()> {
         match self.collection.get() {
             Some(collection) => native(collection.optimize(), "optimize entities"),

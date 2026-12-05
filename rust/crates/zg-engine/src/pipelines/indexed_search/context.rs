@@ -179,6 +179,7 @@ pub(crate) async fn context_from_index(
     build_context_result(root, workspace, request, &groups, searches)
 }
 
+#[allow(clippy::too_many_lines)]
 fn build_context_result(
     root: &Path,
     workspace: &Workspace,
@@ -427,6 +428,7 @@ fn text_range_for_slice(
     else {
         return None;
     };
+    #[allow(clippy::naive_bytecount)]
     let position = |local: usize| -> (usize, usize) {
         let prefix = &content[..local];
         let newlines = prefix
@@ -491,11 +493,11 @@ fn clip_fragment_overlap(item: ContextItem, selected: &[ContextItem]) -> Vec<Con
     blocked.sort_unstable();
     let mut merged: Vec<(usize, usize)> = Vec::new();
     for (from, to) in blocked {
-        if let Some(last) = merged.last_mut() {
-            if from <= last.1 {
-                last.1 = last.1.max(to);
-                continue;
-            }
+        if let Some(last) = merged.last_mut()
+            && from <= last.1
+        {
+            last.1 = last.1.max(to);
+            continue;
         }
         merged.push((from, to));
     }
@@ -522,7 +524,8 @@ fn clip_fragment_overlap(item: ContextItem, selected: &[ContextItem]) -> Vec<Con
             continue;
         };
         let mut piece = item.clone();
-        piece.content = slice.to_owned();
+        piece.content.clear();
+        piece.content.push_str(slice);
         piece.content_range = range.clone();
         piece.excerpt_range = Some(range);
         clipped.push(piece);
@@ -548,7 +551,7 @@ fn fragment_budget_select(items: Vec<ContextItem>, query: &str) -> Vec<ContextIt
         let mut terms = query
             .split(|c: char| !c.is_alphanumeric() && c != '_')
             .filter(|word| word.len() >= 3)
-            .map(|word| word.to_lowercase())
+            .map(str::to_lowercase)
             .collect::<Vec<_>>();
         terms.sort_unstable();
         terms.dedup();

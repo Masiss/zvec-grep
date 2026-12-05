@@ -1,0 +1,128 @@
+diff --git a/src/db/common/native_timeline.h b/src/db/common/native_timeline.h
+new file mode 100644
+--- /dev/null
++++ b/src/db/common/native_timeline.h
+@@ -0,0 +1,123 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++#pragma once
++
++#include <cstdint>
++
++#if defined(__linux__)
++#include <sys/syscall.h>
++#include <time.h>
++#include <unistd.h>
++#include <cstdio>
++#include <cstdlib>
++
++namespace zvec::native_timeline {
++
++inline bool enabled() noexcept {
++  static const bool value = []() noexcept {
++    const char *setting = std::getenv("M4_NATIVE_FLUSH_TIMELINE");
++    return setting != nullptr && setting[0] == '1' && setting[1] == '\0';
++  }();
++  return value;
++}
++
++inline uint64_t clock_ns(clockid_t clock_id) noexcept {
++  timespec value{};
++  if (::clock_gettime(clock_id, &value) != 0 || value.tv_sec < 0 ||
++      value.tv_nsec < 0) {
++    return 0;
++  }
++  return static_cast<uint64_t>(value.tv_sec) * 1000000000ULL +
++         static_cast<uint64_t>(value.tv_nsec);
++}
++
++class Span {
++ public:
++  Span(const char *event, const char *stage, const void *object_id = nullptr,
++       int64_t item_id = -1, bool requested = true) noexcept
++      : event_(event),
++        stage_(stage),
++        object_id_(object_id),
++        item_id_(item_id),
++        active_(requested && enabled()) {
++    if (active_) {
++      wall_start_ns_ = clock_ns(CLOCK_MONOTONIC);
++      cpu_start_ns_ = clock_ns(CLOCK_THREAD_CPUTIME_ID);
++      thread_id_ = static_cast<uint64_t>(::syscall(SYS_gettid));
++    }
++  }
++
++  Span(const Span &) = delete;
++  Span &operator=(const Span &) = delete;
++
++  ~Span() {
++    finish();
++  }
++
++  void finish() noexcept {
++    if (!active_) {
++      return;
++    }
++    active_ = false;
++
++    const uint64_t cpu_end_ns = clock_ns(CLOCK_THREAD_CPUTIME_ID);
++    const uint64_t wall_end_ns = clock_ns(CLOCK_MONOTONIC);
++    const bool clock_ok = wall_start_ns_ != 0 && wall_end_ns != 0 &&
++                          cpu_start_ns_ != 0 && cpu_end_ns != 0;
++    const uint64_t wall_ns =
++        wall_end_ns >= wall_start_ns_ ? wall_end_ns - wall_start_ns_ : 0;
++    const uint64_t thread_cpu_ns =
++        cpu_end_ns >= cpu_start_ns_ ? cpu_end_ns - cpu_start_ns_ : 0;
++    std::fprintf(
++        stderr,
++        "NATIVE_PROFILE event=%s stage=%s object_id=%p item_id=%lld "
++        "thread_id=%llu wall_start_ns=%llu wall_end_ns=%llu wall_ns=%llu "
++        "thread_cpu_ns=%llu clock_ok=%d\n",
++        event_, stage_, object_id_, static_cast<long long>(item_id_),
++        static_cast<unsigned long long>(thread_id_),
++        static_cast<unsigned long long>(wall_start_ns_),
++        static_cast<unsigned long long>(wall_end_ns),
++        static_cast<unsigned long long>(wall_ns),
++        static_cast<unsigned long long>(thread_cpu_ns), clock_ok ? 1 : 0);
++    std::fflush(stderr);
++  }
++
++ private:
++  const char *event_;
++  const char *stage_;
++  const void *object_id_;
++  int64_t item_id_;
++  bool active_;
++  uint64_t wall_start_ns_{0};
++  uint64_t cpu_start_ns_{0};
++  uint64_t thread_id_{0};
++};
++
++}  // namespace zvec::native_timeline
++
++#else
++
++namespace zvec::native_timeline {
++
++class Span {
++ public:
++  Span(const char *, const char *, const void * = nullptr, int64_t = -1,
++       bool = true) noexcept {}
++  void finish() noexcept {}
++};
++
++}  // namespace zvec::native_timeline
++
++#endif

@@ -166,6 +166,7 @@ struct StoreState {
     /// to skip the native flush for a session that changed nothing.
     writes: u64,
     /// Round-robin cursor for sequential GC (one collection per cycle).
+    #[allow(dead_code)] // replaced by the plan cursor file
     gc_cursor: u8,
     optimizing: bool,
     closed: bool,
@@ -883,8 +884,10 @@ impl IndexStore {
                 .as_ref()
                 .ok_or_else(|| EngineError::internal("fragment collections are not open"))
                 .and_then(|fragments| optimize_with_backoff(|| fragments.build_indexes())),
-            (CollectionRef::Fragments(name), MaintenanceAction::Evacuate(ids))
-            | (CollectionRef::Fragments(name), MaintenanceAction::Consolidate(ids)) => fragments
+            (
+                CollectionRef::Fragments(name),
+                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids),
+            ) => fragments
                 .as_ref()
                 .ok_or_else(|| EngineError::internal("fragment collections are not open"))
                 .and_then(|fragments| {
@@ -1293,6 +1296,7 @@ fn optimize_with_backoff(mut operation: impl FnMut() -> EngineResult<()>) -> Eng
     }
 }
 
+#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
 fn next_gc_target(dirty: u8, cursor: &mut u8) -> u8 {
     const ORDER: [u8; 4] = [
         DIRTY_FRAGMENTS,
@@ -1311,11 +1315,13 @@ fn next_gc_target(dirty: u8, cursor: &mut u8) -> u8 {
     0
 }
 
+#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
 fn gc_sequential_enabled() -> bool {
     std::env::var_os("ZG_GC_SEQUENTIAL").is_some()
 }
 
 /// Optimize exactly one dirty scalar collection, in priority order.
+#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
 fn optimize_one(
     state: &StoreState,
     dirty: u8,
@@ -1349,6 +1355,7 @@ fn optimize_one(
     result.map(|()| bit)
 }
 
+#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
 fn optimize_dirty(
     state: &StoreState,
     dirty: u8,

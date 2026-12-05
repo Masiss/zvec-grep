@@ -172,6 +172,7 @@ impl Directories {
         )
     }
 
+    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
     pub(super) fn optimize(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(self.collection.optimize(), "optimize directories")
