@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fail closed when the SDK is not the maintenance-plan build.
+set -euo pipefail
+DIR=${1:-${ZVEC_LIB_DIR:-}}
+[ -n "$DIR" ] || { echo "usage: verify.sh <sdk-dir>" >&2; exit 2; }
+case "$(uname -s)" in
+  Darwin) LIB="$DIR/libzvec_c_api.dylib"; SYMS=$(nm -gU "$LIB" 2>/dev/null) ;;
+  MINGW*|MSYS*|CYGWIN*) LIB="$DIR/zvec_c_api.dll"; SYMS=$(dumpbin //exports "$LIB" 2>/dev/null) ;;
+  *) LIB="$DIR/libzvec_c_api.so"; SYMS=$(nm -D "$LIB" 2>/dev/null) ;;
+esac
+[ -f "$LIB" ] || { echo "missing $LIB" >&2; exit 1; }
+for symbol in maintenance_plan seal build_indexes optimize_segments; do
+  if ! grep -q "zvec_collection_${symbol}" <<<"$SYMS"; then
+    echo "SDK is not the maintenance-plan build: missing zvec_collection_${symbol}" >&2
+    echo "Rebuild with native/build.sh and set ZVEC_LIB_DIR." >&2
+    exit 1
+  fi
+done
+echo "SDK symbols OK: $LIB"
