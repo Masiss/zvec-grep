@@ -31,13 +31,20 @@ for each dirty collection: flush()
 
 action = none
 if writing_docs >= cap:                  action = SEAL
+elif any segment has no vector index:    action = BUILD_INDEXES
 elif exists eligible segment:            action = EVACUATE(best eff, budget)
 elif segment_count > target:             action = CONSOLIDATE(smallest, budget)
 ```
 
 Eligible = `g >= 0.40 && eff >= 0.50`. At most one `action` per pass,
-globally. `SEAL` outranks `EVACUATE`, which outranks `CONSOLIDATE`; ties are
-broken by the persisted cursor (fairness).
+globally. `SEAL` is chosen in fixed order (fragments first) and outranks
+everything; the other actions rotate through the persisted cursor so a busy
+collection cannot starve the rest. Priority for logging: `SEAL` > `BUILD_INDEXES`
+> `EVACUATE` > `CONSOLIDATE`.
+
+`BUILD_INDEXES` runs `optimize` with `build_indexes_only_`: it must **not**
+seal the writing segment, otherwise every CLI pass (open/write/close) adds a
+segment. This was the observed failure mode of the first implementation.
 
 ## 3. Dynamic target
 
@@ -151,7 +158,18 @@ delete only after the first successful plan.
 7. Queries: search succeeds during the action; `list_*` waits only for the
    native call.
 
-## 10. Phases
+## 10. Native WAL regression found during phase 3
+
+The rebuilt research library makes the three `read_session::tests::wal_recovery`
+tests fail: an interrupted incremental write no longer leaves a pending WAL.
+The **pre-plan engine** (`aaaf3581`, built in a separate worktree) fails the
+same test with the new library, while the old `lib/zvec-081` passed; the
+engine changes are therefore not the cause. The research tree has pre-existing
+uncommitted changes in `memory_forward_store`, `segment_helper`, `rocksdb_context`
+and `wal_file.h`; one of them consumes the WAL earlier. This is tracked
+separately from the maintenance planner.
+
+## 11. Phases
 
 1. Plan API + Rust binding + engine logging (no behavior change).
 2. Precise dirty bits + flush-all-dirty + global lease.

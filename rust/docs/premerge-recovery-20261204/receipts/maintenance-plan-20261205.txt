@@ -1,0 +1,36 @@
+# Maintenance plan implementation (2026-12-05)
+
+Implemented on `wt-gc` (commits c97cee8a, 6712fbed, c9fb02ae):
+
+- native read-only plan: writing docs + per-segment physical/live/vector-ready
+- SEAL: `zvec_collection_seal` (seal writing + build missing indexes)
+- BUILD_INDEXES: `zvec_collection_build_indexes` (no seal, in-place indexes)
+- EVACUATE/CONSOLIDATE: `zvec_collection_optimize_segments` (forced ids)
+- engine: precise dirty bits, flush every dirty collection, dynamic target,
+  one global action (process mutex + flock), fairness rotation
+
+Measurements on bench/ws2-cap, five one-file passes after the fix:
+
+  before: fragments=9 entities=6 files=4
+  pass 1: fragments=9 entities=6 files=3
+  pass 2: fragments=9 entities=6 files=3
+  pass 3: fragments=9 entities=6 files=4
+  pass 4: fragments=9 entities=6 files=3
+  pass 5: fragments=9 entities=6 files=3
+
+The first implementation grew fragments and files by one segment per pass:
+- the readiness check called `seal`, which added a writing segment every pass;
+  fixed with BUILD_INDEXES (no seal);
+- EVACUATE on fragments always outranked files' CONSOLIDATE, starving it;
+  fixed with rotation among non-SEAL actions.
+Fairness run: files 25 -> 3 persisted segments after two cycles.
+
+Tests:
+- `storage::store::tests`: 49 passed / 0 failed / 6 ignored
+- `workspace`: 80 passed
+- `storage`: 198 passed / 3 failed; the failures are the native WAL tests
+  (see spec section 10). A pre-plan engine (`aaaf3581`) fails the same test
+  with the new library, so the regression is in the research native tree,
+  not in the maintenance planner.
+
+Native patch: receipts/gc-plan-api-native.patch.
