@@ -4,7 +4,7 @@ use std::{
     collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, OnceLock, Weak},
+    sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock, Weak},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -126,6 +126,13 @@ static STORES: OnceLock<StoreRegistry> = OnceLock::new();
 
 struct SharedStore {
     state: Mutex<StoreState>,
+    /// Serializes native iterator lifetimes against native maintenance.
+    ///
+    /// The native collection refuses (and in 0.8.x can abort on) a concurrent
+    /// `optimize` while a `DocIterator` is open. Iterator readers take this
+    /// gate shared; a maintenance pass takes it exclusive before it touches
+    /// native state. Lock order is always gate then `state`.
+    maintenance: RwLock<()>,
     schema: Vec<EmbeddingModelInfo>,
     manifest: ManifestStore,
     read_only: bool,
@@ -308,6 +315,7 @@ impl IndexStore {
             }
         }
         let shared = Arc::new(SharedStore {
+            maintenance: RwLock::new(()),
             state: Mutex::new(StoreState {
                 files,
                 directories,
@@ -452,14 +460,29 @@ impl IndexStore {
     }
 
     pub(crate) fn list_files(&self) -> EngineResult<Vec<FileRecord>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.read(|state| state.files.list())
     }
 
     pub(crate) fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.read(|state| state.files.list_paths())
     }
 
     pub(crate) fn list_file_attributes(&self) -> EngineResult<Vec<StoredFileAttributes>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.read(|state| state.files.list_attributes())
     }
 
@@ -667,6 +690,14 @@ impl IndexStore {
         if self.read_only {
             return Ok(Vec::new());
         }
+        // Hold the maintenance gate across the native optimize calls. Iterator
+        // readers take the shared side, so an open list cannot overlap a merge
+        // (the native check rejects it, and 0.8.x can abort the process).
+        let shared = self.shared()?;
+        let _maintenance = shared
+            .maintenance
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let work = self.write(|state| {
             if state.optimizing {
                 return Ok(None);
@@ -689,9 +720,9 @@ impl IndexStore {
             return Ok(Vec::new());
         };
         let fragment_started = Instant::now();
-        let fragment_result = fragments
-            .as_ref()
-            .map_or(Ok(()), |fragments| fragments.optimize());
+        let fragment_result = fragments.as_ref().map_or(Ok(()), |fragments| {
+            optimize_with_backoff(|| fragments.optimize())
+        });
         let fragment_elapsed = fragment_started.elapsed();
         let mut stage_timings = Vec::new();
         if fragments.is_some() {
@@ -699,8 +730,9 @@ impl IndexStore {
         }
         self.write(|state| {
             let mut dirty_timings = Vec::new();
-            let result =
-                fragment_result.and_then(|()| optimize_dirty(state, dirty, &mut dirty_timings));
+            let result = fragment_result.and_then(|()| {
+                optimize_with_backoff(|| optimize_dirty(state, dirty, &mut dirty_timings))
+            });
             stage_timings.extend(dirty_timings);
             state.optimizing = false;
             match result {
@@ -715,9 +747,23 @@ impl IndexStore {
                     }
                     Ok(stage_timings)
                 }
+                Err(error) if is_iterator_exclusion(&error) => {
+                    // Another process still holds an iterator. Keep the marker
+                    // and the dirty flags; the next pass retries instead of
+                    // failing the indexing pass or aborting the process.
+                    stage_timings.push(("index_optimize_deferred".to_owned(), Duration::ZERO));
+                    Ok(stage_timings)
+                }
                 Err(error) => Err(error),
             }
         })
+    }
+
+    /// Test probe: acquire and release the state lock without touching the
+    /// maintenance gate or any native iterator.
+    #[cfg(test)]
+    pub(crate) fn probe_state_lock(&self) -> EngineResult<()> {
+        self.read(|_| Ok(()))
     }
 
     #[cfg(test)]
@@ -801,6 +847,27 @@ impl IndexStore {
             .take()
             .map_or(Ok(()), |graph| graph.close().map_err(graph_error));
         flush_result.and(graph_close)
+    }
+}
+
+fn is_iterator_exclusion(error: &EngineError) -> bool {
+    error
+        .to_string()
+        .to_ascii_lowercase()
+        .contains("iterators are open")
+}
+
+fn optimize_with_backoff(mut operation: impl FnMut() -> EngineResult<()>) -> EngineResult<()> {
+    let mut delay = Duration::from_millis(25);
+    loop {
+        match operation() {
+            Ok(()) => return Ok(()),
+            Err(error) if is_iterator_exclusion(&error) && delay <= Duration::from_millis(100) => {
+                std::thread::sleep(delay);
+                delay *= 2;
+            }
+            Err(error) => return Err(error),
+        }
     }
 }
 

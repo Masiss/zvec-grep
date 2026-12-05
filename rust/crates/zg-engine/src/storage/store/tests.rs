@@ -2133,10 +2133,14 @@ fn fragment_optimize_releases_the_store_state_lock_for_readers() {
         assert!(Instant::now() < deadline, "fragment optimize did not start");
         std::thread::yield_now();
     }
+    // The state lock must still be released while the native optimize runs.
+    // `list_files` takes the maintenance gate (M5), so probe the state lock
+    // through a path that does not create a native iterator.
     let started = Instant::now();
-    let files = storage.list_files().expect("reader while optimizing");
+    storage
+        .probe_state_lock()
+        .expect("state lock while optimizing");
     let elapsed = started.elapsed();
-    assert_eq!(files.len(), 1);
     assert!(
         elapsed < Duration::from_millis(700),
         "store state lock was held during native optimize: {elapsed:?}"
@@ -2738,6 +2742,50 @@ fn scalar_optimize_failure_retries_after_reopen() {
             .len(),
         1
     );
+    storage.close().expect("close");
+}
+
+#[test]
+fn iterator_reads_wait_for_native_optimize() {
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+
+    use crate::storage::fragments::{OPTIMIZE_TEST_ACTIVE, set_optimize_test_hook};
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = Arc::new(open(directory.path(), false));
+    let (file, entry) = fixture(
+        Some(&storage),
+        "iterator-gate",
+        "iterator gate",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write file");
+    let finalizer = Arc::clone(&storage);
+    let worker = std::thread::spawn(move || {
+        set_optimize_test_hook(800, false);
+        finalizer.finalize_writes()
+    });
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !OPTIMIZE_TEST_ACTIVE.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "fragment optimize did not start");
+        std::thread::yield_now();
+    }
+    let started = Instant::now();
+    let files = storage.list_files().expect("reader after optimizing");
+    let elapsed = started.elapsed();
+    assert_eq!(files.len(), 1);
+    assert!(
+        elapsed >= Duration::from_millis(600),
+        "iterator read did not wait for the maintenance gate: {elapsed:?}"
+    );
+    worker.join().expect("finalizer").expect("finalize");
     storage.close().expect("close");
 }
 

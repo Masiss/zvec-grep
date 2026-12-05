@@ -12,6 +12,9 @@ pub(crate) mod manifest;
 /// Compatibility version of the workspace index contents.
 pub(crate) const CURRENT_INDEX_VERSION: u32 = 3;
 
+/// Compatibility version of the on-disk index layout produced by garbage collection.
+pub(crate) const GC_LAYOUT_VERSION: u32 = 1;
+
 /// Finds the nearest workspace at or above the given directory.
 pub(crate) fn find_nearest_workspace(
     directory: &Path,

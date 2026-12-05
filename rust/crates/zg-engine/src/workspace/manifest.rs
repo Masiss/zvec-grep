@@ -20,6 +20,9 @@ struct ManifestFields {
     created_time: u64,
     updated_time: u64,
     index: IndexState,
+    /// Present only once a GC-capable writer has published this manifest.
+    #[allow(dead_code)]
+    gc_layout: Option<u32>,
 }
 
 impl ManifestFields {
@@ -49,6 +52,7 @@ struct ManifestHeader {
     index_version: Option<serde_json::Value>,
     storage_generation: Option<serde_json::Value>,
     index: Option<serde_json::Value>,
+    gc_layout: Option<serde_json::Value>,
 }
 
 impl ManifestHeader {
@@ -76,7 +80,19 @@ impl ManifestHeader {
             .and_then(|version| u32::try_from(version).ok())
     }
 
+    fn gc_layout(&self) -> Option<u32> {
+        self.gc_layout
+            .as_ref()
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|layout| u32::try_from(layout).ok())
+    }
+
     fn compatibility_error(&self) -> Option<String> {
+        if let Some(layout) = self.gc_layout() {
+            if layout > super::GC_LAYOUT_VERSION {
+                return Some(gc_layout_mismatch(layout));
+            }
+        }
         let unbuilt = self.index_version.is_none()
             && self.storage_generation.is_none()
             && matches!(
@@ -122,6 +138,13 @@ pub(crate) fn require_current_index_version(version: Option<u32>) -> Result<(), 
         return Err(rebuild_required(version_mismatch(version)));
     }
     Ok(())
+}
+
+fn gc_layout_mismatch(layout: u32) -> String {
+    format!(
+        "index GC layout v{layout} is newer than this binary supports (v{}); upgrade zvec-grep",
+        super::GC_LAYOUT_VERSION,
+    )
 }
 
 fn version_mismatch(version: Option<u32>) -> String {
@@ -251,9 +274,48 @@ pub(crate) fn read_workspace_manifest(
     inspect_workspace_manifest(source_root, layout)?.into_workspace(false)
 }
 
+/// Environment flag that opts a writer into publishing the GC layout version.
+const GC_LAYOUT_ENV: &str = "ZG_GC_LAYOUT";
+
+/// Envelope that adds `gcLayout` only when the writer includes it, so binaries
+/// without GC support keep rejecting manifests they do not understand.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ManifestWriter<'a> {
+    #[serde(flatten)]
+    manifest: &'a Workspace,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gc_layout: Option<u32>,
+}
+
 pub(crate) fn write_workspace_manifest(
     path: &Path,
     manifest: &Workspace,
+) -> Result<(), EngineError> {
+    // The layout version is sticky: once a GC-capable writer has published it,
+    // removing the opt-in flag must not silently downgrade the manifest and let
+    // an old binary merge the new layout back.
+    let requested = std::env::var_os(GC_LAYOUT_ENV).map(|_| super::GC_LAYOUT_VERSION);
+    let existing = existing_gc_layout(path);
+    let gc_layout = match (existing, requested) {
+        (Some(existing), Some(requested)) => Some(existing.max(requested)),
+        (Some(existing), None) => Some(existing),
+        (None, Some(requested)) => Some(requested),
+        (None, None) => None,
+    };
+    write_workspace_manifest_with_gc_layout(path, manifest, gc_layout)
+}
+
+fn existing_gc_layout(path: &Path) -> Option<u32> {
+    let bytes = fs::read(path).ok()?;
+    let header: ManifestHeader = serde_json::from_slice(&bytes).ok()?;
+    header.gc_layout()
+}
+
+fn write_workspace_manifest_with_gc_layout(
+    path: &Path,
+    manifest: &Workspace,
+    gc_layout: Option<u32>,
 ) -> Result<(), EngineError> {
     if manifest.index_enabled() {
         require_current_index_version(manifest.index_version())
@@ -261,7 +323,11 @@ pub(crate) fn write_workspace_manifest(
     }
     let parent_dir = manifest_home(path)?;
     ensure_directory(parent_dir)?;
-    let mut bytes = serde_json::to_vec_pretty(manifest).map_err(|error| {
+    let mut bytes = serde_json::to_vec_pretty(&ManifestWriter {
+        manifest,
+        gc_layout,
+    })
+    .map_err(|error| {
         EngineError::internal(format!("failed to encode workspace manifest: {error}"))
     })?;
     bytes.push(b'\n');
@@ -1430,5 +1496,166 @@ mod tests {
             read_workspace_manifest(directory.path(), &layout).expect("updated manifest"),
             Some(manifest)
         );
+    }
+
+    #[test]
+    fn gc_layout_is_sticky_when_the_opt_in_flag_is_removed() {
+        let directory = tempdir().expect("workspace");
+        let layout = WorkspaceLayout::new(directory.path().join(".zvec-grep")).expect("layout");
+        fs::create_dir(layout.storage_dir()).expect("storage directory");
+        let manifest = fixture_manifest(&layout);
+        write_workspace_manifest_with_gc_layout(
+            layout.manifest_path(),
+            &manifest,
+            Some(crate::workspace::GC_LAYOUT_VERSION),
+        )
+        .expect("write layout v1");
+        // No flag: the writer must preserve the existing layout version.
+        write_workspace_manifest(layout.manifest_path(), &manifest).expect("rewrite manifest");
+        let text = fs::read_to_string(layout.manifest_path()).expect("manifest text");
+        assert!(text.contains("gcLayout"), "{text}");
+        let header: ManifestHeader = serde_json::from_str(&text).expect("header");
+        assert_eq!(
+            header.gc_layout(),
+            Some(crate::workspace::GC_LAYOUT_VERSION)
+        );
+    }
+
+    #[test]
+    fn manifest_without_gc_layout_is_treated_as_layout_zero() {
+        let directory = tempdir().expect("workspace");
+        let layout = WorkspaceLayout::new(directory.path().join(".zvec-grep")).expect("layout");
+        fs::create_dir(layout.storage_dir()).expect("storage directory");
+        let manifest = fixture_manifest(&layout);
+        write_workspace_manifest_with_gc_layout(layout.manifest_path(), &manifest, None)
+            .expect("write manifest without gcLayout");
+        let text = fs::read_to_string(layout.manifest_path()).expect("manifest text");
+        assert!(!text.contains("gcLayout"), "{text}");
+        let header: ManifestHeader = serde_json::from_str(&text).expect("header");
+        assert_eq!(header.gc_layout(), None);
+        assert!(header.compatibility_error().is_none());
+        assert_eq!(
+            read_workspace_manifest(directory.path(), &layout).expect("read manifest"),
+            Some(manifest)
+        );
+    }
+
+    #[test]
+    fn newer_gc_layout_requires_a_rebuild_with_upgrade_guidance() {
+        let directory = tempdir().expect("workspace");
+        let layout = WorkspaceLayout::new(directory.path().join(".zvec-grep")).expect("layout");
+        fs::create_dir(layout.storage_dir()).expect("storage directory");
+        let manifest = fixture_manifest(&layout);
+        write_workspace_manifest_with_gc_layout(
+            layout.manifest_path(),
+            &manifest,
+            Some(crate::workspace::GC_LAYOUT_VERSION),
+        )
+        .expect("write manifest");
+        let newer = crate::workspace::GC_LAYOUT_VERSION + 1;
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&fs::read(layout.manifest_path()).expect("manifest bytes"))
+                .expect("manifest JSON");
+        value["gcLayout"] = serde_json::json!(newer);
+        fs::write(layout.manifest_path(), value.to_string()).expect("future layout");
+
+        let error =
+            read_workspace_manifest(directory.path(), &layout).expect_err("newer GC layout");
+        assert_eq!(error.code(), EngineError::INDEX_INCOMPATIBLE);
+        let diagnostics = error.help().expect("GC layout diagnostics");
+        assert!(diagnostics.contains("GC layout"), "{diagnostics}");
+        assert!(diagnostics.contains(&format!("v{newer}")), "{diagnostics}");
+        assert!(
+            diagnostics.contains(&format!("v{}", crate::workspace::GC_LAYOUT_VERSION)),
+            "{diagnostics}"
+        );
+        assert!(diagnostics.contains("upgrade zvec-grep"), "{diagnostics}");
+        assert!(
+            diagnostics.contains("zg --index --rebuild"),
+            "{diagnostics}"
+        );
+
+        let state = inspect_workspace_manifest(directory.path(), &layout).expect("inspect");
+        match state {
+            ManifestState::RebuildRequired { reason, .. } => {
+                assert!(reason.contains("GC layout"), "{reason}");
+            }
+            other => panic!("expected rebuild required, got {other:?}"),
+        }
+        assert!(
+            inspect_workspace_manifest(directory.path(), &layout)
+                .expect("inspect")
+                .into_workspace(true)
+                .expect("rebuild bypasses newer GC layout")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn current_gc_layout_round_trips_when_the_writer_includes_it() {
+        let directory = tempdir().expect("workspace");
+        let layout = WorkspaceLayout::new(directory.path().join(".zvec-grep")).expect("layout");
+        fs::create_dir(layout.storage_dir()).expect("storage directory");
+        let manifest = fixture_manifest(&layout);
+        write_workspace_manifest_with_gc_layout(
+            layout.manifest_path(),
+            &manifest,
+            Some(crate::workspace::GC_LAYOUT_VERSION),
+        )
+        .expect("write manifest with gcLayout");
+        let text = fs::read_to_string(layout.manifest_path()).expect("manifest text");
+        assert!(
+            text.contains(&format!(
+                "\"gcLayout\": {}",
+                crate::workspace::GC_LAYOUT_VERSION
+            )),
+            "{text}"
+        );
+        let fields = ["sourceRoot", "scan", "indexVersion", "storageGeneration"];
+        let positions: Vec<_> = fields
+            .iter()
+            .map(|field| text.find(&format!("\"{field}\":")).expect("field"))
+            .collect();
+        assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+        let header: ManifestHeader = serde_json::from_str(&text).expect("header");
+        assert_eq!(
+            header.gc_layout(),
+            Some(crate::workspace::GC_LAYOUT_VERSION)
+        );
+        assert!(header.compatibility_error().is_none());
+        assert_eq!(
+            read_workspace_manifest(directory.path(), &layout).expect("read manifest"),
+            Some(manifest)
+        );
+    }
+
+    #[test]
+    fn old_binaries_fail_closed_on_manifests_with_gc_layout() {
+        #[derive(Debug, Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        // Mirrors the pre-GC binary schema; only deserialization is exercised.
+        #[allow(dead_code)]
+        struct OldManifestFields {
+            source_root: serde_json::Value,
+            scan: serde_json::Value,
+            index_version: Option<u32>,
+            storage_generation: Option<String>,
+            created_time: u64,
+            updated_time: u64,
+            index: serde_json::Value,
+        }
+
+        let directory = tempdir().expect("workspace");
+        let manifest = fixture_manifest(
+            &WorkspaceLayout::new(directory.path().join(".zvec-grep")).expect("layout"),
+        );
+        let mut value = serde_json::to_value(&manifest).expect("manifest JSON");
+        serde_json::from_value::<OldManifestFields>(value.clone())
+            .expect("mirror of the pre-GC schema accepts the old manifest");
+        value["gcLayout"] = serde_json::json!(crate::workspace::GC_LAYOUT_VERSION);
+        let error = serde_json::from_value::<OldManifestFields>(value)
+            .expect_err("old binary must reject gcLayout");
+        assert!(error.to_string().contains("unknown field"), "{error}");
+        assert!(error.to_string().contains("gcLayout"), "{error}");
     }
 }
