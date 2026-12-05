@@ -1,0 +1,10 @@
+File: Webs/API/Controllers/Export/Pdf/TerminationController.cs
+File: Webs/API/Controllers/Export/Pdf/TrainingController.cs
+File: Webs/API/Controllers/Export/Pdf/GeneralController.cs
+File: Webs/HRM/Controllers/Export/Pdf/TrainingController.cs
+File: Webs/API/Controllers/Export/Pdf/CBController.cs
+File: Webs/HRM/Controllers/Export/Pdf/EmployeeController.cs
+File: Webs/API/Controllers/Export/Pdf/ManeuveController.cs
+File: Webs/HRM/Controllers/Export/Pdf/ManeuveController.cs
+File: Webs/API/Controllers/Export/Pdf/RecruitmentController.2.2.cs
+File: Webs/HRM/Controllers/Export/Pdf/RecruitmentController.2.1.cs

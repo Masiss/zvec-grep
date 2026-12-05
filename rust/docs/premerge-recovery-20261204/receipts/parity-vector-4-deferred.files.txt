@@ -1,0 +1,10 @@
+File: Services/Service.AuthSharing/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs
+File: Webs/Recruitment/Controllers/Candi/CandidateController.cs
+File: Services/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs
+File: Webs/Recruitment/Controllers/Employee/AuthController.cs
+File: Webs/HRM/Models/ManageViewModels.cs
+File: Webs/CB/Models/ManageViewModels.cs
+File: Apps/CheckLogin/Program.cs
+File: Webs/HRM/App_Start/Startup.Auth.cs
+File: Services/Service.AuthSharing/Variables/EnumVariables.cs
+File: Services/Service.Core/Components/AuthComponent.cs

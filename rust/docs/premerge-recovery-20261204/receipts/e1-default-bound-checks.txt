@@ -1,0 +1,19 @@
+# E1 default policy + age backstop — checks (2026-12-05)
+# branch test/e1-wal-debt-20261205 @ 55330e02 (on recovery/e1-bounded-20261204)
+# binary: debug, bench/ext (one file), one edit per process, no policy env set
+
+full build (fresh index)      files 1 added          debt none   <- forced immediate
+edit 1                        1557 ms                 debt {"version":1,"dirty":15,"pending":1,"retry":false}
+edit 2                        1640 ms                 debt {... "pending":2 ...}
+edit 3                        1703 ms                 debt {... "pending":3 ...}
+edit 4                        3354 ms                 debt none   <- optimize ran at the bound
+
+# age backstop: storage::store::tests::stale_debt_settles_at_the_next_pass_even_under_a_bound
+#   bounded:8, one write (deferred), marker backdated past DEFAULT_MAX_AGE (24 h),
+#   next finalize settles it without a new write.
+# default policy: storage::maintenance::tests::the_default_policy_is_bounded_and_keeps_the_measured_bound
+
+tests
+storage::                                                  200 passed, 0 failed, 7 ignored
+storage::read_session::tests::wal_recovery (3 runs)          4 passed, 0 failed each
+cargo fmt --all -- --check                                 pass

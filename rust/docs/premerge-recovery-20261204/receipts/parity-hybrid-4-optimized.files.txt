@@ -1,0 +1,8 @@
+File: Webs/HRM/App_Start/Startup.Auth.cs
+File: Webs/Recruitment/Controllers/Candi/CandidateController.cs
+File: Webs/Recruitment/Controllers/Employee/AuthController.cs
+File: Webs/API/Providers/SimpleAuthorizationServerProvider.cs
+File: Services/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs
+File: Services/Service.AuthSharing/Executes/Employees/EmployeeAuths/EmployeeAuthOne.cs
+File: Webs/API/Startup.cs
+File: Services/Service.Core/Components/EmailComponent.cs

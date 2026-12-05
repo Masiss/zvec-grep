@@ -1,0 +1,10 @@
+File: Webs/HRM/App_Start/Startup.Auth.cs
+File: Webs/CB/assets/css/v2/components.css
+File: Services/Service.CB/Executes/Timekeepings/TimekeepingModels.cs
+File: Services/Service.Core/Components/EmailComponent.cs
+File: Services/Service.Core/Executes/Employees/EmployeeAuths/EmployeeAuthModels.cs
+File: Webs/API/Providers/SimpleAuthorizationServerProvider.cs
+File: Webs/Recruitment/Controllers/Candi/CandidateController.cs
+File: Webs/API/Startup.cs
+File: Webs/CB/assets/css/css/customize-wap.css
+File: Webs/CB/assets/css/customize-wap.css

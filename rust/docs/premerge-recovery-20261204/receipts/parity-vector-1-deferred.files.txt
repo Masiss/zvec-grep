@@ -1,0 +1,10 @@
+File: Webs/CB/assets/js/web/allowance/allowance-detail.js
+File: DBContexts/DBContext.CB/Entities/Allowance/CbAllowance.cs
+File: Services/Service.CB/Executes/Allowance/CbAllowanceDetails/CbAllowanceModels.cs
+File: DBContexts/DBContext.CB/Entities/Salary/CbSalary.cs
+File: Webs/HRM/Controllers/CB/AllowanceController.cs
+File: DBContexts/DBContext.CB/Entities/Report/CbReport.cs
+File: Services/Service.CB/Executes - Copy/Allowance/CbAllowanceDetails/CbAllowanceModels.cs
+File: Webs/CB/Controllers/AllowanceController.cs
+File: Webs/CB/Controllers/ReportController.cs
+File: Webs/HRM/Controllers/CB/ReportController.cs

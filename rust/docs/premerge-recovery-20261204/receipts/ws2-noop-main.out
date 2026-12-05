@@ -1,0 +1,26 @@
+Workspace index
+files	4417 scanned, 0 added, 0 modified, 0 retried, 4417 unchanged, 0 deleted, 0 failed
+skipped	binary 0, empty 2, too_large 0, unsupported 20
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Webs/CB/Controllers/Export/Pdf/IsignController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Webs/CB/Controllers/Export/Pdf/RequestController.cs: Empty
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/Apps/CheckLogin/CheckLogin.csproj: Unsupported
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.AuthSharing/DBContext.AuthSharing.csproj: Unsupported
+skipped file	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2/DBContexts/DBContext.CB/DBContext.CB.csproj: Unsupported
+entities	0
+duration	1s (1060ms)
+timing	index_scan	959392	4417
+timing	index_diff	8738	4417
+timing	index_delete_stale	0	0
+timing	index_optimize	5	1
+timing	index_reconcile_manifest_load	0	0
+timing	index_reconcile_manifest_hit	0	0
+timing	index_reconcile_manifest_miss	0	0
+timing	index_reconcile_vector_fetch	0	0
+timing	index_reconcile_embeddings_computed	0	0
+timing	index_reconcile_manifest_publish	0	0
+timing	index_reconcile_manifest_readback	0	0
+timing	index_reconcile_content_addressed_reused	0	0
+timing	index_embedding_requests	0	0
+timing	index_embedding_unique_inputs	0	0
+timing	index_embedding_cross_file_duplicates	0	0
+roots	/home/masis/src/.tmp/premerge-audit-20261204/bench/ws2

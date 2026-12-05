@@ -1,0 +1,28 @@
+# Maintenance acceptance (2026-12-05)
+
+Workspace: bench/ws2-cap (4,418 files, capped 20 k segments).
+
+20 one-file passes (5 earlier + 15 here):
+
+  start: fragments=9 entities=6 files=3
+  pass 6..20: fragments=9 entities=6 files=3-4
+  final: fragments=9 entities=6 files=3
+
+No segment growth; the files oscillation is dead-segment reclamation
+(EVACUATE/DROP), not a seal.
+
+Controlled garbage cycle: 1,800 of 2,993 .cs files edited (~40 %).
+
+  entities: seg 16 g=0.637, seg 21 g=0.583, seg 23 g=0.461
+            compact 3 segments, 23,964 live docs, 0.30 s
+  files:    seg 21 g=0.408, seg 68 g=0.500
+            compact 2 segments, 4,417 live docs, 0.63 s
+  drops:    dead segments (live=0)
+
+Pass wall: 70 s, CPU 115 %, peak RSS 1.35 GB. The GC stage is <1 s; the pass
+is dominated by embedding 1,800 files (~50 s), commit (~35 s) and manifest
+reconciliation (~10 s). Index 409 -> 509 MB from the new content; repeated
+cycles stay at 509 MB with a stable segment count.
+
+Verdict: acceptance conditions met (no growth on small passes; one bounded
+EVACUATE at >=40 % garbage; segmentation bounded).

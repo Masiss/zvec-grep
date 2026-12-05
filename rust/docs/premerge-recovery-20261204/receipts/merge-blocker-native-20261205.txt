@@ -1,0 +1,28 @@
+# Merge blocker: the GC code requires the patched native library
+
+The engine branch calls four C symbols that do not exist in the official
+zvec 0.8.1 prebuilt:
+
+  zvec_collection_maintenance_plan
+  zvec_collection_seal
+  zvec_collection_build_indexes
+  zvec_collection_optimize_segments
+
+Evidence:
+
+  nm -D lib/zvec-081/libzvec_c_api.so | grep -c maintenance_plan  -> 0
+  nm -D .local/native/zvec-native-build/lib/libzvec_c_api.so      -> 1
+
+The Rust dependency is `zvec-rust = "=0.8.1"` (crates.io), so `main` builds and
+links against the unpatched library. Merging the GC branch as-is would break
+that build (undefined symbols) unless the native patch ships.
+
+Options:
+
+1. Upstream the native patch (`gc-plan-api-native.patch` plus the WAL port) to
+   zvec and bump `zvec-rust` / `zvec-rust-build`; then merge normally.
+2. Make the four bindings runtime-optional (dlsym/GetProcAddress with a
+   capability check); without the symbols the engine keeps the old immediate
+   `optimize()` path. This keeps `main` buildable but only enables GC on hosts
+   with the patched library.
+3. Keep the branch unmerged until (1) or (2) is decided.

@@ -1,0 +1,10 @@
+File: Services/Service.CB/Executes - Copy/CbHealthCareRequests/CbHealthCareRequestModels.cs
+File: Services/Service.Maneuve/Executes/ManeuveEmployees/ManeuveEmployeeModels.cs
+File: Services/Service.Core/Executes/Employees/EmployeeExperiences/EmployeeExperienceModels.cs
+File: Services/Service.Core/Executes/General/Groups/GroupModels.cs
+File: Webs/API/Controllers/Employee/ContractController.cs
+File: Services/Service.Core/Executes/Employees/EmployeeDocuments/EmployeeDocumentModels.cs
+File: Services/Service.CB/Executes/CbHealthCareRequests/CbHealthCareRequestModels.cs
+File: Services/Service.AuthSharing/Variables/EnumVariables.cs
+File: Webs/HRM/Controllers/Employee/ContractLabor.2.1Controller.cs
+File: Services/Service.Core/Executes/Employees/EmployeeDependentPersons/EmployeeDependentPersonModels.cs

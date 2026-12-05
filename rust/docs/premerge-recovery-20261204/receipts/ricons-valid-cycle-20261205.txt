@@ -1,0 +1,28 @@
+# Ricons valid-cycle attempt (2026-12-05)
+# 6,500 of 9,993 .cs files edited, sequential one-collection GC, concurrency 1
+
+flush pass (GC disabled, ZVEC_RESEARCH_GC_MIN_RATIO_PCT=100)
+  wall 172 s, index 4.9 -> 5.4 GB
+  index_optimize 41.99 s (fragments 41.91 s)  <- index build for the new segments, NOT a merge
+
+sequential passes (ZG_GC_SEQUENTIAL=1, GC_MIN 40, EFF 50, budget 65536)
+  pass 1 fragments   wall 58.2 s  CPU 101 %  RSS 1.98 GB  index_optimize 0.35 s
+  pass 2 entities    wall 17.2 s  CPU 105 %  RSS 1.63 GB  index_optimize 0.25 s
+  pass 3 files       wall 17.8 s  CPU 100 %  RSS 1.62 GB  index_optimize 0.42 s
+  pass 4 directories wall 17.0 s  CPU 106 %  RSS 1.59 GB  index_optimize 0.09 s
+
+GC candidates were residual small segments:
+  seg=20 phys=11225 live=4004 g=0.643 eff=1.80
+  seg=18 phys=9163  live=3408 g=0.628 eff=1.69
+  drops: seg=22, seg=8, seg=11, seg=12
+
+Final: fragments 25, entities 22, files 3, directories 2; 5.4 GB.
+
+Reading:
+- The 65 k-doc base segments did NOT reach the 40 % threshold: only .cs files
+  were edited (65 % of .cs, but .cs is a fraction of the indexed content).
+- The GC merge itself is cheap (<0.5 s for ~4-7 k live docs). The 17-58 s wall
+  is dominated by the CLI pass: scan ~9.9 s, commit, model load, manifest work.
+  A warm daemon cycle avoids most of that.
+- To measure a full 65 k segment merge, edit all indexable types (~26 k files,
+  ~45 min) so the base segments cross 40 %.

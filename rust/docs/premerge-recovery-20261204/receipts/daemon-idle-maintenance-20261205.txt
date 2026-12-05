@@ -1,0 +1,27 @@
+# Daemon idle maintenance (2026-12-05)
+
+Engine (`fix/gc-stage1-20261205` @ 93d51df6):
+
+- `WorkspaceIndexService::maintain(root)`: workspace lock (2 s), read the
+  stored schema embeddings, open read-write, `finalize_writes()`, `close()`.
+- `EngineService::maintain` and `ZvecGrep::maintain` expose it to the daemon.
+- `storage::load_schema` re-exported as `pub(crate)`.
+
+Daemon:
+
+- `IndexExecutor::maintain` (default no-op) implemented by
+  `ZvecGrepIndexExecutor` via `engine.maintain`.
+- The lifecycle maintenance loop (1 min tick) calls
+  `settle_idle_maintenance()`: skips roots with an active index job, settles
+  roots whose `optimize.pending` mtime is >= 10 min old, one at a time.
+- Marker-age unit test added.
+
+Verification:
+
+- `zg-daemon workspace_runtime`: 57 passed / 0 failed.
+- `cargo check -p zg-engine -p zg-daemon`: clean (pre-existing warnings only).
+- Pre-existing failures: `controller::tests::*instance_lock*` and
+  `stdio::health_probe_timeout...` fail on the baseline too (verified by
+  stashing the daemon changes); not caused by this work.
+- The storage suite still needs `--test-threads=1` because the test-only
+  `SEGMENT_CAP_TEST_OVERRIDE` is process-global.
