@@ -91,24 +91,22 @@ candidate is the smallest evidence-backed step.
 
 ## Annex — index type: HNSW, IVF or exact (Flat)?
 
-"HNSW vs ANN" is a category error: HNSW **is** an ANN structure. The real choice
-is which native index zvec builds for the `embedding` field. zvec 0.8.1 exposes
-`Hnsw`, `Ivf`, `IvfRabitq`, `Flat`, `Diskann`, `Invert` and `Fts`; the engine
-hardcodes `IndexParams::hnsw(metric, 50, 500)` in `storage/fragments/mod.rs`, so
-changing it is a schema change and needs a rebuild.
+"HNSW vs ANN" is a category error: HNSW **is** an ANN structure. The choice is
+which native index zvec builds for `embedding`; the engine hardcodes
+`IndexParams::hnsw(metric, 50, 500)` in `storage/fragments/mod.rs`.
 
-| Option | Build/merge cost | Query | Fits this workload? |
-|---|---|---|---|
-| **HNSW (current)** | the expensive part: every optimize rebuilds the graph (`#246` full-collection optimize) | logarithmic, high recall at 732 k fragments | yes; the cost is a *cadence* problem, which E1 fixes |
-| IVF | cheaper to build than HNSW; still merges lists | probe-dependent recall; needs `nprobe` tuning | possible, unmeasured |
-| Flat (exact) | no graph; optimize becomes a cheap compaction | full scan of 732 k × 256 fp16 ≈ 375 MB per query (~0.1–0.3 s single-thread, parallelizable) | only if the corpus stays small and query latency budget is loose |
-| DiskANN | disk-resident graph; build cost still real | good for very large corpora | overkill here |
+This is **not an open lever**. HNSW was already compared against Flat in the M4
+cost-model point checks (1,024 and 10,000 docs, 256 dims, eight fixed top-10
+queries, `rust/docs/archive/v1/m4-incremental-native-index.md` §33): at 1k HNSW
+was slower on 6/8 pairs with saturated visits; at 10k it was 0.923 vs 1.062 ms
+median with 3/8 slower, wide spread and an unresolved 78/80 vs 80/80 hit
+discrepancy — the document explicitly says *"do not infer a stable win"*. The
+owner then closed the base+delta line and kept the single HNSW index (2026-11
+decision), recording base+Flat as noted-but-not-implemented. zvec exposes
+`Ivf`, `IvfRabitq`, `Flat`, `Diskann` and `Invert`, but the evidence does not
+support switching.
 
-Recommendation: **keep HNSW**. E1 removes 80 % of the incremental cost without
-changing retrieval semantics; switching index type trades a solved problem
-(cadence) for an unsolved one (query latency/recall) and requires a full rebuild.
-If the query side ever becomes the bound, the bounded experiment is: build a Flat
-index on a copy of the medium corpus, measure cold build, optimize cost, query
-p50/p95 and recall against the current HNSW index at the same `k`. Do not bundle
-that with the recovery work.
-
+Recommendation: **keep HNSW**. E1 removes ~80 % of the incremental cost without
+touching retrieval semantics or requiring a schema change. Reopening index-type
+work needs a product requirement (for example a corpus small enough that exact
+search is cheaper than maintaining a graph), not the maintenance cost.

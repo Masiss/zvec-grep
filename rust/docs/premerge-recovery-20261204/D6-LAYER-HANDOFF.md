@@ -30,7 +30,7 @@ measurement before code). Nothing here re-opens the RAG research line.
 |---|---|---|
 | Cross-pass reuse is alive and correct (566/567 reused on a line shift) | — | D3 §4 |
 | Backend build hash invalidates every manifest when `src/models` or `Cargo.lock` changes | RESEARCH/FIX | correct but costly after upgrades (full re-embed). Decide: keep strict identity, or version reuse per artifact instead of per source tree |
-| ASCII WordPiece / `encode_batch` optimization exists only as uncommitted files in `zvec-grep-pipeline-profile-20261204` | RESTORE | preserve as a patch, then qualify on a clean index; measured tokenizer wall −75…−80 %, process CPU −12 %, zero vector changes (see §5a); it does not touch maintenance |
+| ASCII WordPiece / `encode_batch` optimization | RESTORE (done) | branch `feat/ascii-wordpiece-20261205` `24234c9c`; 151,982 real lines, 0 mismatches; measured tokenizer wall −75…−80 %, process CPU −12 % (App. A) |
 | Model2Vec tokenizer truncation experiment | RESEARCH | deliberately deferred (`abdbb1d4`); needs identity + index qualification |
 | Vulkan/Metal/CUDA writes are rebuild-only | — | documented contract; query-only acceleration works |
 | cgroup-aware native pool sizing (`zvec_resources.rs`, `2e7d0f90`) | RESTORE | commit exists off `main`; directly addresses peak RSS |
@@ -119,45 +119,82 @@ archive `preserve/worktrees/20261204-213152-zvec-grep-pipeline-profile-20261204.
 contains the full diff. Restore as its own branch; do not mix it with storage
 work.
 
-## Appendix B — `verify_storage`: why it exists and what to do
+## Appendix B — `verify_storage`: rescue the mechanism, not just its cost
 
 `verify_storage` is **local**, not upstream: `ed973f6f` (2026-12-02) and
-`481721d2`, both from the audit branch, merged on 2026-12-03. Upstream `main`
-(0.3.1) has no `verify_storage`/`stored_index_unusable`.
+`481721d2`, merged on 2026-12-03. Upstream 0.3.1 has no such call.
 
-What it protects (from the commit's own measurements):
+What it protects (measured in those commits):
 
-- `zvec error InternalError: Failed to open scalar indexer` — one native
-  maintenance crash or damaged `scalar.*.ipc` made **every later `--index` fail
-  forever** until a manual `--rebuild`.
+- `zvec error InternalError: Failed to open scalar indexer` after a native
+  maintenance crash or a truncated `scalar.*.ipc` made **every later `--index`
+  fail forever** until a manual `--rebuild`.
 - A damaged fragment collection plus a clean-scan hit returned exit 0 with
   `0 scanned` and "No indexable files were found" while `--status` said
-  `storage unavailable` — a **false success over an unreadable index**.
+  `storage unavailable` — a false success over an unreadable index.
 - `481721d2` added `files`/`directories` reads because a damaged table still
-  produced a plausible status and could be skipped by the same cache.
+  produced a plausible status and was skipped by the same cache.
 
-So the intent is correct: never trust a stored index you cannot open, and never
-report success over one. The cost is the implementation: the probe runs
-**before every pass**, and opening fragment collections forces native index
-load (≈209 MB of the +226 MB RSS; D3 §5b), even when the pass is a no-op.
+The mechanism is right; only its **schedule** is wrong. Keep the function, the
+classification (`is_unusable_index`), the invalidation, the forced rebuild and
+`index_corruption_recovery` verbatim; change when it runs.
 
-Fix options, in increasing cost:
+### B1. Trust record (the core of the rescue)
 
-1. **Marker-gated probe (cheap, recommended).** Keep a small `storage.health`
-   record written after a successful full open (manifest generation + engine
-   version + last clean shutdown). Probe deeply only when the record is absent,
-   the generation moved, or the previous shutdown was unclean (crash/WAL
-   recovery). A clean-shutdown no-op skips the native open entirely.
-   This preserves both protected failure modes: a damaged collection cannot
-   have a matching clean-shutdown generation record, because the record is only
-   written after `verify_storage` passed.
-2. **Stream the probe.** Fold the checksum/first-row read into the pass's first
-   use of each collection instead of a separate preflight; a failure then
-   triggers the same invalidation + forced rebuild (the classification code is
-   already isolated in `is_unusable_index`).
-3. **Cheap preflight only.** Read the table rows (357 MB, −0.5 s) and skip the
-   native open; catch native open failures on first use. Does **not** catch a
-   damaged HNSW/FTS segment before the clean-scan decision, so pair with (1) or
-   (2) for the no-op path.
+Write `storage.health` atomically on clean close, after a verified open:
 
-Do not simply delete it: the two failure modes are real and were measured.
+```json
+{"version":1,"generation":"<manifest generation>","engine":"0.3.0-rc.3",
+ "native":"0.8.1","verified_at":"...","clean_shutdown":true,
+ "schema_sha256":"...","manifest_sha256":"..."}
+```
+
+Rules, mirroring the clean-scan contract that the codebase already uses:
+
+- **Remove the record before any in-place write or native maintenance.** A
+  crash therefore leaves no record, and the next pass verifies deeply.
+- Write it only after `verify_storage` passed and the close was clean.
+- A record whose generation/schema/manifest hash does not match the current
+  index is ignored (treated as absent).
+
+This keeps both protected failure modes: a damaged collection cannot carry a
+matching record, because the record is only written after a successful verify
+of exactly that state, and any write that could damage the index first removes
+it.
+
+### B2. Gating
+
+| Situation | Behaviour |
+|---|---|
+| Record matches, clean shutdown, pass is a no-op/clean-scan | skip the native open; trust the record |
+| Record matches, but the pass writes | no preflight: the pass opens the collections anyway, and that open is the check (failure → classify → invalidate → rebuild) |
+| Record missing / hash mismatch / last shutdown unclean | run today's full `verify_storage` before the pass |
+| Native or engine version changed | run the full check once, then record |
+
+Cadence backstop: run the full check anyway every N passes or T hours (bit rot
+is not observable through the record). A single counter in the record is
+enough; no new storage format.
+
+### B3. Why not replace it
+
+- Deleting it re-opens the bricked-index and false-success bugs.
+- Replacing it with a "cheap preflight" only (table rows) misses damaged
+  HNSW/FTS segments before the clean-scan decision.
+- Streaming the check into first use is a good complement for the write path,
+  but it does not cover the no-op path, which is exactly where the 226 MB is
+  spent.
+
+So the rescue is: **same function, same response, gated by a trust record and a
+cadence**, with the native open removed from the hot no-op path. Expected
+effect: no-op RSS back to ~148 MB and wall back to ~5.9 s on 16,848 files,
+while both original failure modes still rebuild.
+
+### B4. Tests to add
+
+1. clean shutdown + unchanged fingerprint → `verify_storage` not called
+   (instrument with a counter), no-op stays fast;
+2. truncated `scalar.0.ipc` with a stale/absent record → rebuild (the existing
+   corruption test);
+3. simulated crash (record removed mid-write) → deep verify next pass;
+4. N-pass cadence → deep verify fires;
+5. damaged `files` table with a matching-looking record → rebuild.

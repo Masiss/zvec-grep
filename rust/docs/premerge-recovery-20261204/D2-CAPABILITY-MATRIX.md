@@ -48,7 +48,7 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 | Reconciliation sidecars + compaction | M2 sidecars, `4ec2b73e` | present | present | PRESERVED_AND_ACTIVE | `ZGM2` compact encoding in `storage/manifest.rs` |
 | Readback binding of manifests to stored vectors | `d1e98b75` | present | present | PRESERVED_AND_ACTIVE | `bind_manifest_to_stored_vectors`; measured readback 45 ms for 566 vectors |
 | E8 Vulkan/Metal/CUDA embedding acceleration | `b565472e`, E8-P2 `58582d2` | present | present | PRESERVED_BUT_GATED | query-only; accelerator indexes are rebuild-only for writes (documented contract) |
-| ASCII WordPiece / `encode_batch` tokenizer optimization | uncommitted in `zvec-grep-pipeline-profile-20261204` | not present | not present | NEVER_MERGED | untracked `ascii_wordpiece.rs`; not in any commit |
+| ASCII WordPiece / `encode_batch` tokenizer optimization | uncommitted in `zvec-grep-pipeline-profile-20261204` | not present | not present | **RESTORED** | branch `feat/ascii-wordpiece-20261205` (`24234c9c`); 151,982 real lines, 99.7 % fast path, 0 mismatches (D6 App. A) |
 | Model2Vec "no truncation" tokenizer behavior | `work/upstream-audit-qualified-20261202` | not present | not present | INTENTIONALLY_DEFERRED | `abdbb1d4` reverts it pending index qualification; `main` never had it |
 | Embedding concurrency / worker limits | `05faa164`, `#329`, config | present | present | PRESERVED_AND_ACTIVE | `--embedding-concurrency`, per-backend limits |
 | cgroup-aware native pool sizing (memory limit + thread count) | `2e7d0f90` (off `main`) | absent | **absent from `main`** | NEVER_MERGED | commit exists only on `work/hold-unrequested-rag-20261203`; `zvec_resources.rs` |
@@ -112,7 +112,7 @@ compress. Qualification is the evidence that existed when the work was made.
 | cgroup-aware native pool config | `2e7d0f90` (cgroup v2 walk, memory/thread budget, 348 lines + tests) | committed on `main`, removed by the 2026-12-03 reset | **high** — independent commit | **RESTORE** after E1 |
 | ASCII WordPiece / `encode_batch` | uncommitted in the profiling worktree | never committed | medium: needs clean-index qualification | preserve patch, then qualify |
 | Model2Vec tokenizer truncation change | `work/upstream-audit-qualified-20261202` | intentionally deferred (`abdbb1d4`) | blocked on embedding identity | keep deferred |
-| Per-pass native fragment verification | `ed973f6f` (call) + pre-existing `verify_storage` (open) | introduced by the merge | **high** — move to cadence/stream, keep the intent | **FIX** (D3 §5b, D6 App. B) |
+| Per-pass native fragment verification | `ed973f6f` (call) + pre-existing `verify_storage` (open) | introduced by the merge | **high** — keep the function, gate it by a trust record + cadence | **RESCUE** (D3 §5b, D6 App. B) |
 | `#451` status serialization burst cost | `dc7ca336` | upstream fix, 8× burst latency | high — single-flight coalescing is designed | **FIX** |
 | Selective dirty mask | `ff4f4ac9` | bypassed: every replace touches all tables | not a lever | leave as is |
 | Graph extraction | graph tables present, extractors silent | bypassed by design | needs product + schema work | product decision |

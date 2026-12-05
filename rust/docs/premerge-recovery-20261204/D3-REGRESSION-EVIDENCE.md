@@ -118,6 +118,36 @@ These are exactly the classes of failure a blind cherry-pick would have shipped:
 the E1 branch's own tests passed without them because the lazy-open and
 clean-scan changes landed after the experiment.
 
+## 3c. E1 is a cadence change, not an algorithm change
+
+E1 does not touch extraction, fragmentation, embedding, deduplication, fusion or
+ranking, and it does not change the native `optimize()` implementation. It
+changes **when** the existing maintenance call runs and persists why it has not
+run yet. The semantic delta is that an index may legitimately be multi-segment
+between maintenance passes — a state the read path already handles (it is the
+state after a crash), but one that downstream code must not assume away.
+
+Interaction points reviewed:
+
+| Interaction | Why it matters | Status |
+|---|---|---|
+| Lazy fragment open (`ed973f6f`) | `needs_optimize()` returns `false` when the collection is not open, so it cannot see an incomplete index | safe: `finalize_writes` runs after the pass opened fragments for writing, so a writing pass still detects incompleteness; a crash without a write is covered by `retry:true` in the debt record; `93bf17f1` adapted the maintenance test to lazy open |
+| Clean-scan Hit | returns before storage opens, so debt was never settled | **was broken, fixed** in `7e580ae0` (§3b) |
+| Full build / staged publish | a fresh staged index was published unoptimized | **was broken, fixed** in `7e580ae0` (forced immediate) |
+| Read-only open | must never write a debt record or optimize | `plan_maintenance` is only reached from a read-write `finalize_writes`; `write()` rejects read-only |
+| Close | `close()` flushes but does not optimize | debt stays on disk; next open restores it; no data loss |
+| Crash mid-optimize | index may be incomplete | marker written with `retry:true` before native work; next open forces a full settle |
+| Downgrade to a pre-E1 binary | older code reads the marker's **existence** only | safe by construction: an older `main` sees `needs_optimize = true` and runs immediate maintenance on its next pass; the JSON body is ignored |
+| Upgrade from a legacy marker | old marker is an empty file | parse fails → `forced = needs_optimize` (true) → one immediate settle |
+| Public status/CLI | no consumer reads `needs_optimize` outside storage | verified: no `needs_optimize` reference in `zg-cli` or the status API |
+| Concurrent readers during deferral | reads must stay correct | same multi-segment query path as a post-crash index; unit tests assert FTS results while deferred |
+| WAL recovery (0.8.1) | recovery opens and may flush collections | **not covered by an E1 test** — add one crash-recovery test (truncate WAL with debt pending, reopen) before defaulting |
+
+The algorithmic consequence is the drift already measured (§5): FTS is exact and
+identical, vector top-10 identical 4/4, hybrid 3/4 with one file leaving the
+top-10. That is a property of an approximate, multi-segment index, not of a
+changed algorithm.
+
 ## 4. Medium corpus (4,417 files, 366 MB index) — independent build
 
 Cold-built by the audit with the clean `main` binary (so reuse identities are
