@@ -47,17 +47,18 @@ the shelf.
 
 | Field | Value |
 |---|---|
-| Branch | `recovery/e1-bounded-20261204` — one commit directly on `main` `e783d594`, engine files only (`storage/maintenance.rs`, `storage/mod.rs`, `storage/store/mod.rs`, `storage/store/tests.rs`). The per-commit port history lives on `audit/e1-bounded-port-20261204` |
+| Branch | `recovery/e1-bounded-20261204` — two commits on `main` `e783d594` (`6145c891` recovery, `7e580ae0` hardening), engine files only (`storage/maintenance.rs`, `storage/mod.rs`, `storage/store/mod.rs`, `storage/store/tests.rs`, `pipelines/indexing/service.rs`). The per-commit port history lives on `audit/e1-bounded-port-20261204` |
 | Base | `e783d594` (`main`); the measurement-instrumentation commit exists only on the audit branch |
 | Original commits | `cc567c47` (policy + debt record), `f152526c` (bench knob), `0a09b71a` (debt restored across sessions), `90de9d68` (crash/concurrency tests), `47cb38b4` (clippy), plus one test-helper adaptation for lazy fragment open |
 | Recovered capability | `MaintenancePolicy` (`immediate` default, `scalar-deferred:K`, `bounded:K` via `ZVEC_GREP_MAINTENANCE_POLICY`), durable `{version,dirty,pending,retry}` debt record in `optimize.pending`, per-pass planning, settlement that keeps debt from concurrent writes, fail-safe legacy marker |
 | Retained upstream changes | all of `main` (`#380/#381/#396/#409/#451/#456`, skipped content, rebuild probe, table verification) — the candidate is `main` + E1 only |
 | Known missing | no CLI entry point to settle debt without a write; no age/time trigger; default remains `immediate`; no native segment statistics; ANN parity only sampled (D3 §6) |
-| Tests | on the clean branch: `cargo test -p zg-engine --lib storage::store::tests::` → **54 passed, 0 failed, 6 ignored**; `cargo fmt --all -- --check` → pass; functional check `ZVEC_GREP_MAINTENANCE_POLICY=bounded:4` on the medium corpus wrote `{version:1,dirty:15,pending:1,retry:false}` and skipped optimize (2.7 s pass, receipt `clean-branch-bounded-check.out`) |
+| Tests | on the clean branch: `cargo test -p zg-engine --lib storage::store::tests::` → **55 passed, 0 failed, 6 ignored**; `cargo fmt --all -- --check` → pass; functional checks in `receipts/e1-hardening-checks.txt` |
 | Measured result (Ricons-derived, 2.72 GB index, one-file edit) | pipeline **39.99 s → 9.87 s**, optimize **33.5 s → 0.039 s**, peak RSS **1.95 GB → 0.56 GB**, FS output **5.95 M → 92 k blocks**; 4-edit amortized **15.3 s/edit** vs ~50 s |
 | Measured result (medium corpus) | line-shift edit **6.77 s → 2.01 s**, optimize **4.71 s → 0.004 s**, RSS **949 MB → 452 MB**, FS **802 k → 37 k blocks** |
 | Behaviour risk | deferred states answer queries; FTS/vector top-10 identical on 4/4 queries, hybrid 3/4 (one file lost from top 10); index growth +0.68 % after 3 deferred edits at 2.7 GB |
-| Blockers before production | policy default and rollout decision (owner); acceptance of ANN drift; catch-up trigger design; receipt at release scale |
+| Re-assessment findings (both fixed in `7e580ae0`) | (1) a bounded policy also deferred a **full build**, leaving the fresh index unoptimized — now `force_maintenance()` is set on rebuild; (2) a **clean-scan Hit** short-circuited before storage opened and stranded a debt record even under `immediate` — the marker now blocks the Hit. Verified: full build clears debt; an immediate no-op with debt catches up (990 ms vs a 5 ms hit) |
+| Remaining blockers | policy default and rollout decision (owner); acceptance of ANN drift; `--maintain` entry point; age trigger; release-profile receipt |
 
 The candidate is deliberately **not** merged into `main` and defaults to today's
 behavior. Setting `ZVEC_GREP_MAINTENANCE_POLICY=bounded:4` is what changes the
@@ -87,3 +88,27 @@ candidate is the smallest evidence-backed step.
    embedding-input/projection path above noise.
 6. Keep the staged-publish-for-incremental design as the next durability item
    (D4 §4), separate from maintenance.
+
+## Annex — index type: HNSW, IVF or exact (Flat)?
+
+"HNSW vs ANN" is a category error: HNSW **is** an ANN structure. The real choice
+is which native index zvec builds for the `embedding` field. zvec 0.8.1 exposes
+`Hnsw`, `Ivf`, `IvfRabitq`, `Flat`, `Diskann`, `Invert` and `Fts`; the engine
+hardcodes `IndexParams::hnsw(metric, 50, 500)` in `storage/fragments/mod.rs`, so
+changing it is a schema change and needs a rebuild.
+
+| Option | Build/merge cost | Query | Fits this workload? |
+|---|---|---|---|
+| **HNSW (current)** | the expensive part: every optimize rebuilds the graph (`#246` full-collection optimize) | logarithmic, high recall at 732 k fragments | yes; the cost is a *cadence* problem, which E1 fixes |
+| IVF | cheaper to build than HNSW; still merges lists | probe-dependent recall; needs `nprobe` tuning | possible, unmeasured |
+| Flat (exact) | no graph; optimize becomes a cheap compaction | full scan of 732 k × 256 fp16 ≈ 375 MB per query (~0.1–0.3 s single-thread, parallelizable) | only if the corpus stays small and query latency budget is loose |
+| DiskANN | disk-resident graph; build cost still real | good for very large corpora | overkill here |
+
+Recommendation: **keep HNSW**. E1 removes 80 % of the incremental cost without
+changing retrieval semantics; switching index type trades a solved problem
+(cadence) for an unsolved one (query latency/recall) and requires a full rebuild.
+If the query side ever becomes the bound, the bounded experiment is: build a Flat
+index on a copy of the medium corpus, measure cold build, optimize cost, query
+p50/p95 and recall against the current HNSW index at the same `k`. Do not bundle
+that with the recovery work.
+

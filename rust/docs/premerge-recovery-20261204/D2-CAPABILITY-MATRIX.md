@@ -79,7 +79,7 @@ Classifications: `PRESERVED_AND_ACTIVE`, `PRESERVED_BUT_CHANGED`,
 | Parallel scalar-collection optimize | `00b19fa1` | present | present | PRESERVED_AND_ACTIVE | `optimize_dirty` scoped threads |
 | Fragment optimize outside the state lock | recovery line | present | present | PRESERVED_AND_ACTIVE | `finalize_writes_detailed` |
 | M3-B fragment/scalar overlap | `5ac1b016` | reverted | absent | INTENTIONALLY_REVERTED | `0981a782` – raised concurrent-reader latency |
-| **Bounded/deferred maintenance with durable debt** | E1 `cc567c47`…`47cb38b4` | **experimental, not merged** | absent | **NEVER_MERGED** | explicitly excluded at E8-P2 ("E1 deferred maintenance … not introduced"); ported and measured in D3 §4 |
+| **Bounded/deferred maintenance with durable debt** | E1 `cc567c47`…`47cb38b4` | **experimental, not merged** | absent on `main`; ported on `recovery/e1-bounded-20261204` | **NEVER_MERGED** | explicitly excluded at E8-P2; ported, re-assessed and hardened in D3 §3b/§4 |
 | Selective per-collection optimize policy | E1 `scalar-deferred:K` | experimental | absent | NEVER_MERGED | same branch; no wall gain in E1's own measurement |
 | Maintenance trigger without a write | E1 `ZVEC_GREP_MAINTENANCE_FORCE` (harness) | experimental | absent | NEVER_MERGED | no CLI entry point exists on `main` |
 | HNSW construction parameters | `M=50`, `efConstruction=500` | present | present | PRESERVED_AND_ACTIVE | `fragments/mod.rs`; HNSW FP32 trial closed by owner |
@@ -112,7 +112,7 @@ compress. Qualification is the evidence that existed when the work was made.
 | cgroup-aware native pool config | `2e7d0f90` (cgroup v2 walk, memory/thread budget, 348 lines + tests) | committed on `main`, removed by the 2026-12-03 reset | **high** — independent commit | **RESTORE** after E1 |
 | ASCII WordPiece / `encode_batch` | uncommitted in the profiling worktree | never committed | medium: needs clean-index qualification | preserve patch, then qualify |
 | Model2Vec tokenizer truncation change | `work/upstream-audit-qualified-20261202` | intentionally deferred (`abdbb1d4`) | blocked on embedding identity | keep deferred |
-| Per-pass native fragment verification | `ed973f6f` (call) + pre-existing `verify_storage` (open) | introduced by the merge | **high** — move to cadence/stream, keep the intent | **FIX** (D3 §5b, D6 §1) |
+| Per-pass native fragment verification | `ed973f6f` (call) + pre-existing `verify_storage` (open) | introduced by the merge | **high** — move to cadence/stream, keep the intent | **FIX** (D3 §5b, D6 App. B) |
 | `#451` status serialization burst cost | `dc7ca336` | upstream fix, 8× burst latency | high — single-flight coalescing is designed | **FIX** |
 | Selective dirty mask | `ff4f4ac9` | bypassed: every replace touches all tables | not a lever | leave as is |
 | Graph extraction | graph tables present, extractors silent | bypassed by design | needs product + schema work | product decision |

@@ -1,0 +1,19 @@
+# E1 port re-assessment: two gaps and their fixes (2026-12-05)
+# binary: recovery/e1-bounded-20261204 @ 7e580ae0 + parent, tiny fixture (bench/ext: lower.cs + Upper.CS)
+
+## Before the fix
+# full build with ZVEC_GREP_MAINTENANCE_POLICY=bounded:4
+files 1 added; duration 657 ms; debt {"version":1,"dirty":15,"pending":1,"retry":false}  <-- fresh index unoptimized
+# then immediate no-op
+files 0 scanned; duration 0 ms; debt unchanged  <-- clean-scan hit stranded the debt
+
+## After the fix (7e580ae0)
+# full build with bounded:4
+files 1 added; duration 1191 ms; debt none  <-- forced immediate on rebuild
+# bounded incremental write
+files 1 modified; duration 761 ms; debt {"version":1,"dirty":15,"pending":1,"retry":false}
+# immediate no-op
+files 1 unchanged (scanned); duration 990 ms; debt none  <-- caught up instead of a 5 ms hit
+
+## Tests
+storage::store::tests: 55 passed, 0 failed, 6 ignored (added force_maintenance_overrides_a_deferring_policy)

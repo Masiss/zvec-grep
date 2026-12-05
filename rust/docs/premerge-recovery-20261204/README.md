@@ -13,7 +13,9 @@ collections after every writing pass; it is identical before and after the merge
 and scales with index size. The historical fix — durable bounded maintenance
 (E1) — was never merged. It ports cleanly onto `main`, and on the Ricons-scale
 index it turns a one-file edit from **39.99–53.68 s / 1.95 GB / ≈3 GB of writes**
-into **9.87 s / 0.56 GB / 47 MB**, with 54 storage tests green.
+into **9.87 s / 0.56 GB / 47 MB**, with 55 storage tests green. Two port gaps
+(full builds deferring themselves, and clean-scan stranding debt) were found in
+re-assessment and fixed in `7e580ae0` (D3 §3b).
 
 ## Deliverables
 
@@ -121,7 +123,7 @@ Yes, `audit/e1-bounded-port-20261204`: `main` + E1, default `immediate`
 | Peak RSS | 1.95 GB | **0.56 GB** |
 | FS output blocks | ≈5.95 M | **92 k** |
 | 4-edit amortized cost | ~50 s/edit | **15.3 s/edit** |
-| Storage tests | — | 54 passed / 0 failed / 6 ignored |
+| Storage tests | — | 55 passed / 0 failed / 6 ignored |
 
 Trade-offs measured, not hidden: index grows +0.68 % after 3 deferred edits at
 2.7 GB; FTS/vector top-10 identical on 4/4 parity queries, hybrid 3/4 (one file

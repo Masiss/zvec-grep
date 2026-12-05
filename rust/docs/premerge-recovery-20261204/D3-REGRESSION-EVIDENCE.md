@@ -97,6 +97,27 @@ Index size across the same sequence (bytes, `du -sb`):
 | after deferred edit 3 | 2,733,865,409 | +0.68 % |
 | after catch-up | 2,717,734,079 | +0.09 % |
 
+## 3b. E1 re-assessment — two gaps found and fixed
+
+The port was reviewed against the production paths before recommending it. Two
+defects were found, both caused by interactions with capabilities that did not
+exist when E1 was written (2026-11-10):
+
+| Gap | Mechanism | Observed | Fix |
+|---|---|---|---|
+| Full builds deferred | the env policy applies to every pass, so a fresh/`--rebuild` index was left unoptimized with a debt record | `--index` on a fresh fixture with `bounded:4`: 657 ms, debt `{dirty:15,pending:1}` | `IndexStore::force_maintenance()` set when the pass is a rebuild |
+| Clean-scan stranded debt | `begin_clean_scan` returns a Hit before storage is opened, so a pending debt record (e.g. after an interrupted maintenance pass) was never settled — even under `immediate` | after the deferred build, an `immediate` no-op returned in **0 ms / 0 scanned** and left the debt | skip the Hit when `optimize.pending` exists |
+
+Verified after the fix (`receipts/e1-hardening-checks.txt`): full build under
+`bounded:4` ends with no debt (1191 ms); a bounded incremental write records
+`pending:1`; the following immediate no-op scans, optimizes and clears the debt
+(990 ms instead of a 5 ms cache hit). `storage::store` tests: 55 passed / 0
+failed / 6 ignored.
+
+These are exactly the classes of failure a blind cherry-pick would have shipped:
+the E1 branch's own tests passed without them because the lazy-open and
+clean-scan changes landed after the experiment.
+
 ## 4. Medium corpus (4,417 files, 366 MB index) — independent build
 
 Cold-built by the audit with the clean `main` binary (so reuse identities are
@@ -238,5 +259,5 @@ their exact commands in the audit session log. Branches:
 - `audit/premerge-b463708e-20261204` — pre-merge tree + same instrumentation;
 - `audit/e1-bounded-port-20261204` — `main` + E1 commits, default `immediate`,
   tested (54 passed / 0 failed / 6 ignored in `storage::store`);
-- `recovery/e1-bounded-20261204` — the same engine tree as one commit on `main`
-  (no instrumentation, no docs).
+- `recovery/e1-bounded-20261204` — the same engine tree as two commits on `main`
+  (`6145c891` recovery, `7e580ae0` hardening; no instrumentation, no docs).
