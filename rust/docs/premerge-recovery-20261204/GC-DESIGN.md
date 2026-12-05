@@ -164,3 +164,61 @@ property the current full-merge design lacks.
   "Optimizing Space Amplification in RocksDB" (CIDR 2017).
 - ScyllaDB: "Choose a Compaction Strategy"; "Maximizing Disk Utilization with
   Incremental Compaction"; "Incremental Compaction 2.0".
+
+## 9. Spike results (2026-12-05)
+
+Implementation: `receipts/gc-spike-native.patch` (only `build_compact_task`),
+rebuilt profile library, two env knobs:
+
+- `ZVEC_RESEARCH_GC_MIN_RATIO_PCT` — garbage threshold (0 disables the branch).
+- `ZVEC_RESEARCH_GC_BUDGET_DOCS` — per-run budget in docs (default 131072).
+
+Selection: per segment `g = 1 - live/physical`; candidates with `g >= min`,
+sorted by `g / (1 - g)`; take while the doc budget allows; compact that set with
+the delete filter (purges tombstones); build missing indexes on the rest. A
+segment larger than the budget is skipped as oversized.
+
+### Medium (373 MB, 1,500 of 2,993 `.cs` files edited, one flush pass)
+
+| | before GC | after GC |
+|---|---:|---:|
+| index size | 486 MB | **373 MB (−113 MB, −23 %)** |
+| segment dirs | 3 | 4 |
+| query p50 (in-process) | — | **0.19 ms** (p95 0.33, max 1.43) |
+
+Selected segments (logs):
+
+```
+fragments  seg=21 phys=83007 live=51923 g=0.374 roi=0.60
+entities   seg=11 phys=66367 live=40583 g=0.389 roi=0.64
+files/dirs 3 segments, 7443 docs
+```
+
+`index_optimize` 19.2 s (fragments 18.2 s, entities 0.95 s, files 0.97 s).
+Clean segments were not touched. Reclaimed 113 MB by copying ~97 k live docs:
+write amplification for the cycle ≈ 1.6–1.7, versus a full merge that would
+rewrite all 486 MB including the ~330 MB clean part.
+
+Steady state (next pass): only 1–2 doc segments were dirty; `index_optimize`
+**12 µs**.
+
+### Ricons (4.6 GB)
+
+One edit leaves `g < 0.3 %`, so nothing is selected — correct. The base segment
+holds 1.1 M docs, far above the 131 k doc budget; if it were dirty it would be
+**skipped as oversized**. That is the case the one-time split must remove.
+
+### Pathology observed
+
+Native `optimize()` seals the writing segment on **every** call, so each pass
+adds a segment and repeated passes create tiny 1–2 doc segments. The production
+path must not use optimize as the GC vehicle: flush per pass (no seal), seal
+only when the writing segment reaches the size cap, and run GC on the sealed
+segments.
+
+### Verdict
+
+Garbage-first selection with a per-run budget works and recovers the garbage
+without touching clean segments. Remaining work before the design is complete:
+split the legacy base, expose the segment cap, and run GC as a daemon lane
+rather than through `optimize()`.
