@@ -121,7 +121,10 @@ work.
 
 ## Appendix B — `verify_storage`: rescue the mechanism, not just its cost
 
-**Implemented** on `fix/verify-trust-20261205` (`3e1eb6b9`). Measured on
+**Implemented** on `fix/verify-trust-20261205` (`3e1eb6b9`). Composes with the
+other two branches: E1 + ASCII merge with no conflicts; adding the verification
+gate leaves one trivial conflict in `storage/mod.rs` (two module declarations),
+and the combined tree passes 199 storage tests and the tokenizer suite. Measured on
 `bench/ws2` (4,417 files, 373 MB): **314–318 MB RSS before, 115–120 MB with a
 trusted record**; the probe alone is 420–460 ms (wall differences are inside
 host noise on this shared workstation). Tests: 190 storage

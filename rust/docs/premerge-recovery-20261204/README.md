@@ -34,7 +34,8 @@ Follow-ups already started from this audit: `recovery/e1-bounded-20261204`
 (tokenizer, `24234c9c`, 791 engine tests) and `fix/verify-trust-20261205`
 (`3e1eb6b9`, verification gate: 314–318 MB → 115–120 MB RSS on a no-op,
 probe 420–460 ms).
-The verification design is in D6 App. B.
+The verification design is in D6 App. B. Merge check: E1 + ASCII are
+conflict-free; adding the gate needs one line resolved in `storage/mod.rs`.
 
 ## Direct answers
 
