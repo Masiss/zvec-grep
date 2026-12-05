@@ -153,6 +153,9 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v6
         with:
@@ -187,6 +190,9 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v6
         with:
@@ -216,10 +222,13 @@ jobs:
   native-sdk-windows:
     name: native SDK (Windows x64)
     needs: source
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 180
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v6
         with:
@@ -398,6 +407,7 @@ jobs:
           esac
       - name: Verify the patched zvec SDK
         if: runner.os != 'Windows'
+        working-directory: .
         run: bash native/verify.sh "$GITHUB_WORKSPACE/native-sdk"
       - uses: actions/setup-python@v6
         with:
