@@ -165,6 +165,8 @@ struct StoreState {
     /// Number of accepted writes since the storage was opened. `close` uses it
     /// to skip the native flush for a session that changed nothing.
     writes: u64,
+    /// Round-robin cursor for sequential GC (one collection per cycle).
+    gc_cursor: u8,
     optimizing: bool,
     closed: bool,
 }
@@ -327,6 +329,7 @@ impl IndexStore {
                 dirty: if needs_optimize { DIRTY_ALL } else { 0 },
                 write_generation: 0,
                 writes: 0,
+                gc_cursor: 0,
                 optimizing: false,
                 closed: false,
             }),
@@ -698,6 +701,7 @@ impl IndexStore {
             .maintenance
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let sequential = gc_sequential_enabled();
         let work = self.write(|state| {
             if state.optimizing {
                 return Ok(None);
@@ -710,13 +714,35 @@ impl IndexStore {
                     state.dirty |= DIRTY_FRAGMENTS;
                 }
                 write_record(&state.optimize_marker, b"")?;
+                let target = if sequential {
+                    // The cursor is persisted so CLI passes (one process per
+                    // pass) and daemon restarts rotate instead of always
+                    // starting at fragments.
+                    let cursor_path = state.optimize_marker.with_file_name("gc.cursor");
+                    let mut cursor = std::fs::read(&cursor_path)
+                        .ok()
+                        .and_then(|bytes| bytes.first().copied())
+                        .filter(|value| *value < 4)
+                        .unwrap_or(state.gc_cursor);
+                    let target = next_gc_target(state.dirty, &mut cursor);
+                    state.gc_cursor = cursor;
+                    let _ = std::fs::write(&cursor_path, [cursor]);
+                    target
+                } else {
+                    state.dirty
+                };
                 let fragments =
-                    (state.dirty & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
-                return Ok(Some((fragments, state.dirty, state.write_generation)));
+                    (target & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
+                return Ok(Some((
+                    fragments,
+                    target,
+                    state.dirty,
+                    state.write_generation,
+                )));
             }
             Ok(None)
         })?;
-        let Some((fragments, dirty, generation)) = work else {
+        let Some((fragments, target, dirty, generation)) = work else {
             return Ok(Vec::new());
         };
         let fragment_started = Instant::now();
@@ -730,20 +756,42 @@ impl IndexStore {
         }
         self.write(|state| {
             let mut dirty_timings = Vec::new();
+            let mut optimized_bits = if fragments.is_some() {
+                DIRTY_FRAGMENTS
+            } else {
+                0
+            };
             let result = fragment_result.and_then(|()| {
-                optimize_with_backoff(|| optimize_dirty(state, dirty, &mut dirty_timings))
+                if sequential {
+                    if fragments.is_some() {
+                        // One collection per cycle: fragments finished, leave
+                        // the scalar dirty bits for the next pass.
+                        return Ok(());
+                    }
+                    optimize_with_backoff(|| {
+                        let bit = optimize_one(state, target, &mut dirty_timings)?;
+                        optimized_bits |= bit;
+                        Ok(())
+                    })
+                } else {
+                    optimize_with_backoff(|| optimize_dirty(state, dirty, &mut dirty_timings))
+                }
             });
             stage_timings.extend(dirty_timings);
             state.optimizing = false;
             match result {
                 Ok(()) => {
+                    if !sequential {
+                        optimized_bits = dirty;
+                    }
+                    state.dirty &= !optimized_bits;
+                    let pending = state.dirty != 0 || state.fragments.needs_optimize()?;
                     // A concurrent write after the snapshot keeps the debt.
-                    if state.write_generation == generation {
+                    if state.write_generation == generation && !pending {
                         fs::remove_file(&state.optimize_marker).map_err(|error| {
                             io_error("clear pending optimization", &state.optimize_marker, &error)
                         })?;
                         state.needs_optimize = false;
-                        state.dirty = 0;
                     }
                     Ok(stage_timings)
                 }
@@ -869,6 +917,62 @@ fn optimize_with_backoff(mut operation: impl FnMut() -> EngineResult<()>) -> Eng
             Err(error) => return Err(error),
         }
     }
+}
+
+fn next_gc_target(dirty: u8, cursor: &mut u8) -> u8 {
+    const ORDER: [u8; 4] = [
+        DIRTY_FRAGMENTS,
+        DIRTY_ENTITIES,
+        DIRTY_FILES,
+        DIRTY_DIRECTORIES,
+    ];
+    for offset in 0..ORDER.len() {
+        let index = (usize::from(*cursor) + offset) % ORDER.len();
+        let bit = ORDER[index];
+        if dirty & bit != 0 {
+            *cursor = u8::try_from((index + 1) % ORDER.len()).unwrap_or(0);
+            return bit;
+        }
+    }
+    0
+}
+
+fn gc_sequential_enabled() -> bool {
+    std::env::var_os("ZG_GC_SEQUENTIAL").is_some()
+}
+
+/// Optimize exactly one dirty scalar collection, in priority order.
+fn optimize_one(
+    state: &StoreState,
+    dirty: u8,
+    timings: &mut Vec<(String, Duration)>,
+) -> EngineResult<u8> {
+    let (bit, name, operation): (u8, &str, Box<dyn FnOnce() -> EngineResult<()> + '_>) =
+        if dirty & DIRTY_DIRECTORIES != 0 {
+            (
+                DIRTY_DIRECTORIES,
+                "index_optimize_directories",
+                Box::new(|| state.directories.optimize()),
+            )
+        } else if dirty & DIRTY_ENTITIES != 0 {
+            (
+                DIRTY_ENTITIES,
+                "index_optimize_entities",
+                Box::new(|| state.entities.optimize()),
+            )
+        } else if dirty & DIRTY_FILES != 0 {
+            (
+                DIRTY_FILES,
+                "index_optimize_files",
+                Box::new(|| state.files.optimize()),
+            )
+        } else {
+            return Ok(0);
+        };
+    let started = Instant::now();
+    let result = operation();
+    timings.push((name.to_owned(), started.elapsed()));
+    result.map(|()| bit)
 }
 
 fn optimize_dirty(
