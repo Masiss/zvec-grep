@@ -136,6 +136,7 @@ Interaction points reviewed:
 | Full build / staged publish | a fresh staged index was published unoptimized | **was broken, fixed** in `7e580ae0` (forced immediate) |
 | Read-only open | must never write a debt record or optimize | `plan_maintenance` is only reached from a read-write `finalize_writes`; `write()` rejects read-only |
 | Close | `close()` flushes but does not optimize | debt stays on disk; next open restores it; no data loss |
+| Debt age | a workspace that stops writing could stay unoptimized forever | 24 h backstop (`debt_is_stale`), evaluated on the next pass; an idle workspace still needs `--maintain` |
 | Crash mid-optimize | index may be incomplete | marker written with `retry:true` before native work; next open forces a full settle |
 | Downgrade to a pre-E1 binary | older code reads the marker's **existence** only | safe by construction: an older `main` sees `needs_optimize = true` and runs immediate maintenance on its next pass; the JSON body is ignored |
 | Upgrade from a legacy marker | old marker is an empty file | parse fails → `forced = needs_optimize` (true) → one immediate settle |

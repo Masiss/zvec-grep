@@ -30,7 +30,8 @@ re-assessment and fixed in `7e580ae0` (D3 §3b).
 | `receipts/` | raw `.out`/`.time` files, query parity lists, binary hashes (`MANIFEST.md`), E1 hardening checks |
 
 Follow-ups already started from this audit: `recovery/e1-bounded-20261204`
-(engine, two commits, 55 storage tests) and `feat/ascii-wordpiece-20261205`
+(engine; now defaults to `bounded:4` incremental maintenance with a 24 h age
+backstop, `55330e02`) and `feat/ascii-wordpiece-20261205`
 (tokenizer, `24234c9c`, 791 engine tests) and `fix/verify-trust-20261205`
 (`3e1eb6b9`, verification gate: 314–318 MB → 115–120 MB RSS on a no-op,
 probe 420–460 ms).
