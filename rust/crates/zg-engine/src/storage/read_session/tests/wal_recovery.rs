@@ -36,6 +36,13 @@ fn interrupted_incremental_writer(root: &Path) -> ! {
     storage
         .update_file_snapshot(&file)
         .expect("save source timestamp");
+    if std::env::var_os("ZG_TEST_DEFERRED_DEBT").is_some_and(|value| value == "1") {
+        // Leave a clean deferral (retry=false) in optimize.pending, then park
+        // without closing so the native WAL stays pending as well.
+        storage
+            .finalize_writes()
+            .expect("record deferred maintenance debt");
+    }
     fs::write(layout.temp_dir().join("wal-ready"), b"ready").expect("signal WAL written");
     // The parent kills us without running native destructors, including on Windows.
     loop {
@@ -44,6 +51,10 @@ fn interrupted_incremental_writer(root: &Path) -> ! {
 }
 
 fn interrupt_incremental_write(fixture: &Fixture) {
+    interrupt_incremental_write_with(fixture, false);
+}
+
+fn interrupt_incremental_write_with(fixture: &Fixture, deferred: bool) {
     fs::create_dir_all(fixture.layout.temp_dir()).expect("temporary data");
     let log_path = fixture.layout.temp_dir().join("wal-child.log");
     let ready = fixture.layout.temp_dir().join("wal-ready");
@@ -55,6 +66,8 @@ fn interrupt_incremental_write(fixture: &Fixture) {
                 CHILD_ROOT,
                 fixture.layout.storage_dir().parent().expect("source root"),
             )
+            .env("ZG_TEST_DEFERRED_DEBT", if deferred { "1" } else { "0" })
+            .env("ZVEC_GREP_MAINTENANCE_POLICY", "bounded:4")
             .stdin(Stdio::null())
             .stderr(log.try_clone().expect("child error output"))
             .stdout(log)
@@ -118,6 +131,54 @@ async fn first_search_recovers_interrupted_incremental_wal() {
         assert_eq!(result.items.len(), 1, "recovered incremental content");
         assert_eq!(models.snapshot().cached_runtimes, 0, "no reindex is needed");
     }
+}
+
+#[tokio::test]
+async fn interrupted_wal_keeps_deferred_debt_and_settles_after_recovery() {
+    let fixture = Fixture::new();
+    let (_manifest, mut options) = fixture.publish();
+    interrupt_incremental_write_with(&fixture, true);
+    assert_wal_pending(&fixture);
+
+    let marker = fixture.storage_home.join("optimize.pending");
+    let debt = fs::read_to_string(&marker).expect("deferred debt after the kill");
+    assert!(debt.contains("\"pending\":1"), "debt: {debt}");
+    assert!(debt.contains("\"retry\":false"), "clean deferral: {debt}");
+
+    // The first read recovers the WAL and serves the recovered row.
+    options.routes[0].query = "vineyard".into();
+    let indexing = WorkspaceIndexService::new();
+    let models = ModelRuntimeManager::new();
+    let result = context(&indexing, &models, &options, None, false)
+        .await
+        .expect("first search recovers the interrupted WAL");
+    assert_eq!(result.items.len(), 1);
+
+    // Recovery must not discard maintenance that was already owed.
+    assert_eq!(
+        fs::read_to_string(&marker).expect("debt after recovery"),
+        debt
+    );
+
+    // A later write session settles the debt; the next finalize has nothing to do.
+    let _lock = acquire_workspace_lock(&fixture.layout, LockMode::Exclusive, "test.settle")
+        .expect("exclusive lock");
+    let storage = IndexStore::open(WorkspaceIndexStorageOptions::ReadWrite {
+        storage_path: fixture.storage_home.clone(),
+        embeddings: vec![schema()],
+    })
+    .expect("writable storage");
+    storage.force_maintenance().expect("force maintenance");
+    storage.finalize_writes().expect("settle deferred debt");
+    assert!(!marker.exists(), "debt cleared after the settle pass");
+    assert!(
+        storage
+            .finalize_writes_detailed()
+            .expect("no-op finalize")
+            .is_empty(),
+        "nothing left to maintain"
+    );
+    storage.close().expect("close storage");
 }
 
 #[tokio::test]
