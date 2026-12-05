@@ -165,15 +165,18 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates git ninja-build build-essential python3-pip ccache patch
+            ca-certificates git ninja-build build-essential python3-pip ccache patch gcc-10 g++-10
           pip3 install --no-cache-dir cmake==3.31.6
       - uses: actions/cache@v5
         with:
           path: |
             dist/native/linux-x86_64
             /root/.ccache
-          key: native-sdk-v1-linux-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh') }}
+          key: native-sdk-v1-linux-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh', 'native/ci-sdk.sh') }}
       - name: Build the SDK (cache miss only)
+        env:
+          CC: gcc-10
+          CXX: g++-10
         run: |
           if ! bash native/build.sh --check dist/native/linux-x86_64; then
             JOBS=$(nproc) bash native/build.sh dist/native/linux-x86_64

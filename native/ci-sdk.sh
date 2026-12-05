@@ -12,8 +12,9 @@ case "$TARGET" in
       docker run --rm --volume "$ROOT:/work" --workdir /work ubuntu:20.04 bash -euc '
         apt-get update
         DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-          ca-certificates git ninja-build build-essential python3-pip ccache patch
+          ca-certificates git ninja-build build-essential python3-pip ccache patch gcc-10 g++-10
         pip3 install --no-cache-dir cmake==3.31.6
+        export CC=gcc-10 CXX=g++-10
         JOBS=$(nproc) bash native/build.sh dist/native/linux-x86_64
       '
       sudo chown -R "$(id -u):$(id -g)" "$OUT" .cache 2>/dev/null || true
