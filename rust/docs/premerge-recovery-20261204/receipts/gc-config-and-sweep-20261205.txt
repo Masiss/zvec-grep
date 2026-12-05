@@ -1,0 +1,25 @@
+# GC configuration and idle sweep coverage (2026-12-05)
+
+Thresholds are now environment-configurable, with the previous constants as
+defaults:
+
+| Variable | Default | Bounds |
+|---|---:|---|
+| `ZVEC_GREP_GC_MIN_GARBAGE` | 0.40 | 0.0..=1.0 |
+| `ZVEC_GREP_GC_MIN_EFFICIENCY` | 0.50 | 0.0..=1.0 |
+| `ZVEC_GREP_GC_BUDGET_DOCS` | cap (65,536) | >= 1,000 |
+| `ZVEC_GREP_DAEMON_MAINTENANCE_QUIET_SECS` | 600 | >= 1 |
+
+Invalid values fall back to the default. Unit tests cover defaults, valid
+overrides, invalid floats and an undersized budget.
+
+End-to-end daemon coverage: a recording `IndexExecutor` and a resident runtime
+are given `optimize.pending`; a fresh marker is not settled, an 11-minute-old
+marker triggers exactly one `maintain(root)`. `workspace_runtime`:
+**59 passed / 0 failed**.
+
+Parallel storage tests: the per-store capability override was attempted and
+reverted. The tests intentionally exercise the global override across a
+close/reopen (`finalization_builds_every_model_index_in_reopened_flush_only_storage`),
+so a per-store value changes their semantics. The storage suite still requires
+`--test-threads=1`; this is a test-harness limitation, not a production issue.

@@ -1,0 +1,16 @@
+# Ricons: final plan-based GC cycle (2026-12-05)
+
+Ran the daemon/engine settlement path (`examples/maintain`) against the real
+Ricons index (5.4 GB, gcLayout=1, cap 65,536):
+
+  before: fragments 25 segments, entities 22, files 3, 5.4 GB
+  candidate: seg 24 physical=62,932 live=30,408 g=0.517 efficiency=1.07
+  action: compact 1 segment, live_docs=30,408, output_target=65,536
+  after:  fragments 26, entities 22, files 4, 5.3 GB
+
+Cost: wall 9.92 s, user 21.7 s / sys 2.6 s -> CPU 244 %, peak RSS 1.78 GB.
+Close verified (the process exited 0; no native error).
+
+This is a real 51.7 % garbage cycle on Ricons at the 65k-doc budget, not the
+earlier forced 1 % run (34 s / 2.08 GB / 564 % CPU). It stayed within one
+global action and one collection at a time, as specified.

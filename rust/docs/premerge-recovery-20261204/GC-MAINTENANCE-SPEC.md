@@ -203,3 +203,19 @@ now closes that gap without a user-facing `--maintain` flag:
 Coverage: the marker-age unit test (old marker settles, fresh/missing does
 not); workspace runtime suite **57 passed** (includes the new test). The
 end-to-end daemon→settle path is not yet exercised by an integration test.
+
+
+## 15. Configuration and Ricons evidence (2026-12-05)
+
+Thresholds are read from the environment (defaults in parentheses):
+`ZVEC_GREP_GC_MIN_GARBAGE` (0.40), `ZVEC_GREP_GC_MIN_EFFICIENCY` (0.50),
+`ZVEC_GREP_GC_BUDGET_DOCS` (segment cap), and the daemon quiet period
+`ZVEC_GREP_DAEMON_MAINTENANCE_QUIET_SECS` (600). Invalid values fall back.
+
+One real cycle on the Ricons index (5.4 GB) selected seg 24 at
+g=0.517/efficiency 1.07, compacted 30,408 live docs, and finished in 9.92 s
+with 244 % CPU and 1.78 GB peak RSS (5.4 -> 5.3 GB).
+
+Merge caveat: the code calls four new native symbols absent from the official
+0.8.1 library (`nm -D` count 0). Merging into `main` requires upstreaming the
+native patch and bumping `zvec-rust`, or making the bindings runtime-optional.
