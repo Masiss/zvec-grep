@@ -324,3 +324,35 @@ Garbage-first selection with a per-run budget works and recovers the garbage
 without touching clean segments. Remaining work before the design is complete:
 split the legacy base, expose the segment cap, and run GC as a daemon lane
 rather than through `optimize()`.
+
+## 10. What Rust teaches
+
+Rust has no tracing GC. Its ecosystem solves reclamation with ownership, arenas,
+epochs and atomic snapshots - which map more directly onto immutable segments
+than any mark-sweep design.
+
+| Rust mechanism | Storage mapping | Consequence for this design |
+|---|---|---|
+| RAII / deterministic `Drop` | explicit segment lifecycle; DROP is a real operation, not a finalizer | crash safety stays in WAL/manifest, not in a background tracer |
+| Arena / region (`bumpalo`) | segment = region; allocate append-only, free the whole region | confirms copying/region reclamation; mark-sweep is not applicable |
+| Epoch reclamation (`crossbeam-epoch`) | pinned readers hold an epoch guard; a retired segment is freed only after every older guard is gone | gives the missing reader-safe retirement protocol and a real bound on `retired_pinned` instead of a global drain |
+| `ArcSwap` / `Arc` snapshot | immutable manifest snapshot; readers load an `Arc`, writers swap a new one atomically | publish without stopping queries; the old segment set is freed when the last reader drops |
+| Generational arena (slot + generation) | segment/manifest identity with a generation counter; layout version | prevents ABA/stale references after reuse; only works if the manifest codec actually validates the version (review M3) |
+| Tantivy `LogMergePolicy` | log-size levels, `min_num_segments`, `max_docs_before_merge`, `del_docs_ratio_before_merge` | a simpler proven policy: group by log2(size), merge a level on count or delete ratio |
+
+Two refinements this forces on the proposal:
+
+1. **Publication becomes an epoch/`ArcSwap` protocol**, not "publish and wait for a
+   drain". A reader registers a guard before resolving a manifest snapshot; the
+   writer swaps the snapshot and appends the old segments to a retire list; the
+   list is drained when epochs advance. This is the piece the independent review
+   marks as missing (pinned-reader retirement, no stop-the-world window).
+2. **Tantivy is a viable fallback policy.** It merges a whole level when the
+   level has `>= min_num_segments` segments or any segment exceeds
+   `del_docs_ratio_before_merge` (doc-based, which is exactly the limitation we
+   corrected with byte-based ROI). If per-segment ROI plus byte stats proves too
+   complex for the first version, level-based merging is a proven simpler shape.
+
+Not applicable: tracing-GC crates (`gc`, `shifgrethor`) need roots, write
+barriers and `unsafe`; immutable segments have none of those problems. Do not
+port a tracer.
