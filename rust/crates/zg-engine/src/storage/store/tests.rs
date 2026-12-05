@@ -603,7 +603,15 @@ fn open(path: &Path, read_only: bool) -> IndexStore {
             embeddings: vec![schema()],
         }
     };
-    IndexStore::open(options).expect("open real zvec storage")
+    // These tests assert the immediate-maintenance contract (optimize runs in
+    // the pass, failures leave a retry marker). The production default is
+    // bounded:4; deferral has its own tests below.
+    IndexStore::open_with_graph_policy(
+        options,
+        false,
+        crate::storage::maintenance::MaintenancePolicy::Immediate,
+    )
+    .expect("open real zvec storage")
 }
 
 fn fixture(
@@ -1289,10 +1297,14 @@ fn multi_model_schema() -> Vec<EmbeddingModelInfo> {
 }
 
 fn open_multi_model(path: &Path) -> IndexStore {
-    IndexStore::open(WorkspaceIndexStorageOptions::ReadWrite {
-        storage_path: path.to_owned(),
-        embeddings: multi_model_schema(),
-    })
+    IndexStore::open_with_graph_policy(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: path.to_owned(),
+            embeddings: multi_model_schema(),
+        },
+        false,
+        crate::storage::maintenance::MaintenancePolicy::Immediate,
+    )
     .expect("multi-model storage")
 }
 
@@ -3355,6 +3367,43 @@ fn deferred_debt_survives_reopen_without_forcing_maintenance() {
             .len(),
         1
     );
+    storage.close().expect("close");
+}
+
+#[test]
+fn stale_debt_settles_at_the_next_pass_even_under_a_bound() {
+    use crate::storage::maintenance::{DEFAULT_MAX_AGE, MaintenancePolicy};
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 8 });
+    let (file, entry) = fixture(
+        Some(&storage),
+        "stale-debt",
+        "alpha stale",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write file");
+    storage.finalize_writes().expect("defer under the bound");
+    assert!(marker_path(&directory).exists(), "debt recorded");
+    assert!(!fragments_optimized(&storage), "still deferred");
+
+    // Age the marker past the backstop without writing anything new.
+    let marker = std::fs::File::options()
+        .write(true)
+        .open(marker_path(&directory))
+        .expect("open marker");
+    marker
+        .set_modified(
+            std::time::SystemTime::now() - DEFAULT_MAX_AGE - std::time::Duration::from_secs(60),
+        )
+        .expect("backdate marker");
+
+    storage.finalize_writes().expect("stale debt settles");
+    assert!(!marker_path(&directory).exists(), "debt cleared");
+    assert!(fragments_optimized(&storage), "fragments optimized");
     storage.close().expect("close");
 }
 

@@ -854,9 +854,14 @@ fn plan_maintenance(state: &mut StoreState) -> EngineResult<Option<MaintenancePl
     let fragment_dirty = dirty & DIRTY_FRAGMENTS != 0;
     let scalar_dirty = dirty & !DIRTY_FRAGMENTS;
     let forced = state.forced_maintenance || MaintenancePolicy::forced();
+    let stale = crate::storage::maintenance::debt_is_stale(
+        &state.optimize_marker,
+        std::time::SystemTime::now(),
+        state.policy.max_age(),
+    );
     let due = match state.policy.limit() {
         None => true,
-        Some(limit) => forced || state.pending_writes >= limit.max(1),
+        Some(limit) => forced || stale || state.pending_writes >= limit.max(1),
     };
     let run_fragments = fragment_dirty && (!state.policy.defers_fragments() || due);
     let run_scalar = scalar_dirty != 0 && due;

@@ -3,13 +3,27 @@
 //! Native `optimize` rewrites whole collections, so running it on every
 //! incremental pass dominates the cost of a one-file edit. This module defines
 //! the experiment policy and the durable debt record that makes deferral
-//! recoverable. The default policy is `Immediate`, i.e. the existing behaviour;
-//! deferral must be selected explicitly through the environment.
+//! recoverable. The default policy is `bounded:4` for incremental passes; full
+//! builds and explicit `--rebuild` passes force immediate maintenance, and the
+//! environment can still select `immediate` or another bound.
 
 use serde::{Deserialize, Serialize};
 
 /// The debt record version persisted in `optimize.pending`.
 pub(super) const DEBT_VERSION: u32 = 1;
+
+/// Default bound for incremental passes. Chosen from the 2026-11-10 sweep:
+/// K = 4 keeps index growth at 1.07x and vector p50 inside the noise band,
+/// while K = 16 crosses the growth gate and fails p50.
+pub(crate) const DEFAULT_BOUND: usize = 4;
+
+/// A debt older than this is settled at the next pass even under a bound, so a
+/// workspace that edits rarely cannot stay unoptimized indefinitely. The timer
+/// is anchored at the last deferred write (the marker is rewritten then), and
+/// it is only evaluated when a pass runs; a fully idle workspace still needs an
+/// explicit maintenance pass.
+pub(crate) const DEFAULT_MAX_AGE: std::time::Duration =
+    std::time::Duration::from_secs(24 * 60 * 60);
 
 /// Experiment knob. Parsed once per write session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -28,10 +42,13 @@ impl MaintenancePolicy {
     /// - `scalar-deferred:<K>`
     /// - `bounded:<K>`
     ///
-    /// Unknown values fall back to `Immediate`, which is always safe.
+    /// Unset selects the production default (`bounded:4`); unknown values fall
+    /// back to `Immediate`, which is always safe.
     pub(crate) fn from_env() -> Self {
         let Ok(value) = std::env::var("ZVEC_GREP_MAINTENANCE_POLICY") else {
-            return Self::Immediate;
+            return Self::Bounded {
+                limit: DEFAULT_BOUND,
+            };
         };
         let value = value.trim().to_ascii_lowercase();
         if value.is_empty() || value == "immediate" {
@@ -63,6 +80,11 @@ impl MaintenancePolicy {
             Self::Immediate => None,
             Self::ScalarDeferred { limit } | Self::Bounded { limit } => Some(limit),
         }
+    }
+
+    /// Age at which a deferred pass stops waiting for the bound.
+    pub(crate) const fn max_age(self) -> std::time::Duration {
+        DEFAULT_MAX_AGE
     }
 
     /// Harness-only catch-up trigger. Never set outside experiments.
@@ -112,9 +134,61 @@ impl DebtRecord {
     }
 }
 
+/// True when the debt record has been deferred long enough to settle now.
+/// A missing marker has no debt, so it is never stale.
+pub(crate) fn debt_is_stale(
+    marker: &std::path::Path,
+    now: std::time::SystemTime,
+    max_age: std::time::Duration,
+) -> bool {
+    let Ok(modified) = std::fs::metadata(marker).and_then(|metadata| metadata.modified()) else {
+        return false;
+    };
+    now.duration_since(modified)
+        .map(|age| age >= max_age)
+        .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_default_policy_is_bounded_and_keeps_the_measured_bound() {
+        let policy = MaintenancePolicy::from_env();
+        if std::env::var_os("ZVEC_GREP_MAINTENANCE_POLICY").is_none() {
+            assert_eq!(
+                policy,
+                MaintenancePolicy::Bounded {
+                    limit: DEFAULT_BOUND
+                }
+            );
+            assert_eq!(DEFAULT_BOUND, 4);
+        }
+        assert_eq!(DEFAULT_MAX_AGE.as_secs(), 24 * 60 * 60);
+    }
+
+    #[test]
+    fn stale_debt_is_detected_from_the_marker_age() {
+        let directory = tempfile::tempdir().expect("fixture");
+        let marker = directory.path().join("optimize.pending");
+        let now = std::time::SystemTime::now();
+        assert!(
+            !debt_is_stale(&marker, now, DEFAULT_MAX_AGE),
+            "missing marker"
+        );
+        std::fs::write(&marker, b"{}").expect("marker");
+        let file = std::fs::File::options()
+            .write(true)
+            .open(&marker)
+            .expect("open");
+        file.set_modified(now - DEFAULT_MAX_AGE - std::time::Duration::from_secs(60))
+            .expect("backdate");
+        assert!(debt_is_stale(&marker, now, DEFAULT_MAX_AGE));
+        file.set_modified(now - std::time::Duration::from_secs(60))
+            .expect("recent");
+        assert!(!debt_is_stale(&marker, now, DEFAULT_MAX_AGE));
+    }
 
     #[test]
     fn policy_parsing_defaults_to_immediate_for_unknown_values() {
