@@ -141,13 +141,39 @@ Interaction points reviewed:
 | Downgrade to a pre-E1 binary | older code reads the marker's **existence** only | safe by construction: an older `main` sees `needs_optimize = true` and runs immediate maintenance on its next pass; the JSON body is ignored |
 | Upgrade from a legacy marker | old marker is an empty file | parse fails → `forced = needs_optimize` (true) → one immediate settle |
 | Public status/CLI | no consumer reads `needs_optimize` outside storage | verified: no `needs_optimize` reference in `zg-cli` or the status API |
-| Concurrent readers during deferral | reads must stay correct | same multi-segment query path as a post-crash index; unit tests assert FTS results while deferred |
+| Concurrent readers during deferral | reads must stay correct | same multi-segment query path as a post-crash index; measured availability in §3d |
 | WAL recovery (0.8.1) | recovery opens and may flush collections | **covered**: `interrupted_wal_keeps_deferred_debt_and_settles_after_recovery` (`test/e1-wal-debt-20261205`, `6572c91d`) kills a deferred writer, asserts the WAL and the debt record both survive, that the first read recovers and still serves the row, that recovery keeps the marker byte-identical, and that a later pass settles it |
 
 The algorithmic consequence is the drift already measured (§5): FTS is exact and
 identical, vector top-10 identical 4/4, hybrid 3/4 with one file leaving the
 top-10. That is a property of an approximate, multi-segment index, not of a
 changed algorithm.
+
+## 3d. Query availability during an index pass (measured)
+
+Harness: `bench/probe_maintenance.py` (outside the repo), daemon mode, warm
+resident handles, `--fts` queries at ~20 ms baseline.
+
+| Corpus | Phase | n | p50 | p95 | p99 | max | errors |
+|---|---|---:|---:|---:|---:|---:|---:|
+| medium 373 MB | baseline | 40 | 23.8 ms | 42.7 | 320.8 | 320.8 | 0 |
+| medium | during (optimize 9.5 s) | 751 | 25.8 ms | 43.7 | **51.4** | **3877 ms** | 0 |
+| Ricons 4.6 GB | baseline | 20 | 17.1 ms | 18.9 | 19.2 | 19.2 | 0 |
+| Ricons | during (optimize 97.4 s) | 8414 | 19.1 ms | 29.0 | **32.6** | **14186 ms** | 0 |
+
+- Only 0.08 % of Ricons queries were affected (7 of 8,414; 2 exceeded 10 s), all
+  clustered at pass boundaries (scan start, publish/commit), not across the
+  optimize. p95/p99 hide them entirely.
+- A pinned reader (a long query already running when the pass starts) blocks the
+  writer's drain and the next query: pinned 5.1 s, first query after the trigger
+  7.2 s on medium.
+- 30 s `LockWait` was not reached (max 14.2 s). On slower storage or a larger
+  index a boundary block can cross it and surface as `RESOURCE_BUSY`.
+- Native phase 2 is lock-free; the blocks are the application write lock plus
+  the exclusive read-cache residency, not native concurrency.
+- `check_no_active_iterators` rejects optimize only while `DocIterator`s are
+  open (scan API); searches do not create them and the engine never calls
+  `create_iterator`.
 
 ## 4. Medium corpus (4,417 files, 366 MB index) — independent build
 

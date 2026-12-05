@@ -1,0 +1,43 @@
+# Query availability during an index pass / native optimize (2026-12-05)
+# harness: bench/probe_maintenance.py (repo-external, .tmp/premerge-audit-20261204/bench)
+# daemon: wal-081 build, own home, port 7998, ZVEC_GREP_MAINTENANCE_POLICY=immediate
+# queries: zg --fts prana --limit 5 --mode server  (warm, resident handles)
+
+## Medium (bench/ws2, 373 MB index, optimize 9.5-14.3 s)
+baseline n=40  p50 23.8 ms  p95 42.7  p99 320.8  max 320.8   0 errors
+during   n=751 p50 25.8 ms  p95 43.7  p99  51.4  max 3877.4  3 > 1 s  0 errors
+post     n=20  p50 21.4 ms  p95 28.6  p99 2661.1  max 2661.1
+stages: scan 2210.7 ms, commit 97.2 ms, optimize 9547.7 ms, pass 30.01 s
+slow during: 3877 ms @ +10.96 s, 2212 ms @ +27.79 s, 1417 ms @ +9.54 s,
+             771 ms @ +18.24 s, 646 ms @ +27.15 s
+
+## Medium, pinned reader (long query already running when the pass starts)
+pinned query 5114 ms (started before the pass, ended after it started)
+first query after the trigger 7161 ms
+optimize 14330.8 ms; during p99 214.9 ms, max 7161 ms
+
+## Ricons (26,169 files, 1,133,458 entities, 4.6 GB index, optimize 97.4 s)
+baseline n=20   p50 17.1 ms  p95 18.9  p99 19.2   max 19.2     0 errors
+during   n=8414 p50 19.1 ms  p95 29.0  p99 32.6   max 14185.7  0 errors
+                 7 > 200 ms, 4 > 1 s, 2 > 10 s, 0 ResourceBusy/timeout
+post     n=20   p50 24.3 ms  p95 27.4  p99 33.6   max 33.6
+stages: scan 15865.1 ms, commit 75.2 ms, optimize 97366.9 ms, pass 208.84 s
+slow during: 14186 ms @ +66.3 s, 11710 ms @ +197.1 s, 9313 ms @ +187.4 s,
+             2533 ms @ +80.8 s, 947 ms @ +99.3 s, 459 ms @ +196.7 s, 347 ms @ +80.5 s
+
+## Reading
+- 99.9 % of queries are served at 19-33 ms while optimize runs; the tail is
+  concentrated at pass boundaries (scan start, publish/commit), not spread over
+  the 97 s optimize.
+- p95 (29 ms) and p99 (32.6 ms) hide the 9-14 s blocks; only max and the
+  >1 s/>10 s counts expose them.
+- The workspace write lock + exclusive read-cache residency is held for the
+  whole pass, but the writer only needs exclusivity at the drain/commit
+  boundaries; queries in the gaps reuse resident handles.
+- 30 s LockWait was not reached at 14.2 s max. A slower disk or a larger index
+  can push a boundary block past 30 s -> RESOURCE_BUSY (not observed yet).
+- Native concurrency: phase 2 is lock-free (source comment and code); the
+  blocks are application-level (workspace lock + residency drain), not native.
+- `check_no_active_iterators` rejects optimize only while DocIterators (scan
+  API) are open; per-query searches do not create them, and the engine never
+  calls create_iterator.

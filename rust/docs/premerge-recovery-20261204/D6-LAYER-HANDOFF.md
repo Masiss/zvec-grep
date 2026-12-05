@@ -63,7 +63,7 @@ measurement before code). Nothing here re-opens the RAG research line.
 | Optimize runs at the end of every writing pass | RESTORE via E1 | policy decision belongs to the owner |
 | `#451` status burst (5.5 s at 32 concurrent requests) | FIX | single-flight coalescing per workspace; design recorded in `ENGINE-PERF-20261202.md` §4 |
 | Watcher liveness above ~200 events/s | RESEARCH | measure under real editing before changing |
-| Concurrent search + indexing while deferred | — | verified: reads served, unit tests assert FTS results |
+| Concurrent search + indexing while deferred | — | measured: 0.08 % of queries blocked 0.3–14.2 s on a 97 s optimize, 0 timeouts, p95/p99 hide it (D3 §3d) |
 
 ## 7. Integration & qualification
 
