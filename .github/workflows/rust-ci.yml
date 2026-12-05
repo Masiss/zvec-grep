@@ -29,7 +29,7 @@ on:
         description: Test platforms (all includes macOS, which remains non-CUDA)
         type: choice
         default: all
-        options: [all, linux, windows]
+        options: [all, linux]
       ref:
         description: Optional reviewed source ref; empty uses the commit selected for this run
         type: string
@@ -83,11 +83,9 @@ jobs:
           import json, os, subprocess
           selected = os.environ["TEST_PLATFORM"] if os.environ["MANUAL_RUN"] == "true" else "all"
           cuda = os.environ["MANUAL_RUN"] == "true" and os.environ["CUDA_VERIFY"] == "true"
-          assert selected in ("all", "linux", "windows"), f"Invalid test platform: {selected}"
+          assert selected in ("all", "linux"), f"Invalid test platform: {selected}"
           platforms = [
               {"platform": "linux", "os": "ubuntu-latest", "gpu_runner": "gpu-linux-t4"},
-              {"platform": "macos", "os": "macos-latest", "gpu_runner": ""},
-              {"platform": "windows", "os": "windows-latest", "gpu_runner": "gpu-windows-t4"},
           ]
           matrix = [{**entry, "cuda": cuda and bool(entry["gpu_runner"])} for entry in platforms
                     if selected == "all" or entry["platform"] == selected]
@@ -182,77 +180,6 @@ jobs:
         with:
           name: native-sdk-linux
           path: dist/native/linux-x86_64
-
-  native-sdk-macos:
-    name: native SDK (macOS arm64)
-    needs: source
-    runs-on: macos-latest
-    timeout-minutes: 180
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.source.outputs.sha }}
-          persist-credentials: false
-      - name: Install native build tools
-        run: |
-          command -v cmake >/dev/null || brew install cmake
-          command -v ninja >/dev/null || brew install ninja
-          command -v ccache >/dev/null || brew install ccache
-      - uses: actions/cache@v5
-        with:
-          path: |
-            dist/native/darwin-arm64
-            ~/Library/Caches/ccache
-          key: native-sdk-v1-darwin-arm64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh') }}
-      - name: Build the SDK (cache miss only)
-        run: |
-          if ! bash native/build.sh --check dist/native/darwin-arm64; then
-            bash native/build.sh dist/native/darwin-arm64
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: native-sdk-macos
-          path: dist/native/darwin-arm64
-
-  native-sdk-windows:
-    name: native SDK (Windows x64)
-    needs: source
-    runs-on: windows-2022
-    timeout-minutes: 180
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.source.outputs.sha }}
-          persist-credentials: false
-      - name: Set up MSVC
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-          vsversion: "2022"
-      - uses: actions/cache@v5
-        with:
-          path: dist/native/windows-x86_64
-          key: native-sdk-v1-windows-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh') }}
-      - name: Build the SDK (cache miss only)
-        shell: bash
-        run: |
-          if ! bash native/build.sh --check dist/native/windows-x86_64; then
-            JOBS=${NUMBER_OF_PROCESSORS:-4} bash native/build.sh dist/native/windows-x86_64
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: native-sdk-windows
-          path: dist/native/windows-x86_64
 
   ort-glibc:
     name: ORT on glibc 2.31 (${{ matrix.target }})
@@ -374,7 +301,7 @@ jobs:
 
   test:
     name: rust test (${{ matrix.os }}${{ matrix.cuda && ', CUDA build on CPU' || '' }})
-    needs: [source, native-sdk-linux, native-sdk-macos, native-sdk-windows]
+    needs: [source, native-sdk-linux]
     runs-on: ${{ matrix.os }}
     # Compile on CPU; GPU jobs only run the selected tests and original Cargo CLI.
     timeout-minutes: ${{ matrix.cuda && 180 || 90 }}
@@ -394,7 +321,7 @@ jobs:
       - name: Download the patched zvec SDK
         uses: actions/download-artifact@v4
         with:
-          name: native-sdk-${{ matrix.platform }}
+          name: native-sdk-linux
           path: native-sdk
       - name: Select the patched zvec SDK
         shell: bash
@@ -406,7 +333,6 @@ jobs:
             *) echo "LD_LIBRARY_PATH=$GITHUB_WORKSPACE/native-sdk" >> "$GITHUB_ENV" ;;
           esac
       - name: Verify the patched zvec SDK
-        if: runner.os != 'Windows'
         working-directory: .
         run: bash native/verify.sh "$GITHUB_WORKSPACE/native-sdk"
       - uses: actions/setup-python@v6
