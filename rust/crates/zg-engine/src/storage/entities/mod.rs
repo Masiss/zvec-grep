@@ -69,7 +69,7 @@ impl Entities {
         }
         let opened = Arc::new(open_collection(
             &self.path.join("entities"),
-            &schema()?,
+            schema()?,
             self.read_only,
         )?);
         let _ = self.collection.set(opened);

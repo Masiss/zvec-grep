@@ -151,7 +151,7 @@ impl Fragments {
             let collection = if crate::utils::directory_exists(&path)? {
                 open_fragment_collection(&path, self.read_only)?
             } else {
-                create_collection(&path, &fragments_schema(dimension, metric)?, self.read_only)?
+                create_collection(&path, fragments_schema(dimension, metric)?, self.read_only)?
             };
             indexes.insert(embedding.model().reference(), collection);
         }

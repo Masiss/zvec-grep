@@ -52,7 +52,7 @@ impl Files {
         let mut files = Self {
             collection: Arc::new(open_collection(
                 &root.join("files"),
-                &files_schema()?,
+                files_schema()?,
                 read_only,
             )?),
             ids,

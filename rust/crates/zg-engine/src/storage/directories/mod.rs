@@ -31,7 +31,7 @@ impl Directories {
         Ok(Self {
             collection: Arc::new(open_collection(
                 &root.join("directories"),
-                &directories_schema()?,
+                directories_schema()?,
                 read_only,
             )?),
             ids: Mutex::new(None),
