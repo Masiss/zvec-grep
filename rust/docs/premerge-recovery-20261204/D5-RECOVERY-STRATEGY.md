@@ -47,7 +47,7 @@ the shelf.
 
 | Field | Value |
 |---|---|
-| Branch | `recovery/e1-bounded-20261204` — two commits on `main` `e783d594` (`6145c891` recovery, `7e580ae0` hardening), engine files only (`storage/maintenance.rs`, `storage/mod.rs`, `storage/store/mod.rs`, `storage/store/tests.rs`, `pipelines/indexing/service.rs`). The per-commit port history lives on `audit/e1-bounded-port-20261204` |
+| Branch | `recovery/e1-bounded-20261204` — two commits on `main` `e783d594` (`6145c891` recovery, `7e580ae0` hardening), the two engine commits touch only `storage/maintenance.rs`, `storage/mod.rs`, `storage/store/mod.rs`, `storage/store/tests.rs`, `pipelines/indexing/service.rs`. The per-commit port history lives on `audit/e1-bounded-port-20261204` |
 | Base | `e783d594` (`main`); the measurement-instrumentation commit exists only on the audit branch |
 | Original commits | `cc567c47` (policy + debt record), `f152526c` (bench knob), `0a09b71a` (debt restored across sessions), `90de9d68` (crash/concurrency tests), `47cb38b4` (clippy), plus one test-helper adaptation for lazy fragment open |
 | Recovered capability | `MaintenancePolicy` (`immediate` default, `scalar-deferred:K`, `bounded:K` via `ZVEC_GREP_MAINTENANCE_POLICY`), durable `{version,dirty,pending,retry}` debt record in `optimize.pending`, per-pass planning, settlement that keeps debt from concurrent writes, fail-safe legacy marker |
