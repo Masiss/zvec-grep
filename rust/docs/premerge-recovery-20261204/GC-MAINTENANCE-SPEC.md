@@ -1,0 +1,159 @@
+# GC maintenance spec (decisions 2026-12-05)
+
+Agreed direction:
+
+1. **A** — native read-only plan API; the engine decides.
+2. **Dynamic `N_target`** per collection.
+3. **Flush every write pass** for every collection that is *actually* dirty.
+4. **One maintenance action globally** at a time.
+
+This file is the implementation contract. It replaces the empty
+`optimize.pending` marker and the separate `gc.cursor`.
+
+## 1. Model
+
+Per collection (fragments, entities, files, directories):
+
+- `writing_docs`: docs in the current writing segment.
+- `segments[]`: persisted segments with `phys_docs`, `live_docs`,
+  `vector_indexed`, `fts_indexed`.
+- `total_live`, `total_phys`.
+- `g_i = 1 - live_i / phys_i`.
+- `eff_i = g_i / ((1 - g_i) * (1 + f))`, `f = 0.30`.
+
+## 2. Action selection
+
+Flush is not an "action" in the exclusive sense: it runs per collection,
+every write pass, before the one exclusive action.
+
+```
+for each dirty collection: flush()
+
+action = none
+if writing_docs >= cap:                  action = SEAL
+elif exists eligible segment:            action = EVACUATE(best eff, budget)
+elif segment_count > target:             action = CONSOLIDATE(smallest, budget)
+```
+
+Eligible = `g >= 0.40 && eff >= 0.50`. At most one `action` per pass,
+globally. `SEAL` outranks `EVACUATE`, which outranks `CONSOLIDATE`; ties are
+broken by the persisted cursor (fairness).
+
+## 3. Dynamic target
+
+```
+base   = max(1, ceil(total_live / cap))
+target = base + max(2, ceil(base / 4))
+target = clamp(target, 2, 64)
+```
+
+Rationale: never plan fewer segments than the data needs at cap; 25 % slack
+(min 2) absorbs writes; hard cap 64 prevents pathological fan-out. Recomputed
+on every plan, so it follows growth and shrinkage.
+
+## 4. Dirty tracking
+
+No more `DIRTY_ALL` on every edit. Bits are set by what the operation touched:
+
+| Operation | Bits |
+|---|---|
+| file content change | `FILES | ENTITIES | FRAGMENTS` |
+| file add / remove | `FILES | ENTITIES | FRAGMENTS | DIRECTORIES` |
+| directory add / remove | `DIRECTORIES` |
+
+`maintain()` flushes exactly the bits set; it does not flush clean
+collections.
+
+## 5. Write pass flow
+
+```
+index pass:
+  scan + diff + embed + commit rows          (existing)
+  for each dirty collection: flush()          (cheap, no seal)
+  if try_acquire(global maintenance lease):
+      plans = plan(dirty collections)         (read-only native)
+      action = select(plans)                  (section 2)
+      if action: apply(action)                (gate write)
+      update marker; release
+  else:
+      leave marker (another process/workspace is maintaining)
+```
+
+The lease is `try_lock`: a busy lease never blocks the index pass.
+
+## 6. Native API
+
+```c
+typedef struct {
+  uint64_t segment_id;
+  uint64_t phys_docs;
+  uint64_t live_docs;
+  int      vector_indexed;
+  int      fts_indexed;
+} zvec_maint_segment;
+
+typedef struct {
+  uint64_t writing_docs;
+  uint64_t total_live;
+  uint64_t total_phys;
+  size_t   segment_count;
+  zvec_maint_segment *segments;
+} zvec_maint_plan;
+
+int  zvec_collection_maintenance_plan(zvec_collection_t *c,
+                                      zvec_maint_plan *out);   // read-only
+void zvec_maint_plan_free(zvec_maint_plan *plan);
+
+typedef enum { ZVEC_MAINT_SEAL, ZVEC_MAINT_EVACUATE,
+               ZVEC_MAINT_CONSOLIDATE } zvec_maint_action;
+
+int zvec_collection_maintenance_apply(zvec_collection_t *c,
+                                      zvec_maint_action action,
+                                      const uint64_t *segment_ids,
+                                      size_t segment_id_count,
+                                      uint64_t budget_docs);
+```
+
+`plan` must not seal, merge, or mutate the manifest. It reads the same
+segment metadata the GC planner already uses.
+
+## 7. Marker
+
+`index/maintenance.json` (atomic write, temp + rename):
+
+```json
+{ "version": 1, "cursor": 2, "last_flush": "...", "last_action": "..." }
+```
+
+Advisory only: the truth is native WAL + segment metadata. A missing, stale,
+or corrupt marker only costs one recomputation, never data.
+
+Migration: read `optimize.pending` / `gc.cursor` if present, then ignore them;
+delete only after the first successful plan.
+
+## 8. Concurrency and guards
+
+- Native action: concurrency 1, nice 10, budget 65 536 docs.
+- Global lease: in-process `Mutex` + cross-process `flock` on
+  `${XDG_CACHE_HOME}/zvec-grep/maintenance.lock` (try_lock, defer on busy).
+- Gate: native action holds the maintenance write gate; `list_*` wait,
+  searches and writes proceed (native phase 2).
+- Guard: available RAM < 1 GB or disk < 6 GB → defer, keep marker.
+
+## 9. Acceptance tests
+
+1. 20 passes, one-file edits: `segment_count` constant, no `SEAL`.
+2. Writing segment at cap: exactly one `SEAL`, count +1.
+3. Garbage ≥ 40 %: one `EVACUATE`, reclaim > 0, target unchanged.
+4. Clean fan-out above target: one `CONSOLIDATE`, count → target.
+5. Crash after action before marker: reopen recomputes, no lost debt.
+6. Two workspaces: at most one maintenance action in the log at any time.
+7. Queries: search succeeds during the action; `list_*` waits only for the
+   native call.
+
+## 10. Phases
+
+1. Plan API + Rust binding + engine logging (no behavior change).
+2. Precise dirty bits + flush-all-dirty + global lease.
+3. `SEAL` / `EVACUATE` / `CONSOLIDATE` apply paths + dynamic target.
+4. Tests and one Ricons measurement with a full 65 k segment.
