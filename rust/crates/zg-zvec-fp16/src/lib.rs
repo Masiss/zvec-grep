@@ -11,7 +11,88 @@ use std::os::raw::{c_char, c_void};
 
 use half::f16;
 use zvec_rust::sys::{self, zvec_error_code_t};
-use zvec_rust::{Doc, Error, ErrorCode, Result, SearchQuery};
+use zvec_rust::{Collection, Doc, Error, ErrorCode, Result, SearchQuery};
+
+#[repr(C)]
+struct RawMaintenanceSegment {
+    id: i32,
+    physical_docs: u64,
+    live_docs: u64,
+    vector_index_ready: i32,
+}
+
+#[repr(C)]
+struct RawMaintenancePlan {
+    writing_docs: u64,
+    segment_count: usize,
+    segments: *mut RawMaintenanceSegment,
+}
+
+unsafe extern "C" {
+    fn zvec_collection_maintenance_plan(
+        collection: *mut sys::zvec_collection_t,
+        plan: *mut RawMaintenancePlan,
+    ) -> zvec_error_code_t;
+    fn zvec_maint_plan_free(plan: *mut RawMaintenancePlan);
+}
+
+/// Read-only segment statistics for the engine-side maintenance planner.
+#[derive(Debug, Clone)]
+pub struct MaintenanceSegment {
+    pub id: i32,
+    pub physical_docs: u64,
+    pub live_docs: u64,
+    pub vector_index_ready: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct MaintenancePlan {
+    pub writing_docs: u64,
+    pub segments: Vec<MaintenanceSegment>,
+}
+
+/// Reads the native maintenance plan. Never seals, merges, or mutates.
+///
+/// # Errors
+///
+/// Returns an error when zvec rejects the plan request.
+pub fn maintenance_plan(collection: &Collection) -> Result<MaintenancePlan> {
+    let mut raw = RawMaintenancePlan {
+        writing_docs: 0,
+        segment_count: 0,
+        segments: std::ptr::null_mut(),
+    };
+    let code = unsafe {
+        // SAFETY: the collection outlives the call; `raw` is zero-initialized
+        // and the native side only writes into it.
+        zvec_collection_maintenance_plan(collection.as_raw(), &mut raw)
+    };
+    check_error(code)?;
+    let segments = if raw.segment_count == 0 {
+        Vec::new()
+    } else {
+        // SAFETY: the native plan owns `segment_count` initialized entries
+        // until zvec_maint_plan_free is called below.
+        unsafe { std::slice::from_raw_parts(raw.segments, raw.segment_count) }
+            .iter()
+            .map(|segment| MaintenanceSegment {
+                id: segment.id,
+                physical_docs: segment.physical_docs,
+                live_docs: segment.live_docs,
+                vector_index_ready: segment.vector_index_ready != 0,
+            })
+            .collect()
+    };
+    let plan = MaintenancePlan {
+        writing_docs: raw.writing_docs,
+        segments,
+    };
+    unsafe {
+        // SAFETY: `raw` came from the native plan call and is no longer read.
+        zvec_maint_plan_free(&mut raw);
+    }
+    Ok(plan)
+}
 
 /// Writes an embedding as IEEE binary16 values.
 ///

@@ -301,6 +301,27 @@ impl Fragments {
         Ok(false)
     }
 
+    /// Read-only maintenance plan for one opened fragment collection. Never
+    /// seals or merges; returns `None` when the collection is not open yet.
+    pub(super) fn maintenance_plan(
+        &self,
+        name: &str,
+    ) -> EngineResult<Option<zg_zvec_fp16::MaintenancePlan>> {
+        let Some(indexes) = self.indexes.get() else {
+            return Ok(None);
+        };
+        let Some(collection) = indexes.get(name) else {
+            return Ok(None);
+        };
+        zg_zvec_fp16::maintenance_plan(collection)
+            .map(Some)
+            .map_err(|error| {
+                crate::EngineError::storage_failure(format!(
+                    "native maintenance plan failed: {error}"
+                ))
+            })
+    }
+
     pub(super) fn optimize(&self) -> EngineResult<()> {
         #[cfg(test)]
         {
