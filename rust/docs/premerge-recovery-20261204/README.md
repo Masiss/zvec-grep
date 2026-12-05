@@ -27,7 +27,12 @@ re-assessment and fixed in `7e580ae0` (D3 §3b).
 | [D4-UPSTREAM-VALUE.md](D4-UPSTREAM-VALUE.md) | what the merge bought, what upstream still offers, what a recovery must forward-port |
 | [D5-RECOVERY-STRATEGY.md](D5-RECOVERY-STRATEGY.md) | Strategy A/B/C comparison, the measured candidate, remaining blockers |
 | [D6-LAYER-HANDOFF.md](D6-LAYER-HANDOFF.md) | remaining work by layer, split into RESTORE / FIX / RESEARCH |
-| `receipts/` | raw `.out`/`.time` files, query parity lists, binary hashes (`MANIFEST.md`) |
+| `receipts/` | raw `.out`/`.time` files, query parity lists, binary hashes (`MANIFEST.md`), E1 hardening checks |
+
+Follow-ups already started from this audit: `recovery/e1-bounded-20261204`
+(engine, two commits, 55 storage tests) and `feat/ascii-wordpiece-20261205`
+(tokenizer, `24234c9c`, 791 engine tests). The `verify_storage` rescue design
+(keep the function, gate its schedule) is in D6 App. B.
 
 ## Direct answers
 
