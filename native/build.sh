@@ -66,6 +66,53 @@ fi
 git -C "$SRC" checkout -f "$PIN"
 git -C "$SRC" submodule update --init --recursive
 
+# Arrow 21 bundles Boost 1.88, whose locale CMake fails with CMake >= 3.31
+# ("source_group ... is not a prefix"). Backport apache/arrow#55749.
+ARROW_CMAKE=$(find "$SRC/thirdparty/arrow" -path '*/cpp/cmake_modules/ThirdpartyToolchain.cmake' 2>/dev/null | head -1)
+if [ -n "$ARROW_CMAKE" ] && ! grep -q 'boost-locale-source-group' "$ARROW_CMAKE"; then
+  cat > "$(dirname "$ARROW_CMAKE")/boost-locale-source-group.patch" <<'BOOST_PATCH'
+--- a/libs/locale/CMakeLists.txt
++++ b/libs/locale/CMakeLists.txt
+@@ -232,9 +232,10 @@
+ list(FILTER sources_src INCLUDE REGEX "^src/")
+ set(sources_inc ${sources})
+ list(FILTER sources_inc EXCLUDE REGEX "^src/")
++list(REMOVE_ITEM sources_inc "${CMAKE_CURRENT_SOURCE_DIR}/include/boost/locale.hpp")
++source_group("headers" FILES "include/boost/locale.hpp")
+ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/src" PREFIX "sources" FILES ${sources_src})
+ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/include/boost/locale" PREFIX "headers" FILES ${sources_inc})
+-source_group("headers" FILES "include/boost/locale.hpp")
+ 
+ message(STATUS "Boost.Locale: "
+   "iconv ${BOOST_LOCALE_ENABLE_ICONV}, "
+BOOST_PATCH
+  python3 - "$ARROW_CMAKE" <<'PATCH_CMAKE'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = """  message(STATUS "Building from source")
+
+  fetchcontent_declare(boost
+                       ${FC_DECLARE_COMMON_OPTIONS} OVERRIDE_FIND_PACKAGE
+                       URL ${BOOST_SOURCE_URL}"""
+new = """  message(STATUS "Building from source")
+
+  find_program(PATCH patch)
+  set(BOOST_PATCH_COMMAND)
+  if(PATCH)
+    set(BOOST_PATCH_COMMAND ${PATCH} -p1 -i
+                            ${CMAKE_CURRENT_LIST_DIR}/boost-locale-source-group.patch)
+  endif()
+
+  fetchcontent_declare(boost
+                       ${FC_DECLARE_COMMON_OPTIONS} OVERRIDE_FIND_PACKAGE
+                       PATCH_COMMAND ${BOOST_PATCH_COMMAND}
+                       URL ${BOOST_SOURCE_URL}"""
+assert text.count(old) == 1
+path.write_text(text.replace(old, new))
+PATCH_CMAKE
+fi
+
 for patch in "$ROOT"/native/patches/*.patch; do
   if git -C "$SRC" apply --reverse --check "$patch" 2>/dev/null; then
     continue

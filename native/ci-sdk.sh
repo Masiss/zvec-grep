@@ -12,7 +12,7 @@ case "$TARGET" in
       docker run --rm --volume "$ROOT:/work" --workdir /work ubuntu:20.04 bash -euc '
         apt-get update
         DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-          ca-certificates git ninja-build build-essential python3-pip ccache
+          ca-certificates git ninja-build build-essential python3-pip ccache patch
         pip3 install --no-cache-dir cmake==3.31.6
         JOBS=$(nproc) bash native/build.sh dist/native/linux-x86_64
       '

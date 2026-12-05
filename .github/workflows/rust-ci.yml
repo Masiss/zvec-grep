@@ -5,6 +5,7 @@ on:
     branches: [main, dev/rust]
     paths:
       - "rust/**"
+      - "native/**"
       - ".github/workflows/rust-ci.yml"
       - ".github/workflows/rust-package-build.yml"
       - ".github/actions/**"
@@ -14,6 +15,7 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "rust/**"
+      - "native/**"
       - ".github/workflows/rust-ci.yml"
       - ".github/workflows/rust-package-build.yml"
       - ".github/actions/**"
@@ -163,7 +165,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates git ninja-build build-essential python3-pip ccache
+            ca-certificates git ninja-build build-essential python3-pip ccache patch
           pip3 install --no-cache-dir cmake==3.31.6
       - uses: actions/cache@v5
         with:
