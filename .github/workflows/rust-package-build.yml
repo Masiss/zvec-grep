@@ -93,6 +93,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $hostLine = rustc -vV | Select-String '^host: '
           if ($hostLine.ToString() -ne "host: $env:EXPECTED_HOST") { throw "Unexpected Rust host: $hostLine" }
+      - name: Restore the patched zvec SDK
+        uses: actions/cache@v5
+        with:
+          path: dist/native
+          key: native-sdk-v1-${{ inputs.target }}-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh', 'native/ci-sdk.sh') }}
+      - name: Build the patched zvec SDK
+        shell: bash
+        working-directory: .
+        run: bash native/ci-sdk.sh "${{ inputs.target }}"
       - name: Restore Cargo build state
         id: cargo-cache
         uses: actions/cache/restore@v5
@@ -141,6 +150,8 @@ jobs:
           mkdir -p "$HOME/.cargo/registry" "$HOME/.cargo/git"
           docker run --rm --platform ${{ inputs.target == 'linux-arm64-gnu' && 'linux/arm64' || 'linux/amd64' }} \
             --volume "${GITHUB_WORKSPACE}:/work:ro" \
+            --volume "${GITHUB_WORKSPACE}/dist/native/linux-x86_64:/sdk:ro" \
+            --env ZVEC_LIB_DIR=/sdk \
             --volume "${GITHUB_WORKSPACE}/rust/target:/work-target" \
             --volume "$HOME/.cargo/registry:/root/.cargo/registry" \
             --volume "$HOME/.cargo/git:/root/.cargo/git" \
