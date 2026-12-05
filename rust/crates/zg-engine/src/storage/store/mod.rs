@@ -125,6 +125,7 @@ type StoreRegistry = Mutex<HashMap<PathBuf, Weak<SharedStore>>>;
 static STORES: OnceLock<StoreRegistry> = OnceLock::new();
 
 struct SharedStore {
+    path: PathBuf,
     state: Mutex<StoreState>,
     schema: Vec<EmbeddingModelInfo>,
     manifest: ManifestStore,
@@ -308,6 +309,7 @@ impl IndexStore {
             }
         }
         let shared = Arc::new(SharedStore {
+            path: path.clone(),
             state: Mutex::new(StoreState {
                 files,
                 directories,
@@ -398,7 +400,16 @@ impl IndexStore {
             u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
         );
         assert_usable(&state)?;
-        operation(&mut state)
+        let writes_before = state.writes;
+        let dirty_before = state.dirty;
+        let result = operation(&mut state);
+        if result.is_ok() && (state.writes != writes_before || state.dirty != dirty_before) {
+            // Storage changed, so a record of the pre-change verify no longer
+            // describes it. The record's tree fingerprint also covers partial
+            // native writes, but removing it here is the explicit contract.
+            let _ = crate::storage::health::remove(&shared.path);
+        }
+        result
     }
 
     /// Whether the entity and fragment collections were opened in this session.
@@ -800,7 +811,28 @@ impl IndexStore {
             .graph
             .take()
             .map_or(Ok(()), |graph| graph.close().map_err(graph_error));
-        flush_result.and(graph_close)
+        let result = flush_result.and(graph_close);
+        if result.is_ok() && !shared.read_only && (state.writes > 0 || state.dirty != 0) {
+            // Collections are already open, so this is the cheap half of the
+            // probe (row reads plus the native handles the session just used).
+            // Only a session that could have changed storage re-records trust.
+            let verified = state
+                .files
+                .list()
+                .and_then(|_| state.directories.load())
+                .and_then(|_| state.fragments.verify_storage());
+            match verified {
+                Ok(()) => {
+                    if let Err(error) = crate::storage::health::write(&shared.path) {
+                        tracing::warn!(%error, "could not record verified storage state");
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "storage did not verify after writing; no trust record");
+                }
+            }
+        }
+        result
     }
 }
 

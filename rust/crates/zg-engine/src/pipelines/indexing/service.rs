@@ -111,16 +111,26 @@ impl WorkspaceIndexService {
         let scan = resolve_scan(existing.as_ref().map(Workspace::scan), &options)?;
         crate::file_selection::ScanPolicy::new(&requested_root, &scan)?;
         // A stored index whose collections cannot be opened is not usable: neither the
-        // clean-scan cache nor an incremental pass may answer for it.
-        let stored_unusable = !options.rebuild
-            && existing.as_ref().is_some_and(Workspace::index_enabled)
-            && stored_index_unusable(&layout);
+        // clean-scan cache nor an incremental pass may answer for it. The probe opens
+        // every native collection, so a record of a recent successful verify lets a
+        // no-op pass skip it; anything doubtful falls back to the probe.
+        let stored_index =
+            !options.rebuild && existing.as_ref().is_some_and(Workspace::index_enabled);
+        let trusted = stored_index && crate::storage::health::trusted(layout.index_dir());
+        let stored_unusable = stored_index && !trusted && stored_index_unusable(&layout);
         if stored_unusable {
+            let _ = crate::storage::health::remove(layout.index_dir());
             tracing::warn!(
                 root = %requested_root.display(),
                 "stored index storage is unreadable; rebuilding it instead of failing"
             );
             clean_scan::invalidate(layout.storage_dir());
+        } else if stored_index && !trusted {
+            // The probe above verified this exact state; remember it so the next
+            // no-op does not open every collection again.
+            if let Err(error) = crate::storage::health::write(layout.index_dir()) {
+                tracing::debug!(%error, "could not record verified storage state");
+            }
         }
         let clean_scan_state = if stored_unusable {
             Some((false, None, false))
