@@ -11,7 +11,7 @@ measurement before code). Nothing here re-opens the RAG research line.
 |---|---|---|
 | No-op preflight is active and cheap (5.38–5.85 s on 16,848 files, of which `index_scan` 5.4 s, `index_diff` 0.036 s, optimize ≤ 9 µs) | — | D3 §2 |
 | The scan itself is the no-op floor: 5.4 s to stat/hash 16,848 files | RESEARCH | the 2026-11-10 no-op work already concluded the fixed cost is scan + process start; a scoped scan or mtime-first prefilter is the only lever, and it needs its own experiment |
-| `verify_storage` per-pass native open | **DONE** | branch `fix/verify-trust-20261205` `12495184`: trust record + inline close verification; 3.03 s / 314 MB -> 2.62-2.69 s / 115 MB, truncation still rebuilds (App. B, receipts/verify-trust-checks.txt) |
+| `verify_storage` per-pass native open | **DONE** | branch `fix/verify-trust-20261205` `3e1eb6b9`: trust record + inline close verification; 3.03 s / 314 MB -> 2.62-2.69 s / 115 MB, truncation still rebuilds (App. B, receipts/verify-trust-checks.txt) |
 | Uppercase language suffixes are unsupported (`Upper.CS` → `Unsupported`; 73 `.CS` files in the Ricons copy, at least 3 selected and skipped) | FIX | catalog case rules are deliberate; adding `.CS` is a one-line alias if the owner accepts the semantics |
 | Clean-scan cache exists (Unix, bounded) but was not exercised in these runs | — | covered by `clean_scan` tests; no action |
 
@@ -121,7 +121,7 @@ work.
 
 ## Appendix B — `verify_storage`: rescue the mechanism, not just its cost
 
-**Implemented** on `fix/verify-trust-20261205` (`12495184`). Measured on
+**Implemented** on `fix/verify-trust-20261205` (`3e1eb6b9`). Measured on
 `bench/ws2` (4,417 files, 373 MB): 3.03 s / 314 MB before, 2.62–2.69 s /
 115 MB with a trusted record; the probe alone is 420–460 ms. Tests: 190 storage
 + 2 corruption-recovery. Raw output in `receipts/verify-trust-checks.txt`.

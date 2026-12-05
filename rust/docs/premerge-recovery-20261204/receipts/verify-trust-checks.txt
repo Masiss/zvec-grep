@@ -1,5 +1,5 @@
 # verify_storage trust-record rescue — measured effects (2026-12-05)
-# branch fix/verify-trust-20261205 @ 12495184, built from main e783d594
+# branch fix/verify-trust-20261205 @ 3e1eb6b9, built from main e783d594
 # host: shared workstation; one process per run; /usr/bin/time -f "%e s %M KB"
 
 ## bench/ws2: 4,417 files, 373 MB index, warm page cache, no changes
