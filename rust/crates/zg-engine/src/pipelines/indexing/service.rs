@@ -32,7 +32,7 @@ use crate::{
         ResolveEmbeddingReferenceOptions, resolve_embedding_reference, resolve_index_concurrency,
     },
     storage::{IndexStore, types::WorkspaceIndexStorageOptions},
-    utils::{directory_exists, resolve_directory},
+    utils::{directory_exists, file_exists, resolve_directory},
     workspace::{
         CURRENT_INDEX_VERSION,
         credentials::{decrypt_api_key, delete_credentials_key, encrypt_api_key},
@@ -353,6 +353,11 @@ impl WorkspaceIndexService {
             storage_path: storage_path.to_path_buf(),
             embeddings: models.iter().map(|model| model.info().clone()).collect(),
         })?;
+        if rebuilding {
+            // A bounded maintenance policy must not leave a fresh index
+            // unoptimized: the build is the maintenance opportunity.
+            storage.force_maintenance()?;
+        }
         let writer = self.writers.register(
             crate::pipelines::indexed_search::writer::WriterSession::new(
                 storage,
@@ -817,10 +822,15 @@ fn begin_clean_scan(
     }
     let eligible = clean_scan::eligible(options)
         && existing.is_none_or(|workspace| !workspace.scan().follow_symlinks());
+    // Deferred maintenance is real work even when the source is unchanged.
+    // A clean-scan hit must not strand a debt record (it would also hide a
+    // forced catch-up after an interrupted maintenance pass).
+    let maintenance_owed = file_exists(&layout.index_dir().join("optimize.pending"))?;
     let mut source_before = None;
     let mut source_checked = false;
     // A previous writer can leave a build journal without invalidating this optional hint.
     if eligible
+        && !maintenance_owed
         && let Some(workspace) = existing.filter(|workspace| workspace.index_enabled())
         && matches!(layout.has_build_record(), Ok(false))
     {

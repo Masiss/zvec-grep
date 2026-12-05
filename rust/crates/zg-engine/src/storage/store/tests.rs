@@ -3359,6 +3359,34 @@ fn deferred_debt_survives_reopen_without_forcing_maintenance() {
 }
 
 #[test]
+fn force_maintenance_overrides_a_deferring_policy() {
+    use crate::storage::maintenance::MaintenancePolicy;
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = open_policy(directory.path(), MaintenancePolicy::Bounded { limit: 8 });
+    let (file, entry) = fixture(
+        Some(&storage),
+        "forced-build",
+        "alpha forced",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write file");
+    storage.finalize_writes().expect("defer under the bound");
+    assert!(marker_path(&directory).exists(), "debt recorded");
+    assert!(!fragments_optimized(&storage), "still deferred");
+
+    // A full build must finish maintenance in its own pass.
+    storage.force_maintenance().expect("force maintenance");
+    storage.finalize_writes().expect("forced catch-up");
+    assert!(!marker_path(&directory).exists(), "debt cleared");
+    assert!(fragments_optimized(&storage), "fragments optimized");
+    storage.close().expect("close");
+}
+
+#[test]
 fn deferred_catch_up_failure_keeps_debt_and_retries_after_reopen() {
     use crate::storage::fragments::set_optimize_test_hook;
     use crate::storage::maintenance::MaintenancePolicy;

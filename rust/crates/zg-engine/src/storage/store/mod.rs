@@ -483,6 +483,17 @@ impl IndexStore {
         state.fragments.verify_storage()
     }
 
+    /// Forces the next finalize to run every dirty collection now.
+    ///
+    /// A full (re)build must not be deferred by a bounded policy: the fresh
+    /// index is what queries will use, so it has to be completed in this pass.
+    pub(crate) fn force_maintenance(&self) -> EngineResult<()> {
+        self.write(|state| {
+            state.forced_maintenance = true;
+            Ok(())
+        })
+    }
+
     pub(crate) fn is_read_only(&self) -> bool {
         self.read_only
     }
