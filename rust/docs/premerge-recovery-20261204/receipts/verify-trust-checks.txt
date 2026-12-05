@@ -1,0 +1,38 @@
+# verify_storage trust-record rescue — measured effects (2026-12-05)
+# branch fix/verify-trust-20261205 @ 12495184, built from main e783d594
+# host: shared workstation; one process per run; /usr/bin/time -f "%e s %M KB"
+
+## bench/ws2: 4,417 files, 373 MB index, warm page cache, no changes
+## baseline (bin/zg-main-081, probe on every pass)
+3.03 s 314028 KB
+3.03 s 314276 KB
+3.02 s 314104 KB
+
+## trust record present (probe skipped)
+2.69 s 115340 KB
+2.62 s 115500 KB
+2.63 s 115800 KB
+
+## probe cost measured inside the process (Instant around stored_index_unusable)
+probe=420.0 ms  (trusted=false)
+probe=436.8 ms  (trusted=false)
+probe=446.9 ms  (trusted=false)
+probe=460.3 ms  (trusted=false)
+trusted=true -> probe=94..467 ns
+
+## safety: a write invalidates and close re-records
+# append one line to a source file, then --index
+files 4418 scanned, 1 added, 0 modified, 0 retried, 4417 unchanged
+health.json removed at first mutating write, rewritten after close verification
+next no-op: trusted=true
+
+## safety: truncation still rebuilds
+# bench/ext, truncate files/2/scalar.0.ipc to 10 bytes with a matching record
+WARN stored index storage is unreadable; rebuilding it instead of failing
+files 1 scanned, 1 added, 0 modified, 0 retried, 0 unchanged
+next no-op: trusted=true
+
+## tests
+cargo test -p zg-engine --lib storage::         190 passed, 0 failed, 7 ignored
+cargo test -p zg-engine --test index_corruption_recovery   2 passed, 0 failed
+cargo fmt --all -- --check                      pass

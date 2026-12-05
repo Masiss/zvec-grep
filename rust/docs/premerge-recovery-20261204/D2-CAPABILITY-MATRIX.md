@@ -112,7 +112,7 @@ compress. Qualification is the evidence that existed when the work was made.
 | cgroup-aware native pool config | `2e7d0f90` (cgroup v2 walk, memory/thread budget, 348 lines + tests) | committed on `main`, removed by the 2026-12-03 reset | **high** — independent commit | **RESTORE** after E1 |
 | ASCII WordPiece / `encode_batch` | uncommitted in the profiling worktree | never committed | medium: needs clean-index qualification | preserve patch, then qualify |
 | Model2Vec tokenizer truncation change | `work/upstream-audit-qualified-20261202` | intentionally deferred (`abdbb1d4`) | blocked on embedding identity | keep deferred |
-| Per-pass native fragment verification | `ed973f6f` (call) + pre-existing `verify_storage` (open) | introduced by the merge | **high** — keep the function, gate it by a trust record + cadence | **RESCUE** (D3 §5b, D6 App. B) |
+| Per-pass native fragment verification | `ed973f6f` (call) + pre-existing `verify_storage` (open) | introduced by the merge | **high** — keep the function, gate it by a trust record + cadence | **RESCUED** on `fix/verify-trust-20261205` (D6 App. B) |
 | `#451` status serialization burst cost | `dc7ca336` | upstream fix, 8× burst latency | high — single-flight coalescing is designed | **FIX** |
 | Selective dirty mask | `ff4f4ac9` | bypassed: every replace touches all tables | not a lever | leave as is |
 | Graph extraction | graph tables present, extractors silent | bypassed by design | needs product + schema work | product decision |
