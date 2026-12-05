@@ -151,6 +151,14 @@ impl Directories {
         )
     }
 
+    pub(super) fn build_indexes(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::build_indexes(&self.collection),
+            "build directories segment indexes",
+        )
+    }
+
     pub(super) fn seal(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(zg_zvec_fp16::seal(&self.collection), "seal directories")

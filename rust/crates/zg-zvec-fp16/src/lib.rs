@@ -35,6 +35,7 @@ unsafe extern "C" {
     ) -> zvec_error_code_t;
     fn zvec_maint_plan_free(plan: *mut RawMaintenancePlan);
     fn zvec_collection_seal(collection: *mut sys::zvec_collection_t) -> zvec_error_code_t;
+    fn zvec_collection_build_indexes(collection: *mut sys::zvec_collection_t) -> zvec_error_code_t;
     fn zvec_collection_optimize_segments(
         collection: *mut sys::zvec_collection_t,
         segment_ids: *const u64,
@@ -110,6 +111,18 @@ pub fn seal(collection: &Collection) -> Result<()> {
     check_error(unsafe {
         // SAFETY: the collection outlives the call.
         zvec_collection_seal(collection.as_raw())
+    })
+}
+
+/// Builds missing segment indexes without sealing or merging.
+///
+/// # Errors
+///
+/// Returns an error when zvec rejects the request.
+pub fn build_indexes(collection: &Collection) -> Result<()> {
+    check_error(unsafe {
+        // SAFETY: the collection outlives the call.
+        zvec_collection_build_indexes(collection.as_raw())
     })
 }
 

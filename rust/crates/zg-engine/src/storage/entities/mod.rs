@@ -71,6 +71,14 @@ impl Entities {
         )
     }
 
+    pub(super) fn build_indexes(&self) -> EngineResult<()> {
+        let collection = self.ensure_collection()?;
+        native(
+            zg_zvec_fp16::build_indexes(collection),
+            "build entities segment indexes",
+        )
+    }
+
     pub(super) fn seal(&self) -> EngineResult<()> {
         let collection = self.ensure_collection()?;
         native(zg_zvec_fp16::seal(collection), "seal entities")

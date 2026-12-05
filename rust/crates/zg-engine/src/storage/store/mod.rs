@@ -809,20 +809,45 @@ impl IndexStore {
         })?;
         candidates.extend(scalars);
 
-        let mut chosen: Option<(u8, PlanAction)> = None;
-        for candidate in &candidates {
-            if let Some(action) = decide_maintenance(&candidate.plan, cap) {
-                let priority = action.priority();
-                if chosen.as_ref().is_none_or(|(best, _)| priority > *best) {
-                    chosen = Some((
-                        priority,
-                        PlanAction {
-                            collection: candidate.collection.clone(),
-                            action,
-                        },
-                    ));
+        let cursor_path =
+            self.write(|state| Ok(state.optimize_marker.with_file_name("gc.cursor")))?;
+        let cursor = std::fs::read(&cursor_path)
+            .ok()
+            .and_then(|bytes| bytes.first().copied())
+            .map(usize::from)
+            .unwrap_or(0);
+        let actions: Vec<Option<MaintenanceAction>> = candidates
+            .iter()
+            .map(|candidate| decide_maintenance(&candidate.plan, cap))
+            .collect();
+        // SEAL outranks everything and stays in fixed order; otherwise rotate
+        // so a busy collection cannot starve the others.
+        let chosen_index = actions
+            .iter()
+            .position(|action| matches!(action, Some(MaintenanceAction::Seal)))
+            .or_else(|| {
+                if candidates.is_empty() {
+                    return None;
                 }
-            }
+                let start = cursor % candidates.len();
+                (0..candidates.len())
+                    .map(|offset| (start + offset) % candidates.len())
+                    .find(|index| actions[*index].is_some())
+            });
+        let chosen = chosen_index.map(|index| {
+            (
+                actions[index]
+                    .as_ref()
+                    .map_or(0, MaintenanceAction::priority),
+                PlanAction {
+                    collection: candidates[index].collection.clone(),
+                    action: actions[index].as_ref().expect("action").clone(),
+                },
+            )
+        });
+        if let Some(index) = chosen_index {
+            let next = u8::try_from((index + 1) % candidates.len()).unwrap_or(0);
+            let _ = std::fs::write(&cursor_path, [next]);
         }
 
         let Some((_, action)) = chosen else {
@@ -854,6 +879,10 @@ impl IndexStore {
                 .as_ref()
                 .ok_or_else(|| EngineError::internal("fragment collections are not open"))
                 .and_then(|fragments| optimize_with_backoff(|| fragments.seal_all())),
+            (CollectionRef::Fragments(_name), MaintenanceAction::BuildIndexes) => fragments
+                .as_ref()
+                .ok_or_else(|| EngineError::internal("fragment collections are not open"))
+                .and_then(|fragments| optimize_with_backoff(|| fragments.build_indexes())),
             (CollectionRef::Fragments(name), MaintenanceAction::Evacuate(ids))
             | (CollectionRef::Fragments(name), MaintenanceAction::Consolidate(ids)) => fragments
                 .as_ref()
@@ -863,18 +892,25 @@ impl IndexStore {
                 }),
             (CollectionRef::Entities, action) => optimize_with_backoff(|| match action {
                 MaintenanceAction::Seal => self.write(|state| state.entities.seal()),
+                MaintenanceAction::BuildIndexes => {
+                    self.write(|state| state.entities.build_indexes())
+                }
                 MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
                     self.write(|state| state.entities.optimize_segments(ids, cap))
                 }
             }),
             (CollectionRef::Files, action) => optimize_with_backoff(|| match action {
                 MaintenanceAction::Seal => self.write(|state| state.files.seal()),
+                MaintenanceAction::BuildIndexes => self.write(|state| state.files.build_indexes()),
                 MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
                     self.write(|state| state.files.optimize_segments(ids, cap))
                 }
             }),
             (CollectionRef::Directories, action) => optimize_with_backoff(|| match action {
                 MaintenanceAction::Seal => self.write(|state| state.directories.seal()),
+                MaintenanceAction::BuildIndexes => {
+                    self.write(|state| state.directories.build_indexes())
+                }
                 MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
                     self.write(|state| state.directories.optimize_segments(ids, cap))
                 }
@@ -1009,7 +1045,7 @@ struct PlanCandidate {
     plan: zg_zvec_fp16::MaintenancePlan,
 }
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 enum CollectionRef {
     Fragments(String),
     Entities,
@@ -1037,13 +1073,16 @@ impl CollectionRef {
     }
 }
 
+#[derive(Debug)]
 struct PlanAction {
     collection: CollectionRef,
     action: MaintenanceAction,
 }
 
+#[derive(Debug, Clone)]
 enum MaintenanceAction {
     Seal,
+    BuildIndexes,
     Evacuate(Vec<u64>),
     Consolidate(Vec<u64>),
 }
@@ -1051,7 +1090,8 @@ enum MaintenanceAction {
 impl MaintenanceAction {
     fn priority(&self) -> u8 {
         match self {
-            Self::Seal => 2,
+            Self::Seal => 3,
+            Self::BuildIndexes => 2,
             Self::Evacuate(_) => 1,
             Self::Consolidate(_) => 0,
         }
@@ -1067,7 +1107,7 @@ fn decide_maintenance(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> Option<
         .iter()
         .any(|segment| !segment.vector_index_ready)
     {
-        return Some(MaintenanceAction::Seal);
+        return Some(MaintenanceAction::BuildIndexes);
     }
     let budget = cap;
     let target = dynamic_target(plan, cap);

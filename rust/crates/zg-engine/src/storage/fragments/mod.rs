@@ -345,6 +345,17 @@ impl Fragments {
         Ok(())
     }
 
+    pub(super) fn build_indexes(&self) -> EngineResult<()> {
+        self.run_test_hook()?;
+        for index in self.ensure_indexes()?.values() {
+            native(
+                zg_zvec_fp16::build_indexes(index),
+                "build fragment segment indexes",
+            )?;
+        }
+        Ok(())
+    }
+
     pub(super) fn seal(&self, name: &str) -> EngineResult<()> {
         self.run_test_hook()?;
         let indexes = self.ensure_indexes()?;
