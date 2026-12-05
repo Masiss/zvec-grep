@@ -175,6 +175,28 @@ resident handles, `--fts` queries at ~20 ms baseline.
   open (scan API); searches do not create them and the engine never calls
   `create_iterator`.
 
+## 3e. Write amplification is native optimize, not the row write
+
+A one-file edit on the 373 MB copy:
+
+| Step | Cost | Effect on disk |
+|---|---:|---|
+| `index_commit` (delete + reinsert one file's rows) | 525.8 ms | delta only |
+| `index_optimize` (immediate policy) | 9.5–14.3 s (97.4 s on Ricons) | rewrites the whole collection |
+| `flush` only (measurement hook) | **634.7 ms** | **+1 MB (+0.27 %)**, segment count unchanged |
+
+After the flush-only write the new content is found by **FTS and vector search**
+(unique marker `zqxflushprobe`), and in-process query latency stays sub-ms
+(p50 0.12 ms vs 0.03 ms baseline). Four edits grow the index 373 → 378 MB
+(+1.3 MB/edit) with no new segment.
+
+Why the engine optimizes anyway: `index completeness < 1` after a write is a
+property of the unsealed writing segment, not a searchability requirement.
+Native `optimize()` merges **all** persisted segments (`merge_segments_ = true`);
+the "build missing indexes only" mode exists in native source but not in the
+shipped 0.8.1 library. The fix is therefore a policy change: flush on
+incremental passes, compact on a size/tombstone policy.
+
 ## 4. Medium corpus (4,417 files, 366 MB index) — independent build
 
 Cold-built by the audit with the clean `main` binary (so reuse identities are

@@ -40,6 +40,7 @@ measurement before code). Nothing here re-opens the RAG research line.
 | Item | Class | Evidence / next step |
 |---|---|---|
 | Per-file commit cost: native write 284 s, readback 97 s, manifest readback 97 s, publish 101 s on the Ricons cold build | RESEARCH | readback is the durability contract; a sampling or checksum-based verification policy is a design decision |
+| Optimize on every writing pass rewrites the collection | **FIX (measured)** | flush-only: 0.63 s and +1 MB vs optimize 9.5–14.3 s and a full rewrite; rows stay searchable (D3 §3e) — needs a compaction policy instead of `completeness` |
 | G1 copy removal, G2 typed projections, G3 narrow fetch, G4 manifest hash index | RESTORE (low priority) | archived on `work/foundation-opt-20261110`; microbench wins are 0.03–0.35 µs per call, below the current profile's noise |
 | G5 streaming fingerprints | do not restore | measured slower |
 | Staged publish for incremental updates | RESEARCH | the durability fix for partially written scalar indexes; cost is a full index copy, so it needs a design (reflink/checkpoint) |

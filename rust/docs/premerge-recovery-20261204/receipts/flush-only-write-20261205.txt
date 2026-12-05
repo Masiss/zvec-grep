@@ -1,0 +1,34 @@
+# Flush-only incremental write vs native optimize (2026-12-05)
+# copy of bench/ws2 (4,418 files, 373 MB index), ZG_PROBE_FLUSH_ONLY flush hook
+# query latency: in-process read-only store, 100 FTS searches after warm-up
+
+## Baseline (before any write)
+query p50 0.03 ms  p95 0.04  max 0.05   (round 1, warm)
+index 373 MB, fragment segment dirs 2
+
+## One edit, flush-only (no optimize)
+index_commit        525.8 ms
+index_flush_only    634.7 ms   (replaces optimize)
+pass duration       3.19 s     (scan 1.14 s + commit + flush; excludes model load)
+index size          373 -> 374 MB (+1 MB, +0.27 %)
+segment dirs        2 -> 2 (writing segment flushed in place)
+query after         p50 0.12 ms  p95 0.20  max 0.37
+unique marker "zqxflushprobe" found by FTS and by vector search
+
+## Three more edits (flush-only)
+size 374 -> 378 MB (+1.3 MB/edit), segment dirs still 2
+
+## Compare: same edit with native optimize
+index_optimize 9 547.7 ms (medium) to 14 330.8 ms; Ricons 97 366.9 ms
+rewrites the whole collection: ~373 MB here, 4.6 GB on Ricons
+
+## Reading
+- Logical write is already a delta (one file's rows); the rewrite is native
+  optimize, which merges all persisted segments because OptimizeOptions
+  merge_segments_ defaults to true.
+- The engine calls optimize because index completeness < 1 after a write; that
+  is a bookkeeping property of the unsealed writing segment, not a searchability
+  requirement: rows are searchable by FTS and vector right after flush.
+- Flush costs ~0.6 s and +1 MB per edit; optimize costs 9.5-14.3 s (97 s on
+  Ricons) and rewrites the collection. Compaction is still needed for tombstones
+  and segment count, but on a size/edits policy rather than every pass.
