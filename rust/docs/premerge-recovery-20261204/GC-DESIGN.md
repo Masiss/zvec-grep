@@ -160,6 +160,43 @@ embedding reuse and read cost. Full content-addressed fragment identity is a
 larger schema change. This attacks garbage before GC tuning: the cheapest
 garbage is the garbage never created.
 
+### 3.8 Per-collection policy (do not share one policy)
+
+The four collections differ in schema, size, cardinality and churn; one policy
+is wrong for at least two of them. Measured on the 373 MB copy:
+
+| Collection | Fields | Size | Base docs | Rows per file edit | GC shape |
+|---|---|---:|---:|---:|---|
+| `fragments_*` | text (FTS) + vector | 256 MB | 83 k | ~20 | evacuation cost = FTS + HNSW rebuild |
+| `entities` | metadata + vector | 92 MB | 66 k | ~17 | evacuation cost = HNSW rebuild |
+| `files` | scalar only | 5.5 MB | 4.4 k | 1 | rewrite whole, trivial |
+| `directories` | scalar only | 0.3 MB | 3 k | 0–1 | rewrite whole, trivial |
+
+Policy split:
+
+| Collection | Strategy | `S_max` | `G_min` | Budget share |
+|---|---|---:|---:|---:|
+| fragments | garbage-first `EVACUATE`, byte ROI | 128 MB | 25–30 % | 60–70 % |
+| entities | garbage-first `EVACUATE`, byte ROI, HNSW factor in `est_rewrite` | 128 MB | 30 % | 25–30 % |
+| files | `CONSOLIDATE` the whole collection when dirty (no EVACUATE) | n/a | n/a | 5 % |
+| directories | rewrite whole on change; `DROP` empty | n/a | n/a | 5 % |
+
+Rules:
+
+- `files`/`directories` are smaller than one `S_max` segment: a full rewrite is
+  cheaper than any GC bookkeeping and leaves no tombstone backlog. Do not give
+  them the same incremental machinery.
+- `fragments` and `entities` carry vector indexes; their rewrite cost is
+  dominated by index construction, not row copy. Use a per-collection
+  `index_build_factor` in `est_rewrite`.
+- Churn is ~17–20× higher in fragments/entities than in files, so the byte
+  garbage thresholds are per collection.
+- Budgets are per collection with borrowing: unused file/directory share can
+  move to fragments when it is idle.
+- Each collection is a separate native collection with its own manifest, so a
+  GC cycle commits atomically **per collection**; cross-collection consistency
+  is not required for reads.
+
 ## 4. Targets to qualify, not proven bounds
 
 - **Work per cycle** ≤ input budget; total I/O = input + output + index build +
