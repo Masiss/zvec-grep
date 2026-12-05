@@ -1,0 +1,463 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index 080fdc4..9d9f954 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -12,9 +12,11 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <condition_variable>
+ #include <cstdint>
++#include <cstdlib>
+ #include <filesystem>
+ #include <limits>
+ #include <memory>
+@@ -40,6 +42,7 @@
+ #include "db/common/constants.h"
+ #include "db/common/file_helper.h"
+ #include "db/common/global_resource.h"
++#include "db/common/native_timeline.h"
+ #include "db/common/profiler.h"
+ #include "db/common/typedef.h"
+ #include "db/common/utils.h"
+@@ -233,7 +236,7 @@ class CollectionImpl : public Collection {
+   std::vector<SegmentTask::Ptr> build_compact_task(
+       const CollectionSchema::Ptr &schema,
+       const std::vector<Segment::Ptr> &segments, int concurrency,
+-      const IndexFilter::Ptr filter);
++      const IndexFilter::Ptr filter, bool merge_segments);
+ 
+   Status execute_compact_task(std::vector<SegmentTask::Ptr> &tasks) const;
+ 
+@@ -314,7 +317,8 @@ class CollectionImpl : public Collection {
+   // operation waiting for a running optimize never becomes a pending
+   // exclusive acquirer of the schema lock (which would block new readers).
+   // Lock order: maintenance -> schema -> write -> SegmentManager; never
+-  // acquire maintenance_mtx_ after any of the others.
++  // acquire maintenance_mtx_ after any of the others. flush() also uses the
++  // maintenance gate so it cannot overlap schema DDL or optimize.
+   mutable std::mutex maintenance_mtx_;
+ 
+   std::atomic<SegmentID> segment_id_allocator_;
+@@ -493,14 +497,63 @@ Status CollectionImpl::destroy() {
+ Status CollectionImpl::flush() {
+   CHECK_COLLECTION_READONLY_RETURN_STATUS;
+ 
+-  // The exclusive schema lock also excludes all readers, which the writing
+-  // segment's flush() relies on (it runs finish_memory_components() without
+-  // the segment lock).
+-  std::lock_guard lock(schema_handle_mtx_);
++  native_timeline::Span flush_span("collection_flush", "total", this);
++  native_timeline::Span maintenance_wait_span("collection_flush_stage",
++                                              "maintenance_lock_wait", this);
++  std::lock_guard maintenance_lock(maintenance_mtx_);
++  maintenance_wait_span.finish();
++
++  // The vector index interface does not promise that flush() is safe beside
++  // search(). Keep the old reader exclusion for vector collections. For
++  // non-vector collections, shared schema/write locks exclude DDL and writers
++  // while allowing read-only queries to proceed during component I/O.
++  if (!schema_->vector_fields().empty()) {
++    native_timeline::Span schema_wait_span("collection_flush_stage",
++                                           "schema_handle_lock_wait", this);
++    std::unique_lock<std::shared_mutex> schema_lock(schema_handle_mtx_);
++    schema_wait_span.finish();
++    native_timeline::Span schema_hold_span("collection_flush_stage",
++                                           "schema_handle_lock_held", this);
++    CHECK_DESTROY_RETURN_STATUS(destroyed_, false);
++    CHECK_CLOSED_RETURN_STATUS(closed_, false);
++    native_timeline::Span write_wait_span("collection_flush_stage",
++                                          "write_lock_wait", this);
++    std::shared_lock<std::shared_mutex> write_lock(write_mtx_);
++    write_wait_span.finish();
++    native_timeline::Span write_hold_span("collection_flush_stage",
++                                          "write_lock_held", this);
++    native_timeline::Span work_span("collection_flush_stage", "flush_unsafe",
++                                    this);
++    auto result = flush_unsafe();
++    work_span.finish();
++    write_hold_span.finish();
++    schema_hold_span.finish();
++    flush_span.finish();
++    return result;
++  }
++
++  native_timeline::Span schema_wait_span("collection_flush_stage",
++                                         "schema_handle_lock_wait", this);
++  std::shared_lock<std::shared_mutex> schema_lock(schema_handle_mtx_);
++  schema_wait_span.finish();
++  native_timeline::Span schema_hold_span("collection_flush_stage",
++                                         "schema_handle_lock_held", this);
+   CHECK_DESTROY_RETURN_STATUS(destroyed_, false);
+   CHECK_CLOSED_RETURN_STATUS(closed_, false);
+-
+-  return flush_unsafe();
++  native_timeline::Span write_wait_span("collection_flush_stage",
++                                        "write_lock_wait", this);
++  std::shared_lock<std::shared_mutex> write_lock(write_mtx_);
++  write_wait_span.finish();
++  native_timeline::Span write_hold_span("collection_flush_stage",
++                                        "write_lock_held", this);
++  native_timeline::Span work_span("collection_flush_stage", "flush_unsafe",
++                                  this);
++  auto result = flush_unsafe();
++  work_span.finish();
++  write_hold_span.finish();
++  schema_hold_span.finish();
++  flush_span.finish();
++  return result;
+ }
+ 
+ Status CollectionImpl::flush_unsafe() {
+@@ -946,9 +999,9 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+ 
+   // Phase 2: lock-free optimize. Readers and writers proceed freely.
+   auto delete_store_clone = delete_store_->clone();
+-  auto tasks =
+-      build_compact_task(schema_, persist_segments, options.concurrency_,
+-                         delete_store_clone->make_filter());
++  auto tasks = build_compact_task(
++      schema_, persist_segments, options.concurrency_,
++      delete_store_clone->make_filter(), options.merge_segments_);
+   auto s = execute_compact_task(tasks);
+   CHECK_RETURN_STATUS(s);
+ 
+@@ -1084,10 +1137,81 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+   return Status::OK();
+ }
+ 
++// Research-only segment fan-out bound. Reads ZVEC_RESEARCH_MAX_SEGMENTS once
++// (0 = disabled, the production default). When enabled, a non-purge optimize
++// keeps the persisted segment count at or below the bound by building indexes
++// in place for unready segments and merging only the smallest segments needed
++// to respect the bound. This bounds the per-optimize merge working set to the
++// merged group instead of the whole collection. It does not change the default
++// grouping, the on-disk format, or any production caller.
++static int research_gc_min_ratio_pct_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_MIN_RATIO_PCT");
++    if (raw == nullptr || *raw == '\0') {
++      return 0;
++    }
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) {
++      return 0;
++    }
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
++static size_t research_gc_output_docs_from_env() {
++  static const size_t value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_OUTPUT_DOCS");
++    if (raw == nullptr || *raw == '\0') {
++      return size_t{65536};
++    }
++    char *end = nullptr;
++    long long parsed = std::strtoll(raw, &end, 10);
++    if (end == raw || parsed <= 0) {
++      return size_t{65536};
++    }
++    return static_cast<size_t>(parsed);
++  }();
++  return value;
++}
++
++static size_t research_gc_budget_docs_from_env() {
++  static const size_t value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_BUDGET_DOCS");
++    if (raw == nullptr || *raw == '\0') {
++      return size_t{131072};
++    }
++    char *end = nullptr;
++    long long parsed = std::strtoll(raw, &end, 10);
++    if (end == raw || parsed <= 0) {
++      return size_t{131072};
++    }
++    return static_cast<size_t>(parsed);
++  }();
++  return value;
++}
++
++static int research_max_segments_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_MAX_SEGMENTS");
++    if (raw == nullptr || *raw == '\0') {
++      return 0;
++    }
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) {
++      return 0;
++    }
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
+ std::vector<SegmentTask::Ptr> CollectionImpl::build_compact_task(
+     const CollectionSchema::Ptr &schema,
+     const std::vector<Segment::Ptr> &segments, int concurrency,
+-    const IndexFilter::Ptr filter) {
++    const IndexFilter::Ptr filter, bool merge_segments) {
+   std::vector<SegmentTask::Ptr> tasks;
+   if (segments.empty()) return tasks;
+ 
+@@ -1101,6 +1225,176 @@ std::vector<SegmentTask::Ptr> CollectionImpl::build_compact_task(
+       current_live_doc_count <
+       current_physical_doc_count * (1 - COMPACT_DELETE_RATIO_THRESHOLD);
+ 
++  // Research-only: garbage-first segment GC. Select persisted segments whose
++  // garbage ratio is at least the configured threshold, highest reclaim per
++  // copied byte first, within a doc budget; compact only that set (purging
++  // tombstones) and build missing indexes in place for the rest. No full merge.
++  const int gc_min_ratio_pct = research_gc_min_ratio_pct_from_env();
++  if (gc_min_ratio_pct > 0) {
++    struct GcCandidate {
++      Segment::Ptr segment;
++      size_t physical;
++      size_t live;
++      double roi;
++    };
++
++    std::vector<GcCandidate> candidates;
++    for (auto &segment : segments) {
++      const size_t physical = segment->doc_count();
++      const size_t live = segment->doc_count(filter);
++      if (physical == 0 || live >= physical) {
++        continue;
++      }
++      const double garbage =
++          static_cast<double>(physical - live) / static_cast<double>(physical);
++      if (garbage * 100.0 < static_cast<double>(gc_min_ratio_pct)) {
++        continue;
++      }
++      candidates.push_back(GcCandidate{segment, physical, live,
++                                       garbage / (1.0 - garbage)});
++      std::fprintf(stderr,
++                   "ZG-GC cand seg=%d phys=%zu live=%zu g=%.3f roi=%.2f\n",
++                   segment->id(), physical, live, garbage,
++                   garbage / (1.0 - garbage));
++    }
++    std::sort(candidates.begin(), candidates.end(),
++              [](const GcCandidate &a, const GcCandidate &b) {
++                if (a.roi != b.roi) {
++                  return a.roi > b.roi;
++                }
++                return a.physical > b.physical;
++              });
++
++    const size_t budget_docs = research_gc_budget_docs_from_env();
++    std::vector<Segment::Ptr> selected;
++    size_t selected_docs = 0;
++    for (auto &candidate : candidates) {
++      if (candidate.physical > budget_docs) {
++        std::fprintf(stderr,
++                     "ZG-GC skip oversized seg=%d phys=%zu budget=%zu\n",
++                     candidate.segment->id(), candidate.physical, budget_docs);
++        continue;
++      }
++      if (selected_docs + candidate.physical > budget_docs) {
++        continue;
++      }
++      selected.push_back(candidate.segment);
++      selected_docs += candidate.physical;
++    }
++
++    std::vector<SegmentTask::Ptr> gc_tasks;
++    if (!selected.empty()) {
++      std::sort(selected.begin(), selected.end(),
++                [](const Segment::Ptr &a, const Segment::Ptr &b) {
++                  return a->meta()->min_doc_id() < b->meta()->min_doc_id();
++                });
++      // Split the selected set into groups whose live docs fit the output
++      // target, so one oversized merge does not produce a single huge
++      // segment. A single input above the target still yields one output
++      // (CompactTask is N inputs -> 1 output).
++      const size_t output_target = research_gc_output_docs_from_env();
++      std::vector<Segment::Ptr> group;
++      size_t group_live = 0;
++      auto emit = [&]() {
++        if (group.empty()) return;
++        std::fprintf(stderr,
++                     "ZG-GC compact segments=%zu live_docs=%zu output_target=%zu\n",
++                     group.size(), group_live, output_target);
++        gc_tasks.emplace_back(SegmentTask::CreateCompactTask(CompactTask{
++            path_, schema, group, allocate_segment_id_for_tmp_segment(),
++            filter, !options_.enable_mmap_, concurrency}));
++        group.clear();
++        group_live = 0;
++      };
++      for (auto &segment : selected) {
++        const size_t live = segment->doc_count(filter);
++        if (!group.empty() && group_live + live > output_target) {
++          emit();
++        }
++        group.push_back(segment);
++        group_live += live;
++      }
++      emit();
++    } else {
++      std::fprintf(stderr, "ZG-GC nothing selected (segments=%zu candidates=%zu)\n",
++                   segments.size(), candidates.size());
++    }
++    for (auto &segment : segments) {
++      const bool in_selected =
++          std::find(selected.begin(), selected.end(), segment) != selected.end();
++      if (!in_selected && !segment->all_vector_index_ready()) {
++        gc_tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
++            CreateVectorIndexTask{segment, "", nullptr, concurrency}));
++      }
++    }
++    return gc_tasks;
++  }
++
++  // Research-only: bounded fan-out (see research_max_segments_from_env). A
++  // non-purge optimize gets its index built in place per segment, and only the
++  // smallest segments are merged, just enough to keep the persisted count at
++  // or below the bound.
++  const int research_max_segments = research_max_segments_from_env();
++  if (research_max_segments > 0 && !purge_deleted_docs) {
++    std::vector<SegmentTask::Ptr> bounded_tasks;
++
++    const int projected_count = static_cast<int>(segments.size());
++    const int segments_to_eliminate = projected_count - research_max_segments;
++
++    std::vector<Segment::Ptr> merge_group;
++    if (segments_to_eliminate > 0) {
++      // Merging g segments into one reduces the persisted count by g - 1.
++      size_t group_size = static_cast<size_t>(segments_to_eliminate) + 1;
++      std::vector<Segment::Ptr> by_size = segments;
++      std::sort(by_size.begin(), by_size.end(),
++                [](const Segment::Ptr &a, const Segment::Ptr &b) {
++                  return a->doc_count() < b->doc_count();
++                });
++      if (group_size > by_size.size()) {
++        group_size = by_size.size();
++      }
++      merge_group.assign(by_size.begin(), by_size.begin() + group_size);
++      // CompactTask consumes inputs in ascending min_doc_id order.
++      std::sort(merge_group.begin(), merge_group.end(),
++                [](const Segment::Ptr &a, const Segment::Ptr &b) {
++                  return a->meta()->min_doc_id() < b->meta()->min_doc_id();
++                });
++    }
++
++    auto in_merge_group = [&merge_group](const Segment::Ptr &segment) {
++      for (const auto &member : merge_group) {
++        if (member == segment) {
++          return true;
++        }
++      }
++      return false;
++    };
++
++    if (merge_group.size() >= 2) {
++      bounded_tasks.emplace_back(SegmentTask::CreateCompactTask(CompactTask{
++          path_, schema, merge_group, allocate_segment_id_for_tmp_segment(),
++          nullptr, !options_.enable_mmap_, concurrency}));
++    }
++    for (const auto &segment : segments) {
++      if (!segment->all_vector_index_ready() && !in_merge_group(segment)) {
++        bounded_tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
++            CreateVectorIndexTask{segment, "", nullptr, concurrency}));
++      }
++    }
++    return bounded_tasks;
++  }
++
++  if (!merge_segments && !purge_deleted_docs) {
++    std::vector<SegmentTask::Ptr> tasks;
++    for (const auto &segment : segments) {
++      if (!segment->all_vector_index_ready()) {
++        tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
++            CreateVectorIndexTask{segment, "", nullptr, concurrency}));
++      }
++    }
++    return tasks;
++  }
++
+   auto max_doc_count_per_segment = schema->max_doc_count_per_segment();
+ 
+   std::vector<Segment::Ptr> current_group;
+@@ -1808,12 +2102,20 @@ Status CollectionImpl::delete_by_filter(const std::string &filter) {
+ }
+ 
+ Result<DocPtrList> CollectionImpl::query(const SearchQuery &query) const {
++  const bool trace_fts = query.target_.get_fts_clause() != nullptr;
++  native_timeline::Span query_span("collection_query", "total", this, -1,
++                                   trace_fts);
++  native_timeline::Span schema_lock_span(
++      "collection_query_stage", "schema_handle_lock", this, -1, trace_fts);
+   std::shared_lock lock(schema_handle_mtx_);
++  schema_lock_span.finish();
+ 
+   CHECK_DESTROY_RETURN_STATUS_EXPECTED(destroyed_, false);
+   CHECK_CLOSED_RETURN_STATUS_EXPECTED(closed_, false);
+ 
+-  return query_unsafe(query);
++  auto result = query_unsafe(query);
++  query_span.finish();
++  return result;
+ }
+ 
+ Result<DocPtrList> CollectionImpl::query(const MultiQuery &query) const {
+@@ -1848,6 +2150,7 @@ CollectionImpl::query_result_snapshot_impl(const Query &query) const {
+ 
+ Result<DocPtrList> CollectionImpl::query_unsafe(
+     const SearchQuery &query) const {
++  const bool trace_fts = query.target_.get_fts_clause() != nullptr;
+   // When field_name_ is set, use get_field to retrieve the schema uniformly.
+   // validate checks that the field type matches the query type
+   // (FTS query requires an FTS field, vector query requires a vector field).
+@@ -1855,23 +2158,42 @@ Result<DocPtrList> CollectionImpl::query_unsafe(
+   const FieldSchema *field_schema =
+       field_name.empty() ? nullptr : schema_->get_field(field_name);
+   bool need_sanitize = false;
+-  auto s = query.validate(field_schema, &need_sanitize);
++  Status s;
++  {
++    native_timeline::Span validate_span("collection_query_stage",
++                                        "query_validate", this, -1, trace_fts);
++    s = query.validate(field_schema, &need_sanitize);
++  }
+   CHECK_RETURN_STATUS_EXPECTED(s);
+ 
+-  auto segments = get_all_segments();
++  std::vector<Segment::Ptr> segments;
++  {
++    native_timeline::Span segments_span(
++        "collection_query_stage", "get_all_segments", this, -1, trace_fts);
++    segments = get_all_segments();
++  }
+   if (segments.empty()) {
+     return DocPtrList();
+   }
+ 
+   if (!need_sanitize) {
+-    return sql_engine_->execute(schema_, query, segments);
++    native_timeline::Span execute_span(
++        "collection_query_stage", "sql_engine_execute", this, -1, trace_fts);
++    auto result = sql_engine_->execute(schema_, query, segments);
++    execute_span.finish();
++    return result;
+   }
+ 
+   // Sparse needs sanitization: make a mutable copy and sort indices in place.
+   SearchQuery sanitized_query = query;
+   auto ss = sanitize_sparse_vector(sanitized_query.target_, field_schema);
+   CHECK_RETURN_STATUS_EXPECTED(ss);
+-  return sql_engine_->execute(schema_, std::move(sanitized_query), segments);
++  native_timeline::Span execute_span("collection_query_stage",
++                                     "sql_engine_execute", this, -1, trace_fts);
++  auto result =
++      sql_engine_->execute(schema_, std::move(sanitized_query), segments);
++  execute_span.finish();
++  return result;
+ }
+ 
+ Result<DocPtrList> CollectionImpl::query_unsafe(const MultiQuery &query) const {

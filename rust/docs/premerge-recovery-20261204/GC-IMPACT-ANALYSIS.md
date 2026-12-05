@@ -11,11 +11,11 @@ engine policy, **D** = documentation/parameter only.
 
 | Blocker | Class | Change surface | Format? | Downstream | Risk | Containment |
 |---|---|---|---|---|---|---|
-| M1 no split primitive | N (planner only) | partition the merge group into k disjoint subsets, one existing `CompactTask` per subset; the commit loop already applies k tasks atomically | **no** | native planner, engine optimize call, tests | low | env flag; k=1 keeps today's behaviour |
+| M1 no split primitive | N (planner, **partial**) | partition the selected set into k disjoint groups, one `CompactTask` per group. **A single segment larger than the target cannot be split** (CompactTask is N inputs -> 1 output); the legacy base needs a rebuild or a multi-output task. | **no** | native planner, engine optimize call, tests | low-medium | env flag; groups are only split across multiple inputs |
 | M2 `S_max` 256 vs 128 | D | one constant per collection | no | doc only | none | decide once |
 | M3 rollback guard | **E, not F** | engine manifest already has `version` + `deny_unknown_fields` (`storage/manifest.rs:27,29`); add a GC layout version or a sidecar with its own version | **no native change** | engine open/write, daemon, old binaries | medium | old binary fails closed instead of silently merging; sidecar recomputed on mismatch |
 | M4 no seal at byte cap | N (additive) | expose a seal-only call around the existing `switch_to_new_segment_for_writing`; engine calls it at the cap | **no** | native API, engine write path, WAL | medium | new API only; old binary never calls it |
-| M5 SIGABRT under load | E (scheduling) | engine-wide maintenance RW lock: iterator users take read, GC takes write; retry/backoff; never optimize while iterators are open | no | engine store, files/directories list paths, daemon | **highest** | native check stays; GC waits instead of aborting |
+| M5 SIGABRT under load | E (scheduling) | engine-wide maintenance RW lock for **iterators only**; writes are allowed (native phase 2 is explicitly "readers and writers proceed freely"); retry/backoff | no | engine store, files list paths, daemon | medium | native check stays; iterators wait; persistent rejection defers |
 | M6 DROP needs a scan | N (small) | planner drops a segment when `doc_count(filter) == 0`; needs a native retire path (or a drop task) | no | planner, version commit | low | start with a no-copy retire task; fall back to merge |
 
 Two corrections to the review's severity:

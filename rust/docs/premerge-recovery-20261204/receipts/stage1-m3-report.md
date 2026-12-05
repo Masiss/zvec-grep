@@ -233,6 +233,14 @@ by unsetting the flag. Test: `gc_layout_is_sticky_when_the_opt_in_flag_is_remove
   before the state lock.
 - `finalize_writes_detailed` takes it exclusive across the native optimize
   calls.
+- **Writes are deliberately not gated.** Native `optimize` phase 2 is documented
+  as "lock-free optimize. Readers and writers proceed freely"
+  (`collection.cc:996`), and the existing
+  `fragment_optimize_allows_concurrent_writes_and_queries` test passes. An
+  attempted write gate was reverted after review: it broke that guarantee and
+  would block writes for the whole merge (up to 97 s on Ricons) with no native
+  basis. The SIGABRT exclusion in the ignored test concerns open iterators, not
+  writes.
 - `optimize_with_backoff` retries an "iterators are open" rejection (25/50/100
   ms); a persistent rejection defers maintenance (`index_optimize_deferred`),
   keeps the marker and dirty flags, and does not fail the indexing pass.

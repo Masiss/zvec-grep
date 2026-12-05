@@ -356,3 +356,32 @@ Two refinements this forces on the proposal:
 Not applicable: tracing-GC crates (`gc`, `shifgrethor`) need roots, write
 barriers and `unsafe`; immutable segments have none of those problems. Do not
 port a tracer.
+
+## 11. Stage 2 spike: partition works, but cannot split one segment
+
+Implemented in the profile tree (`receipts/gc-stage2-native.patch`):
+`ZVEC_RESEARCH_GC_OUTPUT_DOCS` (default 65536) partitions the selected set into
+groups whose live docs fit the target, one `CompactTask` per group.
+
+Measured on the 427 MB copy after 1,000 edits, target 8,000:
+
+```
+fragments seg=24 phys=51923 live=35022 g=0.326
+fragments seg=25 phys=16111 live=8763  g=0.456
+fragments seg=27 phys=7879  live=4844  g=0.385
+compact segments=1 live_docs=35022 output_target=8000
+compact segments=1 live_docs=8763  output_target=8000
+compact segments=1 live_docs=4844  output_target=8000
+```
+
+Result: 3 outputs (one per selected segment), GC 11.7 s, 427 -> 404 MB,
+fragments segments 6 -> 7, verify pass OK, FTS and vector queries return the
+edited rows. But **every output is still above the target** (35 k > 8 k):
+`CompactTask` is N inputs -> 1 output, so a single oversized segment cannot be
+split. Consequences:
+
+- Partitioning bounds output size only when many inputs are merged.
+- The 4.6 GB legacy base cannot be brought under `S_max` by GC at all; it needs
+  a one-time rebuild or a native multi-output task.
+- A fully dead segment is still compacted (live=0) instead of being retired;
+  `DROP` remains unimplemented.
