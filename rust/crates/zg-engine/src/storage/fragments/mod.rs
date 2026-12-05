@@ -322,7 +322,60 @@ impl Fragments {
             })
     }
 
-    pub(super) fn optimize(&self) -> EngineResult<()> {
+    /// Plans for every opened fragment collection (one per embedding model).
+    pub(super) fn plans(&self) -> EngineResult<Vec<(String, zg_zvec_fp16::MaintenancePlan)>> {
+        let indexes = self.ensure_indexes()?;
+        let mut plans = Vec::with_capacity(indexes.len());
+        for name in indexes.keys() {
+            if let Some(plan) = self.maintenance_plan(name)? {
+                plans.push((name.clone(), plan));
+            }
+        }
+        Ok(plans)
+    }
+
+    /// Seals every opened embedding collection. Used by the SEAL action: the
+    /// fragments table is one logical collection with one native collection per
+    /// model, and a recovery seal must finish all of them.
+    pub(super) fn seal_all(&self) -> EngineResult<()> {
+        self.run_test_hook()?;
+        for index in self.ensure_indexes()?.values() {
+            native(zg_zvec_fp16::seal(index), "seal fragment collection")?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn seal(&self, name: &str) -> EngineResult<()> {
+        self.run_test_hook()?;
+        let indexes = self.ensure_indexes()?;
+        let Some(index) = indexes.get(name) else {
+            return Err(crate::EngineError::storage_failure(format!(
+                "fragment collection {name} is not open"
+            )));
+        };
+        native(zg_zvec_fp16::seal(index), "seal fragment collection")
+    }
+
+    pub(super) fn optimize_segments(
+        &self,
+        name: &str,
+        ids: &[u64],
+        target: u64,
+    ) -> EngineResult<()> {
+        self.run_test_hook()?;
+        let indexes = self.ensure_indexes()?;
+        let Some(index) = indexes.get(name) else {
+            return Err(crate::EngineError::storage_failure(format!(
+                "fragment collection {name} is not open"
+            )));
+        };
+        native(
+            zg_zvec_fp16::optimize_segments(index, ids, target),
+            "compact fragment segments",
+        )
+    }
+
+    fn run_test_hook(&self) -> EngineResult<()> {
         #[cfg(test)]
         {
             let (delay, fail) = OPTIMIZE_TEST_HOOK.with(Cell::get);
@@ -338,6 +391,11 @@ impl Fragments {
                 ));
             }
         }
+        Ok(())
+    }
+
+    pub(super) fn optimize(&self) -> EngineResult<()> {
+        self.run_test_hook()?;
         for index in self.ensure_indexes()?.values() {
             native(index.optimize(), "optimize fragment collection")?;
         }

@@ -34,6 +34,13 @@ unsafe extern "C" {
         plan: *mut RawMaintenancePlan,
     ) -> zvec_error_code_t;
     fn zvec_maint_plan_free(plan: *mut RawMaintenancePlan);
+    fn zvec_collection_seal(collection: *mut sys::zvec_collection_t) -> zvec_error_code_t;
+    fn zvec_collection_optimize_segments(
+        collection: *mut sys::zvec_collection_t,
+        segment_ids: *const u64,
+        segment_id_count: usize,
+        output_target: u64,
+    ) -> zvec_error_code_t;
 }
 
 /// Read-only segment statistics for the engine-side maintenance planner.
@@ -92,6 +99,43 @@ pub fn maintenance_plan(collection: &Collection) -> Result<MaintenancePlan> {
         zvec_maint_plan_free(&mut raw);
     }
     Ok(plan)
+}
+
+/// Seals the writing segment and builds missing indexes; never merges.
+///
+/// # Errors
+///
+/// Returns an error when zvec rejects the seal.
+pub fn seal(collection: &Collection) -> Result<()> {
+    check_error(unsafe {
+        // SAFETY: the collection outlives the call.
+        zvec_collection_seal(collection.as_raw())
+    })
+}
+
+/// Compacts exactly these persisted segments into bounded outputs.
+///
+/// # Errors
+///
+/// Returns an error when zvec rejects the request.
+pub fn optimize_segments(
+    collection: &Collection,
+    segment_ids: &[u64],
+    output_target: u64,
+) -> Result<()> {
+    if segment_ids.is_empty() {
+        return Ok(());
+    }
+    check_error(unsafe {
+        // SAFETY: `segment_ids` is a valid slice for the duration of the call;
+        // the collection outlives the call.
+        zvec_collection_optimize_segments(
+            collection.as_raw(),
+            segment_ids.as_ptr(),
+            segment_ids.len(),
+            output_target,
+        )
+    })
 }
 
 /// Writes an embedding as IEEE binary16 values.

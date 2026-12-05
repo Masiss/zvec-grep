@@ -143,6 +143,27 @@ impl Directories {
         native(self.collection.flush(), "flush directories")
     }
 
+    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::maintenance_plan(&self.collection),
+            "read directories maintenance plan",
+        )
+    }
+
+    pub(super) fn seal(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(zg_zvec_fp16::seal(&self.collection), "seal directories")
+    }
+
+    pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::optimize_segments(&self.collection, ids, target),
+            "compact directories",
+        )
+    }
+
     pub(super) fn optimize(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(self.collection.optimize(), "optimize directories")

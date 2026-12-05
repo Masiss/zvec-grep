@@ -63,6 +63,27 @@ impl Entities {
         Ok(entities)
     }
 
+    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+        let collection = self.ensure_collection()?;
+        native(
+            zg_zvec_fp16::maintenance_plan(collection),
+            "read entities maintenance plan",
+        )
+    }
+
+    pub(super) fn seal(&self) -> EngineResult<()> {
+        let collection = self.ensure_collection()?;
+        native(zg_zvec_fp16::seal(collection), "seal entities")
+    }
+
+    pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {
+        let collection = self.ensure_collection()?;
+        native(
+            zg_zvec_fp16::optimize_segments(collection, ids, target),
+            "compact entities",
+        )
+    }
+
     fn ensure_collection(&self) -> EngineResult<&Collection> {
         if let Some(collection) = self.collection.get() {
             return Ok(collection);

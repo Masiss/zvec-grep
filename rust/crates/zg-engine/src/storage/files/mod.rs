@@ -200,6 +200,27 @@ impl Files {
         native(self.collection.optimize(), "optimize source files")
     }
 
+    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::maintenance_plan(&self.collection),
+            "read source files maintenance plan",
+        )
+    }
+
+    pub(super) fn seal(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(zg_zvec_fp16::seal(&self.collection), "seal source files")
+    }
+
+    pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::optimize_segments(&self.collection, ids, target),
+            "compact source files",
+        )
+    }
+
     fn assert_writable(&self) -> EngineResult<()> {
         self.ids.as_ref().map(|_| ()).ok_or_else(read_only_error)
     }
