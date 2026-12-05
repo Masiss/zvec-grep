@@ -1742,6 +1742,7 @@ mod tests {
     #[derive(Default)]
     struct RecordingExecutor {
         calls: Mutex<Vec<IndexOptions>>,
+        maintains: Mutex<Vec<std::path::PathBuf>>,
         drops: AtomicUsize,
         fail: AtomicBool,
     }
@@ -1771,6 +1772,14 @@ mod tests {
         async fn drop_index(&self, _options: InfoOptions) -> Result<bool, EngineError> {
             self.drops.fetch_add(1, Ordering::AcqRel);
             Ok(true)
+        }
+
+        async fn maintain(&self, root: PathBuf) -> Result<(), EngineError> {
+            self.maintains
+                .lock()
+                .expect("maintains should be writable")
+                .push(root);
+            Ok(())
         }
     }
 

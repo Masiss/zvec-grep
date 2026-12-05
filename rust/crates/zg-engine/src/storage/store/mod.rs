@@ -1098,6 +1098,35 @@ impl MaintenanceAction {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct GcPolicy {
+    min_garbage: f64,
+    min_efficiency: f64,
+    budget_docs: u64,
+}
+
+fn parse_policy_value(name: &str, default: f64, get: &impl Fn(&str) -> Option<String>) -> f64 {
+    get(name)
+        .and_then(|value| value.parse::<f64>().ok())
+        .filter(|value| (0.0..=1.0).contains(value))
+        .unwrap_or(default)
+}
+
+fn gc_policy_with(cap: u64, get: impl Fn(&str) -> Option<String>) -> GcPolicy {
+    GcPolicy {
+        min_garbage: parse_policy_value("ZVEC_GREP_GC_MIN_GARBAGE", 0.40, &get),
+        min_efficiency: parse_policy_value("ZVEC_GREP_GC_MIN_EFFICIENCY", 0.50, &get),
+        budget_docs: get("ZVEC_GREP_GC_BUDGET_DOCS")
+            .and_then(|value| value.parse::<u64>().ok())
+            .filter(|value| *value >= 1_000)
+            .unwrap_or(cap),
+    }
+}
+
+fn gc_policy(cap: u64) -> GcPolicy {
+    gc_policy_with(cap, |name| std::env::var(name).ok())
+}
+
 fn decide_maintenance(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> Option<MaintenanceAction> {
     if plan.writing_docs >= cap {
         return Some(MaintenanceAction::Seal);
@@ -1109,7 +1138,8 @@ fn decide_maintenance(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> Option<
     {
         return Some(MaintenanceAction::BuildIndexes);
     }
-    let budget = cap;
+    let policy = gc_policy(cap);
+    let budget = policy.budget_docs;
     let target = dynamic_target(plan, cap);
     let mut eligible: Vec<(f64, &zg_zvec_fp16::MaintenanceSegment)> = plan
         .segments
@@ -1121,7 +1151,8 @@ fn decide_maintenance(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> Option<
             }
             let garbage = 1.0 - segment.live_docs as f64 / segment.physical_docs as f64;
             let efficiency = garbage / ((1.0 - garbage) * 1.3);
-            (garbage >= 0.40 && efficiency >= 0.50).then_some((efficiency, segment))
+            (garbage >= policy.min_garbage && efficiency >= policy.min_efficiency)
+                .then_some((efficiency, segment))
         })
         .collect();
     eligible.sort_by(|a, b| b.0.total_cmp(&a.0));

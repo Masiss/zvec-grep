@@ -3227,3 +3227,32 @@ fn e2_real_index_vector_equivalence() {
     });
     println!("{summary}");
 }
+
+#[test]
+fn gc_policy_defaults_and_env_overrides_are_bounded() {
+    let defaults = gc_policy_with(65_536, |_| None);
+    assert_eq!(
+        defaults,
+        GcPolicy {
+            min_garbage: 0.40,
+            min_efficiency: 0.50,
+            budget_docs: 65_536,
+        }
+    );
+    let custom = gc_policy_with(65_536, |name| match name {
+        "ZVEC_GREP_GC_MIN_GARBAGE" => Some("0.55".to_owned()),
+        "ZVEC_GREP_GC_MIN_EFFICIENCY" => Some("0.70".to_owned()),
+        "ZVEC_GREP_GC_BUDGET_DOCS" => Some("10000".to_owned()),
+        _ => None,
+    });
+    assert_eq!(custom.min_garbage, 0.55);
+    assert_eq!(custom.min_efficiency, 0.70);
+    assert_eq!(custom.budget_docs, 10_000);
+    let invalid = gc_policy_with(65_536, |_| Some("nonsense".to_owned()));
+    assert_eq!(invalid.min_garbage, 0.40);
+    assert_eq!(invalid.budget_docs, 65_536);
+    let too_small = gc_policy_with(65_536, |name| {
+        (name == "ZVEC_GREP_GC_BUDGET_DOCS").then(|| "500".to_owned())
+    });
+    assert_eq!(too_small.budget_docs, 65_536);
+}

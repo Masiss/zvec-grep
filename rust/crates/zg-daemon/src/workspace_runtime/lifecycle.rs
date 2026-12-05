@@ -164,6 +164,18 @@ impl WorkspaceRuntime {
     }
 }
 
+fn maintenance_quiet_with(get: impl Fn(&str) -> Option<String>) -> Duration {
+    get("ZVEC_GREP_DAEMON_MAINTENANCE_QUIET_SECS")
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value >= 1)
+        .map(Duration::from_secs)
+        .unwrap_or(MAINTENANCE_QUIET)
+}
+
+fn maintenance_quiet() -> Duration {
+    maintenance_quiet_with(|name| std::env::var(name).ok())
+}
+
 fn debt_marker_is_quiet(marker: &std::path::Path) -> bool {
     let Ok(modified) = std::fs::metadata(marker).and_then(|meta| meta.modified()) else {
         return false;
@@ -171,7 +183,7 @@ fn debt_marker_is_quiet(marker: &std::path::Path) -> bool {
     std::time::SystemTime::now()
         .duration_since(modified)
         .unwrap_or_default()
-        >= MAINTENANCE_QUIET
+        >= maintenance_quiet()
 }
 
 #[cfg(test)]
@@ -193,5 +205,18 @@ mod tests {
             .set_modified(old)
             .expect("set mtime");
         assert!(debt_marker_is_quiet(&marker));
+    }
+
+    #[test]
+    fn quiet_period_is_configurable_and_bounded() {
+        assert_eq!(maintenance_quiet_with(|_| None), MAINTENANCE_QUIET);
+        assert_eq!(
+            maintenance_quiet_with(|_| Some("17".to_owned())),
+            Duration::from_secs(17)
+        );
+        assert_eq!(
+            maintenance_quiet_with(|_| Some("0".to_owned())),
+            MAINTENANCE_QUIET
+        );
     }
 }
