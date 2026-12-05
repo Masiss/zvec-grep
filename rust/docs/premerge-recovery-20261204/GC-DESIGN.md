@@ -430,3 +430,50 @@ null `output_segment_meta_` already means "remove inputs, add no output".
   get ~18 bounded segments; then the GC partition keeps outputs bounded.
 - The cap should become an engine policy (config), not an env-only knob.
 - DROP stays the `drop_only_` flag; do not add a task variant.
+
+## 13. ROI correction and the final policy
+
+The earlier admission rule was inconsistent. With `ROI = reclaim / rewrite =
+g / (1 - g)`, a 30 % garbage segment has ROI **0.43**; requiring `ROI > 1`
+would reject every segment the 30 % threshold admits. The rule also ignored
+index rebuild cost.
+
+Corrected metric:
+
+```
+efficiency = g / ((1 - g) * (1 + f))      f = index rebuild cost factor
+```
+
+Admission: `g >= G_min` **and** `efficiency >= E_min`, sorted by efficiency.
+With `f = 0.30`, `E_min = 0.50`:
+
+| g | efficiency | passes? |
+|---:|---:|---|
+| 0.30 | 0.33 | no |
+| 0.40 | 0.51 | yes |
+| 0.50 | 0.77 | yes |
+
+So the effective garbage threshold is ~40 %, which also aligns with total write
+amplification `WA ~= 1/g`: 2.5x at 40 % versus 3.33x at 30 %.
+
+### Final policy
+
+| Parameter | Value |
+|---|---|
+| `G_min` | 40 % |
+| `E_min` | 50 % (cost factor 30 %) |
+| input budget | 65,536 docs (one segment) |
+| output target | 65,536 docs |
+| collections per cycle | 1, sequential |
+| native concurrency | 1 |
+| priority | nice 10 |
+| guards | available RAM < 1 GB or disk < 6 GB: defer |
+
+Measured with this policy on the capped copy (1,800 edits, 3 + 4 segments
+merged, ~25 k live docs): **9.75 s wall, 185 % CPU, 1.10 GB peak RSS**. The
+earlier 34 s / 2.08 GB / 564 % run was a forced 1 % threshold (ROI ~0.02), not a
+policy cycle. The policy cycle is roughly 3x lighter.
+
+Remaining engine work: run one collection per cycle (the current
+`optimize_dirty` spawns one thread per dirty collection) and pass native
+concurrency 1.

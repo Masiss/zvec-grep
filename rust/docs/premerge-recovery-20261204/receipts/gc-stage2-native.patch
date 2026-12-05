@@ -1,5 +1,5 @@
 diff --git a/src/db/collection.cc b/src/db/collection.cc
-index 080fdc4..a110299 100644
+index 080fdc4..c8e4377 100644
 --- a/src/db/collection.cc
 +++ b/src/db/collection.cc
 @@ -12,9 +12,11 @@
@@ -124,7 +124,7 @@ index 080fdc4..a110299 100644
    auto s = execute_compact_task(tasks);
    CHECK_RETURN_STATUS(s);
  
-@@ -1084,10 +1137,81 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+@@ -1084,10 +1137,105 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
    return Status::OK();
  }
  
@@ -146,6 +146,30 @@ index 080fdc4..a110299 100644
 +    if (end == raw || parsed < 0) {
 +      return 0;
 +    }
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
++static int research_gc_cost_factor_pct_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_COST_FACTOR_PCT");
++    if (raw == nullptr || *raw == '\0') return 30;
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) return 30;
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
++static int research_gc_min_efficiency_pct_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_MIN_EFFICIENCY_PCT");
++    if (raw == nullptr || *raw == '\0') return 50;
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) return 50;
 +    return static_cast<int>(parsed);
 +  }();
 +  return value;
@@ -207,7 +231,7 @@ index 080fdc4..a110299 100644
    std::vector<SegmentTask::Ptr> tasks;
    if (segments.empty()) return tasks;
  
-@@ -1101,6 +1225,191 @@ std::vector<SegmentTask::Ptr> CollectionImpl::build_compact_task(
+@@ -1101,6 +1249,200 @@ std::vector<SegmentTask::Ptr> CollectionImpl::build_compact_task(
        current_live_doc_count <
        current_physical_doc_count * (1 - COMPACT_DELETE_RATIO_THRESHOLD);
  
@@ -236,10 +260,19 @@ index 080fdc4..a110299 100644
 +      if (garbage * 100.0 < static_cast<double>(gc_min_ratio_pct)) {
 +        continue;
 +      }
-+      candidates.push_back(GcCandidate{segment, physical, live,
-+                                       garbage / (1.0 - garbage)});
++      // Efficiency = reclaimed bytes / (rewritten live bytes * cost factor).
++      // Admission requires a minimum efficiency, not ROI > 1: at 30 % garbage
++      // reclaim/rewrite is only 0.43 (0.33 with index overhead), so an
++      // "ROI > 1" rule would reject every cycle the 30 % threshold admits.
++      const double cost_factor = 1.0 + research_gc_cost_factor_pct_from_env() / 100.0;
++      const double efficiency =
++          garbage / ((1.0 - garbage) * cost_factor);
++      if (efficiency * 100.0 < static_cast<double>(research_gc_min_efficiency_pct_from_env())) {
++        continue;
++      }
++      candidates.push_back(GcCandidate{segment, physical, live, efficiency});
 +      std::fprintf(stderr,
-+                   "ZG-GC cand seg=%d phys=%zu live=%zu g=%.3f roi=%.2f\n",
++                   "ZG-GC cand seg=%d phys=%zu live=%zu g=%.3f eff=%.2f\n",
 +                   segment->id(), physical, live, garbage,
 +                   garbage / (1.0 - garbage));
 +    }
@@ -399,7 +432,7 @@ index 080fdc4..a110299 100644
    auto max_doc_count_per_segment = schema->max_doc_count_per_segment();
  
    std::vector<Segment::Ptr> current_group;
-@@ -1808,12 +2117,20 @@ Status CollectionImpl::delete_by_filter(const std::string &filter) {
+@@ -1808,12 +2150,20 @@ Status CollectionImpl::delete_by_filter(const std::string &filter) {
  }
  
  Result<DocPtrList> CollectionImpl::query(const SearchQuery &query) const {
@@ -421,7 +454,7 @@ index 080fdc4..a110299 100644
  }
  
  Result<DocPtrList> CollectionImpl::query(const MultiQuery &query) const {
-@@ -1848,6 +2165,7 @@ CollectionImpl::query_result_snapshot_impl(const Query &query) const {
+@@ -1848,6 +2198,7 @@ CollectionImpl::query_result_snapshot_impl(const Query &query) const {
  
  Result<DocPtrList> CollectionImpl::query_unsafe(
      const SearchQuery &query) const {
@@ -429,7 +462,7 @@ index 080fdc4..a110299 100644
    // When field_name_ is set, use get_field to retrieve the schema uniformly.
    // validate checks that the field type matches the query type
    // (FTS query requires an FTS field, vector query requires a vector field).
-@@ -1855,23 +2173,42 @@ Result<DocPtrList> CollectionImpl::query_unsafe(
+@@ -1855,23 +2206,42 @@ Result<DocPtrList> CollectionImpl::query_unsafe(
    const FieldSchema *field_schema =
        field_name.empty() ? nullptr : schema_->get_field(field_name);
    bool need_sanitize = false;
