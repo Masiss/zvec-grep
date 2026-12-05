@@ -73,7 +73,7 @@ pub fn maintenance_plan(collection: &Collection) -> Result<MaintenancePlan> {
     let code = unsafe {
         // SAFETY: the collection outlives the call; `raw` is zero-initialized
         // and the native side only writes into it.
-        zvec_collection_maintenance_plan(collection.as_raw(), &mut raw)
+        zvec_collection_maintenance_plan(collection.as_raw(), &raw mut raw)
     };
     check_error(code)?;
     let segments = if raw.segment_count == 0 {
@@ -97,7 +97,7 @@ pub fn maintenance_plan(collection: &Collection) -> Result<MaintenancePlan> {
     };
     unsafe {
         // SAFETY: `raw` came from the native plan call and is no longer read.
-        zvec_maint_plan_free(&mut raw);
+        zvec_maint_plan_free(&raw mut raw);
     }
     Ok(plan)
 }

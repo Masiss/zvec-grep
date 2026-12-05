@@ -511,7 +511,19 @@ jobs:
               command += ["--features", "zg/cuda"]
           # Direct file output also avoids PowerShell 5's UTF-16 redirection.
           with pathlib.Path("target/ci-tests.json").open("w", encoding="utf-8") as output:
-              subprocess.run(command, stdout=output, check=True)
+              result = subprocess.run(command, stdout=output)
+          if result.returncode:
+              import json
+              for line in pathlib.Path("target/ci-tests.json").read_text(encoding="utf-8").splitlines():
+                  try:
+                      message = json.loads(line)
+                  except ValueError:
+                      continue
+                  if message.get("reason") == "compiler-message":
+                      diagnostic = message.get("message", {})
+                      if diagnostic.get("level") == "error":
+                          print(diagnostic.get("rendered") or diagnostic.get("message"), flush=True)
+              raise SystemExit(result.returncode)
       - name: Prepare native library lookup for the compiled executables
         if: ${{ !matrix.cuda || runner.os != 'Linux' }}
         shell: python
