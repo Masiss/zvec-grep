@@ -116,6 +116,14 @@ impl ZvecGrep {
             .map_err(|error| error.report_here())
     }
 
+    /// Settles deferred maintenance for an idle workspace without scanning.
+    pub async fn maintain(&self, root: std::path::PathBuf) -> EngineResult<()> {
+        self.service
+            .maintain(root)
+            .await
+            .map_err(|error| error.report_here())
+    }
+
     pub async fn info(&self, options: InfoOptions) -> EngineResult<InfoResult> {
         self.service
             .info(options)

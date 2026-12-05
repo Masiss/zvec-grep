@@ -229,6 +229,32 @@ impl WorkspaceIndexService {
         Ok(indexed)
     }
 
+    /// Settles deferred maintenance for an idle workspace: opens the index
+    /// read-write, flushes dirty collections and runs at most one global
+    /// maintenance action. No scan, model load or embedding is performed.
+    pub(crate) async fn maintain(&self, root: std::path::PathBuf) -> Result<(), EngineError> {
+        let requested_root = resolve_directory(Some(&root))?;
+        let layout = WorkspaceLayout::new(requested_root.join(".zvec-grep"))?;
+        let _lock = LockWait::new(None, Some(2_000))?
+            .acquire(&requested_root, &layout, LockMode::Exclusive, "maintain")
+            .await?;
+        let storage_path = layout.index_dir().to_path_buf();
+        let embeddings = crate::storage::load_schema(
+            &storage_path,
+            WorkspaceIndexStorageOptions::ReadOnly {
+                storage_path: storage_path.clone(),
+            },
+        )?;
+        let storage = IndexStore::open(WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path,
+            embeddings,
+        })?;
+        let result = storage.finalize_writes();
+        let close = storage.close();
+        result?;
+        close
+    }
+
     /// Returns `Some` only when the read-only plan proves the pass would change
     /// nothing. Any error falls through to the full path.
     async fn read_only_noop_pass(

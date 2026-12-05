@@ -36,6 +36,10 @@ pub(crate) trait IndexExecutor: Send + Sync {
     async fn drop_index(&self, _options: InfoOptions) -> Result<bool, EngineError> {
         Ok(false)
     }
+
+    async fn maintain(&self, _root: PathBuf) -> Result<(), EngineError> {
+        Ok(())
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

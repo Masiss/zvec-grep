@@ -96,6 +96,16 @@ impl EngineService {
         self.indexing.index(&self.models, options).await
     }
 
+    /// Settles deferred maintenance for an idle workspace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an engine error when the index cannot be opened or maintained.
+    pub(crate) async fn maintain(&self, root: std::path::PathBuf) -> Result<(), EngineError> {
+        self.ensure_open()?;
+        self.indexing.maintain(root).await
+    }
+
     /// Enumerates exact-name declarations from indexed metadata.
     ///
     /// # Errors

@@ -1639,7 +1639,7 @@ fn collection_names(schema: &[EmbeddingModelInfo]) -> impl Iterator<Item = Strin
     .chain(schema.iter().map(fragments::fragment_collection_name))
 }
 
-fn load_schema(
+pub(crate) fn load_schema(
     path: &Path,
     options: WorkspaceIndexStorageOptions,
 ) -> EngineResult<Vec<EmbeddingModelInfo>> {

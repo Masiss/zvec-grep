@@ -306,6 +306,10 @@ impl IndexExecutor for ZvecGrepIndexExecutor {
     async fn drop_index(&self, options: InfoOptions) -> Result<bool, EngineError> {
         self.engine.drop_index(options).await
     }
+
+    async fn maintain(&self, root: PathBuf) -> Result<(), EngineError> {
+        self.engine.maintain(root).await
+    }
 }
 
 struct EngineWatcherFactory {
