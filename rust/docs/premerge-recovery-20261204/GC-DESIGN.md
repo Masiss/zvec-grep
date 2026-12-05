@@ -385,3 +385,48 @@ split. Consequences:
   a one-time rebuild or a native multi-output task.
 - A fully dead segment is still compacted (live=0) instead of being retired;
   `DROP` remains unimplemented.
+
+## 12. Stage 2 results: capped rebuild + partition + DROP
+
+### Capped rebuild
+
+`ZG_SEGMENT_MAX_DOCS` applies only when a collection is **created**, so an
+existing index keeps its native 10M-doc cap and a rebuild picks the new one up.
+Rebuilt the 4,418-file copy with cap 20,000 (3 m 14 s, 64,506 entities):
+
+| collection | segments |
+|---|---:|
+| fragments | 6 |
+| entities | 5 |
+| files | 2 (one persisted + writing) |
+| directories | 2 (one persisted + writing) |
+
+### Partition on the capped layout
+
+2,000 files edited (index 375 -> 536 MB), then GC with output target 20,000:
+
+```
+compact segments=2 live_docs=14525
+compact segments=1 live_docs=10272
+compact segments=2 live_docs=14478
+compact segments=1 live_docs=13461
+compact segments=3 live_docs=4418
+```
+
+GC 10.8 s, 536 -> 403 MB (-133 MB), every output <= 20 k live docs, verify pass
+OK. The partition now does what it could not on a monolithic base: outputs are
+bounded because the inputs are bounded.
+
+### DROP
+
+`CompactTask.drop_only_` retires fully dead segments with no copy. On a copy
+whose only sources were deleted: `ZG-GC drop seg=3/6/7`, fragments 2 -> 1,
+index 2.2 MB -> 0.672 MB, verify pass OK. The commit loop needed no change: a
+null `output_segment_meta_` already means "remove inputs, add no output".
+
+### Production recommendation
+
+- Rebuild Ricons once with `ZG_SEGMENT_MAX_DOCS = 65536` (~256 MB fragments) to
+  get ~18 bounded segments; then the GC partition keeps outputs bounded.
+- The cap should become an engine policy (config), not an env-only knob.
+- DROP stays the `drop_only_` flag; do not add a task variant.
