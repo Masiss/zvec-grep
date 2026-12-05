@@ -48,102 +48,167 @@ Two conclusions:
 
 ## 3. Design: budgeted, region-based, garbage-first evacuation
 
-### 3.1 Regions
+### 3.1 Regions and the fan-out target
 
-- Hard maximum segment size `S_max` (target 256 MB, ≈ 64k docs at the measured
-  4 KB/doc). Every persisted segment ≤ `S_max`; a merge that would exceed it is
-  split into multiple outputs.
-- The legacy monolithic base (4.6 GB) is split **once** by a rebuild; after that
-  the invariant holds.
-- The writing segment is capped so it seals at `S_max` too (set
-  `max_doc_count_per_segment` accordingly).
+- `S_max` (256 MB, experimental) is the only hard layout invariant: every
+  persisted segment is byte-bounded; a merge that would exceed it is split.
+- **No hard segment-count cap.** Fan-out follows the data:
 
-### 3.2 Per-segment state
+  N_target = ceil(allocated_bytes / S_max) + N_slack   (N_slack = 4..8)
 
-For each segment: `physical_bytes`, `live_bytes` (via the delete filter),
-`garbage = physical - live`, `g = garbage / physical`, `birth_cycle`, `tier`.
-Cheap to compute; already available internally (`doc_count()` vs
-`doc_count(filter)`).
+  This is a policy target, not an invariant. With `S_max = 256 MB`, a 4.6 GB
+  live set at 30 % garbage needs ~26 segments; a fixed cap of 24 would force
+  continuous merges. If fan-out becomes too expensive at large N, the fix is
+  the search architecture (tiered/hierarchical fan-out), not GC thrashing.
+- The legacy monolithic base (4.6 GB) is split once by a rebuild.
 
-### 3.3 Two collection modes
+### 3.2 Per-segment state: bytes, not document counts
 
-**Young (tiered, fan-out control).** Segments below `S_young` (e.g. 32 MB) or
-younger than `Y` cycles are merged when a tier holds more than `T` segments
-(`T = 4`, `max_merge_at_once = 4`). Purpose: keep the segment count and read
-amplification bounded, cheaply.
+`doc_count()` / `doc_count(filter)` are **document counts, not bytes**; native
+segment metadata has no byte-size field (verified). Use the segment directory
+size (`stat`) as `allocated_bytes` and derive:
 
-**Old (garbage-first, mixed).** Each cycle, rank old segments by ROI
-`g / (1 - g)` (reclaim per byte copied) and evacuate those with `g ≥ G_min`
-(default 0.3) until the byte budget is spent. G1's "garbage first" rule, applied
-to segments.
+    physical_docs, live_docs
+    estimated_live_bytes   = allocated_bytes * live_docs / physical_docs
+    estimated_reclaim      = allocated_bytes - estimated_live_bytes
+    estimated_rewrite      = estimated_live_bytes * index_build_factor
+    logical_age, last_gc_cycle, rewrite_count
 
-### 3.4 Never over-merge (the WA guard)
+Record `actual_reclaim` (dir size before/after) and `actual_write_bytes` each
+cycle and calibrate the estimator. A doc-based ratio can be far off when row
+sizes vary (a 30 % dead-doc ratio can be 4 % dead bytes). Vector rows are
+near-uniform (fixed-dimension embeddings), text rows are not; measure per
+collection.
 
-A merge is admitted only if one of:
+ROI is `estimated_reclaim_bytes / estimated_rewrite_bytes`. `g/(1-g)` is only
+the ideal case when bytes are linear in docs and index build is free.
 
-- output bytes ≥ `1.5 ×` the largest input segment (geometric growth; prevents
-  re-merging similar-sized segments), or
-- the merge is a tier merge needed to hold the segment count ≤ `N_max`, or
-- space pressure (free disk < 10 %) overrides, with `G_min` lowered to 0.15.
+### 3.3 Generations by logical age, never by output size
 
-Without this rule the published Lucene simulation shows 94× write amplification
-from cascading merges.
+- **Young** = `logical_age < Y` and never rewritten by GC. **Old** otherwise.
+- A GC output inherits `max(logical_age of inputs)` and its `last_gc_cycle`; it
+  is **never** young because it is small. Young-by-size is the thrashing bug:
+  an evacuated old segment would be re-merged by the next tier pass.
+- New versions of edited files are the only genuinely young data (they land in
+  the writing segment).
+- Rules: no auto-merge of GC output into the young tier; no logical-age reset;
+  no copying data merely to promote a generation.
 
-### 3.5 Budget and scheduling
+### 3.4 Four operations with separate admission
 
-- Per cycle: `B = 512 MB` of merged input (or a 60 s wall budget, whichever
-  first). A cycle is one bounded unit of work; there is no unbounded merge.
-- Runs when the workspace is idle (no queued index/query job), driven by the
-  daemon; one GC at a time globally.
-- Publish per output segment via the existing tmp-dir + manifest swap. With
-  `S_max = 256 MB`, the exclusive publish window shrinks from the measured
-  9–14 s (4.6 GB) to roughly 1 s.
-- No write-path optimize at all: incremental passes only flush.
+| Operation | Admission | Rewrite |
+|---|---|---|
+| `DROP` | no live rows | none (retire the directory) |
+| `EVACUATE` | byte garbage ratio ≥ `G_min`, ROI > 1 | the dirty segment(s), output ≤ `S_max` |
+| `CONSOLIDATE` | fan-out above `N_target`; geometric growth | compatible segments only |
+| `BUILD_INDEX` | segment lacks a ready vector index | the segment's index |
 
-### 3.6 No full merge, ever
+- `EVACUATE` deliberately **does not** require the 1.5× output rule: a 256 MB
+  segment with 70 % garbage is worth rewriting to 76.8 MB. Lucene's
+  `forceMergeDeletes` is the analogous path (10 % delete threshold, output
+  capped at `maxSegmentSize`).
+- `CONSOLIDATE` uses the 1.5× rule (output ≥ 1.5 × largest input) to prevent
+  O(N²) rewrites. Lucene applies it to natural merges and **makes one
+  exception**: when the largest input already has deletes ≥ `deletesPctAllowed`
+  (20 %), the merge is allowed anyway (verified in `TieredMergePolicy.java`
+  lines 578–593). Do not add any other override.
+- No shared `OR` across operations.
 
-Major compaction (rewrite everything) is reserved for schema/model change and
-explicit rebuild. The steady state never rewrites a clean segment.
+### 3.5 Budgets and scheduling
 
-## 4. Bounds (why it does not degrade)
+`512 MB` is an **input budget** only, and experimental. Track separately:
 
-Let `g` be the garbage ratio at which a segment is collected (0.3), `S_max` the
-segment cap, `N_max` the fan-out bound (24), `B` the cycle budget.
+| Budget | Scope |
+|---|---|
+| input | bytes read per task |
+| write | filesystem bytes written (segment + index + temp) |
+| temporary space | peak temp usage; reserve ≥ 2 × output + 10 % |
+| memory / CPU | peak RSS, builder threads |
+| time | soft deadline only; the native builder is not preemptible |
+| rate | maintenance I/O per minute |
+| cumulative | total rewrite per day/week |
 
-- **Work per cycle** ≤ `B` (512 MB), independent of index size.
-- **Write amplification**: each collected segment copies `1 - g` of its bytes to
-  reclaim `g`; `WA_reclaim = (1 - g) / g ≤ 2.3` at `g = 0.3`. Tier merges add
-  `O(log_T N)` rewrites for young data. Combined target: **≤ 4×** steady state,
-  versus `O(index/delta)` today (≈ 370× on medium, ≈ 1000× on Ricons).
-- **Space amplification**: dead bytes ≤ `g` plus one in-flight output, so
-  `SA ≤ 1 / (1 - g) + S_max / index ≈ 1.45` at `g = 0.3`.
-- **Read amplification**: `N ≤ N_max` segments (24), versus unbounded today.
-- **Publish pause**: proportional to `S_max`, not to the collection.
+Scheduling states:
 
-No term above grows with the number of edits or with index size, which is the
-property the current full-merge design lacks.
+- `NORMAL`: GC runs when candidates pay and resources are free; foreground wins.
+- `PRESSURE`: a minimum progress share even when the workspace is never idle.
+- `CRITICAL`: `DROP` first, then highest-ROI evacuation; if the index is mostly
+  live data, apply indexing backpressure and report — do not lower `G_min`
+  blindly (that raises WA and can fill the disk faster).
+
+Publication is **atomic per cycle**: one optimize call with all tasks; native
+applies every task meta in a single version commit and then retires inputs
+(verified `collection.cc` optimize phase 3). Not per-output. A ~1 s publish at
+`S_max = 256 MB` is a hypothesis; the measured 9–14 s at 4.6 GB was dominated
+by application lock and reader drain, not linear in segment size.
+
+### 3.6 No full merge in steady state
+
+Major compaction is reserved for schema/model change and explicit rebuild.
+
+### 3.7 Garbage prevention (source-level, confirmed)
+
+`replace_file` (`store/mod.rs:928`) deletes **all** fragments of the file and
+rewrites **all** of them, even unchanged ones. A one-line edit invalidates
+every fragment in the file. `EntityId` = hash(file, content fingerprint, source
+range), so ids are stable only where content and range are unchanged (typically
+the prefix before an edit that shifts lines).
+
+Prototype a delta replacement: fetch the file's existing fragment ids, delete
+only missing/changed ids, write only new/changed ones; measure garbage,
+embedding reuse and read cost. Full content-addressed fragment identity is a
+larger schema change. This attacks garbage before GC tuning: the cheapest
+garbage is the garbage never created.
+
+## 4. Targets to qualify, not proven bounds
+
+- **Work per cycle** ≤ input budget; total I/O = input + output + index build +
+  temp; peak temp ≤ reserve. "512 MB" is not a total-cost bound.
+- **Write amplification.** In steady state, if garbage is created at the same
+  rate as new data, the ideal total is `WA ≈ 1/g` (initial write + GC):
+  30 % → 3.33×, 20 % → 5.0×, 15 % → 6.67×. Tier merges, index construction and
+  WAL add more. `WA ≤ 4×` is a **qualification target**, not a guarantee; state
+  the denominator (logical payload / incremental persistence / native physical
+  writes) with every number.
+- **Space amplification.** `SA = (live + garbage + temp + retired_pinned +
+  other) / live`. It is bounded only while reclaim ≥ creation; otherwise the
+  backlog grows regardless of how small each cycle is. Measure the backlog
+  slope, not just a snapshot.
+- **Read amplification.** `N ≤ N_target` (dynamic). If `N_target` is large, fix
+  search fan-out rather than force GC.
+- **Publish pause.** Measure p50/p99; do not assume linearity in `S_max`.
+- **Primary anti-thrashing metric:** `unchanged_live_bytes_rewritten` — bytes
+  of live rows copied in a cycle whose `(doc_id, content_hash)` did not change
+  — plus the distribution of rewrite counts per row. If unchanged bytes exceed
+  reclaimed bytes, the cycle is net-negative and the policy is wrong.
 
 ## 5. Failure modes and guards
 
 | Risk | Guard |
 |---|---|
-| Cascading merges (Lucene 94× case) | 1.5× output rule + floor size + tier cap |
-| A hot file keeps dirtying one segment | per-segment `g` threshold; collect only when ROI pays |
+| Cascading merges (O(N²)) | 1.5× rule for CONSOLIDATE only; delete exception only |
+| GC output re-enters the young tier | logical age; never young by size; no age reset |
+| A hot file keeps dirtying one segment | byte-based `g`; ROI > 1; new-garbage requirement |
 | Garbage concentrated in one huge legacy segment | one-time split into `S_max` segments |
-| GC starves under continuous writes | budget per cycle; GC is a low-priority lane; debt marker records backlog |
-| Publish stalls queries | small `S_max`; publish per output; measure the boundary window |
-| Disk fills before GC | space-pressure mode at 10 % free (lower `G_min`, largest reclaim first) |
-| Metrics absent | expose `N`, `Σphysical`, `Σlive`, `g` histogram, WA per cycle, publish ms |
+| GC starves under continuous load | NORMAL/PRESSURE/CRITICAL with minimum progress |
+| GC becomes a garbage source | `unchanged_live_bytes_rewritten` + rewrite-count histogram |
+| Publish stalls queries | atomic version commit; measure; small `S_max` |
+| Disk fills before GC | CRITICAL: DROP first, highest ROI; backpressure if live-dominated |
+| Metrics absent | `N`, `Σallocated`, `Σlive`, byte-`g` histogram, WA/SA per cycle, rewrite counts, publish ms |
 
-## 6. Migration
+## 6. Migration and rollback contract
 
-1. Rebuild once with `max_doc_count_per_segment` set for `S_max` (one full
-   rewrite, planned window). Legacy indexes can also be split by a full
-   reindex.
-2. Enable flush-only writes and the daemon GC lane.
-3. Keep `optimize` only behind an explicit `--rebuild`/major-compaction path.
-4. Rollback: the old binary sees no marker change it cannot ignore; it would
-   simply run a full optimize once.
+1. Write a **layout version and capability flag** into the manifest. A writer
+   whose capability is below the layout version must refuse to open read-write;
+   it must not silently re-optimize (the old binary would merge small segments
+   back and destroy the layout).
+2. Repartition the legacy base once (`max_doc_count_per_segment` for `S_max`);
+   reuse persisted embeddings through the content-addressed manifest instead of
+   re-embedding the source.
+3. Enable flush-only writes and the daemon GC lane.
+4. Rollback = restore the backup, or an explicit down-migration that runs one
+   full optimize with user consent. Test that an old binary refuses, rather
+   than mutates, a v2 index.
 
 ## 7. Open questions (to settle by measurement)
 
