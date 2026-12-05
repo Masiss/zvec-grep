@@ -1,0 +1,833 @@
+diff --git a/src/binding/c/c_api.cc b/src/binding/c/c_api.cc
+index bf91508..3a8b77a 100644
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -6832,6 +6832,55 @@ zvec_error_code_t zvec_collection_drop_index(zvec_collection_t *collection,
+  * @param collection Collection handle
+  * @return ZVEC_OK on success, error code on failure
+  */
++zvec_error_code_t zvec_collection_maintenance_plan(
++    zvec_collection_t *collection, zvec_maint_plan_t *plan) {
++  if (!collection || !plan) {
++    set_last_error("Invalid argument: collection and plan are required");
++    return ZVEC_ERROR_INVALID_ARGUMENT;
++  }
++  plan->segments = nullptr;
++  plan->segment_count = 0;
++  plan->writing_docs = 0;
++
++  ZVEC_TRY_RETURN_ERROR(
++      "Exception occurred",
++      auto coll_ptr =
++          reinterpret_cast<std::shared_ptr<zvec::Collection> *>(collection);
++      zvec::MaintenancePlan native;
++      zvec::Status status = (*coll_ptr)->maintenance_plan(&native);
++      if (!status.ok()) {
++        set_last_error(status.message());
++        return ZVEC_ERROR_INTERNAL_ERROR;
++      }
++      plan->writing_docs = native.writing_docs;
++      plan->segment_count = native.segments.size();
++      if (!native.segments.empty()) {
++        plan->segments = static_cast<zvec_maint_segment_t *>(
++            std::malloc(sizeof(zvec_maint_segment_t) * native.segments.size()));
++        if (plan->segments == nullptr) {
++          set_last_error("Out of memory");
++          return ZVEC_ERROR_INTERNAL_ERROR;
++        }
++        for (size_t i = 0; i < native.segments.size(); ++i) {
++          const auto &src = native.segments[i];
++          plan->segments[i] = zvec_maint_segment_t{
++              src.id, src.physical_docs, src.live_docs,
++              src.vector_index_ready ? 1 : 0};
++        }
++      }
++      return ZVEC_OK;)
++}
++
++void zvec_maint_plan_free(zvec_maint_plan_t *plan) {
++  if (plan == nullptr) {
++    return;
++  }
++  std::free(plan->segments);
++  plan->segments = nullptr;
++  plan->segment_count = 0;
++  plan->writing_docs = 0;
++}
++
+ zvec_error_code_t zvec_collection_optimize(zvec_collection_t *collection) {
+   if (!collection) {
+     set_last_error("Invalid argument: collection cannot be null");
+@@ -6842,7 +6891,22 @@ zvec_error_code_t zvec_collection_optimize(zvec_collection_t *collection) {
+       "Exception occurred",
+       auto coll_ptr =
+           reinterpret_cast<std::shared_ptr<zvec::Collection> *>(collection);
+-      zvec::Status status = (*coll_ptr)->optimize();
++      // Research-only switch used by the segment-only benchmark. The public
++      // API remains full-merge by default and keeps the existing ABI.
++      const char *segment_only = std::getenv("ZVEC_RESEARCH_SEGMENT_ONLY");
++      zvec::OptimizeOptions options;
++      options.merge_segments_ =
++          segment_only == nullptr || std::strcmp(segment_only, "1") != 0;
++      // Research-only: bound the native merge thread pool for the GC lane.
++      const char *gc_concurrency = std::getenv("ZVEC_RESEARCH_GC_CONCURRENCY");
++      if (gc_concurrency != nullptr && *gc_concurrency != '\0') {
++        char *end = nullptr;
++        long parsed = std::strtol(gc_concurrency, &end, 10);
++        if (end != gc_concurrency && parsed > 0) {
++          options.concurrency_ = static_cast<int>(parsed);
++        }
++      }
++      zvec::Status status = (*coll_ptr)->optimize(options);
+       return handle_status(status);)
+ }
+ 
+diff --git a/src/binding/c/exported_symbols.lds b/src/binding/c/exported_symbols.lds
+index 636f685..9de752f 100644
+--- a/src/binding/c/exported_symbols.lds
++++ b/src/binding/c/exported_symbols.lds
+@@ -23,6 +23,7 @@
+     zvec_collection_get_stats;
+     zvec_collection_insert;
+     zvec_collection_insert_with_results;
++    zvec_collection_maintenance_plan;
+     zvec_collection_multi_query;
+     zvec_collection_open;
+     zvec_collection_optimize;
+@@ -67,6 +68,7 @@
+     zvec_collection_update_with_results;
+     zvec_collection_upsert;
+     zvec_collection_upsert_with_results;
++    zvec_collection_verify_integrity;
+     zvec_config_data_create;
+     zvec_config_data_destroy;
+     zvec_config_data_get_brute_force_by_keys_ratio;
+@@ -176,6 +178,7 @@
+     zvec_get_last_error;
+     zvec_get_last_error_details;
+     zvec_get_version;
++    zvec_maint_plan_free;
+     zvec_get_version_major;
+     zvec_get_version_minor;
+     zvec_get_version_patch;
+@@ -235,6 +238,11 @@
+     zvec_initialize;
+     zvec_int64_array_create;
+     zvec_int64_array_destroy;
++    zvec_integrity_abi_version;
++    zvec_integrity_report_complete;
++    zvec_integrity_report_free;
++    zvec_integrity_report_json;
++    zvec_integrity_report_ok;
+     zvec_is_initialized;
+     zvec_iterator_options_create;
+     zvec_iterator_options_destroy;
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index 080fdc4..13057d8 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -12,9 +12,11 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <condition_variable>
+ #include <cstdint>
++#include <cstdlib>
+ #include <filesystem>
+ #include <limits>
+ #include <memory>
+@@ -40,6 +42,7 @@
+ #include "db/common/constants.h"
+ #include "db/common/file_helper.h"
+ #include "db/common/global_resource.h"
++#include "db/common/native_timeline.h"
+ #include "db/common/profiler.h"
+ #include "db/common/typedef.h"
+ #include "db/common/utils.h"
+@@ -107,6 +110,8 @@ class CollectionImpl : public Collection {
+ 
+   Status optimize(const OptimizeOptions &options) override;
+ 
++  Status maintenance_plan(MaintenancePlan *plan) override;
++
+   Status add_column(const FieldSchema::Ptr &column_schema,
+                     const std::string &expression,
+                     const AddColumnOptions &options) override;
+@@ -233,7 +238,7 @@ class CollectionImpl : public Collection {
+   std::vector<SegmentTask::Ptr> build_compact_task(
+       const CollectionSchema::Ptr &schema,
+       const std::vector<Segment::Ptr> &segments, int concurrency,
+-      const IndexFilter::Ptr filter);
++      const IndexFilter::Ptr filter, bool merge_segments);
+ 
+   Status execute_compact_task(std::vector<SegmentTask::Ptr> &tasks) const;
+ 
+@@ -314,7 +319,8 @@ class CollectionImpl : public Collection {
+   // operation waiting for a running optimize never becomes a pending
+   // exclusive acquirer of the schema lock (which would block new readers).
+   // Lock order: maintenance -> schema -> write -> SegmentManager; never
+-  // acquire maintenance_mtx_ after any of the others.
++  // acquire maintenance_mtx_ after any of the others. flush() also uses the
++  // maintenance gate so it cannot overlap schema DDL or optimize.
+   mutable std::mutex maintenance_mtx_;
+ 
+   std::atomic<SegmentID> segment_id_allocator_;
+@@ -493,14 +499,63 @@ Status CollectionImpl::destroy() {
+ Status CollectionImpl::flush() {
+   CHECK_COLLECTION_READONLY_RETURN_STATUS;
+ 
+-  // The exclusive schema lock also excludes all readers, which the writing
+-  // segment's flush() relies on (it runs finish_memory_components() without
+-  // the segment lock).
+-  std::lock_guard lock(schema_handle_mtx_);
++  native_timeline::Span flush_span("collection_flush", "total", this);
++  native_timeline::Span maintenance_wait_span("collection_flush_stage",
++                                              "maintenance_lock_wait", this);
++  std::lock_guard maintenance_lock(maintenance_mtx_);
++  maintenance_wait_span.finish();
++
++  // The vector index interface does not promise that flush() is safe beside
++  // search(). Keep the old reader exclusion for vector collections. For
++  // non-vector collections, shared schema/write locks exclude DDL and writers
++  // while allowing read-only queries to proceed during component I/O.
++  if (!schema_->vector_fields().empty()) {
++    native_timeline::Span schema_wait_span("collection_flush_stage",
++                                           "schema_handle_lock_wait", this);
++    std::unique_lock<std::shared_mutex> schema_lock(schema_handle_mtx_);
++    schema_wait_span.finish();
++    native_timeline::Span schema_hold_span("collection_flush_stage",
++                                           "schema_handle_lock_held", this);
++    CHECK_DESTROY_RETURN_STATUS(destroyed_, false);
++    CHECK_CLOSED_RETURN_STATUS(closed_, false);
++    native_timeline::Span write_wait_span("collection_flush_stage",
++                                          "write_lock_wait", this);
++    std::shared_lock<std::shared_mutex> write_lock(write_mtx_);
++    write_wait_span.finish();
++    native_timeline::Span write_hold_span("collection_flush_stage",
++                                          "write_lock_held", this);
++    native_timeline::Span work_span("collection_flush_stage", "flush_unsafe",
++                                    this);
++    auto result = flush_unsafe();
++    work_span.finish();
++    write_hold_span.finish();
++    schema_hold_span.finish();
++    flush_span.finish();
++    return result;
++  }
++
++  native_timeline::Span schema_wait_span("collection_flush_stage",
++                                         "schema_handle_lock_wait", this);
++  std::shared_lock<std::shared_mutex> schema_lock(schema_handle_mtx_);
++  schema_wait_span.finish();
++  native_timeline::Span schema_hold_span("collection_flush_stage",
++                                         "schema_handle_lock_held", this);
+   CHECK_DESTROY_RETURN_STATUS(destroyed_, false);
+   CHECK_CLOSED_RETURN_STATUS(closed_, false);
+-
+-  return flush_unsafe();
++  native_timeline::Span write_wait_span("collection_flush_stage",
++                                        "write_lock_wait", this);
++  std::shared_lock<std::shared_mutex> write_lock(write_mtx_);
++  write_wait_span.finish();
++  native_timeline::Span write_hold_span("collection_flush_stage",
++                                        "write_lock_held", this);
++  native_timeline::Span work_span("collection_flush_stage", "flush_unsafe",
++                                  this);
++  auto result = flush_unsafe();
++  work_span.finish();
++  write_hold_span.finish();
++  schema_hold_span.finish();
++  flush_span.finish();
++  return result;
+ }
+ 
+ Status CollectionImpl::flush_unsafe() {
+@@ -910,6 +965,27 @@ std::vector<SegmentTask::Ptr> CollectionImpl::build_drop_scalar_index_task(
+   return tasks;
+ }
+ 
++Status CollectionImpl::maintenance_plan(MaintenancePlan *plan) {
++  if (plan == nullptr) {
++    return Status::InvalidArgument("maintenance_plan: plan is null");
++  }
++  plan->segments.clear();
++  auto segments = get_all_persist_segments();
++  auto delete_filter = delete_store_->clone()->make_filter();
++  plan->writing_docs =
++      writing_segment_ ? writing_segment_->doc_count() : 0;
++  plan->segments.reserve(segments.size());
++  for (auto &segment : segments) {
++    MaintenanceSegmentInfo info;
++    info.id = segment->id();
++    info.physical_docs = segment->doc_count();
++    info.live_docs = segment->doc_count(delete_filter);
++    info.vector_index_ready = segment->all_vector_index_ready();
++    plan->segments.push_back(info);
++  }
++  return Status::OK();
++}
++
+ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+   CHECK_COLLECTION_READONLY_RETURN_STATUS;
+ 
+@@ -946,9 +1022,9 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+ 
+   // Phase 2: lock-free optimize. Readers and writers proceed freely.
+   auto delete_store_clone = delete_store_->clone();
+-  auto tasks =
+-      build_compact_task(schema_, persist_segments, options.concurrency_,
+-                         delete_store_clone->make_filter());
++  auto tasks = build_compact_task(
++      schema_, persist_segments, options.concurrency_,
++      delete_store_clone->make_filter(), options.merge_segments_);
+   auto s = execute_compact_task(tasks);
+   CHECK_RETURN_STATUS(s);
+ 
+@@ -1084,10 +1160,105 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+   return Status::OK();
+ }
+ 
++// Research-only segment fan-out bound. Reads ZVEC_RESEARCH_MAX_SEGMENTS once
++// (0 = disabled, the production default). When enabled, a non-purge optimize
++// keeps the persisted segment count at or below the bound by building indexes
++// in place for unready segments and merging only the smallest segments needed
++// to respect the bound. This bounds the per-optimize merge working set to the
++// merged group instead of the whole collection. It does not change the default
++// grouping, the on-disk format, or any production caller.
++static int research_gc_min_ratio_pct_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_MIN_RATIO_PCT");
++    if (raw == nullptr || *raw == '\0') {
++      return 0;
++    }
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) {
++      return 0;
++    }
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
++static int research_gc_cost_factor_pct_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_COST_FACTOR_PCT");
++    if (raw == nullptr || *raw == '\0') return 30;
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) return 30;
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
++static int research_gc_min_efficiency_pct_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_MIN_EFFICIENCY_PCT");
++    if (raw == nullptr || *raw == '\0') return 50;
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) return 50;
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
++static size_t research_gc_output_docs_from_env() {
++  static const size_t value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_OUTPUT_DOCS");
++    if (raw == nullptr || *raw == '\0') {
++      return size_t{65536};
++    }
++    char *end = nullptr;
++    long long parsed = std::strtoll(raw, &end, 10);
++    if (end == raw || parsed <= 0) {
++      return size_t{65536};
++    }
++    return static_cast<size_t>(parsed);
++  }();
++  return value;
++}
++
++static size_t research_gc_budget_docs_from_env() {
++  static const size_t value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_GC_BUDGET_DOCS");
++    if (raw == nullptr || *raw == '\0') {
++      return size_t{131072};
++    }
++    char *end = nullptr;
++    long long parsed = std::strtoll(raw, &end, 10);
++    if (end == raw || parsed <= 0) {
++      return size_t{131072};
++    }
++    return static_cast<size_t>(parsed);
++  }();
++  return value;
++}
++
++static int research_max_segments_from_env() {
++  static const int value = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_MAX_SEGMENTS");
++    if (raw == nullptr || *raw == '\0') {
++      return 0;
++    }
++    char *end = nullptr;
++    long parsed = std::strtol(raw, &end, 10);
++    if (end == raw || parsed < 0) {
++      return 0;
++    }
++    return static_cast<int>(parsed);
++  }();
++  return value;
++}
++
+ std::vector<SegmentTask::Ptr> CollectionImpl::build_compact_task(
+     const CollectionSchema::Ptr &schema,
+     const std::vector<Segment::Ptr> &segments, int concurrency,
+-    const IndexFilter::Ptr filter) {
++    const IndexFilter::Ptr filter, bool merge_segments) {
+   std::vector<SegmentTask::Ptr> tasks;
+   if (segments.empty()) return tasks;
+ 
+@@ -1101,6 +1272,200 @@ std::vector<SegmentTask::Ptr> CollectionImpl::build_compact_task(
+       current_live_doc_count <
+       current_physical_doc_count * (1 - COMPACT_DELETE_RATIO_THRESHOLD);
+ 
++  // Research-only: garbage-first segment GC. Select persisted segments whose
++  // garbage ratio is at least the configured threshold, highest reclaim per
++  // copied byte first, within a doc budget; compact only that set (purging
++  // tombstones) and build missing indexes in place for the rest. No full merge.
++  const int gc_min_ratio_pct = research_gc_min_ratio_pct_from_env();
++  if (gc_min_ratio_pct > 0) {
++    struct GcCandidate {
++      Segment::Ptr segment;
++      size_t physical;
++      size_t live;
++      double roi;
++    };
++
++    std::vector<GcCandidate> candidates;
++    for (auto &segment : segments) {
++      const size_t physical = segment->doc_count();
++      const size_t live = segment->doc_count(filter);
++      if (physical == 0 || live >= physical) {
++        continue;
++      }
++      const double garbage =
++          static_cast<double>(physical - live) / static_cast<double>(physical);
++      if (garbage * 100.0 < static_cast<double>(gc_min_ratio_pct)) {
++        continue;
++      }
++      // Efficiency = reclaimed bytes / (rewritten live bytes * cost factor).
++      // Admission requires a minimum efficiency, not ROI > 1: at 30 % garbage
++      // reclaim/rewrite is only 0.43 (0.33 with index overhead), so an
++      // "ROI > 1" rule would reject every cycle the 30 % threshold admits.
++      const double cost_factor = 1.0 + research_gc_cost_factor_pct_from_env() / 100.0;
++      const double efficiency =
++          garbage / ((1.0 - garbage) * cost_factor);
++      if (efficiency * 100.0 < static_cast<double>(research_gc_min_efficiency_pct_from_env())) {
++        continue;
++      }
++      candidates.push_back(GcCandidate{segment, physical, live, efficiency});
++      std::fprintf(stderr,
++                   "ZG-GC cand seg=%d phys=%zu live=%zu g=%.3f eff=%.2f\n",
++                   segment->id(), physical, live, garbage,
++                   garbage / (1.0 - garbage));
++    }
++    std::sort(candidates.begin(), candidates.end(),
++              [](const GcCandidate &a, const GcCandidate &b) {
++                if (a.roi != b.roi) {
++                  return a.roi > b.roi;
++                }
++                return a.physical > b.physical;
++              });
++
++    const size_t budget_docs = research_gc_budget_docs_from_env();
++    std::vector<Segment::Ptr> selected;
++    size_t selected_docs = 0;
++    for (auto &candidate : candidates) {
++      if (candidate.physical > budget_docs) {
++        std::fprintf(stderr,
++                     "ZG-GC skip oversized seg=%d phys=%zu budget=%zu\n",
++                     candidate.segment->id(), candidate.physical, budget_docs);
++        continue;
++      }
++      if (selected_docs + candidate.physical > budget_docs) {
++        continue;
++      }
++      selected.push_back(candidate.segment);
++      selected_docs += candidate.physical;
++    }
++
++    std::vector<SegmentTask::Ptr> gc_tasks;
++    if (!selected.empty()) {
++      std::sort(selected.begin(), selected.end(),
++                [](const Segment::Ptr &a, const Segment::Ptr &b) {
++                  return a->meta()->min_doc_id() < b->meta()->min_doc_id();
++                });
++      // Split the selected set into groups whose live docs fit the output
++      // target, so one oversized merge does not produce a single huge
++      // segment. A single input above the target still yields one output
++      // (CompactTask is N inputs -> 1 output).
++      const size_t output_target = research_gc_output_docs_from_env();
++      std::vector<Segment::Ptr> group;
++      size_t group_live = 0;
++      std::vector<Segment::Ptr> dead;
++      for (auto &segment : selected) {
++        if (segment->doc_count(filter) == 0) {
++          dead.push_back(segment);
++        }
++      }
++      auto emit = [&]() {
++        if (group.empty()) return;
++        std::fprintf(stderr,
++                     "ZG-GC compact segments=%zu live_docs=%zu output_target=%zu\n",
++                     group.size(), group_live, output_target);
++        gc_tasks.emplace_back(SegmentTask::CreateCompactTask(CompactTask{
++            path_, schema, group, allocate_segment_id_for_tmp_segment(),
++            filter, !options_.enable_mmap_, concurrency}));
++        group.clear();
++        group_live = 0;
++      };
++      for (auto &segment : selected) {
++        if (segment->doc_count(filter) == 0) {
++          continue;
++        }
++        const size_t live = segment->doc_count(filter);
++        if (!group.empty() && group_live + live > output_target) {
++          emit();
++        }
++        group.push_back(segment);
++        group_live += live;
++      }
++      emit();
++      for (auto &segment : dead) {
++        std::fprintf(stderr, "ZG-GC drop seg=%d\n", segment->id());
++        gc_tasks.emplace_back(SegmentTask::CreateCompactTask(CompactTask{
++            path_, schema, {segment}, allocate_segment_id_for_tmp_segment(),
++            nullptr, !options_.enable_mmap_, concurrency, true}));
++      }
++    } else {
++      std::fprintf(stderr, "ZG-GC nothing selected (segments=%zu candidates=%zu)\n",
++                   segments.size(), candidates.size());
++    }
++    for (auto &segment : segments) {
++      const bool in_selected =
++          std::find(selected.begin(), selected.end(), segment) != selected.end();
++      if (!in_selected && !segment->all_vector_index_ready()) {
++        gc_tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
++            CreateVectorIndexTask{segment, "", nullptr, concurrency}));
++      }
++    }
++    return gc_tasks;
++  }
++
++  // Research-only: bounded fan-out (see research_max_segments_from_env). A
++  // non-purge optimize gets its index built in place per segment, and only the
++  // smallest segments are merged, just enough to keep the persisted count at
++  // or below the bound.
++  const int research_max_segments = research_max_segments_from_env();
++  if (research_max_segments > 0 && !purge_deleted_docs) {
++    std::vector<SegmentTask::Ptr> bounded_tasks;
++
++    const int projected_count = static_cast<int>(segments.size());
++    const int segments_to_eliminate = projected_count - research_max_segments;
++
++    std::vector<Segment::Ptr> merge_group;
++    if (segments_to_eliminate > 0) {
++      // Merging g segments into one reduces the persisted count by g - 1.
++      size_t group_size = static_cast<size_t>(segments_to_eliminate) + 1;
++      std::vector<Segment::Ptr> by_size = segments;
++      std::sort(by_size.begin(), by_size.end(),
++                [](const Segment::Ptr &a, const Segment::Ptr &b) {
++                  return a->doc_count() < b->doc_count();
++                });
++      if (group_size > by_size.size()) {
++        group_size = by_size.size();
++      }
++      merge_group.assign(by_size.begin(), by_size.begin() + group_size);
++      // CompactTask consumes inputs in ascending min_doc_id order.
++      std::sort(merge_group.begin(), merge_group.end(),
++                [](const Segment::Ptr &a, const Segment::Ptr &b) {
++                  return a->meta()->min_doc_id() < b->meta()->min_doc_id();
++                });
++    }
++
++    auto in_merge_group = [&merge_group](const Segment::Ptr &segment) {
++      for (const auto &member : merge_group) {
++        if (member == segment) {
++          return true;
++        }
++      }
++      return false;
++    };
++
++    if (merge_group.size() >= 2) {
++      bounded_tasks.emplace_back(SegmentTask::CreateCompactTask(CompactTask{
++          path_, schema, merge_group, allocate_segment_id_for_tmp_segment(),
++          nullptr, !options_.enable_mmap_, concurrency}));
++    }
++    for (const auto &segment : segments) {
++      if (!segment->all_vector_index_ready() && !in_merge_group(segment)) {
++        bounded_tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
++            CreateVectorIndexTask{segment, "", nullptr, concurrency}));
++      }
++    }
++    return bounded_tasks;
++  }
++
++  if (!merge_segments && !purge_deleted_docs) {
++    std::vector<SegmentTask::Ptr> tasks;
++    for (const auto &segment : segments) {
++      if (!segment->all_vector_index_ready()) {
++        tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
++            CreateVectorIndexTask{segment, "", nullptr, concurrency}));
++      }
++    }
++    return tasks;
++  }
++
+   auto max_doc_count_per_segment = schema->max_doc_count_per_segment();
+ 
+   std::vector<Segment::Ptr> current_group;
+@@ -1808,12 +2173,20 @@ Status CollectionImpl::delete_by_filter(const std::string &filter) {
+ }
+ 
+ Result<DocPtrList> CollectionImpl::query(const SearchQuery &query) const {
++  const bool trace_fts = query.target_.get_fts_clause() != nullptr;
++  native_timeline::Span query_span("collection_query", "total", this, -1,
++                                   trace_fts);
++  native_timeline::Span schema_lock_span(
++      "collection_query_stage", "schema_handle_lock", this, -1, trace_fts);
+   std::shared_lock lock(schema_handle_mtx_);
++  schema_lock_span.finish();
+ 
+   CHECK_DESTROY_RETURN_STATUS_EXPECTED(destroyed_, false);
+   CHECK_CLOSED_RETURN_STATUS_EXPECTED(closed_, false);
+ 
+-  return query_unsafe(query);
++  auto result = query_unsafe(query);
++  query_span.finish();
++  return result;
+ }
+ 
+ Result<DocPtrList> CollectionImpl::query(const MultiQuery &query) const {
+@@ -1848,6 +2221,7 @@ CollectionImpl::query_result_snapshot_impl(const Query &query) const {
+ 
+ Result<DocPtrList> CollectionImpl::query_unsafe(
+     const SearchQuery &query) const {
++  const bool trace_fts = query.target_.get_fts_clause() != nullptr;
+   // When field_name_ is set, use get_field to retrieve the schema uniformly.
+   // validate checks that the field type matches the query type
+   // (FTS query requires an FTS field, vector query requires a vector field).
+@@ -1855,23 +2229,42 @@ Result<DocPtrList> CollectionImpl::query_unsafe(
+   const FieldSchema *field_schema =
+       field_name.empty() ? nullptr : schema_->get_field(field_name);
+   bool need_sanitize = false;
+-  auto s = query.validate(field_schema, &need_sanitize);
++  Status s;
++  {
++    native_timeline::Span validate_span("collection_query_stage",
++                                        "query_validate", this, -1, trace_fts);
++    s = query.validate(field_schema, &need_sanitize);
++  }
+   CHECK_RETURN_STATUS_EXPECTED(s);
+ 
+-  auto segments = get_all_segments();
++  std::vector<Segment::Ptr> segments;
++  {
++    native_timeline::Span segments_span(
++        "collection_query_stage", "get_all_segments", this, -1, trace_fts);
++    segments = get_all_segments();
++  }
+   if (segments.empty()) {
+     return DocPtrList();
+   }
+ 
+   if (!need_sanitize) {
+-    return sql_engine_->execute(schema_, query, segments);
++    native_timeline::Span execute_span(
++        "collection_query_stage", "sql_engine_execute", this, -1, trace_fts);
++    auto result = sql_engine_->execute(schema_, query, segments);
++    execute_span.finish();
++    return result;
+   }
+ 
+   // Sparse needs sanitization: make a mutable copy and sort indices in place.
+   SearchQuery sanitized_query = query;
+   auto ss = sanitize_sparse_vector(sanitized_query.target_, field_schema);
+   CHECK_RETURN_STATUS_EXPECTED(ss);
+-  return sql_engine_->execute(schema_, std::move(sanitized_query), segments);
++  native_timeline::Span execute_span("collection_query_stage",
++                                     "sql_engine_execute", this, -1, trace_fts);
++  auto result =
++      sql_engine_->execute(schema_, std::move(sanitized_query), segments);
++  execute_span.finish();
++  return result;
+ }
+ 
+ Result<DocPtrList> CollectionImpl::query_unsafe(const MultiQuery &query) const {
+diff --git a/src/include/zvec/c_api.h b/src/include/zvec/c_api.h
+index 2998d2a..070ad04 100644
+--- a/src/include/zvec/c_api.h
++++ b/src/include/zvec/c_api.h
+@@ -3562,6 +3562,33 @@ ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_create_index(
+ ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_drop_index(
+     zvec_collection_t *collection, const char *field_name);
+ 
++/**
++ * @brief Read-only maintenance statistics for the engine-side planner.
++ */
++typedef struct {
++  int id;
++  uint64_t physical_docs;
++  uint64_t live_docs;
++  int vector_index_ready;
++} zvec_maint_segment_t;
++
++typedef struct {
++  uint64_t writing_docs;
++  size_t segment_count;
++  zvec_maint_segment_t *segments;
++} zvec_maint_plan_t;
++
++/**
++ * @brief Read-only maintenance plan. Never seals, merges, or mutates.
++ * @param collection Collection handle
++ * @param plan Output plan (free with zvec_maint_plan_free)
++ */
++ZVEC_EXPORT zvec_error_code_t ZVEC_CALL
++zvec_collection_maintenance_plan(zvec_collection_t *collection,
++                                 zvec_maint_plan_t *plan);
++
++ZVEC_EXPORT void ZVEC_CALL zvec_maint_plan_free(zvec_maint_plan_t *plan);
++
+ /**
+  * @brief Optimize collection (rebuild indexes, merge segments, etc.)
+  * @param collection Collection handle
+@@ -4495,6 +4522,80 @@ zvec_metric_type_to_string(zvec_metric_type_t metric_type);
+     .name = ZVEC_STRING(name_str), .data_type = type, .value = value_union \
+   }
+ 
++// =============================================================================
++// Read-only deep integrity verification
++// =============================================================================
++
++/**
++ * @brief Verification return codes.
++ */
++typedef enum {
++  ZVEC_INTEGRITY_PASS = 0,
++  ZVEC_INTEGRITY_CORRUPT = 1,
++  ZVEC_INTEGRITY_INCOMPLETE = 2,
++  ZVEC_INTEGRITY_INVALID_ARG = 3
++} zvec_integrity_code_t;
++
++/** Verify RocksDB column families (SST, MANIFEST, metadata). */
++#define ZVEC_INTEGRITY_ROCKSDB 0x1u
++/** Verify Proxima header/footer/segment-table structure. */
++#define ZVEC_INTEGRITY_PROXIMA_STRUCTURE 0x2u
++/** Verify Proxima content and per-segment CRCs. */
++#define ZVEC_INTEGRITY_PROXIMA_CONTENT 0x4u
++/** Return INCOMPLETE when requested coverage is not complete. */
++#define ZVEC_INTEGRITY_REQUIRE_COMPLETE 0x8u
++/** Internal: verify a staged generation without probing storage.lock. */
++#define ZVEC_INTEGRITY_SKIP_STABILITY 0x10u
++/** Light seal check: required layout plus Proxima structure only. */
++#define ZVEC_INTEGRITY_LIGHT 0x20u
++/** Verifier C ABI version. */
++#define ZVEC_INTEGRITY_ABI_VERSION 1u
++
++/**
++ * @brief Opaque integrity report.
++ *
++ * Released with zvec_integrity_report_free(). The JSON pointer returned by
++ * zvec_integrity_report_json() stays valid until then.
++ */
++typedef struct zvec_integrity_report zvec_integrity_report;
++
++/**
++ * @brief Verify a sealed collection read-only.
++ *
++ * Flags with value 0 select RocksDB, Proxima structure and Proxima content.
++ * The verifier takes a shared advisory lock on the owning storage generation
++ * when a storage.lock file is present and refuses a generation held by an
++ * active writer. It never creates, repairs or rewrites storage.
++ *
++ * @param collection_path Collection or generation storage directory.
++ * @param flags Bitwise combination of ZVEC_INTEGRITY_* flags.
++ * @param out Receives an owned report on PASS/CORRUPT/INCOMPLETE.
++ * @return ZVEC_INTEGRITY_PASS, ZVEC_INTEGRITY_CORRUPT,
++ *         ZVEC_INTEGRITY_INCOMPLETE or ZVEC_INTEGRITY_INVALID_ARG.
++ */
++ZVEC_EXPORT int ZVEC_CALL zvec_collection_verify_integrity(
++    const char *collection_path, unsigned int flags,
++    zvec_integrity_report **out);
++
++/** @brief Verifier C ABI version implemented by this library. */
++ZVEC_EXPORT unsigned int ZVEC_CALL zvec_integrity_abi_version(void);
++
++/** @brief 1 when no corruption was detected, otherwise 0. */
++ZVEC_EXPORT int ZVEC_CALL
++zvec_integrity_report_ok(const zvec_integrity_report *report);
++
++/** @brief 1 when every present artifact category was verified, else 0. */
++ZVEC_EXPORT int ZVEC_CALL
++zvec_integrity_report_complete(const zvec_integrity_report *report);
++
++/** @brief Borrowed JSON report; valid until the report is freed. */
++ZVEC_EXPORT const char *ZVEC_CALL
++zvec_integrity_report_json(const zvec_integrity_report *report);
++
++/** @brief Release a report returned by the verifier. */
++ZVEC_EXPORT void ZVEC_CALL
++zvec_integrity_report_free(zvec_integrity_report *report);
++
+ #ifdef __cplusplus
+ }  // extern "C"
+ #endif
+diff --git a/src/include/zvec/db/collection.h b/src/include/zvec/db/collection.h
+index 0426658..5a745ad 100644
+--- a/src/include/zvec/db/collection.h
++++ b/src/include/zvec/db/collection.h
+@@ -13,6 +13,7 @@
+ // limitations under the License.
+ #pragma once
+ 
++#include <cstdint>
+ #include <memory>
+ #include <optional>
+ #include <string>
+@@ -26,6 +27,19 @@
+ 
+ namespace zvec {
+ 
++//! Read-only segment statistics for the engine-side maintenance planner.
++struct MaintenanceSegmentInfo {
++  int id = 0;
++  uint64_t physical_docs = 0;
++  uint64_t live_docs = 0;
++  bool vector_index_ready = false;
++};
++
++struct MaintenancePlan {
++  uint64_t writing_docs = 0;
++  std::vector<MaintenanceSegmentInfo> segments;
++};
++
+ class ZVEC_API Collection {
+  public:
+   using Ptr = std::shared_ptr<Collection>;
+@@ -79,6 +93,9 @@ class ZVEC_API Collection {
+   virtual Status optimize(const OptimizeOptions &options = OptimizeOptions{
+                               0}) = 0;
+ 
++  //! Read-only maintenance statistics. Never seals, merges, or mutates.
++  virtual Status maintenance_plan(MaintenancePlan *plan) = 0;
++
+   virtual Status add_column(const FieldSchema::Ptr &column_schema,
+                             const std::string &expression,
+                             const AddColumnOptions &options = AddColumnOptions{
