@@ -428,3 +428,42 @@ async fn retiring_one_workspace_preserves_shared_engine_models_and_persisted_ind
     manager.shutdown_all().await.expect("shutdown");
     engine.close();
 }
+
+#[tokio::test(start_paused = true)]
+async fn idle_sweep_settles_only_markers_older_than_the_quiet_period() {
+    let workspace = tempdir().expect("workspace");
+    let root = workspace.path().canonicalize().expect("root");
+    let executor = Arc::new(RecordingExecutor::default());
+    let (_sender, receiver) = mpsc::channel(8);
+    let watchers = Arc::new(ManualWatcherFactory {
+        receiver: Arc::new(tokio::sync::Mutex::new(receiver)),
+        watches: Mutex::new(Vec::new()),
+        closes: Arc::new(AtomicUsize::new(0)),
+    });
+    let manager =
+        WorkspaceRuntimeManager::new(executor.clone(), watchers, SchedulerConfig::default());
+    manager
+        .runtime(root.clone(), &IndexOptions::default())
+        .expect("runtime");
+    let marker = root.join(".zvec-grep/index/optimize.pending");
+    std::fs::create_dir_all(marker.parent().expect("parent")).expect("index dir");
+    std::fs::write(&marker, b"pending:1\n").expect("marker");
+
+    manager.settle_idle_maintenance().await;
+    assert!(
+        executor.maintains.lock().expect("maintains").is_empty(),
+        "fresh debt must wait for the quiet period"
+    );
+
+    let old = std::time::SystemTime::now() - Duration::from_mins(11);
+    std::fs::File::options()
+        .write(true)
+        .open(&marker)
+        .expect("open marker")
+        .set_modified(old)
+        .expect("set mtime");
+    manager.settle_idle_maintenance().await;
+    let recorded = executor.maintains.lock().expect("maintains").clone();
+    assert_eq!(recorded, vec![root]);
+    manager.shutdown_all().await.expect("shutdown");
+}

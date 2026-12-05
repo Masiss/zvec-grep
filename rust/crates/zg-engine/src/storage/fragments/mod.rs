@@ -151,7 +151,7 @@ impl Fragments {
             let collection = if crate::utils::directory_exists(&path)? {
                 open_fragment_collection(&path, self.read_only)?
             } else {
-                create_collection(&path, &fragments_schema(dimension, metric)?, self.read_only)?
+                create_collection(&path, fragments_schema(dimension, metric)?, self.read_only)?
             };
             indexes.insert(embedding.model().reference(), collection);
         }
@@ -301,7 +301,92 @@ impl Fragments {
         Ok(false)
     }
 
-    pub(super) fn optimize(&self) -> EngineResult<()> {
+    /// Read-only maintenance plan for one opened fragment collection. Never
+    /// seals or merges; returns `None` when the collection is not open yet.
+    pub(super) fn maintenance_plan(
+        &self,
+        name: &str,
+    ) -> EngineResult<Option<zg_zvec_fp16::MaintenancePlan>> {
+        let Some(indexes) = self.indexes.get() else {
+            return Ok(None);
+        };
+        let Some(collection) = indexes.get(name) else {
+            return Ok(None);
+        };
+        zg_zvec_fp16::maintenance_plan(collection)
+            .map(Some)
+            .map_err(|error| {
+                crate::EngineError::storage_failure(format!(
+                    "native maintenance plan failed: {error}"
+                ))
+            })
+    }
+
+    /// Plans for every opened fragment collection (one per embedding model).
+    pub(super) fn plans(&self) -> EngineResult<Vec<(String, zg_zvec_fp16::MaintenancePlan)>> {
+        let indexes = self.ensure_indexes()?;
+        let mut plans = Vec::with_capacity(indexes.len());
+        for name in indexes.keys() {
+            if let Some(plan) = self.maintenance_plan(name)? {
+                plans.push((name.clone(), plan));
+            }
+        }
+        Ok(plans)
+    }
+
+    /// Seals every opened embedding collection. Used by the SEAL action: the
+    /// fragments table is one logical collection with one native collection per
+    /// model, and a recovery seal must finish all of them.
+    pub(super) fn seal_all(&self) -> EngineResult<()> {
+        self.run_test_hook()?;
+        for index in self.ensure_indexes()?.values() {
+            native(zg_zvec_fp16::seal(index), "seal fragment collection")?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn build_indexes(&self) -> EngineResult<()> {
+        self.run_test_hook()?;
+        for index in self.ensure_indexes()?.values() {
+            native(
+                zg_zvec_fp16::build_indexes(index),
+                "build fragment segment indexes",
+            )?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn seal(&self, name: &str) -> EngineResult<()> {
+        self.run_test_hook()?;
+        let indexes = self.ensure_indexes()?;
+        let Some(index) = indexes.get(name) else {
+            return Err(crate::EngineError::storage_failure(format!(
+                "fragment collection {name} is not open"
+            )));
+        };
+        native(zg_zvec_fp16::seal(index), "seal fragment collection")
+    }
+
+    pub(super) fn optimize_segments(
+        &self,
+        name: &str,
+        ids: &[u64],
+        target: u64,
+    ) -> EngineResult<()> {
+        self.run_test_hook()?;
+        let indexes = self.ensure_indexes()?;
+        let Some(index) = indexes.get(name) else {
+            return Err(crate::EngineError::storage_failure(format!(
+                "fragment collection {name} is not open"
+            )));
+        };
+        native(
+            zg_zvec_fp16::optimize_segments(index, ids, target),
+            "compact fragment segments",
+        )
+    }
+
+    fn run_test_hook(&self) -> EngineResult<()> {
         #[cfg(test)]
         {
             let (delay, fail) = OPTIMIZE_TEST_HOOK.with(Cell::get);
@@ -317,6 +402,11 @@ impl Fragments {
                 ));
             }
         }
+        Ok(())
+    }
+
+    pub(super) fn optimize(&self) -> EngineResult<()> {
+        self.run_test_hook()?;
         for index in self.ensure_indexes()?.values() {
             native(index.optimize(), "optimize fragment collection")?;
         }

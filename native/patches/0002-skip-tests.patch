@@ -1,0 +1,13 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -232,7 +232,9 @@
+   add_subdirectory(examples/c++ EXCLUDE_FROM_ALL)
+ endif()
+ 
+-cc_directories(tests)
++if(NOT ZVEC_SKIP_TESTS)
++  cc_directories(tests)
++endif()
+ 
+ add_custom_target(clang_tidy_deps DEPENDS ARROW.BUILD glog gflags Lz4.BUILD)
+ 

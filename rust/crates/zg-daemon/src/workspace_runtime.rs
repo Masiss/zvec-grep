@@ -306,6 +306,10 @@ impl IndexExecutor for ZvecGrepIndexExecutor {
     async fn drop_index(&self, options: InfoOptions) -> Result<bool, EngineError> {
         self.engine.drop_index(options).await
     }
+
+    async fn maintain(&self, root: PathBuf) -> Result<(), EngineError> {
+        self.engine.maintain(root).await
+    }
 }
 
 struct EngineWatcherFactory {
@@ -1738,6 +1742,7 @@ mod tests {
     #[derive(Default)]
     struct RecordingExecutor {
         calls: Mutex<Vec<IndexOptions>>,
+        maintains: Mutex<Vec<std::path::PathBuf>>,
         drops: AtomicUsize,
         fail: AtomicBool,
     }
@@ -1767,6 +1772,14 @@ mod tests {
         async fn drop_index(&self, _options: InfoOptions) -> Result<bool, EngineError> {
             self.drops.fetch_add(1, Ordering::AcqRel);
             Ok(true)
+        }
+
+        async fn maintain(&self, root: PathBuf) -> Result<(), EngineError> {
+            self.maintains
+                .lock()
+                .expect("maintains should be writable")
+                .push(root);
+            Ok(())
         }
     }
 

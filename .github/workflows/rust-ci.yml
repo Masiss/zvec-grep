@@ -145,6 +145,106 @@ jobs:
       - name: Test npm packaging
         run: node --test scripts/npm-*.test.mjs npm/meta/install.test.cjs
 
+  native-sdk-linux:
+    name: native SDK (linux x64, glibc 2.31)
+    needs: source
+    runs-on: ubuntu-latest
+    container: ubuntu:20.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - name: Install native build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git ninja-build build-essential python3-pip ccache
+          pip3 install --no-cache-dir cmake==3.31.6
+      - uses: actions/cache@v5
+        with:
+          path: |
+            dist/native/linux-x86_64
+            /root/.ccache
+          key: native-sdk-v1-linux-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh') }}
+      - name: Build the SDK (cache miss only)
+        run: |
+          if ! bash native/build.sh --check dist/native/linux-x86_64; then
+            JOBS=$(nproc) bash native/build.sh dist/native/linux-x86_64
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-sdk-linux
+          path: dist/native/linux-x86_64
+
+  native-sdk-macos:
+    name: native SDK (macOS arm64)
+    needs: source
+    runs-on: macos-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - name: Install native build tools
+        run: |
+          command -v cmake >/dev/null || brew install cmake
+          command -v ninja >/dev/null || brew install ninja
+          command -v ccache >/dev/null || brew install ccache
+      - uses: actions/cache@v5
+        with:
+          path: |
+            dist/native/darwin-arm64
+            ~/Library/Caches/ccache
+          key: native-sdk-v1-darwin-arm64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh') }}
+      - name: Build the SDK (cache miss only)
+        run: |
+          if ! bash native/build.sh --check dist/native/darwin-arm64; then
+            bash native/build.sh dist/native/darwin-arm64
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-sdk-macos
+          path: dist/native/darwin-arm64
+
+  native-sdk-windows:
+    name: native SDK (Windows x64)
+    needs: source
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          vsversion: "2022"
+      - uses: actions/cache@v5
+        with:
+          path: dist/native/windows-x86_64
+          key: native-sdk-v1-windows-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh') }}
+      - name: Build the SDK (cache miss only)
+        shell: bash
+        run: |
+          if ! bash native/build.sh --check dist/native/windows-x86_64; then
+            JOBS=${NUMBER_OF_PROCESSORS:-4} bash native/build.sh dist/native/windows-x86_64
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-sdk-windows
+          path: dist/native/windows-x86_64
+
   ort-glibc:
     name: ORT on glibc 2.31 (${{ matrix.target }})
     needs: source
@@ -265,7 +365,7 @@ jobs:
 
   test:
     name: rust test (${{ matrix.os }}${{ matrix.cuda && ', CUDA build on CPU' || '' }})
-    needs: source
+    needs: [source, native-sdk-linux, native-sdk-macos, native-sdk-windows]
     runs-on: ${{ matrix.os }}
     # Compile on CPU; GPU jobs only run the selected tests and original Cargo CLI.
     timeout-minutes: ${{ matrix.cuda && 180 || 90 }}
@@ -282,6 +382,23 @@ jobs:
         with:
           ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
+      - name: Download the patched zvec SDK
+        uses: actions/download-artifact@v4
+        with:
+          name: native-sdk-${{ matrix.platform }}
+          path: native-sdk
+      - name: Select the patched zvec SDK
+        shell: bash
+        run: |
+          echo "ZVEC_LIB_DIR=$GITHUB_WORKSPACE/native-sdk" >> "$GITHUB_ENV"
+          case "${{ runner.os }}" in
+            Windows) echo "$GITHUB_WORKSPACE/native-sdk" >> "$GITHUB_PATH" ;;
+            macOS) echo "DYLD_LIBRARY_PATH=$GITHUB_WORKSPACE/native-sdk" >> "$GITHUB_ENV" ;;
+            *) echo "LD_LIBRARY_PATH=$GITHUB_WORKSPACE/native-sdk" >> "$GITHUB_ENV" ;;
+          esac
+      - name: Verify the patched zvec SDK
+        if: runner.os != 'Windows'
+        run: bash native/verify.sh "$GITHUB_WORKSPACE/native-sdk"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

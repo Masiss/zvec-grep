@@ -155,7 +155,7 @@ fn full_range_ids_support_native_queries_membership_and_deletion() {
     let temporary = tempfile::tempdir().expect("temporary storage");
     let collection = open_collection(
         &temporary.path().join("files"),
-        &files_schema().expect("file schema"),
+        files_schema().expect("file schema"),
         false,
     )
     .expect("file collection");

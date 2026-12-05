@@ -9,6 +9,8 @@ mod path;
 pub(crate) mod read_session;
 mod record;
 mod store;
+
+pub(crate) use self::store::load_schema;
 pub(crate) mod types;
 pub(crate) mod zvec;
 

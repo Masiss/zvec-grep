@@ -52,7 +52,7 @@ impl Files {
         let mut files = Self {
             collection: Arc::new(open_collection(
                 &root.join("files"),
-                &files_schema()?,
+                files_schema()?,
                 read_only,
             )?),
             ids,
@@ -198,6 +198,35 @@ impl Files {
     pub(super) fn optimize(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(self.collection.optimize(), "optimize source files")
+    }
+
+    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::maintenance_plan(&self.collection),
+            "read source files maintenance plan",
+        )
+    }
+
+    pub(super) fn build_indexes(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::build_indexes(&self.collection),
+            "build source files segment indexes",
+        )
+    }
+
+    pub(super) fn seal(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(zg_zvec_fp16::seal(&self.collection), "seal source files")
+    }
+
+    pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::optimize_segments(&self.collection, ids, target),
+            "compact source files",
+        )
     }
 
     fn assert_writable(&self) -> EngineResult<()> {

@@ -31,7 +31,7 @@ impl Directories {
         Ok(Self {
             collection: Arc::new(open_collection(
                 &root.join("directories"),
-                &directories_schema()?,
+                directories_schema()?,
                 read_only,
             )?),
             ids: Mutex::new(None),
@@ -141,6 +141,35 @@ impl Directories {
     pub(super) fn flush(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(self.collection.flush(), "flush directories")
+    }
+
+    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::maintenance_plan(&self.collection),
+            "read directories maintenance plan",
+        )
+    }
+
+    pub(super) fn build_indexes(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::build_indexes(&self.collection),
+            "build directories segment indexes",
+        )
+    }
+
+    pub(super) fn seal(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(zg_zvec_fp16::seal(&self.collection), "seal directories")
+    }
+
+    pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            zg_zvec_fp16::optimize_segments(&self.collection, ids, target),
+            "compact directories",
+        )
     }
 
     pub(super) fn optimize(&self) -> EngineResult<()> {

@@ -4,7 +4,7 @@ use std::{
     collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, OnceLock, Weak},
+    sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock, Weak},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -126,6 +126,13 @@ static STORES: OnceLock<StoreRegistry> = OnceLock::new();
 
 struct SharedStore {
     state: Mutex<StoreState>,
+    /// Serializes native iterator lifetimes against native maintenance.
+    ///
+    /// The native collection refuses (and in 0.8.x can abort on) a concurrent
+    /// `optimize` while a `DocIterator` is open. Iterator readers take this
+    /// gate shared; a maintenance pass takes it exclusive before it touches
+    /// native state. Lock order is always gate then `state`.
+    maintenance: RwLock<()>,
     schema: Vec<EmbeddingModelInfo>,
     manifest: ManifestStore,
     read_only: bool,
@@ -158,6 +165,8 @@ struct StoreState {
     /// Number of accepted writes since the storage was opened. `close` uses it
     /// to skip the native flush for a session that changed nothing.
     writes: u64,
+    /// Round-robin cursor for sequential GC (one collection per cycle).
+    gc_cursor: u8,
     optimizing: bool,
     closed: bool,
 }
@@ -308,6 +317,7 @@ impl IndexStore {
             }
         }
         let shared = Arc::new(SharedStore {
+            maintenance: RwLock::new(()),
             state: Mutex::new(StoreState {
                 files,
                 directories,
@@ -319,6 +329,7 @@ impl IndexStore {
                 dirty: if needs_optimize { DIRTY_ALL } else { 0 },
                 write_generation: 0,
                 writes: 0,
+                gc_cursor: 0,
                 optimizing: false,
                 closed: false,
             }),
@@ -452,14 +463,29 @@ impl IndexStore {
     }
 
     pub(crate) fn list_files(&self) -> EngineResult<Vec<FileRecord>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.read(|state| state.files.list())
     }
 
     pub(crate) fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.read(|state| state.files.list_paths())
     }
 
     pub(crate) fn list_file_attributes(&self) -> EngineResult<Vec<StoredFileAttributes>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.read(|state| state.files.list_attributes())
     }
 
@@ -619,6 +645,7 @@ impl IndexStore {
             }
             let directories = state.directories.ensure(file.relative_path())?;
             state.writes = state.writes.saturating_add(1);
+            state.dirty |= DIRTY_FILES;
             state.files.put(file, &directories)
         })
     }
@@ -628,7 +655,7 @@ impl IndexStore {
             state.write_generation = state.write_generation.wrapping_add(1);
             state.writes = state.writes.saturating_add(1);
             state.needs_optimize = true;
-            state.dirty = DIRTY_ALL;
+            state.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
             let old_ids = invalidation_entity_ids(state, file_id)?;
             state.files.mark_deleting(file_id)?;
             if let Some(graph) = state.graph.as_mut() {
@@ -667,17 +694,21 @@ impl IndexStore {
         if self.read_only {
             return Ok(Vec::new());
         }
+        let shared = self.shared()?;
+        let _maintenance = shared
+            .maintenance
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(_lease) = MaintenanceLease::try_acquire() else {
+            return Ok(Vec::new());
+        };
         let work = self.write(|state| {
             if state.optimizing {
                 return Ok(None);
             }
-            let fragments_pending = state.fragments.needs_optimize()?;
-            if state.needs_optimize || fragments_pending || state.dirty != 0 {
+            if state.needs_optimize || state.dirty != 0 {
                 state.needs_optimize = true;
                 state.optimizing = true;
-                if fragments_pending {
-                    state.dirty |= DIRTY_FRAGMENTS;
-                }
                 write_record(&state.optimize_marker, b"")?;
                 let fragments =
                     (state.dirty & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
@@ -688,36 +719,229 @@ impl IndexStore {
         let Some((fragments, dirty, generation)) = work else {
             return Ok(Vec::new());
         };
-        let fragment_started = Instant::now();
-        let fragment_result = fragments
-            .as_ref()
-            .map_or(Ok(()), |fragments| fragments.optimize());
-        let fragment_elapsed = fragment_started.elapsed();
-        let mut stage_timings = Vec::new();
-        if fragments.is_some() {
-            stage_timings.push(("index_optimize_fragments".to_owned(), fragment_elapsed));
-        }
-        self.write(|state| {
-            let mut dirty_timings = Vec::new();
-            let result =
-                fragment_result.and_then(|()| optimize_dirty(state, dirty, &mut dirty_timings));
-            stage_timings.extend(dirty_timings);
-            state.optimizing = false;
-            match result {
-                Ok(()) => {
-                    // A concurrent write after the snapshot keeps the debt.
-                    if state.write_generation == generation {
-                        fs::remove_file(&state.optimize_marker).map_err(|error| {
-                            io_error("clear pending optimization", &state.optimize_marker, &error)
-                        })?;
-                        state.needs_optimize = false;
-                        state.dirty = 0;
-                    }
-                    Ok(stage_timings)
-                }
-                Err(error) => Err(error),
+        let run = self.run_maintenance(&fragments, dirty);
+        let (timings, acted) = match run {
+            Ok(run) => (run.timings, run.acted),
+            Err(error) => {
+                let _ = self.write(|state| {
+                    state.optimizing = false;
+                    Ok::<(), EngineError>(())
+                });
+                return Err(error);
             }
-        })
+        };
+        self.write(|state| {
+            state.optimizing = false;
+            state.dirty &= !acted;
+            let pending = state.dirty != 0;
+            if state.write_generation == generation && !pending {
+                fs::remove_file(&state.optimize_marker).map_err(|error| {
+                    io_error("clear pending optimization", &state.optimize_marker, &error)
+                })?;
+                state.needs_optimize = false;
+            }
+            Ok(())
+        })?;
+        Ok(timings)
+    }
+
+    /// Flushes every dirty collection, then runs at most one planned action.
+    fn run_maintenance(
+        &self,
+        fragments: &Option<Arc<Fragments>>,
+        dirty: u8,
+    ) -> EngineResult<MaintenanceRun> {
+        let mut timings: OptimizeStageTimings = Vec::new();
+
+        if let Some(fragments) = fragments {
+            if dirty & DIRTY_FRAGMENTS != 0 {
+                let started = Instant::now();
+                fragments.flush()?;
+                timings.push(("index_flush_fragments".to_owned(), started.elapsed()));
+            }
+        }
+        let flush_started = Instant::now();
+        self.write(|state| {
+            if dirty & DIRTY_DIRECTORIES != 0 {
+                state.directories.flush()?;
+            }
+            if dirty & DIRTY_ENTITIES != 0 {
+                state.entities.flush()?;
+            }
+            if dirty & DIRTY_FILES != 0 {
+                state.files.flush()?;
+            }
+            Ok(())
+        })?;
+        timings.push(("index_flush_scalars".to_owned(), flush_started.elapsed()));
+
+        let cap = segment_cap_docs();
+        let mut candidates: Vec<PlanCandidate> = Vec::new();
+        if let Some(fragments) = fragments {
+            for (name, plan) in fragments.plans()? {
+                candidates.push(PlanCandidate {
+                    collection: CollectionRef::Fragments(name),
+                    plan,
+                });
+            }
+        }
+        let scalars = self.write(|state| {
+            let mut out = Vec::new();
+            if dirty & DIRTY_ENTITIES != 0 {
+                out.push(PlanCandidate {
+                    collection: CollectionRef::Entities,
+                    plan: state.entities.maintenance_plan()?,
+                });
+            }
+            if dirty & DIRTY_FILES != 0 {
+                out.push(PlanCandidate {
+                    collection: CollectionRef::Files,
+                    plan: state.files.maintenance_plan()?,
+                });
+            }
+            if dirty & DIRTY_DIRECTORIES != 0 {
+                out.push(PlanCandidate {
+                    collection: CollectionRef::Directories,
+                    plan: state.directories.maintenance_plan()?,
+                });
+            }
+            Ok(out)
+        })?;
+        candidates.extend(scalars);
+
+        let cursor_path =
+            self.write(|state| Ok(state.optimize_marker.with_file_name("gc.cursor")))?;
+        let cursor = std::fs::read(&cursor_path)
+            .ok()
+            .and_then(|bytes| bytes.first().copied())
+            .map(usize::from)
+            .unwrap_or(0);
+        let actions: Vec<Option<MaintenanceAction>> = candidates
+            .iter()
+            .map(|candidate| decide_maintenance(&candidate.plan, cap))
+            .collect();
+        // SEAL outranks everything and stays in fixed order; otherwise rotate
+        // so a busy collection cannot starve the others.
+        let chosen_index = actions
+            .iter()
+            .position(|action| matches!(action, Some(MaintenanceAction::Seal)))
+            .or_else(|| {
+                if candidates.is_empty() {
+                    return None;
+                }
+                let start = cursor % candidates.len();
+                (0..candidates.len())
+                    .map(|offset| (start + offset) % candidates.len())
+                    .find(|index| actions[*index].is_some())
+            });
+        let chosen = chosen_index.map(|index| {
+            (
+                actions[index]
+                    .as_ref()
+                    .map_or(0, MaintenanceAction::priority),
+                PlanAction {
+                    collection: candidates[index].collection.clone(),
+                    action: actions[index].as_ref().expect("action").clone(),
+                },
+            )
+        });
+        if let Some(index) = chosen_index {
+            let next = u8::try_from((index + 1) % candidates.len()).unwrap_or(0);
+            let _ = std::fs::write(&cursor_path, [next]);
+        }
+
+        let Some((_, action)) = chosen else {
+            // Everything was flushed and no collection needs an action.
+            return Ok(MaintenanceRun {
+                timings,
+                acted: dirty,
+            });
+        };
+
+        #[cfg(test)]
+        {
+            let (delay, fail) = DIRTY_OPTIMIZE_TEST_HOOK.with(Cell::get);
+            if delay > 0 {
+                DIRTY_OPTIMIZE_TEST_ACTIVE.store(true, std::sync::atomic::Ordering::Release);
+                std::thread::sleep(Duration::from_millis(delay));
+                DIRTY_OPTIMIZE_TEST_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
+            }
+            if fail {
+                DIRTY_OPTIMIZE_TEST_HOOK.with(|hook| hook.set((0, false)));
+                return Err(EngineError::storage_failure(
+                    "injected dirty optimize failure",
+                ));
+            }
+        }
+        let started = Instant::now();
+        let result = match (&action.collection, &action.action) {
+            (CollectionRef::Fragments(_name), MaintenanceAction::Seal) => fragments
+                .as_ref()
+                .ok_or_else(|| EngineError::internal("fragment collections are not open"))
+                .and_then(|fragments| optimize_with_backoff(|| fragments.seal_all())),
+            (CollectionRef::Fragments(_name), MaintenanceAction::BuildIndexes) => fragments
+                .as_ref()
+                .ok_or_else(|| EngineError::internal("fragment collections are not open"))
+                .and_then(|fragments| optimize_with_backoff(|| fragments.build_indexes())),
+            (CollectionRef::Fragments(name), MaintenanceAction::Evacuate(ids))
+            | (CollectionRef::Fragments(name), MaintenanceAction::Consolidate(ids)) => fragments
+                .as_ref()
+                .ok_or_else(|| EngineError::internal("fragment collections are not open"))
+                .and_then(|fragments| {
+                    optimize_with_backoff(|| fragments.optimize_segments(name, ids, cap))
+                }),
+            (CollectionRef::Entities, action) => optimize_with_backoff(|| match action {
+                MaintenanceAction::Seal => self.write(|state| state.entities.seal()),
+                MaintenanceAction::BuildIndexes => {
+                    self.write(|state| state.entities.build_indexes())
+                }
+                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
+                    self.write(|state| state.entities.optimize_segments(ids, cap))
+                }
+            }),
+            (CollectionRef::Files, action) => optimize_with_backoff(|| match action {
+                MaintenanceAction::Seal => self.write(|state| state.files.seal()),
+                MaintenanceAction::BuildIndexes => self.write(|state| state.files.build_indexes()),
+                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
+                    self.write(|state| state.files.optimize_segments(ids, cap))
+                }
+            }),
+            (CollectionRef::Directories, action) => optimize_with_backoff(|| match action {
+                MaintenanceAction::Seal => self.write(|state| state.directories.seal()),
+                MaintenanceAction::BuildIndexes => {
+                    self.write(|state| state.directories.build_indexes())
+                }
+                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
+                    self.write(|state| state.directories.optimize_segments(ids, cap))
+                }
+            }),
+        };
+        timings.push((
+            format!("index_optimize_{}", action.collection.label()),
+            started.elapsed(),
+        ));
+        match result {
+            Ok(()) => Ok(MaintenanceRun {
+                timings,
+                acted: dirty,
+            }),
+            Err(error) if is_iterator_exclusion(&error) => {
+                timings.push(("index_optimize_deferred".to_owned(), Duration::ZERO));
+                let bit = action.collection.bit();
+                Ok(MaintenanceRun {
+                    timings,
+                    acted: dirty & !bit,
+                })
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Test probe: acquire and release the state lock without touching the
+    /// maintenance gate or any native iterator.
+    #[cfg(test)]
+    pub(crate) fn probe_state_lock(&self) -> EngineResult<()> {
+        self.read(|_| Ok(()))
     }
 
     #[cfg(test)]
@@ -741,6 +965,7 @@ impl IndexStore {
                 })?;
                 // A crash before this removal persists can only cause a safe extra retry.
                 state.needs_optimize = false;
+                state.dirty = 0;
             }
             Ok(())
         })
@@ -791,6 +1016,12 @@ impl IndexStore {
         state.closed = true;
         // A session that accepted no write and owes no maintenance has nothing
         // to flush; skipping it leaves the native collections byte-identical.
+        // A session that closes with pending maintenance must leave the debt
+        // durable so a reopened store finishes the indexes instead of leaving
+        // an unindexed writing segment forever.
+        if state.dirty != 0 || state.needs_optimize {
+            write_record(&state.optimize_marker, b"")?;
+        }
         let flush_result = if state.writes == 0 && state.dirty == 0 && !state.needs_optimize {
             Ok(())
         } else {
@@ -802,6 +1033,320 @@ impl IndexStore {
             .map_or(Ok(()), |graph| graph.close().map_err(graph_error));
         flush_result.and(graph_close)
     }
+}
+
+struct MaintenanceRun {
+    timings: OptimizeStageTimings,
+    acted: u8,
+}
+
+struct PlanCandidate {
+    collection: CollectionRef,
+    plan: zg_zvec_fp16::MaintenancePlan,
+}
+
+#[derive(Debug, Clone)]
+enum CollectionRef {
+    Fragments(String),
+    Entities,
+    Files,
+    Directories,
+}
+
+impl CollectionRef {
+    fn bit(&self) -> u8 {
+        match self {
+            Self::Fragments(_) => DIRTY_FRAGMENTS,
+            Self::Entities => DIRTY_ENTITIES,
+            Self::Files => DIRTY_FILES,
+            Self::Directories => DIRTY_DIRECTORIES,
+        }
+    }
+
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Fragments(_) => "fragments",
+            Self::Entities => "entities",
+            Self::Files => "files",
+            Self::Directories => "directories",
+        }
+    }
+}
+
+#[derive(Debug)]
+struct PlanAction {
+    collection: CollectionRef,
+    action: MaintenanceAction,
+}
+
+#[derive(Debug, Clone)]
+enum MaintenanceAction {
+    Seal,
+    BuildIndexes,
+    Evacuate(Vec<u64>),
+    Consolidate(Vec<u64>),
+}
+
+impl MaintenanceAction {
+    fn priority(&self) -> u8 {
+        match self {
+            Self::Seal => 3,
+            Self::BuildIndexes => 2,
+            Self::Evacuate(_) => 1,
+            Self::Consolidate(_) => 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct GcPolicy {
+    min_garbage: f64,
+    min_efficiency: f64,
+    budget_docs: u64,
+}
+
+fn parse_policy_value(name: &str, default: f64, get: &impl Fn(&str) -> Option<String>) -> f64 {
+    get(name)
+        .and_then(|value| value.parse::<f64>().ok())
+        .filter(|value| (0.0..=1.0).contains(value))
+        .unwrap_or(default)
+}
+
+fn gc_policy_with(cap: u64, get: impl Fn(&str) -> Option<String>) -> GcPolicy {
+    GcPolicy {
+        min_garbage: parse_policy_value("ZVEC_GREP_GC_MIN_GARBAGE", 0.40, &get),
+        min_efficiency: parse_policy_value("ZVEC_GREP_GC_MIN_EFFICIENCY", 0.50, &get),
+        budget_docs: get("ZVEC_GREP_GC_BUDGET_DOCS")
+            .and_then(|value| value.parse::<u64>().ok())
+            .filter(|value| *value >= 1_000)
+            .unwrap_or(cap),
+    }
+}
+
+fn gc_policy(cap: u64) -> GcPolicy {
+    gc_policy_with(cap, |name| std::env::var(name).ok())
+}
+
+fn decide_maintenance(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> Option<MaintenanceAction> {
+    if plan.writing_docs >= cap {
+        return Some(MaintenanceAction::Seal);
+    }
+    if plan
+        .segments
+        .iter()
+        .any(|segment| !segment.vector_index_ready)
+    {
+        return Some(MaintenanceAction::BuildIndexes);
+    }
+    let policy = gc_policy(cap);
+    let budget = policy.budget_docs;
+    let target = dynamic_target(plan, cap);
+    let mut eligible: Vec<(f64, &zg_zvec_fp16::MaintenanceSegment)> = plan
+        .segments
+        .iter()
+        .filter(|segment| segment.physical_docs > 0)
+        .filter_map(|segment| {
+            if segment.live_docs >= segment.physical_docs {
+                return None;
+            }
+            let garbage = 1.0 - segment.live_docs as f64 / segment.physical_docs as f64;
+            let efficiency = garbage / ((1.0 - garbage) * 1.3);
+            (garbage >= policy.min_garbage && efficiency >= policy.min_efficiency)
+                .then_some((efficiency, segment))
+        })
+        .collect();
+    eligible.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut ids = Vec::new();
+    let mut used = 0_u64;
+    for (_, segment) in eligible {
+        if segment.physical_docs <= budget.saturating_sub(used) {
+            ids.push(segment.id as u64);
+            used += segment.physical_docs;
+        }
+    }
+    if !ids.is_empty() {
+        return Some(MaintenanceAction::Evacuate(ids));
+    }
+    if plan.segments.len() > target {
+        let mut by_size: Vec<_> = plan
+            .segments
+            .iter()
+            .filter(|segment| segment.physical_docs > 0)
+            .collect();
+        by_size.sort_by_key(|segment| segment.physical_docs);
+        let want = plan.segments.len() - target + 1;
+        let mut ids = Vec::new();
+        let mut used = 0_u64;
+        for segment in by_size {
+            if ids.len() >= want {
+                break;
+            }
+            if segment.physical_docs <= budget.saturating_sub(used) {
+                ids.push(segment.id as u64);
+                used += segment.physical_docs;
+            }
+        }
+        if ids.len() >= 2 {
+            return Some(MaintenanceAction::Consolidate(ids));
+        }
+    }
+    None
+}
+
+fn dynamic_target(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> usize {
+    let live: u64 = plan.segments.iter().map(|segment| segment.live_docs).sum();
+    let base = usize::try_from(live.div_ceil(cap.max(1)))
+        .unwrap_or(usize::MAX)
+        .max(1);
+    (base + base.div_ceil(4).max(2)).clamp(2, 64)
+}
+
+#[cfg(test)]
+static SEGMENT_CAP_TEST_OVERRIDE: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(test)]
+pub(crate) fn set_segment_cap_for_test(cap: u64) {
+    SEGMENT_CAP_TEST_OVERRIDE.store(cap, std::sync::atomic::Ordering::Release);
+}
+
+fn segment_cap_docs() -> u64 {
+    #[cfg(test)]
+    {
+        let cap = SEGMENT_CAP_TEST_OVERRIDE.load(std::sync::atomic::Ordering::Acquire);
+        if cap > 0 {
+            return cap;
+        }
+    }
+    std::env::var("ZG_SEGMENT_MAX_DOCS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .filter(|value| *value >= 1000)
+        .unwrap_or(65_536)
+}
+
+struct MaintenanceLease {
+    _process: Option<std::sync::MutexGuard<'static, ()>>,
+    _file: Option<std::fs::File>,
+}
+
+static MAINTENANCE_PROCESS_LEASE: std::sync::OnceLock<std::sync::Mutex<()>> =
+    std::sync::OnceLock::new();
+
+impl MaintenanceLease {
+    fn try_acquire() -> Option<Self> {
+        if cfg!(test)
+            || std::env::var_os("ZVEC_GREP_MAINTENANCE_LEASE")
+                .is_some_and(|value| value.to_str() == Some("off"))
+        {
+            return Some(Self {
+                _process: None,
+                _file: None,
+            });
+        }
+        let mutex = MAINTENANCE_PROCESS_LEASE.get_or_init(|| std::sync::Mutex::new(()));
+        let process = mutex.try_lock().ok()?;
+        let file = lock_maintenance_file()?;
+        Some(Self {
+            _process: Some(process),
+            _file: Some(file),
+        })
+    }
+}
+
+fn lock_maintenance_file() -> Option<std::fs::File> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))?;
+    let directory = base.join("zvec-grep");
+    fs::create_dir_all(&directory).ok()?;
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(directory.join("maintenance.lock"))
+        .ok()?;
+    match file.try_lock() {
+        Ok(()) => Some(file),
+        Err(_) => None,
+    }
+}
+
+fn is_iterator_exclusion(error: &EngineError) -> bool {
+    error
+        .to_string()
+        .to_ascii_lowercase()
+        .contains("iterators are open")
+}
+
+fn optimize_with_backoff(mut operation: impl FnMut() -> EngineResult<()>) -> EngineResult<()> {
+    let mut delay = Duration::from_millis(25);
+    loop {
+        match operation() {
+            Ok(()) => return Ok(()),
+            Err(error) if is_iterator_exclusion(&error) && delay <= Duration::from_millis(100) => {
+                std::thread::sleep(delay);
+                delay *= 2;
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+fn next_gc_target(dirty: u8, cursor: &mut u8) -> u8 {
+    const ORDER: [u8; 4] = [
+        DIRTY_FRAGMENTS,
+        DIRTY_ENTITIES,
+        DIRTY_FILES,
+        DIRTY_DIRECTORIES,
+    ];
+    for offset in 0..ORDER.len() {
+        let index = (usize::from(*cursor) + offset) % ORDER.len();
+        let bit = ORDER[index];
+        if dirty & bit != 0 {
+            *cursor = u8::try_from((index + 1) % ORDER.len()).unwrap_or(0);
+            return bit;
+        }
+    }
+    0
+}
+
+fn gc_sequential_enabled() -> bool {
+    std::env::var_os("ZG_GC_SEQUENTIAL").is_some()
+}
+
+/// Optimize exactly one dirty scalar collection, in priority order.
+fn optimize_one(
+    state: &StoreState,
+    dirty: u8,
+    timings: &mut Vec<(String, Duration)>,
+) -> EngineResult<u8> {
+    let (bit, name, operation): (u8, &str, Box<dyn FnOnce() -> EngineResult<()> + '_>) =
+        if dirty & DIRTY_DIRECTORIES != 0 {
+            (
+                DIRTY_DIRECTORIES,
+                "index_optimize_directories",
+                Box::new(|| state.directories.optimize()),
+            )
+        } else if dirty & DIRTY_ENTITIES != 0 {
+            (
+                DIRTY_ENTITIES,
+                "index_optimize_entities",
+                Box::new(|| state.entities.optimize()),
+            )
+        } else if dirty & DIRTY_FILES != 0 {
+            (
+                DIRTY_FILES,
+                "index_optimize_files",
+                Box::new(|| state.files.optimize()),
+            )
+        } else {
+            return Ok(0);
+        };
+    let started = Instant::now();
+    let result = operation();
+    timings.push((name.to_owned(), started.elapsed()));
+    result.map(|()| bit)
 }
 
 fn optimize_dirty(
@@ -942,8 +1487,15 @@ fn replace_file(
     state.files.validate(file)?;
     state.entities.validate_ownership(entities, file.id())?;
     state.fragments.validate_ownership(entries, file.id())?;
+    let existing = state.files.fetch(&[file.id()])?.remove(&file.id());
+    let path_changed = existing
+        .as_ref()
+        .is_some_and(|old| old.relative_path() != file.relative_path());
     state.needs_optimize = true;
-    state.dirty = DIRTY_ALL;
+    state.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
+    if existing.is_none() || path_changed {
+        state.dirty |= DIRTY_DIRECTORIES;
+    }
     let directories = state.directories.ensure(file.relative_path())?;
     // Encode every projection before removing any of the previous file's data.
     let entity_docs = Entities::prepare(entities)?;
@@ -1118,7 +1670,7 @@ fn collection_names(schema: &[EmbeddingModelInfo]) -> impl Iterator<Item = Strin
     .chain(schema.iter().map(fragments::fragment_collection_name))
 }
 
-fn load_schema(
+pub(crate) fn load_schema(
     path: &Path,
     options: WorkspaceIndexStorageOptions,
 ) -> EngineResult<Vec<EmbeddingModelInfo>> {

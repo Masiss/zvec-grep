@@ -1,5 +1,21 @@
 use super::super::types::StoragePathFilter;
 use super::*;
+
+/// Forces the planner to seal on the next finalize, so maintenance hooks run.
+struct SegmentCapGuard;
+
+impl SegmentCapGuard {
+    fn new() -> Self {
+        set_segment_cap_for_test(1);
+        Self
+    }
+}
+
+impl Drop for SegmentCapGuard {
+    fn drop(&mut self) {
+        set_segment_cap_for_test(0);
+    }
+}
 use crate::domain::SourcePath;
 use crate::domain::model::EmbeddingMetric;
 use crate::domain::{
@@ -1493,6 +1509,7 @@ fn partial_optimization_is_retried_on_the_same_store_and_after_reopening() {
 #[test]
 fn finalization_builds_every_model_index_in_reopened_flush_only_storage() {
     let home = tempfile::tempdir().expect("workspace");
+    let _cap = SegmentCapGuard::new();
     let writer = open_multi_model(home.path());
     let (file, entries) = multi_model_file(&writer);
     writer
@@ -1524,6 +1541,7 @@ fn finalization_builds_every_model_index_in_reopened_flush_only_storage() {
 #[test]
 fn finalization_preserves_replacements_and_deletions_after_reopen() {
     let home = tempfile::tempdir().expect("workspace");
+    let _cap = SegmentCapGuard::new();
     let writer = open(home.path(), false);
     let (first, entry) = fixture(Some(&writer), "first", "orchard", vec![1.0, 0.0, 0.0]);
     let (second, other) = fixture(Some(&writer), "second", "vineyard", vec![0.0, 1.0, 0.0]);
@@ -2110,6 +2128,7 @@ fn fragment_optimize_releases_the_store_state_lock_for_readers() {
     use crate::storage::fragments::{OPTIMIZE_TEST_ACTIVE, set_optimize_test_hook};
 
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = Arc::new(open(directory.path(), false));
@@ -2133,10 +2152,14 @@ fn fragment_optimize_releases_the_store_state_lock_for_readers() {
         assert!(Instant::now() < deadline, "fragment optimize did not start");
         std::thread::yield_now();
     }
+    // The state lock must still be released while the native optimize runs.
+    // `list_files` takes the maintenance gate (M5), so probe the state lock
+    // through a path that does not create a native iterator.
     let started = Instant::now();
-    let files = storage.list_files().expect("reader while optimizing");
+    storage
+        .probe_state_lock()
+        .expect("state lock while optimizing");
     let elapsed = started.elapsed();
-    assert_eq!(files.len(), 1);
     assert!(
         elapsed < Duration::from_millis(700),
         "store state lock was held during native optimize: {elapsed:?}"
@@ -2155,6 +2178,7 @@ fn fragment_optimize_allows_concurrent_writes_and_queries() {
     use crate::storage::fragments::{OPTIMIZE_TEST_ACTIVE, set_optimize_test_hook};
 
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = Arc::new(open(directory.path(), false));
@@ -2216,6 +2240,7 @@ fn close_waits_for_in_flight_fragment_optimization() {
     use crate::storage::fragments::{OPTIMIZE_TEST_ACTIVE, set_optimize_test_hook};
 
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    set_segment_cap_for_test(1);
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = Arc::new(open(directory.path(), false));
@@ -2248,6 +2273,7 @@ fn close_waits_for_in_flight_fragment_optimization() {
     );
     worker.join().expect("finalizer").expect("finalize");
     assert!(!OPTIMIZE_TEST_ACTIVE.load(Ordering::Acquire));
+    set_segment_cap_for_test(0);
 }
 
 #[test]
@@ -2255,6 +2281,7 @@ fn fragment_optimize_failure_preserves_marker_and_retries_after_reopen() {
     use crate::storage::fragments::set_optimize_test_hook;
 
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open(directory.path(), false);
@@ -2348,6 +2375,7 @@ fn reconciliation_manifest_is_removed_when_rename_replaces_file_identity() {
 #[test]
 fn finalize_reports_per_stage_optimize_telemetry() {
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open(directory.path(), false);
@@ -2369,13 +2397,20 @@ fn finalize_reports_per_stage_optimize_telemetry() {
         .map(|(name, _)| name.as_str())
         .collect::<Vec<_>>();
     for expected in [
+        "index_flush_fragments",
+        "index_flush_scalars",
         "index_optimize_fragments",
-        "index_optimize_directories",
-        "index_optimize_entities",
-        "index_optimize_files",
     ] {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");
     }
+    assert_eq!(
+        names
+            .iter()
+            .filter(|name| name.starts_with("index_optimize_"))
+            .count(),
+        1,
+        "at most one collection is maintained per pass: {names:?}"
+    );
     assert!(
         storage
             .finalize_writes_detailed()
@@ -2389,6 +2424,7 @@ fn finalize_reports_per_stage_optimize_telemetry() {
 #[test]
 fn dirty_optimize_failure_preserves_marker_and_retries_after_reopen() {
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open(directory.path(), false);
@@ -2606,6 +2642,7 @@ fn close_waits_for_in_flight_scalar_optimization() {
     use std::time::{Duration, Instant};
 
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    set_segment_cap_for_test(1);
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = Arc::new(open(directory.path(), false));
@@ -2637,6 +2674,7 @@ fn close_waits_for_in_flight_scalar_optimization() {
         "close returned before maintenance completed: {elapsed:?}"
     );
     worker.join().expect("finalizer").expect("finalize");
+    set_segment_cap_for_test(0);
 }
 
 #[test]
@@ -2704,6 +2742,7 @@ fn close_race_before_maintenance_lease_preserves_recovery() {
 #[test]
 fn scalar_optimize_failure_retries_after_reopen() {
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open(directory.path(), false);
@@ -2742,8 +2781,54 @@ fn scalar_optimize_failure_retries_after_reopen() {
 }
 
 #[test]
+fn iterator_reads_wait_for_native_optimize() {
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+
+    use crate::storage::fragments::{OPTIMIZE_TEST_ACTIVE, set_optimize_test_hook};
+
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
+
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = Arc::new(open(directory.path(), false));
+    let (file, entry) = fixture(
+        Some(&storage),
+        "iterator-gate",
+        "iterator gate",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write file");
+    let finalizer = Arc::clone(&storage);
+    let worker = std::thread::spawn(move || {
+        set_optimize_test_hook(800, false);
+        finalizer.finalize_writes()
+    });
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !OPTIMIZE_TEST_ACTIVE.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "fragment optimize did not start");
+        std::thread::yield_now();
+    }
+    let started = Instant::now();
+    let files = storage.list_files().expect("reader after optimizing");
+    let elapsed = started.elapsed();
+    assert_eq!(files.len(), 1);
+    assert!(
+        elapsed >= Duration::from_millis(600),
+        "iterator read did not wait for the maintenance gate: {elapsed:?}"
+    );
+    worker.join().expect("finalizer").expect("finalize");
+    storage.close().expect("close");
+}
+
+#[test]
 fn handle_keeps_collection_alive_across_close() {
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open(directory.path(), false);
@@ -2810,6 +2895,7 @@ fn no_deadlock_finalize_reads_writes_close() {
     use std::time::Duration;
 
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = Arc::new(open(directory.path(), false));
@@ -3140,4 +3226,33 @@ fn e2_real_index_vector_equivalence() {
         "fresh_fresh_pairs": baseline.len(),
     });
     println!("{summary}");
+}
+
+#[test]
+fn gc_policy_defaults_and_env_overrides_are_bounded() {
+    let defaults = gc_policy_with(65_536, |_| None);
+    assert_eq!(
+        defaults,
+        GcPolicy {
+            min_garbage: 0.40,
+            min_efficiency: 0.50,
+            budget_docs: 65_536,
+        }
+    );
+    let custom = gc_policy_with(65_536, |name| match name {
+        "ZVEC_GREP_GC_MIN_GARBAGE" => Some("0.55".to_owned()),
+        "ZVEC_GREP_GC_MIN_EFFICIENCY" => Some("0.70".to_owned()),
+        "ZVEC_GREP_GC_BUDGET_DOCS" => Some("10000".to_owned()),
+        _ => None,
+    });
+    assert_eq!(custom.min_garbage, 0.55);
+    assert_eq!(custom.min_efficiency, 0.70);
+    assert_eq!(custom.budget_docs, 10_000);
+    let invalid = gc_policy_with(65_536, |_| Some("nonsense".to_owned()));
+    assert_eq!(invalid.min_garbage, 0.40);
+    assert_eq!(invalid.budget_docs, 65_536);
+    let too_small = gc_policy_with(65_536, |name| {
+        (name == "ZVEC_GREP_GC_BUDGET_DOCS").then(|| "500".to_owned())
+    });
+    assert_eq!(too_small.budget_docs, 65_536);
 }

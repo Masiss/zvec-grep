@@ -8,6 +8,8 @@ use super::{WorkspaceRuntime, WorkspaceRuntimeManager, lock};
 
 const DEFAULT_IDLE_TTL: Duration = Duration::from_hours(4);
 const MAINTENANCE_INTERVAL: Duration = Duration::from_mins(1);
+/// Deferred maintenance waits for a quiet period before settling idle debt.
+const MAINTENANCE_QUIET: Duration = Duration::from_mins(10);
 
 pub(super) struct RuntimeLifecycle {
     last_used: Instant,
@@ -97,8 +99,27 @@ impl WorkspaceRuntimeManager {
                 let Some(inner) = weak.upgrade() else { break };
                 let manager = WorkspaceRuntimeManager { inner };
                 manager.retire_idle(Instant::now()).await;
+                manager.settle_idle_maintenance().await;
             }
         }));
+    }
+
+    /// Settles deferred maintenance for resident workspaces whose debt marker
+    /// has been quiet for ten minutes and which have no active index job.
+    pub(super) async fn settle_idle_maintenance(&self) {
+        let roots: Vec<std::path::PathBuf> = lock(&self.inner.runtimes).keys().cloned().collect();
+        for root in roots {
+            if self.inner.scheduler.has_active_root(&root) {
+                continue;
+            }
+            let marker = root.join(".zvec-grep/index/optimize.pending");
+            if !debt_marker_is_quiet(&marker) {
+                continue;
+            }
+            if let Err(error) = self.inner.executor.maintain(root).await {
+                tracing::debug!(%error, "idle maintenance deferred");
+            }
+        }
     }
 
     pub(super) async fn retire_idle(&self, now: Instant) {
@@ -140,5 +161,62 @@ impl WorkspaceRuntime {
 
     pub(super) fn is_retired(&self) -> bool {
         lock(&self.lifecycle).retired
+    }
+}
+
+fn maintenance_quiet_with(get: impl Fn(&str) -> Option<String>) -> Duration {
+    get("ZVEC_GREP_DAEMON_MAINTENANCE_QUIET_SECS")
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value >= 1)
+        .map(Duration::from_secs)
+        .unwrap_or(MAINTENANCE_QUIET)
+}
+
+fn maintenance_quiet() -> Duration {
+    maintenance_quiet_with(|name| std::env::var(name).ok())
+}
+
+fn debt_marker_is_quiet(marker: &std::path::Path) -> bool {
+    let Ok(modified) = std::fs::metadata(marker).and_then(|meta| meta.modified()) else {
+        return false;
+    };
+    std::time::SystemTime::now()
+        .duration_since(modified)
+        .unwrap_or_default()
+        >= maintenance_quiet()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debt_marker_quiet_requires_an_old_existing_marker() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let marker = dir.path().join("optimize.pending");
+        assert!(!debt_marker_is_quiet(&marker));
+        std::fs::write(&marker, b"pending:1\n").expect("write marker");
+        assert!(!debt_marker_is_quiet(&marker));
+        let old = std::time::SystemTime::now() - MAINTENANCE_QUIET - Duration::from_mins(1);
+        std::fs::File::options()
+            .write(true)
+            .open(&marker)
+            .expect("open marker")
+            .set_modified(old)
+            .expect("set mtime");
+        assert!(debt_marker_is_quiet(&marker));
+    }
+
+    #[test]
+    fn quiet_period_is_configurable_and_bounded() {
+        assert_eq!(maintenance_quiet_with(|_| None), MAINTENANCE_QUIET);
+        assert_eq!(
+            maintenance_quiet_with(|_| Some("17".to_owned())),
+            Duration::from_secs(17)
+        );
+        assert_eq!(
+            maintenance_quiet_with(|_| Some("0".to_owned())),
+            MAINTENANCE_QUIET
+        );
     }
 }
