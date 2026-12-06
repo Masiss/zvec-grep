@@ -52,24 +52,42 @@ Why this is a waiver, not silent coverage:
 
 `rust/scripts/gc-real-corpus-parity.sh` copies a real workspace, deletes 40%
 of `.cs` files, runs up to three GC passes and compares the top query paths.
-On `bench/ws2-cap` the top-5 path set survived (rank 4/5 swapped), but pass 1
-failed with a native FTS reducer error:
+On `bench/ws2-cap` the top-5 path set survived (rank 4/5 swapped) and all
+passes completed without errors after two native fixes:
 
-```
-FtsRocksdbReducer: segments have overlapping or unordered doc_id ranges. field=text
-```
+- `0006-sort-compaction-inputs.patch` sorts compaction inputs by `min_doc_id`.
+- `0007-build-indexes-no-purge.patch` keeps `BUILD_INDEXES` in place instead
+  of turning it into a purge/merge after a large delete.
 
-Receipt: `receipts/gc-real-corpus-parity-20261206.txt`. This is an open native
-GC blocker; the script is a local acceptance check, not in CI.
+Receipt: `receipts/gc-real-corpus-parity-20261206.txt`.
 
-## Current open issues
+## Ignored native handle tests (explicit waiver)
 
-1. `noop_fast_path::repeated_noop_passes_leave_manifest_and_index_untouched`
-   still fails: the no-op pass changes native index files (manifest and file
-   rows are unchanged). This is a storage-open/compaction behavior, tracked
-   separately.
-2. The real-corpus native FTS reducer error above must be fixed before claiming
-   real-corpus safety.
+Five tests remain `#[ignore]` because they exercise the **native handle
+maintenance API directly**:
+
+- `native_query_and_write_during_optimize_on_pinned_zvec`
+- the four `handle-based maintenance` tests for scalar/fragment concurrency.
+
+Why this is a waiver, not silent coverage:
+
+1. zvec 0.8.0 can reject readers/writers during optimize and, in the direct
+   handle test, SIGABRT. The product never calls native maintenance without the
+   store maintenance gate.
+2. The gate behavior is covered by the passing
+   `iterator_reads_wait_for_native_optimize`,
+   `fragment_optimize_releases_the_store_state_lock_for_readers`, and the
+   one-action/lease tests above.
+3. If a future change exposes a native handle outside the gate, these ignored
+   tests must be re-enabled; the waiver does not bless that path.
+
+## Resolved local regressions
+
+- `one_text_model...` passes; full/fresh builds now seal the writing segment and
+  build vector indexes.
+- `noop_fast_path`: 11/11 passes after normalizing the mtime-only touch of
+  memory-mapped `.proxima` vector index files; sizes and content are unchanged.
+- Real-corpus native FTS reducer error: fixed by native patches 0006/0007.
 
 ## Commands used locally
 

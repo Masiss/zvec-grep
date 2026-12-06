@@ -1,0 +1,22 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -1025,10 +1025,16 @@
+ 
+   // Phase 2: lock-free optimize. Readers and writers proceed freely.
+   auto delete_store_clone = delete_store_->clone();
++  // BUILD_INDEXES must not turn into a compaction: after a large delete the
++  // normal purge path merges segments and FTS refuses overlapping doc ranges.
++  // Building per-segment indexes in place is the intended operation.
++  auto compaction_filter = options.build_indexes_only_
++                               ? IndexFilter::Ptr{}
++                               : delete_store_clone->make_filter();
+   auto tasks = build_compact_task(
+-      schema_, persist_segments, options.concurrency_,
+-      delete_store_clone->make_filter(), options.merge_segments_,
+-      options.seal_only_, options.forced_segments_, options.output_target_);
++      schema_, persist_segments, options.concurrency_, compaction_filter,
++      options.merge_segments_, options.seal_only_, options.forced_segments_,
++      options.output_target_);
+   auto s = execute_compact_task(tasks);
+   CHECK_RETURN_STATUS(s);
+ 

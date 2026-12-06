@@ -19,11 +19,13 @@ limit=${ZG_GC_LIMIT:-5}
 rm -rf "$work"
 cp -a "$src" "$work"
 cd "$work"
+results="${work}.results"
+mkdir -p "$results"
 
 unset ZVEC_GREP_OBSERVABILITY_HOME ZVEC_GREP_OBSERVABILITY_MODE ZVEC_GREP_OBSERVABILITY_CAPTURE \
   ZVEC_PI_OBSERVABILITY_HOME ZVEC_PI_OBSERVABILITY_MODE ZVEC_PI_OBSERVABILITY_CAPTURE || true
 export ZVEC_JIEBA_DICT_DIR=${ZVEC_JIEBA_DICT_DIR:-"$PWD/native/prebuilt/jieba-dict"}
-"$zg" "$query" --limit "$limit" --preview none > before.txt 2> before.err || true
+"$zg" "$query" --limit "$limit" --preview none > "$results/before.txt" 2> "$results/before.err" || true
 
 python3 - "$work" <<'PY'
 import pathlib, random, sys
@@ -39,18 +41,18 @@ for pass in 1 2 3; do
   ZVEC_GREP_GC_MIN_GARBAGE=${ZVEC_GREP_GC_MIN_GARBAGE:-0.01} \
   ZVEC_GREP_GC_MIN_EFFICIENCY=${ZVEC_GREP_GC_MIN_EFFICIENCY:-0.0} \
   ZVEC_GREP_GC_BUDGET_DOCS=${ZVEC_GREP_GC_BUDGET_DOCS:-100000} \
-    "$zg" --index > "pass${pass}.out" 2> "pass${pass}.err" || true
-  if grep -q '^Error' "pass${pass}.err"; then
+    "$zg" --index > "$results/pass${pass}.out" 2> "$results/pass${pass}.err" || true
+  if grep -q '^Error' "$results/pass${pass}.err"; then
     echo "pass ${pass} failed:" >&2
-    tail -5 "pass${pass}.err" >&2
+    tail -5 "$results/pass${pass}.err" >&2
   fi
 done
 
-"$zg" "$query" --limit "$limit" --preview none > after.txt 2> after.err || true
-echo "before/top paths:"; grep -E '^#[0-9]+ ' before.txt || true
-echo "after/top paths:"; grep -E '^#[0-9]+ ' after.txt || true
-if ! diff -u <(grep -E '^#[0-9]+ ' before.txt | sed -E 's/^#[0-9]+ //' | sort) \
-             <(grep -E '^#[0-9]+ ' after.txt | sed -E 's/^#[0-9]+ //' | sort); then
+"$zg" "$query" --limit "$limit" --preview none > "$results/after.txt" 2> "$results/after.err" || true
+echo "before/top paths:"; grep -E '^#[0-9]+ ' "$results/before.txt" || true
+echo "after/top paths:"; grep -E '^#[0-9]+ ' "$results/after.txt" || true
+if ! diff -u <(grep -E '^#[0-9]+ ' "$results/before.txt" | sed -E 's/^#[0-9]+ //' | sort) \
+             <(grep -E '^#[0-9]+ ' "$results/after.txt" | sed -E 's/^#[0-9]+ //' | sort); then
   echo "query path set changed" >&2
   exit 1
 fi
