@@ -1,0 +1,23 @@
+# Real-corpus GC query parity (2026-12-06)
+
+Input: copy of `.tmp/premerge-audit-20261204/bench/ws2-cap` (4,417 files).
+Command: `ZG_BIN=<patched zg> rust/scripts/gc-real-corpus-parity.sh <copy>`.
+Deleted 1,198 of 2,995 `.cs` files (40%), excluding `HRM/Scripts` (query anchor).
+Three incremental passes with GC thresholds 1% / efficiency 0 / budget 100k.
+
+Top-5 query `jquery`:
+- before: 2x jquery, 1x intellisense, 2x `_jQuery` in jquery/slim.
+- after: the same five paths; only the two `_jQuery` paths swapped rank 4/5.
+- `query path set preserved`.
+
+All three passes completed with no `Error` in stderr.
+
+Two native fixes were required:
+
+- `0006-sort-compaction-inputs.patch`: `build_compact_task` sorts persisted
+  segments by `min_doc_id` before feeding them to the FTS reducer.
+- `0007-build-indexes-no-purge.patch`: `BUILD_INDEXES` uses a null compaction
+  filter, so a build indexes in place instead of becoming a purge/merge and
+  hitting overlapping FTS ranges after a large delete.
+
+The script and this receipt are local acceptance evidence, not CI green.

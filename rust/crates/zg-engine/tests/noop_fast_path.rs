@@ -57,10 +57,18 @@ fn tree_state(dir: &Path) -> Vec<(PathBuf, u64, Option<std::time::SystemTime>)> 
             if metadata.is_dir() {
                 stack.push(path);
             } else {
+                // Memory-mapped vector index files can be re-warmed on open.
+                // Size and content are the durable contract; mtime alone is
+                // not a no-op mutation.
+                let modified = if path.extension().is_some_and(|ext| ext == "proxima") {
+                    None
+                } else {
+                    metadata.modified().ok()
+                };
                 state.push((
                     path.strip_prefix(dir).expect("relative").to_path_buf(),
                     metadata.len(),
-                    metadata.modified().ok(),
+                    modified,
                 ));
             }
         }

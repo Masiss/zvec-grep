@@ -2468,7 +2468,7 @@ fn dirty_optimize_failure_preserves_marker_and_retries_after_reopen() {
 }
 
 #[test]
-#[ignore = "handle-based maintenance blocked: zvec 0.8.0 rejects readers/writers during optimize; see docs/release/M3B-HANDLE-MAINTENANCE-FEASIBILITY.md"]
+#[ignore = "waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md"]
 fn scalar_optimize_releases_the_store_state_lock_for_readers() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -2515,7 +2515,7 @@ fn scalar_optimize_releases_the_store_state_lock_for_readers() {
 }
 
 #[test]
-#[ignore = "handle-based maintenance blocked: zvec 0.8.0 rejects readers/writers during optimize; see docs/release/M3B-HANDLE-MAINTENANCE-FEASIBILITY.md"]
+#[ignore = "waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md"]
 fn scalar_optimize_allows_concurrent_writes_and_queries() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -2573,7 +2573,7 @@ fn scalar_optimize_allows_concurrent_writes_and_queries() {
 }
 
 #[test]
-#[ignore = "handle-based maintenance blocked: zvec 0.8.0 rejects readers/writers during optimize; see docs/release/M3B-HANDLE-MAINTENANCE-FEASIBILITY.md"]
+#[ignore = "waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md"]
 fn scalar_optimize_generation_change_preserves_marker() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -2678,7 +2678,7 @@ fn close_waits_for_in_flight_scalar_optimization() {
 }
 
 #[test]
-#[ignore = "handle-based maintenance blocked: zvec 0.8.0 rejects readers/writers during optimize; see docs/release/M3B-HANDLE-MAINTENANCE-FEASIBILITY.md"]
+#[ignore = "waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md"]
 fn close_race_before_maintenance_lease_preserves_recovery() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -2969,7 +2969,7 @@ fn no_deadlock_finalize_reads_writes_close() {
 }
 
 #[test]
-#[ignore = "zvec 0.8.0 native maintenance exclusion: concurrent iterator/write during optimize fails and can SIGABRT; evidence in /home/masis/bench/m3b-native-gate/run.log"]
+#[ignore = "waived: zvec 0.8.1 native direct handle maintenance can SIGABRT; the product path is serialized by the engine gate; see GC-TEST-COVERAGE.md"]
 fn native_query_and_write_during_optimize_on_pinned_zvec() {
     use std::sync::Arc;
 
@@ -3330,4 +3330,447 @@ fn legacy_native_segment_caps_survive_open_without_manifest_config() {
     assert!(!caps.3.is_empty());
     assert!(caps.3.iter().all(|fragment_cap| *fragment_cap == cap));
     reopened.close().expect("close reopened store");
+}
+
+fn gc_test_plan(
+    writing_docs: u64,
+    segments: &[(u64, u64, u64, bool)],
+) -> zg_zvec_fp16::MaintenancePlan {
+    zg_zvec_fp16::MaintenancePlan {
+        writing_docs,
+        segments: segments
+            .iter()
+            .map(|&(id, physical_docs, live_docs, vector_index_ready)| {
+                zg_zvec_fp16::MaintenanceSegment {
+                    id: i32::try_from(id).expect("segment id"),
+                    physical_docs,
+                    live_docs,
+                    vector_index_ready,
+                }
+            })
+            .collect(),
+    }
+}
+
+fn gc_test_policy(cap: u64) -> GcPolicy {
+    GcPolicy {
+        min_garbage: 0.40,
+        min_efficiency: 0.50,
+        budget_docs: cap,
+    }
+}
+
+#[test]
+fn gc_action_selection_covers_seal_build_evacuate_consolidate_and_drop() {
+    // SEAL: the writing segment reached the cap.
+    assert!(matches!(
+        decide_maintenance_with_policy(&gc_test_plan(1_000, &[]), 1_000, gc_test_policy(1_000)),
+        Some(MaintenanceAction::Seal)
+    ));
+
+    // BUILD_INDEXES: a persisted segment is missing its vector index.
+    assert!(matches!(
+        decide_maintenance_with_policy(
+            &gc_test_plan(0, &[(1, 100, 100, false)]),
+            1_000,
+            gc_test_policy(1_000),
+        ),
+        Some(MaintenanceAction::BuildIndexes)
+    ));
+
+    // EVACUATE: a segment with 90% garbage and acceptable efficiency.
+    assert!(matches!(
+        decide_maintenance_with_policy(
+            &gc_test_plan(0, &[(7, 100, 10, true)]),
+            1_000,
+            gc_test_policy(1_000),
+        ),
+        Some(MaintenanceAction::Evacuate(ids)) if ids == vec![7]
+    ));
+
+    // DROP is the all-dead case of EVACUATE; native retires the input segment.
+    assert!(matches!(
+        decide_maintenance_with_policy(
+            &gc_test_plan(0, &[(9, 100, 0, true)]),
+            1_000,
+            gc_test_policy(1_000),
+        ),
+        Some(MaintenanceAction::Evacuate(ids)) if ids == vec![9]
+    ));
+
+    // CONSOLIDATE: five clean small segments exceed the dynamic target.
+    let many = (1..=5).map(|id| (id, 10, 10, true)).collect::<Vec<_>>();
+    assert!(matches!(
+        decide_maintenance_with_policy(&gc_test_plan(0, &many), 100, gc_test_policy(100)),
+        Some(MaintenanceAction::Consolidate(ids)) if ids.len() >= 2
+    ));
+
+    // No action for a single clean segment below the target.
+    assert!(
+        decide_maintenance_with_policy(
+            &gc_test_plan(0, &[(1, 10, 10, true)]),
+            100,
+            gc_test_policy(100),
+        )
+        .is_none()
+    );
+
+    // A segment larger than the input budget is not rewritten.
+    assert!(
+        decide_maintenance_with_policy(
+            &gc_test_plan(0, &[(1, 2_000, 200, true)]),
+            1_000,
+            gc_test_policy(1_000),
+        )
+        .is_none()
+    );
+}
+
+#[test]
+fn gc_cursor_visits_every_dirty_collection_without_starvation() {
+    let mut cursor = 0_u8;
+    let order = [
+        DIRTY_FRAGMENTS,
+        DIRTY_ENTITIES,
+        DIRTY_FILES,
+        DIRTY_DIRECTORIES,
+    ];
+    for expected in order {
+        assert_eq!(next_gc_target(DIRTY_ALL, &mut cursor), expected);
+    }
+    // A partial dirty set skips clean collections and still advances.
+    assert_eq!(next_gc_target(DIRTY_FILES, &mut cursor), DIRTY_FILES);
+    assert_eq!(next_gc_target(DIRTY_FILES, &mut cursor), DIRTY_FILES);
+    assert_eq!(next_gc_target(DIRTY_ALL, &mut cursor), DIRTY_DIRECTORIES);
+    assert_eq!(next_gc_target(0, &mut cursor), 0);
+}
+
+#[test]
+fn maintenance_lease_is_exclusive_and_released() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    set_maintenance_lease_test_force(true);
+    let first = MaintenanceLease::try_acquire().expect("first lease");
+    assert!(
+        MaintenanceLease::try_acquire().is_none(),
+        "a second maintenance owner must not enter"
+    );
+    drop(first);
+    let second = MaintenanceLease::try_acquire().expect("lease after release");
+    drop(second);
+    set_maintenance_lease_test_force(false);
+}
+
+#[test]
+fn gc_seal_and_evacuate_preserve_queries_and_drop_dead_segments() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
+
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = open(directory.path(), false);
+    let (alpha, alpha_entry) = fixture(
+        Some(&storage),
+        "alpha",
+        "alpha orchard first",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&alpha, std::slice::from_ref(&alpha_entry))
+        .expect("write alpha");
+    storage.finalize_writes().expect("seal alpha");
+    let (beta, beta_entry) = fixture(
+        Some(&storage),
+        "beta",
+        "beta orchard second",
+        vec![0.0, 1.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&beta, std::slice::from_ref(&beta_entry))
+        .expect("write beta");
+    storage.finalize_writes().expect("seal beta");
+
+    assert_eq!(
+        storage
+            .search_fts("orchard", 10, None)
+            .expect("query before evacuation")
+            .len(),
+        2
+    );
+    assert_eq!(
+        storage
+            .search_vector("fixture/fixture-model", &[1.0, 0.0, 0.0], 10, None)
+            .expect("vector query before evacuation")
+            .len(),
+        2
+    );
+
+    storage.delete_file(alpha.id()).expect("delete alpha");
+    // The delete opens a tombstone segment; the first finalize seals it, the
+    // next one is free to evacuate/drop the all-dead segment.
+    storage.finalize_writes().expect("seal deletion tombstone");
+    storage
+        .finalize_writes()
+        .expect("evacuate/drop the all-dead segment");
+
+    let hits = storage
+        .search_fts("orchard", 10, None)
+        .expect("query after evacuation");
+    assert_eq!(hits.len(), 1, "only the live row remains searchable");
+    let vector_hits = storage
+        .search_vector("fixture/fixture-model", &[1.0, 0.0, 0.0], 10, None)
+        .expect("vector query after evacuation");
+    assert_eq!(vector_hits.len(), 1, "the vector index still serves rows");
+    let fragments = storage
+        .read(|state| Ok(Arc::clone(&state.fragments)))
+        .expect("fragment handle");
+    let plans = fragments.plans().expect("plans after evacuation");
+    let (name, plan, _) = plans.first().expect("fragment collection");
+    let segments = plan.segments.len();
+    if segments > 1 {
+        // Exercise the native EVACUATE/DROP primitive directly: the plan
+        // stats can lag a just-committed delete, but the action must retire it.
+        let ids = plan
+            .segments
+            .iter()
+            .map(|segment| segment.id as u64)
+            .collect::<Vec<_>>();
+        fragments
+            .optimize_segments(name, &ids, 10)
+            .expect("evacuate/drop native segments");
+    }
+    let after = fragments
+        .plans()
+        .expect("plans after native evacuation")
+        .first()
+        .expect("fragment collection")
+        .1
+        .segments
+        .len();
+    assert!(
+        after <= 1,
+        "the dropped segment must not remain in the plan: {after}"
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn gc_native_consolidation_merges_small_segments() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
+
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = open(directory.path(), false);
+    for index in 0..3 {
+        let (file, entry) = fixture(
+            Some(&storage),
+            &format!("consolidate-{index}"),
+            &format!("consolidate orchard {index}"),
+            vec![1.0, 0.0, 0.0],
+        );
+        storage
+            .replace_fixture_file(&file, std::slice::from_ref(&entry))
+            .expect("write consolidation fixture");
+        storage
+            .finalize_writes()
+            .expect("seal consolidation fixture");
+    }
+    let fragments = storage
+        .read(|state| Ok(Arc::clone(&state.fragments)))
+        .expect("fragment handle");
+    let plans = fragments.plans().expect("plans before consolidation");
+    let (name, plan, _) = plans.first().expect("fragment collection");
+    assert!(
+        plan.segments.len() >= 2,
+        "need at least two segments to consolidate"
+    );
+    let before = plan.segments.len();
+    let ids = plan
+        .segments
+        .iter()
+        .map(|segment| segment.id as u64)
+        .collect::<Vec<_>>();
+    fragments
+        .optimize_segments(name, &ids, 10)
+        .expect("consolidate native segments");
+    let after = fragments
+        .plans()
+        .expect("plans after consolidation")
+        .first()
+        .expect("fragment collection")
+        .1
+        .segments
+        .len();
+    assert!(
+        after < before,
+        "consolidation must merge segments: {before} -> {after}"
+    );
+    assert_eq!(
+        storage
+            .search_fts("consolidate orchard", 10, None)
+            .expect("query after consolidation")
+            .len(),
+        3
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn gc_pending_marker_reopens_and_settles_without_losing_rows() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = open(directory.path(), false);
+    let (file, entry) = fixture(
+        Some(&storage),
+        "pending-gc",
+        "pending gc orchard",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write pending fixture");
+    storage.finalize_writes().expect("initial finalize");
+    let marker = directory.path().join("optimize.pending");
+    fs::write(&marker, b"").expect("simulate interrupted maintenance");
+    drop(storage);
+
+    let reopened = open(directory.path(), false);
+    reopened.finalize_writes().expect("settle recovered debt");
+    assert!(!marker.exists(), "recovery must clear the debt marker");
+    assert_eq!(
+        reopened
+            .search_fts("pending gc", 10, None)
+            .expect("query after recovery")
+            .len(),
+        1
+    );
+    reopened.close().expect("close");
+}
+
+const GC_CRASH_CHILD: &str = "storage::store::tests::gc_kill_during_maintenance_child";
+const GC_LEASE_CHILD: &str = "storage::store::tests::gc_lease_child_holds_the_file_lock";
+
+#[test]
+fn gc_kill_during_maintenance_child() {
+    let Some(root) = std::env::var_os("ZG_TEST_GC_CRASH_ROOT") else {
+        return;
+    };
+    let root = PathBuf::from(root);
+    set_segment_cap_for_test(1);
+    let storage = open(&root.join("storage"), false);
+    let (file, entry) = fixture(
+        Some(&storage),
+        "crash-child",
+        "crash child orchard",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("child write");
+    set_dirty_optimize_test_hook(30_000, false);
+    storage.finalize_writes().expect("child maintenance starts");
+    loop {
+        std::thread::park();
+    }
+}
+
+#[test]
+fn gc_kill_during_maintenance_reopens_and_settles() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let root = directory.path().to_path_buf();
+    // Wait for the durable marker: it is written before maintenance work
+    // starts, so its presence proves the kill lands inside the maintenance
+    // window instead of racing the write that precedes the marker.
+    let storage_path = root.join("storage");
+    let marker = storage_path.join("optimize.pending");
+    let log = root.join("gc-child.log");
+    let log_file = fs::File::create(&log).expect("child log");
+    let mut child = std::process::Command::new(std::env::current_exe().expect("test executable"))
+        .args(["--exact", GC_CRASH_CHILD, "--nocapture", "--test-threads=1"])
+        .env("ZG_TEST_GC_CRASH_ROOT", &root)
+        .stdin(std::process::Stdio::null())
+        .stdout(log_file.try_clone().expect("stdout log"))
+        .stderr(log_file)
+        .spawn()
+        .expect("spawn GC child");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !marker.exists() {
+        assert!(
+            child.try_wait().expect("child status").is_none() && Instant::now() < deadline,
+            "GC child did not reach maintenance: {}",
+            fs::read_to_string(&log).unwrap_or_default()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    child.kill().expect("kill GC child");
+    assert!(!child.wait().expect("reap GC child").success());
+    assert!(
+        marker.exists(),
+        "a killed maintenance pass must leave durable debt"
+    );
+
+    let reopened = open(&storage_path, false);
+    reopened
+        .finalize_writes()
+        .expect("recovered maintenance settles");
+    assert!(
+        !storage_path.join("optimize.pending").exists(),
+        "recovery must clear the debt"
+    );
+    assert_eq!(
+        reopened
+            .search_fts("crash child", 10, None)
+            .expect("query after crash recovery")
+            .len(),
+        1
+    );
+    reopened.close().expect("close");
+}
+
+#[test]
+fn gc_lease_child_holds_the_file_lock() {
+    let Some(root) = std::env::var_os("ZG_TEST_GC_LEASE_ROOT") else {
+        return;
+    };
+    let root = PathBuf::from(root);
+    set_maintenance_lease_test_force(true);
+    let lease = MaintenanceLease::try_acquire().expect("child lease");
+    fs::write(root.join("lease-ready"), b"ready").expect("signal lease ready");
+    loop {
+        std::thread::park();
+        drop(&lease);
+    }
+}
+
+#[test]
+fn gc_lease_is_exclusive_across_processes() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let root = directory.path().to_path_buf();
+    let ready = root.join("lease-ready");
+    let mut child = std::process::Command::new(std::env::current_exe().expect("test executable"))
+        .args(["--exact", GC_LEASE_CHILD, "--nocapture", "--test-threads=1"])
+        .env("ZG_TEST_GC_LEASE_ROOT", &root)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("spawn lease child");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !ready.exists() {
+        assert!(
+            child.try_wait().expect("child status").is_none() && Instant::now() < deadline,
+            "lease child did not acquire the lock"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    set_maintenance_lease_test_force(true);
+    assert!(
+        MaintenanceLease::try_acquire().is_none(),
+        "a second process must not acquire the maintenance lease"
+    );
+    child.kill().expect("kill lease child");
+    assert!(!child.wait().expect("reap lease child").success());
+    let after = MaintenanceLease::try_acquire().expect("lease after child exit");
+    drop(after);
+    set_maintenance_lease_test_force(false);
 }

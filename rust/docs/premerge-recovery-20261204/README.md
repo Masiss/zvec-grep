@@ -7,6 +7,15 @@ and `audit/e1-bounded-port-20261204` (per-commit port history).
 
 **Verdict: `TARGETED_RECOVERY_RECOMMENDED`.**
 
+> **Current-main update (2026-12-06):** this audit is a snapshot from the
+> pre-GC-merge investigation. Plan-based maintenance and daemon idle settlement
+> have since landed on `main`; E1's objective is addressed by that successor
+> design, although the direct `bounded:4` branch is not merged. The trust-record
+> fast path and other candidates remain branch-only. See
+> [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md)
+> before treating the historical “not merged”/“next action” statements below as
+> current.
+
 The merge did not lose the engine work. The incremental-indexing cost the owner
 measured is an upstream design (`#246`, 2026-10-13) that rewrites whole native
 collections after every writing pass; it is identical before and after the merge
@@ -26,12 +35,16 @@ re-assessment and fixed in `7e580ae0` (D3 §3b).
 | [D3-REGRESSION-EVIDENCE.md](D3-REGRESSION-EVIDENCE.md) | controlled comparisons, raw numbers, root cause, first-bad commits, reproduction, limitations |
 | [D4-UPSTREAM-VALUE.md](D4-UPSTREAM-VALUE.md) | what the merge bought, what upstream still offers, what a recovery must forward-port |
 | [D5-RECOVERY-STRATEGY.md](D5-RECOVERY-STRATEGY.md) | Strategy A/B/C comparison, the measured candidate, remaining blockers |
-| [D6-LAYER-HANDOFF.md](D6-LAYER-HANDOFF.md) | remaining work by layer, split into RESTORE / FIX / RESEARCH |
+| [D6-LAYER-HANDOFF.md](D6-LAYER-HANDOFF.md) | historical remaining-work handoff; see current status before acting on its next steps |
+| [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md) | current-main disposition of GC, pipeline, and native-build findings |
+| [bottleneck/GC handoff](BOTTLENECK-HANDOFF.md) | latest execution checkpoint; mandatory-GC design, open segment-cap P0, and CI status |
+| [pipeline profile audit](../index-engine-pipeline-profile-audit-20261204.md) | archived cold/incremental stage profile; based on `e783d594` plus audit instrumentation and ASCII tokenizer fast path |
 | `receipts/` | raw `.out`/`.time` files, query parity lists, binary hashes (`MANIFEST.md`), E1 hardening checks |
 
-Follow-ups already started from this audit: `recovery/e1-bounded-20261204`
-(engine; now defaults to `bounded:4` incremental maintenance with a 24 h age
-backstop, `55330e02`) and `feat/ascii-wordpiece-20261205`
+At the time of this audit, follow-ups had started on separate branches:
+`recovery/e1-bounded-20261204` (engine; the later `test/e1-wal-debt-20261205`
+branch defaults to `bounded:4` incremental maintenance with a 24 h age backstop,
+`55330e02`) and `feat/ascii-wordpiece-20261205`
 (tokenizer, `24234c9c`, 791 engine tests) and `fix/verify-trust-20261205`
 (`3e1eb6b9`, verification gate: 314–318 MB → 115–120 MB RSS on a no-op,
 probe 420–460 ms).

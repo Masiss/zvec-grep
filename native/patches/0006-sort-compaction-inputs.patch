@@ -1,0 +1,25 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -1261,11 +1261,20 @@
+ 
+ std::vector<SegmentTask::Ptr> CollectionImpl::build_compact_task(
+     const CollectionSchema::Ptr &schema,
+-    const std::vector<Segment::Ptr> &segments, int concurrency,
++    const std::vector<Segment::Ptr> &input_segments, int concurrency,
+     const IndexFilter::Ptr filter, bool merge_segments, bool seal_only,
+     const std::vector<uint64_t> &forced_segments, uint64_t output_target) {
+   std::vector<SegmentTask::Ptr> tasks;
+-  if (segments.empty()) return tasks;
++  if (input_segments.empty()) return tasks;
++
++  // FtsRocksdbReducer requires inputs ordered by min_doc_id. Segment ids do
++  // not necessarily follow doc-id order after partition/GC, and the normal
++  // compaction path feeds this list directly.
++  std::vector<Segment::Ptr> segments = input_segments;
++  std::sort(segments.begin(), segments.end(),
++            [](const Segment::Ptr &a, const Segment::Ptr &b) {
++              return a->meta()->min_doc_id() < b->meta()->min_doc_id();
++            });
+ 
+   size_t current_physical_doc_count = 0;
+   size_t current_live_doc_count = 0;

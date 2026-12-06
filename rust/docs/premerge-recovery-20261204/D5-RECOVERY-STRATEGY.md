@@ -1,5 +1,10 @@
 # D5 — Recovery strategy decision
 
+> **Historical snapshot:** this decision predates the plan-based GC merge to
+> `main`. Its E1 branch status and next steps are not current-main status; the
+> E1 objective is addressed by the successor maintenance planner. See
+> [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md).
+
 ## 1. Evidence that decides it
 
 - The merge resolution is formatting-only; no local implementation was dropped
@@ -12,8 +17,12 @@
   history (E1), was never merged, and ports cleanly onto `main`: **9.87 s vs
   39.99–55.70 s, 556 MB vs 1.9 GB, 92 k vs 5.9 M FS blocks** for the same one-file
   edit, with 54 storage tests green.
-- G1–G4 are real but micro-scale against the current profile (D2 §D); they target
-  <1 % of a Ricons pass, not the 45 s optimize.
+- D2's G1–G4 microbenchmarks were real but were judged <1% of the then-profiled
+  Ricons pass. A separate Dec 4 pipeline profile later measured 254 s extraction
+  and 97 s readback; it did not isolate these candidates, but makes G1/G3 worth
+  selective requalification rather than treating the old ranking as final. See
+  [current status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md) and the
+  [pipeline profile](../index-engine-pipeline-profile-audit-20261204.md).
 - The pre-merge tree lacks the merge's durability/correctness fixes; recovering it
   would re-do the merge in reverse (D4 §7).
 
@@ -39,9 +48,10 @@ Scores: ▲ good, ● neutral, ▼ bad. Effort is engineering time on this repos
 **TARGETED_RECOVERY_RECOMMENDED** — Strategy A, with the E1 bounded-maintenance
 port as the recovered capability, followed by the cgroup resource config
 (`2e7d0f90`). Strategy B is not justified: it has no performance advantage and
-would re-open durability work that is already merged. Strategy C's extra
-component (G1–G4) is not worth its qualification cost at current scale; keep it on
-the shelf.
+would re-open durability work that is already merged. At the time, Strategy C's
+G1–G4 qualification cost was not justified by D2's profile. The later Dec 4
+pipeline profile makes targeted G1/G3 requalification reasonable (not a blind
+port); see the current status note for the updated disposition.
 
 ## 4. Experimental recovery candidate (already built and measured)
 
@@ -84,8 +94,10 @@ candidate is the smallest evidence-backed step.
    addresses the 2.6–3.0 GiB peak.
 4. Re-run the Ricons one-file and 4-edit scenarios at release profile, plus the
    retrieval parity set with gold labels.
-5. Leave G1–G4 archived; revisit only with a profile that shows the
-   embedding-input/projection path above noise.
+5. Do not restore G1–G4 blindly. Requalify G1/G3 against the newer extraction
+   and readback timings; keep G2/G4 archived unless a workload/profile shows
+   their paths matter. The Dec 4 profile does not measure candidate-vs-main
+   end-to-end effects.
 6. Keep the staged-publish-for-incremental design as the next durability item
    (D4 §4), separate from maintenance.
 

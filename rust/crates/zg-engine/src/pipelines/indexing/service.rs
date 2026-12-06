@@ -380,6 +380,19 @@ impl WorkspaceIndexService {
         } else {
             workspace.layout().index_dir()
         };
+        // A config-only workspace is not always marked as rebuilding, but its
+        // first write still creates the index a query will use. Inspect before
+        // opening storage: opening creates the native collections.
+        let fresh_storage = std::fs::read_dir(&storage_path)
+            .map(|entries| {
+                !entries.flatten().any(|entry| {
+                    entry
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with("fragments_")
+                })
+            })
+            .unwrap_or(true);
         let storage = IndexStore::open_with_maintenance(
             WorkspaceIndexStorageOptions::ReadWrite {
                 storage_path: storage_path.to_path_buf(),
@@ -387,6 +400,9 @@ impl WorkspaceIndexService {
             },
             workspace.maintenance_config().cloned(),
         )?;
+        if rebuilding || fresh_storage {
+            storage.force_maintenance()?;
+        }
         let writer = self.writers.register(
             crate::pipelines::indexed_search::writer::WriterSession::new(
                 storage,

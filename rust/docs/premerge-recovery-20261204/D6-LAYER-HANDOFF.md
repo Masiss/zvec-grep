@@ -1,5 +1,12 @@
 # D6 — Future layer-session handoff
 
+> **Historical handoff:** prepared before plan-based GC and daemon idle
+> settlement were merged to `main`. Several branch-only items below (notably
+> the direct E1 `bounded:4` policy and trust-record verification) remain
+> unmerged, but E1's main objective is addressed by the newer plan-based
+> maintenance path. Use [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md)
+> for present disposition; do not treat this older table as a current-main task list.
+
 Each remaining item is classified as **RESTORE** (implementation already exists in
 history and only needs forward-port/qualification), **FIX** (small, well-understood
 change with no design question), or **RESEARCH** (needs a new design or
@@ -41,7 +48,7 @@ measurement before code). Nothing here re-opens the RAG research line.
 |---|---|---|
 | Per-file commit cost: native write 284 s, readback 97 s, manifest readback 97 s, publish 101 s on the Ricons cold build | RESEARCH | readback is the durability contract; a sampling or checksum-based verification policy is a design decision |
 | Optimize on every writing pass rewrites the collection | **FIX (measured)** | flush-only: 0.63 s and +1 MB vs optimize 9.5–14.3 s and a full rewrite; rows stay searchable (D3 §3e) — needs a compaction policy instead of `completeness` |
-| G1 copy removal, G2 typed projections, G3 narrow fetch, G4 manifest hash index | RESTORE (low priority) | archived on `work/foundation-opt-20261110`; microbench wins are 0.03–0.35 µs per call, below the current profile's noise |
+| G1 copy removal, G2 typed projections, G3 narrow fetch, G4 manifest hash index | REQUALIFY selectively | archived on `work/foundation-opt-20261110`; the Dec 4 profile measured 254 s extraction and 97 s readback, so G1/G3 merit candidate-vs-main profiling. The profile did not isolate their end-to-end benefit; keep G2/G4 archived absent workload evidence. See [current status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md). |
 | G5 streaming fingerprints | do not restore | measured slower |
 | Staged publish for incremental updates | RESEARCH | the durability fix for partially written scalar indexes; cost is a full index copy, so it needs a design (reflink/checkpoint) |
 | Selective dirty masks | — | `DIRTY_ALL` is accurate for a file replace; not a lever |
@@ -82,8 +89,9 @@ measurement before code). Nothing here re-opens the RAG research line.
 2. `--maintain` entry point + age trigger.
 3. Port `2e7d0f90` cgroup config.
 4. Release-profile qualification receipt on Ricons + medium corpus.
-5. Optional: G1–G4 re-qualification, only if a new profile shows the target paths
-   above noise.
+5. Requalify G1/G3 selectively against the Dec 4 extraction/readback profile; do
+   candidate-vs-main end-to-end measurement before porting. Keep G2/G4 optional
+   unless a workload demonstrates they matter. See the current status note.
 6. Separate track: staged publish for incremental updates; upstream 0.3.1 gap.
 
 ## Appendix A — ASCII WordPiece rescue
