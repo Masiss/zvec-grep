@@ -26,7 +26,7 @@ and a segment larger than the GC input budget.
 | cursor rotates and does not starve a dirty collection | `gc_cursor_visits_every_dirty_collection_without_starvation` |
 | query parity before/after EVACUATE/DROP | `gc_seal_and_evacuate_preserve_queries_and_drop_dead_segments` (FTS + vector) |
 | full-build vector completeness | `one_text_model_indexes_text_and_skips_images_without_embedding_them` |
-| no-op must not mutate storage | `noop_fast_path` suite; currently 10/11 (see open issue) |
+| no-op must not mutate storage | `noop_fast_path` suite; 11/11 only with `--test-threads=1`. Default parallelism and CI are nondeterministic (4 failing tests, see below). |
 
 ## Ignored native handle tests (explicit waiver)
 
@@ -99,8 +99,18 @@ assumption.
 
 - `one_text_model...` passes; full/fresh builds now seal the writing segment and
   build vector indexes.
-- `noop_fast_path`: 11/11 passes after normalizing the mtime-only touch of
-  memory-mapped `.proxima` vector index files; sizes and content are unchanged.
+- `noop_fast_path`: 11/11 passes **sequentially** after normalizing the
+  mtime-only touch of memory-mapped `.proxima` vector index files; sizes and
+  content are unchanged.
+- **Open, 2026-12-06:** the same suite is nondeterministic with default
+  parallelism and in CI (run `47619951084`, main `50967b47`): 9/11 locally,
+  and CI failed `one_text_model...`, `changed_files...`,
+  `real_symbol_cursor...` and `same_size...` across runs. Each affected test
+  passes in isolation and 11/11 sequentially; failures move between runs.
+  Symptoms are a manifest republish on a pass that reports no changes and a
+  maintenance marker that is not cleared, so this is a published-state /
+  freshness race, not an action-selection bug. Do not cite the no-op suite as
+  green until it is stable under parallel load.
 - Real-corpus native FTS reducer error: fixed by native patches 0006/0007.
 
 ## Commands used locally
@@ -111,7 +121,8 @@ export ZVEC_LIB_DIR=<patched zvec SDK>
 export LD_LIBRARY_PATH=$ZVEC_LIB_DIR:$LD_LIBRARY_PATH
 export ZVEC_JIEBA_DICT_DIR=native/prebuilt/jieba-dict
 cargo test -p zg-engine storage::store::tests::gc_ -- --test-threads=1
-```
+cargo test -p zg-engine --test noop_fast_path -- --test-threads=1
+# The noop command must stay single-threaded until the freshness race above is fixed.
 
 Result: **10 passed, 0 failed** for the new GC suite. Storage suite
 `storage::store::tests`: 66 tests after the additions (**60 passed, 6 ignored, 0 failed**).
