@@ -6,7 +6,8 @@ not export these symbols, so the profile is built explicitly and selected with
 `ZVEC_LIB_DIR`.
 
 - Pin: `native/zvec-pin.txt` (`8f6d600`).
-- Patches: `native/patches/` (maintenance plan + WAL + a tests-off switch).
+- Patches: `native/patches/` (maintenance plan + WAL + tests-off switch +
+  FTS-safe compaction ordering and BUILD_INDEXES-no-purge).
 - Build: `native/build.sh [output-dir]`.
 
 ```bash
@@ -29,11 +30,22 @@ native SDK cache in `rust-package-build.yml`:
 3. Build only the `zvec_c_api` target with Ninja:
    `cmake --build <build> -j <cores> --target zvec_c_api`; tests are skipped
    with `ZVEC_SKIP_TESTS=ON` (patch 0002).
-4. Prebuild/cache Arrow and Boost. The current clean build fails inside
-   Arrow's bundled Boost (`source_group ... is not a prefix`) under CMake 4.5;
-   the cached artifact sidesteps it and removes several minutes per run.
+4. The build script backports the Arrow/Boost.Locale `source_group` fix for
+   CMake 4.5 before configuring the pinned source. Prebuilding/caching Arrow
+   and Boost is still useful because a cold native build compiles both and
+   costs several minutes; it is no longer required to sidestep that known CMake
+   error.
 5. Use `-fuse-ld=lld`, Release without LTO, and strip the shared library.
-6. Matrix: Linux x86_64 on PRs; macOS/Windows/ARM64 on release or tags.
+6. The dedicated `native.yml` SDK build/verification job (called by `bin.yml`)
+   currently qualifies
+   Linux x86_64 only. The release package matrix is wired for Linux x64/ARM64,
+   macOS x64/ARM64, and Windows x64/ARM64 through `native/ci-sdk.sh`, but that
+   wiring is not equivalent to test evidence for every architecture. In
+   particular, the helper uses fixed `linux-x86_64` / `windows-x86_64` output
+   directory names for wildcard targets, while `verify.sh` checks required API
+   symbols rather than machine architecture. Confirm the actual artifact format
+   and run a target smoke test before claiming ARM/macOS/Windows qualification.
 
-With that, a normal PR pays ~0 build time, and a native patch pays an
-incremental compile plus link.
+With that, a normal PR can reuse the native cache, and a native patch pays an
+incremental compile plus link. A cold Linux SDK build still needs a passing CI
+receipt after the latest cache/glibc guard.

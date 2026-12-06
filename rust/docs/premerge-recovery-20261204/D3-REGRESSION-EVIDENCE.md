@@ -8,6 +8,11 @@ full-collection optimize that runs after every writing pass.** The merge did not
 change that path; the deferral fix that removes the cost exists in history but was
 never merged. A forward-port of it on `main` is measured below.
 
+> **Historical snapshot:** this report predates the later plan-based GC merge.
+> Current `main` replaces unconditional full optimize with planned maintenance;
+> E1's objective is addressed by that successor, not by merging the direct
+> `bounded:4` policy. See [current status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md).
+
 ## 1. Provenance
 
 | Arm | Source | Binary | Native lib |
