@@ -94,6 +94,9 @@ fn assert_wal_pending(fixture: &Fixture) {
 
 #[tokio::test]
 async fn first_search_recovers_interrupted_incremental_wal() {
+    let _serial = WAL_RECOVERY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(root) = std::env::var_os(CHILD_ROOT) {
         interrupted_incremental_writer(Path::new(&root));
     }
@@ -122,6 +125,9 @@ async fn first_search_recovers_interrupted_incremental_wal() {
 
 #[tokio::test]
 async fn first_status_recovers_interrupted_incremental_wal() {
+    let _serial = WAL_RECOVERY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let fixture = Fixture::new();
     fixture.publish();
     interrupt_incremental_write(&fixture);
@@ -140,6 +146,9 @@ async fn first_status_recovers_interrupted_incremental_wal() {
 
 #[tokio::test]
 async fn wal_recovery_requires_exclusive_storage_access_and_restores_shared_readers() {
+    let _serial = WAL_RECOVERY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let fixture = Fixture::new();
     let (_manifest, mut options) = fixture.publish();
     interrupt_incremental_write(&fixture);

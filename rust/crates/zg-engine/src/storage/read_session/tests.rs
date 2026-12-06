@@ -1,4 +1,7 @@
-use std::{fs, sync::Barrier};
+use std::{
+    fs,
+    sync::{Barrier, Mutex},
+};
 
 use crate::{
     api::context::{
@@ -21,6 +24,11 @@ use crate::{
 use super::*;
 
 mod wal_recovery;
+
+// WAL recovery tests spawn this test binary as a crash-writer child and assert
+// on native WAL/lock transitions. Serialize parent scenarios so their child
+// lifetime and recovery windows remain deterministic under the parallel runner.
+static WAL_RECOVERY_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 struct Fixture {
     _directory: tempfile::TempDir,
