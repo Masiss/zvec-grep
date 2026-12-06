@@ -1,0 +1,61 @@
+name: Native SDK
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to build (defaults to the selected ref)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  native-sdk-linux:
+    name: native SDK (linux x64, glibc 2.31)
+    runs-on: ubuntu-latest
+    container: ubuntu:20.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+      - name: Install native build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git ninja-build build-essential python3-pip ccache patch gcc-10 g++-10
+          pip3 install --no-cache-dir cmake==3.31.6
+      - uses: actions/cache@v5
+        with:
+          path: |
+            dist/native/linux-x86_64
+            /root/.ccache
+          key: native-sdk-v2-linux-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh', 'native/ci-sdk.sh') }}
+      - name: Build the SDK (cache miss only)
+        env:
+          CC: gcc-10
+          CXX: g++-10
+        run: |
+          if ! bash native/build.sh --check dist/native/linux-x86_64; then
+            JOBS=$(nproc) bash native/build.sh dist/native/linux-x86_64
+          fi
+      - name: Verify the built SDK
+        run: bash native/verify.sh dist/native/linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-sdk-linux
+          path: dist/native/linux-x86_64
+

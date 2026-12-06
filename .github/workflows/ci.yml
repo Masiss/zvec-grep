@@ -5,7 +5,8 @@ on:
     branches: [main]
     paths-ignore:
       - "rust/**"
-      - ".github/workflows/rust-ci.yml"
+      - ".github/workflows/bin.yml"
+      - ".github/workflows/native.yml"
       - "**/*.md"
       - ".github/assets/**"
       - "LICENSE"
@@ -14,7 +15,8 @@ on:
     types: [opened, synchronize, reopened]
     paths-ignore:
       - "rust/**"
-      - ".github/workflows/rust-ci.yml"
+      - ".github/workflows/bin.yml"
+      - ".github/workflows/native.yml"
       - "**/*.md"
       - ".github/assets/**"
       - "LICENSE"
