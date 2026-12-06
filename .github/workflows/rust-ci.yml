@@ -126,6 +126,8 @@ jobs:
             ~/.cargo/llama-cpp-sources/
             ~/.cargo/llama-cpp-runtimes/
           save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Use the committed Jieba dictionary
+        run: echo "ZVEC_JIEBA_DICT_DIR=$GITHUB_WORKSPACE/native/prebuilt/jieba-dict" >> "$GITHUB_ENV"
       - name: Use the committed ONNX Runtime
         run: |
           ORT="$GITHUB_WORKSPACE/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1"
@@ -310,6 +312,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - name: Use the committed Jieba dictionary
+        run: echo "ZVEC_JIEBA_DICT_DIR=$GITHUB_WORKSPACE/native/prebuilt/jieba-dict" >> "$GITHUB_ENV"
       - name: Use the committed ONNX Runtime
         run: |
           ORT="$GITHUB_WORKSPACE/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1"
