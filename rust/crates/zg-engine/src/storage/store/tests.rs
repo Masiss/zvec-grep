@@ -3296,3 +3296,38 @@ fn configured_segment_cap_is_applied_to_every_new_native_collection() {
     assert!(caps.3.iter().all(|fragment_cap| *fragment_cap == cap));
     store.close().expect("close index");
 }
+
+#[test]
+fn legacy_native_segment_caps_survive_open_without_manifest_config() {
+    let directory = tempfile::tempdir().expect("workspace");
+    let cap = 10_000_000;
+    let options = || WorkspaceIndexStorageOptions::ReadWrite {
+        storage_path: directory.path().to_owned(),
+        embeddings: vec![schema()],
+    };
+    let config = crate::domain::MaintenanceConfig::new(cap, 0.4, 0.5, cap)
+        .expect("legacy native cap config");
+    let store = IndexStore::open_with_maintenance(options(), Some(config))
+        .expect("create legacy-cap collections");
+    store.close().expect("close initial store");
+
+    let reopened = IndexStore::open(options()).expect("open without persisted maintenance config");
+    let caps = reopened
+        .read(|state| {
+            let (_, files) = state.files.maintenance_plan()?;
+            let (_, directories) = state.directories.maintenance_plan()?;
+            let (_, entities) = state.entities.maintenance_plan()?;
+            let fragments = state
+                .fragments
+                .plans()?
+                .into_iter()
+                .map(|(_, _, cap)| cap)
+                .collect::<Vec<_>>();
+            Ok((files, directories, entities, fragments))
+        })
+        .expect("read persisted native caps");
+    assert_eq!((caps.0, caps.1, caps.2), (cap, cap, cap));
+    assert!(!caps.3.is_empty());
+    assert!(caps.3.iter().all(|fragment_cap| *fragment_cap == cap));
+    reopened.close().expect("close reopened store");
+}

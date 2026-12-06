@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +14,16 @@ use super::{FileFormat, GlobRule, IndexState, SourcePath};
 
 const DEFAULT_SEGMENT_MAX_DOCS: u64 = 65_536;
 const MIN_SEGMENT_MAX_DOCS: u64 = 1_000;
+
+fn parse_segment_cap(value: Option<&str>) -> EngineResult<u64> {
+    value.map_or(Ok(DEFAULT_SEGMENT_MAX_DOCS), |value| {
+        value.parse().map_err(|_| {
+            EngineError::invalid_argument(format!(
+                "ZG_SEGMENT_MAX_DOCS must be an unsigned integer, got {value:?}"
+            ))
+        })
+    })
+}
 
 /// Maintenance policy fixed when an index generation is built. Legacy
 /// manifests omit it and continue to use each collection's native schema.
@@ -34,18 +47,30 @@ impl MaintenanceConfig {
     }
 
     pub(crate) fn for_new_index() -> EngineResult<Self> {
+        // Preserve the existing creation-time override, but resolve it once and
+        // persist it so native collection creation and GC planning cannot diverge.
+        let segment_cap_override = match env::var("ZG_SEGMENT_MAX_DOCS") {
+            Ok(value) => Some(value),
+            Err(env::VarError::NotPresent) => None,
+            Err(error) => {
+                return Err(EngineError::invalid_argument(format!(
+                    "cannot read ZG_SEGMENT_MAX_DOCS: {error}"
+                )));
+            }
+        };
+        let segment_max_docs = parse_segment_cap(segment_cap_override.as_deref())?;
         #[cfg(feature = "gc-cap-sweep")]
         {
-            return Self::from_sweep_environment();
+            Self::from_sweep_environment(segment_max_docs)
         }
         #[cfg(not(feature = "gc-cap-sweep"))]
         {
-            Ok(Self::default_for_new_index())
+            Self::new(segment_max_docs, 0.40, 0.50, segment_max_docs)
         }
     }
 
     #[cfg(feature = "gc-cap-sweep")]
-    fn from_sweep_environment() -> EngineResult<Self> {
+    fn from_sweep_environment(segment_max_docs: u64) -> EngineResult<Self> {
         fn parse_u64(name: &str, default: u64) -> EngineResult<u64> {
             std::env::var(name).map_or(Ok(default), |value| {
                 value.parse().map_err(|_| {
@@ -65,7 +90,6 @@ impl MaintenanceConfig {
             })
         }
 
-        let segment_max_docs = parse_u64("ZG_SEGMENT_MAX_DOCS", DEFAULT_SEGMENT_MAX_DOCS)?;
         Self::new(
             segment_max_docs,
             parse_ratio("ZVEC_GREP_GC_MIN_GARBAGE", 0.40)?,
@@ -667,7 +691,9 @@ mod tests {
 
     use serde_json::Value;
 
-    use super::{MaintenanceConfig, ScanRules, SourceRoot, Workspace, WorkspaceLayout};
+    use super::{
+        MaintenanceConfig, ScanRules, SourceRoot, Workspace, WorkspaceLayout, parse_segment_cap,
+    };
     use crate::domain::{
         ContentKind, FTS_CONFIG, FileFormat, IndexDescriptor, IndexState, SourcePath,
         model::{EmbeddingMetric, EmbeddingModelInfo, ModelInfo},
@@ -745,6 +771,15 @@ mod tests {
             root.to_string_lossy().as_ref()
         );
         assert_eq!(restore_workspace(&saved, &root), workspace);
+    }
+
+    #[test]
+    fn segment_cap_override_uses_the_same_source_as_gc_default() {
+        assert_eq!(parse_segment_cap(None).expect("default cap"), 65_536);
+        let cap = parse_segment_cap(Some("32768")).expect("custom cap");
+        assert_eq!(cap, 32_768);
+        assert!(parse_segment_cap(Some("not-a-number")).is_err());
+        assert!(MaintenanceConfig::new(0, 0.4, 0.5, 0).is_err());
     }
 
     #[test]
