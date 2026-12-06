@@ -1,0 +1,23 @@
+# Real-corpus GC query parity (2026-12-06)
+
+Input: copy of `.tmp/premerge-audit-20261204/bench/ws2-cap` (4,417 files).
+Command: `ZG_BIN=<patched zg> rust/scripts/gc-real-corpus-parity.sh <copy>`.
+Deleted 1,198 of 2,995 `.cs` files (40%), excluding `HRM/Scripts` (query anchor).
+Three incremental passes with GC thresholds 1% / efficiency 0 / budget 100k.
+
+Top-5 query `jquery`:
+- before: 2x jquery, 1x intellisense, 2x `_jQuery` in jquery/slim.
+- after: same five paths; only the two `_jQuery` paths swapped rank 4/5.
+
+However, pass 1 failed during maintenance:
+
+```
+Error[ZG.ENGINE.STORAGE_FAILURE]: failed to finalize index storage:
+zvec build fragment segment indexes: zvec error InternalError:
+FtsRocksdbReducer: segments have overlapping or unordered doc_id ranges. field=text
+```
+
+Pass 2 compacted one segment (`live_docs=7168`, output target 65,536); pass 3
+finished with no action. The query set survived, but this native FTS reducer
+error is a real GC/native blocker and must be resolved before claiming that GC
+is safe on a real corpus.

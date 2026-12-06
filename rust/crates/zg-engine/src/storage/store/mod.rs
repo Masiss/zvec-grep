@@ -160,6 +160,9 @@ struct StoreState {
     graph: Option<SqliteGraphStorage>,
     optimize_marker: PathBuf,
     needs_optimize: bool,
+    /// A full build must finish every dirty collection in this pass instead
+    /// of deferring under the bounded/one-action maintenance policy.
+    forced_maintenance: bool,
     dirty: u8,
     write_generation: u64,
     /// Number of accepted writes since the storage was opened. `close` uses it
@@ -327,6 +330,7 @@ impl IndexStore {
                 graph,
                 optimize_marker,
                 needs_optimize,
+                forced_maintenance: false,
                 dirty: if needs_optimize { DIRTY_ALL } else { 0 },
                 write_generation: 0,
                 writes: 0,
@@ -689,6 +693,17 @@ impl IndexStore {
         self.finalize_writes_detailed().map(|_| ())
     }
 
+    /// Forces the next finalize to finish every dirty collection now.
+    ///
+    /// A fresh build is the maintenance opportunity: its writing segments are
+    /// what queries open, so a bounded policy must not leave them unsealed.
+    pub(crate) fn force_maintenance(&self) -> EngineResult<()> {
+        self.write(|state| {
+            state.forced_maintenance = true;
+            Ok(())
+        })
+    }
+
     /// Same as [`Self::finalize_writes`], also returning each maintenance
     /// stage's wall duration.
     pub(crate) fn finalize_writes_detailed(&self) -> EngineResult<OptimizeStageTimings> {
@@ -713,14 +728,19 @@ impl IndexStore {
                 write_record(&state.optimize_marker, b"")?;
                 let fragments =
                     (state.dirty & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
-                return Ok(Some((fragments, state.dirty, state.write_generation)));
+                return Ok(Some((
+                    fragments,
+                    state.dirty,
+                    state.write_generation,
+                    state.forced_maintenance,
+                )));
             }
             Ok(None)
         })?;
-        let Some((fragments, dirty, generation)) = work else {
+        let Some((fragments, dirty, generation, forced)) = work else {
             return Ok(Vec::new());
         };
-        let run = self.run_maintenance(&fragments, dirty);
+        let run = self.run_maintenance(&fragments, dirty, forced);
         let (timings, acted) = match run {
             Ok(run) => (run.timings, run.acted),
             Err(error) => {
@@ -733,6 +753,7 @@ impl IndexStore {
         };
         self.write(|state| {
             state.optimizing = false;
+            state.forced_maintenance = false;
             state.dirty &= !acted;
             let pending = state.dirty != 0;
             if state.write_generation == generation && !pending {
@@ -746,11 +767,66 @@ impl IndexStore {
         Ok(timings)
     }
 
+    /// Finishes every dirty collection after a fresh build. Unlike the normal
+    /// one-action rotation this seals each writing segment and builds every
+    /// missing index, so the first query sees a complete index.
+    fn finish_forced_maintenance(
+        &self,
+        fragments: &Option<Arc<Fragments>>,
+        dirty: u8,
+    ) -> EngineResult<OptimizeStageTimings> {
+        let mut timings: OptimizeStageTimings = Vec::new();
+        if let Some(fragments) = fragments {
+            let started = Instant::now();
+            optimize_with_backoff(|| fragments.seal_all())?;
+            timings.push(("index_forced_seal_fragments".to_owned(), started.elapsed()));
+            let started = Instant::now();
+            optimize_with_backoff(|| fragments.build_indexes())?;
+            timings.push((
+                "index_forced_build_fragment_indexes".to_owned(),
+                started.elapsed(),
+            ));
+        }
+        let started = Instant::now();
+        self.write(|state| {
+            if dirty & DIRTY_DIRECTORIES != 0 {
+                state.directories.seal()?;
+            }
+            if dirty & DIRTY_ENTITIES != 0 {
+                state.entities.seal()?;
+            }
+            if dirty & DIRTY_FILES != 0 {
+                state.files.seal()?;
+            }
+            Ok(())
+        })?;
+        timings.push(("index_forced_seal_scalars".to_owned(), started.elapsed()));
+        let started = Instant::now();
+        self.write(|state| {
+            if dirty & DIRTY_DIRECTORIES != 0 {
+                state.directories.build_indexes()?;
+            }
+            if dirty & DIRTY_ENTITIES != 0 {
+                state.entities.build_indexes()?;
+            }
+            if dirty & DIRTY_FILES != 0 {
+                state.files.build_indexes()?;
+            }
+            Ok(())
+        })?;
+        timings.push((
+            "index_forced_build_scalar_indexes".to_owned(),
+            started.elapsed(),
+        ));
+        Ok(timings)
+    }
+
     /// Flushes every dirty collection, then runs at most one planned action.
     fn run_maintenance(
         &self,
         fragments: &Option<Arc<Fragments>>,
         dirty: u8,
+        forced: bool,
     ) -> EngineResult<MaintenanceRun> {
         let mut timings: OptimizeStageTimings = Vec::new();
 
@@ -775,6 +851,14 @@ impl IndexStore {
             Ok(())
         })?;
         timings.push(("index_flush_scalars".to_owned(), flush_started.elapsed()));
+
+        if forced {
+            timings.extend(self.finish_forced_maintenance(fragments, dirty)?);
+            return Ok(MaintenanceRun {
+                timings,
+                acted: dirty,
+            });
+        }
 
         let cap = segment_cap_docs();
         let mut candidates: Vec<PlanCandidate> = Vec::new();
@@ -1236,12 +1320,28 @@ struct MaintenanceLease {
 static MAINTENANCE_PROCESS_LEASE: std::sync::OnceLock<std::sync::Mutex<()>> =
     std::sync::OnceLock::new();
 
+#[cfg(test)]
+static MAINTENANCE_LEASE_TEST_FORCE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
+pub(crate) fn set_maintenance_lease_test_force(force: bool) {
+    MAINTENANCE_LEASE_TEST_FORCE.store(force, std::sync::atomic::Ordering::Release);
+}
+
 impl MaintenanceLease {
     fn try_acquire() -> Option<Self> {
-        if cfg!(test)
-            || std::env::var_os("ZVEC_GREP_MAINTENANCE_LEASE")
-                .is_some_and(|value| value.to_str() == Some("off"))
-        {
+        let mode = std::env::var_os("ZVEC_GREP_MAINTENANCE_LEASE");
+        let mode = mode.as_deref().and_then(std::ffi::OsStr::to_str);
+        // Tests bypass the real cross-process lease by default; setting the
+        // mode to `on` exercises it (including the in-process mutex and file
+        // lock) without changing production behavior.
+        #[cfg(test)]
+        let forced_in_test =
+            MAINTENANCE_LEASE_TEST_FORCE.load(std::sync::atomic::Ordering::Acquire);
+        #[cfg(not(test))]
+        let forced_in_test = false;
+        if (cfg!(test) && !forced_in_test && mode != Some("on")) || mode == Some("off") {
             return Some(Self {
                 _process: None,
                 _file: None,
