@@ -155,6 +155,8 @@ jobs:
           python3 scripts/test-prepare-onnxruntime.py
           python3 scripts/test-check-glibc.py
       - name: Test npm packaging
+        env:
+          ORT_DYLIB_PATH: ""
         run: node --test scripts/npm-*.test.mjs npm/meta/install.test.cjs
 
   native-sdk-linux:
@@ -321,6 +323,8 @@ jobs:
           echo "ORT_DYLIB_PATH=$ORT" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$(dirname "$ORT"):${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Test installed npm command lifecycle on this OS
+        env:
+          ORT_DYLIB_PATH: ""
         run: node --test scripts/npm-installed-cli.test.mjs
       - name: Use a short Windows Cargo home
         if: runner.os == 'Windows'
