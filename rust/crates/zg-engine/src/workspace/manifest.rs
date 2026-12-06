@@ -6,7 +6,7 @@ use std::{
 
 use crate::{
     EngineError,
-    domain::{IndexState, ScanRules, SourceRoot, Workspace, WorkspaceLayout},
+    domain::{IndexState, MaintenanceConfig, ScanRules, SourceRoot, Workspace, WorkspaceLayout},
     utils::{atomic_write, directory_exists, ensure_directory, reject_symlink, sync_directory},
 };
 
@@ -20,6 +20,8 @@ struct ManifestFields {
     created_time: u64,
     updated_time: u64,
     index: IndexState,
+    #[serde(default)]
+    maintenance_config: Option<MaintenanceConfig>,
     /// Present only once a GC-capable writer has published this manifest.
     #[allow(dead_code)]
     gc_layout: Option<u32>,
@@ -41,6 +43,7 @@ impl ManifestFields {
             self.created_time,
             self.updated_time,
             self.index,
+            self.maintenance_config,
         )
     }
 }
@@ -274,11 +277,8 @@ pub(crate) fn read_workspace_manifest(
     inspect_workspace_manifest(source_root, layout)?.into_workspace(false)
 }
 
-/// Environment flag that opts a writer into publishing the GC layout version.
-const GC_LAYOUT_ENV: &str = "ZG_GC_LAYOUT";
-
-/// Envelope that adds `gcLayout` only when the writer includes it, so binaries
-/// without GC support keep rejecting manifests they do not understand.
+/// Envelope that advertises the mandatory GC layout, so older binaries fail
+/// closed instead of silently opening a workspace with different maintenance semantics.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ManifestWriter<'a> {
@@ -292,10 +292,9 @@ pub(crate) fn write_workspace_manifest(
     path: &Path,
     manifest: &Workspace,
 ) -> Result<(), EngineError> {
-    // The layout version is sticky: once a GC-capable writer has published it,
-    // removing the opt-in flag must not silently downgrade the manifest and let
-    // an old binary merge the new layout back.
-    let requested = std::env::var_os(GC_LAYOUT_ENV).map(|_| super::GC_LAYOUT_VERSION);
+    // GC is mandatory for indexed workspaces. Publish the layout marker on all
+    // current writes and never let a rewrite downgrade a workspace for old binaries.
+    let requested = manifest.index_enabled().then_some(super::GC_LAYOUT_VERSION);
     let existing = existing_gc_layout(path);
     let gc_layout = match (existing, requested) {
         (Some(existing), Some(requested)) => Some(existing.max(requested)),

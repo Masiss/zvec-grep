@@ -9,7 +9,124 @@ use crate::{
 
 use super::{FileFormat, GlobRule, IndexState, SourcePath};
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+const DEFAULT_SEGMENT_MAX_DOCS: u64 = 65_536;
+const MIN_SEGMENT_MAX_DOCS: u64 = 1_000;
+
+/// Maintenance policy fixed when an index generation is built. Legacy
+/// manifests omit it and continue to use each collection's native schema.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct MaintenanceConfig {
+    segment_max_docs: u64,
+    gc_min_garbage: f64,
+    gc_min_efficiency: f64,
+    gc_budget_docs: u64,
+}
+
+impl MaintenanceConfig {
+    pub(crate) fn default_for_new_index() -> Self {
+        Self {
+            segment_max_docs: DEFAULT_SEGMENT_MAX_DOCS,
+            gc_min_garbage: 0.40,
+            gc_min_efficiency: 0.50,
+            gc_budget_docs: DEFAULT_SEGMENT_MAX_DOCS,
+        }
+    }
+
+    pub(crate) fn for_new_index() -> EngineResult<Self> {
+        #[cfg(feature = "gc-cap-sweep")]
+        {
+            return Self::from_sweep_environment();
+        }
+        #[cfg(not(feature = "gc-cap-sweep"))]
+        {
+            Ok(Self::default_for_new_index())
+        }
+    }
+
+    #[cfg(feature = "gc-cap-sweep")]
+    fn from_sweep_environment() -> EngineResult<Self> {
+        fn parse_u64(name: &str, default: u64) -> EngineResult<u64> {
+            std::env::var(name).map_or(Ok(default), |value| {
+                value.parse().map_err(|_| {
+                    EngineError::invalid_argument(format!(
+                        "{name} must be an unsigned integer, got {value:?}"
+                    ))
+                })
+            })
+        }
+        fn parse_ratio(name: &str, default: f64) -> EngineResult<f64> {
+            std::env::var(name).map_or(Ok(default), |value| {
+                value.parse().map_err(|_| {
+                    EngineError::invalid_argument(format!(
+                        "{name} must be a number between 0 and 1, got {value:?}"
+                    ))
+                })
+            })
+        }
+
+        let segment_max_docs = parse_u64("ZG_SEGMENT_MAX_DOCS", DEFAULT_SEGMENT_MAX_DOCS)?;
+        Self::new(
+            segment_max_docs,
+            parse_ratio("ZVEC_GREP_GC_MIN_GARBAGE", 0.40)?,
+            parse_ratio("ZVEC_GREP_GC_MIN_EFFICIENCY", 0.50)?,
+            parse_u64("ZVEC_GREP_GC_BUDGET_DOCS", segment_max_docs)?,
+        )
+    }
+
+    #[cfg(any(test, feature = "gc-cap-sweep"))]
+    pub(crate) fn new(
+        segment_max_docs: u64,
+        gc_min_garbage: f64,
+        gc_min_efficiency: f64,
+        gc_budget_docs: u64,
+    ) -> EngineResult<Self> {
+        let config = Self {
+            segment_max_docs,
+            gc_min_garbage,
+            gc_min_efficiency,
+            gc_budget_docs,
+        };
+        config.validate()?;
+        Ok(config)
+    }
+
+    pub(crate) fn validate(&self) -> EngineResult<()> {
+        if self.segment_max_docs < MIN_SEGMENT_MAX_DOCS
+            || self.gc_budget_docs < MIN_SEGMENT_MAX_DOCS
+        {
+            return Err(EngineError::invalid_argument(
+                "maintenance segment and GC budget limits must both be at least 1,000",
+            ));
+        }
+        for (name, value) in [
+            ("gcMinGarbage", self.gc_min_garbage),
+            ("gcMinEfficiency", self.gc_min_efficiency),
+        ] {
+            if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+                return Err(EngineError::invalid_argument(format!(
+                    "maintenance {name} must be between 0 and 1"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn segment_max_docs(&self) -> u64 {
+        self.segment_max_docs
+    }
+    pub(crate) fn gc_min_garbage(&self) -> f64 {
+        self.gc_min_garbage
+    }
+    pub(crate) fn gc_min_efficiency(&self) -> f64 {
+        self.gc_min_efficiency
+    }
+    pub(crate) fn gc_budget_docs(&self) -> u64 {
+        self.gc_budget_docs
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Workspace {
     source_root: SourceRoot,
@@ -25,6 +142,9 @@ pub(crate) struct Workspace {
     #[serde(rename = "updatedTime")]
     updated_epoch_ms: u64,
     index: IndexState,
+    /// Absent only on legacy manifests; those use the cap persisted in native schemas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    maintenance_config: Option<MaintenanceConfig>,
 }
 
 impl Workspace {
@@ -49,6 +169,7 @@ impl Workspace {
             created_epoch_ms,
             updated_epoch_ms,
             index,
+            maintenance_config: None,
         };
         workspace.validate()?;
         Ok(workspace)
@@ -64,6 +185,7 @@ impl Workspace {
         created_epoch_ms: u64,
         updated_epoch_ms: u64,
         index: IndexState,
+        maintenance_config: Option<MaintenanceConfig>,
     ) -> EngineResult<Self> {
         let changed = source_root.environment_changed();
         let mut workspace = Self {
@@ -75,6 +197,7 @@ impl Workspace {
             created_epoch_ms,
             updated_epoch_ms,
             index,
+            maintenance_config,
         };
         workspace.validate()?;
         if changed {
@@ -115,6 +238,14 @@ impl Workspace {
                 self.source_root().display(),
             )));
         }
+        if let Some(config) = &self.maintenance_config {
+            if !self.index_enabled() {
+                return Err(EngineError::invalid_argument(
+                    "an unbuilt workspace cannot have a maintenance configuration",
+                ));
+            }
+            config.validate()?;
+        }
         Ok(())
     }
 
@@ -148,6 +279,19 @@ impl Workspace {
 
     pub(crate) fn index(&self) -> &IndexState {
         &self.index
+    }
+
+    pub(crate) fn maintenance_config(&self) -> Option<&MaintenanceConfig> {
+        self.maintenance_config.as_ref()
+    }
+
+    pub(crate) fn with_maintenance_config(
+        mut self,
+        config: Option<MaintenanceConfig>,
+    ) -> EngineResult<Self> {
+        self.maintenance_config = config;
+        self.validate()?;
+        Ok(self)
     }
 
     pub(crate) fn source_path(&self, relative: &SourcePath) -> PathBuf {
@@ -523,7 +667,7 @@ mod tests {
 
     use serde_json::Value;
 
-    use super::{ScanRules, SourceRoot, Workspace, WorkspaceLayout};
+    use super::{MaintenanceConfig, ScanRules, SourceRoot, Workspace, WorkspaceLayout};
     use crate::domain::{
         ContentKind, FTS_CONFIG, FileFormat, IndexDescriptor, IndexState, SourcePath,
         model::{EmbeddingMetric, EmbeddingModelInfo, ModelInfo},
@@ -575,6 +719,8 @@ mod tests {
             serde_json::from_value(saved["createdTime"].clone()).expect("created time"),
             serde_json::from_value(saved["updatedTime"].clone()).expect("updated time"),
             serde_json::from_value(saved["index"].clone()).expect("index fields"),
+            serde_json::from_value(saved.get("maintenanceConfig").cloned().unwrap_or_default())
+                .expect("maintenance config"),
         )
         .expect("workspace from manifest")
     }
@@ -583,7 +729,9 @@ mod tests {
     fn workspace_round_trips_through_manifest() {
         let directory = tempfile::tempdir().expect("workspace directory");
         let root = directory.path().canonicalize().expect("source root");
-        let workspace = workspace(&root);
+        let workspace = workspace(&root)
+            .with_maintenance_config(Some(MaintenanceConfig::default_for_new_index()))
+            .expect("maintenance config");
         assert_eq!(workspace.source_root(), root);
         assert_eq!(workspace.layout().storage_dir(), root.join(".zvec-grep"));
         assert!(workspace.index_enabled());
@@ -597,6 +745,20 @@ mod tests {
             root.to_string_lossy().as_ref()
         );
         assert_eq!(restore_workspace(&saved, &root), workspace);
+    }
+
+    #[test]
+    fn maintenance_config_defaults_validate_and_round_trip() {
+        let config = MaintenanceConfig::default_for_new_index();
+        assert_eq!(config.segment_max_docs(), 65_536);
+        assert_eq!(config.gc_budget_docs(), 65_536);
+        assert!(config.validate().is_ok());
+        assert!(MaintenanceConfig::new(999, 0.4, 0.5, 999).is_err());
+        assert!(MaintenanceConfig::new(65_536, f64::INFINITY, 0.5, 65_536).is_err());
+        let saved = serde_json::to_value(&config).expect("serialize config");
+        let restored: MaintenanceConfig =
+            serde_json::from_value(saved).expect("deserialize config");
+        assert_eq!(restored, config);
     }
 
     #[test]

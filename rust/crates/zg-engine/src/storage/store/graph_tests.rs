@@ -25,7 +25,8 @@ struct Snapshot {
 }
 
 fn open(path: &Path, read_only: bool) -> IndexStore {
-    IndexStore::open_with_graph(options(path, read_only), true).expect("open combined storage")
+    IndexStore::open_with_graph(options(path, read_only), true, None)
+        .expect("open combined storage")
 }
 
 fn options(path: &Path, read_only: bool) -> WorkspaceIndexStorageOptions {

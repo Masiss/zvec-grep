@@ -72,6 +72,7 @@ pub(crate) use source::SourcePath;
 pub(crate) use source::TextRange;
 
 // Workspaces.
+pub(crate) use workspace::MaintenanceConfig;
 pub use workspace::ScanRules;
 pub(crate) use workspace::SourceRoot;
 pub(crate) use workspace::Workspace;

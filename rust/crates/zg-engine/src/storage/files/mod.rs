@@ -13,8 +13,8 @@ use super::{
     },
     types::StoredFileAttributes,
     zvec::{
-        corrupt, doc_key, fetch_map, native, open_collection, scalar, string_field, u32_field,
-        wildcard_string, write_docs,
+        corrupt, doc_key, fetch_map, native, open_collection, scalar, segment_cap_docs,
+        string_field, u32_field, wildcard_string, write_docs,
     },
 };
 use crate::{
@@ -43,7 +43,20 @@ impl Files {
         Arc::clone(&self.collection)
     }
 
+    #[cfg(test)]
     pub(super) fn open(root: &Path, read_only: bool) -> EngineResult<Self> {
+        Self::open_with_segment_cap(
+            root,
+            read_only,
+            crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+        )
+    }
+
+    pub(super) fn open_with_segment_cap(
+        root: &Path,
+        read_only: bool,
+        segment_max_docs: u64,
+    ) -> EngineResult<Self> {
         let ids = if read_only {
             None
         } else {
@@ -54,6 +67,7 @@ impl Files {
                 &root.join("files"),
                 files_schema()?,
                 read_only,
+                segment_max_docs,
             )?),
             ids,
         };
@@ -201,12 +215,13 @@ impl Files {
         native(self.collection.optimize(), "optimize source files")
     }
 
-    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+    pub(super) fn maintenance_plan(&self) -> EngineResult<(zg_zvec_fp16::MaintenancePlan, u64)> {
         self.assert_writable()?;
-        native(
+        let plan = native(
             zg_zvec_fp16::maintenance_plan(&self.collection),
             "read source files maintenance plan",
-        )
+        )?;
+        Ok((plan, segment_cap_docs(&self.collection)?))
     }
 
     pub(super) fn build_indexes(&self) -> EngineResult<()> {

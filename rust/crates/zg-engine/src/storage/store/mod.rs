@@ -96,7 +96,7 @@ use zvec_rust::Collection;
 
 use crate::{
     EngineError, EngineResult,
-    domain::{Entity, FileId, FileIndexStatus, FileRecord},
+    domain::{Entity, FileId, FileIndexStatus, FileRecord, MaintenanceConfig},
     utils::{
         atomic_write as write_record, directory_exists, ensure_directory, file_exists,
         reject_symlink, sync_directory,
@@ -161,6 +161,7 @@ struct StoreState {
     optimize_marker: PathBuf,
     needs_optimize: bool,
     dirty: u8,
+    maintenance_config: Option<MaintenanceConfig>,
     write_generation: u64,
     /// Number of accepted writes since the storage was opened. `close` uses it
     /// to skip the native flush for a session that changed nothing.
@@ -239,14 +240,22 @@ fn validate_models(embeddings: &[EmbeddingModelInfo]) -> EngineResult<()> {
 
 impl IndexStore {
     pub(crate) fn open(options: WorkspaceIndexStorageOptions) -> EngineResult<Self> {
+        Self::open_with_maintenance(options, None)
+    }
+
+    pub(crate) fn open_with_maintenance(
+        options: WorkspaceIndexStorageOptions,
+        maintenance_config: Option<MaintenanceConfig>,
+    ) -> EngineResult<Self> {
         // Graph extraction and resolution are not enabled in this release.
         // Re-enabling graph indexing requires rebuilding any unmaintained graph.
-        Self::open_with_graph(options, false)
+        Self::open_with_graph(options, false, maintenance_config)
     }
 
     fn open_with_graph(
         options: WorkspaceIndexStorageOptions,
         graph_enabled: bool,
+        maintenance_config: Option<MaintenanceConfig>,
     ) -> EngineResult<Self> {
         if let WorkspaceIndexStorageOptions::ReadWrite { embeddings, .. } = &options {
             validate_models(embeddings)?;
@@ -286,12 +295,16 @@ impl IndexStore {
         let manifest = ManifestStore::open(&path, read_only)?;
         let optimize_marker = path.join("optimize.pending");
         let needs_optimize = file_exists(&optimize_marker)?;
-        let tables = open_tables(&path, &schema, read_only);
+        let segment_max_docs = maintenance_config.as_ref().map_or_else(
+            || MaintenanceConfig::default_for_new_index().segment_max_docs(),
+            MaintenanceConfig::segment_max_docs,
+        );
+        let tables = open_tables(&path, &schema, read_only, segment_max_docs);
         let (files, directories, entities, fragments) = match tables {
             Err(error) if read_only && error.code() == WAL_RECOVERY_REQUIRED => {
                 // open_tables drops every partial native reader before recovery.
                 (lock, schema) = recover_wal(&path, options, lock)?;
-                open_tables(&path, &schema, true)?
+                open_tables(&path, &schema, true, segment_max_docs)?
             }
             result => result?,
         };
@@ -328,6 +341,7 @@ impl IndexStore {
                 optimize_marker,
                 needs_optimize,
                 dirty: if needs_optimize { DIRTY_ALL } else { 0 },
+                maintenance_config,
                 write_generation: 0,
                 writes: 0,
                 gc_cursor: 0,
@@ -776,34 +790,53 @@ impl IndexStore {
         })?;
         timings.push(("index_flush_scalars".to_owned(), flush_started.elapsed()));
 
-        let cap = segment_cap_docs();
+        let config = self.read(|state| Ok(state.maintenance_config.clone()))?;
         let mut candidates: Vec<PlanCandidate> = Vec::new();
         if let Some(fragments) = fragments {
-            for (name, plan) in fragments.plans()? {
+            for (name, plan, actual_cap) in fragments.plans()? {
                 candidates.push(PlanCandidate {
-                    collection: CollectionRef::Fragments(name),
+                    collection: CollectionRef::Fragments(name.clone()),
                     plan,
+                    segment_cap_docs: effective_segment_cap(actual_cap, config.as_ref(), &name)?,
                 });
             }
         }
         let scalars = self.write(|state| {
             let mut out = Vec::new();
             if dirty & DIRTY_ENTITIES != 0 {
+                let (plan, actual_cap) = state.entities.maintenance_plan()?;
                 out.push(PlanCandidate {
                     collection: CollectionRef::Entities,
-                    plan: state.entities.maintenance_plan()?,
+                    plan,
+                    segment_cap_docs: effective_segment_cap(
+                        actual_cap,
+                        state.maintenance_config.as_ref(),
+                        "entities",
+                    )?,
                 });
             }
             if dirty & DIRTY_FILES != 0 {
+                let (plan, actual_cap) = state.files.maintenance_plan()?;
                 out.push(PlanCandidate {
                     collection: CollectionRef::Files,
-                    plan: state.files.maintenance_plan()?,
+                    plan,
+                    segment_cap_docs: effective_segment_cap(
+                        actual_cap,
+                        state.maintenance_config.as_ref(),
+                        "files",
+                    )?,
                 });
             }
             if dirty & DIRTY_DIRECTORIES != 0 {
+                let (plan, actual_cap) = state.directories.maintenance_plan()?;
                 out.push(PlanCandidate {
                     collection: CollectionRef::Directories,
-                    plan: state.directories.maintenance_plan()?,
+                    plan,
+                    segment_cap_docs: effective_segment_cap(
+                        actual_cap,
+                        state.maintenance_config.as_ref(),
+                        "directories",
+                    )?,
                 });
             }
             Ok(out)
@@ -819,7 +852,13 @@ impl IndexStore {
             .unwrap_or(0);
         let actions: Vec<Option<MaintenanceAction>> = candidates
             .iter()
-            .map(|candidate| decide_maintenance(&candidate.plan, cap))
+            .map(|candidate| {
+                decide_maintenance_with_policy(
+                    &candidate.plan,
+                    candidate.segment_cap_docs,
+                    gc_policy(config.as_ref(), candidate.segment_cap_docs),
+                )
+            })
             .collect();
         // SEAL outranks everything and stays in fixed order; otherwise rotate
         // so a busy collection cannot starve the others.
@@ -843,6 +882,7 @@ impl IndexStore {
                 PlanAction {
                     collection: candidates[index].collection.clone(),
                     action: actions[index].as_ref().expect("action").clone(),
+                    segment_cap_docs: candidates[index].segment_cap_docs,
                 },
             )
         });
@@ -891,32 +931,40 @@ impl IndexStore {
                 .as_ref()
                 .ok_or_else(|| EngineError::internal("fragment collections are not open"))
                 .and_then(|fragments| {
-                    optimize_with_backoff(|| fragments.optimize_segments(name, ids, cap))
+                    optimize_with_backoff(|| {
+                        fragments.optimize_segments(name, ids, action.segment_cap_docs)
+                    })
                 }),
-            (CollectionRef::Entities, action) => optimize_with_backoff(|| match action {
+            (CollectionRef::Entities, operation) => optimize_with_backoff(|| match operation {
                 MaintenanceAction::Seal => self.write(|state| state.entities.seal()),
                 MaintenanceAction::BuildIndexes => {
                     self.write(|state| state.entities.build_indexes())
                 }
-                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
-                    self.write(|state| state.entities.optimize_segments(ids, cap))
-                }
+                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => self
+                    .write(|state| {
+                        state
+                            .entities
+                            .optimize_segments(ids, action.segment_cap_docs)
+                    }),
             }),
-            (CollectionRef::Files, action) => optimize_with_backoff(|| match action {
+            (CollectionRef::Files, operation) => optimize_with_backoff(|| match operation {
                 MaintenanceAction::Seal => self.write(|state| state.files.seal()),
                 MaintenanceAction::BuildIndexes => self.write(|state| state.files.build_indexes()),
                 MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
-                    self.write(|state| state.files.optimize_segments(ids, cap))
+                    self.write(|state| state.files.optimize_segments(ids, action.segment_cap_docs))
                 }
             }),
-            (CollectionRef::Directories, action) => optimize_with_backoff(|| match action {
+            (CollectionRef::Directories, operation) => optimize_with_backoff(|| match operation {
                 MaintenanceAction::Seal => self.write(|state| state.directories.seal()),
                 MaintenanceAction::BuildIndexes => {
                     self.write(|state| state.directories.build_indexes())
                 }
-                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => {
-                    self.write(|state| state.directories.optimize_segments(ids, cap))
-                }
+                MaintenanceAction::Evacuate(ids) | MaintenanceAction::Consolidate(ids) => self
+                    .write(|state| {
+                        state
+                            .directories
+                            .optimize_segments(ids, action.segment_cap_docs)
+                    }),
             }),
         };
         timings.push((
@@ -1046,6 +1094,7 @@ struct MaintenanceRun {
 struct PlanCandidate {
     collection: CollectionRef,
     plan: zg_zvec_fp16::MaintenancePlan,
+    segment_cap_docs: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -1080,6 +1129,7 @@ impl CollectionRef {
 struct PlanAction {
     collection: CollectionRef,
     action: MaintenanceAction,
+    segment_cap_docs: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -1108,29 +1158,50 @@ struct GcPolicy {
     budget_docs: u64,
 }
 
-fn parse_policy_value(name: &str, default: f64, get: &impl Fn(&str) -> Option<String>) -> f64 {
-    get(name)
-        .and_then(|value| value.parse::<f64>().ok())
-        .filter(|value| (0.0..=1.0).contains(value))
-        .unwrap_or(default)
-}
-
-fn gc_policy_with(cap: u64, get: impl Fn(&str) -> Option<String>) -> GcPolicy {
+fn gc_policy(config: Option<&MaintenanceConfig>, cap: u64) -> GcPolicy {
+    #[cfg(test)]
+    let test_override = SEGMENT_CAP_TEST_OVERRIDE.load(std::sync::atomic::Ordering::Acquire) > 0;
+    #[cfg(not(test))]
+    let test_override = false;
     GcPolicy {
-        min_garbage: parse_policy_value("ZVEC_GREP_GC_MIN_GARBAGE", 0.40, &get),
-        min_efficiency: parse_policy_value("ZVEC_GREP_GC_MIN_EFFICIENCY", 0.50, &get),
-        budget_docs: get("ZVEC_GREP_GC_BUDGET_DOCS")
-            .and_then(|value| value.parse::<u64>().ok())
-            .filter(|value| *value >= 1_000)
-            .unwrap_or(cap),
+        min_garbage: config.map_or(0.40, MaintenanceConfig::gc_min_garbage),
+        min_efficiency: config.map_or(0.50, MaintenanceConfig::gc_min_efficiency),
+        budget_docs: if test_override {
+            cap
+        } else {
+            config.map_or(cap, MaintenanceConfig::gc_budget_docs)
+        },
     }
 }
 
-fn gc_policy(cap: u64) -> GcPolicy {
-    gc_policy_with(cap, |name| std::env::var(name).ok())
+fn effective_segment_cap(
+    actual_cap: u64,
+    config: Option<&MaintenanceConfig>,
+    collection: &str,
+) -> EngineResult<u64> {
+    #[cfg(test)]
+    {
+        let override_cap = SEGMENT_CAP_TEST_OVERRIDE.load(std::sync::atomic::Ordering::Acquire);
+        if override_cap > 0 {
+            return Ok(override_cap);
+        }
+    }
+    if let Some(config) = config
+        && actual_cap != config.segment_max_docs()
+    {
+        return Err(EngineError::index_incompatible(format!(
+            "collection {collection} has native segment cap {actual_cap}, but workspace maintenanceConfig records {}; rebuild the index to change caps",
+            config.segment_max_docs(),
+        )));
+    }
+    Ok(actual_cap)
 }
 
-fn decide_maintenance(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> Option<MaintenanceAction> {
+fn decide_maintenance_with_policy(
+    plan: &zg_zvec_fp16::MaintenancePlan,
+    cap: u64,
+    policy: GcPolicy,
+) -> Option<MaintenanceAction> {
     if plan.writing_docs >= cap {
         return Some(MaintenanceAction::Seal);
     }
@@ -1141,7 +1212,6 @@ fn decide_maintenance(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> Option<
     {
         return Some(MaintenanceAction::BuildIndexes);
     }
-    let policy = gc_policy(cap);
     let budget = policy.budget_docs;
     let target = dynamic_target(plan, cap);
     let mut eligible: Vec<(f64, &zg_zvec_fp16::MaintenanceSegment)> = plan
@@ -1211,21 +1281,6 @@ static SEGMENT_CAP_TEST_OVERRIDE: std::sync::atomic::AtomicU64 =
 #[cfg(test)]
 pub(crate) fn set_segment_cap_for_test(cap: u64) {
     SEGMENT_CAP_TEST_OVERRIDE.store(cap, std::sync::atomic::Ordering::Release);
-}
-
-fn segment_cap_docs() -> u64 {
-    #[cfg(test)]
-    {
-        let cap = SEGMENT_CAP_TEST_OVERRIDE.load(std::sync::atomic::Ordering::Acquire);
-        if cap > 0 {
-            return cap;
-        }
-    }
-    std::env::var("ZG_SEGMENT_MAX_DOCS")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .filter(|value| *value >= 1000)
-        .unwrap_or(65_536)
 }
 
 struct MaintenanceLease {
@@ -1430,12 +1485,18 @@ fn open_tables(
     path: &Path,
     schema: &[EmbeddingModelInfo],
     read_only: bool,
+    segment_max_docs: u64,
 ) -> EngineResult<(Files, Directories, Entities, Arc<Fragments>)> {
     Ok((
-        Files::open(path, read_only)?,
-        Directories::open(path, read_only)?,
-        Entities::open(path, read_only)?,
-        Arc::new(Fragments::open(path, schema, read_only)?),
+        Files::open_with_segment_cap(path, read_only, segment_max_docs)?,
+        Directories::open_with_segment_cap(path, read_only, segment_max_docs)?,
+        Entities::open_with_segment_cap(path, read_only, segment_max_docs)?,
+        Arc::new(Fragments::open_with_segment_cap(
+            path,
+            schema,
+            read_only,
+            segment_max_docs,
+        )?),
     ))
 }
 

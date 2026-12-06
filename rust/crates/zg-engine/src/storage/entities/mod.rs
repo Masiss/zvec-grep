@@ -23,6 +23,7 @@ mod codec;
 pub(super) struct Entities {
     path: PathBuf,
     read_only: bool,
+    segment_max_docs: u64,
     /// Opened on first use so a pass with no entity work never pays for the
     /// native collection (the E1/no-op audit measured ~8 ms here, and the same
     /// pattern removes the much larger vector-collection cost).
@@ -42,10 +43,24 @@ impl Entities {
         Arc::clone(self.collection.get().expect("entities collection"))
     }
 
+    #[cfg(test)]
     pub(super) fn open(path: &Path, read_only: bool) -> EngineResult<Self> {
+        Self::open_with_segment_cap(
+            path,
+            read_only,
+            crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+        )
+    }
+
+    pub(super) fn open_with_segment_cap(
+        path: &Path,
+        read_only: bool,
+        segment_max_docs: u64,
+    ) -> EngineResult<Self> {
         let entities = Self {
             path: path.to_path_buf(),
             read_only,
+            segment_max_docs,
             collection: OnceLock::new(),
         };
         // New storage must publish a complete layout immediately; existing
@@ -63,12 +78,13 @@ impl Entities {
         Ok(entities)
     }
 
-    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+    pub(super) fn maintenance_plan(&self) -> EngineResult<(zg_zvec_fp16::MaintenancePlan, u64)> {
         let collection = self.ensure_collection()?;
-        native(
+        let plan = native(
             zg_zvec_fp16::maintenance_plan(collection),
             "read entities maintenance plan",
-        )
+        )?;
+        Ok((plan, super::zvec::segment_cap_docs(collection)?))
     }
 
     pub(super) fn build_indexes(&self) -> EngineResult<()> {
@@ -100,6 +116,7 @@ impl Entities {
             &self.path.join("entities"),
             schema()?,
             self.read_only,
+            self.segment_max_docs,
         )?);
         let _ = self.collection.set(opened);
         Ok(self.collection.get().expect("initialized"))

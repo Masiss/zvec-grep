@@ -1,4 +1,4 @@
-use super::super::zvec::{WRITE_BATCH, initialize};
+use super::super::zvec::{WRITE_BATCH, initialize, segment_cap_docs};
 use super::*;
 use crate::domain::FileSnapshot;
 
@@ -157,8 +157,10 @@ fn full_range_ids_support_native_queries_membership_and_deletion() {
         &temporary.path().join("files"),
         files_schema().expect("file schema"),
         false,
+        65_536,
     )
     .expect("file collection");
+    assert_eq!(segment_cap_docs(&collection).expect("native cap"), 65_536);
     let ids = [0, 1, i32::MAX as u32 + 1, u32::MAX - 1, u32::MAX];
     let sources: Vec<_> = ids
         .into_iter()

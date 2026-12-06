@@ -39,7 +39,8 @@ use super::{
     },
     zvec::{
         collect_entity_ids, corrupt, create_collection, doc_key, fetch_map, jieba_dict_dir, native,
-        open_fragment_collection, quote, scalar, string_field, u32_field, write_docs,
+        open_fragment_collection, quote, scalar, segment_cap_docs, string_field, u32_field,
+        write_docs,
     },
 };
 use crate::{
@@ -58,6 +59,7 @@ pub(super) struct Fragments {
     root: PathBuf,
     embeddings: Vec<EmbeddingModelInfo>,
     read_only: bool,
+    segment_max_docs: u64,
     /// Native collections are opened on first use. A no-op indexing pass must
     /// not pay the vector/FTS index initialization cost (measured at ~330 ms
     /// cold on a 54 MB index, size-independent).
@@ -67,10 +69,25 @@ pub(super) struct Fragments {
 impl Fragments {
     /// Validates the schema inputs and remembers them; no native collection is
     /// opened here.
+    #[cfg(test)]
     pub(super) fn open(
         root: &Path,
         embeddings: &[EmbeddingModelInfo],
         read_only: bool,
+    ) -> EngineResult<Self> {
+        Self::open_with_segment_cap(
+            root,
+            embeddings,
+            read_only,
+            crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+        )
+    }
+
+    pub(super) fn open_with_segment_cap(
+        root: &Path,
+        embeddings: &[EmbeddingModelInfo],
+        read_only: bool,
+        segment_max_docs: u64,
     ) -> EngineResult<Self> {
         let mut names = BTreeSet::new();
         for embedding in embeddings {
@@ -90,6 +107,7 @@ impl Fragments {
             root: root.to_path_buf(),
             embeddings: embeddings.to_vec(),
             read_only,
+            segment_max_docs,
             indexes: OnceLock::new(),
         };
         // New storage must publish a complete layout immediately; existing
@@ -151,7 +169,12 @@ impl Fragments {
             let collection = if crate::utils::directory_exists(&path)? {
                 open_fragment_collection(&path, self.read_only)?
             } else {
-                create_collection(&path, fragments_schema(dimension, metric)?, self.read_only)?
+                create_collection(
+                    &path,
+                    fragments_schema(dimension, metric)?,
+                    self.read_only,
+                    self.segment_max_docs,
+                )?
             };
             indexes.insert(embedding.model().reference(), collection);
         }
@@ -307,29 +330,26 @@ impl Fragments {
     pub(super) fn maintenance_plan(
         &self,
         name: &str,
-    ) -> EngineResult<Option<zg_zvec_fp16::MaintenancePlan>> {
+    ) -> EngineResult<Option<(zg_zvec_fp16::MaintenancePlan, u64)>> {
         let Some(indexes) = self.indexes.get() else {
             return Ok(None);
         };
         let Some(collection) = indexes.get(name) else {
             return Ok(None);
         };
-        zg_zvec_fp16::maintenance_plan(collection)
-            .map(Some)
-            .map_err(|error| {
-                crate::EngineError::storage_failure(format!(
-                    "native maintenance plan failed: {error}"
-                ))
-            })
+        let plan = zg_zvec_fp16::maintenance_plan(collection).map_err(|error| {
+            crate::EngineError::storage_failure(format!("native maintenance plan failed: {error}"))
+        })?;
+        Ok(Some((plan, segment_cap_docs(collection)?)))
     }
 
     /// Plans for every opened fragment collection (one per embedding model).
-    pub(super) fn plans(&self) -> EngineResult<Vec<(String, zg_zvec_fp16::MaintenancePlan)>> {
+    pub(super) fn plans(&self) -> EngineResult<Vec<(String, zg_zvec_fp16::MaintenancePlan, u64)>> {
         let indexes = self.ensure_indexes()?;
         let mut plans = Vec::with_capacity(indexes.len());
         for name in indexes.keys() {
             if let Some(plan) = self.maintenance_plan(name)? {
-                plans.push((name.clone(), plan));
+                plans.push((name.clone(), plan.0, plan.1));
             }
         }
         Ok(plans)

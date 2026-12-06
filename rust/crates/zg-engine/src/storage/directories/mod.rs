@@ -9,7 +9,8 @@ use zvec_rust::{Collection, CollectionSchema, DataType, Doc};
 use super::{
     path::{decode_path, encode_path},
     zvec::{
-        corrupt, doc_key, native, open_collection, scalar, string_field, u32_field, write_docs,
+        corrupt, doc_key, native, open_collection, scalar, segment_cap_docs, string_field,
+        u32_field, write_docs,
     },
 };
 use crate::{
@@ -27,12 +28,26 @@ pub(super) struct Directories {
 }
 
 impl Directories {
+    #[cfg(test)]
     pub(super) fn open(root: &Path, read_only: bool) -> EngineResult<Self> {
+        Self::open_with_segment_cap(
+            root,
+            read_only,
+            crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+        )
+    }
+
+    pub(super) fn open_with_segment_cap(
+        root: &Path,
+        read_only: bool,
+        segment_max_docs: u64,
+    ) -> EngineResult<Self> {
         Ok(Self {
             collection: Arc::new(open_collection(
                 &root.join("directories"),
                 directories_schema()?,
                 read_only,
+                segment_max_docs,
             )?),
             ids: Mutex::new(None),
             read_only,
@@ -143,12 +158,13 @@ impl Directories {
         native(self.collection.flush(), "flush directories")
     }
 
-    pub(super) fn maintenance_plan(&self) -> EngineResult<zg_zvec_fp16::MaintenancePlan> {
+    pub(super) fn maintenance_plan(&self) -> EngineResult<(zg_zvec_fp16::MaintenancePlan, u64)> {
         self.assert_writable()?;
-        native(
+        let plan = native(
             zg_zvec_fp16::maintenance_plan(&self.collection),
             "read directories maintenance plan",
-        )
+        )?;
+        Ok((plan, segment_cap_docs(&self.collection)?))
     }
 
     pub(super) fn build_indexes(&self) -> EngineResult<()> {

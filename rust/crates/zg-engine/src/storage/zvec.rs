@@ -242,6 +242,15 @@ fn open_native_collection(
 
 /// Replays an existing collection's WAL while the caller holds the exclusive
 /// storage lock and all readers for the collection have been dropped.
+pub(super) fn segment_cap_docs(collection: &Collection) -> EngineResult<u64> {
+    let schema = native(collection.schema(), "read collection schema")?;
+    let cap = schema.max_doc_count_per_segment();
+    if cap == 0 {
+        return Err(corrupt("native collection schema has a zero segment cap"));
+    }
+    Ok(cap)
+}
+
 pub(super) fn recover_collection(path: &Path) -> EngineResult<()> {
     if !directory_exists(path)? {
         return Err(corrupt(format!(
@@ -263,42 +272,20 @@ pub(super) fn open_collection(
     path: &Path,
     schema: CollectionSchema,
     read_only: bool,
+    segment_max_docs: u64,
 ) -> EngineResult<Collection> {
     if directory_exists(path)? {
         open_existing_collection(path, read_only)
     } else {
-        create_collection(path, schema, read_only)
+        create_collection(path, schema, read_only, segment_max_docs)
     }
-}
-
-/// Optional segment size cap for newly created collections. Existing
-/// collections keep the cap stored in their native schema; a rebuild picks
-/// this up. Default (unset) keeps the native 10M-doc cap.
-fn segment_cap_from_env() -> EngineResult<Option<u64>> {
-    let Some(raw) = std::env::var_os("ZG_SEGMENT_MAX_DOCS") else {
-        return Ok(None);
-    };
-    let text = raw.to_string_lossy();
-    let cap = text.parse::<u64>().map_err(|_| {
-        EngineError::invalid_argument(format!(
-            "ZG_SEGMENT_MAX_DOCS must be an integer, got {text:?}"
-        ))
-    })?;
-    if cap == 0 {
-        return Ok(None);
-    }
-    if cap < 1000 {
-        return Err(EngineError::invalid_argument(
-            "ZG_SEGMENT_MAX_DOCS must be at least 1000",
-        ));
-    }
-    Ok(Some(cap))
 }
 
 pub(super) fn create_collection(
     path: &Path,
     mut schema: CollectionSchema,
     read_only: bool,
+    segment_max_docs: u64,
 ) -> EngineResult<Collection> {
     if read_only {
         return Err(EngineError::not_found(format!(
@@ -312,12 +299,10 @@ pub(super) fn create_collection(
         options.set_read_only(read_only),
         "set collection access mode",
     )?;
-    if let Some(cap) = segment_cap_from_env()? {
-        native(
-            schema.set_max_doc_count_per_segment(cap),
-            "set segment size cap",
-        )?;
-    }
+    native(
+        schema.set_max_doc_count_per_segment(segment_max_docs),
+        "set segment size cap",
+    )?;
     native(
         Collection::create_and_open(text, &schema, Some(&options)),
         &format!("create collection {}", path.display()),

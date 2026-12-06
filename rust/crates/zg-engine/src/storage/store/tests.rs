@@ -3229,30 +3229,70 @@ fn e2_real_index_vector_equivalence() {
 }
 
 #[test]
-fn gc_policy_defaults_and_env_overrides_are_bounded() {
-    let defaults = gc_policy_with(65_536, |_| None);
+fn gc_policy_uses_persisted_config_or_native_legacy_cap() {
+    let defaults = crate::domain::MaintenanceConfig::default_for_new_index();
     assert_eq!(
-        defaults,
+        gc_policy(Some(&defaults), 65_536),
         GcPolicy {
             min_garbage: 0.40,
             min_efficiency: 0.50,
             budget_docs: 65_536,
         }
     );
-    let custom = gc_policy_with(65_536, |name| match name {
-        "ZVEC_GREP_GC_MIN_GARBAGE" => Some("0.55".to_owned()),
-        "ZVEC_GREP_GC_MIN_EFFICIENCY" => Some("0.70".to_owned()),
-        "ZVEC_GREP_GC_BUDGET_DOCS" => Some("10000".to_owned()),
-        _ => None,
-    });
-    assert_eq!(custom.min_garbage, 0.55);
-    assert_eq!(custom.min_efficiency, 0.70);
-    assert_eq!(custom.budget_docs, 10_000);
-    let invalid = gc_policy_with(65_536, |_| Some("nonsense".to_owned()));
-    assert_eq!(invalid.min_garbage, 0.40);
-    assert_eq!(invalid.budget_docs, 65_536);
-    let too_small = gc_policy_with(65_536, |name| {
-        (name == "ZVEC_GREP_GC_BUDGET_DOCS").then(|| "500".to_owned())
-    });
-    assert_eq!(too_small.budget_docs, 65_536);
+    let custom = crate::domain::MaintenanceConfig::new(32_768, 0.55, 0.70, 10_000)
+        .expect("valid custom config");
+    assert_eq!(
+        gc_policy(Some(&custom), 32_768),
+        GcPolicy {
+            min_garbage: 0.55,
+            min_efficiency: 0.70,
+            budget_docs: 10_000,
+        }
+    );
+    assert_eq!(
+        gc_policy(None, 20_000),
+        GcPolicy {
+            min_garbage: 0.40,
+            min_efficiency: 0.50,
+            budget_docs: 20_000,
+        }
+    );
+    assert!(crate::domain::MaintenanceConfig::new(999, 0.4, 0.5, 999).is_err());
+    assert!(crate::domain::MaintenanceConfig::new(65_536, f64::NAN, 0.5, 65_536).is_err());
+}
+
+#[test]
+fn configured_segment_cap_is_applied_to_every_new_native_collection() {
+    let directory = tempfile::tempdir().expect("workspace");
+    let cap = 16_384;
+    let config = crate::domain::MaintenanceConfig::new(cap, 0.4, 0.5, 8_192)
+        .expect("valid maintenance config");
+    let store = IndexStore::open_with_maintenance(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: directory.path().to_owned(),
+            embeddings: vec![schema()],
+        },
+        Some(config),
+    )
+    .expect("create configured index");
+    let caps = store
+        .read(|state| {
+            let (_, files) = state.files.maintenance_plan()?;
+            let (_, directories) = state.directories.maintenance_plan()?;
+            let (_, entities) = state.entities.maintenance_plan()?;
+            let fragments = state
+                .fragments
+                .plans()?
+                .into_iter()
+                .map(|(_, _, cap)| cap)
+                .collect::<Vec<_>>();
+            Ok((files, directories, entities, fragments))
+        })
+        .expect("read native caps");
+    assert_eq!(caps.0, cap);
+    assert_eq!(caps.1, cap);
+    assert_eq!(caps.2, cap);
+    assert!(!caps.3.is_empty());
+    assert!(caps.3.iter().all(|fragment_cap| *fragment_cap == cap));
+    store.close().expect("close index");
 }

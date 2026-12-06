@@ -18,6 +18,9 @@ cuda = [
     "ort/cuda",
 ]
 vulkan = ["llama-cpp-2/vulkan", "ort/webgpu"]
+# Experiment-only: allows a rebuild to seed one persisted maintenance config
+# from the ZG_SEGMENT_MAX_DOCS and ZVEC_GREP_GC_* benchmark environment.
+gc-cap-sweep = []
 # E4 experiment only: adds uncatalogued candidate GGUF entries for the
 # embedding-model selection benchmark. Never enabled in production builds.
 e4-experiment = []

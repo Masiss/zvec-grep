@@ -24,7 +24,7 @@ use crate::{
         },
     },
     domain::{
-        IndexDescriptor, IndexState, Workspace, WorkspaceLayout,
+        IndexDescriptor, IndexState, MaintenanceConfig, Workspace, WorkspaceLayout,
         model::{Device, EncryptedApiKey, ModelConfig},
     },
     models::{
@@ -245,10 +245,15 @@ impl WorkspaceIndexService {
                 storage_path: storage_path.clone(),
             },
         )?;
-        let storage = IndexStore::open(WorkspaceIndexStorageOptions::ReadWrite {
-            storage_path,
-            embeddings,
-        })?;
+        let maintenance_config = read_workspace_manifest(&requested_root, &layout)?
+            .and_then(|workspace| workspace.maintenance_config().cloned());
+        let storage = IndexStore::open_with_maintenance(
+            WorkspaceIndexStorageOptions::ReadWrite {
+                storage_path,
+                embeddings,
+            },
+            maintenance_config,
+        )?;
         let result = storage.finalize_writes();
         let close = storage.close();
         result?;
@@ -375,10 +380,13 @@ impl WorkspaceIndexService {
         } else {
             workspace.layout().index_dir()
         };
-        let storage = IndexStore::open(WorkspaceIndexStorageOptions::ReadWrite {
-            storage_path: storage_path.to_path_buf(),
-            embeddings: models.iter().map(|model| model.info().clone()).collect(),
-        })?;
+        let storage = IndexStore::open_with_maintenance(
+            WorkspaceIndexStorageOptions::ReadWrite {
+                storage_path: storage_path.to_path_buf(),
+                embeddings: models.iter().map(|model| model.info().clone()).collect(),
+            },
+            workspace.maintenance_config().cloned(),
+        )?;
         let writer = self.writers.register(
             crate::pipelines::indexed_search::writer::WriterSession::new(
                 storage,
@@ -967,6 +975,11 @@ fn index_workspace_state(
         configs,
         descriptor.fts(),
     )?;
+    let maintenance_config = if rebuilding || active.is_none() {
+        Some(MaintenanceConfig::for_new_index()?)
+    } else {
+        active.and_then(|workspace| workspace.maintenance_config().cloned())
+    };
     Workspace::new(
         source_root,
         layout.clone(),
@@ -976,7 +989,8 @@ fn index_workspace_state(
         active.map_or(now, Workspace::created_epoch_ms),
         now,
         IndexState::Enabled(Box::new(descriptor)),
-    )
+    )?
+    .with_maintenance_config(maintenance_config)
 }
 
 impl Default for WorkspaceIndexService {
