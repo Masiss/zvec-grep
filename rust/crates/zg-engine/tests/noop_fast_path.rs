@@ -95,6 +95,37 @@ async fn index_once(engine: &ZvecGrep, root: &Path) -> Result<IndexResult, zg_en
     engine.index(index_options(root)).await
 }
 
+async fn index_until_settled(
+    engine: &ZvecGrep,
+    root: &Path,
+) -> Result<(IndexResult, bool), zg_engine::EngineError> {
+    let manifest_before = manifest_bytes(root);
+    let marker = root.join(".zvec-grep/index/optimize.pending");
+    let mut deferred = false;
+    let mut last_busy = None;
+    for _ in 0..200 {
+        match index_once(engine, root).await {
+            Ok(result) => return Ok((result, deferred)),
+            Err(error) if error.code() == zg_engine::EngineError::RESOURCE_BUSY => {
+                deferred = true;
+                assert_eq!(
+                    manifest_bytes(root),
+                    manifest_before,
+                    "a deferred maintenance pass must not publish its manifest"
+                );
+                assert!(
+                    marker.exists(),
+                    "deferred maintenance must retain its marker"
+                );
+                last_busy = Some(error);
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(last_busy.expect("retry loop only ends after RESOURCE_BUSY"))
+}
+
 fn assert_no_changes(result: &IndexResult) {
     assert_eq!(result.files_added, 0, "added");
     assert_eq!(result.files_modified, 0, "modified");
@@ -182,17 +213,31 @@ async fn changed_files_take_the_full_path_and_publish() -> TestResult {
     index_once(&engine, root).await?;
     let updated_before = manifest_json(root)["updatedTime"].clone();
 
-    // Edit
+    // Edit. Under concurrent maintenance, a pass may return RESOURCE_BUSY
+    // after committing rows; the manifest must stay untouched until retry.
     let edited = root.join("src/Type1.cs");
     let mut source = fs::read_to_string(&edited)?;
     source.push_str("// trailing edit\n");
     fs::write(&edited, source)?;
-    let edited_result = index_once(&engine, root).await?;
-    assert_eq!(edited_result.files_modified, 1, "edit is indexed");
+    let (edited_result, edit_deferred) = index_until_settled(&engine, root).await?;
+    assert!(
+        edited_result.files_modified == 1 || edit_deferred,
+        "edit is indexed directly or through a deferred-publication retry"
+    );
     assert_ne!(
         manifest_json(root)["updatedTime"],
         updated_before,
         "a real change must publish"
+    );
+    let expected_hash = sha256_hex(&fs::read(&edited)?);
+    let edited_record = native_file_records(&root.join(".zvec-grep/index"))?
+        .into_iter()
+        .find(|record| record["relative_path"].to_string().contains("Type1.cs"))
+        .expect("stored record for the edited file");
+    assert_eq!(
+        edited_record["snapshot"]["content_hash"].as_str(),
+        Some(expected_hash.as_str()),
+        "a retry after deferred publication must retain the edited snapshot"
     );
 
     // Add
@@ -200,23 +245,49 @@ async fn changed_files_take_the_full_path_and_publish() -> TestResult {
         root.join("src/Added.cs"),
         "namespace Bench;\npublic class Added { }\n",
     )?;
-    let added_result = index_once(&engine, root).await?;
-    assert_eq!(added_result.files_added, 1, "addition is indexed");
+    let (added_result, add_deferred) = index_until_settled(&engine, root).await?;
+    assert!(
+        added_result.files_added == 1 || add_deferred,
+        "addition is indexed directly or through a deferred-publication retry"
+    );
+    let index_dir = root.join(".zvec-grep/index");
+    assert!(
+        native_file_records(&index_dir)?
+            .iter()
+            .any(|record| { record["relative_path"].to_string().contains("Added.cs") })
+    );
 
     // Rename
     fs::rename(root.join("src/Added.cs"), root.join("src/Renamed.cs"))?;
-    let renamed_result = index_once(&engine, root).await?;
-    assert_eq!(renamed_result.files_added, 1, "renamed target is added");
-    assert_eq!(renamed_result.files_deleted, 1, "renamed source is deleted");
+    let (renamed_result, rename_deferred) = index_until_settled(&engine, root).await?;
+    assert!(
+        (renamed_result.files_added == 1 && renamed_result.files_deleted == 1) || rename_deferred,
+        "rename is applied directly or through a deferred-publication retry"
+    );
+    let records = native_file_records(&index_dir)?;
+    assert!(
+        records
+            .iter()
+            .any(|record| record["relative_path"].to_string().contains("Renamed.cs"))
+    );
 
     // Delete
     fs::remove_file(root.join("src/Renamed.cs"))?;
-    let deleted_result = index_once(&engine, root).await?;
-    assert_eq!(deleted_result.files_deleted, 1, "deletion is applied");
+    let (deleted_result, delete_deferred) = index_until_settled(&engine, root).await?;
+    assert!(
+        deleted_result.files_deleted == 1 || delete_deferred,
+        "deletion is applied directly or through a deferred-publication retry"
+    );
+    let records = native_file_records(&index_dir)?;
+    assert!(
+        !records
+            .iter()
+            .any(|record| record["relative_path"].to_string().contains("Renamed.cs"))
+    );
 
     // And a following no-op still publishes nothing.
     let before = manifest_bytes(root);
-    let idle = index_once(&engine, root).await?;
+    let (idle, _) = index_until_settled(&engine, root).await?;
     assert_no_changes(&idle);
     assert_eq!(
         manifest_bytes(root),

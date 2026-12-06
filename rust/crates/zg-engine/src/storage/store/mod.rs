@@ -663,6 +663,7 @@ impl IndexStore {
                 ));
             }
             let directories = state.directories.ensure(file.relative_path())?;
+            state.write_generation = state.write_generation.wrapping_add(1);
             state.writes = state.writes.saturating_add(1);
             state.dirty |= DIRTY_FILES;
             state.files.put(file, &directories)
@@ -713,6 +714,7 @@ impl IndexStore {
     /// what queries open, so a bounded policy must not leave them unsealed.
     pub(crate) fn force_maintenance(&self) -> EngineResult<()> {
         self.write(|state| {
+            state.write_generation = state.write_generation.wrapping_add(1);
             state.forced_maintenance = true;
             Ok(())
         })
@@ -729,14 +731,11 @@ impl IndexStore {
             .maintenance
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(_lease) = MaintenanceLease::try_acquire() else {
-            return Ok(Vec::new());
-        };
         let work = self.write(|state| {
             if state.optimizing {
                 return Ok(None);
             }
-            if state.needs_optimize || state.dirty != 0 {
+            if state.needs_optimize || state.dirty != 0 || state.forced_maintenance {
                 state.needs_optimize = true;
                 state.optimizing = true;
                 write_record(&state.optimize_marker, b"")?;
@@ -755,8 +754,8 @@ impl IndexStore {
             return Ok(Vec::new());
         };
         let run = self.run_maintenance(&fragments, dirty, forced);
-        let (timings, acted) = match run {
-            Ok(run) => (run.timings, run.acted),
+        let (timings, acted, deferred) = match run {
+            Ok(run) => (run.timings, run.acted, run.deferred),
             Err(error) => {
                 let _ = self.write(|state| {
                     state.optimizing = false;
@@ -767,17 +766,37 @@ impl IndexStore {
         };
         self.write(|state| {
             state.optimizing = false;
-            state.forced_maintenance = false;
-            state.dirty &= !acted;
-            let pending = state.dirty != 0;
-            if state.write_generation == generation && !pending {
+            // A generation change means a concurrent writer/force request may
+            // have reused a dirty bit from this snapshot. Preserve all bits and
+            // the forced flag rather than clearing work that arrived in flight.
+            if state.write_generation == generation {
+                state.dirty &= !acted;
+                if deferred.is_none() {
+                    state.forced_maintenance = false;
+                }
+            }
+            if let Some(retained) = deferred {
+                state.dirty |= retained;
+            }
+            let settled = state.write_generation == generation
+                && state.dirty == 0
+                && !state.forced_maintenance
+                && deferred.is_none();
+            if settled {
                 fs::remove_file(&state.optimize_marker).map_err(|error| {
                     io_error("clear pending optimization", &state.optimize_marker, &error)
                 })?;
                 state.needs_optimize = false;
+            } else {
+                state.needs_optimize = true;
             }
             Ok(())
         })?;
+        if deferred.is_some() {
+            return Err(EngineError::resource_busy(
+                "maintenance action deferred because the machine-wide maintenance lease is busy; retry to settle the durable pending marker",
+            ));
+        }
         Ok(timings)
     }
 
@@ -871,6 +890,7 @@ impl IndexStore {
             return Ok(MaintenanceRun {
                 timings,
                 acted: dirty,
+                deferred: None,
             });
         }
 
@@ -980,6 +1000,19 @@ impl IndexStore {
             return Ok(MaintenanceRun {
                 timings,
                 acted: dirty,
+                deferred: None,
+            });
+        };
+
+        // The process-wide lease limits native maintenance actions only. Flush,
+        // forced fresh-build sealing, and settling a no-action pass are local
+        // correctness work and must not be skipped when another workspace acts.
+        let Some(_lease) = MaintenanceLease::try_acquire() else {
+            let retained = action.collection.bit();
+            return Ok(MaintenanceRun {
+                timings,
+                acted: dirty & !retained,
+                deferred: Some(retained),
             });
         };
 
@@ -1059,6 +1092,7 @@ impl IndexStore {
             Ok(()) => Ok(MaintenanceRun {
                 timings,
                 acted: dirty,
+                deferred: None,
             }),
             Err(error) if is_iterator_exclusion(&error) => {
                 timings.push(("index_optimize_deferred".to_owned(), Duration::ZERO));
@@ -1066,6 +1100,7 @@ impl IndexStore {
                 Ok(MaintenanceRun {
                     timings,
                     acted: dirty & !bit,
+                    deferred: Some(bit),
                 })
             }
             Err(error) => Err(error),
@@ -1172,7 +1207,10 @@ impl IndexStore {
 
 struct MaintenanceRun {
     timings: OptimizeStageTimings,
+    /// Dirty collection bits that have been flushed/settled and may be cleared.
     acted: u8,
+    /// Collection bit whose selected native action was deferred; keep it dirty.
+    deferred: Option<u8>,
 }
 
 struct PlanCandidate {
@@ -1380,12 +1418,25 @@ static MAINTENANCE_LEASE_TEST_FORCE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(test)]
+static MAINTENANCE_LEASE_TEST_BUSY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
 pub(crate) fn set_maintenance_lease_test_force(force: bool) {
     MAINTENANCE_LEASE_TEST_FORCE.store(force, std::sync::atomic::Ordering::Release);
 }
 
+#[cfg(test)]
+pub(crate) fn set_maintenance_lease_test_busy(busy: bool) {
+    MAINTENANCE_LEASE_TEST_BUSY.store(busy, std::sync::atomic::Ordering::Release);
+}
+
 impl MaintenanceLease {
     fn try_acquire() -> Option<Self> {
+        #[cfg(test)]
+        if MAINTENANCE_LEASE_TEST_BUSY.load(std::sync::atomic::Ordering::Acquire) {
+            return None;
+        }
         let mode = std::env::var_os("ZVEC_GREP_MAINTENANCE_LEASE");
         let mode = mode.as_deref().and_then(std::ffi::OsStr::to_str);
         // Tests bypass the real cross-process lease by default; setting the

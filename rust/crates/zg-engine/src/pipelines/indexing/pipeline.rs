@@ -204,7 +204,11 @@ pub(crate) async fn index_workspace(
         .storage
         .finalize_writes_detailed()
         .map_err(|error| {
-            EngineError::storage_failure(format!("failed to finalize index storage: {error}"))
+            if error.code() == EngineError::RESOURCE_BUSY {
+                error
+            } else {
+                EngineError::storage_failure(format!("failed to finalize index storage: {error}"))
+            }
         })?;
     timings.record("index_optimize", finalize_started.elapsed(), 1);
     // Stages run sequentially. Fragment maintenance happens outside the store

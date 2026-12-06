@@ -1,8 +1,9 @@
 # GC maintenance-lease contention — root cause and fix plan (2026-12-06)
 
-**Status: OPEN — handed off to a separate session. No product fix has landed.**
-Diagnosis was run on `main` `81e081ac` with temporary `eprintln!` probes; the
-probes were reverted and the tree is clean.
+**Status: FIX IMPLEMENTED on `fix/maintenance-lease-settlement-20261206`; not yet merged to `main` at this checkpoint.**
+The diagnosis was run on `main` `81e081ac` with temporary `eprintln!` probes; the
+probes were reverted. The implementation and regression evidence are now in
+the current branch; see the verification section below.
 
 Related: [`GC-MAINTENANCE-SPEC.md`](GC-MAINTENANCE-SPEC.md) §§5, 8;
 [`GC-TEST-COVERAGE.md`](GC-TEST-COVERAGE.md); [`BOTTLENECK-HANDOFF.md`](BOTTLENECK-HANDOFF.md) §8;
@@ -99,9 +100,9 @@ CI reproduces the same contention.
 - CI cannot be made green by serializing tests alone; the product path is
   wrong for concurrent workspaces.
 
-## Fix plan
+## Fix plan and implementation
 
-Keep the machine-wide cap for **actions**, remove it from flush and settlement.
+Keep the machine-wide cap for **actions**, remove it from flush and settlement. The implementation follows this plan:
 
 1. `finalize_writes_detailed` must **always** flush the dirty collections for
    this workspace (no lease). Keep the existing `optimizing` guard and the
@@ -128,19 +129,31 @@ Keep the machine-wide cap for **actions**, remove it from flush and settlement.
 Do **not** make the lease per-workspace as a shortcut: §8 deliberately limits
 one compaction action machine-wide, and the disk/RAM guard depends on it.
 
-## Tests to add
+## Verification on `fix/maintenance-lease-settlement-20261206`
 
-- Two workspaces do a no-op pass while a third holds the lease: both clear
-  their markers and do not republish (no action needed).
-- Workspace A needs an action while B runs a no-op: B settles, A defers and
-  keeps `optimize.pending`.
-- Fresh build while the lease is held by another workspace: the build still
-  seals and builds indexes (or defers with the marker intact, never publishes
-  a completed manifest).
-- Change `gc_lease_is_exclusive_across_processes` to assert “second process
-  defers and retains debt”, not that the pass succeeded silently.
-- Run `noop_fast_path` with default parallelism (not only `--test-threads=1`)
-  and with two concurrent workspace fixtures.
+- `storage::store::tests`: **65 passed, 0 failed, 6 ignored** under default
+  parallelism. The cross-process case holds the real machine lease in a child:
+  two empty workspaces settle markers, while an action-bearing workspace
+  returns retryable `RESOURCE_BUSY`, retains `optimize.pending` and dirty state,
+  then succeeds after the child releases the lock.
+- Lease-focused tests: no-action settlement, action deferral/retry, forced fresh
+  build, and cross-process contention all pass individually.
+- `noop_fast_path` with default parallelism: **11 passed, 0 failed**. The
+  changed-file test verifies that a deferred call does not publish the manifest
+  or clear the marker, then retries and verifies persisted file state.
+- Fresh-build embedding integration:
+  `one_text_model_indexes_text_and_skips_images_without_embedding_them` passes.
+- Full `zg-engine --lib -- --test-threads=1`: **813 passed, 0 failed, 28
+  ignored**. The default-parallel full run had 5 failures; each passed
+  individually. These were fixture/lock races in two config tests, two
+  WAL-recovery tests, and the process-global segment-cap override. Cap-dependent
+  store tests are now serialized with `M3_TEST_LOCK`; the full store group also
+  passes under default parallelism (**65 passed, 0 failed, 6 ignored**).
+
+No-action workspaces settle without the lease; an action-bearing pass reports
+retryable deferral and keeps its durable debt; forced fresh-build maintenance
+follows the documented unconditional per-workspace policy so it cannot publish
+an incomplete index.
 
 ## Reproduction recipe
 

@@ -16,6 +16,46 @@ impl Drop for SegmentCapGuard {
         set_segment_cap_for_test(0);
     }
 }
+
+struct MaintenanceLeaseBusyGuard;
+
+impl MaintenanceLeaseBusyGuard {
+    fn new() -> Self {
+        set_maintenance_lease_test_busy(true);
+        Self
+    }
+}
+
+impl Drop for MaintenanceLeaseBusyGuard {
+    fn drop(&mut self) {
+        set_maintenance_lease_test_busy(false);
+    }
+}
+
+struct MaintenanceLeaseForceGuard;
+
+impl MaintenanceLeaseForceGuard {
+    fn new() -> Self {
+        set_maintenance_lease_test_force(true);
+        Self
+    }
+}
+
+impl Drop for MaintenanceLeaseForceGuard {
+    fn drop(&mut self) {
+        set_maintenance_lease_test_force(false);
+    }
+}
+
+struct ChildProcessGuard(std::process::Child);
+
+impl Drop for ChildProcessGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 use crate::domain::SourcePath;
 use crate::domain::model::EmbeddingMetric;
 use crate::domain::{
@@ -1508,6 +1548,7 @@ fn partial_optimization_is_retried_on_the_same_store_and_after_reopening() {
 
 #[test]
 fn finalization_builds_every_model_index_in_reopened_flush_only_storage() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
     let home = tempfile::tempdir().expect("workspace");
     let _cap = SegmentCapGuard::new();
     let writer = open_multi_model(home.path());
@@ -1540,6 +1581,7 @@ fn finalization_builds_every_model_index_in_reopened_flush_only_storage() {
 
 #[test]
 fn finalization_preserves_replacements_and_deletions_after_reopen() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
     let home = tempfile::tempdir().expect("workspace");
     let _cap = SegmentCapGuard::new();
     let writer = open(home.path(), false);
@@ -3230,6 +3272,7 @@ fn e2_real_index_vector_equivalence() {
 
 #[test]
 fn gc_policy_uses_persisted_config_or_native_legacy_cap() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
     let defaults = crate::domain::MaintenanceConfig::default_for_new_index();
     assert_eq!(
         gc_policy(Some(&defaults), 65_536),
@@ -3263,6 +3306,7 @@ fn gc_policy_uses_persisted_config_or_native_legacy_cap() {
 
 #[test]
 fn configured_segment_cap_is_applied_to_every_new_native_collection() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
     let directory = tempfile::tempdir().expect("workspace");
     let cap = 16_384;
     let config = crate::domain::MaintenanceConfig::new(cap, 0.4, 0.5, 8_192)
@@ -3299,6 +3343,7 @@ fn configured_segment_cap_is_applied_to_every_new_native_collection() {
 
 #[test]
 fn legacy_native_segment_caps_survive_open_without_manifest_config() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
     let directory = tempfile::tempdir().expect("workspace");
     let cap = 10_000_000;
     let options = || WorkspaceIndexStorageOptions::ReadWrite {
@@ -3733,44 +3778,249 @@ fn gc_lease_child_holds_the_file_lock() {
     };
     let root = PathBuf::from(root);
     set_maintenance_lease_test_force(true);
-    let lease = MaintenanceLease::try_acquire().expect("child lease");
+    let _lease = MaintenanceLease::try_acquire().expect("child lease");
     fs::write(root.join("lease-ready"), b"ready").expect("signal lease ready");
     loop {
         std::thread::park();
-        drop(&lease);
     }
 }
 
 #[test]
 fn gc_lease_is_exclusive_across_processes() {
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
     let directory = tempfile::tempdir().expect("fixture directory");
     let root = directory.path().to_path_buf();
+
+    // Two pending but empty workspaces have no native action and must settle
+    // while another process holds the machine-wide lease.
+    let first_path = root.join("no-action-a");
+    let second_path = root.join("no-action-b");
+    let first = open(&first_path, false);
+    let second = open(&second_path, false);
+    for (storage, path) in [(&first, &first_path), (&second, &second_path)] {
+        storage
+            .write(|state| {
+                state.needs_optimize = true;
+                state.dirty = DIRTY_ALL;
+                write_record(&state.optimize_marker, b"")
+            })
+            .expect("seed no-action debt");
+        assert!(path.join("optimize.pending").exists());
+    }
+
+    // This workspace has a pending seal action that must be explicitly
+    // deferred (not silently reported complete) while the child owns the lock.
+    let action_path = root.join("action");
+    let action = open(&action_path, false);
+    let (first_file, first_entry) = fixture(
+        Some(&action),
+        "lease-cross-process-first",
+        "lease cross process first",
+        vec![1.0, 0.0, 0.0],
+    );
+    action
+        .replace_fixture_file(&first_file, std::slice::from_ref(&first_entry))
+        .expect("initial action write");
+    action.finalize_writes().expect("initial action finalize");
+    action.finalize_writes().expect("settle initial action");
+    let (second_file, second_entry) = fixture(
+        Some(&action),
+        "lease-cross-process-second",
+        "lease cross process second",
+        vec![0.0, 1.0, 0.0],
+    );
+    action
+        .replace_fixture_file(&second_file, std::slice::from_ref(&second_entry))
+        .expect("write needing action");
+
     let ready = root.join("lease-ready");
-    let mut child = std::process::Command::new(std::env::current_exe().expect("test executable"))
-        .args(["--exact", GC_LEASE_CHILD, "--nocapture", "--test-threads=1"])
-        .env("ZG_TEST_GC_LEASE_ROOT", &root)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .expect("spawn lease child");
+    let mut child = ChildProcessGuard(
+        std::process::Command::new(std::env::current_exe().expect("test executable"))
+            .args(["--exact", GC_LEASE_CHILD, "--nocapture", "--test-threads=1"])
+            .env("ZG_TEST_GC_LEASE_ROOT", &root)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn lease child"),
+    );
     let deadline = Instant::now() + Duration::from_secs(30);
     while !ready.exists() {
         assert!(
-            child.try_wait().expect("child status").is_none() && Instant::now() < deadline,
+            child.0.try_wait().expect("child status").is_none() && Instant::now() < deadline,
             "lease child did not acquire the lock"
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-    set_maintenance_lease_test_force(true);
+
+    let _force = MaintenanceLeaseForceGuard::new();
     assert!(
         MaintenanceLease::try_acquire().is_none(),
         "a second process must not acquire the maintenance lease"
     );
-    child.kill().expect("kill lease child");
-    assert!(!child.wait().expect("reap lease child").success());
+    first
+        .finalize_writes()
+        .expect("first no-action workspace settles");
+    second
+        .finalize_writes()
+        .expect("second no-action workspace settles");
+    assert!(!first_path.join("optimize.pending").exists());
+    assert!(!second_path.join("optimize.pending").exists());
+
+    let error = action
+        .finalize_writes()
+        .expect_err("action owner must report retryable deferral");
+    assert_eq!(error.code(), EngineError::RESOURCE_BUSY);
+    assert!(error.is_retryable());
+    assert!(action_path.join("optimize.pending").exists());
+    let (dirty, pending) = action
+        .read(|state| Ok((state.dirty, state.needs_optimize)))
+        .expect("deferred action state");
+    assert_ne!(dirty & DIRTY_FRAGMENTS, 0);
+    assert!(pending);
+
+    child.0.kill().expect("kill lease child");
+    assert!(!child.0.wait().expect("reap lease child").success());
     let after = MaintenanceLease::try_acquire().expect("lease after child exit");
     drop(after);
-    set_maintenance_lease_test_force(false);
+    action
+        .finalize_writes()
+        .expect("retry deferred action after lease release");
+    assert!(!action_path.join("optimize.pending").exists());
+
+    first.close().expect("close first");
+    second.close().expect("close second");
+    action.close().expect("close action workspace");
+}
+
+#[test]
+fn no_action_passes_settle_without_machine_lease() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let first_dir = tempfile::tempdir().expect("first workspace");
+    let second_dir = tempfile::tempdir().expect("second workspace");
+    let first_marker = first_dir.path().join("optimize.pending");
+    let second_marker = second_dir.path().join("optimize.pending");
+    // Simulate durable retry markers whose plans now contain no eligible action.
+    let first = open(first_dir.path(), false);
+    let second = open(second_dir.path(), false);
+    for storage in [&first, &second] {
+        storage
+            .write(|state| {
+                state.needs_optimize = true;
+                state.dirty = DIRTY_ALL;
+                write_record(&state.optimize_marker, b"")
+            })
+            .expect("seed settled maintenance debt");
+    }
+    let _busy = MaintenanceLeaseBusyGuard::new();
+    first
+        .finalize_writes()
+        .expect("no-action first workspace should settle while lease is busy");
+    second
+        .finalize_writes()
+        .expect("no-action second workspace should settle while lease is busy");
+    assert!(!first_marker.exists(), "first marker should be settled");
+    assert!(!second_marker.exists(), "second marker should be settled");
+    assert_eq!(first.read(|state| Ok(state.dirty)).expect("first state"), 0);
+    assert_eq!(
+        second.read(|state| Ok(state.dirty)).expect("second state"),
+        0
+    );
+    drop(_busy);
+    first.close().expect("close first");
+    second.close().expect("close second");
+}
+
+#[test]
+fn busy_action_flushes_and_retains_retryable_debt() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let _cap = SegmentCapGuard::new();
+    let directory = tempfile::tempdir().expect("workspace");
+    let storage = open(directory.path(), false);
+    let (first, first_entry) = fixture(
+        Some(&storage),
+        "lease-action-first",
+        "lease action first",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&first, std::slice::from_ref(&first_entry))
+        .expect("initial write");
+    storage.finalize_writes().expect("initial finalize");
+    storage.finalize_writes().expect("settle initial action");
+
+    let (second, second_entry) = fixture(
+        Some(&storage),
+        "lease-action-second",
+        "lease action second",
+        vec![0.0, 1.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&second, std::slice::from_ref(&second_entry))
+        .expect("second write");
+    let marker = directory.path().join("optimize.pending");
+    {
+        let _busy = MaintenanceLeaseBusyGuard::new();
+        let error = storage
+            .finalize_writes()
+            .expect_err("selected action should defer while lease is busy");
+        assert_eq!(error.code(), EngineError::RESOURCE_BUSY);
+        assert!(error.is_retryable());
+        assert!(marker.exists(), "deferred action must retain its marker");
+        assert_eq!(storage.list_files().expect("flushed file rows").len(), 2);
+        let (dirty, needs_optimize, optimizing) = storage
+            .read(|state| Ok((state.dirty, state.needs_optimize, state.optimizing)))
+            .expect("deferred state");
+        assert_ne!(dirty & DIRTY_FRAGMENTS, 0, "acted collection stays dirty");
+        assert!(needs_optimize, "retry intent remains set");
+        assert!(!optimizing, "deferred finalization releases its local gate");
+    }
+    storage
+        .finalize_writes()
+        .expect("retry after lease becomes available");
+    assert!(!marker.exists(), "successful retry clears the marker");
+    let hits = storage
+        .search_fts("lease action second", 10, None)
+        .expect("query after retry");
+    assert!(
+        hits.iter().any(|hit| hit.file_id == second.id()),
+        "the retried action must leave the second file searchable"
+    );
+    storage.close().expect("close");
+}
+
+#[test]
+fn forced_fresh_index_maintenance_bypasses_machine_lease() {
+    let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
+    let directory = tempfile::tempdir().expect("workspace");
+    let storage = open(directory.path(), false);
+    storage
+        .force_maintenance()
+        .expect("force initial maintenance");
+    let (file, entry) = fixture(
+        Some(&storage),
+        "lease-forced-fresh",
+        "lease forced fresh vector",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write fresh index");
+    let marker = directory.path().join("optimize.pending");
+    let _busy = MaintenanceLeaseBusyGuard::new();
+    storage
+        .finalize_writes()
+        .expect("forced fresh-index maintenance must bypass the global lease");
+    assert!(
+        !marker.exists(),
+        "fresh index should not leave a debt marker"
+    );
+    assert_eq!(
+        storage
+            .search_vector("fixture/fixture-model", &[1.0, 0.0, 0.0], 10, None)
+            .expect("query fresh vector index")
+            .len(),
+        1
+    );
 }
