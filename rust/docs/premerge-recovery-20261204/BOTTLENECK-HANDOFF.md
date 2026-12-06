@@ -234,6 +234,10 @@ Directory: `rust/docs/premerge-recovery-20261204/`
 - `GC-DESIGN.md` — design, spike, stage 2, ROI correction, policy
 - `GC-MAINTENANCE-SPEC.md` — implementation contract (some §13 "remaining"
   notes are older than the final code; reconcile before treating as spec)
+- `GC-LEASE-CONTENTION-20261206.md` — root cause and fix plan for the global
+  maintenance-lease skip (open; separate session)
+- `SEGMENT-CAP-SWEEP-20261206.md` — cap-config candidate and ws2 sweep
+  (only on `experiment/segment-cap-config-sweep-20261206`, not main)
 - `GC-IMPACT-ANALYSIS.md`, `GC-DESIGN-REVIEW.md`
 - `receipts/` — raw logs/patches/measurements
 
@@ -297,6 +301,13 @@ tests are fixed or explicitly triaged.
    the printed JSON errors. Then fix `rust quality` dead code/context lints or
    explicitly relax the quality gate; decide whether the ORT audit job should be
    removed or repointed. Do not report "native success" from a cached run.
+   **Update 2026-12-06:** the native SDK is green (GCC 10, glibc 2.31). `rust
+   quality` is red only on the known npm `llama-cpp-sys` fallback test. `rust
+   test` is red because of a real product defect: `finalize_writes_detailed`
+   takes the machine-wide maintenance lease before flushing and returns `Ok`
+   when it is busy, so marker settlement and fresh-build seal/build are
+   skipped. Root cause, evidence and fix plan: `GC-LEASE-CONTENTION-20261206.md`.
+   Fix it before merging any of the branches below.
 2. **P0 — OPEN DECISION, NOT CHOSEN: production segment cap.** There are three
    distinct controls and they do not agree:
    - `segment_cap_docs()` in the planner defaults to 65,536 and is used for
@@ -316,6 +327,13 @@ tests are fixed or explicitly triaged.
      be partitioned without a rebuild. More invasive; not implemented.
 
    Do not record A or B as chosen until the owner says so.
+   **Update 2026-12-06:** an uncommitted candidate implementing A (persisted
+   `MaintenanceConfig`, GC layout v2, explicit `INDEX_INCOMPATIBLE` on a
+   native/config mismatch, `gc-cap-sweep` feature) plus the four-cap ws2 sweep
+   was committed and pushed as `experiment/segment-cap-config-sweep-20261206`
+   (`05f97139`). It is not merged; the report is
+   `rust/docs/premerge-recovery-20261204/SEGMENT-CAP-SWEEP-20261206.md` on that
+   branch.
 3. **P1 — release native SDK.** The release path (`native/ci-sdk.sh`, Ubuntu
    20.04) must produce and verify a glibc 2.31 SDK with GCC 10. Do not commit a
    host-built lib; check GLIBC with `native/verify.sh`. Decide whether to cache

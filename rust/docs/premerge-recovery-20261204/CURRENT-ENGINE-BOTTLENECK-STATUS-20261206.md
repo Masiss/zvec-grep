@@ -22,6 +22,13 @@ rather than main. In particular, the trust-record fast path, direct E1
 `bounded:4` policy, ASCII WordPiece fast path, and cgroup-aware native sizing
 must not be reported as mainline fixes.
 
+**Open defect (2026-12-06):** the maintenance lease is acquired before the
+per-workspace flush in `finalize_writes_detailed`, and a busy lease makes the
+pass return `Ok` without settling the marker or running forced fresh-build
+maintenance. This is the root cause of the four nondeterministic CI test
+failures on `50967b47`; see
+[`GC-LEASE-CONTENTION-20261206.md`](GC-LEASE-CONTENTION-20261206.md).
+
 ## Mainline disposition
 
 | Bottleneck / fix | Current status | Evidence and limits |

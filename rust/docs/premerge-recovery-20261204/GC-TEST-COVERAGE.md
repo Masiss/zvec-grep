@@ -111,6 +111,11 @@ assumption.
   maintenance marker that is not cleared, so this is a published-state /
   freshness race, not an action-selection bug. Do not cite the no-op suite as
   green until it is stable under parallel load.
+  **Root cause identified:** `finalize_writes_detailed` takes the machine-wide
+  maintenance lease before doing any work and returns `Ok` when it is busy, so
+  the flush, marker clearing and forced fresh-build seal are silently skipped.
+  See [`GC-LEASE-CONTENTION-20261206.md`](GC-LEASE-CONTENTION-20261206.md) for
+  the failure chain, evidence and the fix plan (handed to a separate session).
 - Real-corpus native FTS reducer error: fixed by native patches 0006/0007.
 
 ## Commands used locally

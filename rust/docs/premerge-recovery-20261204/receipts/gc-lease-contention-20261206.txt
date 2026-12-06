@@ -1,0 +1,105 @@
+# GC maintenance-lease contention — local diagnostic evidence (2026-12-06)
+
+Status: temporary diagnostics, reverted before commit. Tree: main 81e081ac.
+Patched SDK: /home/masis/src/zvec-grep/.local/native/zvec-native-build
+(host build; GLIBC 2.44, local testing only).
+
+Commands:
+
+  export ZVEC_LIB_DIR=/home/masis/src/zvec-grep/.local/native/zvec-native-build/lib
+  export ORT_DYLIB_PATH=$HOME/.local/lib/libonnxruntime.so.1
+  export LD_LIBRARY_PATH=$ZVEC_LIB_DIR:$LD_LIBRARY_PATH
+  export ZVEC_JIEBA_DICT_DIR=/home/masis/src/zvec-grep/native/prebuilt/jieba-dict
+
+  cargo test -p zg-engine --test noop_fast_path -- --nocapture
+  cargo test -p zg-engine --test noop_fast_path -- --test-threads=1
+
+## Parallel runs (default --test-threads = CPU count)
+
+  run1: FAILED. 8 passed; 3 failed  (same_size, pending_marker, changed_files)
+  run2: FAILED. 8 passed; 3 failed  (same_size, pending_marker, symbol_cursor)
+  run3: FAILED. 9 passed; 2 failed  (symbol_cursor, changed_files)
+  run4: FAILED. 8 passed; 3 failed  (repeated_noop, pending_marker, symbol_cursor)
+  run5: FAILED. 7 passed; 4 failed  (repeated_noop, pending_marker, same_size, ...)
+
+## Sequential runs
+
+  cargo test ... -- --test-threads=1
+  run1: ok. 11 passed; 0 failed (24.15 s)
+  run2: ok. 11 passed; 0 failed (23.04 s)
+  run3: ok. 11 passed; 0 failed (25.63 s)
+
+Each affected test passes 3/3 when run alone (`--exact`, no other tests).
+
+## Temporary diagnostic at the lease branch
+
+Inserted in `finalize_writes_detailed` before `return Ok(Vec::new())`:
+
+    let Some(_lease) = MaintenanceLease::try_acquire() else {
+        eprintln!(
+            "ZG-DIAG lease_busy who={}",
+            std::thread::current().name().unwrap_or("<unnamed>")
+        );
+        return Ok(Vec::new());
+    };
+
+Run diag3-1 (10 passed; 1 failed):
+
+    ZG-DIAG lease_busy who=pending_maintenance_marker_forces_a_full_pass
+    ZG-DIAG lease_busy who=real_symbol_cursor_survives_a_noop_and_dies_on_commit
+    ZG-DIAG lease_busy who=noop_pass_preserves_query_results_and_symbol_cursors
+    ZG-DIAG lease_busy who=storage_newer_than_the_manifest_republishes_instead_of_noop
+    ZG-DIAG lease_busy who=edit_racing_a_noop_pass_is_never_lost
+    ZG-DIAG lease_busy who=configuration_change_takes_the_full_path
+    ZG-DIAG lease_busy who=pending_maintenance_marker_forces_a_full_pass
+    test pending_maintenance_marker_forces_a_full_pass ... FAILED
+
+Run diag3-2 (9 passed; 2 failed):
+
+    ZG-DIAG lease_busy who=pending_maintenance_marker_forces_a_full_pass
+    ZG-DIAG lease_busy who=real_symbol_cursor_survives_a_noop_and_dies_on_commit
+    ZG-DIAG lease_busy who=changed_files_take_the_full_path_and_publish
+    ZG-DIAG lease_busy who=noop_pass_preserves_query_results_and_symbol_cursors
+    ZG-DIAG lease_busy who=concurrent_index_calls_are_serialized_by_the_workspace_lock
+    ZG-DIAG lease_busy who=unfinished_files_block_the_fast_path
+    test pending_maintenance_marker_forces_a_full_pass ... FAILED
+    test real_symbol_cursor_survives_a_noop_and_dies_on_commit ... FAILED
+
+## Marker test sequence (plan diagnostics)
+
+    ZG-DIAG preflight who=pending... debt=false recovery=false manifest_matches=false
+    ZG-DIAG plan_diff who=pending... candidates=7 deleted=0 unchanged=0 current=true scanned=7
+    ZG-DIAG preflight who=pending... debt=true recovery=false manifest_matches=true
+    ZG-DIAG plan_diff who=pending... candidates=0 deleted=0 unchanged=7 current=true scanned=7
+    (finalize: lease_busy -> returns before touching the marker)
+    test pending_maintenance_marker_forces_a_full_pass ... FAILED
+      "the maintenance pass must settle and clear the marker"
+
+## The one genuine row_newer (control test, not a failure cause)
+
+Only `storage_newer_than_the_manifest_republishes_instead_of_noop` produced a
+row newer than the manifest; that test intends to create that state:
+
+    ZG-DIAG row_newer who=storage_newer_than_the_manifest_republishes_instead_of_noop
+      path=src/Type4.cs indexed=1796543197194 published=1796543195360 delta_ms=1834
+    ZG-DIAG preflight_plan ... has_work=false current=false scanned=7 unchanged=7
+
+No other test produced a `row_newer` line; the preflight freshness check is not
+the cause of the failing no-op tests.
+
+## CI evidence
+
+Run 47619951084, main 50967b47 (Bin CI), `rust test (ubuntu-latest)`:
+
+    one_text_model_indexes_text_and_skips_images_without_embedding_them ... FAILED
+      engine_storage.rs:1754
+    changed_files_take_the_full_path_and_publish ... FAILED
+      noop_fast_path.rs:221
+    real_symbol_cursor_survives_a_noop_and_dies_on_commit ... FAILED
+    same_size_same_mtime_edit_keeps_the_documented_fast_skip ... FAILED
+      noop_fast_path.rs:409
+      "the metadata fast path must not publish"
+      updatedTime 1796541980458 -> 1796541981003
+
+`native SDK (linux x64, glibc 2.31)` was green. `rust quality` failed on the
+known npm llama-cpp-sys fallback test, not GC.

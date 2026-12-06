@@ -39,6 +39,8 @@ re-assessment and fixed in `7e580ae0` (D3 §3b).
 | [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md) | current-main disposition of GC, pipeline, and native-build findings |
 | [bottleneck/GC handoff](BOTTLENECK-HANDOFF.md) | latest execution checkpoint; mandatory-GC design, open segment-cap P0, and CI status |
 | [pipeline profile audit](../index-engine-pipeline-profile-audit-20261204.md) | archived cold/incremental stage profile; based on `e783d594` plus audit instrumentation and ASCII tokenizer fast path |
+| [GC maintenance-lease contention](GC-LEASE-CONTENTION-20261206.md) | root cause of the nondeterministic no-op/fresh-build failures, with evidence and the fix plan; **open for a separate session** |
+| [segment-cap sweep](https://github.com/Masiss/zvec-grep/blob/experiment/segment-cap-config-sweep-20261206/rust/docs/premerge-recovery-20261204/SEGMENT-CAP-SWEEP-20261206.md) | candidate maintenance-config/cap fix and the four-cap ws2 sweep; lives on `experiment/segment-cap-config-sweep-20261206`, not main |
 | `receipts/` | raw `.out`/`.time` files, query parity lists, binary hashes (`MANIFEST.md`), E1 hardening checks |
 
 At the time of this audit, follow-ups had started on separate branches:
