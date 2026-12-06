@@ -3557,7 +3557,6 @@ fn gc_kill_during_maintenance_child() {
         .replace_fixture_file(&file, std::slice::from_ref(&entry))
         .expect("child write");
     set_dirty_optimize_test_hook(30_000, false);
-    fs::write(root.join("gc-ready"), b"ready").expect("signal ready");
     storage.finalize_writes().expect("child maintenance starts");
     loop {
         std::thread::park();
@@ -3569,7 +3568,11 @@ fn gc_kill_during_maintenance_reopens_and_settles() {
     let _guard = M3_TEST_LOCK.lock().expect("M3 test lock");
     let directory = tempfile::tempdir().expect("fixture directory");
     let root = directory.path().to_path_buf();
-    let ready = root.join("gc-ready");
+    // Wait for the durable marker: it is written before maintenance work
+    // starts, so its presence proves the kill lands inside the maintenance
+    // window instead of racing the write that precedes the marker.
+    let storage_path = root.join("storage");
+    let marker = storage_path.join("optimize.pending");
     let log = root.join("gc-child.log");
     let log_file = fs::File::create(&log).expect("child log");
     let mut child = std::process::Command::new(std::env::current_exe().expect("test executable"))
@@ -3581,7 +3584,7 @@ fn gc_kill_during_maintenance_reopens_and_settles() {
         .spawn()
         .expect("spawn GC child");
     let deadline = Instant::now() + Duration::from_secs(30);
-    while !ready.exists() {
+    while !marker.exists() {
         assert!(
             child.try_wait().expect("child status").is_none() && Instant::now() < deadline,
             "GC child did not reach maintenance: {}",
@@ -3591,9 +3594,8 @@ fn gc_kill_during_maintenance_reopens_and_settles() {
     }
     child.kill().expect("kill GC child");
     assert!(!child.wait().expect("reap GC child").success());
-    let storage_path = root.join("storage");
     assert!(
-        storage_path.join("optimize.pending").exists(),
+        marker.exists(),
         "a killed maintenance pass must leave durable debt"
     );
 
