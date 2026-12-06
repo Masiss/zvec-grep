@@ -1,0 +1,15 @@
+diff --git a/src/db/index/segment/segment_helper.cc b/src/db/index/segment/segment_helper.cc
+--- a/src/db/index/segment/segment_helper.cc
++++ b/src/db/index/segment/segment_helper.cc
+@@ -96,6 +96,11 @@ class RowIdFilter : public IndexFilter {
+ };
+ 
+ Status SegmentHelper::ExecuteCompactTask(CompactTask &task) {
++  if (task.drop_only_) {
++    // Every row in the inputs is dead: the commit removes the input metadata
++    // and the publish step destroys the directories. No output is created.
++    return Status::OK();
++  }
+   // input
+   auto collection_path = task.collection_path_;
+   auto schema = task.schema_;

@@ -1,0 +1,31 @@
+diff --git a/src/db/index/segment/segment_helper.h b/src/db/index/segment/segment_helper.h
+index 2c48179..47e9dfc 100644
+--- a/src/db/index/segment/segment_helper.h
++++ b/src/db/index/segment/segment_helper.h
+@@ -56,14 +56,15 @@ struct CompactTask {
+               const CollectionSchema::Ptr &schema,
+               const std::vector<Segment::Ptr> &input_segments,
+               SegmentID output_segment_id, const IndexFilter::Ptr filter,
+-              bool forward_use_parquet, int concurrency)
++              bool forward_use_parquet, int concurrency, bool drop_only = false)
+       : collection_path_(collection_path),
+         schema_(schema),
+         input_segments_(input_segments),
+         output_segment_id_(output_segment_id),
+         filter_(std::move(filter)),
+         forward_use_parquet_(forward_use_parquet),
+-        concurrency_(concurrency) {}
++        concurrency_(concurrency),
++        drop_only_(drop_only) {}
+ 
+   const std::string collection_path_;
+   const CollectionSchema::Ptr schema_;
+@@ -74,6 +75,8 @@ struct CompactTask {
+   const IndexFilter::Ptr filter_;
+   bool forward_use_parquet_;
+   int concurrency_;
++  //! Retire the input segments without copying live rows (all rows are dead).
++  bool drop_only_{false};
+ 
+   // output
+   SegmentMeta::Ptr output_segment_meta_;
