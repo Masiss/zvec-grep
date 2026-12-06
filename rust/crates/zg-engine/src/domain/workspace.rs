@@ -98,7 +98,6 @@ impl MaintenanceConfig {
         )
     }
 
-    #[cfg(any(test, feature = "gc-cap-sweep"))]
     pub(crate) fn new(
         segment_max_docs: u64,
         gc_min_garbage: f64,
