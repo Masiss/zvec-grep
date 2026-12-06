@@ -7,6 +7,8 @@
 
 mod support;
 
+use support::index_with_retry;
+
 use std::{fs, sync::atomic::Ordering};
 
 use support::{
@@ -33,7 +35,7 @@ async fn binary_content_is_skipped_then_settles_and_reindexes_as_text()
     configure_remote_model(root, server.address)?;
     let engine = ZvecGrep::new();
 
-    let first = engine.index(index_options(root)).await?;
+    let first = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(first.files_failed, 0, "binary content is not a failure");
     assert_eq!(first.skipped_counts.get("binary").copied(), Some(1));
     assert!(
@@ -62,7 +64,7 @@ async fn binary_content_is_skipped_then_settles_and_reindexes_as_text()
     // The settled skip is not new work, not a retry, and needs no new vectors.
     let embeddings = server.inputs.load(Ordering::Acquire);
     let requests = server.requests.load(Ordering::Acquire);
-    let second = engine.index(index_options(root)).await?;
+    let second = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(second.files_added, 0);
     assert_eq!(second.files_modified, 0);
     assert_eq!(second.files_failed, 0);
@@ -73,7 +75,7 @@ async fn binary_content_is_skipped_then_settles_and_reindexes_as_text()
 
     // Rewriting the path as text must index it again.
     fs::write(root.join("logo.txt"), "now it is readable text\n")?;
-    let third = engine.index(index_options(root)).await?;
+    let third = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(third.files_failed, 0);
     assert_eq!(third.skipped_counts.get("binary").copied().unwrap_or(0), 0);
     assert_eq!(third.entities_created, 1);
@@ -105,7 +107,7 @@ async fn malformed_bom_stays_a_retried_failure() -> Result<(), Box<dyn std::erro
     configure_remote_model(root, server.address)?;
     let engine = ZvecGrep::new();
 
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(indexed.files_failed, 1);
     assert!(
         indexed

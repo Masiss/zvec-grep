@@ -430,16 +430,16 @@ impl IndexStore {
             u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
         );
         assert_usable(&state)?;
-        let writes_before = state.writes;
-        let dirty_before = state.dirty;
-        let result = operation(&mut state);
-        if result.is_ok() && (state.writes != writes_before || state.dirty != dirty_before) {
-            // Storage changed, so a record of the pre-change verify no longer
-            // describes it. The record's tree fingerprint also covers partial
-            // native writes, but removing it here is the explicit contract.
-            let _ = crate::storage::health::remove(&shared.path);
+        if state.writes == 0 {
+            // Invalidate before entering the operation: a native write can
+            // partially mutate storage and then return an error or crash. If we
+            // waited for a successful return, the old trust record could
+            // survive that partial mutation and suppress the recovery probe.
+            let record = shared.path.join(crate::storage::health::FILE_NAME);
+            crate::storage::health::remove(&shared.path)
+                .map_err(|error| io_error("invalidate storage trust record", &record, &error))?;
         }
-        result
+        operation(&mut state)
     }
 
     /// Whether the entity and fragment collections were opened in this session.

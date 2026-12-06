@@ -1,6 +1,8 @@
 #[allow(dead_code)]
 mod support;
 
+use support::index_with_retry;
+
 use std::{fs, net::SocketAddr, path::Path, sync::atomic::Ordering};
 
 use serde_json::{Value, json};
@@ -110,13 +112,15 @@ async fn assert_incompatible_operations(
         assert_rebuild_error(&error);
         assert_manifest_unchanged(root, manifest)?;
     }
-    let error = engine
-        .index(IndexOptions {
+    let error = index_with_retry(
+        &engine,
+        IndexOptions {
             rebuild: false,
             ..options.clone()
-        })
-        .await
-        .expect_err("ordinary index must require an explicit rebuild");
+        },
+    )
+    .await
+    .expect_err("ordinary index must require an explicit rebuild");
     assert_rebuild_error(&error);
     assert_manifest_unchanged(root, manifest)?;
     let error = engine
@@ -174,7 +178,7 @@ async fn incompatible_versions_require_explicit_rebuild_across_public_operations
     let options = explicit_options(root, server.address);
     fs::write(root.join("note.txt"), "Orchard documentation.")?;
     let engine = ZvecGrep::new();
-    engine.index(options.clone()).await?;
+    index_with_retry(&engine, options.clone()).await?;
     let mut current = assert_current_index(&engine, root).await?;
     for version in [
         Some(json!(0)),
@@ -211,12 +215,14 @@ async fn incompatible_versions_require_explicit_rebuild_across_public_operations
         assert_eq!(server.requests.load(Ordering::Acquire), requests);
         assert_eq!(native_file_records(&index_path)?, old_records);
 
-        let rebuilt = engine
-            .index(IndexOptions {
+        let rebuilt = index_with_retry(
+            &engine,
+            IndexOptions {
                 rebuild: true,
                 ..options.clone()
-            })
-            .await?;
+            },
+        )
+        .await?;
         assert_eq!((rebuilt.files_added, rebuilt.files_failed), (1, 0));
         current = assert_current_index(&engine, root).await?;
         assert_ne!(current["storageGeneration"], generation);
@@ -294,13 +300,15 @@ async fn rebuilding_node_index_preserves_unrelated_files() -> TestResult {
 
     let signal = CancellationToken::new();
     signal.cancel();
-    let cancelled = engine
-        .index(IndexOptions {
+    let cancelled = index_with_retry(
+        &engine,
+        IndexOptions {
             signal: Some(signal),
             ..options.clone()
-        })
-        .await
-        .expect_err("cancelled rebuild must not publish");
+        },
+    )
+    .await
+    .expect_err("cancelled rebuild must not publish");
     assert_eq!(cancelled.code(), EngineError::CANCELLED);
     assert_manifest_unchanged(root, &manifest)?;
     assert_node_files_preserved(root)?;
@@ -312,8 +320,7 @@ async fn rebuilding_node_index_preserves_unrelated_files() -> TestResult {
 
     // Invalid staging paths must not affect the legacy index.
     fs::write(home.join("temp"), "cannot stage an index below a file")?;
-    let failed = engine
-        .index(options.clone())
+    let failed = index_with_retry(&engine, options.clone())
         .await
         .expect_err("failed stage creation must not publish");
     assert_ne!(failed.code(), EngineError::CANCELLED);
@@ -322,7 +329,7 @@ async fn rebuilding_node_index_preserves_unrelated_files() -> TestResult {
     assert_eq!(server.requests.load(Ordering::Acquire), 0);
     fs::remove_file(home.join("temp"))?;
 
-    let rebuilt = engine.index(options.clone()).await?;
+    let rebuilt = index_with_retry(&engine, options.clone()).await?;
     assert_eq!((rebuilt.files_added, rebuilt.files_failed), (1, 0));
     assert_eq!(server.inputs.load(Ordering::Acquire), 1);
     let current = assert_current_index(&engine, root).await?;

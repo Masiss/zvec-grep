@@ -12,7 +12,13 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use zg_engine::api::{index::IndexOptions, info::InfoOptions};
+use zg_engine::{
+    EngineError, ZvecGrep,
+    api::{
+        index::{IndexOptions, IndexResult},
+        info::InfoOptions,
+    },
+};
 
 pub fn native_file_records(index_path: &Path) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
     native_documents(&index_path.join("files"))?
@@ -78,6 +84,45 @@ pub fn index_options(root: &Path) -> IndexOptions {
         api_key: Some("local-test-key".into()),
         ..IndexOptions::default()
     }
+}
+
+/// Retry an indexing pass when another workspace owns the process-wide
+/// maintenance lease. Unit tests cover the deferred-debt contract directly;
+/// integration cases normally care about the eventual committed result.
+#[derive(Debug)]
+#[allow(dead_code)] // Some integration binaries use a more specific retry/assertion helper.
+pub struct RetriedIndexResult {
+    pub result: IndexResult,
+    pub deferred: bool,
+}
+
+impl std::ops::Deref for RetriedIndexResult {
+    type Target = IndexResult;
+
+    fn deref(&self) -> &Self::Target {
+        &self.result
+    }
+}
+
+#[allow(dead_code)] // Some integration binaries use a more specific retry/assertion helper.
+pub async fn index_with_retry(
+    engine: &ZvecGrep,
+    options: IndexOptions,
+) -> Result<RetriedIndexResult, EngineError> {
+    let mut deferred = false;
+    let mut last_busy = None;
+    for _ in 0..600 {
+        match engine.index(options.clone()).await {
+            Ok(result) => return Ok(RetriedIndexResult { result, deferred }),
+            Err(error) if error.code() == EngineError::RESOURCE_BUSY => {
+                deferred = true;
+                last_busy = Some(error);
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(last_busy.expect("retry loop only ends after RESOURCE_BUSY"))
 }
 
 pub fn info_options(root: &Path) -> InfoOptions {

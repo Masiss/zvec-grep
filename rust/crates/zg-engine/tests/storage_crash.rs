@@ -2,6 +2,8 @@
 //! Keep this separate so native lock descriptors are never inherited from other tests.
 mod support;
 
+use support::index_with_retry;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
@@ -45,7 +47,12 @@ async fn interrupted_file_fixture() -> TestResult {
         )?;
     }
     let engine = ZvecGrep::new();
-    assert_eq!(engine.index(index_options(&root)).await?.files_added, 4);
+    assert_eq!(
+        index_with_retry(&engine, index_options(&root))
+            .await?
+            .files_added,
+        4
+    );
     let index_path = engine.info(info_options(&root)).await?.index_path;
     engine.close();
     let identities = file_identities(&index_path)?;
@@ -119,12 +126,14 @@ async fn scoped_indexing_finishes_interrupted_updates_and_deletions_after_termin
         assert!(!paths.contains("src/update.txt"));
     }
     let inputs = server.inputs.load(Ordering::Acquire);
-    let resumed = engine
-        .index(IndexOptions {
+    let resumed = index_with_retry(
+        &engine,
+        IndexOptions {
             changes: vec![WorkspaceChange::Upsert(root.join("src/healthy.txt"))],
             ..index_options(&root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!(resumed.files_failed, 0);
     assert_eq!(resumed.files_deleted, 2);
     assert_eq!(

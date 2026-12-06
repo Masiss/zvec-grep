@@ -8,6 +8,8 @@
 
 mod support;
 
+use support::index_with_retry;
+
 use std::{fs, path::Path, sync::atomic::Ordering};
 
 use support::{
@@ -72,7 +74,7 @@ async fn unreadable_storage_rebuilds_instead_of_failing_or_claiming_success()
     let server = EmbeddingServer::start()?;
     configure_remote_model(root, server.address)?;
     let engine = ZvecGrep::new();
-    let first = engine.index(index_options(root)).await?;
+    let first = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(first.files_added, 2);
     let index_path = root.join(".zvec-grep").join("index");
     let embeddings_before = server.inputs.load(Ordering::Acquire);
@@ -80,7 +82,7 @@ async fn unreadable_storage_rebuilds_instead_of_failing_or_claiming_success()
 
     corrupt_collection(&index_path, "fragments_")?;
 
-    let recovered = engine.index(index_options(root)).await?;
+    let recovered = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(recovered.files_failed, 0, "recovery must not fail the pass");
     assert_eq!(
         recovered.files_added, 2,
@@ -98,7 +100,7 @@ async fn unreadable_storage_rebuilds_instead_of_failing_or_claiming_success()
     assert_eq!(info.index_status(), IndexStatus::Ready);
 
     // A healthy index is not rebuilt again.
-    let second = engine.index(index_options(root)).await?;
+    let second = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(second.files_added, 0);
     assert_eq!(second.files_unchanged, 2);
 
@@ -117,12 +119,17 @@ async fn damaged_files_table_is_detected_before_it_is_used()
     let server = EmbeddingServer::start()?;
     configure_remote_model(root, server.address)?;
     let engine = ZvecGrep::new();
-    assert_eq!(engine.index(index_options(root)).await?.files_added, 1);
+    assert_eq!(
+        index_with_retry(&engine, index_options(root))
+            .await?
+            .files_added,
+        1
+    );
 
     let index_path = root.join(".zvec-grep").join("index");
     corrupt_collection(&index_path, "files")?;
 
-    let recovered = engine.index(index_options(root)).await?;
+    let recovered = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(recovered.files_failed, 0);
     assert_eq!(recovered.files_added, 1, "damaged files table is rebuilt");
     assert_eq!(

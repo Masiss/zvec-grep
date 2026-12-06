@@ -6,6 +6,8 @@
 #[allow(dead_code)]
 mod support;
 
+use support::index_with_retry;
+
 use std::{fs, path::Path};
 
 use support::{
@@ -130,7 +132,7 @@ async fn csharp_exact_symbols_and_filters_survive_real_indexing() -> TestResult 
     write_fixtures(root)?;
 
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(indexed.files_failed, 0);
 
     // Exact-name enumeration returns every declaration, including partials.
@@ -318,7 +320,7 @@ async fn csharp_symbols_track_rename_delete_incremental_refresh_and_restart() ->
     configure_remote_model(root, server.address)?;
     write_fixtures(root)?;
     let engine = ZvecGrep::new();
-    engine.index(index_options(root)).await?;
+    index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(engine.symbols(symbols(root, "Order")).await?.total, 3);
 
     // Rename without changing declarations: path and range follow the file.
@@ -445,7 +447,7 @@ async fn exact_symbol_pages_are_complete_and_cursor_safe() -> TestResult {
         )?;
     }
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(indexed.files_failed, 0);
 
     let mut collected = Vec::new();
@@ -539,7 +541,7 @@ async fn exact_symbol_pages_are_complete_and_cursor_safe() -> TestResult {
         root.join("Many/W000.cs"),
         "namespace Many;\npublic class Widget { public void Renamed() { } }\n",
     )?;
-    let refreshed = engine.index(index_options(root)).await?;
+    let refreshed = index_with_retry(&engine, index_options(root)).await?;
     eprintln!(
         "REFRESH added={} modified={} deleted={} failed={}",
         refreshed.files_added,

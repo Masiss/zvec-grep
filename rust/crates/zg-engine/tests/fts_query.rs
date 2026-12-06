@@ -3,6 +3,8 @@
 #[allow(dead_code)]
 mod support;
 
+use support::index_with_retry;
+
 use support::{EmbeddingServer, configure_remote_model, index_options};
 use tempfile::tempdir;
 use zg_engine::{
@@ -62,7 +64,7 @@ async fn multi_term_fts_is_or_and_never_falls_back_to_all_documents()
         "namespace Demo;\npublic class Widget { public void Run() { } }\n",
     )?;
     let engine = ZvecGrep::new();
-    engine.index(index_options(root)).await?;
+    index_with_retry(&engine, index_options(root)).await?;
 
     assert!(fts_paths(&engine, root, "zzzz qqqq").await?.is_empty());
     assert!(fts_paths(&engine, root, "zzzz").await?.is_empty());

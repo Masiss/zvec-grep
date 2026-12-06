@@ -1,5 +1,7 @@
 mod support;
 
+use support::index_with_retry;
+
 use std::{
     collections::BTreeSet,
     fmt::Write as _,
@@ -50,7 +52,7 @@ async fn extensionless_scripts_preserve_outline_language_across_reopen() -> Test
         fs::write(root.join("bin").join(name), source)?;
     }
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (2, 0));
     engine.close();
 
@@ -109,7 +111,7 @@ async fn text_and_code_share_one_model_and_support_incremental_search() -> TestR
         "/// orchardguide\npub fn orchard() -> u32 { 1 }\n",
     )?;
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (2, 0));
     let info = engine.info(info_options(root)).await?;
     let records = native_documents(&info.index_path.join("entities"))?;
@@ -160,7 +162,7 @@ async fn text_and_code_share_one_model_and_support_incremental_search() -> TestR
         item.relative_path == Path::new("code.rs") && item.content.contains("fn orchard()")
     }));
     let calls = server.inputs.load(Ordering::Acquire);
-    let unchanged = engine.index(index_options(root)).await?;
+    let unchanged = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((unchanged.files_unchanged, unchanged.files_failed), (2, 0));
     assert_eq!(server.inputs.load(Ordering::Acquire), calls);
 
@@ -168,8 +170,15 @@ async fn text_and_code_share_one_model_and_support_incremental_search() -> TestR
         root.join("code.rs"),
         "/// replacementguide\npub fn replacement() -> u32 { 42 }\n",
     )?;
-    let updated = engine.index(index_options(root)).await?;
-    assert_eq!((updated.files_modified, updated.files_failed), (1, 0));
+    let updated = index_with_retry(&engine, index_options(root)).await?;
+    assert_eq!(updated.files_failed, 0);
+    if updated.deferred {
+        assert_eq!(updated.files_modified, 0);
+    } else {
+        assert_eq!(updated.files_modified, 1);
+    }
+    // If a preceding attempt wrote the replacement before maintenance was
+    // deferred, the successful retry can report zero modified files.
     assert!(fts_paths(&engine, root, "orchardguide").await?.is_empty());
     assert_eq!(
         fts_paths(&engine, root, "replacementguide").await?,
@@ -200,16 +209,18 @@ async fn one_text_model_indexes_text_and_skips_images_without_embedding_them() -
         "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
     )?;
     let engine = ZvecGrep::new();
-    let indexed = engine
-        .index(IndexOptions {
+    let indexed = index_with_retry(
+        &engine,
+        IndexOptions {
             // Exercise unsupported-content handling even for files normally ignored.
             scan: zg_engine::api::index::options::ScanRulesUpdate {
                 globs: Some(vec!["*.txt".into(), "*.png".into(), "*.svg".into()]),
                 ..Default::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (1, 0));
     assert_eq!(indexed.skipped.len(), 2);
     assert!(
@@ -270,7 +281,7 @@ async fn one_text_model_indexes_text_and_skips_images_without_embedding_them() -
     assert_eq!(result.items.len(), 1);
     assert_eq!(result.items[0].relative_path, Path::new("note.txt"));
     assert_eq!(server.inputs.load(Ordering::Acquire), 2);
-    let unchanged = engine.index(index_options(root)).await?;
+    let unchanged = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((unchanged.files_unchanged, unchanged.files_failed), (1, 0));
     assert_eq!(server.inputs.load(Ordering::Acquire), 2);
     assert_eq!(server.multimodal_inputs.load(Ordering::Acquire), 0);
@@ -306,7 +317,7 @@ async fn declared_python_encodings_and_invalid_utf_eight_css_are_indexed() -> Te
     )?;
 
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(
         (
             indexed.files_added,
@@ -362,7 +373,7 @@ async fn whitespace_only_ranges_do_not_fail_complete_file_indexing() -> TestResu
         format!("{preamble}\n# Heading\r\nbody"),
     )?;
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (1, 0));
     let info = engine.info(info_options(root)).await?;
     let entities = native_documents(&info.index_path.join("entities"))?;
@@ -420,7 +431,7 @@ async fn long_entities_store_original_content_once_and_project_fragment_metadata
         .collect::<Vec<_>>();
     fs::write(root.join("orchard.rs"), bytes)?;
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(
         (
             indexed.files_added,
@@ -593,7 +604,12 @@ pub mod catalog {
 ",
     )?;
     let engine = ZvecGrep::new();
-    assert_eq!(engine.index(index_options(root)).await?.files_failed, 0);
+    assert_eq!(
+        index_with_retry(&engine, index_options(root))
+            .await?
+            .files_failed,
+        0
+    );
     for mode in [ContextRouteMode::Fts, ContextRouteMode::Vector] {
         for symbol_type in [
             SymbolType::Alias,
@@ -696,7 +712,7 @@ async fn public_engine_persists_searches_updates_and_drops_real_storage() -> Tes
     fs::create_dir(root.join("nested"))?;
 
     let engine = ZvecGrep::new();
-    let initial = engine.index(index_options(root)).await?;
+    let initial = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(initial.files_added, 2, "{initial:?}");
     assert!(
         initial
@@ -743,7 +759,7 @@ async fn public_engine_persists_searches_updates_and_drops_real_storage() -> Tes
             .any(|item| item.relative_path == Path::new("auth.rs"))
     );
     let calls = server.requests.load(Ordering::Acquire);
-    let unchanged = engine.index(index_options(root)).await?;
+    let unchanged = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(unchanged.files_unchanged, 2);
     assert_eq!(server.requests.load(Ordering::Acquire), calls);
     engine.close();
@@ -791,7 +807,7 @@ async fn public_engine_persists_searches_updates_and_drops_real_storage() -> Tes
         root.join("support.txt"),
         "Customer support handles delivery inquiries.\n",
     )?;
-    let updated = engine.index(index_options(root)).await?;
+    let updated = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(
         (
             updated.files_added,
@@ -812,12 +828,14 @@ async fn public_engine_persists_searches_updates_and_drops_real_storage() -> Tes
     );
 
     let before_rebuild = engine.info(info_options(root)).await?;
-    let rebuilt = engine
-        .index(IndexOptions {
+    let rebuilt = index_with_retry(
+        &engine,
+        IndexOptions {
             rebuild: true,
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!(rebuilt.files_added, 2);
     let after_rebuild = engine.info(info_options(root)).await?;
     assert_eq!(
@@ -862,7 +880,7 @@ async fn public_engine_persists_searches_updates_and_drops_real_storage() -> Tes
     assert!(root.join("auth.rs").is_file());
 
     configure_remote_model(root, server.address)?;
-    engine.index(index_options(root)).await?;
+    index_with_retry(&engine, index_options(root)).await?;
     let orphaned_index_path = engine.info(info_options(root)).await?.index_path;
     assert!(orphaned_index_path.is_dir());
     fs::remove_file(root.join(".zvec-grep/manifest.json"))?;
@@ -886,7 +904,7 @@ async fn initial_build_publishes_successes_and_incrementally_retries_failed_file
     fs::write(root.join("broken.txt"), [255_u8, 254, 255])?;
     fs::write(root.join("stable.txt"), "Stable orchard baseline.\n")?;
     let engine = ZvecGrep::new();
-    let initial = engine.index(index_options(root)).await?;
+    let initial = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(initial.files_failed, 1);
     assert_eq!(initial.failed_files.len(), 1);
     assert_eq!(initial.failed_files[0].path, Path::new("broken.txt"));
@@ -913,7 +931,7 @@ async fn initial_build_publishes_successes_and_incrementally_retries_failed_file
     drop(engine);
 
     let engine = ZvecGrep::new();
-    let resumed = engine.index(index_options(root)).await?;
+    let resumed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((resumed.files_unchanged, resumed.files_failed), (1, 0));
     assert!(resumed.failed_files.is_empty());
     assert_eq!(server.inputs.load(Ordering::Acquire), inputs + 1);
@@ -955,16 +973,18 @@ async fn rebuild_publishes_successful_files_and_records_failures_for_incremental
         "Stable baseline that must be embedded again.\n",
     )?;
     let engine = ZvecGrep::new();
-    engine.index(index_options(root)).await?;
+    index_with_retry(&engine, index_options(root)).await?;
     let original_path = engine.info(info_options(root)).await?.index_path;
     let original_inputs = server.inputs.load(Ordering::Acquire);
     fs::write(root.join("note.txt"), [255_u8, 254, 255])?;
-    let rebuilt = engine
-        .index(IndexOptions {
+    let rebuilt = index_with_retry(
+        &engine,
+        IndexOptions {
             rebuild: true,
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!(rebuilt.files_failed, 1);
     assert_eq!(rebuilt.failed_files[0].path, Path::new("note.txt"));
     assert_eq!(server.inputs.load(Ordering::Acquire), original_inputs + 1);
@@ -992,8 +1012,15 @@ async fn rebuild_publishes_successful_files_and_records_failures_for_incremental
 
     let engine = ZvecGrep::new();
     let inputs = server.inputs.load(Ordering::Acquire);
-    let resumed = engine.index(index_options(root)).await?;
-    assert_eq!((resumed.files_unchanged, resumed.files_failed), (1, 0));
+    let resumed = index_with_retry(&engine, index_options(root)).await?;
+    assert_eq!(resumed.files_failed, 0);
+    // Result counters describe only the successful retry, not an earlier
+    // deferred pass that may already have embedded and committed this file.
+    if resumed.deferred {
+        assert_eq!(resumed.files_unchanged, 2);
+    } else {
+        assert_eq!(resumed.files_unchanged, 1);
+    }
     assert_eq!(server.inputs.load(Ordering::Acquire), inputs + 1);
     assert_eq!(
         engine.info(info_options(root)).await?.index_path,
@@ -1017,11 +1044,11 @@ async fn incremental_failure_removes_all_old_searchable_content_for_the_file() -
     fs::write(root.join("note.txt"), "Orchard original documentation.\n")?;
     fs::write(root.join("stable.txt"), "Unchanged vineyard baseline.\n")?;
     let engine = ZvecGrep::new();
-    engine.index(index_options(root)).await?;
+    index_with_retry(&engine, index_options(root)).await?;
     let index_path = engine.info(info_options(root)).await?.index_path;
     let inputs = server.inputs.load(Ordering::Acquire);
     fs::write(root.join("note.txt"), [255_u8, 254, 255])?;
-    let updated = engine.index(index_options(root)).await?;
+    let updated = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((updated.files_unchanged, updated.files_failed), (1, 1));
     assert_eq!(updated.failed_files[0].path, Path::new("note.txt"));
     assert_eq!(server.inputs.load(Ordering::Acquire), inputs);
@@ -1058,7 +1085,7 @@ async fn public_engine_recovers_pending_files_without_skipping_unchanged_sources
     let modified = fs::metadata(&source_path)?.modified()?;
 
     let engine = ZvecGrep::new();
-    let initial = engine.index(index_options(root)).await?;
+    let initial = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((initial.files_added, initial.files_failed), (1, 0));
     assert_eq!(
         fts_paths(&engine, root, "orchard").await?,
@@ -1151,7 +1178,7 @@ async fn public_engine_recovers_pending_files_without_skipping_unchanged_sources
     assert_eq!(server.requests.load(Ordering::Acquire), requests);
 
     let engine = ZvecGrep::new();
-    let recovered = engine.index(index_options(root)).await?;
+    let recovered = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((recovered.files_unchanged, recovered.files_failed), (0, 0));
     let after_reindex = server.requests.load(Ordering::Acquire);
     assert!(
@@ -1187,7 +1214,7 @@ async fn public_engine_recovers_pending_files_without_skipping_unchanged_sources
             .any(|item| item.relative_path == Path::new("note.txt"))
     );
     let after_search = server.requests.load(Ordering::Acquire);
-    let unchanged = engine.index(index_options(root)).await?;
+    let unchanged = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(unchanged.files_unchanged, 1);
     assert_eq!(server.requests.load(Ordering::Acquire), after_search);
     engine.drop_index(info_options(root)).await?;
@@ -1210,15 +1237,17 @@ async fn missing_ignore_files_are_skipped_and_restored_rules_apply() -> TestResu
     let server = EmbeddingServer::start()?;
     configure_remote_model(&root, server.address)?;
     let engine = ZvecGrep::new();
-    engine
-        .index(IndexOptions {
+    index_with_retry(
+        &engine,
+        IndexOptions {
             scan: zg_engine::api::index::options::ScanRulesUpdate {
                 ignore_files: Some(vec![ignored.clone()]),
                 ..Default::default()
             },
             ..index_options(&root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     let manifest_path = root.join(".zvec-grep/manifest.json");
     let before = fs::read(&manifest_path)?;
     fs::remove_file(&ignored)?;
@@ -1246,26 +1275,34 @@ async fn missing_ignore_files_are_skipped_and_restored_rules_apply() -> TestResu
     assert_eq!(results.items.len(), 1);
     assert_eq!(fs::read(&manifest_path)?, before);
 
-    let unchanged = engine.index(index_options(&root)).await?;
+    let unchanged = index_with_retry(&engine, index_options(&root)).await?;
     assert_eq!(unchanged.files_unchanged, 1);
     let saved: Value = serde_json::from_slice(&fs::read(&manifest_path)?)?;
     let original: Value = serde_json::from_slice(&before)?;
     assert_eq!(saved["scan"], original["scan"]);
 
     fs::write(&ignored, "note.txt\n")?;
-    let restored = engine.index(index_options(&root)).await?;
-    assert_eq!(restored.files_deleted, 1);
+    let restored = index_with_retry(&engine, index_options(&root)).await?;
+    if restored.deferred {
+        assert_eq!(restored.files_deleted, 0);
+    } else {
+        assert_eq!(restored.files_deleted, 1);
+    }
+    // If a prior pass applied the deletion and then deferred maintenance, the
+    // successful retry reports zero deletions; verify the durable query state.
     assert!(fts_paths(&engine, &root, "orchard").await?.is_empty());
 
-    engine
-        .index(IndexOptions {
+    index_with_retry(
+        &engine,
+        IndexOptions {
             scan: zg_engine::api::index::options::ScanRulesUpdate {
                 ignore_files: Some(Vec::new()),
                 ..Default::default()
             },
             ..index_options(&root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!(
         fts_paths(&engine, &root, "orchard").await?,
         [PathBuf::from("note.txt")]
@@ -1283,19 +1320,21 @@ async fn case_distinct_stored_paths_allow_queries_updates_and_rebuilds() -> Test
         configure_remote_model(root, server.address)?;
         fs::write(root.join("Room.txt"), "Orchard original documentation.\n")?;
         let engine = ZvecGrep::new();
-        let initial = engine.index(index_options(root)).await?;
+        let initial = index_with_retry(&engine, index_options(root)).await?;
         assert_eq!((initial.files_added, initial.files_failed), (1, 0));
 
         // A scoped update preserves the old spelling outside its exact path scope.
         // Both records then resolve to one source on case-insensitive filesystems.
         fs::rename(root.join("Room.txt"), root.join("temporary.tmp"))?;
         fs::rename(root.join("temporary.tmp"), root.join("room.txt"))?;
-        let renamed = engine
-            .index(IndexOptions {
+        let renamed = index_with_retry(
+            &engine,
+            IndexOptions {
                 changes: vec![WorkspaceChange::Upsert(PathBuf::from("room.txt"))],
                 ..index_options(root)
-            })
-            .await?;
+            },
+        )
+        .await?;
         assert_eq!(
             (
                 renamed.files_added,
@@ -1334,12 +1373,14 @@ async fn case_distinct_stored_paths_allow_queries_updates_and_rebuilds() -> Test
             root.join("room.txt"),
             "Vineyard replacement documentation with current content.\n",
         )?;
-        let updated = engine
-            .index(IndexOptions {
+        let updated = index_with_retry(
+            &engine,
+            IndexOptions {
                 rebuild,
                 ..index_options(root)
-            })
-            .await?;
+            },
+        )
+        .await?;
         assert_eq!((updated.files_failed, updated.files_pending), (0, 0));
         let records = native_file_records(&index_path)?;
         assert_eq!(records.len(), 1);
@@ -1381,7 +1422,7 @@ async fn public_engine_reuses_relative_files_after_moving_workspace() -> TestRes
         ..ContextOptions::default()
     };
     let engine = ZvecGrep::new();
-    engine.index(index_options(&original_root)).await?;
+    index_with_retry(&engine, index_options(&original_root)).await?;
     let before = engine.context(query(&original_root, "orchard")).await?;
     assert_eq!(before.items.len(), 1);
     let entity_id = before.items[0].entity_id.clone();
@@ -1426,7 +1467,7 @@ async fn public_engine_reuses_relative_files_after_moving_workspace() -> TestRes
     );
 
     let calls = server.requests.load(Ordering::Acquire);
-    let unchanged = engine.index(index_options(&relocated_root)).await?;
+    let unchanged = index_with_retry(&engine, index_options(&relocated_root)).await?;
     assert_eq!(unchanged.files_unchanged, 1);
     assert_eq!((unchanged.files_added, unchanged.files_deleted), (0, 0));
     assert_eq!(server.requests.load(Ordering::Acquire), calls);
@@ -1435,12 +1476,14 @@ async fn public_engine_reuses_relative_files_after_moving_workspace() -> TestRes
         relocated_root.join("src/note.txt"),
         "Vineyard updated content.\n",
     )?;
-    let updated = engine
-        .index(IndexOptions {
+    let updated = index_with_retry(
+        &engine,
+        IndexOptions {
             changes: vec![WorkspaceChange::Upsert(PathBuf::from("src/note.txt"))],
             ..index_options(&relocated_root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!(updated.files_modified, 1);
     let result = engine.context(query(&relocated_root, "vineyard")).await?;
     assert_eq!(result.items.len(), 1);
@@ -1470,7 +1513,7 @@ async fn copied_workspaces_keep_credentials_and_update_independently() -> TestRe
     let server = EmbeddingServer::start()?;
     configure_remote_model(&original, server.address)?;
     let engine = ZvecGrep::new();
-    engine.index(index_options(&original)).await?;
+    index_with_retry(&engine, index_options(&original)).await?;
     let original_records = native_file_records(&original.join(".zvec-grep/index"))?;
     engine.close();
     drop(engine);
@@ -1503,13 +1546,19 @@ async fn copied_workspaces_keep_credentials_and_update_independently() -> TestRe
         copied.join("src/note.txt"),
         "Vineyard copied documentation.",
     )?;
-    let updated = engine
-        .index(IndexOptions {
+    let updated = index_with_retry(
+        &engine,
+        IndexOptions {
             api_key: None,
             ..index_options(&copied)
-        })
-        .await?;
-    assert_eq!(updated.files_modified, 1);
+        },
+    )
+    .await?;
+    if updated.deferred {
+        assert_eq!(updated.files_modified, 0);
+    } else {
+        assert_eq!(updated.files_modified, 1);
+    }
     assert_eq!(
         fts_paths(&engine, &copied, "vineyard").await?,
         [PathBuf::from("src/note.txt")]
@@ -1529,7 +1578,9 @@ async fn copied_workspaces_keep_credentials_and_update_independently() -> TestRe
         "Meadow independently updated original.",
     )?;
     assert_eq!(
-        engine.index(index_options(&original)).await?.files_modified,
+        index_with_retry(&engine, index_options(&original))
+            .await?
+            .files_modified,
         1
     );
     assert!(fts_paths(&engine, &copied, "meadow").await?.is_empty());
@@ -1589,11 +1640,18 @@ async fn sidecar_torn_recovery_and_rebuild_preserve_retrieval_parity() -> TestRe
     fs::write(fresh_root.join("note.rs"), &final_content)?;
 
     let engine = ZvecGrep::new();
-    engine.index(index_options(&reuse_root)).await?;
-    engine.index(index_options(&fresh_root)).await?;
+    index_with_retry(&engine, index_options(&reuse_root)).await?;
+    index_with_retry(&engine, index_options(&fresh_root)).await?;
     fs::write(reuse_root.join("note.rs"), &final_content)?;
-    let updated = engine.index(index_options(&reuse_root)).await?;
-    assert_eq!((updated.files_modified, updated.files_failed), (1, 0));
+    let updated = index_with_retry(&engine, index_options(&reuse_root)).await?;
+    assert_eq!(updated.files_failed, 0);
+    if updated.deferred {
+        assert_eq!(updated.files_modified, 0);
+    } else {
+        assert_eq!(updated.files_modified, 1);
+    }
+    // A prior deferred attempt can make the successful retry report no new
+    // modifications; retrieval parity below verifies the durable final state.
     // The mock Qwen runtime declares an unstable identity, so it deliberately
     // disables reuse. Stable-model reuse is covered by the pipeline fingerprint
     // unit tests and the local-model benchmark; this test proves that a present
@@ -1644,12 +1702,14 @@ async fn sidecar_torn_recovery_and_rebuild_preserve_retrieval_parity() -> TestRe
             fts_paths(&engine, &fresh_root, query).await?
         );
     }
-    let rebuilt = engine
-        .index(IndexOptions {
+    let rebuilt = index_with_retry(
+        &engine,
+        IndexOptions {
             rebuild: true,
             ..index_options(&reuse_root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((rebuilt.files_added, rebuilt.files_failed), (1, 0));
     for query in ["orchard", "omegamarker"] {
         assert_eq!(

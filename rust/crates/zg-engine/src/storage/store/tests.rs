@@ -963,6 +963,27 @@ fn close_preserves_failure_status() {
 }
 
 #[test]
+fn failed_write_invalidates_storage_trust_before_running() {
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let home = directory.path().join("index");
+    let storage = open(&home, false);
+    crate::storage::health::write(&home).expect("seed verified trust record");
+    assert!(crate::storage::health::trusted(&home));
+
+    let error = storage
+        .write(|_| {
+            Err::<(), _>(EngineError::storage_failure(
+                "injected partial-write failure",
+            ))
+        })
+        .expect_err("injected write failure");
+    assert_eq!(error.code(), EngineError::STORAGE_FAILURE);
+    assert!(crate::storage::health::read(&home).is_none());
+
+    storage.close().expect("close storage");
+}
+
+#[test]
 #[allow(
     clippy::too_many_lines,
     reason = "verify invalid writes leave the same writer usable"

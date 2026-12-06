@@ -1,5 +1,7 @@
 mod support;
 
+use support::index_with_retry;
+
 use std::{
     collections::BTreeSet,
     fs,
@@ -159,15 +161,17 @@ async fn ordered_globs_have_the_same_membership_during_indexing_and_both_query_r
         ..QueryFilter::default()
     };
     let engine = ZvecGrep::new();
-    let indexed = engine
-        .index(IndexOptions {
+    let indexed = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(filter.globs.clone()),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (2, 0));
     assert_index_and_queries(
         &engine,
@@ -199,7 +203,12 @@ async fn nested_git_roots_are_scanned_and_explicit_globs_override_ignore_rules()
         ],
     )?;
     let engine = ZvecGrep::new();
-    assert_eq!(engine.index(index_options(root)).await?.files_added, 2);
+    assert_eq!(
+        index_with_retry(&engine, index_options(root))
+            .await?
+            .files_added,
+        2
+    );
     assert_index_and_queries(
         &engine,
         root,
@@ -212,15 +221,17 @@ async fn nested_git_roots_are_scanned_and_explicit_globs_override_ignore_rules()
         globs: vec!["*.txt".into(), "ignored".into(), "ignored/**".into()],
         ..QueryFilter::default()
     };
-    let indexed = engine
-        .index(IndexOptions {
+    let indexed = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(filter.globs.clone()),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (2, 0));
     assert_index_and_queries(
         &engine,
@@ -283,8 +294,9 @@ async fn nested_git_scan_option_controls_membership_and_survives_reopen_and_rebu
         "submodule/keep.txt",
     ]);
     let engine = ZvecGrep::new();
-    let indexed = engine
-        .index(IndexOptions {
+    let indexed = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(boundary_filter.globs.clone()),
                 nested_git: Some(false),
@@ -292,14 +304,16 @@ async fn nested_git_scan_option_controls_membership_and_survives_reopen_and_rebu
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (2, 0));
     // Explicit directory globs and disabled default ignores still respect repository boundaries.
     assert_index_and_queries(&engine, root, &boundary_filter, &outer).await?;
 
-    let indexed = engine
-        .index(IndexOptions {
+    let indexed = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(Vec::new()),
                 nested_git: Some(true),
@@ -307,12 +321,18 @@ async fn nested_git_scan_option_controls_membership_and_survives_reopen_and_rebu
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (2, 0));
     // Entering a repository does not disable its ignore files or expose .git internals.
     assert_index_and_queries(&engine, root, &QueryFilter::default(), &including_nested).await?;
-    assert_eq!(engine.index(index_options(root)).await?.files_unchanged, 4);
+    assert_eq!(
+        index_with_retry(&engine, index_options(root))
+            .await?
+            .files_unchanged,
+        4
+    );
     assert!(
         engine
             .info(info_options(root))
@@ -334,27 +354,36 @@ async fn nested_git_scan_option_controls_membership_and_survives_reopen_and_rebu
     );
     let manifest: Value = serde_json::from_slice(&fs::read(info.home.join("manifest.json"))?)?;
     assert_eq!(manifest["scan"]["nested_git"], true);
-    let rebuilt = engine
-        .index(IndexOptions {
+    let rebuilt = index_with_retry(
+        &engine,
+        IndexOptions {
             rebuild: true,
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((rebuilt.files_added, rebuilt.files_failed), (4, 0));
     assert_index_and_queries(&engine, root, &QueryFilter::default(), &including_nested).await?;
 
-    let indexed = engine
-        .index(IndexOptions {
+    let indexed = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 nested_git: Some(false),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((indexed.files_deleted, indexed.files_failed), (2, 0));
     assert_index_and_queries(&engine, root, &QueryFilter::default(), &outer).await?;
-    assert_eq!(engine.index(index_options(root)).await?.files_unchanged, 2);
+    assert_eq!(
+        index_with_retry(&engine, index_options(root))
+            .await?
+            .files_unchanged,
+        2
+    );
     engine.close();
 
     let engine = ZvecGrep::new();
@@ -368,12 +397,14 @@ async fn nested_git_scan_option_controls_membership_and_survives_reopen_and_rebu
     );
     let manifest: Value = serde_json::from_slice(&fs::read(info.home.join("manifest.json"))?)?;
     assert_eq!(manifest["scan"]["nested_git"], false);
-    let rebuilt = engine
-        .index(IndexOptions {
+    let rebuilt = index_with_retry(
+        &engine,
+        IndexOptions {
             rebuild: true,
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((rebuilt.files_added, rebuilt.files_failed), (2, 0));
     assert_index_and_queries(&engine, root, &QueryFilter::default(), &outer).await?;
     engine.drop_index(info_options(root)).await?;
@@ -411,37 +442,41 @@ async fn filename_format_scan_rules_match_queries_and_persist_for_incremental_in
         "src/view.ts",
     ]);
     let engine = ZvecGrep::new();
-    engine.index(index_options(root)).await?;
+    index_with_retry(&engine, index_options(root)).await?;
     for mode in [ContextRouteMode::Fts, ContextRouteMode::Vector] {
         assert_eq!(
             search_paths(&engine, root, mode, filter.clone()).await?,
             included
         );
     }
-    engine
-        .index(IndexOptions {
+    index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(filter.globs.clone()),
                 included_formats: Some(filter.included_formats.clone()),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_index_and_queries(&engine, root, &filter, &included).await?;
 
     // A name can belong to several formats: excluding C rejects .h despite Cpp,
     // and excluding Json rejects tsconfig.json despite its TypeScript filename.
     let excluded = vec![FileFormat::C, FileFormat::Json];
-    let updated = engine
-        .index(IndexOptions {
+    let updated = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 excluded_formats: Some(excluded.clone()),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((updated.files_deleted, updated.files_failed), (2, 0));
     assert_index_and_queries(
         &engine,
@@ -470,7 +505,7 @@ async fn filename_format_scan_rules_match_queries_and_persist_for_incremental_in
             ("src/new.h", "/// orchard\nint added(void);\n"),
         ],
     )?;
-    let updated = engine.index(index_options(root)).await?;
+    let updated = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((updated.files_added, updated.files_failed), (1, 0));
     assert_index_and_queries(
         &engine,
@@ -488,12 +523,14 @@ async fn filename_format_scan_rules_match_queries_and_persist_for_incremental_in
             .scan,
         saved
     );
-    engine
-        .index(IndexOptions {
+    index_with_retry(
+        &engine,
+        IndexOptions {
             reset_paths: true,
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     let reset = engine.info(info_options(root)).await?;
     assert_eq!(
         reset.workspace_index.expect("reset workspace").scan,
@@ -549,7 +586,7 @@ async fn filename_formats_and_categories_filter_queries_without_limiting_indexin
         ..QueryFilter::default()
     };
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (5, 0));
     assert_index_and_queries(
         &engine,
@@ -608,7 +645,7 @@ async fn filename_formats_and_categories_filter_queries_without_limiting_indexin
         root.join("script"),
         "orchard is now a plain text document with no shebang",
     )?;
-    let updated = engine.index(index_options(root)).await?;
+    let updated = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(
         (
             updated.files_modified,
@@ -684,7 +721,7 @@ async fn catalog_name_predicates_filter_both_native_search_routes() -> TestResul
     ];
     write_sources(root, &sources)?;
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (5, 0));
     for (name, _) in sources {
         fs::remove_file(root.join(name))?;
@@ -832,8 +869,9 @@ async fn explicit_empty_false_and_null_updates_persist_and_survive_rebuild() -> 
     )?;
     fs::write(root.join("large.txt"), "orchard large source ".repeat(20))?;
     let engine = ZvecGrep::new();
-    let initial = engine
-        .index(IndexOptions {
+    let initial = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(vec!["*.txt".into()]),
                 included_formats: Some(vec![FileFormat::Text]),
@@ -847,8 +885,9 @@ async fn explicit_empty_false_and_null_updates_persist_and_survive_rebuild() -> 
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((initial.files_added, initial.files_failed), (3, 0));
     let before = engine
         .info(info_options(root))
@@ -857,7 +896,12 @@ async fn explicit_empty_false_and_null_updates_persist_and_survive_rebuild() -> 
         .expect("workspace");
     let requests = server.requests.load(Ordering::Acquire);
     let inputs = server.inputs.load(Ordering::Acquire);
-    assert_eq!(engine.index(index_options(root)).await?.files_unchanged, 3);
+    assert_eq!(
+        index_with_retry(&engine, index_options(root))
+            .await?
+            .files_unchanged,
+        3
+    );
     let unchanged = engine
         .info(info_options(root))
         .await?
@@ -872,12 +916,14 @@ async fn explicit_empty_false_and_null_updates_persist_and_survive_rebuild() -> 
         "include_hidden": false, "use_default_ignores": true, "follow_symlinks": false,
         "ignore_files": [], "max_depth": null, "max_file_size_bytes": null
     }))?;
-    let updated = engine
-        .index(IndexOptions {
+    let updated = index_with_retry(
+        &engine,
+        IndexOptions {
             scan,
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!(
         (
             updated.files_added,
@@ -901,12 +947,14 @@ async fn explicit_empty_false_and_null_updates_persist_and_survive_rebuild() -> 
         manifest["scan"],
         serde_json::to_value(ScanRules::default())?
     );
-    let rebuilt = engine
-        .index(IndexOptions {
+    let rebuilt = index_with_retry(
+        &engine,
+        IndexOptions {
             rebuild: true,
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((rebuilt.files_added, rebuilt.files_failed), (3, 0));
     let rebuilt_info = engine.info(info_options(root)).await?;
     assert_eq!(rebuilt_info.index_path, info.index_path);
@@ -950,15 +998,17 @@ async fn query_filters_combine_without_changing_saved_scan_rules() -> TestResult
     set_modified(&root.join("src/readme.md"), INDEXED)?;
 
     let engine = ZvecGrep::new();
-    engine
-        .index(IndexOptions {
+    index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(vec!["src/**".into()]),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     let before = engine.info(info_options(root)).await?.workspace_index;
 
     // A query must use stored timestamps even if source metadata has since changed.

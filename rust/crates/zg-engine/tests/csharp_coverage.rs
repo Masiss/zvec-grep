@@ -3,6 +3,8 @@
 #[allow(dead_code)]
 mod support;
 
+use support::index_with_retry;
+
 use support::{EmbeddingServer, configure_remote_model, index_options};
 use tempfile::tempdir;
 use zg_engine::{
@@ -49,7 +51,7 @@ async fn csharp_gap_entities_preserve_usings_comments_and_top_level_code()
         ),
     )?;
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(indexed.files_failed, 0);
 
     for (query, marker) in [

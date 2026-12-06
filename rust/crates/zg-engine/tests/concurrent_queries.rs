@@ -1,5 +1,9 @@
+#[allow(dead_code)]
+mod support;
+
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::Arc, time::Duration};
+use support::index_with_retry;
 use tempfile::TempDir;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -97,8 +101,9 @@ impl Fixture {
         });
         let engine = Arc::new(ZvecGrep::new());
         engine.enable_read_session_cache().expect("read cache");
-        engine
-            .index(IndexOptions {
+        index_with_retry(
+            &engine,
+            IndexOptions {
                 root: Some(root.path().to_path_buf()),
                 embedding: Some(EmbeddingModelSpec {
                     reference: "qwen/text-embedding-v4".into(),
@@ -111,9 +116,10 @@ impl Fixture {
                 api_key: Some("local-test-key".into()),
                 allow_remote: true,
                 ..IndexOptions::default()
-            })
-            .await
-            .expect("initial index");
+            },
+        )
+        .await
+        .expect("initial index");
         Self {
             root,
             engine,
@@ -163,7 +169,11 @@ impl Fixture {
             ..IndexOptions::default()
         };
         let engine = self.engine.clone();
-        let mut update = tokio::spawn(async move { engine.index(options).await });
+        let mut update = tokio::spawn(async move {
+            index_with_retry(&engine, options)
+                .await
+                .map(|retried| retried.result)
+        });
         tokio::select! {
             () = self.index_gate.wait() => {},
             result = &mut update => panic!("index completed before gate: {result:?}"),
@@ -346,7 +356,7 @@ async fn queries_wait_while_rebuild_repairs_invalid_metadata() -> TestResult {
         };
         let mut update = tokio::spawn({
             let engine = fixture.engine.clone();
-            async move { engine.index(options).await }
+            async move { index_with_retry(&engine, options).await }
         });
         tokio::select! {
             () = fixture.index_gate.wait() => {},
@@ -549,14 +559,16 @@ async fn background_update_waits_for_live_query_and_blocks_later_reads() -> Test
         let engine = fixture.engine.clone();
         let root = fixture.root.path().to_path_buf();
         async move {
-            engine
-                .index(IndexOptions {
+            index_with_retry(
+                &engine,
+                IndexOptions {
                     root: Some(root),
                     allow_remote: true,
                     api_key: Some("local-test-key".into()),
                     ..IndexOptions::default()
-                })
-                .await
+                },
+            )
+            .await
         }
     });
     let intent = std::fs::OpenOptions::new()

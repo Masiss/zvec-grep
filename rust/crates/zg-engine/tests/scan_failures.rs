@@ -2,6 +2,8 @@
 
 mod support;
 
+use support::index_with_retry;
+
 use std::{
     collections::BTreeSet, fs, os::unix::fs::PermissionsExt, path::PathBuf, sync::atomic::Ordering,
 };
@@ -38,7 +40,7 @@ async fn incomplete_source_scan_preserves_existing_index_and_search_results()
     let server = EmbeddingServer::start()?;
     configure_remote_model(root, server.address)?;
     let engine = ZvecGrep::new();
-    let indexed = engine.index(index_options(root)).await?;
+    let indexed = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!(indexed.files_added, 2);
     assert_eq!(server.inputs.load(Ordering::Acquire), 2);
     let requests = server.requests.load(Ordering::Acquire);
@@ -57,7 +59,7 @@ async fn incomplete_source_scan_preserves_existing_index_and_search_results()
         engine.close();
         return Ok(());
     }
-    let update = engine.index(index_options(root)).await;
+    let update = index_with_retry(&engine, index_options(root)).await;
     fs::set_permissions(&restricted, permissions)?;
     let error = update.expect_err("an incomplete source scan must fail the index update");
     assert!(error.to_string().contains("read directory"), "{error}");
@@ -109,7 +111,12 @@ async fn inaccessible_sources_allow_stored_queries_and_exclusion_updates()
     let server = EmbeddingServer::start()?;
     configure_remote_model(root, server.address)?;
     let engine = ZvecGrep::new();
-    assert_eq!(engine.index(index_options(root)).await?.files_added, 2);
+    assert_eq!(
+        index_with_retry(&engine, index_options(root))
+            .await?
+            .files_added,
+        2
+    );
     let requests = server.requests.load(Ordering::Acquire);
 
     let permissions = fs::metadata(&restricted)?.permissions();
@@ -133,15 +140,17 @@ async fn inaccessible_sources_allow_stored_queries_and_exclusion_updates()
             ..ContextOptions::default()
         })
         .await;
-    let update = engine
-        .index(IndexOptions {
+    let update = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(vec!["!restricted".into()]),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await;
+        },
+    )
+    .await;
     fs::set_permissions(&restricted, permissions)?;
     engine.close();
 
@@ -186,16 +195,18 @@ async fn excluded_symlink_loops_allow_indexing_status_and_refresh()
     let server = EmbeddingServer::start()?;
     configure_remote_model(root, server.address)?;
     let engine = ZvecGrep::new();
-    let indexed = engine
-        .index(IndexOptions {
+    let indexed = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(vec!["!private".into()]),
                 follow_symlinks: Some(true),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await?;
+        },
+    )
+    .await?;
     assert_eq!((indexed.files_added, indexed.files_failed), (1, 0));
     assert!(engine.info(info_options(root)).await?.status.is_some());
 
@@ -203,7 +214,7 @@ async fn excluded_symlink_loops_allow_indexing_status_and_refresh()
         root.join("visible.txt"),
         "Orchard pears in the updated garden.",
     )?;
-    let updated = engine.index(index_options(root)).await?;
+    let updated = index_with_retry(&engine, index_options(root)).await?;
     assert_eq!((updated.files_modified, updated.files_failed), (1, 0));
     let result = engine
         .context(ContextOptions {
@@ -226,16 +237,18 @@ async fn excluded_symlink_loops_allow_indexing_status_and_refresh()
         BTreeSet::from([PathBuf::from("visible.txt")])
     );
 
-    let error = engine
-        .index(IndexOptions {
+    let error = index_with_retry(
+        &engine,
+        IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(Vec::new()),
                 ..ScanRulesUpdate::default()
             },
             ..index_options(root)
-        })
-        .await
-        .expect_err("selected symlink loops must still fail the scan");
+        },
+    )
+    .await
+    .expect_err("selected symlink loops must still fail the scan");
     assert!(error.to_string().contains("inspect link target"), "{error}");
     assert!(error.to_string().contains("private"), "{error}");
     let info = engine.info(info_options(root)).await?;

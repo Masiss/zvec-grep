@@ -120,6 +120,7 @@ fn budget_exceeded() -> EngineError {
 fn tree_entries(
     root: &Path,
     excluded: Option<&Path>,
+    exclude_health_record: bool,
     limits: SealLimits,
     signal: Option<&CancellationToken>,
 ) -> EngineResult<Vec<(PathBuf, fs::Metadata)>> {
@@ -145,7 +146,17 @@ fn tree_entries(
                     EngineError::from_io("cannot enumerate clean-scan directory", &error)
                 })?
                 .path();
-            if excluded.is_some_and(|excluded| entry == excluded) {
+            let is_health_record = exclude_health_record
+                && entry
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        name == crate::storage::health::FILE_NAME
+                            || name == crate::storage::health::TEMP_FILE_NAME
+                    });
+            if excluded.is_some_and(|excluded| entry == excluded) || is_health_record {
+                // This receipt describes the native index tree, but is metadata
+                // about that tree rather than an index mutation itself.
                 continue;
             }
             if entries.len().saturating_add(children.len()) >= limits.entries {
@@ -306,10 +317,17 @@ fn hash_tree_with_limits(
             "clean-scan root is not a regular directory",
         ));
     }
-    let entries = tree_entries(root, excluded, limits, signal)?;
+    let entries = tree_entries(root, excluded, !allow_symlinks, limits, signal)?;
     let mut hash = Sha256::new();
     hash.update(b"tree-root");
-    hash_metadata(&mut hash, &root_meta)?;
+    if allow_symlinks {
+        hash_metadata(&mut hash, &root_meta)?;
+    } else {
+        // For native storage, direct children are enumerated and fingerprinted
+        // below. Root directory timestamps change when the out-of-band health
+        // receipt is created, so they are not part of the storage-content seal.
+        hash.update(b"native-storage-root");
+    }
     let mut bytes_read = 0_u64;
     for (entry, metadata) in entries {
         check_cancelled(signal)?;
@@ -531,6 +549,25 @@ pub(crate) fn publish(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn storage_health_receipt_does_not_change_the_storage_seal() {
+        let directory = tempfile::tempdir().expect("storage root");
+        fs::write(directory.path().join("scalar.0.ipc"), b"native-data").expect("native data");
+        let before = hash_tree(directory.path(), None, false).expect("before seal");
+        fs::write(
+            directory.path().join(crate::storage::health::FILE_NAME),
+            b"verified",
+        )
+        .expect("trust receipt");
+        fs::write(directory.path().join("health.json.tmp"), b"pending")
+            .expect("temporary trust receipt");
+        assert_eq!(
+            hash_tree(directory.path(), None, false).expect("after seal"),
+            before
+        );
+    }
+
     #[test]
     fn tiny_seal_budgets_reject_oversized_files_and_entry_sets_during_enumeration() {
         let directory = tempfile::tempdir().expect("source root");
@@ -543,7 +580,7 @@ mod tests {
             file_bytes: 8,
             total_bytes: 16,
         };
-        assert!(tree_entries(directory.path(), None, tiny_file_limit, None).is_err());
+        assert!(tree_entries(directory.path(), None, false, tiny_file_limit, None).is_err());
         assert!(
             hash_tree_with_limits(directory.path(), None, true, tiny_file_limit, None).is_err()
         );
@@ -562,7 +599,7 @@ mod tests {
             file_bytes: 8,
             total_bytes: 12,
         };
-        assert!(tree_entries(directory.path(), None, tiny_total_limit, None).is_err());
+        assert!(tree_entries(directory.path(), None, false, tiny_total_limit, None).is_err());
         for name in ["large-a", "large-b"] {
             fs::remove_file(directory.path().join(name)).expect("remove small file");
         }
@@ -574,7 +611,7 @@ mod tests {
             file_bytes: 8,
             total_bytes: 16,
         };
-        assert!(tree_entries(directory.path(), None, tiny_entry_limit, None).is_err());
+        assert!(tree_entries(directory.path(), None, false, tiny_entry_limit, None).is_err());
     }
 
     #[test]

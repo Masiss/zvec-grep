@@ -23,61 +23,51 @@ use serde::{Deserialize, Serialize};
 use crate::{EngineError, EngineResult, utils::sha256_hex};
 
 pub(crate) const FILE_NAME: &str = "health.json";
+pub(crate) const TEMP_FILE_NAME: &str = "health.json.tmp";
 /// A day is short enough to notice bit rot and long enough to remove the probe
 /// from the common no-op path.
 const MAX_AGE_SECONDS: u64 = 24 * 60 * 60;
 /// Bump when the verification contract changes (which collections are opened,
 /// which failure shapes trigger a rebuild).
-const CONTRACT: u32 = 1;
+const CONTRACT: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct TrustRecord {
     version: u32,
     schema_sha256: String,
     tree_bytes: u64,
-    tree_mtime_nanos: u64,
+    tree_fingerprint: String,
     engine: String,
     verified_at: u64,
-}
-
-impl TrustRecord {
-    pub(crate) fn verified_at(&self) -> u64 {
-        self.verified_at
-    }
 }
 
 fn record_path(index_dir: &Path) -> PathBuf {
     index_dir.join(FILE_NAME)
 }
 
-fn schema_sha256(index_dir: &Path) -> String {
-    match fs::read(index_dir.join("schema.json")) {
-        Ok(bytes) => sha256_hex(&bytes),
-        Err(_) => "missing".to_owned(),
-    }
+fn schema_sha256(index_dir: &Path) -> std::io::Result<String> {
+    fs::read(index_dir.join("schema.json")).map(|bytes| sha256_hex(&bytes))
 }
 
-/// Size and newest mtime over the index tree, excluding the record itself.
-/// A truncated or replaced native file changes this without any write going
-/// through the engine, which is what makes it a useful invalidation signal.
-fn tree_stat(index_dir: &Path) -> (u64, u64) {
-    fn walk(dir: &Path, bytes: &mut u64, newest: &mut u64) {
-        let Ok(entries) = fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.file_name().is_some_and(|name| name == FILE_NAME) {
+/// Fingerprint immutable native data files by relative path, size, and each
+/// file's mtime. RocksDB rotates LOG/MANIFEST/OPTIONS and its WAL is transient,
+/// so those files are deliberately excluded. Any traversal/metadata error
+/// fails closed instead of recording a partial view of storage.
+fn tree_fingerprint(index_dir: &Path) -> std::io::Result<(u64, String)> {
+    fn walk(root: &Path, dir: &Path, files: &mut Vec<(PathBuf, u64, u64)>) -> std::io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name == FILE_NAME || name == TEMP_FILE_NAME)
+            {
                 continue;
             }
-            let Ok(metadata) = fs::symlink_metadata(&path) else {
-                continue;
-            };
+            let metadata = fs::symlink_metadata(&path)?;
             if metadata.is_dir() {
-                walk(&path, bytes, newest);
+                walk(root, &path, files)?;
             } else if metadata.is_file() {
-                // RocksDB rotates LOG/MANIFEST/OPTIONS on every open and the WAL
-                // is transient, so only immutable data files describe integrity.
                 let data = path
                     .extension()
                     .and_then(|extension| extension.to_str())
@@ -85,20 +75,32 @@ fn tree_stat(index_dir: &Path) -> (u64, u64) {
                 if !data {
                     continue;
                 }
-                *bytes = bytes.saturating_add(metadata.len());
-                if let Ok(modified) = metadata.modified()
-                    && let Ok(since) = modified.duration_since(UNIX_EPOCH)
-                {
-                    let nanos = u64::try_from(since.as_nanos()).unwrap_or(u64::MAX);
-                    *newest = (*newest).max(nanos);
-                }
+                let modified = metadata
+                    .modified()?
+                    .duration_since(UNIX_EPOCH)
+                    .map_err(std::io::Error::other)?;
+                let modified_nanos = u64::try_from(modified.as_nanos()).unwrap_or(u64::MAX);
+                let relative = path.strip_prefix(root).map_err(std::io::Error::other)?;
+                files.push((relative.to_path_buf(), metadata.len(), modified_nanos));
             }
         }
+        Ok(())
     }
-    let mut bytes = 0;
-    let mut newest = 0;
-    walk(index_dir, &mut bytes, &mut newest);
-    (bytes, newest)
+
+    let mut files = Vec::new();
+    walk(index_dir, index_dir, &mut files)?;
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    let mut bytes = 0_u64;
+    let mut fingerprint = Vec::new();
+    for (path, size, modified_nanos) in files {
+        let path = path.to_string_lossy();
+        fingerprint.extend_from_slice(path.as_bytes());
+        fingerprint.push(0);
+        fingerprint.extend_from_slice(&size.to_le_bytes());
+        fingerprint.extend_from_slice(&modified_nanos.to_le_bytes());
+        bytes = bytes.saturating_add(size);
+    }
+    Ok((bytes, sha256_hex(&fingerprint)))
 }
 
 pub(crate) fn read(index_dir: &Path) -> Option<TrustRecord> {
@@ -117,18 +119,23 @@ pub(crate) fn remove(index_dir: &Path) -> std::io::Result<()> {
 /// Writes a record for the current index state. The caller must have verified
 /// the storage that this fingerprint describes.
 pub(crate) fn write(index_dir: &Path) -> EngineResult<()> {
-    let (tree_bytes, tree_mtime_nanos) = tree_stat(index_dir);
+    let schema_sha256 = schema_sha256(index_dir).map_err(|error| {
+        EngineError::storage_failure(format!("read schema for storage trust record: {error}"))
+    })?;
+    let (tree_bytes, tree_fingerprint) = tree_fingerprint(index_dir).map_err(|error| {
+        EngineError::storage_failure(format!("fingerprint storage trust state: {error}"))
+    })?;
     let record = TrustRecord {
         version: CONTRACT,
-        schema_sha256: schema_sha256(index_dir),
+        schema_sha256,
         tree_bytes,
-        tree_mtime_nanos,
+        tree_fingerprint,
         engine: env!("CARGO_PKG_VERSION").to_owned(),
         verified_at: now_seconds(),
     };
     let bytes = serde_json::to_vec(&record)
         .map_err(|error| EngineError::internal(format!("encode storage trust record: {error}")))?;
-    let temporary = index_dir.join(format!("{FILE_NAME}.tmp"));
+    let temporary = index_dir.join(TEMP_FILE_NAME);
     fs::write(&temporary, bytes).map_err(|error| {
         EngineError::storage_failure(format!("write storage trust record: {error}"))
     })?;
@@ -155,11 +162,15 @@ pub(crate) fn trusted(index_dir: &Path) -> bool {
     {
         return false;
     }
-    let (tree_bytes, tree_mtime_nanos) = tree_stat(index_dir);
-    let schema_ok = record.schema_sha256 == schema_sha256(index_dir);
-    let bytes_ok = record.tree_bytes == tree_bytes;
-    let mtime_ok = record.tree_mtime_nanos == tree_mtime_nanos;
-    schema_ok && bytes_ok && mtime_ok
+    let Ok(schema_sha256) = schema_sha256(index_dir) else {
+        return false;
+    };
+    let Ok((tree_bytes, tree_fingerprint)) = tree_fingerprint(index_dir) else {
+        return false;
+    };
+    record.schema_sha256 == schema_sha256
+        && record.tree_bytes == tree_bytes
+        && record.tree_fingerprint == tree_fingerprint
 }
 
 fn now_seconds() -> u64 {
@@ -197,6 +208,27 @@ mod tests {
         // A new record accepts the new state.
         write(&index).expect("rewrite record");
         assert!(trusted(&index));
+    }
+
+    #[test]
+    fn same_size_data_file_rename_invalidates_the_record() {
+        let (_directory, index) = fixture();
+        write(&index).expect("write record");
+        fs::rename(
+            index.join("fragments/scalar.0.ipc"),
+            index.join("fragments/scalar.1.ipc"),
+        )
+        .expect("rename native file");
+        assert!(!trusted(&index));
+    }
+
+    #[test]
+    fn missing_schema_fails_closed() {
+        let (_directory, index) = fixture();
+        write(&index).expect("write record");
+        fs::remove_file(index.join("schema.json")).expect("remove schema");
+        assert!(!trusted(&index));
+        assert!(write(&index).is_err());
     }
 
     #[test]

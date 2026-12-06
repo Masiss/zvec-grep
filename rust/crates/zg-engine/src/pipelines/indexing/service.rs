@@ -117,7 +117,12 @@ impl WorkspaceIndexService {
         let stored_index =
             !options.rebuild && existing.as_ref().is_some_and(Workspace::index_enabled);
         let trusted = stored_index && crate::storage::health::trusted(layout.index_dir());
-        let stored_unusable = stored_index && !trusted && stored_index_unusable(&layout);
+        let probe = if stored_index && !trusted {
+            stored_index_probe(&layout)
+        } else {
+            StoredIndexProbe::Indeterminate
+        };
+        let stored_unusable = probe == StoredIndexProbe::Unusable;
         if stored_unusable {
             let _ = crate::storage::health::remove(layout.index_dir());
             tracing::warn!(
@@ -125,7 +130,7 @@ impl WorkspaceIndexService {
                 "stored index storage is unreadable; rebuilding it instead of failing"
             );
             clean_scan::invalidate(layout.storage_dir());
-        } else if stored_index && !trusted {
+        } else if probe == StoredIndexProbe::Verified {
             // The probe above verified this exact state; remember it so the next
             // no-op does not open every collection again.
             if let Err(error) = crate::storage::health::write(layout.index_dir()) {
@@ -777,28 +782,48 @@ fn report_index_completion(options: &IndexOptions, completed: Option<IndexProgre
     }
 }
 
-/// Whether a stored index exists whose collections cannot be opened.
-///
-/// A crash during native maintenance (or a damaged disk) can leave a collection
-/// that never opens again; every later incremental pass then fails forever. The
-/// probe is read-only and only runs when a manifest says an index is enabled.
-fn stored_index_unusable(layout: &WorkspaceLayout) -> bool {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StoredIndexProbe {
+    Verified,
+    Unusable,
+    Indeterminate,
+}
+
+/// Read-only check of a stored index. Only a fully successful verify+close
+/// produces a trust record; recognized corruption requests a rebuild, while
+/// unrelated I/O/lease failures preserve the previous fallback behavior but
+/// remain untrusted so the probe is retried next time.
+fn stored_index_probe(layout: &WorkspaceLayout) -> StoredIndexProbe {
     let index_dir = layout.index_dir();
     if !index_dir.is_dir() {
-        return false;
+        return StoredIndexProbe::Indeterminate;
     }
-    match IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {
+    let storage = match IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {
         storage_path: index_dir.to_path_buf(),
     }) {
-        Ok(storage) => {
-            let verified = storage
-                .verify_storage()
-                .err()
-                .is_some_and(|error| crate::storage::zvec::is_unusable_index(&error.to_string()));
-            let _ = storage.close();
-            verified
+        Ok(storage) => storage,
+        Err(error) => {
+            return if crate::storage::zvec::is_unusable_index(&error.to_string()) {
+                StoredIndexProbe::Unusable
+            } else {
+                StoredIndexProbe::Indeterminate
+            };
         }
-        Err(error) => crate::storage::zvec::is_unusable_index(&error.to_string()),
+    };
+    let verification = storage.verify_storage();
+    let close = storage.close();
+    match verification {
+        Err(error) if crate::storage::zvec::is_unusable_index(&error.to_string()) => {
+            StoredIndexProbe::Unusable
+        }
+        Err(_) => StoredIndexProbe::Indeterminate,
+        Ok(()) => match close {
+            Ok(()) => StoredIndexProbe::Verified,
+            Err(error) if crate::storage::zvec::is_unusable_index(&error.to_string()) => {
+                StoredIndexProbe::Unusable
+            }
+            Err(_) => StoredIndexProbe::Indeterminate,
+        },
     }
 }
 

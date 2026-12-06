@@ -91,7 +91,10 @@ fn write_corpus(root: &Path) -> TestResult {
     Ok(())
 }
 
-async fn index_once(engine: &ZvecGrep, root: &Path) -> Result<IndexResult, zg_engine::EngineError> {
+async fn index_attempt(
+    engine: &ZvecGrep,
+    root: &Path,
+) -> Result<IndexResult, zg_engine::EngineError> {
     engine.index(index_options(root)).await
 }
 
@@ -104,7 +107,7 @@ async fn index_until_settled(
     let mut deferred = false;
     let mut last_busy = None;
     for _ in 0..200 {
-        match index_once(engine, root).await {
+        match index_attempt(engine, root).await {
             Ok(result) => return Ok((result, deferred)),
             Err(error) if error.code() == zg_engine::EngineError::RESOURCE_BUSY => {
                 deferred = true;
@@ -124,6 +127,15 @@ async fn index_until_settled(
         }
     }
     Err(last_busy.expect("retry loop only ends after RESOURCE_BUSY"))
+}
+
+/// Treat machine-wide action contention as deferred maintenance, not a failed
+/// integration operation. Tests that need to observe the deferral call
+/// `index_attempt`/`index_until_settled` directly.
+async fn index_once(engine: &ZvecGrep, root: &Path) -> Result<IndexResult, zg_engine::EngineError> {
+    index_until_settled(engine, root)
+        .await
+        .map(|(result, _deferred)| result)
 }
 
 fn assert_no_changes(result: &IndexResult) {
