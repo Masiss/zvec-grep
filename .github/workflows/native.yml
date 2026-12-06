@@ -6,12 +6,6 @@ on:
       sha:
         required: false
         type: string
-  workflow_dispatch:
-    inputs:
-      sha:
-        description: Commit to build (defaults to the selected ref)
-        required: false
-        type: string
 
 permissions:
   contents: read
