@@ -38,8 +38,9 @@ maintenance API directly**:
 
 Why this is a waiver, not silent coverage:
 
-1. zvec 0.8.0 can reject readers/writers during optimize and, in the direct
-   handle test, SIGABRT. The product never calls native maintenance without the
+1. zvec 0.8.1 (native pin `8f6d600`) can still reject readers/writers during
+   optimize and, in the direct handle test, SIGABRT. The earlier "0.8.0"
+   wording was stale; the limitation was re-run against 0.8.1. The product never calls native maintenance without the
    store maintenance gate.
 2. The gate behavior is covered by the passing
    `iterator_reads_wait_for_native_optimize`,
@@ -47,6 +48,12 @@ Why this is a waiver, not silent coverage:
    one-action/lease tests above.
 3. If a future change exposes a native handle outside the gate, these ignored
    tests must be re-enabled; the waiver does not bless that path.
+
+Evidence on 0.8.1: running `native_query_and_write_during_optimize_on_pinned_zvec`
+with `--ignored` aborts the process with SIGABRT (`arrow memory_pool.cc:
+cannot create default memory pool`). Rust crates are `zvec-rust* 0.8.1`; the
+native pin `8f6d600` is post-`v081-fetched`, so this is not an old-version
+assumption.
 
 ## Real-corpus parity
 
@@ -71,8 +78,9 @@ maintenance API directly**:
 
 Why this is a waiver, not silent coverage:
 
-1. zvec 0.8.0 can reject readers/writers during optimize and, in the direct
-   handle test, SIGABRT. The product never calls native maintenance without the
+1. zvec 0.8.1 (native pin `8f6d600`) can still reject readers/writers during
+   optimize and, in the direct handle test, SIGABRT. The earlier "0.8.0"
+   wording was stale; the limitation was re-run against 0.8.1. The product never calls native maintenance without the
    store maintenance gate.
 2. The gate behavior is covered by the passing
    `iterator_reads_wait_for_native_optimize`,
@@ -80,6 +88,12 @@ Why this is a waiver, not silent coverage:
    one-action/lease tests above.
 3. If a future change exposes a native handle outside the gate, these ignored
    tests must be re-enabled; the waiver does not bless that path.
+
+Evidence on 0.8.1: running `native_query_and_write_during_optimize_on_pinned_zvec`
+with `--ignored` aborts the process with SIGABRT (`arrow memory_pool.cc:
+cannot create default memory pool`). Rust crates are `zvec-rust* 0.8.1`; the
+native pin `8f6d600` is post-`v081-fetched`, so this is not an old-version
+assumption.
 
 ## Resolved local regressions
 
