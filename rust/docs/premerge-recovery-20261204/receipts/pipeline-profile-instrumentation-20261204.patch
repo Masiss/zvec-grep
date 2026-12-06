@@ -1,0 +1,1742 @@
+diff --git a/rust/crates/zg-engine/Cargo.toml b/rust/crates/zg-engine/Cargo.toml
+index a998099d..b7ac5607 100644
+--- a/rust/crates/zg-engine/Cargo.toml
++++ b/rust/crates/zg-engine/Cargo.toml
+@@ -71,7 +71,7 @@ zg-zvec-fp16 = { path = "../zg-zvec-fp16" }
+ zvec-rust.workspace = true
+ 
+ [target.'cfg(unix)'.dependencies]
+-rustix = { version = "1.1.4", features = ["fs"] }
++rustix = { version = "1.1.4", features = ["fs", "time"] }
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+ ort = { workspace = true, features = ["coreml"] }
+diff --git a/rust/crates/zg-engine/src/api/index.rs b/rust/crates/zg-engine/src/api/index.rs
+index b3dcb159..84c2568b 100644
+--- a/rust/crates/zg-engine/src/api/index.rs
++++ b/rust/crates/zg-engine/src/api/index.rs
+@@ -773,6 +773,12 @@ pub mod result {
+         pub name: String,
+         pub duration_micros: u64,
+         pub count: Option<u64>,
++        /// CPU time spent by the indexing thread(s) in this stage, when available.
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub thread_cpu_micros: Option<u64>,
++        /// Process high-water RSS observed at the end of indexing, when available.
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub peak_rss_bytes: Option<u64>,
+     }
+ }
+ 
+@@ -780,7 +786,30 @@ pub mod result {
+ mod tests {
+     use tokio_util::sync::CancellationToken;
+ 
+-    use super::{IndexOptions, progress::IndexProgressReporter};
++    use super::{IndexOptions, progress::IndexProgressReporter, result::TimingEntry};
++
++    #[test]
++    fn index_timing_metrics_are_optional_and_backward_compatible() {
++        let old_entry: TimingEntry = serde_json::from_value(serde_json::json!({
++            "name": "index_prepare",
++            "duration_micros": 10,
++            "count": 1
++        }))
++        .expect("legacy timing fields should deserialize");
++        assert_eq!(old_entry.thread_cpu_micros, None);
++        assert_eq!(old_entry.peak_rss_bytes, None);
++
++        let measured = TimingEntry {
++            name: "index_peak_rss".to_owned(),
++            duration_micros: 0,
++            count: Some(1),
++            thread_cpu_micros: Some(7),
++            peak_rss_bytes: Some(4096),
++        };
++        let encoded = serde_json::to_value(measured).expect("timing metrics should serialize");
++        assert_eq!(encoded["thread_cpu_micros"], 7);
++        assert_eq!(encoded["peak_rss_bytes"], 4096);
++    }
+ 
+     #[test]
+     fn index_progress_reporter_is_runtime_only() {
+diff --git a/rust/crates/zg-engine/src/domain/model/embedding.rs b/rust/crates/zg-engine/src/domain/model/embedding.rs
+index c7d8ebf3..0fa3ac55 100644
+--- a/rust/crates/zg-engine/src/domain/model/embedding.rs
++++ b/rust/crates/zg-engine/src/domain/model/embedding.rs
+@@ -132,4 +132,16 @@ pub struct EmbeddingResult {
+     pub vectors: Vec<Vec<f32>>,
+     /// Zero-based indices of inputs that were truncated before producing their vectors.
+     pub truncated: Vec<usize>,
++    /// CPU time spent by the backend's dedicated compute worker, when measured.
++    pub thread_cpu_micros: Option<u64>,
++    /// Model2Vec tokenizer wall time, when the backend reports it.
++    pub tokenization_duration_micros: Option<u64>,
++    /// Model2Vec vector lookup, pooling, and normalization wall time.
++    pub vectorization_duration_micros: Option<u64>,
++    /// Model2Vec tokenizer CPU time, when the backend reports it.
++    pub tokenization_thread_cpu_micros: Option<u64>,
++    /// Model2Vec token lookup, averaging, and normalization CPU time.
++    pub vectorization_thread_cpu_micros: Option<u64>,
++    /// Number of non-unknown token ids passed into embedding-table lookup.
++    pub token_count: Option<u64>,
+ }
+diff --git a/rust/crates/zg-engine/src/models/backends/llama_cpp/model.rs b/rust/crates/zg-engine/src/models/backends/llama_cpp/model.rs
+index 04d17abe..1169eda4 100644
+--- a/rust/crates/zg-engine/src/models/backends/llama_cpp/model.rs
++++ b/rust/crates/zg-engine/src/models/backends/llama_cpp/model.rs
+@@ -734,7 +734,16 @@ impl LlamaContextPool {
+                 })
+             })
+             .collect::<Result<Vec<_>, _>>()?;
+-        Ok(EmbeddingResult { vectors, truncated })
++        Ok(EmbeddingResult {
++            vectors,
++            truncated,
++            thread_cpu_micros: None,
++            tokenization_duration_micros: None,
++            vectorization_duration_micros: None,
++            tokenization_thread_cpu_micros: None,
++            vectorization_thread_cpu_micros: None,
++            token_count: None,
++        })
+     }
+ 
+     fn lease_workers(
+diff --git a/rust/crates/zg-engine/src/models/backends/model2vec/model.rs b/rust/crates/zg-engine/src/models/backends/model2vec/model.rs
+index fdc4f691..87a2a352 100644
+--- a/rust/crates/zg-engine/src/models/backends/model2vec/model.rs
++++ b/rust/crates/zg-engine/src/models/backends/model2vec/model.rs
+@@ -3,11 +3,12 @@ use std::{
+     env,
+     path::{Path, PathBuf},
+     sync::Arc,
++    time::{Duration, Instant},
+ };
+ 
+ use async_trait::async_trait;
+ use serde_json::Value;
+-use tokenizers::Tokenizer;
++use tokenizers::{Tokenizer, utils::parallelism::MaybeParallelIterator};
+ use tokio::{fs, sync::Mutex};
+ use tokio_util::sync::CancellationToken;
+ 
+@@ -23,7 +24,7 @@ use crate::{
+             default_model_cache, resolve_model_artifacts,
+         },
+         catalog::Model2VecConfig,
+-        runtime::ModelComputeRuntime,
++        runtime::{ModelComputeRuntime, thread_cpu_time},
+         spi::{
+             EmbeddingConcurrencyDefaults, EmbeddingModel, EmbeddingOptions,
+             EmbeddingPrepareOptions, ModelError, input_text, validate_inputs, validate_result,
+@@ -32,6 +33,9 @@ use crate::{
+ };
+ 
+ use super::safetensors::{StaticEmbeddingTable, load_static_embedding_table};
++use ascii_wordpiece::AsciiWordPiece;
++
++mod ascii_wordpiece;
+ 
+ pub(crate) struct Model2VecEmbeddingModel {
+     entry: Model2VecConfig,
+@@ -242,9 +246,9 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
+             .collect::<Result<Vec<_>, ModelError>>()?;
+         let signal = options.signal;
+         let entry = self.entry;
+-        let computation = self
++        let (computation, thread_cpu) = self
+             .compute_runtime
+-            .run(move || {
++            .run_measured(move || {
+                 embed_model2vec_texts(
+                     &texts,
+                     loaded.tokenizer.as_ref(),
+@@ -255,7 +259,7 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
+                 )
+             })
+             .await?;
+-        let result = computation.map_err(|cause| {
++        let mut result = computation.map_err(|cause| {
+             cause.wrap(
+                 "Model2Vec embedding failed",
+                 Some(format!(
+@@ -264,6 +268,8 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
+                 )),
+             )
+         })?;
++        result.thread_cpu_micros =
++            thread_cpu.map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX));
+         validate_result(&self.info, inputs.len(), &result)?;
+         Ok(result)
+     }
+@@ -296,6 +302,9 @@ struct Model2VecResolvedArtifacts {
+ 
+ trait TokenizerRuntime: Send + Sync {
+     fn encode(&self, text: &str) -> Result<Vec<u32>, ModelError>;
++    fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
++        texts.iter().map(|text| self.encode(text)).collect()
++    }
+     fn unknown_token_id(&self) -> Option<u32>;
+ }
+ 
+@@ -372,13 +381,23 @@ impl Model2VecDependencies for DefaultModel2VecDependencies {
+         let tokenizer_json = fs::read(&tokenizer_path).await.map_err(|error| {
+             ModelError::storage_failure(format!("Unable to read Model2Vec tokenizer: {error}"))
+         })?;
+-        let tokenizer = Tokenizer::from_bytes(&tokenizer_json).map_err(|error| {
++        let mut tokenizer = Tokenizer::from_bytes(&tokenizer_json).map_err(|error| {
+             ModelError::storage_failure("Unable to load Model2Vec tokenizer").with_cause(error)
+         })?;
+-        let unknown_token_id = resolve_unknown_token_id(&tokenizer, &tokenizer_json);
++        // Indexing pools vectors independently, so BatchLongest padding is
++        // unused. Disabling it avoids allocating padded IDs in encode_batch.
++        tokenizer.with_padding(None);
++        let config = serde_json::from_slice(&tokenizer_json).ok();
++        let unknown_token_id = config
++            .as_ref()
++            .and_then(|config| resolve_unknown_token_id(&tokenizer, config));
++        let ascii = config
++            .as_ref()
++            .and_then(|config| AsciiWordPiece::for_tokenizer(&tokenizer, config));
+         Ok(Arc::new(HuggingFaceTokenizer {
+             tokenizer,
+             unknown_token_id,
++            ascii,
+         }))
+     }
+ 
+@@ -395,10 +414,18 @@ impl Model2VecDependencies for DefaultModel2VecDependencies {
+ struct HuggingFaceTokenizer {
+     tokenizer: Tokenizer,
+     unknown_token_id: Option<u32>,
++    ascii: Option<AsciiWordPiece>,
+ }
+ 
+ impl TokenizerRuntime for HuggingFaceTokenizer {
+     fn encode(&self, text: &str) -> Result<Vec<u32>, ModelError> {
++        if let Some(ids) = self
++            .ascii
++            .as_ref()
++            .and_then(|ascii| ascii.encode(&self.tokenizer, text))
++        {
++            return Ok(ids);
++        }
+         self.tokenizer
+             .encode(text, false)
+             .map(|encoding| encoding.get_ids().to_vec())
+@@ -407,6 +434,38 @@ impl TokenizerRuntime for HuggingFaceTokenizer {
+             })
+     }
+ 
++    fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
++        if self.ascii.is_some() {
++            // Only a tokenizer with no padding or post-processor uses this arm.
++            // Honor the same Rayon and TOKENIZERS_PARALLELISM policy as encode_batch.
++            return texts
++                .into_maybe_par_iter()
++                .map(|text| self.encode(text))
++                .collect();
++        }
++        let inputs = texts.iter().map(String::as_str).collect::<Vec<_>>();
++        self.tokenizer
++            .encode_batch(inputs, false)
++            .map(|encodings| {
++                encodings
++                    .into_iter()
++                    .map(|encoding| {
++                        encoding
++                            .get_ids()
++                            .iter()
++                            .zip(encoding.get_attention_mask())
++                            .filter_map(|(token_id, attention)| {
++                                (*attention != 0).then_some(*token_id)
++                            })
++                            .collect()
++                    })
++                    .collect()
++            })
++            .map_err(|error| {
++                ModelError::internal("Model2Vec batch tokenization failed").with_cause(error)
++            })
++    }
++
+     fn unknown_token_id(&self) -> Option<u32> {
+         self.unknown_token_id
+     }
+@@ -423,9 +482,20 @@ fn embed_model2vec_texts(
+     let mut vectors = Vec::with_capacity(texts.len());
+     let mut truncated = Vec::new();
+     let unknown_token_id = tokenizer.unknown_token_id();
+-    for (index, text) in texts.iter().enumerate() {
++    check_cancelled(signal)?;
++    let tokenization_wall_started = Instant::now();
++    let tokenization_cpu_started = thread_cpu_time();
++    let encodings = tokenizer.encode_batch(texts)?;
++    let tokenization_duration = tokenization_wall_started.elapsed();
++    let tokenization_cpu = thread_cpu_time()
++        .zip(tokenization_cpu_started)
++        .and_then(|(end, start)| end.checked_sub(start));
++    let mut vectorization_cpu = Duration::ZERO;
++    let mut cpu_timing_available = tokenization_cpu.is_some();
++    let mut vectorization_duration = Duration::ZERO;
++    let mut token_count = 0_u64;
++    for (index, encoded) in encodings.into_iter().enumerate() {
+         check_cancelled(signal)?;
+-        let encoded = tokenizer.encode(text)?;
+         if encoded.len() > max_input_tokens {
+             truncated.push(index);
+         }
+@@ -434,10 +504,38 @@ fn embed_model2vec_texts(
+             .take(max_input_tokens)
+             .filter(|token_id| Some(*token_id) != unknown_token_id)
+             .collect::<Vec<_>>();
++        token_count =
++            token_count.saturating_add(u64::try_from(token_ids.len()).unwrap_or(u64::MAX));
++        let vectorization_wall_started = Instant::now();
++        let vectorization_started = thread_cpu_time();
+         vectors.push(embed_static_token_list(&token_ids, table, normalize)?);
++        vectorization_duration =
++            vectorization_duration.saturating_add(vectorization_wall_started.elapsed());
++        if let Some(elapsed) = thread_cpu_time()
++            .zip(vectorization_started)
++            .and_then(|(end, start)| end.checked_sub(start))
++        {
++            vectorization_cpu = vectorization_cpu.saturating_add(elapsed);
++        } else {
++            cpu_timing_available = false;
++        }
+     }
+     check_cancelled(signal)?;
+-    Ok(EmbeddingResult { vectors, truncated })
++    Ok(EmbeddingResult {
++        vectors,
++        truncated,
++        thread_cpu_micros: None,
++        tokenization_duration_micros: Some(duration_micros(tokenization_duration)),
++        vectorization_duration_micros: Some(duration_micros(vectorization_duration)),
++        tokenization_thread_cpu_micros: tokenization_cpu.map(duration_micros),
++        vectorization_thread_cpu_micros: cpu_timing_available
++            .then(|| duration_micros(vectorization_cpu)),
++        token_count: Some(token_count),
++    })
++}
++
++fn duration_micros(duration: Duration) -> u64 {
++    duration.as_micros().try_into().unwrap_or(u64::MAX)
+ }
+ 
+ fn embed_static_token_list(
+@@ -500,9 +598,8 @@ fn check_cancelled(signal: Option<&CancellationToken>) -> Result<(), ModelError>
+     Ok(())
+ }
+ 
+-fn resolve_unknown_token_id(tokenizer: &Tokenizer, bytes: &[u8]) -> Option<u32> {
+-    let json: Value = serde_json::from_slice(bytes).ok()?;
+-    let model = json.get("model")?;
++fn resolve_unknown_token_id(tokenizer: &Tokenizer, config: &Value) -> Option<u32> {
++    let model = config.get("model")?;
+     if let Some(id) = model
+         .get("unk_id")
+         .and_then(Value::as_u64)
+diff --git a/rust/crates/zg-engine/src/models/backends/model2vec/model/tests.rs b/rust/crates/zg-engine/src/models/backends/model2vec/model/tests.rs
+index 5aea7ad4..17f1eedb 100644
+--- a/rust/crates/zg-engine/src/models/backends/model2vec/model/tests.rs
++++ b/rust/crates/zg-engine/src/models/backends/model2vec/model/tests.rs
+@@ -8,6 +8,7 @@ use std::{
+ 
+ use async_trait::async_trait;
+ use tempfile::TempDir;
++use tokenizers::{PaddingParams, Tokenizer, pre_tokenizers::whitespace::WhitespaceSplit};
+ 
+ use crate::domain::{Content, model::EmbeddingMetric};
+ use crate::{
+@@ -20,10 +21,35 @@ use crate::{
+ };
+ 
+ use super::{
+-    Model2VecDependencies, Model2VecEmbeddingModel, Model2VecResolvedArtifacts,
+-    ModelDownloadProgressReporter, StaticEmbeddingTable, TokenizerRuntime,
++    HuggingFaceTokenizer, Model2VecDependencies, Model2VecEmbeddingModel,
++    Model2VecResolvedArtifacts, ModelDownloadProgressReporter, StaticEmbeddingTable,
++    TokenizerRuntime,
+ };
+ 
++#[test]
++fn batch_tokenization_removes_padding_and_preserves_single_encode_ids() {
++    let bytes = br#"{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":null,"post_processor":null,"decoder":null,"model":{"type":"WordLevel","vocab":{"<unk>":0,"short":1,"long":2,"value":3},"unk_token":"<unk>"}}"#;
++    let mut tokenizer = Tokenizer::from_bytes(bytes).expect("test tokenizer JSON");
++    tokenizer.with_pre_tokenizer(Some(WhitespaceSplit));
++    tokenizer.with_padding(Some(PaddingParams {
++        pad_id: 0,
++        pad_token: "<unk>".to_owned(),
++        ..PaddingParams::default()
++    }));
++    let tokenizer = HuggingFaceTokenizer {
++        tokenizer,
++        unknown_token_id: Some(0),
++        ascii: None,
++    };
++    let texts = vec!["short".to_owned(), "long value".to_owned()];
++    let serial = texts
++        .iter()
++        .map(|text| tokenizer.encode(text).expect("single encode"))
++        .collect::<Vec<_>>();
++    let batched = tokenizer.encode_batch(&texts).expect("batch encode");
++    assert_eq!(batched, serial);
++}
++
+ #[tokio::test]
+ #[allow(clippy::too_many_lines)]
+ async fn matches_typescript_model2vec_oracle_and_reuses_loaded_assets() {
+@@ -70,6 +96,10 @@ async fn matches_typescript_model2vec_oracle_and_reuses_loaded_assets() {
+         .expect("fixture inputs should embed");
+ 
+     assert!(result.truncated.is_empty());
++    assert_eq!(result.token_count, Some(3));
++    assert!(result.thread_cpu_micros.is_some());
++    assert!(result.tokenization_thread_cpu_micros.is_some());
++    assert!(result.vectorization_thread_cpu_micros.is_some());
+     assert!((result.vectors[0][0] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-7);
+     assert!((result.vectors[0][1] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-7);
+     assert!(result.vectors[0][2].abs() <= f32::EPSILON);
+diff --git a/rust/crates/zg-engine/src/models/backends/qwen/model.rs b/rust/crates/zg-engine/src/models/backends/qwen/model.rs
+index cac6a3bf..08cfb925 100644
+--- a/rust/crates/zg-engine/src/models/backends/qwen/model.rs
++++ b/rust/crates/zg-engine/src/models/backends/qwen/model.rs
+@@ -142,6 +142,12 @@ impl QwenEmbeddingModel {
+         Ok(EmbeddingResult {
+             vectors: collect_vectors(vectors, self.entry)?,
+             truncated: Vec::new(),
++            thread_cpu_micros: None,
++            tokenization_duration_micros: None,
++            vectorization_duration_micros: None,
++            tokenization_thread_cpu_micros: None,
++            vectorization_thread_cpu_micros: None,
++            token_count: None,
+         })
+     }
+ 
+@@ -214,6 +220,12 @@ impl QwenEmbeddingModel {
+         Ok(EmbeddingResult {
+             vectors: collect_vectors(vectors, self.entry)?,
+             truncated: Vec::new(),
++            thread_cpu_micros: None,
++            tokenization_duration_micros: None,
++            vectorization_duration_micros: None,
++            tokenization_thread_cpu_micros: None,
++            vectorization_thread_cpu_micros: None,
++            token_count: None,
+         })
+     }
+ 
+diff --git a/rust/crates/zg-engine/src/models/backends/transformers/model.rs b/rust/crates/zg-engine/src/models/backends/transformers/model.rs
+index 8c499d7b..e3e85e53 100644
+--- a/rust/crates/zg-engine/src/models/backends/transformers/model.rs
++++ b/rust/crates/zg-engine/src/models/backends/transformers/model.rs
+@@ -964,6 +964,12 @@ fn complete_coreml_batch(
+             Ok(EmbeddingResult {
+                 vectors: result.vectors[offset..end].to_vec(),
+                 truncated: request.prepared.truncated.clone(),
++                thread_cpu_micros: None,
++                tokenization_duration_micros: None,
++                vectorization_duration_micros: None,
++                tokenization_thread_cpu_micros: None,
++                vectorization_thread_cpu_micros: None,
++                token_count: None,
+             })
+         };
+         complete_coreml_request(request, request_result);
+@@ -1041,6 +1047,12 @@ fn run_session(
+     Ok(EmbeddingResult {
+         vectors,
+         truncated: prepared.truncated.clone(),
++        thread_cpu_micros: None,
++        tokenization_duration_micros: None,
++        vectorization_duration_micros: None,
++        tokenization_thread_cpu_micros: None,
++        vectorization_thread_cpu_micros: None,
++        token_count: None,
+     })
+ }
+ 
+diff --git a/rust/crates/zg-engine/src/models/runtime/compute.rs b/rust/crates/zg-engine/src/models/runtime/compute.rs
+index 0e9bb8de..1971f1d0 100644
+--- a/rust/crates/zg-engine/src/models/runtime/compute.rs
++++ b/rust/crates/zg-engine/src/models/runtime/compute.rs
+@@ -3,6 +3,7 @@
+ use std::{
+     num::NonZeroUsize,
+     sync::{Arc, OnceLock},
++    time::Duration,
+ };
+ 
+ use rayon::{ThreadPool, ThreadPoolBuilder};
+@@ -51,6 +52,42 @@ impl ModelComputeRuntime {
+             .await
+             .map_err(|error| ModelError::internal("Model compute worker failed").with_cause(error))
+     }
++
++    pub(crate) async fn run_measured<F, T>(
++        &self,
++        task: F,
++    ) -> Result<(T, Option<Duration>), ModelError>
++    where
++        F: FnOnce() -> T + Send + 'static,
++        T: Send + 'static,
++    {
++        let (sender, receiver) = oneshot::channel();
++        self.inner.pool()?.spawn(move || {
++            let started = thread_cpu_time();
++            let result = task();
++            let elapsed = thread_cpu_time()
++                .zip(started)
++                .and_then(|(end, start)| end.checked_sub(start));
++            let _result = sender.send((result, elapsed));
++        });
++        receiver
++            .await
++            .map_err(|error| ModelError::internal("Model compute worker failed").with_cause(error))
++    }
++}
++
++#[cfg(target_os = "linux")]
++pub(crate) fn thread_cpu_time() -> Option<Duration> {
++    let time = rustix::time::clock_gettime(rustix::time::ClockId::ThreadCPUTime);
++    Some(Duration::new(
++        u64::try_from(time.tv_sec).ok()?,
++        u32::try_from(time.tv_nsec).ok()?,
++    ))
++}
++
++#[cfg(not(target_os = "linux"))]
++pub(crate) fn thread_cpu_time() -> Option<Duration> {
++    None
+ }
+ 
+ impl ComputeInner {
+@@ -119,4 +156,22 @@ mod capacity_tests {
+         assert_eq!(resolve_capacity(Some("-1"), 32), DEFAULT_MAX_CAPACITY);
+         assert_eq!(resolve_capacity(Some("many"), 3), 3);
+     }
++
++    #[cfg(target_os = "linux")]
++    #[tokio::test]
++    async fn measured_worker_reports_thread_cpu_time() {
++        let runtime = super::ModelComputeRuntime::with_capacity(1);
++        let (value, cpu) = runtime
++            .run_measured(|| {
++                let mut value = 0_u64;
++                for number in 0..100_000 {
++                    value = std::hint::black_box(value.wrapping_add(number));
++                }
++                value
++            })
++            .await
++            .expect("worker should return its result");
++        assert!(value > 0);
++        assert!(cpu.is_some_and(|duration| duration > std::time::Duration::ZERO));
++    }
+ }
+diff --git a/rust/crates/zg-engine/src/models/runtime/manager/tests.rs b/rust/crates/zg-engine/src/models/runtime/manager/tests.rs
+index 9914d309..20d0d5af 100644
+--- a/rust/crates/zg-engine/src/models/runtime/manager/tests.rs
++++ b/rust/crates/zg-engine/src/models/runtime/manager/tests.rs
+@@ -71,6 +71,12 @@ impl EmbeddingModel for ConcurrentFixtureModel {
+         Ok(EmbeddingResult {
+             vectors: inputs.iter().map(|_| vec![1.0]).collect(),
+             truncated: Vec::new(),
++            thread_cpu_micros: None,
++            tokenization_duration_micros: None,
++            vectorization_duration_micros: None,
++            tokenization_thread_cpu_micros: None,
++            vectorization_thread_cpu_micros: None,
++            token_count: None,
+         })
+     }
+ }
+@@ -124,6 +130,12 @@ impl EmbeddingModel for GatedFixtureModel {
+         Ok(EmbeddingResult {
+             vectors: inputs.iter().map(|_| vec![1.0]).collect(),
+             truncated: Vec::new(),
++            thread_cpu_micros: None,
++            tokenization_duration_micros: None,
++            vectorization_duration_micros: None,
++            tokenization_thread_cpu_micros: None,
++            vectorization_thread_cpu_micros: None,
++            token_count: None,
+         })
+     }
+ }
+@@ -170,6 +182,12 @@ impl EmbeddingModel for ProgressFixtureModel {
+         Ok(EmbeddingResult {
+             vectors: inputs.iter().map(|_| vec![1.0]).collect(),
+             truncated: Vec::new(),
++            thread_cpu_micros: None,
++            tokenization_duration_micros: None,
++            vectorization_duration_micros: None,
++            tokenization_thread_cpu_micros: None,
++            vectorization_thread_cpu_micros: None,
++            token_count: None,
+         })
+     }
+ }
+diff --git a/rust/crates/zg-engine/src/models/runtime/mod.rs b/rust/crates/zg-engine/src/models/runtime/mod.rs
+index 80e180db..253b5d87 100644
+--- a/rust/crates/zg-engine/src/models/runtime/mod.rs
++++ b/rust/crates/zg-engine/src/models/runtime/mod.rs
+@@ -4,7 +4,7 @@ mod compute;
+ mod concurrency;
+ mod manager;
+ 
+-pub(super) use compute::ModelComputeRuntime;
++pub(super) use compute::{ModelComputeRuntime, thread_cpu_time};
+ pub(super) use concurrency::LOCAL_CONCURRENCY_CAP;
+ pub(crate) use concurrency::{batch_concurrency, resolve_index_concurrency};
+ pub(crate) use manager::{ModelRuntimeLease, ModelRuntimeManager, ModelRuntimeRequest};
+diff --git a/rust/crates/zg-engine/src/models/spi.rs b/rust/crates/zg-engine/src/models/spi.rs
+index e8be1165..a7301b57 100644
+--- a/rust/crates/zg-engine/src/models/spi.rs
++++ b/rust/crates/zg-engine/src/models/spi.rs
+@@ -488,6 +488,12 @@ mod tests {
+                 &EmbeddingResult {
+                     vectors: Vec::new(),
+                     truncated: Vec::new(),
++                    thread_cpu_micros: None,
++                    tokenization_duration_micros: None,
++                    vectorization_duration_micros: None,
++                    tokenization_thread_cpu_micros: None,
++                    vectorization_thread_cpu_micros: None,
++                    token_count: None,
+                 },
+             ),
+             crate::EngineError::INTERNAL,
+@@ -499,6 +505,12 @@ mod tests {
+                 &EmbeddingResult {
+                     vectors: vec![vec![1.0]],
+                     truncated: Vec::new(),
++                    thread_cpu_micros: None,
++                    tokenization_duration_micros: None,
++                    vectorization_duration_micros: None,
++                    tokenization_thread_cpu_micros: None,
++                    vectorization_thread_cpu_micros: None,
++                    token_count: None,
+                 },
+             ),
+             crate::EngineError::INTERNAL,
+@@ -510,6 +522,12 @@ mod tests {
+                 &EmbeddingResult {
+                     vectors: vec![vec![1.0, f32::NAN]],
+                     truncated: Vec::new(),
++                    thread_cpu_micros: None,
++                    tokenization_duration_micros: None,
++                    vectorization_duration_micros: None,
++                    tokenization_thread_cpu_micros: None,
++                    vectorization_thread_cpu_micros: None,
++                    token_count: None,
+                 },
+             ),
+             crate::EngineError::INTERNAL,
+@@ -522,6 +540,12 @@ mod tests {
+                     &EmbeddingResult {
+                         vectors: vec![vec![1.0, 0.0]],
+                         truncated,
++                        thread_cpu_micros: None,
++                        tokenization_duration_micros: None,
++                        vectorization_duration_micros: None,
++                        tokenization_thread_cpu_micros: None,
++                        vectorization_thread_cpu_micros: None,
++                        token_count: None,
+                     },
+                 ),
+                 crate::EngineError::INTERNAL,
+diff --git a/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs b/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs
+index e7a3ff45..cacc3618 100644
+--- a/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs
++++ b/rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs
+@@ -5,6 +5,7 @@ use std::{
+     path::{Component, Path, PathBuf},
+     pin::Pin,
+     sync::{Arc, Mutex, MutexGuard, PoisonError},
++    task::{Context, Poll},
+     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+ };
+ 
+@@ -200,6 +201,7 @@ pub(crate) async fn index_workspace(
+         },
+     );
+     let finalize_started = Instant::now();
++    let finalize_cpu = ThreadCpuTimer::start();
+     let optimize_stages = context
+         .storage
+         .finalize_writes_detailed()
+@@ -207,6 +209,7 @@ pub(crate) async fn index_workspace(
+             EngineError::storage_failure(format!("failed to finalize index storage: {error}"))
+         })?;
+     timings.record("index_optimize", finalize_started.elapsed(), 1);
++    timings.record_cpu("index_optimize", finalize_cpu.elapsed());
+     // Stages run sequentially. Fragment maintenance happens outside the store
+     // state lock; scalar maintenance holds it. Durations are wall durations,
+     // not additive shares of `index_optimize`.
+@@ -416,7 +419,9 @@ pub(crate) struct PlannedPass {
+     pub(crate) skipped_counts: std::collections::BTreeMap<String, usize>,
+     pub(crate) scanned_len: usize,
+     pub(crate) scan_elapsed: Duration,
++    pub(crate) scan_thread_cpu: Option<Duration>,
+     pub(crate) diff_elapsed: Duration,
++    pub(crate) diff_thread_cpu: Option<Duration>,
+     /// Every stored row was written at or before the published manifest time.
+     /// A row newer than the manifest means a pass committed storage but died
+     /// before publication, so publication is still owed.
+@@ -476,35 +481,47 @@ pub(crate) async fn plan_pass(
+     let existing = scope.filter_stored(root, &all_stored);
+     let scan_started = Instant::now();
+     let control = task_control(signal.clone());
+-    let snapshot = scanner
+-        .discover(
+-            &ScanRequest {
+-                roots: vec![host_root(workspace)?],
+-                scope_paths: scope.scan_paths(),
+-            },
+-            &control,
+-        )
+-        .await
+-        .map_err(map_host_error)?;
+-    let (scan_result, classification_skips) =
+-        classify_files(workspace, snapshot.files, &all_stored, &control).await?;
++    let (snapshot, discover_cpu) = measure_future(scanner.discover(
++        &ScanRequest {
++            roots: vec![host_root(workspace)?],
++            scope_paths: scope.scan_paths(),
++        },
++        &control,
++    ))
++    .await;
++    let snapshot = snapshot.map_err(map_host_error)?;
++    let (classification, classify_cpu) = measure_future(classify_files(
++        workspace,
++        snapshot.files,
++        &all_stored,
++        &control,
++    ))
++    .await;
++    let (scan_result, classification_skips) = classification?;
++    let scan_sync_cpu = ThreadCpuTimer::start();
+     let (skipped, skipped_counts) = collect_skips(&snapshot.diagnostics, classification_skips);
+     let mut scan_result = scope.filter_scanned(root, scan_result);
+     if resolve_ids {
+         resolve_scanned_identities(storage, &mut scan_result)?;
+     }
++    let scan_sync_cpu = scan_sync_cpu.elapsed();
+     let scan_elapsed = scan_started.elapsed();
++    let scan_thread_cpu = sum_cpu([discover_cpu, classify_cpu, scan_sync_cpu]);
+     let scanned_len = scan_result.len();
+     let diff_started = Instant::now();
++    let diff_cpu = ThreadCpuTimer::start();
+     let diff = compute_diff(scan_result, &existing);
+     let diff_elapsed = diff_started.elapsed();
++    let diff_thread_cpu = diff_cpu.elapsed();
+     Ok(PlannedPass {
+         diff,
+         skipped,
+         skipped_counts,
+         scanned_len,
+         scan_elapsed,
++        scan_thread_cpu,
+         diff_elapsed,
++        diff_thread_cpu,
+         published_state_current,
+     })
+ }
+@@ -549,8 +566,10 @@ async fn run_index_pass(
+     )
+     .await?;
+     timings.record("index_scan", planned.scan_elapsed, planned.scanned_len);
++    timings.record_cpu("index_scan", planned.scan_thread_cpu);
+     let mut diff = planned.diff;
+     timings.record("index_diff", planned.diff_elapsed, diff.files_scanned);
++    timings.record_cpu("index_diff", planned.diff_thread_cpu);
+     let mut skipped = planned.skipped;
+     let mut skipped_counts = planned.skipped_counts;
+     report(
+@@ -572,12 +591,14 @@ async fn run_index_pass(
+ 
+     let control = task_control(context.signal.clone());
+     let delete_started = Instant::now();
++    let delete_cpu = ThreadCpuTimer::start();
+     delete_stale_files(context, &diff.deleted)?;
+     timings.record(
+         "index_delete_stale",
+         delete_started.elapsed(),
+         diff.deleted.len(),
+     );
++    timings.record_cpu("index_delete_stale", delete_cpu.elapsed());
+ 
+     let stats = index_candidates(
+         context,
+@@ -877,7 +898,7 @@ async fn index_candidates_inner<'context>(
+         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
+             Err(error)
+         } else {
+-            prepare_candidate(context, control, &candidate).await
++            prepare_candidate(context, control, &candidate, timings).await
+         };
+         timings.record("index_prepare", prepare_started.elapsed(), 1);
+         throw_if_cancelled(context.signal.as_ref())?;
+@@ -934,7 +955,7 @@ async fn index_candidates_inner<'context>(
+         let pending_embeddings = prepared.pending_embedding_count();
+         if prepared.fragments.is_empty() || pending_embeddings == 0 {
+             let commit_started = Instant::now();
+-            let detail = commit_file(context.storage, prepared, Vec::new(), &mut stats)?;
++            let detail = commit_file(context.storage, prepared, Vec::new(), &mut stats, timings)?;
+             timings.record("index_commit", commit_started.elapsed(), 1);
+             report_indexing(context, &stats, diff, progress_base, Some(detail), None);
+             continue;
+@@ -1033,7 +1054,14 @@ fn push_embedding<'context>(
+     context: &'context IndexingContext<'context>,
+     scheduler: Arc<EmbeddingScheduler>,
+ ) {
+-    running.push(Box::pin(embed_prepared_files(files, context, scheduler)));
++    running.push(Box::pin(async move {
++        let (outcome, thread_cpu) =
++            measure_future(embed_prepared_files(files, context, scheduler)).await;
++        outcome.map(|mut outcome| {
++            outcome.thread_cpu = thread_cpu;
++            outcome
++        })
++    }));
+ }
+ 
+ async fn drain_embedding_futures(running: &mut FuturesUnordered<EmbeddingFuture<'_>>) {
+@@ -1050,6 +1078,25 @@ fn apply_embedding_outcome(
+ ) -> Result<(), EngineError> {
+     let outcome = outcome.map_err(ModelError::into_engine_error)?;
+     timings.record("index_embedding", outcome.duration, outcome.outcomes.len());
++    if let Some(duration) = outcome.model_tokenization_wall {
++        timings.record("index_embedding_tokenize", duration, 1);
++    }
++    if let Some(duration) = outcome.model_vectorization_wall {
++        timings.record("index_embedding_vectorize", duration, 1);
++    }
++    timings.record_cpu(
++        "index_embedding",
++        combine_cpu(outcome.thread_cpu, outcome.model_thread_cpu),
++    );
++    timings.record_cpu("index_embedding_tokenize", outcome.model_tokenization_cpu);
++    timings.record_cpu("index_embedding_vectorize", outcome.model_vectorization_cpu);
++    if let Some(count) = outcome.model_token_count {
++        timings.record(
++            "index_embedding_tokens",
++            Duration::ZERO,
++            usize::try_from(count).unwrap_or(usize::MAX),
++        );
++    }
+     stats.embedding_requests += outcome.requests;
+     stats.embedding_unique_inputs += outcome.unique_inputs;
+     stats.embedding_cross_file_duplicates += outcome.cross_file_duplicates;
+@@ -1076,7 +1123,7 @@ fn apply_embedding_files(
+         match outcome {
+             EmbeddedFileOutcome::Success { file, vectors } => {
+                 let commit_started = Instant::now();
+-                let detail = commit_file(context.storage, file, vectors, stats)?;
++                let detail = commit_file(context.storage, file, vectors, stats, timings)?;
+                 timings.record("index_commit", commit_started.elapsed(), 1);
+                 report_indexing(context, stats, diff, progress_base, Some(detail), None);
+             }
+@@ -1103,10 +1150,8 @@ fn apply_embedding_files(
+ }
+ 
+ /// Bind manifest entries to the exact vector bytes the native collection
+-/// returned, not to the encoder input: cosine collections may rotate or
+-/// normalize FP16 payloads, so only a storage round trip proves what a later
+-/// reuse will fetch. A readback failure disables reuse for this file but does
+-/// not fail the already-committed rows.
++/// returned. A readback failure disables reuse for this file but does not fail
++/// the already-committed rows.
+ fn bind_manifest_to_stored_vectors(
+     storage: &dyn IndexStorage,
+     file_id: FileId,
+@@ -1175,11 +1220,32 @@ fn bind_manifest_to_stored_vectors(
+     duration_micros(readback_started.elapsed())
+ }
+ 
++/// Experimental qualification path: precompute the fingerprint of the exact
++/// FP16 payload supplied to zvec, avoiding a fetch of every newly written row.
++/// This remains opt-in until real native readback parity and incremental reuse
++/// are qualified on the target backend.
++fn bind_manifest_to_input_vectors(
++    manifest_inputs: Vec<(String, String, String, Vec<f32>)>,
++    manifest: &mut FileManifest,
++) {
++    for (fragment_id, model, embedding_fingerprint, vector) in manifest_inputs {
++        manifest
++            .fragments
++            .push(crate::storage::manifest::FragmentManifestEntry {
++                fragment_id,
++                model,
++                embedding_fingerprint,
++                vector_fingerprint: crate::storage::manifest::vector_fingerprint(&vector),
++            });
++    }
++}
++
+ fn commit_file(
+     storage: &dyn IndexStorage,
+     file: PreparedFile,
+     vectors: Vec<Vec<f32>>,
+     stats: &mut IndexWriteStats,
++    timings: &mut TimingCollector,
+ ) -> Result<String, EngineError> {
+     let pending = file.pending_embedding_count();
+     if pending != vectors.len() {
+@@ -1192,6 +1258,8 @@ fn commit_file(
+     let mut reconcile = file.reconcile;
+     let mut manifest = FileManifest::new(file.file.id());
+     let mut manifest_inputs: Vec<(String, String, String)> = Vec::new();
++    let mut incoming_manifest_inputs: Vec<(String, String, String, Vec<f32>)> = Vec::new();
++    let readback_mode = std::env::var("ZG_EXPERIMENT_MANIFEST_READBACK").ok();
+     let mut vectors = vectors.into_iter();
+     let mut entries = Vec::with_capacity(file.fragments.len());
+     for fragment in file.fragments {
+@@ -1202,6 +1270,14 @@ fn commit_file(
+                 .ok_or_else(|| EngineError::internal("missing embedding for a pending fragment"))?,
+         };
+         if !fragment.embedding_fingerprint.is_empty() {
++            if matches!(readback_mode.as_deref(), Some("off" | "verify")) {
++                incoming_manifest_inputs.push((
++                    fragment.fragment_id.as_str().to_owned(),
++                    fragment.model.clone(),
++                    fragment.embedding_fingerprint.clone(),
++                    vector.clone(),
++                ));
++            }
+             manifest_inputs.push((
+                 fragment.fragment_id.as_str().to_owned(),
+                 fragment.model.clone(),
+@@ -1216,7 +1292,17 @@ fn commit_file(
+             vector,
+         });
+     }
+-    if let Err(error) = storage.replace_file(&file.file, &file.entities, &entries, &file.graph) {
++    let native_write_started = Instant::now();
++    let native_write_cpu = ThreadCpuTimer::start();
++    let replace_result = storage.replace_file(&file.file, &file.entities, &entries, &file.graph);
++    timings.record(
++        "index_commit_native_write",
++        native_write_started.elapsed(),
++        1,
++    );
++    timings.record_cpu("index_commit_native_write", native_write_cpu.elapsed());
++    timings.record_cpu("index_commit", native_write_cpu.elapsed());
++    if let Err(error) = replace_result {
+         // Invalid file content or graph data is local to this file. Native write
+         // failures must still abort the pass, including failure to record Failed.
+         if error.code() == EngineError::INVALID_ARGUMENT {
+@@ -1232,10 +1318,60 @@ fn commit_file(
+             file.file.relative_path().display()
+         )));
+     }
+-    reconcile.manifest_readback_micros =
+-        bind_manifest_to_stored_vectors(storage, file.file.id(), manifest_inputs, &mut manifest);
++    let readback_started = Instant::now();
++    let readback_cpu = ThreadCpuTimer::start();
++    if readback_mode.as_deref() == Some("off") {
++        bind_manifest_to_input_vectors(incoming_manifest_inputs, &mut manifest);
++    } else {
++        reconcile.manifest_readback_micros = bind_manifest_to_stored_vectors(
++            storage,
++            file.file.id(),
++            manifest_inputs,
++            &mut manifest,
++        );
++        if readback_mode.as_deref() == Some("verify") {
++            let mut expected = FileManifest::new(file.file.id());
++            bind_manifest_to_input_vectors(incoming_manifest_inputs, &mut expected);
++            let actual = manifest
++                .fragments
++                .iter()
++                .map(|entry| {
++                    (
++                        (entry.fragment_id.as_str(), entry.model.as_str()),
++                        entry.vector_fingerprint.as_str(),
++                    )
++                })
++                .collect::<HashMap<_, _>>();
++            let mismatches = expected
++                .fragments
++                .iter()
++                .filter(|entry| {
++                    actual.get(&(entry.fragment_id.as_str(), entry.model.as_str()))
++                        != Some(&entry.vector_fingerprint.as_str())
++                })
++                .count();
++            tracing::info!(
++                file_id = file.file.id().get(),
++                expected = expected.fragments.len(),
++                actual = manifest.fragments.len(),
++                mismatches,
++                "experimental FP16 input fingerprint qualification"
++            );
++        }
++    }
++    timings.record("index_commit_readback", readback_started.elapsed(), 1);
++    timings.record_cpu("index_commit_readback", readback_cpu.elapsed());
++    timings.record_cpu("index_commit", readback_cpu.elapsed());
+     let publish_started = Instant::now();
++    let publish_cpu = ThreadCpuTimer::start();
+     let publish_result = storage.publish_embedding_manifest(&mut manifest);
++    timings.record(
++        "index_commit_manifest_publish",
++        publish_started.elapsed(),
++        1,
++    );
++    timings.record_cpu("index_commit_manifest_publish", publish_cpu.elapsed());
++    timings.record_cpu("index_commit", publish_cpu.elapsed());
+     reconcile.manifest_publish_micros = duration_micros(publish_started.elapsed());
+     let manifest_published = match publish_result {
+         Ok(published) => published,
+@@ -1331,8 +1467,19 @@ async fn prepare_candidate(
+     context: &IndexingContext<'_>,
+     control: &TaskControl,
+     candidate: &IndexCandidate,
++    timings: &mut TimingCollector,
+ ) -> Result<PreparedCandidate, EngineError> {
+-    let source = read_source(context.scanner, control, &candidate.scanned.discovered).await?;
++    let read_started = Instant::now();
++    let (source, read_cpu) = measure_future(read_source(
++        context.scanner,
++        control,
++        &candidate.scanned.discovered,
++    ))
++    .await;
++    timings.record("index_prepare_read", read_started.elapsed(), 1);
++    timings.record_cpu("index_prepare_read", read_cpu);
++    timings.record_cpu("index_prepare", read_cpu);
++    let source = source?;
+     let file = match prepare_candidate_file(candidate, &source.bytes)? {
+         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
+         CandidateFileState::Changed(file) => file,
+@@ -1349,7 +1496,14 @@ async fn prepare_candidate(
+             file.relative_path().display()
+         )));
+     }
+-    let source_text = match decode_index_text(formats, &source.bytes) {
++    let decode_started = Instant::now();
++    let decode_cpu = ThreadCpuTimer::start();
++    let decoded = decode_index_text(formats, &source.bytes);
++    timings.record("index_prepare_decode", decode_started.elapsed(), 1);
++    let decode_cpu = decode_cpu.elapsed();
++    timings.record_cpu("index_prepare_decode", decode_cpu);
++    timings.record_cpu("index_prepare", decode_cpu);
++    let source_text = match decoded {
+         Ok(text) => text,
+         Err(DecodeFailure::Binary) => return Ok(PreparedCandidate::Skipped(file)),
+         Err(DecodeFailure::MalformedBom) => {
+@@ -1360,13 +1514,26 @@ async fn prepare_candidate(
+         }
+     };
+     let model = model_for_content(context, ContentKind::Text)?;
++    let chunk_started = Instant::now();
++    let chunk_cpu = ThreadCpuTimer::start();
+     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
++    timings.record("index_prepare_chunk", chunk_started.elapsed(), 1);
++    let chunk_cpu = chunk_cpu.elapsed();
++    timings.record_cpu("index_prepare_chunk", chunk_cpu);
++    timings.record_cpu("index_prepare", chunk_cpu);
+     let text = TextSource {
+         relative_path: file.relative_path().clone(),
+         formats: formats.clone(),
+         text: source_text.into_owned(),
+     };
+-    let extracted = extract_for_indexing(&text, chunk_options)?;
++    let extract_started = Instant::now();
++    let extract_cpu = ThreadCpuTimer::start();
++    let extracted_result = extract_for_indexing(&text, chunk_options);
++    timings.record("index_prepare_extract", extract_started.elapsed(), 1);
++    let extract_cpu = extract_cpu.elapsed();
++    timings.record_cpu("index_prepare_extract", extract_cpu);
++    timings.record_cpu("index_prepare", extract_cpu);
++    let extracted = extracted_result?;
+     let entities = bind_entities(file.id(), extracted.fragments)?;
+     let owners = entities
+         .iter()
+@@ -1618,16 +1785,17 @@ fn prepare_fragments(
+                         "fragments use Full or entity-relative byte ranges for text and code; images require Full",
+                     )),
+                 };
++                let embedding_content = vector_content_for_fragment(
++                    &content,
++                    entity.metadata(),
++                    max_chars,
++                );
+                 Ok(PreparedFragment {
+                     model: String::new(),
+                     entity_id: entity.id().clone(),
+                     fragment_id: fragment.id.clone(),
+                     fts_text: lexical_text(&content, entity.metadata()),
+-                    embedding_content: vector_content_for_fragment(
+-                        &content,
+-                        entity.metadata(),
+-                        max_chars,
+-                    ),
++                    embedding_content,
+                     embedding_fingerprint: String::new(),
+                     reusable_vector: None,
+                 })
+@@ -1768,6 +1936,13 @@ fn record_file_failed(stats: &mut IndexWriteStats, file: &FileRecord, reason: &s
+ struct EmbeddingBatchOutcome {
+     outcomes: Vec<EmbeddedFileOutcome>,
+     duration: Duration,
++    thread_cpu: Option<Duration>,
++    model_thread_cpu: Option<Duration>,
++    model_tokenization_wall: Option<Duration>,
++    model_vectorization_wall: Option<Duration>,
++    model_tokenization_cpu: Option<Duration>,
++    model_vectorization_cpu: Option<Duration>,
++    model_token_count: Option<u64>,
+     requests: usize,
+     unique_inputs: usize,
+     cross_file_duplicates: usize,
+@@ -1865,7 +2040,17 @@ async fn embed_single_prepared_file(
+     let model = context.embedding_models[0];
+     let signal = context.signal.clone();
+     let progress = context.on_progress.clone();
+-    let (outcome, requests, unique_inputs) = match embed_file(
++    let (
++        outcome,
++        requests,
++        unique_inputs,
++        model_thread_cpu,
++        model_tokenization_wall,
++        model_vectorization_wall,
++        model_tokenization_cpu,
++        model_vectorization_cpu,
++        model_token_count,
++    ) = match embed_file(
+         &file.fragments,
+         model,
+         scheduler,
+@@ -1874,14 +2059,31 @@ async fn embed_single_prepared_file(
+     )
+     .await
+     {
+-        Ok(result) => (
+-            EmbeddedFileOutcome::Success {
+-                file,
+-                vectors: result.embedding.vectors,
+-            },
+-            result.requests,
+-            result.unique_inputs,
+-        ),
++        Ok(result) => {
++            let embedding = result.embedding;
++            (
++                EmbeddedFileOutcome::Success {
++                    file,
++                    vectors: embedding.vectors,
++                },
++                result.requests,
++                result.unique_inputs,
++                embedding.thread_cpu_micros.map(Duration::from_micros),
++                embedding
++                    .tokenization_duration_micros
++                    .map(Duration::from_micros),
++                embedding
++                    .vectorization_duration_micros
++                    .map(Duration::from_micros),
++                embedding
++                    .tokenization_thread_cpu_micros
++                    .map(Duration::from_micros),
++                embedding
++                    .vectorization_thread_cpu_micros
++                    .map(Duration::from_micros),
++                embedding.token_count,
++            )
++        }
+         Err(error) if error.should_fail_fast() => return Err(error),
+         Err(error) => (
+             EmbeddedFileOutcome::Failed {
+@@ -1890,11 +2092,24 @@ async fn embed_single_prepared_file(
+             },
+             0,
+             0,
++            None,
++            None,
++            None,
++            None,
++            None,
++            None,
+         ),
+     };
+     Ok(EmbeddingBatchOutcome {
+         outcomes: vec![outcome],
+         duration: started.elapsed(),
++        thread_cpu: None,
++        model_thread_cpu,
++        model_tokenization_wall,
++        model_vectorization_wall,
++        model_tokenization_cpu,
++        model_vectorization_cpu,
++        model_token_count,
+         requests,
+         unique_inputs,
+         cross_file_duplicates: 0,
+@@ -1932,6 +2147,35 @@ async fn embed_prepared_files(
+         progress.clone(),
+     )
+     .await;
++    let model_thread_cpu = result
++        .as_ref()
++        .ok()
++        .and_then(|embedding| embedding.thread_cpu_micros)
++        .map(Duration::from_micros);
++    let model_tokenization_wall = result
++        .as_ref()
++        .ok()
++        .and_then(|embedding| embedding.tokenization_duration_micros)
++        .map(Duration::from_micros);
++    let model_vectorization_wall = result
++        .as_ref()
++        .ok()
++        .and_then(|embedding| embedding.vectorization_duration_micros)
++        .map(Duration::from_micros);
++    let model_tokenization_cpu = result
++        .as_ref()
++        .ok()
++        .and_then(|embedding| embedding.tokenization_thread_cpu_micros)
++        .map(Duration::from_micros);
++    let model_vectorization_cpu = result
++        .as_ref()
++        .ok()
++        .and_then(|embedding| embedding.vectorization_thread_cpu_micros)
++        .map(Duration::from_micros);
++    let model_token_count = result
++        .as_ref()
++        .ok()
++        .and_then(|embedding| embedding.token_count);
+     let outcomes = match result {
+         Ok(embedding) => split_embedding(files, &dedup, &embedding),
+         Err(error) if error.should_fail_fast() => return Err(error),
+@@ -1939,6 +2183,12 @@ async fn embed_prepared_files(
+             let mut outcomes = Vec::with_capacity(files.len());
+             let mut fallback_requests = 0;
+             let mut fallback_unique = 0;
++            let mut fallback_model_thread_cpu = None;
++            let mut fallback_tokenization_wall = None;
++            let mut fallback_vectorization_wall = None;
++            let mut fallback_tokenization_cpu = None;
++            let mut fallback_vectorization_cpu = None;
++            let mut fallback_token_count = Some(0_u64);
+             for file in files {
+                 match embed_file(
+                     &file.fragments,
+@@ -1952,9 +2202,42 @@ async fn embed_prepared_files(
+                     Ok(result) => {
+                         fallback_requests += result.requests;
+                         fallback_unique += result.unique_inputs;
++                        let embedding = result.embedding;
++                        fallback_model_thread_cpu = combine_cpu(
++                            fallback_model_thread_cpu,
++                            embedding.thread_cpu_micros.map(Duration::from_micros),
++                        );
++                        fallback_tokenization_wall = combine_cpu(
++                            fallback_tokenization_wall,
++                            embedding
++                                .tokenization_duration_micros
++                                .map(Duration::from_micros),
++                        );
++                        fallback_vectorization_wall = combine_cpu(
++                            fallback_vectorization_wall,
++                            embedding
++                                .vectorization_duration_micros
++                                .map(Duration::from_micros),
++                        );
++                        fallback_tokenization_cpu = combine_cpu(
++                            fallback_tokenization_cpu,
++                            embedding
++                                .tokenization_thread_cpu_micros
++                                .map(Duration::from_micros),
++                        );
++                        fallback_vectorization_cpu = combine_cpu(
++                            fallback_vectorization_cpu,
++                            embedding
++                                .vectorization_thread_cpu_micros
++                                .map(Duration::from_micros),
++                        );
++                        fallback_token_count = match (fallback_token_count, embedding.token_count) {
++                            (Some(total), Some(count)) => Some(total.saturating_add(count)),
++                            _ => None,
++                        };
+                         outcomes.push(EmbeddedFileOutcome::Success {
+                             file,
+-                            vectors: result.embedding.vectors,
++                            vectors: embedding.vectors,
+                         });
+                     }
+                     Err(error) if error.should_fail_fast() => return Err(error),
+@@ -1967,6 +2250,13 @@ async fn embed_prepared_files(
+             return Ok(EmbeddingBatchOutcome {
+                 outcomes,
+                 duration: started.elapsed(),
++                thread_cpu: None,
++                model_thread_cpu: fallback_model_thread_cpu,
++                model_tokenization_wall: fallback_tokenization_wall,
++                model_vectorization_wall: fallback_vectorization_wall,
++                model_tokenization_cpu: fallback_tokenization_cpu,
++                model_vectorization_cpu: fallback_vectorization_cpu,
++                model_token_count: fallback_token_count,
+                 requests: fallback_requests,
+                 unique_inputs: fallback_unique,
+                 cross_file_duplicates: 0,
+@@ -1976,6 +2266,13 @@ async fn embed_prepared_files(
+     Ok(EmbeddingBatchOutcome {
+         outcomes,
+         duration: started.elapsed(),
++        thread_cpu: None,
++        model_thread_cpu,
++        model_tokenization_wall,
++        model_vectorization_wall,
++        model_tokenization_cpu,
++        model_vectorization_cpu,
++        model_token_count,
+         requests: dedup.requested,
+         unique_inputs: dedup.contents.len(),
+         cross_file_duplicates: dedup.cross_file_duplicates,
+@@ -2077,7 +2374,49 @@ async fn embed_file(
+     batches.sort_by_key(|batch| batch.start);
+     let mut unique_vectors = Vec::with_capacity(unique_contents.len());
+     let mut unique_truncated = Vec::new();
++    let mut thread_cpu = None;
++    let mut tokenization_wall = None;
++    let mut vectorization_wall = None;
++    let mut tokenization_cpu = None;
++    let mut vectorization_cpu = None;
++    let mut token_count = Some(0_u64);
+     for batch in batches {
++        tokenization_wall = combine_cpu(
++            tokenization_wall,
++            batch
++                .embedding
++                .tokenization_duration_micros
++                .map(Duration::from_micros),
++        );
++        vectorization_wall = combine_cpu(
++            vectorization_wall,
++            batch
++                .embedding
++                .vectorization_duration_micros
++                .map(Duration::from_micros),
++        );
++        tokenization_cpu = combine_cpu(
++            tokenization_cpu,
++            batch
++                .embedding
++                .tokenization_thread_cpu_micros
++                .map(Duration::from_micros),
++        );
++        vectorization_cpu = combine_cpu(
++            vectorization_cpu,
++            batch
++                .embedding
++                .vectorization_thread_cpu_micros
++                .map(Duration::from_micros),
++        );
++        token_count = match (token_count, batch.embedding.token_count) {
++            (Some(total), Some(count)) => Some(total.saturating_add(count)),
++            _ => None,
++        };
++        thread_cpu = combine_cpu(
++            thread_cpu,
++            batch.embedding.thread_cpu_micros.map(Duration::from_micros),
++        );
+         unique_vectors.extend(batch.embedding.vectors);
+         unique_truncated.extend(
+             batch
+@@ -2109,7 +2448,21 @@ async fn embed_file(
+         })
+         .collect::<Vec<_>>();
+     Ok(EmbedFileResult {
+-        embedding: EmbeddingResult { vectors, truncated },
++        embedding: EmbeddingResult {
++            vectors,
++            truncated,
++            thread_cpu_micros: thread_cpu
++                .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++            tokenization_duration_micros: tokenization_wall
++                .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++            vectorization_duration_micros: vectorization_wall
++                .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++            tokenization_thread_cpu_micros: tokenization_cpu
++                .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++            vectorization_thread_cpu_micros: vectorization_cpu
++                .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++            token_count,
++        },
+         requests: dedup.requested,
+         unique_inputs: dedup.contents.len(),
+     })
+@@ -2134,6 +2487,12 @@ async fn embed_fragment_batch(
+         Err(_) => {
+             let mut vectors = Vec::with_capacity(contents.len());
+             let mut truncated = Vec::new();
++            let mut thread_cpu = None;
++            let mut tokenization_wall = None;
++            let mut vectorization_wall = None;
++            let mut tokenization_cpu = None;
++            let mut vectorization_cpu = None;
++            let mut token_count = Some(0_u64);
+             for (index, content) in contents.iter().enumerate() {
+                 let embedding = embed_with_retry(
+                     model,
+@@ -2149,6 +2508,38 @@ async fn embed_fragment_batch(
+                         Some(format!("fragmentOrdinal={}", start + index)),
+                     )
+                 })?;
++                thread_cpu = combine_cpu(
++                    thread_cpu,
++                    embedding.thread_cpu_micros.map(Duration::from_micros),
++                );
++                tokenization_wall = combine_cpu(
++                    tokenization_wall,
++                    embedding
++                        .tokenization_duration_micros
++                        .map(Duration::from_micros),
++                );
++                vectorization_wall = combine_cpu(
++                    vectorization_wall,
++                    embedding
++                        .vectorization_duration_micros
++                        .map(Duration::from_micros),
++                );
++                tokenization_cpu = combine_cpu(
++                    tokenization_cpu,
++                    embedding
++                        .tokenization_thread_cpu_micros
++                        .map(Duration::from_micros),
++                );
++                vectorization_cpu = combine_cpu(
++                    vectorization_cpu,
++                    embedding
++                        .vectorization_thread_cpu_micros
++                        .map(Duration::from_micros),
++                );
++                token_count = match (token_count, embedding.token_count) {
++                    (Some(total), Some(count)) => Some(total.saturating_add(count)),
++                    _ => None,
++                };
+                 let Some(vector) = embedding.vectors.into_iter().next() else {
+                     return Err(ModelError::internal(
+                         "embedding returned no vector for a fragment",
+@@ -2162,7 +2553,21 @@ async fn embed_fragment_batch(
+             }
+             Ok(FragmentBatchResult {
+                 start,
+-                embedding: EmbeddingResult { vectors, truncated },
++                embedding: EmbeddingResult {
++                    vectors,
++                    truncated,
++                    thread_cpu_micros: thread_cpu
++                        .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++                    tokenization_duration_micros: tokenization_wall
++                        .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++                    vectorization_duration_micros: vectorization_wall
++                        .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++                    tokenization_thread_cpu_micros: tokenization_cpu
++                        .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++                    vectorization_thread_cpu_micros: vectorization_cpu
++                        .map(|duration| duration.as_micros().try_into().unwrap_or(u64::MAX)),
++                    token_count,
++                },
+             })
+         }
+     }
+@@ -2972,6 +3377,7 @@ fn build_index_result(
+     let first = &passes[0];
+     let final_pass = passes.last().expect("an index pass is always present");
+     record_reconcile_timings(&mut timings, passes);
++    timings.record_peak_rss(process_peak_rss_bytes());
+     IndexResult {
+         files_scanned: first.files_scanned,
+         files_added: passes.iter().map(|pass| pass.diff.added).sum(),
+@@ -3095,9 +3501,136 @@ impl TimingCollector {
+                 name: name.to_owned(),
+                 duration_micros,
+                 count: Some(count.try_into().unwrap_or(u64::MAX)),
++                thread_cpu_micros: None,
++                peak_rss_bytes: None,
+             });
+         }
+     }
++
++    fn record_cpu(&mut self, name: &str, duration: Option<Duration>) {
++        let Some(duration) = duration else {
++            return;
++        };
++        let micros = duration.as_micros().try_into().unwrap_or(u64::MAX);
++        let entry = self.entries.iter_mut().find(|entry| entry.name == name);
++        if let Some(entry) = entry {
++            entry.thread_cpu_micros = Some(
++                entry
++                    .thread_cpu_micros
++                    .unwrap_or_default()
++                    .saturating_add(micros),
++            );
++        } else {
++            self.entries.push(TimingEntry {
++                name: name.to_owned(),
++                duration_micros: 0,
++                count: Some(0),
++                thread_cpu_micros: Some(micros),
++                peak_rss_bytes: None,
++            });
++        }
++    }
++
++    fn record_peak_rss(&mut self, peak_rss_bytes: Option<u64>) {
++        self.entries.push(TimingEntry {
++            name: "index_peak_rss".to_owned(),
++            duration_micros: 0,
++            count: Some(1),
++            thread_cpu_micros: None,
++            peak_rss_bytes,
++        });
++    }
++}
++
++#[derive(Clone, Copy)]
++struct ThreadCpuTimer(Option<Duration>);
++
++fn sum_cpu<const N: usize>(samples: [Option<Duration>; N]) -> Option<Duration> {
++    samples
++        .into_iter()
++        .try_fold(Duration::ZERO, |total, sample| {
++            Some(total.saturating_add(sample?))
++        })
++}
++
++fn combine_cpu(first: Option<Duration>, second: Option<Duration>) -> Option<Duration> {
++    match (first, second) {
++        (Some(first), Some(second)) => Some(first.saturating_add(second)),
++        (Some(value), None) | (None, Some(value)) => Some(value),
++        (None, None) => None,
++    }
++}
++
++impl ThreadCpuTimer {
++    fn start() -> Self {
++        Self(thread_cpu_time())
++    }
++
++    fn elapsed(self) -> Option<Duration> {
++        thread_cpu_time()?.checked_sub(self.0?)
++    }
++}
++
++struct CpuMeasuredFuture<F> {
++    future: Pin<Box<F>>,
++    cpu: Option<Duration>,
++}
++
++impl<F: Future> Future for CpuMeasuredFuture<F> {
++    type Output = (F::Output, Option<Duration>);
++
++    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
++        let this = self.get_mut();
++        let started = ThreadCpuTimer::start();
++        let result = this.future.as_mut().poll(context);
++        match (this.cpu, started.elapsed()) {
++            (Some(total), Some(elapsed)) => this.cpu = Some(total.saturating_add(elapsed)),
++            _ => this.cpu = None,
++        }
++        match result {
++            Poll::Ready(output) => Poll::Ready((output, this.cpu)),
++            Poll::Pending => Poll::Pending,
++        }
++    }
++}
++
++async fn measure_future<F: Future>(future: F) -> (F::Output, Option<Duration>) {
++    CpuMeasuredFuture {
++        future: Box::pin(future),
++        cpu: Some(Duration::ZERO),
++    }
++    .await
++}
++
++#[cfg(target_os = "linux")]
++fn thread_cpu_time() -> Option<Duration> {
++    let time = rustix::time::clock_gettime(rustix::time::ClockId::ThreadCPUTime);
++    let seconds = u64::try_from(time.tv_sec).ok()?;
++    let nanos = u32::try_from(time.tv_nsec).ok()?;
++    Some(Duration::new(seconds, nanos))
++}
++
++#[cfg(not(target_os = "linux"))]
++fn thread_cpu_time() -> Option<Duration> {
++    None
++}
++
++#[cfg(target_os = "linux")]
++fn process_peak_rss_bytes() -> Option<u64> {
++    let status = std::fs::read_to_string("/proc/self/status").ok()?;
++    let kilobytes = status
++        .lines()
++        .find_map(|line| line.strip_prefix("VmHWM:"))?
++        .split_whitespace()
++        .next()?
++        .parse::<u64>()
++        .ok()?;
++    kilobytes.checked_mul(1024)
++}
++
++#[cfg(not(target_os = "linux"))]
++fn process_peak_rss_bytes() -> Option<u64> {
++    None
+ }
+ 
+ #[cfg(test)]
+@@ -3108,7 +3641,7 @@ mod tests {
+     use futures_util::FutureExt;
+     use tempfile::tempdir;
+     use tokio::time::sleep;
+-    use zg_host_native::NativeScanner;
++    use zg_host_native::{NativeScanner, ScanRequest, TaskControl};
+ 
+     use crate::{
+         EngineResult,
+@@ -3575,6 +4108,7 @@ mod tests {
+             prepared,
+             vec![vec![1.0, 2.0, 3.0]],
+             &mut IndexWriteStats::default(),
++            &mut TimingCollector::default(),
+         )
+         .expect("commit");
+ 
+@@ -3639,6 +4173,7 @@ mod tests {
+             prepared,
+             vec![vec![1.0, 2.0, 3.0]],
+             &mut IndexWriteStats::default(),
++            &mut TimingCollector::default(),
+         )
+         .expect("readback failure must not fail the committed file");
+         assert_eq!(
+@@ -3704,6 +4239,7 @@ mod tests {
+             prepared,
+             vec![vec![1.0, 2.0]],
+             &mut IndexWriteStats::default(),
++            &mut TimingCollector::default(),
+         )
+         .expect("commit");
+         let mut next = prepared_fragment("replaced input", 0);
+@@ -3770,7 +4306,8 @@ mod tests {
+                 &storage,
+                 prepared,
+                 vec![vec![1.0, 0.0]],
+-                &mut IndexWriteStats::default()
++                &mut IndexWriteStats::default(),
++                &mut TimingCollector::default(),
+             )
+             .is_err()
+         );
+@@ -3939,6 +4476,7 @@ mod tests {
+             prepared,
+             vectors.clone(),
+             &mut IndexWriteStats::default(),
++            &mut TimingCollector::default(),
+         )
+         .expect("commit prepared fragments");
+         assert_eq!(
+@@ -4260,6 +4798,12 @@ mod tests {
+                     })
+                     .collect(),
+                 truncated: Vec::new(),
++                thread_cpu_micros: None,
++                tokenization_duration_micros: None,
++                vectorization_duration_micros: None,
++                tokenization_thread_cpu_micros: None,
++                vectorization_thread_cpu_micros: None,
++                token_count: None,
+             })
+         }
+     }
+@@ -4537,6 +5081,12 @@ mod tests {
+             Ok(EmbeddingResult {
+                 vectors: contents.iter().map(|_| vec![1.0, 0.0]).collect(),
+                 truncated: Vec::new(),
++                thread_cpu_micros: None,
++                tokenization_duration_micros: None,
++                vectorization_duration_micros: None,
++                tokenization_thread_cpu_micros: None,
++                vectorization_thread_cpu_micros: None,
++                token_count: None,
+             })
+         }
+     }
+@@ -4579,6 +5129,12 @@ mod tests {
+                     return Ok(EmbeddingResult {
+                         vectors: contents.iter().map(|_| vec![1.0, 0.0]).collect(),
+                         truncated: Vec::new(),
++                        thread_cpu_micros: None,
++                        tokenization_duration_micros: None,
++                        vectorization_duration_micros: None,
++                        tokenization_thread_cpu_micros: None,
++                        vectorization_thread_cpu_micros: None,
++                        token_count: None,
+                     });
+                 }
+                 self.failure_emitted.store(true, Ordering::Release);
+@@ -4595,6 +5151,12 @@ mod tests {
+             Ok(EmbeddingResult {
+                 vectors: contents.iter().map(|_| vec![1.0, 0.0]).collect(),
+                 truncated: Vec::new(),
++                thread_cpu_micros: None,
++                tokenization_duration_micros: None,
++                vectorization_duration_micros: None,
++                tokenization_thread_cpu_micros: None,
++                vectorization_thread_cpu_micros: None,
++                token_count: None,
+             })
+         }
+     }
+@@ -6039,4 +6601,41 @@ mod tests {
+         let invalid = map_host_error(HostError::invalid_argument("bad root"));
+         assert_eq!(invalid.code(), EngineError::INVALID_ARGUMENT);
+     }
++
++    #[cfg(target_os = "linux")]
++    #[tokio::test]
++    async fn timing_collector_keeps_wall_cpu_and_peak_rss_metrics() {
++        let (_, thread_cpu) = measure_future(async {
++            tokio::task::yield_now().await;
++            let mut value = 0_u64;
++            for number in 0..100_000 {
++                value = std::hint::black_box(value.wrapping_add(number));
++            }
++            value
++        })
++        .await;
++        let thread_cpu = thread_cpu.expect("thread CPU clock should be available on Linux");
++        assert!(thread_cpu > Duration::ZERO);
++
++        let peak_rss = process_peak_rss_bytes().expect("Linux should report VmHWM");
++        assert!(peak_rss > 0);
++
++        let mut timings = TimingCollector::default();
++        timings.record("index_prepare", Duration::from_micros(13), 1);
++        timings.record_cpu("index_prepare", Some(Duration::from_micros(7)));
++        timings.record_peak_rss(Some(peak_rss));
++        let prepare = timings
++            .entries
++            .iter()
++            .find(|entry| entry.name == "index_prepare")
++            .expect("prepare entry");
++        assert_eq!(prepare.duration_micros, 13);
++        assert_eq!(prepare.thread_cpu_micros, Some(7));
++        let rss = timings
++            .entries
++            .iter()
++            .find(|entry| entry.name == "index_peak_rss")
++            .expect("peak RSS entry");
++        assert_eq!(rss.peak_rss_bytes, Some(peak_rss));
++    }
+ }

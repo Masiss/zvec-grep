@@ -23,6 +23,7 @@ profiling changes do not mix with production code.
 | tree diff (`audit HEAD..main`) | 21 files, +1,318 / -58 |
 | uncommitted audit diff | 13 files, +961 / -64 |
 | exported audit patch | `/home/masis/src/zvec-grep/.tmp/audit-instrumentation-20261204.patch` (`8bea8bd7…`) |
+| checked-in copy | [`receipts/pipeline-profile-instrumentation-20261204.patch`](premerge-recovery-20261204/receipts/pipeline-profile-instrumentation-20261204.patch), same SHA-256. It applies to current `main`, but it does not include the unmerged `ascii_wordpiece` module, so it compiles only on top of `feat/ascii-wordpiece-20261205`. |
 
 Conclusion: the audit worktree is not a separate upstream line. `main` contains
 the audited engine work (including the zvec 0.8.1 WAL/state fix and the merge
