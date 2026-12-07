@@ -125,6 +125,8 @@ jobs:
           fi
       - name: Test package selection and installation
         working-directory: rust
+        env:
+          CARGO_HOME: ${{ runner.temp }}/cargo-home
         run: node --test scripts/npm-*.test.mjs npm/meta/install.test.cjs
 
   build:
