@@ -46,6 +46,7 @@ exact documentation HEAD.
 | `FEATURE-MATRIX.md` | Per-item integration disposition |
 | `BENCHMARK-PLAN.md`, `BENCHMARK-RESULTS.md` | Benchmark protocol/results, exploratory status |
 | `M3B-HANDLE-MAINTENANCE-FEASIBILITY.md` | M3-B design and native blocker evidence |
+| `HUONG-DAN-PHAT-HANH.md` | Quy trình phát hành `zg` qua GitHub Release (không dùng npm) |
 | `../../HANDOFF-20261031-NEXT.md` | Current operational checkpoint |
 | `../../HANDOFF.md` | Historical implementation/continuation detail |
 
