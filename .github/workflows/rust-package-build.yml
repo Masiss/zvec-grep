@@ -182,6 +182,9 @@ jobs:
             --env CARGO_TARGET_DIR=/work-target \
             --env CARGO_BUILD_JOBS --env CMAKE_BUILD_PARALLEL_LEVEL \
             --env LLAMA_CPP_BUILD_MODE=prebuilt --env LLAMA_CPP_RUNTIME_CACHE=/work-target/llama-runtimes \
+            --env GIT_CONFIG_COUNT=1 \
+            --env GIT_CONFIG_KEY_0=safe.directory \
+            --env GIT_CONFIG_VALUE_0=/work \
             --env ORT_DYLIB_PATH=/work/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1 \
             zvec-grep-cuda-builder bash -euo pipefail -c '
               test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.39"
@@ -202,6 +205,9 @@ jobs:
             --env CARGO_TARGET_DIR=/work-target \
             --env CARGO_BUILD_JOBS --env CMAKE_BUILD_PARALLEL_LEVEL \
             --env LLAMA_CPP_BUILD_MODE=prebuilt --env LLAMA_CPP_RUNTIME_CACHE=/work-target/llama-runtimes \
+            --env GIT_CONFIG_COUNT=1 \
+            --env GIT_CONFIG_KEY_0=safe.directory \
+            --env GIT_CONFIG_VALUE_0=/work \
             --env RELEASE_TARGET=${{ inputs.target }} \
             zvec-grep-cuda-builder bash -euo pipefail -c '
               test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.39"

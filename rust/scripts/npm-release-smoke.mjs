@@ -108,6 +108,13 @@ export async function smokeInstalledPackage({
     darwin: "libonnxruntime.dylib",
     win32: "onnxruntime.dll",
   }[entry.os];
+  if (!/^[0-9a-f]{40}$/.test(provenance.git?.commit ?? "")) {
+    throw new Error(
+      "installed build provenance has no git commit: the release build ran without "
+        + "readable git metadata (git must be installed and the checkout trusted inside "
+        + "the build container)",
+    );
+  }
   if (
     provenance.schemaVersion !== 1 || provenance.version !== version ||
     provenance.target !== {
