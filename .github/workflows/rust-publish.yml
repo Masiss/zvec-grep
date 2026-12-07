@@ -315,6 +315,7 @@ jobs:
             --volume "${RUNNER_TEMP}/zvec-grep-model-cache:/model-cache" \
             --workdir /work/rust --env DEBIAN_FRONTEND=noninteractive \
             --env RELEASE_TARGET=${{ matrix.target }} \
+            --env RELEASE_VARIANT=${{ inputs.variant }} \
             --env PATH=/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             ubuntu:24.04 bash -euo pipefail -c '
               apt-get update -qq
@@ -322,7 +323,11 @@ jobs:
               test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.39"
               npm run release:artifact-smoke -- --expect-cpu
               if [[ "$RELEASE_TARGET" == linux-x64-gnu ]]; then
-                python3 scripts/cuda/e2e.py --cpu-only \
+                # A CPU-only candidate ships no CUDA backend, so the default-CUDA
+                # fallback case does not apply; it is only exercised for --cpu-only.
+                e2e_mode=--cpu-only
+                if [[ "$RELEASE_VARIANT" == cpu ]]; then e2e_mode=--cpu-package; fi
+                python3 scripts/cuda/e2e.py "$e2e_mode" \
                   --bundle dist/npm/release/artifact-smoke/prefix/lib/node_modules/@zvec/zvec-grep \
                   --model-cache /model-cache --logs /work/cpu-logs
               fi

@@ -306,6 +306,9 @@ def main():
                         help="Require a clean CPU host; test explicit CPU and default automatic fallback")
     parser.add_argument("--explicit-cpu", action="store_true",
                         help="Test a CPU-only installation on a GPU host without initializing CUDA")
+    parser.add_argument("--cpu-package", action="store_true",
+                        help="Test a CPU-only package on a CPU host: explicit CPU only, "
+                             "no CUDA fallback case (the payload ships no CUDA backend)")
     parser.add_argument("--auto-only", action="store_true",
                         help="Omit --device on a GPU host and require actual CUDA index/query execution")
     args = parser.parse_args()
@@ -313,9 +316,11 @@ def main():
         parser.error("--cpu-only cannot be combined with --expected-gguf-cuda")
     if args.cpu_only and args.explicit_cpu:
         parser.error("--cpu-only and --explicit-cpu are mutually exclusive")
-    if args.auto_only and (args.cpu_only or args.explicit_cpu):
+    if args.auto_only and (args.cpu_only or args.explicit_cpu or args.cpu_package):
         parser.error("--auto-only cannot be combined with CPU validation")
-    if not args.cpu_only and not args.explicit_cpu and not args.expected_gguf_cuda:
+    if args.cpu_package and (args.cpu_only or args.explicit_cpu):
+        parser.error("--cpu-package is exclusive with --cpu-only and --explicit-cpu")
+    if not args.cpu_only and not args.explicit_cpu and not args.cpu_package and not args.expected_gguf_cuda:
         parser.error("GPU validation requires --expected-gguf-cuda")
     if args.cargo_binary:
         binary = args.cargo_binary.resolve()
@@ -346,7 +351,7 @@ def main():
             "binary": str(binary), "removed_overrides": removed, "path": os.environ.get("PATH", ""),
         }, indent=2), encoding="utf-8")
     args.model_cache.mkdir(parents=True, exist_ok=True)
-    if args.cpu_only:
+    if args.cpu_only or args.cpu_package:
         verify_cpu_host(logs)
     elif not args.explicit_cpu:
         gpu = subprocess.check_output([
@@ -365,6 +370,8 @@ def main():
     if args.auto_only:
         devices = ("default",)
     elif args.explicit_cpu:
+        devices = ("cpu",)
+    elif args.cpu_package:
         devices = ("cpu",)
     elif args.cpu_only:
         devices = ("cpu", "default")
