@@ -6,19 +6,27 @@ Date: 2026-12-07. Worktree: `/home/masis/src/zvec-grep` (main worktree, branch
 
 ## Verdict
 
-**RC_PARTIAL — not distributable, not tagged.**
+**RC_QUALIFIED on CI for Linux x64 GNU CPU; not yet released, not tagged.**
 
-- The artifact is functional on this host and its `zg` binary meets the 2.39
-  glibc baseline, but the locally built native SDK requires **GLIBC_2.44**.
-  `native/verify.sh` and `rust/scripts/check-glibc.py --max 2.39` fail closed.
-- The workspace test suite produced **no test evidence**: the local linker
-  crashed with `SIGBUS` on four test binaries, so no `test result:` line exists
-  in the run.
-- `cargo clippy --workspace --all-targets -- -D warnings` fails on pre-existing
-  debt in `zg-engine`; current CI policy does not pass `-D warnings`.
-
-Do not publish, promote or tag this candidate. A distributable Linux x64 GNU
-candidate has to be built by CI on Ubuntu 24.04.
+- CI run [47797658467](https://github.com/Masiss/zvec-grep/actions/runs/47797658467)
+  on commit `114a483b` passed end to end: source validation, native SDK reuse
+  (49 s), the glibc 2.39 CPU build (242 s), package collection (24 s), and the
+  artifact verification job (64 s) that installs the produced tarballs and runs
+  `artifact-smoke --expect-cpu` plus the model-backed `e2e --cpu-package`
+  (`cpu/gguf`, `cpu/onnx`).
+- Evidence artifacts: `rust-candidate-0.4.0-rc.4` (41.4 MB),
+  `cpu-artifact-evidence-linux-x64-gnu` with `installation.json`
+  (`commit 114a483b…`, `expectCpu: true`, `components: []`) and
+  `cpu-logs/results.json` (`failures: []`).
+- The earlier `RC_PARTIAL` verdict was local-toolchain noise, not a candidate
+  defect: the GLIBC_2.44 floor came from the Arch-built SDK, and CI builds that
+  SDK in `ubuntu:20.04` (glibc 2.31) by design.
+- Scope stays deliberately narrow: Linux x64 GNU, CPU variant, no CUDA
+  components, host glibc **≥ 2.39**.
+- Distribution no longer depends on npm: `install.sh` plus `.github/workflows/release.yml`
+  publish `zg-<version>-linux-x64-gnu.tar.gz` and `SHA256SUMS` as release assets.
+  No GitHub Release has been cut yet, so the documented one-liner cannot resolve
+  until one exists.
 
 ## Source
 
@@ -137,20 +145,39 @@ Verification: focused test passes under 1.98.1 and 1.100.0, fails with the CI
 error on 1.100.0 without the fix; full npm packaging suite 154/0/2 under both
 toolchains.
 
+## Fixes this candidate required
+
+Five release-pipeline defects surfaced while driving the candidate to green
+(`ab3b673e`, `54072acc`, `7eb9e428`, `f4d51aba`, `114a483b`):
+
+1. `pack-platform --no-build --cpu-only` looked for `target/cpu/release/zg`;
+   pass the built binary explicitly.
+2. The artifact smoke hardcoded `zvecVersion === "0.8.0"` and rejected every
+   payload after the `zvec-rust` 0.8.1 upgrade; read the locked version.
+3. The payload shipped no jieba dictionary, so a fresh install failed every
+   index build with `JiebaTokenizer: jieba_dict_dir not configured`. Stage
+   `native/prebuilt/jieba-dict` into `lib/data/jieba_dict`, where the engine
+   looks.
+4. The glibc build container ran git as root against a read-only bind mount, so
+   `build.rs` recorded `commit=unknown, dirty=true`; pass
+   `safe.directory=/work`.
+5. `e2e.py --cpu-only` expects a CUDA payload's CPU fallback; a CPU-only
+   candidate needs its own mode (`--cpu-package`).
+
 ## Limitations
 
-- No workspace test evidence for this candidate (linker SIGBUS on this host).
-- `clippy -D warnings` is red on pre-existing `zg-engine` debt; CI does not gate
-  on `-D warnings`.
-- CPU-only `collect`/`install-artifacts` is not supported by the release tooling
-  (it expects the declared CUDA component tarballs); the installed smoke was run
-  manually against the packed tarballs.
-- Native SDK reproducibility: the 2.44 floor is a property of the local Arch
-  toolchain, not of the Rust code; only a CI build can produce a 2.39 artifact.
+- Only `linux-x64-gnu` CPU is qualified; darwin, Windows, linux-arm64 and the
+  CUDA components are out of scope for this run.
+- Host glibc must be ≥ 2.39 (Ubuntu 24.04+). Building in `ubuntu:20.04` lowers
+  the measured floor to GLIBC_2.30 and runs on 20.04/22.04/hosts (verified in a
+  throwaway container); the owner chose to keep 2.39 for this candidate.
+- `clippy -D warnings` stays red on pre-existing `zg-engine` debt; CI does not
+  gate on it.
+- `release.yml` has only been exercised locally (archive + `file://` install);
+  it has not run on GitHub yet.
 
 ## Next authorized action
 
-Push `release/0.4.0-rc.4` (with `da6bf729`) and dispatch `Publish Rust packages`
-with `publish=false`, `platform=linux-x64-gnu`, `dist_tag=rust-canary` to obtain
-a policy-compliant artifact and a real workspace test run on Ubuntu 24.04.
-Tagging and publication remain owner decisions.
+Merge `release/0.4.0-rc.4` into `main` (fast-forward; `main` is an ancestor) and
+then dispatch `Release` for tag `v0.4.0-rc.4`, ideally as a draft first. The tag
+and the publication of the release assets remain owner decisions.
