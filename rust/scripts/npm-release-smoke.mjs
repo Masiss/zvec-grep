@@ -19,6 +19,15 @@ import { resolvePlatformRoot, verifyInstallation } from "../npm/meta/install.cjs
 import { installedCliEnvironment, runInstalledCli } from "./npm-installed-cli.mjs";
 import { smokeInstalledModels } from "./npm-model-smoke.mjs";
 
+// The engine's tracked zvec version lives in the lockfile, not in this script:
+// pinning it here silently broke every release after the 0.8.1 upgrade.
+export async function lockedZvecVersion() {
+  const lock = await readFile(join(workspaceDir, "Cargo.lock"), "utf8");
+  const match = /\[\[package\]\]\nname = "zvec-rust"\nversion = "([^"]+)"/.exec(lock);
+  if (!match) throw new Error("Cargo.lock does not pin zvec-rust");
+  return match[1];
+}
+
 export function installedPackageRoot(prefix, packageName) {
   const modules =
     process.platform === "win32"
@@ -88,6 +97,7 @@ export async function smokeInstalledPackage({
     throw new Error("materialized meta binary does not match the platform package");
   }
   const provenance = JSON.parse(await execute(["--build-info"]));
+  const zvecVersion = await lockedZvecVersion();
   const nativeLibrary = {
     linux: "libzvec_c_api.so",
     darwin: "libzvec_c_api.dylib",
@@ -108,7 +118,7 @@ export async function smokeInstalledPackage({
       "win32-x64-msvc": "x86_64-pc-windows-msvc",
       "win32-arm64-msvc": "aarch64-pc-windows-msvc",
     }[entry.target] || provenance.indexFormatVersion !== 3 ||
-    provenance.zvecVersion !== "0.8.0" || provenance.jieba !== "embedded-in-zvec-0.8" ||
+    provenance.zvecVersion !== zvecVersion || provenance.jieba !== "embedded-in-zvec-0.8" ||
     provenance.git?.dirty !== false || !/^[0-9a-f]{40}$/.test(provenance.git?.commit ?? "") ||
     !/^[0-9a-f]{64}$/.test(provenance.lockfileSha256 ?? "") ||
     provenance.native?.zvec?.library !== nativeLibrary ||
