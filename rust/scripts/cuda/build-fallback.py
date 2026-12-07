@@ -25,9 +25,28 @@ def source_build(messages):
     if len(builds) != 1:
         raise RuntimeError("Expected one active llama sys build script in the primary Cargo messages")
     # Cargo retains build-script stdout beside this invocation's OUT_DIR, also
-    # on cache hits. The pinned sys crate records its verified source here;
-    # custom metadata is not included in Cargo's JSON build-script record.
-    output = Path(builds[0]["out_dir"]).parent / "output"
+    # on cache hits. Cargo versions/configurations may nest build directories
+    # differently, so prefer the adjacent output file and otherwise search the
+    # current target's build tree for the unique output carrying this crate's
+    # source metadata. Custom metadata is not in Cargo's JSON build record.
+    out_dir = Path(builds[0]["out_dir"])
+    output = out_dir.parent / "output"
+    if not output.is_file():
+        build_root = next((parent for parent in out_dir.parents if parent.name == "build"), None)
+        candidates = [] if build_root is None else list(build_root.rglob("output"))
+        matching = []
+        for candidate in candidates:
+            if not candidate.is_file():
+                continue
+            candidate_lines = candidate.read_text(encoding="utf-8").splitlines()
+            if (any(line.startswith("cargo:source_dir=") for line in candidate_lines)
+                    and any(line.startswith("cargo:source_revision=") for line in candidate_lines)):
+                matching.append(candidate)
+        if len(matching) != 1:
+            raise RuntimeError(
+                f"Expected one Cargo output file with source metadata for {out_dir}; found {matching}"
+            )
+        output = matching[0]
     lines = output.read_text(encoding="utf-8").splitlines()
     metadata = {}
     for key in ("source_dir", "source_revision"):

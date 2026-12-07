@@ -441,6 +441,14 @@ records = fallback.cargo_records(messages)
 build = next(r for r in records if r.get("reason") == "build-script-executed")
 output = pathlib.Path(build["out_dir"]).parent / "output"
 original = output.read_text(encoding="utf-8")
+# Exercise Cargo layouts where OUT_DIR is nested more deeply than the retained
+# build-script output file; the resolver must find the unique metadata record.
+nested_records = [dict(record) for record in records]
+nested_build = next(record for record in nested_records if record.get("reason") == "build-script-executed" and "llama-cpp-sys-2" in record.get("package_id", ""))
+nested_build["out_dir"] = str(output.parent / "nested-layout" / "out")
+messages.write_text("\n".join(json.dumps(record) for record in nested_records), encoding="utf-8")
+assert fallback.source_build(messages) == (pathlib.Path(sys.argv[3]), sys.argv[4])
+messages.write_text("\n".join(json.dumps(record) for record in records), encoding="utf-8")
 def reject(expected):
     try:
         fallback.source_build(messages)
