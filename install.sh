@@ -114,17 +114,22 @@ check_glibc() {
   fi
 }
 
+release_tag() {
+  # Prints the first tag_name from a GitHub releases endpoint. The endpoint may
+  # legitimately 404 (no stable release) or list only prereleases, so failures
+  # stay silent and the caller decides what they mean.
+  curl -fsSL --retry 3 --proto '=https' "$1" 2>/dev/null \
+    | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+    | head -n 1 || true
+}
+
 resolve_version() {
   [ -n "$VERSION" ] && return 0
   need sed
-  latest="$(curl -fsSL --retry 3 --proto '=https' \
-    "https://api.github.com/repos/${REPO}/releases/latest" \
-    | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+  latest="$(release_tag "https://api.github.com/repos/${REPO}/releases/latest")"
   if [ -z "$latest" ]; then
     # /releases/latest is empty when every release is a prerelease (rc builds).
-    latest="$(curl -fsSL --retry 3 --proto '=https' \
-      "https://api.github.com/repos/${REPO}/releases?per_page=10" \
-      | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+    latest="$(release_tag "https://api.github.com/repos/${REPO}/releases?per_page=10")"
   fi
   [ -n "$latest" ] || die "cannot determine the latest release of ${REPO}; pass --version"
   TAG="$latest"
