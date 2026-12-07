@@ -19,8 +19,15 @@ cargo build -p zg
 ## CI cost
 
 A full clean build compiles zvec **and** Arrow/Boost; that dominates and is
-not something to repeat per pull request. Use the same shape as the existing
-native SDK cache in `rust-package-build.yml`:
+not something to repeat per pull request. The reusable `native.yml` workflow is
+the single builder: it caches `dist/native/linux-x86_64` together with
+`/root/.ccache` and uploads the `native-sdk-linux` artifact. `bin.yml` and
+`rust-publish.yml` both call it; `rust-package-build.yml` downloads that
+artifact for `linux-x64-gnu` instead of rebuilding the SDK, and only builds a
+local SDK for the targets that have no published artifact.
+
+For a new target/cache, use the same shape as the existing native SDK cache in
+`rust-package-build.yml`:
 
 1. Cache `dist/native/<platform>` with key
    `native-<os>-<arch>-<sha256(zvec-pin + patches + build.sh)>`.

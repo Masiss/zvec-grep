@@ -93,15 +93,35 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $hostLine = rustc -vV | Select-String '^host: '
           if ($hostLine.ToString() -ne "host: $env:EXPECTED_HOST") { throw "Unexpected Rust host: $hostLine" }
+      # linux-x64-gnu reuses the SDK built once by the reusable native workflow
+      # (stamp- and ccache-backed there). Every other target still builds its own.
       - name: Restore the patched zvec SDK
+        if: inputs.target != 'linux-x64-gnu'
         uses: actions/cache@v5
         with:
           path: dist/native
           key: native-sdk-v1-${{ inputs.target }}-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh', 'native/ci-sdk.sh') }}
+      - name: Download the patched zvec SDK
+        if: inputs.target == 'linux-x64-gnu'
+        uses: actions/download-artifact@v8
+        with:
+          name: native-sdk-linux
+          path: dist/native/linux-x86_64
+      - name: Select the patched zvec SDK
+        if: inputs.target == 'linux-x64-gnu'
+        shell: bash
+        working-directory: .
+        run: echo "ZVEC_LIB_DIR=$GITHUB_WORKSPACE/dist/native/linux-x86_64" >> "$GITHUB_ENV"
       - name: Build the patched zvec SDK
+        if: inputs.target != 'linux-x64-gnu'
         shell: bash
         working-directory: .
         run: bash native/ci-sdk.sh "${{ inputs.target }}"
+      - name: Verify the patched zvec SDK
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: .
+        run: bash native/verify.sh dist/native/linux-x86_64
       - name: Restore Cargo build state
         id: cargo-cache
         uses: actions/cache/restore@v5

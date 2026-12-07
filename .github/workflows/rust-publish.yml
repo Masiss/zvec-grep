@@ -129,9 +129,18 @@ jobs:
           CARGO_HOME: ${{ runner.temp }}/cargo-home
         run: node --test scripts/npm-*.test.mjs npm/meta/install.test.cjs
 
+  # Build the patched native SDK once per run. Release build jobs reuse this
+  # artifact instead of rebuilding zvec/Arrow/Boost inside every target job.
+  native:
+    name: native SDK
+    needs: source
+    uses: ./.github/workflows/native.yml
+    with:
+      sha: ${{ github.sha }}
+
   build:
     name: Build ${{ matrix.target }}
-    needs: source
+    needs: [source, native]
     permissions:
       contents: read
     strategy:
