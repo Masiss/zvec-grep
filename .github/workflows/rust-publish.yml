@@ -134,6 +134,10 @@ jobs:
   native:
     name: native SDK
     needs: source
+    # The called workflow requests contents: read; this workflow defaults to no
+    # permissions, so the job has to grant it or the run fails at startup.
+    permissions:
+      contents: read
     uses: ./.github/workflows/native.yml
     with:
       sha: ${{ github.sha }}
