@@ -265,7 +265,7 @@ async function artifactInputs({ manifest, release, tarballRoot, target, accelera
   );
   if (target && target !== entry.target) throw new Error(`artifact target ${target} does not match host ${entry.target}`);
   if (!["cpu", "auto", "cuda"].includes(accelerator)) throw new Error("invalid installation accelerator");
-  if (release.cpuOnly && (expectCuda || accelerator === "cuda")) {
+  if (release.cpuOnly && accelerator === "cuda") {
     throw new Error("a CPU-only artifact release cannot satisfy a CUDA installation");
   }
   const tarballs = [];
@@ -338,6 +338,9 @@ export async function installArtifactRelease({
   const realNpm = runNpm === runArtifactNpm;
   if (expectCpu && accelerator !== "auto") throw new Error("CPU-host verification must use default auto installation");
   if (expectCuda && (expectCpu || accelerator === "cpu")) throw new Error("CUDA verification conflicts with CPU installation/verification");
+  if (release.cpuOnly && (expectCuda || accelerator === "cuda")) {
+    throw new Error("a CPU-only artifact release cannot satisfy a CUDA installation");
+  }
   const { entry, tarballs } = await artifactInputs({ manifest, release, tarballRoot, target, accelerator, expectCpu });
   if (expectCuda && !entry.components?.length) throw new Error("CUDA verification requires a platform with CUDA components");
   // Use the exact downloaded bytes, a fresh prefix/cache and no registry fallback.

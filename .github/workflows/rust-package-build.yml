@@ -285,6 +285,7 @@ jobs:
           ORT_DYLIB_PATH: ${{ github.workspace }}/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1
         run: >-
           npm run release:platform -- --no-build --target ${{ inputs.target }} --cpu-only
+          --binary "$GITHUB_WORKSPACE/rust/target/release/zg"
           --lib-dir "$GITHUB_WORKSPACE/dist/native/linux-x86_64"
       - name: Package the native target
         if: ${{ !(inputs.variant == 'cpu' && inputs.target == 'linux-x64-gnu') }}
