@@ -120,6 +120,12 @@ resolve_version() {
   latest="$(curl -fsSL --retry 3 --proto '=https' \
     "https://api.github.com/repos/${REPO}/releases/latest" \
     | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+  if [ -z "$latest" ]; then
+    # /releases/latest is empty when every release is a prerelease (rc builds).
+    latest="$(curl -fsSL --retry 3 --proto '=https' \
+      "https://api.github.com/repos/${REPO}/releases?per_page=10" \
+      | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+  fi
   [ -n "$latest" ] || die "cannot determine the latest release of ${REPO}; pass --version"
   TAG="$latest"
   VERSION="${latest#v}"
