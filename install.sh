@@ -14,7 +14,13 @@ set -eu
 
 REPO="${ZG_REPO:-Masiss/zvec-grep}"
 VERSION="${ZG_VERSION:-}"
-PREFIX="${ZG_PREFIX:-${HOME:-/usr/local}/.local}"
+if [ -n "${ZG_PREFIX:-}" ]; then
+  PREFIX="$ZG_PREFIX"
+elif [ "$(id -u)" = "0" ]; then
+  PREFIX="/usr/local"
+else
+  PREFIX="${HOME:-/usr/local}/.local"
+fi
 TARGET="${ZG_TARGET:-}"
 BASE_URL="${ZG_INSTALL_BASE_URL:-}"
 TAG="${ZG_TAG:-}"
@@ -131,14 +137,12 @@ work="$(mktemp -d)"
 cleanup() { rm -rf "$work"; }
 trap cleanup EXIT INT TERM
 
-note "Downloading ${archive} from ${BASE_URL}"
 curl -fsSL --retry 3 --proto "$PROTO" --output "${work}/${archive}" "${BASE_URL}/${archive}" \
   || die "download failed: ${BASE_URL}/${archive}"
 
 if curl -fsSL --retry 3 --proto "$PROTO" --output "${work}/SHA256SUMS" "${BASE_URL}/SHA256SUMS"; then
   ( cd "$work" && $SHA256 -c --ignore-missing SHA256SUMS >/dev/null 2>&1 ) \
     || die "checksum verification failed for ${archive}"
-  note "Checksum verified."
 else
   note "warning: no SHA256SUMS in the release; skipping checksum verification" >&2
 fi
@@ -165,10 +169,8 @@ ln -sfn "../lib/zvec-grep/$VERSION/bin/zg" "$link"
 
 "$link" --version >/dev/null 2>&1 || die "installed zg does not run; check that glibc is 2.39 or newer"
 
-note "Installed zg ${VERSION} to ${dest}"
-note "Linked ${link} -> ../lib/zvec-grep/${VERSION}/bin/zg"
+note "Installed zg ${VERSION} to ${link}"
 case ":${PATH:-}:" in
   *":$PREFIX/bin:"*) ;;
   *) note "Add ${PREFIX}/bin to PATH to run zg." ;;
 esac
-note "$("$link" --version)"

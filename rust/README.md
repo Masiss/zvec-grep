@@ -760,9 +760,11 @@ involved.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Masiss/zvec-grep/main/install.sh | sh
-# or pin a version and an install root
-./install.sh --version 0.4.0-rc.4 --prefix "$HOME/.local"
 ```
+
+That is the whole install: latest release, `$HOME/.local` (or `/usr/local` when
+run as root). Pinning is optional — `./install.sh --version 0.4.0-rc.4`, or
+`sh -s -- --version 0.4.0-rc.4` for the piped form.
 
 A release ships one self-contained tarball per target
 (`zg-<version>-linux-x64-gnu.tar.gz` today) plus `SHA256SUMS` and `install.sh`.
