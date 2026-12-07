@@ -408,7 +408,7 @@ test("CUDA fallback uses the primary Cargo source record, including cached build
   const scripts = fileURLToPath(new URL("./cuda", import.meta.url));
   const inspect = (code, ...args) => {
     const result = spawnSync(python, ["-c", String.raw`
-import importlib.util, json, pathlib, sys
+import importlib.util, json, pathlib, sys, tempfile
 sys.path.insert(0, sys.argv[1])
 spec = importlib.util.spec_from_file_location("fallback", pathlib.Path(sys.argv[1]) / "build-fallback.py")
 fallback = importlib.util.module_from_spec(spec)
@@ -447,7 +447,9 @@ assert command[command.index("-S") + 1] == str(source)
   inspect(String.raw`
 records = fallback.cargo_records(messages)
 build = next(r for r in records if r.get("reason") == "build-script-executed")
-output = pathlib.Path(build["out_dir"]).parent / "output"
+unit = pathlib.Path(build["out_dir"]).parent
+output = next(candidate for candidate in fallback.build_script_logs(unit)
+              if candidate.is_file() and "cargo:source_dir=" in candidate.read_text(encoding="utf-8"))
 original = output.read_text(encoding="utf-8")
 # Exercise Cargo layouts where OUT_DIR is nested more deeply than the retained
 # build-script output file; the resolver must find the unique metadata record.
@@ -456,6 +458,26 @@ nested_build = next(record for record in nested_records if record.get("reason") 
 nested_build["out_dir"] = str(output.parent / "nested-layout" / "out")
 messages.write_text("\n".join(json.dumps(record) for record in nested_records), encoding="utf-8")
 assert fallback.source_build(messages) == (pathlib.Path(sys.argv[3]), sys.argv[4])
+messages.write_text("\n".join(json.dumps(record) for record in records), encoding="utf-8")
+# Cargo 1.100 moved this log to <unit>/run/stdout; prove both layouts resolve
+# on any host Cargo version, and that a mixed directory fails closed.
+with tempfile.TemporaryDirectory(prefix="zg-fallback-layout-") as temporary:
+    new_unit = pathlib.Path(temporary) / "target/debug/build/llama-cpp-sys-2/0123456789abcdef"
+    (new_unit / "out").mkdir(parents=True)
+    (new_unit / "run").mkdir()
+    (new_unit / "run/stdout").write_text(original, encoding="utf-8")
+    new_records = [dict(record) for record in records]
+    new_build = next(record for record in new_records if record.get("reason") == "build-script-executed" and "llama-cpp-sys-2" in record.get("package_id", ""))
+    new_build["out_dir"] = str(new_unit / "out")
+    messages.write_text("\n".join(json.dumps(record) for record in new_records), encoding="utf-8")
+    assert fallback.source_build(messages) == (pathlib.Path(sys.argv[3]), sys.argv[4])
+    (new_unit / "output").write_text(original, encoding="utf-8")
+    try:
+        fallback.source_build(messages)
+    except RuntimeError as error:
+        assert "build-script log" in str(error), str(error)
+    else:
+        raise AssertionError("ambiguous build-script logs accepted")
 messages.write_text("\n".join(json.dumps(record) for record in records), encoding="utf-8")
 def reject(expected):
     try:

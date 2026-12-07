@@ -15,6 +15,13 @@ from runtime import cargo_records
 DEFAULT_ARCHITECTURES = "50-virtual;61-virtual;70-virtual;75-virtual;80-virtual;86-real"
 
 
+# Cargo 1.100 moved the build-script stdout file from <unit>/output to
+# <unit>/run/stdout as part of its new build-dir layout. Accept either name and
+# let the caller prove uniqueness instead of assuming one layout.
+def build_script_logs(unit):
+    return (unit / "output", unit / "run" / "stdout")
+
+
 def source_build(messages):
     records = cargo_records(messages)
     if not records or records[-1].get("reason") != "build-finished" or not records[-1].get("success"):
@@ -31,15 +38,17 @@ def source_build(messages):
     out_dir = Path(builds[0]["out_dir"])
     matching = []
     for parent in out_dir.parents:
-        output = parent / "output"
-        if not output.is_file():
-            continue
-        lines = output.read_text(encoding="utf-8").splitlines()
-        if any(line.startswith(("cargo:source_dir=", "cargo:source_revision=")) for line in lines):
-            matching.append((output, lines))
+        for output in build_script_logs(parent):
+            if not output.is_file():
+                continue
+            lines = output.read_text(encoding="utf-8").splitlines()
+            if any(line.startswith(("cargo:source_dir=", "cargo:source_revision=")) for line in lines):
+                matching.append((output, lines))
+        if parent.name == "build":
+            break
     if len(matching) != 1:
         raise RuntimeError(
-            f"Expected one Cargo output file with source metadata for {out_dir}; "
+            f"Expected one Cargo build-script log with source metadata for {out_dir}; "
             f"found {[str(output) for output, _ in matching]}"
         )
     output, lines = matching[0]
