@@ -281,7 +281,31 @@ export async function sha256File(path) {
 
 // Stage the non-bundle (CPU) runtime below lib/. Windows uses the native
 // delay-load hook; Unix binaries use ../lib rpaths. CUDA uses stageRuntimeBundle.
-export async function stageZvecRuntime(sourceDir, libDir, platform) {
+const JIEBA_DICT_FILES = ["jieba.dict.utf8", "hmm_model.utf8"];
+
+/**
+ * Stages the Jieba dictionary that zvec needs to create FTS indexes.
+ *
+ * zvec 0.8.1 rejects an FTS field schema unless a dictionary directory is
+ * configured, and the engine resolves `<exe_dir>/../lib/data/jieba_dict`, so a
+ * payload without it cannot index anything on a fresh machine.
+ */
+async function stageJiebaDictionary(dictDir, libDir, files) {
+  if (!dictDir) return;
+  for (const name of JIEBA_DICT_FILES) {
+    const source = join(dictDir, name);
+    const metadata = await stat(source).catch(() => null);
+    if (!metadata?.isFile()) {
+      throw new Error(`missing jieba dictionary file: ${source}`);
+    }
+    const destination = join(libDir, "data", "jieba_dict", name);
+    await mkdir(dirname(destination), { recursive: true });
+    await copyFile(source, destination);
+    files.push(`data/jieba_dict/${name}`);
+  }
+}
+
+export async function stageZvecRuntime(sourceDir, libDir, platform, options = {}) {
   const library = {
     darwin: "libzvec_c_api.dylib",
     linux: "libzvec_c_api.so",
@@ -356,6 +380,10 @@ export async function stageZvecRuntime(sourceDir, libDir, platform) {
       files.push(`licenses/${name}`);
     }
   }
+  const dictDir = options.dictDir === undefined
+    ? resolve(workspaceDir, "..", "native", "prebuilt", "jieba-dict")
+    : options.dictDir;
+  await stageJiebaDictionary(dictDir, libDir, files);
   return files.map((file) => `lib/${file}`);
 }
 

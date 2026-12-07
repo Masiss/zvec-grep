@@ -680,9 +680,14 @@ for (const target of ["linux-x64-gnu", "win32-x64-msvc"]) {
     const metadata = JSON.parse(await readFile(join(staged, "package.json"), "utf8"));
     assert.equal(metadata.zvecGrep.variant, "cpu");
     const checksums = JSON.parse(await readFile(join(staged, "checksums.json"), "utf8"));
-    const expected = [`bin/${platform.binary}`, ...cpuFiles.map((file) => `lib/${file}`)].sort();
+    const dictionary = ["data/jieba_dict/hmm_model.utf8", "data/jieba_dict/jieba.dict.utf8"];
+    const expected = [
+      `bin/${platform.binary}`,
+      ...cpuFiles.map((file) => `lib/${file}`),
+      ...dictionary.map((file) => `lib/${file}`),
+    ].sort();
     assert.deepEqual(Object.keys(checksums.files).sort(), expected);
-    assert.deepEqual((await readdir(join(staged, "lib"))).sort(), [...cpuFiles].sort());
+    assert.deepEqual((await readdir(join(staged, "lib"))).sort(), [...cpuFiles, "data"].sort());
     const tarballs = await readdir(join(output, "tarballs"));
     assert.equal(tarballs.length, 1);
     const packedFiles = run("tar", ["-tzf", join(output, "tarballs", tarballs[0])], { capture: true })

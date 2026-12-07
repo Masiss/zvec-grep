@@ -22,7 +22,7 @@ import {
 
 const manifest = loadReleaseManifest();
 
-test("packages the SDK library with its embedded dictionary under lib on every platform", async (t) => {
+test("packages the SDK library under lib on every platform", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "zg-zvec-runtime-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, "sdk");
@@ -34,7 +34,7 @@ test("packages the SDK library with its embedded dictionary under lib on every p
   })) {
     await writeFile(join(source, library), platform);
     const destination = join(root, platform, "lib");
-    const files = await stageZvecRuntime(source, destination, platform);
+    const files = await stageZvecRuntime(source, destination, platform, { dictDir: null });
     assert.deepEqual(files, [`lib/${library}`]);
     for (const file of files) {
       assert.deepEqual(
@@ -47,6 +47,35 @@ test("packages the SDK library with its embedded dictionary under lib on every p
   await assert.rejects(
     stageZvecRuntime(source, join(root, "incomplete/lib"), "linux"),
     /ENOENT/,
+  );
+});
+
+test("ships the jieba dictionary that zvec 0.8 needs for FTS indexes", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "zg-jieba-dict-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = join(root, "sdk");
+  const dict = join(root, "dict");
+  await mkdir(source);
+  await mkdir(dict);
+  await writeFile(join(source, "libzvec_c_api.so"), "sdk");
+  await writeFile(join(dict, "jieba.dict.utf8"), "dict");
+  await writeFile(join(dict, "hmm_model.utf8"), "model");
+  const destination = join(root, "package/lib");
+  const files = await stageZvecRuntime(source, destination, "linux", { dictDir: dict });
+  assert.deepEqual(files.sort(), [
+    "lib/data/jieba_dict/hmm_model.utf8",
+    "lib/data/jieba_dict/jieba.dict.utf8",
+    "lib/libzvec_c_api.so",
+  ]);
+  assert.equal(await readFile(join(destination, "data/jieba_dict/hmm_model.utf8"), "utf8"), "model");
+  // The committed dictionary is the default source, so packaging without an
+  // explicit directory still produces an indexable payload.
+  const fallback = await stageZvecRuntime(source, join(root, "default/lib"), "linux");
+  assert.ok(fallback.includes("lib/data/jieba_dict/jieba.dict.utf8"));
+  assert.ok(fallback.includes("lib/data/jieba_dict/hmm_model.utf8"));
+  await assert.rejects(
+    stageZvecRuntime(source, join(root, "missing/lib"), "linux", { dictDir: join(root, "absent") }),
+    /missing jieba dictionary file/,
   );
 });
 
@@ -70,7 +99,7 @@ test("includes model runtime libraries but excludes build files and other platfo
   }
   for (const [platform, libraries] of Object.entries(runtimeFiles)) {
     const destination = join(root, platform, "lib");
-    const files = await stageZvecRuntime(source, destination, platform);
+    const files = await stageZvecRuntime(source, destination, platform, { dictDir: null });
     assert.deepEqual(
       files.sort(),
       libraries.map((name) => `lib/${name}`).sort(),
@@ -141,7 +170,7 @@ test("materializes cached model runtime symlinks and rejects broken runtime link
       assert.equal((await lstat(join(source, name))).isSymbolicLink(), true);
     }
 
-    const files = await stageZvecRuntime(source, destination, platform);
+    const files = await stageZvecRuntime(source, destination, platform, { dictDir: null });
     assert.deepEqual(files.sort(), [
       `lib/${zvec}`,
       ...Object.keys(runtimeLinks).map((name) => `lib/${name}`),
@@ -715,7 +744,7 @@ test("manual no-record CPU staging rejects CUDA leftovers before copying any run
     // Nested build/bundle outputs are not scanned or copied into CPU packages.
     await mkdir(join(profile, "cuda12"));
     await writeFile(join(profile, "cuda12", staleFiles[4]), "old fallback");
-    const files = await stageZvecRuntime(build.profileDir, destination, entry.os);
+    const files = await stageZvecRuntime(build.profileDir, destination, entry.os, { dictDir: null });
     assert.deepEqual(files.sort(), cpuFiles.map((file) => `lib/${file}`).sort());
     for (const file of cpuFiles) {
       assert.equal(await readFile(join(destination, file), "utf8"), `current CPU ${file}`);
