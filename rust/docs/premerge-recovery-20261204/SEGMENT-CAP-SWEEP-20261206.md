@@ -1,12 +1,12 @@
 # Segment-cap design correction and sweep (2026-12-06)
 
-**Status:** candidate implementation and exploratory measurements on `experiment/segment-cap-config-sweep-20261206`; not merged, pushed, or release-qualified. This report is an addendum; it does not rewrite the frozen earlier bottleneck receipts.
+**Status:** The implementation is merged into local `main` (`24aea7a4`, `f4b7819a`, `05f97139`; current local HEAD `3fd2ae8c`), but has not been pushed or release-qualified. The sweep itself remains exploratory and was run in the candidate worktree before merge. This report is an addendum; it does not rewrite the frozen earlier bottleneck receipts.
 
 ## Finding and design correction
 
 The defect was two independent defaults for a newly created index: GC planning used a 65,536-doc target, while native collection creation left the cap unset and inherited zvec's 10,000,000-doc default. The planner's 65,536 is a design budget, not a value inferred from the Ricons index size.
 
-The candidate makes the workspace's persisted `MaintenanceConfig` the source used by both sides. With no cap override, a new index records `segmentMaxDocs=65,536` and `gcBudgetDocs=65,536`; native collection schemas are created with that cap, and the planner uses the saved configuration. When maintenance planning evaluates a configured collection, a native-cap/config mismatch raises `INDEX_INCOMPATIBLE` rather than silently planning against a different value. Tests cover default/config persistence and applying the configured cap to every newly created native collection.
+The merged implementation makes the workspace's persisted `MaintenanceConfig` the source used by both sides. With no cap override, a new index records `segmentMaxDocs=65,536` and `gcBudgetDocs=65,536`; native collection schemas are created with that cap, and the planner uses the saved configuration. When maintenance planning evaluates a configured collection, a native-cap/config mismatch raises `INDEX_INCOMPATIBLE` rather than silently planning against a different value. Tests cover default/config persistence and applying the configured cap to every newly created native collection.
 
 **Legacy behavior is intentionally non-migrating:** an old workspace without `maintenanceConfig` continues to use each existing native collection's recorded cap. This avoids silently rewriting an index. Existing oversized native segments cannot be split by the current compaction operation; applying a new cap to them still requires an explicit rebuild. The change fixes the default mismatch for new/configured generations; it does not retroactively resize old collections.
 
@@ -43,7 +43,7 @@ These query numbers are exploratory, not a cap ranking: they are single runs in 
 
 ## Interpretation
 
-The default-path correctness check passed: with `ZG_SEGMENT_MAX_DOCS` unset, the newly rebuilt 65,536 arm persisted both cap and GC budget as 65,536, and the later incremental invocation—with the variable still unset—used that generation and completed one compact action without leaving debt. The split-default defect is therefore corrected in this candidate for new/configured indexes.
+The default-path correctness check passed: with `ZG_SEGMENT_MAX_DOCS` unset, the newly rebuilt 65,536 arm persisted both cap and GC budget as 65,536, and the later incremental invocation—with the variable still unset—used that generation and completed one compact action without leaving debt. The split-default defect is now corrected on local `main` for new/configured indexes.
 
 On this `ws2` workload, smaller caps created more segments. The 65,536 arm had the smallest post-update logical index and shortest measured update+compact pass; 131,072 did not improve the one-run query p50 and had the largest post-update index/update duration. This supports keeping the existing 65,536 design budget as the working default rather than increasing it, but **does not establish a production optimum**. The non-monotonic rebuild/query timings, single observations, small corpus, and absence of relevance judgments preclude a stronger conclusion.
 
@@ -51,9 +51,9 @@ A large-corpus Ricons A/B, randomized/repeated runs, relevance validation, and c
 
 ## Verification and qualification
 
-- `cargo test --manifest-path rust/Cargo.toml -p zg-engine --lib --features gc-cap-sweep -- --test-threads=1`: **798 passed, 0 failed, 28 ignored**.
-- `cargo fmt` and `git diff --check` passed for the candidate.
-- Release CLI candidate built and executed on this host. Native SDK verification is **not release qualification**: the available host SDK is tied to GLIBC 2.44, whereas the release target requires GLIBC 2.31. No deployment, merge, or push was performed.
+- Candidate cap-sweep validation: `cargo test --manifest-path rust/Cargo.toml -p zg-engine --lib --features gc-cap-sweep -- --test-threads=1`: **798 passed, 0 failed, 28 ignored**; formatting and `git diff --check` passed.
+- Latest local `main` validation after trust-fast-path hardening: full `zg-engine --lib -- --test-threads=1`: **820 passed, 0 failed, 28 ignored**; all 12 integration targets passed serially (**61 passed**). The storage-store group also passed with default parallelism (**65 passed, 0 failed, 6 ignored**). See `/home/masis/.cache/zvec-grep/verify-trust-20261206/receipts/zg-engine-lib-serial-final.log` and `zg-engine-integration-serial.log`.
+- Release CLI candidate built and executed on this host. Native SDK verification is **not release qualification**: the available host SDK is tied to GLIBC 2.44, whereas the release target requires GLIBC 2.31. Code is merged only to local `main`; it has not been pushed or deployed.
 
 ## Evidence and provenance
 
@@ -67,5 +67,5 @@ Key files: `dataset-v1/dataset-manifest.json`, `dataset-v1-ERRATA-001.json`, `ru
 
 This addendum does not replace the existing GC design, D3 evidence, or prior Ricons receipts.
 
-- Candidate worktree: `/home/masis/src/zvec-grep-cap-sweep-20261206`
-- Branch/base: `experiment/segment-cap-config-sweep-20261206` at `31c62b28aca4fb4905b31b6da52aee2aae62a27a` (changes uncommitted).
+- Candidate worktree `/home/masis/src/zvec-grep-cap-sweep-20261206` was removed after the merge; only the main worktree remains.
+- Implementation commits on local `main`: `24aea7a4`, `f4b7819a`, and `05f97139`. Current local `main` is `3fd2ae8c`, nine commits ahead of `origin/main` (`c6dd8137`); no push was made.

@@ -1,9 +1,9 @@
 # GC maintenance-lease contention — root cause and fix plan (2026-12-06)
 
-**Status: FIX IMPLEMENTED on `fix/maintenance-lease-settlement-20261206`; not yet merged to `main` at this checkpoint.**
+**Status: FIXED in commit `22c8b035`; current local `main` is `3fd2ae8c` (not pushed).**
 The diagnosis was run on `main` `81e081ac` with temporary `eprintln!` probes; the
-probes were reverted. The implementation and regression evidence are now in
-the current branch; see the verification section below.
+probes were reverted. The fix is merged locally and its regression evidence is
+summarized below.
 
 Related: [`GC-MAINTENANCE-SPEC.md`](GC-MAINTENANCE-SPEC.md) §§5, 8;
 [`GC-TEST-COVERAGE.md`](GC-TEST-COVERAGE.md); [`BOTTLENECK-HANDOFF.md`](BOTTLENECK-HANDOFF.md) §8;
@@ -129,7 +129,7 @@ Keep the machine-wide cap for **actions**, remove it from flush and settlement. 
 Do **not** make the lease per-workspace as a shortcut: §8 deliberately limits
 one compaction action machine-wide, and the disk/RAM guard depends on it.
 
-## Verification on `fix/maintenance-lease-settlement-20261206`
+## Verification on local `main` (lease fix `22c8b035`; current HEAD `3fd2ae8c`)
 
 - `storage::store::tests`: **65 passed, 0 failed, 6 ignored** under default
   parallelism. The cross-process case holds the real machine lease in a child:
@@ -143,13 +143,20 @@ one compaction action machine-wide, and the disk/RAM guard depends on it.
   or clear the marker, then retries and verifies persisted file state.
 - Fresh-build embedding integration:
   `one_text_model_indexes_text_and_skips_images_without_embedding_them` passes.
-- Full `zg-engine --lib -- --test-threads=1`: **813 passed, 0 failed, 28
-  ignored**. The default-parallel full run had 5 failures; each passed
-  individually. These were fixture/lock races in two config tests, two
-  WAL-recovery tests, and the process-global segment-cap override. Cap-dependent
-  store tests are now serialized with `M3_TEST_LOCK`; the full store group also
-  passes under default parallelism (**65 passed, 0 failed, 6 ignored**).
-
+- Latest full `zg-engine --lib -- --test-threads=1`: **820 passed, 0 failed, 28
+  ignored**; all 12 integration targets passed serially (**61 passed**). The
+  `noop_fast_path` integration target also passes under default parallelism
+  (**11 passed, 0 failed**). Receipts are under
+  `/home/masis/.cache/zvec-grep/verify-trust-20261206/receipts/`.
+- A latest default-parallel full-library run had **817 passed, 3 failed, 28
+  ignored**. Three storage tests failed to acquire native collection locks under
+  the full parallel load; each passes when run alone. The WAL crash-writer
+  scenarios are now serialized and pass as a focused default-parallel group
+  (3/3). A poison-tolerant M3 guard prevents one failure from cascading into
+  unrelated mutex failures, but full-suite parallel stability remains open.
+  The earlier trust-receipt clean-scan invalidation was fixed: health metadata
+  and its parent-directory timestamps are excluded from the clean-scan storage
+  seal, and the moved-workspace regression passes.
 No-action workspaces settle without the lease; an action-bearing pass reports
 retryable deferral and keeps its durable debt; forced fresh-build maintenance
 follows the documented unconditional per-workspace policy so it cannot publish
@@ -180,5 +187,5 @@ an incomplete index.
 - `receipts/gc-lease-contention-20261206.txt` — run matrix, probe excerpts,
   marker-test sequence, CI failing assertions.
 - CI run <https://github.com/Masiss/zvec-grep/actions/runs/47619951084>.
-- `GC-TEST-COVERAGE.md` — the no-op suite is single-threaded until this is
-  fixed; do not cite sequential 11/11 as a green result.
+- `GC-TEST-COVERAGE.md` — updated for the fixed lease behavior and latest
+  default/serial evidence; the no-op suite is now green under default parallelism.

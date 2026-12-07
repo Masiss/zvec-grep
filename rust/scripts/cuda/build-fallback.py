@@ -24,11 +24,25 @@ def source_build(messages):
               and "llama-cpp-sys-2" in record.get("package_id", "")]
     if len(builds) != 1:
         raise RuntimeError("Expected one active llama sys build script in the primary Cargo messages")
-    # Cargo retains build-script stdout beside this invocation's OUT_DIR, also
-    # on cache hits. The pinned sys crate records its verified source here;
-    # custom metadata is not included in Cargo's JSON build-script record.
-    output = Path(builds[0]["out_dir"]).parent / "output"
-    lines = output.read_text(encoding="utf-8").splitlines()
+    # Cargo retains build-script stdout in the build-script directory, which
+    # can be an ancestor of OUT_DIR when Cargo nests output directories. Walk
+    # only OUT_DIR's ancestors (not the whole target tree) so this also works
+    # when target/build paths contain symlinks that pathlib.rglob won't follow.
+    out_dir = Path(builds[0]["out_dir"])
+    matching = []
+    for parent in out_dir.parents:
+        output = parent / "output"
+        if not output.is_file():
+            continue
+        lines = output.read_text(encoding="utf-8").splitlines()
+        if any(line.startswith(("cargo:source_dir=", "cargo:source_revision=")) for line in lines):
+            matching.append((output, lines))
+    if len(matching) != 1:
+        raise RuntimeError(
+            f"Expected one Cargo output file with source metadata for {out_dir}; "
+            f"found {[str(output) for output, _ in matching]}"
+        )
+    output, lines = matching[0]
     metadata = {}
     for key in ("source_dir", "source_revision"):
         values = [line.removeprefix(f"cargo:{key}=") for line in lines

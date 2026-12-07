@@ -134,16 +134,16 @@ jobs:
       - name: Preserve the Intel macOS deployment target
         if: inputs.target == 'darwin-x64'
         run: echo "MACOSX_DEPLOYMENT_TARGET=14.0" >> "$GITHUB_ENV"
-      - name: Build the Ubuntu 20.04 Rust builder without a CUDA compiler
+      - name: Build the Ubuntu 24.04 Rust builder without a CUDA compiler
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: >-
           docker build --platform ${{ inputs.target == 'linux-arm64-gnu' && 'linux/arm64' || 'linux/amd64' }}
           --file rust/scripts/cuda/cuda-builder.Dockerfile
-          --build-arg CUDA_IMAGE=ubuntu:20.04
+          --build-arg CUDA_IMAGE=ubuntu:24.04
           --build-arg RUST_VERSION=${{ steps.rust-version.outputs.channel }}
           --tag zvec-grep-cuda-builder .
-      - name: Build the Linux release on glibc 2.31
+      - name: Build the Linux release on glibc 2.39
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
@@ -160,7 +160,7 @@ jobs:
             --env LLAMA_CPP_BUILD_MODE=prebuilt --env LLAMA_CPP_RUNTIME_CACHE=/work-target/llama-runtimes \
             --env RELEASE_TARGET=${{ inputs.target }} \
             zvec-grep-cuda-builder bash -euo pipefail -c '
-              test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.31"
+              test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.39"
               if [[ "$RELEASE_TARGET" == linux-x64-gnu ]]; then
                 bash scripts/cuda/build.sh --primary-only
               else
@@ -176,7 +176,7 @@ jobs:
             --volume "${GITHUB_WORKSPACE}/rust/target:/work-target" \
             zvec-grep-cuda-builder bash -euo pipefail -c '
               bash scripts/cuda/check.sh /work-target/release/zg-cuda-staging
-              python3 scripts/check-glibc.py /work-target/release/zg-cuda-staging --max 2.31
+              python3 scripts/check-glibc.py /work-target/release/zg-cuda-staging --max 2.39
             '
       - name: Restore ownership of Linux build output
         if: ${{ always() && runner.os == 'Linux' }}
@@ -194,7 +194,7 @@ jobs:
           docker run --rm --platform linux/amd64 \
             --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
             --volume "${GITHUB_WORKSPACE}/rust/target/release/zg-cuda-staging:/opt/zg:ro" \
-            ubuntu:20.04 bash -euo pipefail -c '
+            ubuntu:24.04 bash -euo pipefail -c '
               apt-get update >/dev/null
               apt-get install --yes --no-install-recommends libstdc++6 >/dev/null
               ldd /opt/zg/lib/libggml-cuda.so | grep -Eq "lib(cuda|cudart|cublas).*not found"
@@ -237,9 +237,9 @@ jobs:
           done
       - name: Package the native target
         run: npm run release:platform -- --no-build --target ${{ inputs.target }} ${{ (inputs.target == 'linux-x64-gnu' || inputs.target == 'win32-x64-msvc') && '--bundle-dir target/release/zg-cuda-staging' || '' }}
-      - name: Audit the Linux ARM64 package against glibc 2.31
+      - name: Audit the Linux ARM64 package against glibc 2.39
         if: inputs.target == 'linux-arm64-gnu'
-        run: python3 scripts/check-glibc.py dist/npm/release/staging/${{ inputs.target }} --max 2.31
+        run: python3 scripts/check-glibc.py dist/npm/release/staging/${{ inputs.target }} --max 2.39
       - name: Upload the platform package
         uses: actions/upload-artifact@v7
         with:

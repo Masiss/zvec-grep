@@ -351,6 +351,7 @@ struct IndexWriteStats {
     reconcile_vector_fetch_micros: u64,
     reconcile_manifest_publish_micros: u64,
     reconcile_manifest_readback_micros: u64,
+    reconcile_manifest_readback_storage_calls: usize,
     embedding_requests: usize,
     embedding_unique_inputs: usize,
     embedding_cross_file_duplicates: usize,
@@ -787,6 +788,7 @@ struct ReconcileStats {
     vector_fetch_micros: u64,
     manifest_publish_micros: u64,
     manifest_readback_micros: u64,
+    manifest_readback_storage_calls: usize,
 }
 
 struct PreparedFile {
@@ -1116,7 +1118,7 @@ fn bind_manifest_to_stored_vectors(
     file_id: FileId,
     manifest_inputs: Vec<(String, String, String)>,
     manifest: &mut FileManifest,
-) -> u64 {
+) -> (u64, usize) {
     let readback_started = Instant::now();
     let mut stored_by_model: HashMap<String, HashMap<String, String>> = HashMap::new();
     let mut inputs_by_model: HashMap<String, Vec<String>> = HashMap::new();
@@ -1127,10 +1129,12 @@ fn bind_manifest_to_stored_vectors(
             .push(fragment_id.clone());
     }
     let mut readback_failed = false;
+    let mut storage_calls = 0_usize;
     for (model, ids) in inputs_by_model {
         let mut ids = ids;
         ids.sort_unstable();
         ids.dedup();
+        storage_calls = storage_calls.saturating_add(1);
         match storage.load_reusable_vectors(file_id, &model, &ids) {
             Ok(vectors) => {
                 stored_by_model.insert(
@@ -1176,7 +1180,7 @@ fn bind_manifest_to_stored_vectors(
                 });
         }
     }
-    duration_micros(readback_started.elapsed())
+    (duration_micros(readback_started.elapsed()), storage_calls)
 }
 
 fn commit_file(
@@ -1236,8 +1240,10 @@ fn commit_file(
             file.file.relative_path().display()
         )));
     }
-    reconcile.manifest_readback_micros =
+    let (readback_micros, readback_storage_calls) =
         bind_manifest_to_stored_vectors(storage, file.file.id(), manifest_inputs, &mut manifest);
+    reconcile.manifest_readback_micros = readback_micros;
+    reconcile.manifest_readback_storage_calls = readback_storage_calls;
     let publish_started = Instant::now();
     let publish_result = storage.publish_embedding_manifest(&mut manifest);
     reconcile.manifest_publish_micros = duration_micros(publish_started.elapsed());
@@ -1268,6 +1274,9 @@ fn commit_file(
     stats.reconcile_manifest_readback_micros = stats
         .reconcile_manifest_readback_micros
         .saturating_add(reconcile.manifest_readback_micros);
+    stats.reconcile_manifest_readback_storage_calls = stats
+        .reconcile_manifest_readback_storage_calls
+        .saturating_add(reconcile.manifest_readback_storage_calls);
     stats.files_indexed += 1;
     stats.entities_created += public_entities;
     Ok(format!("indexed {}", file.file.relative_path().display()))
@@ -3014,6 +3023,7 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
     let mut fetch_micros = 0_u64;
     let mut publish_micros = 0_u64;
     let mut readback_micros = 0_u64;
+    let mut readback_storage_calls = 0_usize;
     let mut embedding_requests = 0;
     let mut embedding_unique = 0;
     let mut cross_file_duplicates = 0;
@@ -3033,6 +3043,8 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
         fetch_micros = fetch_micros.saturating_add(stats.reconcile_vector_fetch_micros);
         publish_micros = publish_micros.saturating_add(stats.reconcile_manifest_publish_micros);
         readback_micros = readback_micros.saturating_add(stats.reconcile_manifest_readback_micros);
+        readback_storage_calls =
+            readback_storage_calls.saturating_add(stats.reconcile_manifest_readback_storage_calls);
     }
     timings.record(
         "index_reconcile_manifest_load",
@@ -3059,7 +3071,7 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
     timings.record(
         "index_reconcile_manifest_readback",
         Duration::from_micros(readback_micros),
-        hit_files,
+        readback_storage_calls,
     );
     timings.record(
         "index_reconcile_content_addressed_reused",
@@ -3124,6 +3136,48 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn readback_timing_count_uses_storage_calls_not_manifest_hits() {
+        let storage = MemoryStorage::default();
+        let file_id = FileId::new(7);
+        let mut manifest = FileManifest::new(file_id);
+        let (readback_micros, storage_calls) = bind_manifest_to_stored_vectors(
+            &storage,
+            file_id,
+            vec![
+                ("fragment-a".into(), "model-a".into(), "embedding-a".into()),
+                ("fragment-b".into(), "model-a".into(), "embedding-b".into()),
+                ("fragment-c".into(), "model-b".into(), "embedding-c".into()),
+            ],
+            &mut manifest,
+        );
+        assert_eq!(storage_calls, 2, "one storage readback per model");
+
+        let pass = IndexPassResult {
+            files_scanned: 0,
+            diff: DiffPlan::default(),
+            stats: IndexWriteStats {
+                reconcile_manifest_hit_files: 0,
+                reconcile_manifest_readback_micros: readback_micros,
+                reconcile_manifest_readback_storage_calls: storage_calls,
+                ..IndexWriteStats::default()
+            },
+            skipped: Vec::new(),
+            skipped_counts: std::collections::BTreeMap::new(),
+        };
+        let mut timings = TimingCollector::default();
+
+        record_reconcile_timings(&mut timings, &[pass]);
+
+        let readback = timings
+            .entries
+            .iter()
+            .find(|entry| entry.name == "index_reconcile_manifest_readback")
+            .expect("readback timing is recorded");
+        assert_eq!(readback.duration_micros, readback_micros);
+        assert_eq!(readback.count, Some(2));
+    }
 
     #[test]
     fn lexical_text_reserves_the_trailing_separator_with_large_fragments() {

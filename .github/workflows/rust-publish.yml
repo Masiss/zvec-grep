@@ -275,7 +275,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/zvec-grep-model-cache
           key: cuda-cli-models-v1-${{ runner.os }}-${{ hashFiles('rust/crates/zg-engine/src/models/catalog/**', 'rust/scripts/cuda/e2e.py') }}
-      - name: Install and exercise Linux artifacts on Ubuntu 20.04 without CUDA libraries
+      - name: Install and exercise Linux artifacts on Ubuntu 24.04 without CUDA libraries
         if: runner.os == 'Linux'
         shell: bash
         working-directory: ${{ github.workspace }}
@@ -290,10 +290,10 @@ jobs:
             --workdir /work/rust --env DEBIAN_FRONTEND=noninteractive \
             --env RELEASE_TARGET=${{ matrix.target }} \
             --env PATH=/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-            ubuntu:20.04 bash -euo pipefail -c '
+            ubuntu:24.04 bash -euo pipefail -c '
               apt-get update -qq
               apt-get install --yes --no-install-recommends python3 ca-certificates libstdc++6 >/dev/null
-              test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.31"
+              test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.39"
               npm run release:artifact-smoke -- --expect-cpu
               if [[ "$RELEASE_TARGET" == linux-x64-gnu ]]; then
                 python3 scripts/cuda/e2e.py --cpu-only \

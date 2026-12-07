@@ -8,13 +8,17 @@ and `audit/e1-bounded-port-20261204` (per-commit port history).
 **Verdict: `TARGETED_RECOVERY_RECOMMENDED`.**
 
 > **Current-main update (2026-12-06):** this audit is a snapshot from the
-> pre-GC-merge investigation. Plan-based maintenance and daemon idle settlement
-> have since landed on `main`; E1's objective is addressed by that successor
-> design, although the direct `bounded:4` branch is not merged. The trust-record
-> fast path and other candidates remain branch-only. See
-> [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md)
-> before treating the historical “not merged”/“next action” statements below as
-> current.
+> pre-GC-merge investigation. Plan-based maintenance, daemon idle settlement,
+> unified native/GC segment-cap configuration, lease-contention handling, and the
+> verified-index trust fast path have since landed on the local `main` (see its
+> status/remote relation in [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md)).
+> An exploratory current-main Ricons profile is recorded in
+> [the 2026-12-06 profile report](../index-engine-current-main-ricons-profile-20261206.md):
+> concurrency 2 took 1,371.8 s versus 2,876.7 s at concurrency 1, with identical
+> output cardinality, but host pressure differed and each arm ran once; this is
+> not production qualification. The direct `bounded:4` and ASCII WordPiece
+> branches remain separate historical candidates. Treat the “not merged”/“next
+> action” statements below as audit-time history.
 
 The merge did not lose the engine work. The incremental-indexing cost the owner
 measured is an upstream design (`#246`, 2026-10-13) that rewrites whole native
@@ -37,10 +41,11 @@ re-assessment and fixed in `7e580ae0` (D3 §3b).
 | [D5-RECOVERY-STRATEGY.md](D5-RECOVERY-STRATEGY.md) | Strategy A/B/C comparison, the measured candidate, remaining blockers |
 | [D6-LAYER-HANDOFF.md](D6-LAYER-HANDOFF.md) | historical remaining-work handoff; see current status before acting on its next steps |
 | [current engine bottleneck status](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md) | current-main disposition of GC, pipeline, and native-build findings |
-| [bottleneck/GC handoff](BOTTLENECK-HANDOFF.md) | latest execution checkpoint; mandatory-GC design, open segment-cap P0, and CI status |
+| [bottleneck/GC handoff](BOTTLENECK-HANDOFF.md) | historical implementation/branch handoff; current code status is in the status note above |
 | [pipeline profile audit](../index-engine-pipeline-profile-audit-20261204.md) | archived cold/incremental stage profile; based on `e783d594` plus audit instrumentation and ASCII tokenizer fast path |
+| [current-main Ricons profile](../index-engine-current-main-ricons-profile-20261206.md) | exploratory cold rebuild on `3fd2ae8c`; con1 vs catalog-default con2, one run per arm with host-pressure caveats |
 | [GC maintenance-lease contention](GC-LEASE-CONTENTION-20261206.md) | root cause of the nondeterministic no-op/fresh-build failures, with evidence and the fix plan; **open for a separate session** |
-| [segment-cap sweep](https://github.com/Masiss/zvec-grep/blob/experiment/segment-cap-config-sweep-20261206/rust/docs/premerge-recovery-20261204/SEGMENT-CAP-SWEEP-20261206.md) | candidate maintenance-config/cap fix and the four-cap ws2 sweep; lives on `experiment/segment-cap-config-sweep-20261206`, not main |
+| [segment-cap sweep](https://github.com/Masiss/zvec-grep/blob/experiment/segment-cap-config-sweep-20261206/rust/docs/premerge-recovery-20261204/SEGMENT-CAP-SWEEP-20261206.md) | historical four-cap ws2 sweep; its unified maintenance-config/cap fix has since been merged into local `main` (see current status); sweep remains candidate-scale evidence |
 | `receipts/` | raw `.out`/`.time` files, query parity lists, binary hashes (`MANIFEST.md`), E1 hardening checks |
 
 At the time of this audit, follow-ups had started on separate branches:

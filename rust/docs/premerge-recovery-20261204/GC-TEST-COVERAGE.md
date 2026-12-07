@@ -26,7 +26,7 @@ and a segment larger than the GC input budget.
 | cursor rotates and does not starve a dirty collection | `gc_cursor_visits_every_dirty_collection_without_starvation` |
 | query parity before/after EVACUATE/DROP | `gc_seal_and_evacuate_preserve_queries_and_drop_dead_segments` (FTS + vector) |
 | full-build vector completeness | `one_text_model_indexes_text_and_skips_images_without_embedding_them` |
-| no-op must not mutate storage | `noop_fast_path` suite; 11/11 only with `--test-threads=1`. Default parallelism and CI are nondeterministic (4 failing tests, see below). |
+| no-op must not mutate storage | `noop_fast_path` suite; **11/11** under both default parallelism and `--test-threads=1` on local `main` `22b69ccd`. Current default-parallel receipt: `/home/masis/.cache/zvec-grep/verify-trust-20261206/receipts/noop-fast-path-default-parallel-final.log`. |
 
 ## Ignored native handle tests (explicit waiver)
 
@@ -99,23 +99,24 @@ assumption.
 
 - `one_text_model...` passes; full/fresh builds now seal the writing segment and
   build vector indexes.
-- `noop_fast_path`: 11/11 passes **sequentially** after normalizing the
-  mtime-only touch of memory-mapped `.proxima` vector index files; sizes and
-  content are unchanged.
-- **Open, 2026-12-06:** the same suite is nondeterministic with default
-  parallelism and in CI (run `47619951084`, main `50967b47`): 9/11 locally,
-  and CI failed `one_text_model...`, `changed_files...`,
-  `real_symbol_cursor...` and `same_size...` across runs. Each affected test
-  passes in isolation and 11/11 sequentially; failures move between runs.
-  Symptoms are a manifest republish on a pass that reports no changes and a
-  maintenance marker that is not cleared, so this is a published-state /
-  freshness race, not an action-selection bug. Do not cite the no-op suite as
-  green until it is stable under parallel load.
-  **Root cause identified:** `finalize_writes_detailed` takes the machine-wide
-  maintenance lease before doing any work and returns `Ok` when it is busy, so
-  the flush, marker clearing and forced fresh-build seal are silently skipped.
-  See [`GC-LEASE-CONTENTION-20261206.md`](GC-LEASE-CONTENTION-20261206.md) for
-  the failure chain, evidence and the fix plan (handed to a separate session).
+- `noop_fast_path`: 11/11 passes under both default parallelism and
+  `--test-threads=1` on local `main` `3fd2ae8c`; the current default-parallel
+  result is preserved at
+  `/home/masis/.cache/zvec-grep/verify-trust-20261206/receipts/noop-fast-path-default-parallel-final.log`.
+- **Resolved, 2026-12-06:** the 2026-12-05/06 lease-contention failures (CI run
+  `47619951084`, main `50967b47`) came from `finalize_writes_detailed` taking
+  the machine-wide lease before flush/settlement and silently returning `Ok`
+  when busy. Commit `22c8b035` now always flushes and settles no-action passes;
+  action-bearing contention is reported as retryable `RESOURCE_BUSY` with
+  durable debt retained, and forced fresh-build sealing is not skipped. See
+  [`GC-LEASE-CONTENTION-20261206.md`](GC-LEASE-CONTENTION-20261206.md) for the
+  failure chain, fix and receipts.
+- **Still open:** the latest full default-parallel library run had 817 passed,
+  3 failed, 28 ignored. Three store tests failed to acquire native collection
+  locks under parallel load; all three pass individually, and the full library
+  passes serially. WAL recovery's focused parallel group passes 3/3 after its
+  crash-writer parent scenarios were serialized. Receipt:
+  `/home/masis/.cache/zvec-grep/verify-trust-20261206/receipts/zg-engine-lib-default-parallel-final-after-test-serialization.log`.
 - Real-corpus native FTS reducer error: fixed by native patches 0006/0007.
 
 ## Commands used locally
@@ -127,7 +128,6 @@ export LD_LIBRARY_PATH=$ZVEC_LIB_DIR:$LD_LIBRARY_PATH
 export ZVEC_JIEBA_DICT_DIR=native/prebuilt/jieba-dict
 cargo test -p zg-engine storage::store::tests::gc_ -- --test-threads=1
 cargo test -p zg-engine --test noop_fast_path -- --test-threads=1
-# The noop command must stay single-threaded until the freshness race above is fixed.
+# The lease/freshness fix is covered under both default and serial test execution.
 
-Result: **10 passed, 0 failed** for the new GC suite. Storage suite
-`storage::store::tests`: 66 tests after the additions (**60 passed, 6 ignored, 0 failed**).
+Historical receipt at the time of this command: **10 passed, 0 failed** for the then-new GC suite. Current broader evidence is the serial library run (820 passed, 28 ignored), all 12 integration targets serially (61 passed), default-parallel `noop_fast_path` (11/11), and focused default-parallel WAL recovery (3/3). Full default-parallel library stability remains unresolved.

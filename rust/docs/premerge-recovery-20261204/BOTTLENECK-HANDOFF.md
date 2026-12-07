@@ -9,16 +9,56 @@ Repository: <https://github.com/Masiss/zvec-grep>
 Main snapshot when this was written: `ac530a14` (CI run after it was still
 pending; the previous "native success" was a stale cache — see §7).
 
-> **Companion status:** `CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md` is the
-> source-inspection reconciliation against `0781df6e` and already carries the
-> archived pipeline-profile bottlenecks (§1b). This file adds the implementation,
-> branch, native-build and CI/pending-work view. Read both; if they conflict,
-> current `main` plus the run/receipt logs win. Both files were untracked in the
-> working tree when this was written. Commit them only after review.
+> **Companion status:** [`CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md`](CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md)
+> is the current-source reconciliation and supersedes this handoff's
+> time-sensitive branch/mainline labels. This file preserves the earlier
+> implementation and measurement chronology. If they conflict, current `main`
+> plus run/receipt logs win.
 
-## 0. TL;DR
+## Current status reconciliation (2026-12-06)
 
-The runtime bottleneck is **native `optimize()` rewriting an entire
+This handoff was written before the latest design correction. Read the following
+as current status; the older sections below remain historical evidence:
+
+- Local `main` is `3fd2ae8c`, nine commits ahead of `origin/main` `c6dd8137`;
+  no push was made. The cap, lease-contention, and trust-record fixes are now
+  merged locally (`24aea7a4`/`f4b7819a`/`05f97139`, `22c8b035`, and
+  `d11c558f`/`22b69ccd`); `3fd2ae8c` hardens the parallel native-store tests.
+  Experiment worktrees were removed; only main remains.
+- The cap-default mismatch is fixed for new/configured indexes: persisted
+  `MaintenanceConfig` supplies both native segment cap and GC budget (default
+  65,536). Existing legacy indexes keep their persisted native cap; no silent
+  migration or splitting of oversized segments is claimed. The ws2 sweep
+  supports 65,536 as a working default, not a production optimum.
+- Machine-wide lease contention no longer silently skips flush/settlement or
+  forced fresh-build sealing. Action-bearing contention reports retryable
+  `RESOURCE_BUSY` and retains durable debt.
+- `verify_storage` has a trust-record fast path with fail-closed fallback. Its
+  hardened implementation is correctness-tested but not performance-remeasured;
+  historical RSS/probe figures remain candidate measurements.
+- Remaining performance investigations are the large-file embedding queue and
+  prepare/commit bound (B13–B14), current-main A/B for G1/G3, and cgroup-aware
+  native sizing. ASCII WordPiece remains an unmerged branch candidate. The
+  G1–G4 candidate's release microbenchmarks improved individual operations, but
+  its mock end-to-end run detected no resource delta at 12,600 embeddings / ~54
+  MB native storage; G4 reuse was not exercised because model identity was
+  unstable. Its branch is nine commits based on `e783d594` and contains extra
+  diagnostics/benchmark changes, so do not merge it wholesale. The pipeline
+  scheduler source is unchanged from the archived profile baseline, but those
+  profile timings are not current-main benchmarks. A fresh Ricons profile is
+  deferred: the 8.9-GB corpus is on a filesystem with only 13 GB free (98%
+  used), insufficient headroom for index/build artifacts.
+- Verification: the serial library suite passed (820 passed, 28 ignored), all
+  12 integration targets passed serially (61 tests), `noop_fast_path` passed
+  under default parallelism (11/11), and focused default-parallel WAL recovery
+  passed 3/3 after test serialization. The latest full default-parallel library
+  run had 817 passed and 3 native collection-lock failures; each failing test
+  passes alone. Full parallel test stability is still open. No CI green or
+  release qualification is claimed.
+
+## 0. TL;DR (historical snapshot from 2026-12-05; superseded by the addendum above)
+
+The runtime bottleneck at that snapshot was **native `optimize()` rewriting an entire
 collection on every incremental pass**, not the row write. A one-line edit on
 the 2.72 GB Ricons-derived index took 39.99–53.68 s; optimize was 84–85 % of the
 pass and wrote ≈3 GB of filesystem output. The row commit itself was 525.8 ms;
