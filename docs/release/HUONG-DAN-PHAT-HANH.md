@@ -176,7 +176,7 @@ zg-<version>-linux-x64-gnu/
 | Cài xong nhưng `zg` báo lỗi thiếu `.so` | làm phẳng cấu trúc `bin/` + `lib/` khi đóng gói | giữ nguyên layout; `RUNPATH` là `$ORIGIN:$ORIGIN/../lib` |
 | `release.yml` fail ngay khi dispatch | thiếu `permissions` cho job gọi workflow con | job `native` cần `permissions: { contents: read }` |
 | Khi cài in `curl: (22) … 404` | repo chỉ có prerelease nên `/releases/latest` trả 404 (đúng), nhưng curl in lỗi ra stderr | đã sửa: tag được resolve qua `release_tag()` có `2>/dev/null` |
-| Hash tarball đổi sau mỗi lần chạy lại | gzip nhúng mtime nên archive không tái lập từng byte | bình thường; luôn upload `SHA256SUMS` cùng lúc với tarball. Muốn tái lập: `--mtime=@$SOURCE_DATE_EPOCH` + `--use-compress-program='gzip -9n'` |
+| Hash tarball đổi sau mỗi lần chạy lại | hai nguồn: (a) `crates/zg/build.rs:133` nhúng `buildTimestamp` = giờ hiện tại trừ khi có `SOURCE_DATE_EPOCH`; (b) `tar -czf` để gzip ghi mtime vào header | bình thường, chỉ ảnh hưởng audit. Luôn upload `SHA256SUMS` cùng tarball. Muốn tái lập từng byte: đặt `SOURCE_DATE_EPOCH=<epoch của commit>` khi build và dùng `tar --mtime=@$SOURCE_DATE_EPOCH --use-compress-program='gzip -9n'`, rồi build 2 lần để xác nhận hash trùng |
 
 ## 7. Trình tự bên trong `release.yml`
 
