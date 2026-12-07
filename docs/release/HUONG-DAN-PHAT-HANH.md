@@ -175,6 +175,8 @@ zg-<version>-linux-x64-gnu/
 | `version 'GLIBC_2.39' not found` trên máy người dùng | host cũ hơn sàn | báo người dùng nâng cấp, hoặc hạ sàn bằng cách build trong `ubuntu:20.04` (xem §8) |
 | Cài xong nhưng `zg` báo lỗi thiếu `.so` | làm phẳng cấu trúc `bin/` + `lib/` khi đóng gói | giữ nguyên layout; `RUNPATH` là `$ORIGIN:$ORIGIN/../lib` |
 | `release.yml` fail ngay khi dispatch | thiếu `permissions` cho job gọi workflow con | job `native` cần `permissions: { contents: read }` |
+| Khi cài in `curl: (22) … 404` | repo chỉ có prerelease nên `/releases/latest` trả 404 (đúng), nhưng curl in lỗi ra stderr | đã sửa: tag được resolve qua `release_tag()` có `2>/dev/null` |
+| Hash tarball đổi sau mỗi lần chạy lại | gzip nhúng mtime nên archive không tái lập từng byte | bình thường; luôn upload `SHA256SUMS` cùng lúc với tarball. Muốn tái lập: `--mtime=@$SOURCE_DATE_EPOCH` + `--use-compress-program='gzip -9n'` |
 
 ## 7. Trình tự bên trong `release.yml`
 
@@ -223,7 +225,20 @@ git push origin :refs/tags/v0.4.0-rc.4
 Sau khi xoá tag, `install.sh` sẽ không tải được version đó nữa. Không sửa lại asset
 của release đã phát hành; hãy phát hành version mới.
 
-## 10. Checklist nhanh
+## 10. Chạy lại khi cần cập nhật asset
+
+`release.yml` an toàn khi chạy lại với cùng tag:
+
+- Nếu release đã tồn tại → `gh release edit` (cập nhật tiêu đề/notes) rồi
+  `gh release upload --clobber` (ghi đè asset cùng tên).
+- Nếu run trước chết giữa chừng, tag có thể đã được tạo; chạy lại là đủ, không cần xoá.
+- Chỉ xoá tag/release khi thực sự bỏ version đó (xem §9).
+
+Lưu ý: tarball **không** tái lập từng byte (gzip nhúng mtime), nên hash sẽ khác sau
+mỗi lần chạy lại. Vì vậy `SHA256SUMS` và tarball phải luôn được cập nhật cùng nhau —
+workflow làm việc này trong một lần chạy.
+
+## 11. Checklist nhanh
 
 ```sh
 git status --short                 # rỗng
@@ -239,7 +254,7 @@ curl -fsSL https://raw.githubusercontent.com/Masiss/zvec-grep/main/install.sh | 
 zg --version
 ```
 
-## 11. Tham chiếu
+## 12. Tham chiếu
 
 | Nội dung | Đường dẫn |
 |---|---|
