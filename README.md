@@ -51,7 +51,14 @@ This README describes the TypeScript / Node.js implementation. For the Rust
 implementation, see [`rust/`](./rust/README.md). User documentation is maintained
 on the [Zvec website](https://zvec.org/en/docs/zvec-grep/).
 
-**Install**: `npm install -g @zvec/zvec-grep`, or via Homebrew (macOS/Linux):
+**Install**: on Linux x64 (glibc 2.39+, for example Ubuntu 24.04) the Rust build
+needs no Node.js:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Masiss/zvec-grep/main/install.sh | sh
+```
+
+Or via npm `npm install -g @zvec/zvec-grep`, or Homebrew (macOS/Linux):
 `brew install zvec-grep`
 
 <a id="tour"></a>
@@ -87,7 +94,10 @@ on the [Zvec website](https://zvec.org/en/docs/zvec-grep/).
 ### 1. Set up a sample bookshelf
 
 ```bash
-# Requires Node.js 22 or newer.
+# Install zg (pick one):
+#   Linux x64, no Node.js needed (Rust build):
+#   curl -fsSL https://raw.githubusercontent.com/Masiss/zvec-grep/main/install.sh | sh
+#   npm, requires Node.js 22 or newer:
 npm install -g @zvec/zvec-grep
 
 mkdir zg-mystery && cd zg-mystery
