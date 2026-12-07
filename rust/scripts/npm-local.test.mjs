@@ -418,6 +418,7 @@ messages = pathlib.Path(sys.argv[2])
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stdout + result.stderr);
   };
+  let firstOutDir;
   for (const [index, source] of [cached, cached, override].entries()) {
     const result = spawnSync("cargo", ["build", "--locked", "--offline", "--message-format=json"], {
       cwd: project, env: { ...process.env, CARGO_TARGET_DIR: target, ZG_TEST_SOURCE_DIR: source },
@@ -427,7 +428,14 @@ messages = pathlib.Path(sys.argv[2])
     assert.equal(result.status, 0, result.stdout + result.stderr);
     await writeFile(messages, result.stdout);
     const records = result.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
-    if (index === 1) assert.ok(records.some((r) => r.reason === "compiler-artifact" && r.fresh));
+    const build = records.find((r) => r.reason === "build-script-executed" && r.package_id.includes("llama-cpp-sys-2"));
+    assert.ok(build, "the primary Cargo build reports its source build script");
+    if (index === 0) firstOutDir = build.out_dir;
+    if (index === 1) {
+      assert.ok(records.some((r) => r.reason === "compiler-artifact" && r.fresh));
+      assert.equal(build.out_dir, firstOutDir, "a cached build retains the verified source OUT_DIR");
+      continue;
+    }
     inspect(String.raw`
 source, revision = fallback.source_build(messages)
 assert source == pathlib.Path(sys.argv[3]), (source, sys.argv[3])
