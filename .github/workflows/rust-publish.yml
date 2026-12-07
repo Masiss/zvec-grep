@@ -23,6 +23,11 @@ on:
           - linux-arm64-gnu
           - darwin-arm64
           - darwin-x64
+      variant:
+        description: Build CPU-only packages, target-default CUDA packages, or force CUDA.
+        type: choice
+        options: [auto, cpu, cuda]
+        default: auto
       dist_tag:
         description: rust-canary allows main or a tag; latest requires a tag and all six npm entry/model/update/rollback checks.
         type: choice
@@ -154,6 +159,7 @@ jobs:
     with:
       target: ${{ matrix.target }}
       runner: ${{ matrix.runner }}
+      variant: ${{ inputs.variant }}
 
   artifact-gpu-smoke:
     name: Verify CPU-built CUDA package on GPU (${{ matrix.target }})
@@ -227,9 +233,14 @@ jobs:
       - name: Pack the exact-version meta package and verify selected artifacts
         env:
           BUILD_TARGETS: ${{ needs.source.outputs.targets }}
+          VARIANT: ${{ inputs.variant }}
         run: |
           rustup show active-toolchain
-          npm run release:collect -- --targets "$BUILD_TARGETS"
+          if [[ "$VARIANT" == "cpu" ]]; then
+            npm run release:collect -- --targets "$BUILD_TARGETS" --cpu-only
+          else
+            npm run release:collect -- --targets "$BUILD_TARGETS"
+          fi
       - name: Upload selected packages and download instructions
         uses: actions/upload-artifact@v7
         with:

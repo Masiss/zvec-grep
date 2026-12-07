@@ -467,6 +467,7 @@ async function main() {
       version: cargoPackageVersion(),
       tarballRoot,
       targets: options.targets,
+      cpuOnly: options.cpuOnly,
     });
     await stageVerificationMetadata({ release, tarballRoot, destination: join(releaseRoot, "verification") });
     return;

@@ -9,6 +9,10 @@ on:
       runner:
         type: string
         required: true
+      variant:
+        type: string
+        required: false
+        default: auto
 
 permissions:
   contents: read
@@ -163,8 +167,28 @@ jobs:
           --build-arg CUDA_IMAGE=ubuntu:24.04
           --build-arg RUST_VERSION=${{ steps.rust-version.outputs.channel }}
           --tag zvec-grep-cuda-builder .
+      - name: Build the Linux CPU release on glibc 2.39
+        if: runner.os == 'Linux' && inputs.target == 'linux-x64-gnu' && inputs.variant == 'cpu'
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p "$HOME/.cargo/registry" "$HOME/.cargo/git"
+          docker run --rm --platform linux/amd64 \
+            --volume "${GITHUB_WORKSPACE}:/work:ro" \
+            --volume "${GITHUB_WORKSPACE}/dist/native/linux-x86_64:/sdk:ro" \
+            --env ZVEC_LIB_DIR=/sdk \
+            --volume "${GITHUB_WORKSPACE}/rust/target:/work-target" \
+            --volume "$HOME/.cargo/registry:/root/.cargo/registry" \
+            --volume "$HOME/.cargo/git:/root/.cargo/git" \
+            --env CARGO_TARGET_DIR=/work-target \
+            --env CARGO_BUILD_JOBS --env CMAKE_BUILD_PARALLEL_LEVEL \
+            --env LLAMA_CPP_BUILD_MODE=prebuilt --env LLAMA_CPP_RUNTIME_CACHE=/work-target/llama-runtimes \
+            --env ORT_DYLIB_PATH=/work/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1 \
+            zvec-grep-cuda-builder bash -euo pipefail -c '
+              test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.39"
+              cargo build --locked --release --package zg
+            '
       - name: Build the Linux release on glibc 2.39
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && (inputs.target != 'linux-x64-gnu' || inputs.variant != 'cpu')
         working-directory: ${{ github.workspace }}
         run: |
           mkdir -p "$HOME/.cargo/registry" "$HOME/.cargo/git"
@@ -188,7 +212,7 @@ jobs:
               fi
             '
       - name: Audit the Linux prebuilt CUDA 13 and CUDA 12 bundle
-        if: inputs.target == 'linux-x64-gnu'
+        if: inputs.target == 'linux-x64-gnu' && inputs.variant != 'cpu'
         working-directory: ${{ github.workspace }}
         run: |
           docker run --rm --platform linux/amd64 \
@@ -208,7 +232,7 @@ jobs:
             fi
           done
       - name: Run the Linux bundle without any CUDA runtime installed
-        if: inputs.target == 'linux-x64-gnu'
+        if: inputs.target == 'linux-x64-gnu' && inputs.variant != 'cpu'
         working-directory: ${{ github.workspace }}
         run: |
           docker run --rm --platform linux/amd64 \
@@ -222,12 +246,12 @@ jobs:
               /opt/zg/bin/zg --rg -F "zvec-grep Rust workspace" /workspace/rust/README.md >/dev/null
             '
       - name: Build the Windows CPU/CUDA bundle
-        if: inputs.target == 'win32-x64-msvc'
+        if: inputs.target == 'win32-x64-msvc' && inputs.variant != 'cpu'
         run: >-
           powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass
           -File scripts/cuda/build.ps1 -PrimaryOnly
       - name: Build the native target
-        if: runner.os != 'Linux' && inputs.target != 'win32-x64-msvc'
+        if: runner.os != 'Linux' && (inputs.target != 'win32-x64-msvc' || inputs.variant == 'cpu')
         run: npm run build
       - name: Save Cargo build state
         if: ${{ always() && steps.cargo-cache.outputs.cache-primary-key != '' && steps.cargo-cache.outputs.cache-hit != 'true' }}
@@ -241,7 +265,7 @@ jobs:
             rust/target/release/
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Audit the Windows CPU/CUDA bundle
-        if: inputs.target == 'win32-x64-msvc'
+        if: inputs.target == 'win32-x64-msvc' && inputs.variant != 'cpu'
         run: >-
           powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass
           -File scripts/cuda/check.ps1
@@ -255,7 +279,15 @@ jobs:
               codesign --verify "$binary"
             fi
           done
+      - name: Package the Linux CPU candidate
+        if: inputs.variant == 'cpu' && inputs.target == 'linux-x64-gnu'
+        env:
+          ORT_DYLIB_PATH: ${{ github.workspace }}/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1
+        run: >-
+          npm run release:platform -- --no-build --target ${{ inputs.target }} --cpu-only
+          --lib-dir "$GITHUB_WORKSPACE/dist/native/linux-x86_64"
       - name: Package the native target
+        if: ${{ !(inputs.variant == 'cpu' && inputs.target == 'linux-x64-gnu') }}
         run: npm run release:platform -- --no-build --target ${{ inputs.target }} ${{ (inputs.target == 'linux-x64-gnu' || inputs.target == 'win32-x64-msvc') && '--bundle-dir target/release/zg-cuda-staging' || '' }}
       - name: Audit the Linux ARM64 package against glibc 2.39
         if: inputs.target == 'linux-arm64-gnu'

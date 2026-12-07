@@ -63,7 +63,7 @@ export async function stageVerificationMetadata({ release, tarballRoot, destinat
   }
 }
 
-export async function collectRelease({ manifest, version, tarballRoot, targets }) {
+export async function collectRelease({ manifest, version, tarballRoot, targets, cpuOnly = false }) {
   if (
     targets !== undefined &&
     (!Array.isArray(targets) ||
@@ -84,7 +84,7 @@ export async function collectRelease({ manifest, version, tarballRoot, targets }
   const partial = platforms.length !== manifest.platforms.length;
   const packages = expectedPackages(manifest, version).filter(
     (entry) => entry.target === "meta" || selectedTargets.includes(entry.target),
-  );
+  ).filter((entry) => !(cpuOnly && entry.component));
   const actual = (await readdir(tarballRoot))
     .filter((name) => name.endsWith(".tgz"))
     .sort();
@@ -144,12 +144,13 @@ export async function collectRelease({ manifest, version, tarballRoot, targets }
     entry.sha256 = await sha256File(path);
     entry.integrity = `sha512-${await hashFile(path, "sha512", "base64")}`;
   }
-  for (const platform of platforms.filter((entry) => entry.components?.length)) {
+  for (const platform of platforms.filter((entry) => entry.components?.length && !cpuOnly)) {
     verifyPluginReferences(platform, version, packages, tarballRoot);
   }
   const release = {
     schemaVersion: 1,
     version,
+    cpuOnly,
     commit:
       process.env.GITHUB_SHA ??
       run("git", ["rev-parse", "HEAD"], { capture: true }).trim(),
@@ -178,6 +179,12 @@ export async function collectRelease({ manifest, version, tarballRoot, targets }
           "Validation only: this is a partial candidate, not a complete release. It cannot be published or promoted.",
           `Included platforms: ${selectedTargets.join(", ")}.`,
           "The unchanged meta package still locks every supported platform to this version; only the native tarballs listed below are included.",
+          "",
+        ]
+      : []),
+    ...(cpuOnly
+      ? [
+          "CPU-only candidate: CUDA component packages are not included. Install CPU only; ZG_INSTALL_ACCELERATOR=cuda is not available for this candidate.",
           "",
         ]
       : []),

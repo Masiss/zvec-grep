@@ -123,7 +123,7 @@ test("registry metadata polling aborts an in-flight request at the shared deadli
 
 async function releaseFixture(
   t,
-  { includeCompliance = false, targets, mutateMetadata, mutateChecksums } = {},
+  { includeCompliance = false, targets, cpuOnly = false, mutateMetadata, mutateChecksums } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "zg-release-registry-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -132,9 +132,12 @@ async function releaseFixture(
   for (const platform of [
     ...manifest.platforms.filter(
       (platform) => targets === undefined || targets.includes(platform.target),
-    ).flatMap((platform) => nativePackageEntries(platform).map((pkg) => ({
-      ...platform, package: pkg.name, component: pkg.component,
-    }))),
+    ).flatMap((platform) => {
+      const effective = cpuOnly ? { ...platform, components: [] } : platform;
+      return nativePackageEntries(effective).map((pkg) => ({
+        ...effective, package: pkg.name, component: pkg.component,
+      }));
+    }),
     { package: manifest.metaPackage, target: "meta" },
   ]) {
     const directory = join(root, platform.package.replaceAll("/", "-"), "package");
@@ -288,6 +291,26 @@ test("collects selected platforms in manifest order as a validation-only candida
     Object.fromEntries(
       fixture.manifest.platforms.map((platform) => [platform.package, entry.version]),
     ),
+  );
+});
+
+test("CPU-only collection accepts a candidate without CUDA component tarballs", async (t) => {
+  const targets = ["linux-x64-gnu"];
+  const fixture = await releaseFixture(t, { targets, cpuOnly: true });
+  const release = await collectRelease({ ...fixture, version: entry.version, targets, cpuOnly: true });
+  assert.equal(release.cpuOnly, true);
+  assert.deepEqual(
+    release.packages.map((pkg) => pkg.file).sort(),
+    ["zvec-zvec-grep-0.0.1.tgz", "zvec-zvec-grep-linux-x64-gnu-0.0.1.tgz"],
+  );
+  assert.match(
+    await readFile(join(fixture.tarballRoot, "README.md"), "utf8"),
+    /CPU-only candidate/,
+  );
+  // The same tarball set is incomplete for a release that still expects CUDA components.
+  await assert.rejects(
+    collectRelease({ ...fixture, version: entry.version, targets }),
+    /do not cover exactly/,
   );
 });
 

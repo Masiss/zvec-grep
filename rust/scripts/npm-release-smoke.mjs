@@ -27,7 +27,7 @@ export function installedPackageRoot(prefix, packageName) {
   return join(modules, ...packageName.split("/"));
 }
 
-export async function verifyInstalledRelease({ manifest, entry, version, prefix, requireCuda = false }) {
+export async function verifyInstalledRelease({ manifest, entry, version, prefix, requireCuda = false, variant = defaultReleaseVariant(entry) }) {
   const metaRoot = installedPackageRoot(prefix, manifest.metaPackage);
   // Registry-only meta installs can nest dependencies; artifact installs may
   // put them beside meta. Resolve exactly as the real installer does.
@@ -35,7 +35,7 @@ export async function verifyInstalledRelease({ manifest, entry, version, prefix,
   for (const [root, name] of [[metaRoot, manifest.metaPackage], [platformRoot, entry.package]]) {
     const metadata = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     if (metadata.name !== name || metadata.version !== version ||
-        (name === entry.package && metadata.zvecGrep?.variant !== defaultReleaseVariant(entry))) {
+        (name === entry.package && metadata.zvecGrep?.variant !== variant)) {
       throw new Error(`installed artifact identity or variant mismatch: ${name}`);
     }
   }
@@ -265,12 +265,15 @@ async function artifactInputs({ manifest, release, tarballRoot, target, accelera
   );
   if (target && target !== entry.target) throw new Error(`artifact target ${target} does not match host ${entry.target}`);
   if (!["cpu", "auto", "cuda"].includes(accelerator)) throw new Error("invalid installation accelerator");
+  if (release.cpuOnly && (expectCuda || accelerator === "cuda")) {
+    throw new Error("a CPU-only artifact release cannot satisfy a CUDA installation");
+  }
   const tarballs = [];
   for (const { name, target, component } of [
     ...nativePackageEntries(entry),
     { name: manifest.metaPackage, target: "meta" },
   ]) {
-    if (component && accelerator === "cpu" && !expectCpu) continue;
+    if (component && (release.cpuOnly || (accelerator === "cpu" && !expectCpu))) continue;
     const matches = release.packages.filter((candidate) => candidate.name === name);
     const candidate = matches[0];
     const file = `${name.replace(/^@/, "").replaceAll("/", "-")}-${release.version}.tgz`;
@@ -390,7 +393,8 @@ export async function installArtifactRelease({
       });
   } else await install();
   const installation = await verifyInstalled({ manifest, entry, version: release.version, prefix,
-    requireCuda: expectCuda || accelerator === "cuda" });
+    requireCuda: expectCuda || accelerator === "cuda",
+    variant: release.cpuOnly ? "cpu" : defaultReleaseVariant(entry) });
   if (accelerator === "cpu" && installation.coreId && installation.components.length) {
     throw new Error("CPU artifact installation unexpectedly installed CUDA plugins");
   }
