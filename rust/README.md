@@ -753,6 +753,26 @@ every driver/runtime failure can be caught and retried on CPU.
 See [npm distribution](npm/README.md) for the complete layout, OS/backend
 support matrix, runtime dependencies, and publication policy.
 
+## Release archives (no npm)
+
+`install.sh` installs the CLI straight from a GitHub release asset; npm is not
+involved.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Masiss/zvec-grep/main/install.sh | sh
+# or pin a version and an install root
+./install.sh --version 0.4.0-rc.4 --prefix "$HOME/.local"
+```
+
+A release ships one self-contained tarball per target
+(`zg-<version>-linux-x64-gnu.tar.gz` today) plus `SHA256SUMS` and `install.sh`.
+The installer verifies the checksum, unpacks into
+`$PREFIX/lib/zvec-grep/<version>`, and links `$PREFIX/bin/zg`. The binary finds
+its libraries through the `$ORIGIN:$ORIGIN/../lib` RUNPATH, so no
+`LD_LIBRARY_PATH` is needed. `node scripts/release-archive.mjs --tarball …
+--version … --target … --out …` reshapes the npm platform tarball into that
+layout, and `.github/workflows/release.yml` publishes it.
+
 ## Local npm installation
 
 Build the release binary with the same script name used by the TypeScript

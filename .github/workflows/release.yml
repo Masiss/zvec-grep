@@ -1,0 +1,108 @@
+name: Release
+
+# Publishes the zg CLI as a GitHub release: one self-contained tarball per target
+# plus install.sh and SHA256SUMS. No npm involved.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.4.0-rc.4
+        required: true
+      draft:
+        description: Create the release as a draft
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build linux-x64-gnu (CPU)
+    uses: ./.github/workflows/rust-package-build.yml
+    with:
+      target: linux-x64-gnu
+      runner: ubuntu-24.04
+      variant: cpu
+
+  release:
+    name: Publish the release assets
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: rust-native-linux-x64-gnu
+          path: rust/dist/npm/release/tarballs
+      - name: Resolve the release tag and version
+        id: release
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          tag="${TAG_INPUT:-${GITHUB_REF_NAME}}"
+          [[ "$tag" == v* ]] || { echo "::error::release tags must start with v"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - name: Build the release archive and checksums
+        working-directory: rust
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          node scripts/release-archive.mjs \
+            --tarball "dist/npm/release/tarballs/zvec-zvec-grep-linux-x64-gnu-${VERSION}.tgz" \
+            --version "$VERSION" --target linux-x64-gnu --out dist/release
+          cp ../install.sh dist/release/install.sh
+          (cd dist/release && sha256sum install.sh >> SHA256SUMS && sort -k2 -o SHA256SUMS SHA256SUMS)
+          ls -l dist/release
+      - name: Install from the archive exactly as a user would
+        working-directory: rust
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          ZG_INSTALL_BASE_URL="file://${PWD}/dist/release" \
+          ZG_PREFIX="${RUNNER_TEMP}/zg-prefix" \
+            sh dist/release/install.sh --version "$VERSION"
+          "${RUNNER_TEMP}/zg-prefix/bin/zg" --version
+          mkdir -p "${RUNNER_TEMP}/zg-ws"
+          printf 'alpha beta\nNEEDLE in haystack\n' > "${RUNNER_TEMP}/zg-ws/a.txt"
+          (cd "${RUNNER_TEMP}/zg-ws" && "${RUNNER_TEMP}/zg-prefix/bin/zg" --rg NEEDLE --color never)
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          notes="rust/docs/release-notes-${VERSION}.md"
+          common=(--title "zg ${VERSION}")
+          if [[ -f "$notes" ]]; then common+=(--notes-file "$notes"); else common+=(--generate-notes); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" "${common[@]}"
+          else
+            create=(--target "$GITHUB_SHA")
+            if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+              create+=(--verify-tag)
+            fi
+            if [[ "$DRAFT" == "true" ]]; then create+=(--draft); fi
+            gh release create "$TAG" "${create[@]}" "${common[@]}"
+          fi
+          gh release upload "$TAG" --clobber \
+            "rust/dist/release/zg-${VERSION}-linux-x64-gnu.tar.gz" \
+            "rust/dist/release/SHA256SUMS" \
+            "rust/dist/release/install.sh"
+          gh release view "$TAG" --json assets --jq '.assets[].name'

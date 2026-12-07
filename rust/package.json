@@ -21,7 +21,8 @@
     "release:publish": "node scripts/npm-release.mjs publish",
     "release:promote": "node scripts/npm-release.mjs promote",
     "release:registry-smoke": "node scripts/npm-release.mjs smoke-registry",
-    "test": "npm run build && cargo test --workspace && node --test scripts/npm-local.test.mjs npm/meta/install.test.cjs",
-    "test:package": "npm run build && node scripts/npm-local.mjs smoke --no-build"
+    "test": "npm run build && cargo test --workspace && node --test scripts/npm-local.test.mjs scripts/release-archive.test.mjs npm/meta/install.test.cjs",
+    "test:package": "npm run build && node scripts/npm-local.mjs smoke --no-build",
+    "release:archive": "node scripts/release-archive.mjs"
   }
 }
