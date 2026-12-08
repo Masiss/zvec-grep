@@ -6,6 +6,7 @@ use std::{
 };
 
 use async_trait::async_trait;
+use rayon::prelude::*;
 use serde_json::Value;
 use tokenizers::{Tokenizer, utils::parallelism::MaybeParallelIterator};
 use tokio::{fs, sync::Mutex};
@@ -300,7 +301,7 @@ struct Model2VecResolvedArtifacts {
 trait TokenizerRuntime: Send + Sync {
     fn encode(&self, text: &str) -> Result<Vec<u32>, ModelError>;
     fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
-        texts.iter().map(|text| self.encode(text)).collect()
+        texts.par_iter().map(|text| self.encode(text)).collect()
     }
     fn unknown_token_id(&self) -> Option<u32>;
 }
@@ -476,22 +477,33 @@ fn embed_model2vec_texts(
     normalize: bool,
     signal: Option<&CancellationToken>,
 ) -> Result<EmbeddingResult, ModelError> {
-    let mut vectors = Vec::with_capacity(texts.len());
-    let mut truncated = Vec::new();
-    let unknown_token_id = tokenizer.unknown_token_id();
     check_cancelled(signal)?;
+    let unknown_token_id = tokenizer.unknown_token_id();
     let encodings = tokenizer.encode_batch(texts)?;
-    for (index, encoded) in encodings.into_iter().enumerate() {
-        check_cancelled(signal)?;
-        if encoded.len() > max_input_tokens {
+    let per_text = encodings
+        .into_par_iter()
+        .enumerate()
+        .map(|(index, encoded)| {
+            check_cancelled(signal)?;
+            let was_truncated = encoded.len() > max_input_tokens;
+            let token_ids = encoded
+                .into_iter()
+                .take(max_input_tokens)
+                .filter(|token_id| Some(*token_id) != unknown_token_id)
+                .collect::<Vec<_>>();
+            let vector = embed_static_token_list(&token_ids, table, normalize)?;
+            Ok((index, vector, was_truncated))
+        })
+        .collect::<Vec<Result<_, ModelError>>>();
+
+    let mut vectors = Vec::with_capacity(per_text.len());
+    let mut truncated = Vec::new();
+    for result in per_text {
+        let (index, vector, was_truncated) = result?;
+        vectors.push(vector);
+        if was_truncated {
             truncated.push(index);
         }
-        let token_ids = encoded
-            .into_iter()
-            .take(max_input_tokens)
-            .filter(|token_id| Some(*token_id) != unknown_token_id)
-            .collect::<Vec<_>>();
-        vectors.push(embed_static_token_list(&token_ids, table, normalize)?);
     }
     check_cancelled(signal)?;
     Ok(EmbeddingResult { vectors, truncated })

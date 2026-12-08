@@ -1,9 +1,12 @@
 use std::{
+    env,
     path::Path,
     sync::{
         Arc, Barrier, Mutex as StdMutex,
         atomic::{AtomicUsize, Ordering},
     },
+    thread,
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -182,6 +185,55 @@ async fn concurrent_embeddings_share_one_lazy_loaded_runtime() {
             .load(Ordering::Acquire),
         2
     );
+}
+
+#[tokio::test]
+async fn embeddings_in_one_batch_run_concurrently_and_keep_input_order() {
+    let root = TempDir::new().expect("temporary directory should be created");
+    let dependencies = Arc::new(FixtureDependencies::new(
+        FixtureTokenizerMode::ConcurrentBatch,
+    ));
+    let model = Model2VecEmbeddingModel::with_dependencies(
+        fixture_entry(),
+        ModelConfig {
+            cache_dir: Some(root.path().to_path_buf()),
+            ..ModelConfig::default()
+        },
+        dependencies.clone(),
+        crate::models::runtime::ModelComputeRuntime::shared(),
+    );
+    let result = model
+        .embed(
+            &[
+                vec![Content::Text("both tokens".to_owned())],
+                vec![Content::Text("third token".to_owned())],
+            ],
+            EmbeddingOptions::default(),
+        )
+        .await
+        .expect("both inputs should embed");
+
+    assert!(result.truncated.is_empty());
+    assert!((result.vectors[0][0] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-7);
+    assert!((result.vectors[0][1] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-7);
+    assert_eq!(result.vectors[1], [0.0, 0.0, 1.0]);
+
+    let available = thread::available_parallelism().map_or(1, |count| count.get());
+    let configured = env::var("ZVEC_GREP_MODEL_COMPUTE_THREADS")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|&count| count > 0)
+        .unwrap_or_else(|| available.min(8));
+    if configured > 1 {
+        assert!(
+            dependencies
+                .tokenizer
+                .maximum_active
+                .load(Ordering::Acquire)
+                > 1,
+            "inputs in one batch should use multiple workers when the compute pool has capacity"
+        );
+    }
 }
 
 #[tokio::test]
@@ -405,6 +457,7 @@ enum FixtureTokenizerMode {
     Oracle,
     OutOfRange,
     Truncated,
+    ConcurrentBatch,
 }
 
 struct FixtureTokenizer {
@@ -426,10 +479,15 @@ impl TokenizerRuntime for FixtureTokenizer {
         if let Some(barrier) = &self.barrier {
             barrier.wait();
         }
+        if matches!(self.mode, FixtureTokenizerMode::ConcurrentBatch) {
+            thread::sleep(Duration::from_millis(20));
+        }
         self.active.fetch_sub(1, Ordering::AcqRel);
         Ok(match self.mode {
             FixtureTokenizerMode::Truncated => vec![0, 1, 2],
             FixtureTokenizerMode::OutOfRange => vec![3],
+            FixtureTokenizerMode::ConcurrentBatch if text.contains("both") => vec![0, 1],
+            FixtureTokenizerMode::ConcurrentBatch => vec![2],
             FixtureTokenizerMode::Oracle if text.contains("unknown-only") => vec![99],
             FixtureTokenizerMode::Oracle if text.contains("both") => vec![0, 1],
             FixtureTokenizerMode::Oracle => vec![2],
