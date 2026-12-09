@@ -5,11 +5,9 @@
 //! item budget and deterministic deduplication. It does not change search or
 //! index behavior.
 
-#![allow(dead_code)]
-
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::extraction::{
+use crate::extraction::tests::rag_candidate::{
     csharp_facts::{
         AssignmentFact, InvocationFact, MethodFact, ProjectDeclarations, ProjectFacts,
         ResolutionStatus,
@@ -589,7 +587,7 @@ fn bindings_by_method(bindings: &[SqlBinding]) -> BTreeMap<(String, String), Vec
 }
 
 fn assignment_path(
-    file: &crate::extraction::csharp_facts::FileFacts,
+    file: &crate::extraction::tests::rag_candidate::csharp_facts::FileFacts,
     _type_name: &str,
     _method: &str,
 ) -> String {
@@ -597,7 +595,7 @@ fn assignment_path(
 }
 
 fn invocation_path(
-    file: &crate::extraction::csharp_facts::FileFacts,
+    file: &crate::extraction::tests::rag_candidate::csharp_facts::FileFacts,
     _type_name: &str,
     _method: &str,
 ) -> String {
@@ -683,8 +681,8 @@ fn strip_vietnamese(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::extraction::csharp_facts::{ProjectIdentity, parse_project};
-    use crate::extraction::sql_facts::SqlCatalog;
+    use crate::extraction::tests::rag_candidate::csharp_facts::{ProjectIdentity, parse_project};
+    use crate::extraction::tests::rag_candidate::sql_facts::SqlCatalog;
 
     fn project() -> ProjectFacts {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -780,49 +778,54 @@ mod tests {
                 .push((path.clone(), read(&path)));
         }
         let identity = |csproj: &str| {
-            crate::extraction::csharp_facts::ProjectIdentity::from_csproj(&root.join(csproj))
+            crate::extraction::tests::rag_candidate::csharp_facts::ProjectIdentity::from_csproj(
+                &root.join(csproj),
+            )
         };
-        let p3 = crate::extraction::csharp_facts::parse_project(
+        let p3 = crate::extraction::tests::rag_candidate::csharp_facts::parse_project(
             &identity("DBContexts/HRIS/DBContext.Core/DBContext.Core.csproj"),
             &by_project.remove("P3").expect("P3"),
         );
-        let p2 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
-            &by_project.remove("P2").expect("P2"),
-            std::slice::from_ref(&p3),
-        );
-        let p1 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Webs/HRM/HRM.csproj"),
-            &by_project.remove("P1").expect("P1"),
-            &[p2.clone(), p3.clone()],
-        );
+        let p2 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
+                &by_project.remove("P2").expect("P2"),
+                std::slice::from_ref(&p3),
+            );
+        let p1 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Webs/HRM/HRM.csproj"),
+                &by_project.remove("P1").expect("P1"),
+                &[p2.clone(), p3.clone()],
+            );
         let projects = [("P1", &p1), ("P2", &p2), ("P3", &p3)];
-        let catalog = crate::extraction::sql_facts::SqlCatalog::from_sources(&[
-            (
-                "DB/Store/sp_UpdateOrgTotalEmployee.sql".to_owned(),
-                read("DB/Store/sp_UpdateOrgTotalEmployee.sql"),
-                true,
-                "selected_source_variant".to_owned(),
-            ),
-            (
-                "DB/Store/sp_UpdateOrgTotalEmployee_old.sql".to_owned(),
-                read("DB/Store/sp_UpdateOrgTotalEmployee_old.sql"),
-                false,
-                "excluded_variant".to_owned(),
-            ),
-            (
-                "DB/Store/sp_UpdateOrgTotalEmployee_old1.sql".to_owned(),
-                read("DB/Store/sp_UpdateOrgTotalEmployee_old1.sql"),
-                false,
-                "excluded_variant".to_owned(),
-            ),
-            (
-                "DB/Views/EmployeeBaseViews.sql".to_owned(),
-                read("DB/Views/EmployeeBaseViews.sql"),
-                true,
-                "selected_source_variant".to_owned(),
-            ),
-        ]);
+        let catalog =
+            crate::extraction::tests::rag_candidate::sql_facts::SqlCatalog::from_sources(&[
+                (
+                    "DB/Store/sp_UpdateOrgTotalEmployee.sql".to_owned(),
+                    read("DB/Store/sp_UpdateOrgTotalEmployee.sql"),
+                    true,
+                    "selected_source_variant".to_owned(),
+                ),
+                (
+                    "DB/Store/sp_UpdateOrgTotalEmployee_old.sql".to_owned(),
+                    read("DB/Store/sp_UpdateOrgTotalEmployee_old.sql"),
+                    false,
+                    "excluded_variant".to_owned(),
+                ),
+                (
+                    "DB/Store/sp_UpdateOrgTotalEmployee_old1.sql".to_owned(),
+                    read("DB/Store/sp_UpdateOrgTotalEmployee_old1.sql"),
+                    false,
+                    "excluded_variant".to_owned(),
+                ),
+                (
+                    "DB/Views/EmployeeBaseViews.sql".to_owned(),
+                    read("DB/Views/EmployeeBaseViews.sql"),
+                    true,
+                    "selected_source_variant".to_owned(),
+                ),
+            ]);
         let tokenizer_path = PathBuf::from(std::env::var("HOME").expect("HOME"))
             .join(".local/share/zvec-grep/index-memory-diagnostics/laya-20261104/models/model2vec/minishlab--potion-code-16M-v2");
         let tokenizer = std::fs::read_dir(&tokenizer_path)
@@ -1198,49 +1201,54 @@ mod tests {
                 .push((path.clone(), read(&path)));
         }
         let identity = |csproj: &str| {
-            crate::extraction::csharp_facts::ProjectIdentity::from_csproj(&root.join(csproj))
+            crate::extraction::tests::rag_candidate::csharp_facts::ProjectIdentity::from_csproj(
+                &root.join(csproj),
+            )
         };
-        let p3 = crate::extraction::csharp_facts::parse_project(
+        let p3 = crate::extraction::tests::rag_candidate::csharp_facts::parse_project(
             &identity("DBContexts/HRIS/DBContext.Core/DBContext.Core.csproj"),
             &by_project.remove("P3").expect("P3"),
         );
-        let p2 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
-            &by_project.remove("P2").expect("P2"),
-            std::slice::from_ref(&p3),
-        );
-        let p1 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Webs/HRM/HRM.csproj"),
-            &by_project.remove("P1").expect("P1"),
-            &[p2.clone(), p3.clone()],
-        );
+        let p2 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
+                &by_project.remove("P2").expect("P2"),
+                std::slice::from_ref(&p3),
+            );
+        let p1 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Webs/HRM/HRM.csproj"),
+                &by_project.remove("P1").expect("P1"),
+                &[p2.clone(), p3.clone()],
+            );
         let projects = [("P1", &p1), ("P2", &p2), ("P3", &p3)];
-        let catalog = crate::extraction::sql_facts::SqlCatalog::from_sources(&[
-            (
-                "DB/Store/sp_UpdateOrgTotalEmployee.sql".to_owned(),
-                read("DB/Store/sp_UpdateOrgTotalEmployee.sql"),
-                true,
-                "selected_source_variant".to_owned(),
-            ),
-            (
-                "DB/Store/sp_UpdateOrgTotalEmployee_old.sql".to_owned(),
-                read("DB/Store/sp_UpdateOrgTotalEmployee_old.sql"),
-                false,
-                "excluded_variant".to_owned(),
-            ),
-            (
-                "DB/Store/sp_UpdateOrgTotalEmployee_old1.sql".to_owned(),
-                read("DB/Store/sp_UpdateOrgTotalEmployee_old1.sql"),
-                false,
-                "excluded_variant".to_owned(),
-            ),
-            (
-                "DB/Views/EmployeeBaseViews.sql".to_owned(),
-                read("DB/Views/EmployeeBaseViews.sql"),
-                true,
-                "selected_source_variant".to_owned(),
-            ),
-        ]);
+        let catalog =
+            crate::extraction::tests::rag_candidate::sql_facts::SqlCatalog::from_sources(&[
+                (
+                    "DB/Store/sp_UpdateOrgTotalEmployee.sql".to_owned(),
+                    read("DB/Store/sp_UpdateOrgTotalEmployee.sql"),
+                    true,
+                    "selected_source_variant".to_owned(),
+                ),
+                (
+                    "DB/Store/sp_UpdateOrgTotalEmployee_old.sql".to_owned(),
+                    read("DB/Store/sp_UpdateOrgTotalEmployee_old.sql"),
+                    false,
+                    "excluded_variant".to_owned(),
+                ),
+                (
+                    "DB/Store/sp_UpdateOrgTotalEmployee_old1.sql".to_owned(),
+                    read("DB/Store/sp_UpdateOrgTotalEmployee_old1.sql"),
+                    false,
+                    "excluded_variant".to_owned(),
+                ),
+                (
+                    "DB/Views/EmployeeBaseViews.sql".to_owned(),
+                    read("DB/Views/EmployeeBaseViews.sql"),
+                    true,
+                    "selected_source_variant".to_owned(),
+                ),
+            ]);
         let tokenizer_path = PathBuf::from(std::env::var("HOME").expect("HOME"))
             .join(".local/share/zvec-grep/index-memory-diagnostics/laya-20261104/models/model2vec/minishlab--potion-code-16M-v2");
         let tokenizer = std::fs::read_dir(&tokenizer_path)
@@ -1497,8 +1505,8 @@ mod tests {
 #[cfg(test)]
 mod h7_e1_tests {
     use super::*;
-    use crate::extraction::csharp_facts::{ProjectIdentity, parse_project};
-    use crate::extraction::sql_facts::SqlCatalog;
+    use crate::extraction::tests::rag_candidate::csharp_facts::{ProjectIdentity, parse_project};
+    use crate::extraction::tests::rag_candidate::sql_facts::SqlCatalog;
     use std::collections::{BTreeMap, BTreeSet};
     use std::hash::{Hash, Hasher};
     use std::path::PathBuf;
@@ -1527,16 +1535,18 @@ mod h7_e1_tests {
             &identity("DBContexts/HRIS/DBContext.Core/DBContext.Core.csproj"),
             &by_project.remove("P3").expect("P3"),
         );
-        let p2 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
-            &by_project.remove("P2").expect("P2"),
-            std::slice::from_ref(&p3),
-        );
-        let p1 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Webs/HRM/HRM.csproj"),
-            &by_project.remove("P1").expect("P1"),
-            &[p2.clone(), p3.clone()],
-        );
+        let p2 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
+                &by_project.remove("P2").expect("P2"),
+                std::slice::from_ref(&p3),
+            );
+        let p1 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Webs/HRM/HRM.csproj"),
+                &by_project.remove("P1").expect("P1"),
+                &[p2.clone(), p3.clone()],
+            );
         let catalog = SqlCatalog::from_sources(&[
             (
                 "DB/Store/sp_UpdateOrgTotalEmployee.sql".to_owned(),
@@ -1847,8 +1857,8 @@ mod h7_e1_tests {
 #[cfg(test)]
 mod h7_e1_external {
     use super::*;
-    use crate::extraction::csharp_facts::parse_project;
-    use crate::extraction::sql_facts::SqlCatalog;
+    use crate::extraction::tests::rag_candidate::csharp_facts::parse_project;
+    use crate::extraction::tests::rag_candidate::sql_facts::SqlCatalog;
     use std::collections::BTreeMap;
     use std::path::PathBuf;
 
@@ -1869,22 +1879,26 @@ mod h7_e1_external {
                 .push((path.clone(), read(&path)));
         }
         let identity = |csproj: &str| {
-            crate::extraction::csharp_facts::ProjectIdentity::from_csproj(&root.join(csproj))
+            crate::extraction::tests::rag_candidate::csharp_facts::ProjectIdentity::from_csproj(
+                &root.join(csproj),
+            )
         };
         let p3 = parse_project(
             &identity("DBContexts/HRIS/DBContext.Core/DBContext.Core.csproj"),
             &by_project.remove("P3").expect("P3"),
         );
-        let p2 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
-            &by_project.remove("P2").expect("P2"),
-            std::slice::from_ref(&p3),
-        );
-        let p1 = crate::extraction::csharp_facts::parse_project_with_references(
-            &identity("Webs/HRM/HRM.csproj"),
-            &by_project.remove("P1").expect("P1"),
-            &[p2.clone(), p3.clone()],
-        );
+        let p2 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Services/HRIS/Service.Core/Service.Core.csproj"),
+                &by_project.remove("P2").expect("P2"),
+                std::slice::from_ref(&p3),
+            );
+        let p1 =
+            crate::extraction::tests::rag_candidate::csharp_facts::parse_project_with_references(
+                &identity("Webs/HRM/HRM.csproj"),
+                &by_project.remove("P1").expect("P1"),
+                &[p2.clone(), p3.clone()],
+            );
         let catalog = SqlCatalog::from_sources(&[
             (
                 "DB/Store/sp_UpdateOrgTotalEmployee.sql".to_owned(),
@@ -2012,11 +2026,11 @@ mod h7_e1_external {
 #[cfg(test)]
 mod h7_resource_profile {
     use super::{CandidateItem, ClosureDiagnostics, ExpandRequest, Seed, expand_with_declarations};
-    use crate::extraction::csharp_facts::{
+    use crate::extraction::tests::rag_candidate::csharp_facts::{
         ProjectDeclarations, ProjectFacts, ProjectIdentity, parse_project,
         parse_project_with_references,
     };
-    use crate::extraction::sql_facts::SqlCatalog;
+    use crate::extraction::tests::rag_candidate::sql_facts::SqlCatalog;
     use std::collections::BTreeMap;
     use std::path::PathBuf;
     use std::time::Instant;
@@ -2215,10 +2229,10 @@ mod h7_resource_profile {
 #[cfg(test)]
 mod h7_e1r_compact {
     use super::*;
-    use crate::extraction::csharp_facts::{
+    use crate::extraction::tests::rag_candidate::csharp_facts::{
         ProjectDeclarations, ProjectIdentity, build_declaration_index, parse_anchor_facts,
     };
-    use crate::extraction::sql_facts::SqlCatalog;
+    use crate::extraction::tests::rag_candidate::sql_facts::SqlCatalog;
     use std::collections::{BTreeMap, BTreeSet};
     use std::hash::{Hash, Hasher};
     use std::path::PathBuf;

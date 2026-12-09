@@ -5,11 +5,9 @@
 //! reads/writes, selected-variant authority and dynamic/candidate boundaries.
 //! It never claims live database authority or executes SQL.
 
-#![allow(dead_code)]
-
 use std::collections::BTreeMap;
 
-use crate::extraction::csharp_facts::{InvocationFact, ProjectFacts};
+use crate::extraction::tests::rag_candidate::csharp_facts::{InvocationFact, ProjectFacts};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SqlObjectKind {
@@ -479,7 +477,9 @@ pub fn table_writes(bindings: &[SqlBinding]) -> BTreeMap<String, Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::extraction::csharp_facts::{ProjectIdentity, parse_project_with_references};
+    use crate::extraction::tests::rag_candidate::csharp_facts::{
+        ProjectIdentity, parse_project_with_references,
+    };
 
     fn fixture(path: &str) -> String {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -670,19 +670,21 @@ mod tests {
         assert!(view.columns.iter().any(|column| column == "FullName"));
         assert!(view.writes.is_empty());
 
-        let p3_identity = crate::extraction::csharp_facts::ProjectIdentity::from_csproj(
-            &root.join("DBContexts/HRIS/DBContext.Core/DBContext.Core.csproj"),
-        );
-        let p3 = crate::extraction::csharp_facts::parse_project(
+        let p3_identity =
+            crate::extraction::tests::rag_candidate::csharp_facts::ProjectIdentity::from_csproj(
+                &root.join("DBContexts/HRIS/DBContext.Core/DBContext.Core.csproj"),
+            );
+        let p3 = crate::extraction::tests::rag_candidate::csharp_facts::parse_project(
             &p3_identity,
             &[(
                 "DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs".to_owned(),
                 read("DBContexts/HRIS/DBContext.Core/Entities/CoreDBContext.cs"),
             )],
         );
-        let p2_identity = crate::extraction::csharp_facts::ProjectIdentity::from_csproj(
-            &root.join("Services/HRIS/Service.Core/Service.Core.csproj"),
-        );
+        let p2_identity =
+            crate::extraction::tests::rag_candidate::csharp_facts::ProjectIdentity::from_csproj(
+                &root.join("Services/HRIS/Service.Core/Service.Core.csproj"),
+            );
         let p2 = parse_project_with_references(
             &p2_identity,
             &[

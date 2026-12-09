@@ -1,7 +1,5 @@
 // R2 side parser is not yet wired into the R3 relation/evidence service.
 // Remove this allow when the consumer lands.
-#![allow(dead_code)]
-
 //! Bounded C# fact extraction for the RAG relation adapter.
 //!
 //! This is a side parser: it does not change ordinary `.cs` indexing or chunking.
