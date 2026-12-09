@@ -238,7 +238,7 @@ async fn one_text_model_indexes_text_and_skips_images_without_embedding_them() -
             .as_ref()
             .expect("workspace")
             .index_version,
-        Some(3)
+        Some(zg_engine::INDEX_FORMAT_VERSION)
     );
     let collections = model_collections(&info.index_path)?;
     assert_eq!(collections.len(), 1);
@@ -251,7 +251,7 @@ async fn one_text_model_indexes_text_and_skips_images_without_embedding_them() -
     let manifest: Value =
         serde_json::from_slice(&fs::read(root.join(".zvec-grep/manifest.json"))?)?;
     assert!(manifest.get("manifestVersion").is_none());
-    assert_eq!(manifest["indexVersion"], 3);
+    assert_eq!(manifest["indexVersion"], zg_engine::INDEX_FORMAT_VERSION);
     assert_eq!(
         manifest["index"]["descriptor"]["defaultEmbeddingModel"]["model"]["name"],
         "text-embedding-v4"
@@ -1610,7 +1610,7 @@ fn copy_workspace(source: &Path, destination: &Path) -> std::io::Result<()> {
 }
 
 #[tokio::test]
-async fn sidecar_torn_recovery_and_rebuild_preserve_retrieval_parity() -> TestResult {
+async fn modified_file_update_and_rebuild_preserve_retrieval_parity() -> TestResult {
     let temporary = tempdir()?;
     let reuse_root = temporary.path().join("reuse");
     let fresh_root = temporary.path().join("fresh");
@@ -1653,17 +1653,10 @@ async fn sidecar_torn_recovery_and_rebuild_preserve_retrieval_parity() -> TestRe
     // A prior deferred attempt can make the successful retry report no new
     // modifications; retrieval parity below verifies the durable final state.
     // The mock Qwen runtime declares an unstable identity, so it deliberately
-    // disables reuse. Stable-model reuse is covered by the pipeline fingerprint
-    // unit tests and the local-model benchmark; this test proves that a present
-    // or torn sidecar never changes retrieval results.
-    assert!(
-        updated
-            .timings
-            .iter()
-            .any(|entry| entry.name == "index_reconcile_manifest_load"),
-        "the modified-file pass must consult the sidecar: {:?}",
-        updated.timings
-    );
+    // disables reuse. Stable-model reuse, and the refusal to reuse a fragment
+    // whose canonical fingerprint is missing or mismatched, are covered by the
+    // pipeline fingerprint unit tests and the local-model benchmark; this test
+    // proves that an update pass followed by a rebuild never changes retrieval.
 
     for query in ["orchard", "omegamarker"] {
         assert_eq!(
@@ -1685,16 +1678,10 @@ async fn sidecar_torn_recovery_and_rebuild_preserve_retrieval_parity() -> TestRe
         );
     }
 
-    let index_path = engine.info(info_options(&reuse_root)).await?.index_path;
-    let sidecar = fs::read_dir(index_path.join("reconciliation"))?
-        .filter_map(Result::ok)
-        .find(|entry| entry.file_name().to_string_lossy().starts_with("file-"))
-        .expect("published sidecar")
-        .path();
-    fs::write(&sidecar, b"{\"version\":2,\"file_id\":")?;
     engine.close();
 
-    // A torn sidecar is only a cache miss; reopen and queries must still work.
+    // Reopening must not depend on any sidecar state: the reuse decision is
+    // carried by each row's canonical fingerprint.
     let engine = ZvecGrep::new();
     for query in ["orchard", "omegamarker"] {
         assert_eq!(
