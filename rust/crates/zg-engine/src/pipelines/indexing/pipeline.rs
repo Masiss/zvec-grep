@@ -988,7 +988,7 @@ async fn index_candidates_inner<'context>(
     let mut stats = IndexWriteStats::default();
     let mut current_batch = Vec::new();
     let mut current_fragments = 0;
-    let mut bulk_commits = Vec::new();
+    let mut sink = CommitSink::new(CommitMode::of(context.storage));
     let mut budget = Budget::default();
 
     report_indexing(
@@ -1029,18 +1029,17 @@ async fn index_candidates_inner<'context>(
                     progress_base,
                     metrics,
                     &mut stats,
-                    &mut bulk_commits,
+                    &mut sink,
                     &mut budget,
                     outcome,
                 )?;
             }
-            flush_bulk_commits(
+            sink.flush(
                 context,
                 diff,
                 progress_base,
                 metrics,
                 &mut stats,
-                &mut bulk_commits,
                 &mut budget,
             )?;
             budget.drain_window();
@@ -1126,22 +1125,16 @@ async fn index_candidates_inner<'context>(
 
         let pending_embeddings = prepared.pending_embedding_count();
         if prepared.fragments.is_empty() || pending_embeddings == 0 {
-            if context.storage.is_fresh_build() {
-                let commit = prepare_file_commit(prepared, Vec::new())?;
-                queue_bulk_commit(
-                    context,
-                    diff,
-                    progress_base,
-                    metrics,
-                    &mut stats,
-                    &mut bulk_commits,
-                    &mut budget,
-                    commit,
-                )?;
-            } else {
-                let commit_started = Instant::now();
-                let detail = commit_file(context.storage, prepared, Vec::new(), &mut stats)?;
-                metrics.record("index_commit", commit_started.elapsed(), 1);
+            let commit = prepare_file_commit(prepared, Vec::new())?;
+            if let Some(detail) = sink.submit(
+                context,
+                diff,
+                progress_base,
+                metrics,
+                &mut stats,
+                &mut budget,
+                commit,
+            )? {
                 report_indexing(context, &stats, diff, progress_base, Some(detail), None);
             }
             continue;
@@ -1194,7 +1187,7 @@ async fn index_candidates_inner<'context>(
                 progress_base,
                 metrics,
                 &mut stats,
-                &mut bulk_commits,
+                &mut sink,
                 &mut budget,
                 outcome,
             )?;
@@ -1212,18 +1205,17 @@ async fn index_candidates_inner<'context>(
             progress_base,
             metrics,
             &mut stats,
-            &mut bulk_commits,
+            &mut sink,
             &mut budget,
             outcome,
         )?;
     }
-    flush_bulk_commits(
+    sink.flush(
         context,
         diff,
         progress_base,
         metrics,
         &mut stats,
-        &mut bulk_commits,
         &mut budget,
     )?;
     throw_if_cancelled(context.signal.as_ref())?;
@@ -1329,104 +1321,136 @@ fn bulk_commit_native_row_count(
         .saturating_add(possible_directory_rows)
 }
 
-fn queue_bulk_commit(
-    context: &IndexingContext<'_>,
-    diff: &DiffPlan,
-    progress_base: Option<ProgressBase>,
-    metrics: &mut Metrics,
-    stats: &mut IndexWriteStats,
-    bulk_commits: &mut Vec<PendingFileCommit>,
-    budget: &mut Budget,
-    commit: PendingFileCommit,
-) -> Result<(), EngineError> {
-    let commit_documents = bulk_commit_native_row_count(
-        commit.entities.len(),
-        commit.entries.len(),
-        commit.file.relative_path().as_path(),
-    );
-    let commit_bytes = pending_commit_payload_bytes(&commit);
-    if budget.commit_needs_flush_before(commit_documents, commit_bytes) {
-        flush_bulk_commits(
-            context,
-            diff,
-            progress_base,
-            metrics,
-            stats,
-            bulk_commits,
-            budget,
-        )?;
-    }
-    budget.admit_commit(commit_documents, commit_bytes);
-    let fills = budget.commit_fills_queue(commit_documents, commit_bytes);
-    bulk_commits.push(commit);
-    if fills {
-        flush_bulk_commits(
-            context,
-            diff,
-            progress_base,
-            metrics,
-            stats,
-            bulk_commits,
-            budget,
-        )?;
-    }
-    Ok(())
+/// Where a finished file commit goes. Decided once per run from the store mode,
+/// so no call site re-asks the storage whether this is a fresh build.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CommitMode {
+    /// A fresh build streams through the store's micro-batch writer.
+    Streaming,
+    /// An incremental run replaces one file at a time.
+    Replacing,
 }
 
-fn flush_bulk_commits(
-    context: &IndexingContext<'_>,
-    diff: &DiffPlan,
-    progress_base: Option<ProgressBase>,
-    metrics: &mut Metrics,
-    stats: &mut IndexWriteStats,
-    bulk_commits: &mut Vec<PendingFileCommit>,
-    budget: &mut Budget,
-) -> Result<(), EngineError> {
-    if bulk_commits.is_empty() {
-        budget.drain_commits();
-        return Ok(());
+impl CommitMode {
+    fn of(storage: &dyn IndexStorage) -> Self {
+        if storage.is_fresh_build() {
+            Self::Streaming
+        } else {
+            Self::Replacing
+        }
     }
-    let commits = std::mem::take(bulk_commits);
-    let count = commits.len();
-    let documents: usize = commits.iter().map(pending_commit_row_count).sum();
+}
 
-    let operation_id = resource_profile::next_operation_id();
-    let commit_started = Instant::now();
-    let details = json!({
-        "operation_id": operation_id,
-        "files": count,
-        "documents": documents,
-        "native_row_limit": BULK_INGEST_NATIVE_ROW_LIMIT,
-        "oversized_single_file": count == 1 && documents > BULK_INGEST_NATIVE_ROW_LIMIT,
-    });
-    resource_profile::io_checkpoint("bulk_commit_start", details.clone());
-    let result = commit_bulk_files(context.storage, commits, stats);
-    resource_profile::io_checkpoint(
-        "bulk_commit_end",
-        json!({
+/// One place where a finished commit is written, whichever path the run uses.
+struct CommitSink {
+    mode: CommitMode,
+    queue: Vec<PendingFileCommit>,
+}
+
+impl CommitSink {
+    fn new(mode: CommitMode) -> Self {
+        Self {
+            mode,
+            queue: Vec::new(),
+        }
+    }
+
+    fn is_streaming(&self) -> bool {
+        self.mode == CommitMode::Streaming
+    }
+
+    /// Hands one finished commit to the chosen path.
+    ///
+    /// A replacing sink writes it now and returns the detail to report; a
+    /// streaming sink queues it and returns `None`, because its detail arrives
+    /// with the batch that flushes it.
+    fn submit(
+        &mut self,
+        context: &IndexingContext<'_>,
+        diff: &DiffPlan,
+        progress_base: Option<ProgressBase>,
+        metrics: &mut Metrics,
+        stats: &mut IndexWriteStats,
+        budget: &mut Budget,
+        commit: PendingFileCommit,
+    ) -> Result<Option<String>, EngineError> {
+        if !self.is_streaming() {
+            let started = Instant::now();
+            let detail = commit_incremental_file(context.storage, commit, stats)?;
+            metrics.record("index_commit", started.elapsed(), 1);
+            return Ok(Some(detail));
+        }
+        let rows = pending_commit_row_count(&commit);
+        let bytes = pending_commit_payload_bytes(&commit);
+        if budget.commit_needs_flush_before(rows, bytes) {
+            self.flush(context, diff, progress_base, metrics, stats, budget)?;
+        }
+        budget.admit_commit(rows, bytes);
+        let fills = budget.commit_fills_queue(rows, bytes);
+        self.queue.push(commit);
+        if fills {
+            self.flush(context, diff, progress_base, metrics, stats, budget)?;
+        }
+        Ok(None)
+    }
+
+    /// Writes every queued commit as one native batch. A no-op for a replacing
+    /// sink and for an empty queue.
+    fn flush(
+        &mut self,
+        context: &IndexingContext<'_>,
+        diff: &DiffPlan,
+        progress_base: Option<ProgressBase>,
+        metrics: &mut Metrics,
+        stats: &mut IndexWriteStats,
+        budget: &mut Budget,
+    ) -> Result<(), EngineError> {
+        if self.queue.is_empty() {
+            budget.drain_commits();
+            return Ok(());
+        }
+        let commits = std::mem::take(&mut self.queue);
+        let count = commits.len();
+        let documents: usize = commits.iter().map(pending_commit_row_count).sum();
+
+        let operation_id = resource_profile::next_operation_id();
+        let commit_started = Instant::now();
+        let details = json!({
             "operation_id": operation_id,
             "files": count,
             "documents": documents,
-            "elapsed_us": commit_started.elapsed().as_micros(),
-            "success": result.is_ok(),
-        }),
-    );
-    let details = result?;
-    metrics.record("index_commit", commit_started.elapsed(), count);
-    // The accounted resident payload and its stated ceiling, so a reader can see
-    // how much of the budget a run actually used without re-deriving it.
-    metrics.measure(
-        "index_budget_resident_bytes",
-        budget.accounted_resident_bytes() as u64,
-    );
-    metrics.measure(
-        "index_budget_ceiling_bytes",
-        Budget::resident_upper_bound_bytes() as u64,
-    );
-    for detail in details {
-        report_indexing(context, stats, diff, progress_base, Some(detail), None);
+            "native_row_limit": BULK_INGEST_NATIVE_ROW_LIMIT,
+            "oversized_single_file": count == 1 && documents > BULK_INGEST_NATIVE_ROW_LIMIT,
+        });
+        resource_profile::io_checkpoint("bulk_commit_start", details.clone());
+        let result = commit_bulk_files(context.storage, commits, stats);
+        resource_profile::io_checkpoint(
+            "bulk_commit_end",
+            json!({
+                "operation_id": operation_id,
+                "files": count,
+                "documents": documents,
+                "elapsed_us": commit_started.elapsed().as_micros(),
+                "success": result.is_ok(),
+            }),
+        );
+        let details = result?;
+        metrics.record("index_commit", commit_started.elapsed(), count);
+        // The accounted resident payload and its stated ceiling, so a reader can
+        // see how much of the budget a run actually used without re-deriving it.
+        metrics.measure(
+            "index_budget_resident_bytes",
+            budget.accounted_resident_bytes() as u64,
+        );
+        metrics.measure(
+            "index_budget_ceiling_bytes",
+            Budget::resident_upper_bound_bytes() as u64,
+        );
+        for detail in details {
+            report_indexing(context, stats, diff, progress_base, Some(detail), None);
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 #[expect(
@@ -1439,7 +1463,7 @@ fn apply_embedding_outcome(
     progress_base: Option<ProgressBase>,
     metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
-    bulk_commits: &mut Vec<PendingFileCommit>,
+    sink: &mut CommitSink,
     budget: &mut Budget,
     outcome: Result<EmbeddingBatchOutcome, ModelError>,
 ) -> Result<(), EngineError> {
@@ -1448,79 +1472,16 @@ fn apply_embedding_outcome(
     stats.embedding_requests += outcome.requests;
     stats.embedding_unique_inputs += outcome.unique_inputs;
     stats.embedding_cross_file_duplicates += outcome.cross_file_duplicates;
-    apply_embedding_files(
-        context,
-        diff,
-        progress_base,
-        metrics,
-        stats,
-        bulk_commits,
-        budget,
-        outcome.outcomes,
-    )
-}
-
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the file-outcome handler updates bounded ingestion and progress state together"
-)]
-fn apply_embedding_files(
-    context: &IndexingContext<'_>,
-    diff: &DiffPlan,
-    progress_base: Option<ProgressBase>,
-    metrics: &mut Metrics,
-    stats: &mut IndexWriteStats,
-    bulk_commits: &mut Vec<PendingFileCommit>,
-    budget: &mut Budget,
-    outcomes: Vec<EmbeddedFileOutcome>,
-) -> Result<(), EngineError> {
-    if context.storage.is_fresh_build() {
-        for outcome in outcomes {
-            throw_if_cancelled(context.signal.as_ref())?;
-            match outcome {
-                EmbeddedFileOutcome::Success { file, vectors } => {
-                    let commit = prepare_file_commit(file, vectors)?;
-                    queue_bulk_commit(
-                        context,
-                        diff,
-                        progress_base,
-                        metrics,
-                        stats,
-                        bulk_commits,
-                        budget,
-                        commit,
-                    )?;
-                }
-                EmbeddedFileOutcome::Failed { file, reason } => {
-                    let reason = mark_file_failed(
-                        context.storage,
-                        &file.file,
-                        "embed",
-                        &EngineError::internal(format!("embedding failed: {reason}")),
-                    )?;
-                    record_file_failed(stats, &file.file, &reason);
-                    report_indexing(
-                        context,
-                        stats,
-                        diff,
-                        progress_base,
-                        Some(format!("failed {}", file.file.relative_path().display())),
-                        None,
-                    );
-                }
-            }
-        }
-        return Ok(());
-    }
-
-    for outcome in outcomes {
+    for outcome in outcome.outcomes {
         throw_if_cancelled(context.signal.as_ref())?;
         match outcome {
             EmbeddedFileOutcome::Success { file, vectors } => {
-                let commit_started = Instant::now();
-                let detail = commit_file(context.storage, file, vectors, stats)?;
-                metrics.record("index_commit", commit_started.elapsed(), 1);
-                report_indexing(context, stats, diff, progress_base, Some(detail), None);
+                let commit = prepare_file_commit(file, vectors)?;
+                let queued =
+                    sink.submit(context, diff, progress_base, metrics, stats, budget, commit)?;
+                if let Some(detail) = queued {
+                    report_indexing(context, stats, diff, progress_base, Some(detail), None);
+                }
             }
             EmbeddedFileOutcome::Failed { file, reason } => {
                 let reason = mark_file_failed(
@@ -1542,20 +1503,6 @@ fn apply_embedding_files(
         }
     }
     Ok(())
-}
-
-fn commit_file(
-    storage: &dyn IndexStorage,
-    file: PreparedFile,
-    vectors: Vec<Vec<f32>>,
-    stats: &mut IndexWriteStats,
-) -> Result<String, EngineError> {
-    let commit = prepare_file_commit(file, vectors)?;
-    if storage.is_fresh_build() {
-        return commit_bulk_files(storage, vec![commit], stats)
-            .map(|mut details| details.pop().unwrap_or_default());
-    }
-    commit_incremental_file(storage, commit, stats)
 }
 
 fn prepare_file_commit(
@@ -3994,13 +3941,12 @@ mod tests {
             prepared_payload_bytes: 0,
         };
         let vectors = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
-        commit_file(
-            &storage,
-            prepared,
-            vectors.clone(),
-            &mut IndexWriteStats::default(),
-        )
-        .expect("commit prepared fragments");
+        // The store's incremental path: what `CommitSink` picks when the run is
+        // not a fresh build. The streaming path has its own coverage in
+        // `storage/store` and in `fresh_build_bulk_commits_multiple_files_together`.
+        let commit = prepare_file_commit(prepared, vectors.clone()).expect("prepare commit");
+        commit_incremental_file(&storage, commit, &mut IndexWriteStats::default())
+            .expect("commit prepared fragments");
         assert_eq!(
             storage.graphs.lock().expect("stored graph")[&file_id],
             graph
