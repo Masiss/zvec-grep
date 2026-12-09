@@ -55,16 +55,10 @@ use crate::{
     utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
 };
 
+use super::budget::{self, Budget};
 use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
 
 const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
-const BULK_INGEST_FILE_LIMIT: usize = 32;
-// Hard limits for one source file and the prepared Rust payload retained by one
-// indexing window. These are payload budgets, not an RSS cap; native allocations
-// and parser scratch outside the accounted values remain additional memory.
-const INDEX_PIPELINE_SOURCE_WINDOW_BYTES: u64 = 64 * 1024 * 1024;
-const INDEX_PIPELINE_PREPARED_FILE_BYTES: usize = 256 * 1024 * 1024;
-const INDEX_PIPELINE_PREPARED_WINDOW_BYTES: usize = 512 * 1024 * 1024;
 // All default file-size limits are at least this large.
 const MIN_DEFAULT_FILE_SIZE_BYTES: u64 = 1024 * 1024;
 const EMBEDDING_TRANSIENT_MAX_RETRIES: usize = 3;
@@ -692,23 +686,6 @@ fn resolve_scanned_identities(
     Ok(())
 }
 
-fn source_file_exceeds_pipeline_limit(source_bytes: u64) -> bool {
-    source_bytes > INDEX_PIPELINE_SOURCE_WINDOW_BYTES
-}
-
-fn pipeline_window_needs_drain(current_bytes: u64, next_bytes: u64, has_candidates: bool) -> bool {
-    has_candidates && current_bytes.saturating_add(next_bytes) > INDEX_PIPELINE_SOURCE_WINDOW_BYTES
-}
-
-fn prepared_file_exceeds_pipeline_limit(prepared_bytes: usize) -> bool {
-    prepared_bytes > INDEX_PIPELINE_PREPARED_FILE_BYTES
-}
-
-fn prepared_window_needs_drain(current_bytes: usize) -> bool {
-    current_bytes.saturating_add(INDEX_PIPELINE_PREPARED_FILE_BYTES)
-        > INDEX_PIPELINE_PREPARED_WINDOW_BYTES
-}
-
 fn content_payload_bytes(content: &Content) -> usize {
     match content {
         Content::Text(text) | Content::Code(text) => text.capacity(),
@@ -1012,10 +989,7 @@ async fn index_candidates_inner<'context>(
     let mut current_batch = Vec::new();
     let mut current_fragments = 0;
     let mut bulk_commits = Vec::new();
-    let mut bulk_documents = 0;
-    let mut window_source_bytes = 0_u64;
-    let mut window_prepared_bytes = 0_usize;
-    let mut window_has_candidates = false;
+    let mut budget = Budget::default();
 
     report_indexing(
         context,
@@ -1030,19 +1004,14 @@ async fn index_candidates_inner<'context>(
     for mut candidate in candidates {
         throw_if_cancelled(context.signal.as_ref())?;
         let candidate_source_bytes = candidate.scanned.discovered.size_bytes.max(1);
-        if source_file_exceeds_pipeline_limit(candidate_source_bytes) {
+        if budget.source_file_exceeds(candidate_source_bytes) {
             return Err(EngineError::invalid_argument(format!(
                 "source file exceeds the indexing pipeline's {} MiB per-file byte limit: {}",
-                INDEX_PIPELINE_SOURCE_WINDOW_BYTES / (1024 * 1024),
+                budget::SOURCE_FILE_BYTES / (1024 * 1024),
                 candidate.scanned.relative_path.display(),
             )));
         }
-        if pipeline_window_needs_drain(
-            window_source_bytes,
-            candidate_source_bytes,
-            window_has_candidates,
-        ) || prepared_window_needs_drain(window_prepared_bytes)
-        {
+        if budget.window_needs_drain(candidate_source_bytes) {
             if !current_batch.is_empty() {
                 ensure_model_prepared(context, model_prepared).await?;
                 push_embedding(
@@ -1061,7 +1030,7 @@ async fn index_candidates_inner<'context>(
                     metrics,
                     &mut stats,
                     &mut bulk_commits,
-                    &mut bulk_documents,
+                    &mut budget,
                     outcome,
                 )?;
             }
@@ -1072,13 +1041,11 @@ async fn index_candidates_inner<'context>(
                 metrics,
                 &mut stats,
                 &mut bulk_commits,
-                &mut bulk_documents,
+                &mut budget,
             )?;
-            window_source_bytes = 0;
-            window_prepared_bytes = 0;
+            budget.drain_window();
         }
-        window_source_bytes = window_source_bytes.saturating_add(candidate_source_bytes);
-        window_has_candidates = true;
+        budget.admit_candidate(candidate_source_bytes);
         report_indexing(
             context,
             &stats,
@@ -1147,16 +1114,15 @@ async fn index_candidates_inner<'context>(
                 continue;
             }
         };
-        if prepared_file_exceeds_pipeline_limit(prepared.prepared_payload_bytes) {
+        if budget.prepared_file_exceeds(prepared.prepared_payload_bytes) {
             return Err(EngineError::resource_busy(format!(
                 "prepared data for {} exceeds the indexing pipeline's {} MiB per-file byte limit ({} bytes)",
                 prepared.file.relative_path().display(),
-                INDEX_PIPELINE_PREPARED_FILE_BYTES / (1024 * 1024),
+                budget::PREPARED_FILE_BYTES / (1024 * 1024),
                 prepared.prepared_payload_bytes,
             )));
         }
-        window_prepared_bytes =
-            window_prepared_bytes.saturating_add(prepared.prepared_payload_bytes);
+        budget.admit_prepared(prepared.prepared_payload_bytes);
 
         let pending_embeddings = prepared.pending_embedding_count();
         if prepared.fragments.is_empty() || pending_embeddings == 0 {
@@ -1169,7 +1135,7 @@ async fn index_candidates_inner<'context>(
                     metrics,
                     &mut stats,
                     &mut bulk_commits,
-                    &mut bulk_documents,
+                    &mut budget,
                     commit,
                 )?;
             } else {
@@ -1229,7 +1195,7 @@ async fn index_candidates_inner<'context>(
                 metrics,
                 &mut stats,
                 &mut bulk_commits,
-                &mut bulk_documents,
+                &mut budget,
                 outcome,
             )?;
         }
@@ -1247,7 +1213,7 @@ async fn index_candidates_inner<'context>(
             metrics,
             &mut stats,
             &mut bulk_commits,
-            &mut bulk_documents,
+            &mut budget,
             outcome,
         )?;
     }
@@ -1258,7 +1224,7 @@ async fn index_candidates_inner<'context>(
         metrics,
         &mut stats,
         &mut bulk_commits,
-        &mut bulk_documents,
+        &mut budget,
     )?;
     throw_if_cancelled(context.signal.as_ref())?;
     Ok(stats)
@@ -1317,6 +1283,36 @@ async fn drain_embedding_futures(running: &mut FuturesUnordered<EmbeddingFuture<
     clippy::too_many_arguments,
     reason = "bounded bulk-commit batching updates timing, counters, and progress together"
 )]
+/// Native rows one prepared commit will write. Mirrors the count the store uses
+/// to decide its own batch boundary.
+fn pending_commit_row_count(commit: &PendingFileCommit) -> usize {
+    bulk_commit_native_row_count(
+        commit.entities.len(),
+        commit.entries.len(),
+        commit.file.relative_path().as_path(),
+    )
+}
+
+/// Bytes one prepared commit keeps resident until it is flushed. Content,
+/// fragment text, metadata strings and vectors, which is what the queue holds.
+fn pending_commit_payload_bytes(commit: &PendingFileCommit) -> usize {
+    let mut bytes = 0usize;
+    for entity in &commit.entities {
+        bytes = bytes
+            .saturating_add(std::mem::size_of::<Entity>())
+            .saturating_add(content_payload_bytes(entity.content()))
+            .saturating_add(entity.metadata().map_or(0, metadata_payload_bytes));
+    }
+    for entry in &commit.entries {
+        bytes = bytes
+            .saturating_add(std::mem::size_of::<IndexedFragment>())
+            .saturating_add(entry.fts_text.capacity())
+            .saturating_add(entry.input_fingerprint.len())
+            .saturating_add(entry.vector.len() * std::mem::size_of::<f32>());
+    }
+    bytes
+}
+
 fn bulk_commit_native_row_count(
     entity_rows: usize,
     fragment_rows: usize,
@@ -1333,16 +1329,6 @@ fn bulk_commit_native_row_count(
         .saturating_add(possible_directory_rows)
 }
 
-fn bulk_commit_requires_flush_before(
-    current_files: usize,
-    current_documents: usize,
-    next_documents: usize,
-) -> bool {
-    current_files > 0
-        && (current_files >= BULK_INGEST_FILE_LIMIT
-            || current_documents.saturating_add(next_documents) > BULK_INGEST_NATIVE_ROW_LIMIT)
-}
-
 fn queue_bulk_commit(
     context: &IndexingContext<'_>,
     diff: &DiffPlan,
@@ -1350,7 +1336,7 @@ fn queue_bulk_commit(
     metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
-    bulk_documents: &mut usize,
+    budget: &mut Budget,
     commit: PendingFileCommit,
 ) -> Result<(), EngineError> {
     let commit_documents = bulk_commit_native_row_count(
@@ -1358,7 +1344,8 @@ fn queue_bulk_commit(
         commit.entries.len(),
         commit.file.relative_path().as_path(),
     );
-    if bulk_commit_requires_flush_before(bulk_commits.len(), *bulk_documents, commit_documents) {
+    let commit_bytes = pending_commit_payload_bytes(&commit);
+    if budget.commit_needs_flush_before(commit_documents, commit_bytes) {
         flush_bulk_commits(
             context,
             diff,
@@ -1366,14 +1353,13 @@ fn queue_bulk_commit(
             metrics,
             stats,
             bulk_commits,
-            bulk_documents,
+            budget,
         )?;
     }
-    *bulk_documents = bulk_documents.saturating_add(commit_documents);
+    budget.admit_commit(commit_documents, commit_bytes);
+    let fills = budget.commit_fills_queue(commit_documents, commit_bytes);
     bulk_commits.push(commit);
-    if bulk_commits.len() >= BULK_INGEST_FILE_LIMIT
-        || *bulk_documents >= BULK_INGEST_NATIVE_ROW_LIMIT
-    {
+    if fills {
         flush_bulk_commits(
             context,
             diff,
@@ -1381,7 +1367,7 @@ fn queue_bulk_commit(
             metrics,
             stats,
             bulk_commits,
-            bulk_documents,
+            budget,
         )?;
     }
     Ok(())
@@ -1394,16 +1380,16 @@ fn flush_bulk_commits(
     metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
-    bulk_documents: &mut usize,
+    budget: &mut Budget,
 ) -> Result<(), EngineError> {
     if bulk_commits.is_empty() {
-        *bulk_documents = 0;
+        budget.drain_commits();
         return Ok(());
     }
     let commits = std::mem::take(bulk_commits);
     let count = commits.len();
-    let documents = *bulk_documents;
-    *bulk_documents = 0;
+    let documents: usize = commits.iter().map(pending_commit_row_count).sum();
+
     let operation_id = resource_profile::next_operation_id();
     let commit_started = Instant::now();
     let details = json!({
@@ -1427,6 +1413,16 @@ fn flush_bulk_commits(
     );
     let details = result?;
     metrics.record("index_commit", commit_started.elapsed(), count);
+    // The accounted resident payload and its stated ceiling, so a reader can see
+    // how much of the budget a run actually used without re-deriving it.
+    metrics.measure(
+        "index_budget_resident_bytes",
+        budget.accounted_resident_bytes() as u64,
+    );
+    metrics.measure(
+        "index_budget_ceiling_bytes",
+        Budget::resident_upper_bound_bytes() as u64,
+    );
     for detail in details {
         report_indexing(context, stats, diff, progress_base, Some(detail), None);
     }
@@ -1444,7 +1440,7 @@ fn apply_embedding_outcome(
     metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
-    bulk_documents: &mut usize,
+    budget: &mut Budget,
     outcome: Result<EmbeddingBatchOutcome, ModelError>,
 ) -> Result<(), EngineError> {
     let outcome = outcome.map_err(ModelError::into_engine_error)?;
@@ -1459,7 +1455,7 @@ fn apply_embedding_outcome(
         metrics,
         stats,
         bulk_commits,
-        bulk_documents,
+        budget,
         outcome.outcomes,
     )
 }
@@ -1475,7 +1471,7 @@ fn apply_embedding_files(
     metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
-    bulk_documents: &mut usize,
+    budget: &mut Budget,
     outcomes: Vec<EmbeddedFileOutcome>,
 ) -> Result<(), EngineError> {
     if context.storage.is_fresh_build() {
@@ -1491,7 +1487,7 @@ fn apply_embedding_files(
                         metrics,
                         stats,
                         bulk_commits,
-                        bulk_documents,
+                        budget,
                         commit,
                     )?;
                 }
@@ -5363,61 +5359,41 @@ mod tests {
             bulk_commit_native_row_count(10, 20, Path::new("root.rs")),
             31
         );
-        assert!(!bulk_commit_requires_flush_before(0, 0, 20_065));
-        assert!(!bulk_commit_requires_flush_before(1, 1_000, 24));
-        assert!(bulk_commit_requires_flush_before(1, 1_000, 25));
-        assert!(bulk_commit_requires_flush_before(
-            BULK_INGEST_FILE_LIMIT,
-            1,
-            1
-        ));
+        let mut budget = Budget::default();
+        assert!(!budget.commit_needs_flush_before(20_065, 0));
+        budget.admit_commit(1_000, 0);
+        assert!(!budget.commit_needs_flush_before(24, 0));
+        assert!(budget.commit_needs_flush_before(25, 0));
+
+        let mut full = Budget::default();
+        for _ in 0..budget::QUEUED_COMMIT_FILES {
+            full.admit_commit(1, 0);
+        }
+        assert!(full.commit_needs_flush_before(1, 0));
+    }
+
+    #[test]
+    fn queued_commit_bytes_flush_before_the_queue_grows_past_one_window() {
+        let mut budget = Budget::default();
+        budget.admit_commit(1, budget::QUEUED_COMMIT_BYTES);
+        assert!(
+            budget.commit_needs_flush_before(1, 1),
+            "a queue already at the byte ceiling must flush before accepting more"
+        );
     }
 
     #[test]
     fn pipeline_window_drains_before_adding_another_candidate_past_budget() {
-        assert!(!pipeline_window_needs_drain(
-            INDEX_PIPELINE_SOURCE_WINDOW_BYTES - 10,
-            10,
-            false
-        ));
-        assert!(!pipeline_window_needs_drain(
-            INDEX_PIPELINE_SOURCE_WINDOW_BYTES - 10,
-            10,
-            true
-        ));
-        assert!(pipeline_window_needs_drain(
-            INDEX_PIPELINE_SOURCE_WINDOW_BYTES - 10,
-            11,
-            true
-        ));
-        assert!(pipeline_window_needs_drain(
-            INDEX_PIPELINE_SOURCE_WINDOW_BYTES,
-            1,
-            true
-        ));
-        assert!(!pipeline_window_needs_drain(
-            0,
-            INDEX_PIPELINE_SOURCE_WINDOW_BYTES,
-            false
-        ));
-        assert!(source_file_exceeds_pipeline_limit(
-            INDEX_PIPELINE_SOURCE_WINDOW_BYTES + 1
-        ));
-        assert!(!source_file_exceeds_pipeline_limit(
-            INDEX_PIPELINE_SOURCE_WINDOW_BYTES
-        ));
-        assert!(!prepared_window_needs_drain(
-            INDEX_PIPELINE_PREPARED_WINDOW_BYTES - INDEX_PIPELINE_PREPARED_FILE_BYTES
-        ));
-        assert!(prepared_window_needs_drain(
-            INDEX_PIPELINE_PREPARED_WINDOW_BYTES - INDEX_PIPELINE_PREPARED_FILE_BYTES + 1
-        ));
-        assert!(!prepared_file_exceeds_pipeline_limit(
-            INDEX_PIPELINE_PREPARED_FILE_BYTES
-        ));
-        assert!(prepared_file_exceeds_pipeline_limit(
-            INDEX_PIPELINE_PREPARED_FILE_BYTES + 1
-        ));
+        let mut budget = Budget::default();
+        assert!(!budget.window_needs_drain(budget::SOURCE_FILE_BYTES));
+        budget.admit_candidate(budget::SOURCE_FILE_BYTES - 10);
+        assert!(!budget.window_needs_drain(10));
+        assert!(budget.window_needs_drain(11));
+
+        assert!(budget.source_file_exceeds(budget::SOURCE_FILE_BYTES + 1));
+        assert!(!budget.source_file_exceeds(budget::SOURCE_FILE_BYTES));
+        assert!(!budget.prepared_file_exceeds(budget::PREPARED_FILE_BYTES));
+        assert!(budget.prepared_file_exceeds(budget::PREPARED_FILE_BYTES + 1));
     }
 
     #[cfg(unix)]

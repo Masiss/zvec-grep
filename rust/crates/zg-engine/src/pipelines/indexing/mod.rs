@@ -1,5 +1,6 @@
 //! Workspace discovery, extraction, embedding, and storage orchestration.
 
+mod budget;
 mod clean_scan;
 mod input_budget;
 mod model_progress;
