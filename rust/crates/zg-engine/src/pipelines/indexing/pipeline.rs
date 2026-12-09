@@ -204,14 +204,13 @@ pub(crate) async fn index_workspace(
     let final_pass = passes.last().expect("an index pass is always present");
     report(
         context,
-        IndexProgress {
-            phase: IndexProgressPhase::Finalizing,
-            files_total: Some(final_pass.diff.pending_count()),
-            files_indexed: Some(final_pass.stats.files_indexed + final_pass.stats.files_failed),
-            files_failed: Some(final_pass.stats.files_failed),
-            detail: Some(DETAIL_FINALIZING_INDEX.to_owned()),
-            embedding: None,
-        },
+        IndexProgress::phase(IndexProgressPhase::Finalizing)
+            .files(
+                final_pass.diff.pending_count(),
+                final_pass.stats.files_indexed + final_pass.stats.files_failed,
+                final_pass.stats.files_failed,
+            )
+            .detail(DETAIL_FINALIZING_INDEX.to_owned()),
     );
     resource_profile::snapshot("finalize_start", json!({}));
     let finalize_started = Instant::now();
@@ -252,28 +251,26 @@ pub(crate) async fn index_workspace(
     if result.files_failed > 0 {
         report(
             context,
-            IndexProgress {
-                phase: IndexProgressPhase::Done,
-                files_total: Some(final_pass.diff.pending_count()),
-                files_indexed: Some(final_pass.stats.files_indexed),
-                files_failed: Some(result.files_failed),
-                detail: Some("indexing completed with failed files".to_owned()),
-                embedding: None,
-            },
+            IndexProgress::phase(IndexProgressPhase::Done)
+                .files(
+                    final_pass.diff.pending_count(),
+                    final_pass.stats.files_indexed,
+                    result.files_failed,
+                )
+                .detail("indexing completed with failed files".to_owned()),
         );
         return Ok(result);
     }
 
     report(
         context,
-        IndexProgress {
-            phase: IndexProgressPhase::Done,
-            files_total: Some(final_pass.diff.pending_count()),
-            files_indexed: Some(final_pass.stats.files_indexed),
-            files_failed: Some(0),
-            detail: Some(DETAIL_INDEXING_COMPLETE.to_owned()),
-            embedding: None,
-        },
+        IndexProgress::phase(IndexProgressPhase::Done)
+            .files(
+                final_pass.diff.pending_count(),
+                final_pass.stats.files_indexed,
+                0,
+            )
+            .detail(DETAIL_INDEXING_COMPLETE.to_owned()),
     );
     Ok(result)
 }
@@ -3029,14 +3026,11 @@ fn report_embedding_progress(
     detail: String,
 ) {
     if let Some(reporter) = reporter {
-        reporter.report(IndexProgress {
-            phase: IndexProgressPhase::Indexing,
-            files_total: None,
-            files_indexed: None,
-            files_failed: None,
-            detail: Some(detail),
-            embedding: Some(scheduler.snapshot()),
-        });
+        reporter.report(
+            IndexProgress::phase(IndexProgressPhase::Indexing)
+                .detail(detail)
+                .embedding(scheduler.snapshot()),
+        );
     }
 }
 

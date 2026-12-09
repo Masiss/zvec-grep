@@ -722,6 +722,43 @@ pub mod progress {
         pub detail: Option<String>,
         pub embedding: Option<IndexEmbeddingProgress>,
     }
+
+    impl IndexProgress {
+        /// Starts a report for `phase`. Every other field is absent until set, so
+        /// a producer never has to spell out the fields it has nothing to say
+        /// about, and a consumer can tell "unknown" from "zero".
+        #[must_use]
+        pub fn phase(phase: IndexProgressPhase) -> Self {
+            Self {
+                phase,
+                files_total: None,
+                files_indexed: None,
+                files_failed: None,
+                detail: None,
+                embedding: None,
+            }
+        }
+
+        #[must_use]
+        pub fn files(mut self, total: usize, indexed: usize, failed: usize) -> Self {
+            self.files_total = Some(total);
+            self.files_indexed = Some(indexed);
+            self.files_failed = Some(failed);
+            self
+        }
+
+        #[must_use]
+        pub fn detail(mut self, detail: impl Into<String>) -> Self {
+            self.detail = Some(detail.into());
+            self
+        }
+
+        #[must_use]
+        pub fn embedding(mut self, embedding: IndexEmbeddingProgress) -> Self {
+            self.embedding = Some(embedding);
+            self
+        }
+    }
 }
 
 /// Result types returned by [`crate::ZvecGrep::index`].
