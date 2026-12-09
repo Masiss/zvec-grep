@@ -1187,6 +1187,18 @@ with `blocked_by`, `options`, `pending_changes` and `result` inside the same
 
 ---
 
+## 3.9 Progress (updated 2026-12-09 night)
+
+| Phase | State |
+|---|---|
+| 0 — baseline | **done** (`20de9603`); native artifact rebuilt for the release target |
+| 1 — dead code | **done** (`958dfa4d`) |
+| 2 — telemetry split | **done** — F12 (`16c5270e`), F13 (`e3205289`), F28 (`2e6e7983`) |
+| 3 — pipeline restructure | **partial** — F16 `Budget` (`2e0b4da1`); `RunState`, `CommitSink`, fold collapse remain |
+| 4–8 | not started |
+
+Details and environment traps: `refactor-checkpoint-20261209-night.md`.
+
 ## 4. Refactor plan
 
 Each phase is independently reviewable, independently revertible, and ends with
