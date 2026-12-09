@@ -8,8 +8,8 @@ use crate::{
 
 use super::{
     ChunkOptions, ExtractedEntity, ExtractionProfile, TextRange, TextSource,
-    chunk_options_for_metadata, chunking::text_fragments,
-    text::extract_plain_text_entities_profiled, validate_formats,
+    chunk_options_for_metadata, chunking::text_fragments, text::extract_plain_text_entities,
+    validate_formats,
 };
 
 const DEFAULT_MARKDOWN_CHUNK_CHARS: usize = 3_600;
@@ -30,15 +30,7 @@ struct Section {
     breadcrumb: Vec<String>,
 }
 
-#[cfg(test)]
 pub(super) fn extract(
-    source: &TextSource,
-    options: ChunkOptions,
-) -> Result<Vec<ExtractedEntity>, EngineError> {
-    extract_profiled(source, options, &mut ExtractionProfile::default())
-}
-
-pub(super) fn extract_profiled(
     source: &TextSource,
     options: ChunkOptions,
     profile: &mut ExtractionProfile,
@@ -69,7 +61,7 @@ pub(super) fn extract_profiled(
         section_capacity,
     ));
     let Some(sections) = sections else {
-        return Ok(extract_plain_text_entities_profiled(
+        return Ok(extract_plain_text_entities(
             source,
             max_chars,
             overlap_chars,
@@ -114,7 +106,7 @@ pub(super) fn extract_profiled(
         .markdown_entity_emission
         .saturating_add(emission_started.elapsed());
     if entities.is_empty() {
-        Ok(extract_plain_text_entities_profiled(
+        Ok(extract_plain_text_entities(
             source,
             max_chars,
             overlap_chars,
@@ -319,7 +311,15 @@ mod tests {
     use super::super::{test_content, test_metadata};
 
     use super::super::{ChunkOptions, test_source};
-    use super::extract;
+    use super::{ExtractionProfile, extract as extract_with_profile};
+
+    /// Test-local shim: the extractor always wants a profile, tests do not.
+    fn extract(
+        source: &super::TextSource,
+        options: ChunkOptions,
+    ) -> Result<Vec<super::ExtractedEntity>, crate::EngineError> {
+        extract_with_profile(source, options, &mut ExtractionProfile::default())
+    }
 
     #[test]
     fn handles_heading_styles_fences_hierarchy_and_windows() {

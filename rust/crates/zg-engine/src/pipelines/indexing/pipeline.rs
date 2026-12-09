@@ -23,9 +23,6 @@ use zg_host_native::{
 #[cfg(test)]
 use zg_host_native::ScanSnapshot;
 
-#[cfg(test)]
-use crate::extraction::extract_for_indexing;
-
 use crate::{
     EngineError, ErrorSite,
     api::{
@@ -46,8 +43,8 @@ use crate::{
         model::{EmbeddingModelInfo, EmbeddingPurpose, EmbeddingResult},
     },
     extraction::{
-        ExtractedEntity, SourceKind, TextSource, extract_for_indexing_profiled, source_kind,
-        vector_content_for_fragment,
+        ExtractedEntity, ExtractionProfile, SourceKind, TextSource, extract_for_indexing,
+        source_kind, vector_content_for_fragment,
     },
     file_selection::ScanPolicy,
     models::{
@@ -1827,7 +1824,8 @@ async fn prepare_candidate(
         text,
     };
     let extract_started = Instant::now();
-    let (extracted, extraction_profile) = extract_for_indexing_profiled(&text, chunk_options)?;
+    let mut extraction_profile = ExtractionProfile::default();
+    let extracted = extract_for_indexing(&text, chunk_options, &mut extraction_profile)?;
     metrics.record("index_prepare_extract", extract_started.elapsed(), 1);
     metrics.record(
         "index_prepare_code_parse",
@@ -3573,22 +3571,13 @@ fn record_reconcile_timings(metrics: &mut Metrics, passes: &[IndexPassResult]) {
         Duration::from_micros(fetch_micros),
         reused,
     );
-    metrics.measure(
-        "index_reconcile_embeddings_computed",
-        (embeddings) as u64,
-    );
+    metrics.measure("index_reconcile_embeddings_computed", (embeddings) as u64);
     metrics.measure(
         "index_reconcile_content_addressed_reused",
         (content_addressed) as u64,
     );
-    metrics.measure(
-        "index_embedding_requests",
-        (embedding_requests) as u64,
-    );
-    metrics.measure(
-        "index_embedding_unique_inputs",
-        (embedding_unique) as u64,
-    );
+    metrics.measure("index_embedding_requests", (embedding_requests) as u64);
+    metrics.measure("index_embedding_unique_inputs", (embedding_unique) as u64);
     metrics.measure(
         "index_embedding_cross_file_duplicates",
         (cross_file_duplicates) as u64,
@@ -3720,7 +3709,9 @@ mod tests {
                 text: text.to_owned(),
             };
             let options = crate::extraction::ChunkOptions::default();
-            let extracted = extract_for_indexing(&source, options).expect("extract code");
+            let extracted =
+                extract_for_indexing(&source, options, &mut ExtractionProfile::default())
+                    .expect("extract code");
             let entities =
                 bind_entities(FileId::new(42), extracted.fragments).expect("bind entities");
             assert_eq!(entities.len(), 1, "{format:?}");
@@ -3765,7 +3756,8 @@ mod tests {
             max_chunk_chars: Some(64),
             chunk_overlap_chars: Some(0),
         };
-        let extracted = extract_for_indexing(&source, options).expect("extract markdown");
+        let extracted = extract_for_indexing(&source, options, &mut ExtractionProfile::default())
+            .expect("extract markdown");
         let file_id = FileId::new(42);
         let entities = bind_entities(file_id, extracted.fragments.clone()).expect("bind entities");
         let mut reordered = extracted.fragments;

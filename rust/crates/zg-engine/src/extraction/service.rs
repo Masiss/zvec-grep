@@ -20,22 +20,19 @@ pub(super) fn extract<'source>(
     source: impl Into<Source<'source>>,
     options: ChunkOptions,
 ) -> Result<Vec<ExtractedEntity>, EngineError> {
-    Ok(extract_for_indexing(source, options)?.fragments)
+    let output = extract_for_indexing(source, options, &mut ExtractionProfile::default())?;
+    Ok(output.fragments)
 }
 
+/// The single extraction entry point. `profile` is always present so callers do
+/// not choose between a profiled and a non-profiled variant; an unused profile
+/// is a plain struct with no allocation behind it.
 pub(super) fn extract_for_indexing<'source>(
     source: impl Into<Source<'source>>,
     options: ChunkOptions,
+    profile: &mut ExtractionProfile,
 ) -> Result<ExtractionOutput, EngineError> {
-    extract_for_indexing_inner(source.into(), options, &mut ExtractionProfile::default())
-}
-
-pub(super) fn extract_for_indexing_profiled<'source>(
-    source: impl Into<Source<'source>>,
-    options: ChunkOptions,
-) -> Result<(ExtractionOutput, ExtractionProfile), EngineError> {
-    let mut profile = ExtractionProfile::default();
-    let output = extract_for_indexing_inner(source.into(), options, &mut profile)?;
+    let output = extract_for_indexing_inner(source.into(), options, profile)?;
     profile.entities = output.fragments.len();
     profile.fragments = output
         .fragments
@@ -43,7 +40,7 @@ pub(super) fn extract_for_indexing_profiled<'source>(
         .map(|entity| entity.fragments.len())
         .sum();
     profile.retained_capacity_bytes = retained_capacity_bytes(&output);
-    Ok((output, profile))
+    Ok(output)
 }
 
 fn extract_for_indexing_inner(
@@ -57,7 +54,7 @@ fn extract_for_indexing_inner(
     };
     let output = match source {
         Source::Text(source) if is_code_source(&source.formats) => {
-            code::extract_for_indexing_profiled(source, options, profile)
+            code::extract_for_indexing(source, options, profile)
         }
         Source::Image(source) => Ok(ExtractionOutput {
             fragments: image::extract(source),
@@ -65,12 +62,12 @@ fn extract_for_indexing_inner(
         }),
         Source::Text(source) if source.formats.contains(&FileFormat::Markdown) => {
             Ok(ExtractionOutput {
-                fragments: markdown::extract_profiled(source, options, profile)?,
+                fragments: markdown::extract(source, options, profile)?,
                 graph: None,
             })
         }
         Source::Text(source) => Ok(ExtractionOutput {
-            fragments: text::extract_profiled(source, options, profile)?,
+            fragments: text::extract(source, options, profile)?,
             graph: None,
         }),
     }?;
@@ -411,7 +408,8 @@ mod tests {
                 text: String::from_utf8(bytes).expect("UTF-8 fixture source"),
             };
             let started = Instant::now();
-            let (output, profile) = extract_for_indexing_profiled(&source, options)
+            let mut profile = ExtractionProfile::default();
+            let output = extract_for_indexing(&source, options, &mut profile)
                 .expect("profile fixture extraction");
             let total_us = started.elapsed().as_micros();
             assert!(
@@ -450,9 +448,9 @@ mod tests {
             "fixture.rs",
             "pub fn harvest() { let fruit = 3; }",
         );
-        let (code_output, code_profile) =
-            extract_for_indexing_profiled(&code, ChunkOptions::default())
-                .expect("profile code extraction");
+        let mut code_profile = ExtractionProfile::default();
+        let code_output = extract_for_indexing(&code, ChunkOptions::default(), &mut code_profile)
+            .expect("profile code extraction");
         assert!(!code_output.fragments.is_empty());
         assert!(code_profile.parser > std::time::Duration::ZERO);
         assert!(code_profile.code_ast_walk > std::time::Duration::ZERO);
@@ -466,8 +464,9 @@ mod tests {
             "fixture.md",
             "# Harvest\n\nFruit from the orchard.\n",
         );
-        let (markdown_output, markdown_profile) =
-            extract_for_indexing_profiled(&markdown, ChunkOptions::default())
+        let mut markdown_profile = ExtractionProfile::default();
+        let markdown_output =
+            extract_for_indexing(&markdown, ChunkOptions::default(), &mut markdown_profile)
                 .expect("profile markdown extraction");
         assert_eq!(markdown_profile.entities, markdown_output.fragments.len());
         assert!(markdown_profile.markdown_structure > std::time::Duration::ZERO);
@@ -476,9 +475,9 @@ mod tests {
         assert!(markdown_profile.temporary_capacity_bytes > 0);
 
         let text = test_source(FileFormat::Text, "fixture.txt", &"word ".repeat(2_000));
-        let (text_output, text_profile) =
-            extract_for_indexing_profiled(&text, ChunkOptions::default())
-                .expect("profile text extraction");
+        let mut text_profile = ExtractionProfile::default();
+        let text_output = extract_for_indexing(&text, ChunkOptions::default(), &mut text_profile)
+            .expect("profile text extraction");
         assert!(text_output.fragments.len() > 1);
         assert!(text_profile.chunking > std::time::Duration::ZERO);
         assert!(text_profile.text_entity_emission > std::time::Duration::ZERO);

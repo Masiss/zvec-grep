@@ -1298,10 +1298,14 @@ mod tests {
                 formats: vec![FileFormat::Markdown],
                 text: source.clone(),
             };
-            let extracted = extract_for_indexing(&input, ChunkOptions::default())
-                .expect("default Markdown extraction")
-                .fragments
-                .remove(0);
+            let extracted = extract_for_indexing(
+                &input,
+                ChunkOptions::default(),
+                &mut crate::extraction::ExtractionProfile::default(),
+            )
+            .expect("default Markdown extraction")
+            .fragments
+            .remove(0);
             let file_id = FileId::new(1);
             let id = EntityId::new(file_id, &extracted.content, extracted.source_range)
                 .expect("entity ID");

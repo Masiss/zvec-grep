@@ -352,6 +352,7 @@ mod tests {
                 text: source.into(),
             },
             crate::extraction::ChunkOptions::default(),
+            &mut crate::extraction::ExtractionProfile::default(),
         )
         .expect("C++ extraction");
         let entity = extracted.fragments.iter().find(|entity| {
@@ -395,6 +396,7 @@ mod tests {
                 text: source.into(),
             },
             crate::extraction::ChunkOptions::default(),
+            &mut crate::extraction::ExtractionProfile::default(),
         )
         .expect("code extraction")
         .fragments

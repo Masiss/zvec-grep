@@ -14,22 +14,14 @@ use super::{
 const DEFAULT_TEXT_CHUNK_CHARS: usize = 3_600;
 const DEFAULT_TEXT_CHUNK_OVERLAP_CHARS: usize = 540;
 
-#[cfg(test)]
 pub(super) fn extract(
-    source: &TextSource,
-    options: ChunkOptions,
-) -> Result<Vec<ExtractedEntity>, EngineError> {
-    extract_profiled(source, options, &mut ExtractionProfile::default())
-}
-
-pub(super) fn extract_profiled(
     source: &TextSource,
     options: ChunkOptions,
     profile: &mut ExtractionProfile,
 ) -> Result<Vec<ExtractedEntity>, EngineError> {
     validate_formats(&source.formats)?;
     let (max_chars, overlap_chars) = resolve_options(options)?;
-    Ok(extract_plain_text_entities_profiled(
+    Ok(extract_plain_text_entities(
         source,
         max_chars,
         overlap_chars,
@@ -37,7 +29,7 @@ pub(super) fn extract_profiled(
     ))
 }
 
-pub(super) fn extract_plain_text_entities_profiled(
+pub(super) fn extract_plain_text_entities(
     source: &TextSource,
     max_chars: usize,
     overlap_chars: usize,
@@ -221,7 +213,15 @@ mod tests {
     use super::super::test_content;
 
     use super::super::{ChunkOptions, test_source};
-    use super::{chunk_text, extract};
+    use super::{ExtractionProfile, chunk_text, extract as extract_with_profile};
+
+    /// Test-local shim: the extractor always wants a profile, tests do not.
+    fn extract(
+        source: &super::TextSource,
+        options: ChunkOptions,
+    ) -> Result<Vec<super::ExtractedEntity>, crate::EngineError> {
+        extract_with_profile(source, options, &mut ExtractionProfile::default())
+    }
 
     #[test]
     fn unicode_chunks_obey_the_budget_and_advance_at_tiny_limits() {

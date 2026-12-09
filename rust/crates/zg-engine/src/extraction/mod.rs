@@ -46,19 +46,12 @@ pub(crate) fn extract<'source>(
     service::extract(source, options)
 }
 
-#[cfg(test)]
 pub(crate) fn extract_for_indexing<'source>(
     source: impl Into<Source<'source>>,
     options: ChunkOptions,
+    profile: &mut ExtractionProfile,
 ) -> Result<ExtractionOutput, EngineError> {
-    service::extract_for_indexing(source, options)
-}
-
-pub(crate) fn extract_for_indexing_profiled<'source>(
-    source: impl Into<Source<'source>>,
-    options: ChunkOptions,
-) -> Result<(ExtractionOutput, ExtractionProfile), EngineError> {
-    service::extract_for_indexing_profiled(source, options)
+    service::extract_for_indexing(source, options, profile)
 }
 
 pub(crate) fn vector_content_for_fragment(

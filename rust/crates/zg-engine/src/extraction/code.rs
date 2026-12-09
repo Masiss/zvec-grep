@@ -16,15 +16,15 @@ use crate::{
 use self::adapter::{LanguageAdapter, named_children, resolve_adapter};
 use super::{
     ChunkOptions, ExtractedEntity, ExtractionOutput, ExtractionProfile, TextRange, TextSource,
-    chunk_options_for_metadata, chunking::text_fragments,
-    text::extract_plain_text_entities_profiled, validate_formats,
+    chunk_options_for_metadata, chunking::text_fragments, text::extract_plain_text_entities,
+    validate_formats,
 };
 
 const DEFAULT_CODE_CHUNK_CHARS: usize = 3_600;
 const DEFAULT_CODE_CHUNK_OVERLAP_CHARS: usize = 540;
 const COMPONENT_CODE_FORMATS: [FileFormat; 2] = [FileFormat::Vue, FileFormat::Svelte];
 
-pub(super) fn extract_for_indexing_profiled(
+pub(super) fn extract_for_indexing(
     source: &TextSource,
     options: ChunkOptions,
     profile: &mut ExtractionProfile,
@@ -200,7 +200,7 @@ fn fallback(
     overlap_chars: usize,
     profile: &mut ExtractionProfile,
 ) -> Vec<ExtractedEntity> {
-    extract_plain_text_entities_profiled(source, max_chars, overlap_chars, profile)
+    extract_plain_text_entities(source, max_chars, overlap_chars, profile)
 }
 
 #[derive(Debug)]
@@ -661,6 +661,8 @@ fn remap_script_block_entities(
 #[cfg(test)]
 mod tests {
     use std::collections::{BTreeSet, HashSet};
+
+    use super::ExtractionProfile;
 
     use crate::domain::{
         CodeMetadata, Content, EntityMetadata, FileFormat, Language as CodeLanguage, Range,
@@ -1315,9 +1317,13 @@ pub trait Documented {}
 #[deprecated(note = "deprecated_only")]
 pub fn undocumented() {}"###,
         );
-        let entities = extract_for_indexing(&source, ChunkOptions::default())
-            .expect("extraction")
-            .fragments;
+        let entities = extract_for_indexing(
+            &source,
+            ChunkOptions::default(),
+            &mut ExtractionProfile::default(),
+        )
+        .expect("extraction")
+        .fragments;
         let entity = named(&entities, "Documented");
         assert_source_backed(&source, entity);
         let Some(EntityMetadata::Code(metadata)) = test_metadata(entity) else {
@@ -1400,9 +1406,13 @@ pub fn undocumented() {}"###,
         let mut missing = Vec::new();
         for (format, path, text, name) in fixtures {
             let source = test_source(format, path, text);
-            let entities = extract_for_indexing(&source, ChunkOptions::default())
-                .expect("extraction")
-                .fragments;
+            let entities = extract_for_indexing(
+                &source,
+                ChunkOptions::default(),
+                &mut ExtractionProfile::default(),
+            )
+            .expect("extraction")
+            .fragments;
             let entity = named(&entities, name);
             assert_source_backed(&source, entity);
             let Some(EntityMetadata::Code(metadata)) = test_metadata(entity) else {
@@ -1429,9 +1439,13 @@ pub fn undocumented() {}"###,
             "docs.rs",
             "//! Crate documentation.\n#![doc = \"Crate details.\"]\n/// Module summary.\npub mod service {\n    //! Inner module summary.\n    #![doc = \"Additional module details.\"]\n    /*! Final module details. */\n    pub fn undocumented() {}\n}",
         );
-        let entities = extract_for_indexing(&source, ChunkOptions::default())
-            .expect("extraction")
-            .fragments;
+        let entities = extract_for_indexing(
+            &source,
+            ChunkOptions::default(),
+            &mut ExtractionProfile::default(),
+        )
+        .expect("extraction")
+        .fragments;
         assert!(matches!(
             test_metadata(named(&entities, "service")),
             Some(EntityMetadata::Code(CodeMetadata { documentation: Some(doc), .. }))
@@ -1474,9 +1488,13 @@ pub fn undocumented() {}"###,
                 "docs.rs",
                 &format!("{attribute}\npub fn read() {{}}"),
             );
-            let entities = extract_for_indexing(&source, ChunkOptions::default())
-                .expect("extraction")
-                .fragments;
+            let entities = extract_for_indexing(
+                &source,
+                ChunkOptions::default(),
+                &mut ExtractionProfile::default(),
+            )
+            .expect("extraction")
+            .fragments;
             let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&entities, "read"))
             else {
                 panic!("code metadata expected");
@@ -1516,9 +1534,13 @@ pub fn undocumented() {}"###,
         ];
         for (format, path, text, name, expected, undocumented) in fixtures {
             let source = test_source(format, path, text);
-            let entities = extract_for_indexing(&source, ChunkOptions::default())
-                .expect("extraction")
-                .fragments;
+            let entities = extract_for_indexing(
+                &source,
+                ChunkOptions::default(),
+                &mut ExtractionProfile::default(),
+            )
+            .expect("extraction")
+            .fragments;
             let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&entities, name)) else {
                 panic!("code metadata expected");
             };
@@ -1628,9 +1650,13 @@ public class Service {
         ];
         for (format, path, text, expected) in fixtures {
             let source = test_source(format, path, text);
-            let entities = extract_for_indexing(&source, ChunkOptions::default())
-                .expect("code extraction for indexing")
-                .fragments;
+            let entities = extract_for_indexing(
+                &source,
+                ChunkOptions::default(),
+                &mut ExtractionProfile::default(),
+            )
+            .expect("code extraction for indexing")
+            .fragments;
             for &(name, expected_signature) in expected {
                 let entity = named(&entities, name);
                 assert_source_backed(&source, entity);
@@ -1653,9 +1679,13 @@ public class Service {
             "literals.ts",
             r##"export function read(value: "/*type*/" | "//type" = "//type", marker = "#[type]  @type") { return value; }"##,
         );
-        let entities = extract_for_indexing(&source, ChunkOptions::default())
-            .expect("typescript extraction")
-            .fragments;
+        let entities = extract_for_indexing(
+            &source,
+            ChunkOptions::default(),
+            &mut ExtractionProfile::default(),
+        )
+        .expect("typescript extraction")
+        .fragments;
         assert_eq!(
             signature(&entities, "read"),
             r##"export function read(value: "/*type*/" | "//type" = "//type", marker = "#[type]  @type")"##
@@ -2117,6 +2147,7 @@ public class Service {
                     max_chunk_chars: Some(120),
                     chunk_overlap_chars: Some(18),
                 },
+                &mut ExtractionProfile::default(),
             )
             .expect("structured source")
             .fragments;

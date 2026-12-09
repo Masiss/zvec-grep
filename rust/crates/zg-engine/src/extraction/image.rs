@@ -17,7 +17,8 @@ mod tests {
     use crate::domain::{Content, FileFormat, ImageContent, Range};
 
     use super::super::{
-        ChunkOptions, ImageSource, extract as extract_source, extract_for_indexing, test_content,
+        ChunkOptions, ExtractionProfile, ImageSource, extract as extract_source,
+        extract_for_indexing, test_content,
     };
     use super::extract;
     use crate::extraction::test_metadata;
@@ -43,9 +44,13 @@ mod tests {
     fn source_router_and_indexing_preserve_the_image_fragment() {
         let source = image_source(vec![4, 5, 6]);
         let direct = extract_source(&source, ChunkOptions::default()).expect("direct extraction");
-        let indexing = extract_for_indexing(&source, ChunkOptions::default())
-            .expect("indexing extraction")
-            .fragments;
+        let indexing = extract_for_indexing(
+            &source,
+            ChunkOptions::default(),
+            &mut ExtractionProfile::default(),
+        )
+        .expect("indexing extraction")
+        .fragments;
 
         assert_eq!(indexing.len(), 1);
         assert_eq!(direct, indexing);
