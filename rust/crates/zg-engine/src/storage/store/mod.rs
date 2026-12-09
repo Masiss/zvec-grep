@@ -438,6 +438,27 @@ impl IndexStore {
         &self,
         operation: impl FnOnce(&mut StoreState) -> EngineResult<T>,
     ) -> EngineResult<T> {
+        self.write_with(true, operation)
+    }
+
+    /// Like [`Self::write`], for an operation that only extends an allocation
+    /// sequence and never touches the index data.
+    ///
+    /// Such an operation cannot make existing rows stale, so it does not drop the
+    /// storage trust record: an interrupted reservation leaks IDs, which nothing
+    /// references, and the next session still probes recovery on its own terms.
+    fn write_allocation<T>(
+        &self,
+        operation: impl FnOnce(&mut StoreState) -> EngineResult<T>,
+    ) -> EngineResult<T> {
+        self.write_with(false, operation)
+    }
+
+    fn write_with<T>(
+        &self,
+        invalidate_trust: bool,
+        operation: impl FnOnce(&mut StoreState) -> EngineResult<T>,
+    ) -> EngineResult<T> {
         if self.read_only {
             return Err(EngineError::permission_denied(
                 "cannot write read-only workspace storage",
@@ -452,7 +473,7 @@ impl IndexStore {
             u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
         );
         assert_usable(&state)?;
-        if state.writes == 0 {
+        if invalidate_trust && state.writes == 0 {
             // Invalidate before entering the operation: a native write can
             // partially mutate storage and then return an error or crash. If we
             // waited for a successful return, the old trust record could
@@ -542,7 +563,7 @@ impl IndexStore {
     }
 
     pub(crate) fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>> {
-        self.write(|state| state.files.resolve_ids(paths))
+        self.write_allocation(|state| state.files.resolve_ids(paths))
     }
 
     pub(crate) fn has_non_unicode_file_names(&self) -> EngineResult<bool> {
@@ -1718,11 +1739,9 @@ fn lock_maintenance_file() -> Option<std::fs::File> {
     }
 }
 
+/// Retryable storage contention, classified once at the `zvec` boundary.
 fn is_iterator_exclusion(error: &EngineError) -> bool {
-    error
-        .to_string()
-        .to_ascii_lowercase()
-        .contains("iterators are open")
+    error.code() == EngineError::RESOURCE_BUSY
 }
 
 fn optimize_with_backoff(mut operation: impl FnMut() -> EngineResult<()>) -> EngineResult<()> {

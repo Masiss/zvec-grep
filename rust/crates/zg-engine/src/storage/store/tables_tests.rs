@@ -1248,3 +1248,45 @@ fn maximum_u32_directory_id_survives_reopen_and_filters_both_retrieval_collectio
         Some(vec![u32::MAX])
     );
 }
+
+/// A session whose only mutation is ID allocation must not drop the storage
+/// trust record: allocation touches a sequence file, not the index data, so it
+/// cannot make existing rows stale.
+#[test]
+fn resolving_file_ids_keeps_the_storage_trust_record() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let store = metadata_store(directory.path());
+    let record = directory.path().join(crate::storage::health::FILE_NAME);
+    std::fs::write(&record, b"{}").expect("trust record");
+    assert!(record.exists());
+
+    let ids = store
+        .resolve_file_ids(&[PathBuf::from("allocated.txt")])
+        .expect("resolve ids");
+    assert_eq!(ids.len(), 1);
+    assert!(
+        record.exists(),
+        "allocating IDs must not invalidate the trust record"
+    );
+
+    // A data write still invalidates it before the first row is touched.
+    let file = FileRecord::new(
+        ids[0],
+        SourcePath::new("allocated.txt").expect("path"),
+        FileSnapshot {
+            size_bytes: 1,
+            modified_epoch_ms: None,
+            content_hash: None,
+        },
+        FileIndexStatus::NotIndexed,
+    )
+    .expect("file record");
+    store
+        .apply_fixture_records(&file, &[], &[])
+        .expect("apply records");
+    assert!(
+        !record.exists(),
+        "a data write must invalidate the trust record"
+    );
+    store.close().expect("close");
+}

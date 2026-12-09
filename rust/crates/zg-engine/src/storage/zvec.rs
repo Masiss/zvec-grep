@@ -497,8 +497,28 @@ pub(super) fn corrupt(message: impl std::fmt::Display) -> EngineError {
 }
 #[track_caller]
 pub(super) fn native<T>(result: zvec_rust::Result<T>, operation: &str) -> EngineResult<T> {
-    result.map_err(|error| EngineError::storage_failure(format!("zvec {operation}: {error}")))
+    result.map_err(|error| classify_native(error, operation))
 }
+
+/// Maps one native failure onto the engine's typed contract.
+///
+/// The native library reports concurrent-iterator exclusion as a message rather
+/// than a status code, so this is the single place that recognises it. Callers
+/// retry a busy storage operation by looking at the error code, never at the
+/// text.
+fn classify_native(error: zvec_rust::Error, operation: &str) -> EngineError {
+    let message = format!("zvec {operation}: {error}");
+    if error
+        .to_string()
+        .to_ascii_lowercase()
+        .contains(ITERATOR_EXCLUSION)
+    {
+        return EngineError::resource_busy(message);
+    }
+    EngineError::storage_failure(message)
+}
+
+const ITERATOR_EXCLUSION: &str = "iterators are open";
 
 /// Read every distinct entity ID matching a scalar filter without a result cap.
 pub(super) fn collect_entity_ids(
