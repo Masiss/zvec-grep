@@ -46,6 +46,11 @@ Build path: `ubuntu:20.04` container, host UID/GID, no sudo, no root-owned files
 | `e3205289` | Phase 2 (F13) — one extraction entry point with `&mut ExtractionProfile`; nine `_profiled` twins removed |
 | `2e6e7983` | Phase 2 (F28) — `IndexProgress` builder |
 | `2e0b4da1` | Phase 3 (F16) — `budget::Budget` owns all five resident terms; queue gains a byte bound |
+| `482fdc8b` | Phase 3 (F7/F19) — `CommitSink` decides the write path once; two duplicated loops collapse |
+| `f3d56641` | Phase 4 (F21/F24) — native contention classified at the boundary; allocation-only writes keep the trust record |
+| `595f4d32` | Phase 4 — `StoreMode` + one constructor per mode |
+| `072b9624` | Phase 3 (F6) — one `flush_current_batch` for five decision points |
+| `1d035477` | Phase 5 (F2, part) — `CleanScanPlan` replaces the anonymous tuple |
 
 ## 3. What F16 changed, precisely
 
@@ -60,13 +65,28 @@ independent of individual file sizes. `PendingFileCommit` is measured once when
 queued. Two counters (`index_budget_resident_bytes`,
 `index_budget_ceiling_bytes`) report the budget a run actually used.
 
-## 4. Remaining in Phase 3 and beyond
+## 4. Remaining
 
-1. Phase 3 rest: `RunState` for the seven threaded locals, `CommitSink` chosen
-   once from `StoreMode` to replace the three `is_fresh_build` branches in
-   `pipeline.rs` (1129, 1477, 1554) plus `commit_file`'s re-entry into
-   `commit_bulk_files`, and the 5 push / 4 drain block collapse.
-2. Phases 4–8 as written in `refactor-audit-plan-20261209.md`.
+1. **Phase 3 rest** — `RunState` bundling the seven threaded locals
+   (`stats`, `current_batch`, `current_fragments`, `sink`, `budget`, `running`,
+   plus the per-iteration `metrics`/`budget` aliasing). Attempted as a
+   `CommitTarget` bundle and abandoned: holding a struct of `&mut` across the
+   loop conflicts with the loop's own uses, so it would have to become a full
+   `RunState` whose methods own every access. That is the next step and it is a
+   real restructure, not a rename.
+2. **Phase 5 rest (F2)** — the `Freshness` struct over four observations plus a
+   pure `next_action()`. The four observers live in one ~160-line async function
+   interleaved with side effects (health write, `recover_build`,
+   `prepare_workspace_index`, noop pass), so separating observation from action
+   is a deliberate design step, not a mechanical one. `CleanScanPlan` is the
+   first named piece of it.
+3. **Phase 6** — daemon job state transitions (table first, representation
+   second, as the plan requires).
+4. **Phase 7** — `zg/src/main.rs` split (2,085 lines) and the `cli/install.rs`
+   agent matrix (10 agents × 5 near-identical functions). Both are large,
+   mechanical and security-sensitive (they rewrite user config files).
+5. **Phase 8** — execution model; needs the deferred performance measurement
+   first, so it stays after the owner re-authorises benchmarking.
 3. Deferred by owner instruction: full test suite, performance assessment,
    parallel-locking investigation, Ricons.
 
