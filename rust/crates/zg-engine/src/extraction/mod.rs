@@ -20,7 +20,9 @@ pub(crate) use spi::{ImageSource, Source, SourceKind, TextSource};
 pub(crate) use spi::ChunkOptions;
 
 // Indexing output.
-pub(crate) use spi::{ExtractedEntity, ExtractedEntityFragment, ExtractionOutput};
+pub(crate) use spi::{
+    ExtractedEntity, ExtractedEntityFragment, ExtractionOutput, ExtractionProfile,
+};
 
 use crate::{
     EngineError,
@@ -44,11 +46,19 @@ pub(crate) fn extract<'source>(
     service::extract(source, options)
 }
 
+#[cfg(test)]
 pub(crate) fn extract_for_indexing<'source>(
     source: impl Into<Source<'source>>,
     options: ChunkOptions,
 ) -> Result<ExtractionOutput, EngineError> {
     service::extract_for_indexing(source, options)
+}
+
+pub(crate) fn extract_for_indexing_profiled<'source>(
+    source: impl Into<Source<'source>>,
+    options: ChunkOptions,
+) -> Result<(ExtractionOutput, ExtractionProfile), EngineError> {
+    service::extract_for_indexing_profiled(source, options)
 }
 
 pub(crate) fn vector_content_for_fragment(

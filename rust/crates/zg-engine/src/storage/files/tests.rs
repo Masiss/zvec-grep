@@ -1,4 +1,4 @@
-use super::super::zvec::{WRITE_BATCH, initialize, segment_cap_docs};
+use super::super::zvec::{WRITE_BATCH, initialize, open_collection, segment_cap_docs};
 use super::*;
 use crate::domain::FileSnapshot;
 

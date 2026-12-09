@@ -1,5 +1,7 @@
 //! Prepared inputs and indexing options for extraction.
 
+use std::time::Duration;
+
 use crate::domain::{
     Content, EntityMetadata, FileFormat, FileGraphResult, ImageContent, Range, SourcePath,
 };
@@ -22,6 +24,7 @@ pub(crate) enum SourceKind {
     Image(FileFormat),
 }
 
+#[derive(Clone, Copy)]
 pub(crate) enum Source<'source> {
     Text(&'source TextSource),
     Image(&'source ImageSource),
@@ -67,6 +70,41 @@ pub(crate) struct ExtractedEntityFragment {
 /// The graph is produced by the code path once the walk-time edge collection
 /// and file-local partition are implemented; every other source kind returns
 /// `None`.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ExtractionProfile {
+    pub parser: Duration,
+    pub code_ast_walk: Duration,
+    pub code_script_scan: Duration,
+    pub code_entity_emission: Duration,
+    pub markdown_structure: Duration,
+    pub markdown_entity_emission: Duration,
+    pub text_entity_emission: Duration,
+    pub chunking: Duration,
+    pub range_validation: Duration,
+    pub parser_calls: usize,
+    pub code_ast_walk_calls: usize,
+    pub code_script_scan_calls: usize,
+    pub markdown_structure_calls: usize,
+    pub chunking_calls: usize,
+    pub entities: usize,
+    pub fragments: usize,
+    /// Sum of retained String/Vec capacities in extraction output; not total allocator traffic.
+    pub retained_capacity_bytes: usize,
+    /// Explicit temporary Vec/String capacities observed during extraction; not parser-internal allocations.
+    pub temporary_capacity_bytes: usize,
+}
+
+impl ExtractionProfile {
+    pub(crate) fn record_chunking(&mut self, elapsed: Duration) {
+        self.chunking = self.chunking.saturating_add(elapsed);
+        self.chunking_calls = self.chunking_calls.saturating_add(1);
+    }
+
+    pub(crate) fn record_temporary_capacity(&mut self, bytes: usize) {
+        self.temporary_capacity_bytes = self.temporary_capacity_bytes.saturating_add(bytes);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ExtractionOutput {
     pub fragments: Vec<ExtractedEntity>,

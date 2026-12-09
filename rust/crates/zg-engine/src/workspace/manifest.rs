@@ -1234,7 +1234,15 @@ mod tests {
         let current = fixture_manifest(&layout);
         write_workspace_manifest(layout.manifest_path(), &current).expect("current manifest");
         let bytes = fs::read(layout.manifest_path()).expect("persisted manifest");
-        for version in [0, 1, 2, 4, 5, u32::MAX] {
+        // Derive the unsupported set from the current version so an index-format
+        // bump cannot silently turn this case into "current version is rejected".
+        let unsupported_versions = [0_u32, 1, 2]
+            .into_iter()
+            .chain(crate::workspace::CURRENT_INDEX_VERSION.checked_sub(1))
+            .chain(crate::workspace::CURRENT_INDEX_VERSION.checked_add(1))
+            .chain(std::iter::once(u32::MAX))
+            .filter(|version| *version != crate::workspace::CURRENT_INDEX_VERSION);
+        for version in unsupported_versions {
             let mut unsupported = current.clone();
             unsupported = crate::domain::Workspace::new(
                 directory.path(),

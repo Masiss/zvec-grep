@@ -9,7 +9,7 @@ use zvec_rust::{Collection, CollectionSchema, DataType, Doc};
 use super::{
     path::{decode_path, encode_path},
     zvec::{
-        corrupt, doc_key, native, open_collection, scalar, segment_cap_docs, string_field,
+        corrupt, doc_key, native, open_collection_with_wal, scalar, segment_cap_docs, string_field,
         u32_field, write_docs,
     },
 };
@@ -34,6 +34,7 @@ impl Directories {
             root,
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+            true,
         )
     }
 
@@ -41,13 +42,15 @@ impl Directories {
         root: &Path,
         read_only: bool,
         segment_max_docs: u64,
+        enable_wal: bool,
     ) -> EngineResult<Self> {
         Ok(Self {
-            collection: Arc::new(open_collection(
+            collection: Arc::new(open_collection_with_wal(
                 &root.join("directories"),
                 directories_schema()?,
                 read_only,
                 segment_max_docs,
+                enable_wal,
             )?),
             ids: Mutex::new(None),
             read_only,

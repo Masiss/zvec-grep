@@ -13,7 +13,7 @@ use super::{
     },
     types::StoredFileAttributes,
     zvec::{
-        corrupt, doc_key, fetch_map, native, open_collection, scalar, segment_cap_docs,
+        corrupt, doc_key, fetch_map, native, open_collection_with_wal, scalar, segment_cap_docs,
         string_field, u32_field, wildcard_string, write_docs,
     },
 };
@@ -49,6 +49,7 @@ impl Files {
             root,
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+            true,
         )
     }
 
@@ -56,6 +57,7 @@ impl Files {
         root: &Path,
         read_only: bool,
         segment_max_docs: u64,
+        enable_wal: bool,
     ) -> EngineResult<Self> {
         let ids = if read_only {
             None
@@ -63,11 +65,12 @@ impl Files {
             Some(FileIds::open(root)?)
         };
         let mut files = Self {
-            collection: Arc::new(open_collection(
+            collection: Arc::new(open_collection_with_wal(
                 &root.join("files"),
                 files_schema()?,
                 read_only,
                 segment_max_docs,
+                enable_wal,
             )?),
             ids,
         };
@@ -171,6 +174,17 @@ impl Files {
             &[encode_file_doc(file, directories)?],
             "write source file",
         )
+    }
+
+    pub(super) fn write_batch(&self, files: &[(&FileRecord, &[DirectoryId])]) -> EngineResult<()> {
+        let docs = files
+            .iter()
+            .map(|(file, directories)| {
+                self.validate(file)?;
+                encode_file_doc(file, directories)
+            })
+            .collect::<EngineResult<Vec<_>>>()?;
+        write_docs(&self.collection, &docs, "write source files")
     }
 
     /// Preserve every query projection while recording a resumable deletion.

@@ -3,6 +3,8 @@ mod outline;
 
 pub(crate) use outline::code_outline;
 
+use std::time::Instant;
+
 use tree_sitter::{Language, Node, Parser};
 
 use crate::{
@@ -13,24 +15,25 @@ use crate::{
 
 use self::adapter::{LanguageAdapter, named_children, resolve_adapter};
 use super::{
-    ChunkOptions, ExtractedEntity, ExtractionOutput, TextRange, TextSource,
-    chunk_options_for_metadata, chunking::text_fragments, text::extract_plain_text_entities,
-    validate_formats,
+    ChunkOptions, ExtractedEntity, ExtractionOutput, ExtractionProfile, TextRange, TextSource,
+    chunk_options_for_metadata, chunking::text_fragments,
+    text::extract_plain_text_entities_profiled, validate_formats,
 };
 
 const DEFAULT_CODE_CHUNK_CHARS: usize = 3_600;
 const DEFAULT_CODE_CHUNK_OVERLAP_CHARS: usize = 540;
 const COMPONENT_CODE_FORMATS: [FileFormat; 2] = [FileFormat::Vue, FileFormat::Svelte];
 
-pub(super) fn extract_for_indexing(
+pub(super) fn extract_for_indexing_profiled(
     source: &TextSource,
     options: ChunkOptions,
+    profile: &mut ExtractionProfile,
 ) -> Result<ExtractionOutput, EngineError> {
     let jsx = source
         .relative_path
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("tsx"));
-    extract_code(source, options, jsx).map(|mut output| {
+    extract_code(source, options, jsx, profile).map(|mut output| {
         for entity in &mut output.fragments {
             if let Content::Text(text) = &mut entity.content {
                 entity.content = Content::Code(std::mem::take(text));
@@ -44,6 +47,7 @@ fn extract_code(
     source: &TextSource,
     options: ChunkOptions,
     jsx: bool,
+    profile: &mut ExtractionProfile,
 ) -> Result<ExtractionOutput, EngineError> {
     if !super::service::is_code_source(&source.formats) {
         return Ok(ExtractionOutput {
@@ -59,10 +63,10 @@ fn extract_code(
         .iter()
         .any(|format| COMPONENT_CODE_FORMATS.contains(format))
     {
-        let fragments = extract_script_blocks(source, max_chars, overlap_chars)?;
+        let fragments = extract_script_blocks(source, max_chars, overlap_chars, profile)?;
         return if fragments.is_empty() {
             Ok(ExtractionOutput {
-                fragments: fallback(source, max_chars, overlap_chars),
+                fragments: fallback(source, max_chars, overlap_chars, profile),
                 graph: None,
             })
         } else {
@@ -86,7 +90,7 @@ fn extract_code(
         format.and_then(|format| Some((resolve_adapter(format)?, grammar(format, jsx)?)))
     else {
         return Ok(ExtractionOutput {
-            fragments: fallback(source, max_chars, overlap_chars),
+            fragments: fallback(source, max_chars, overlap_chars, profile),
             graph: None,
         });
     };
@@ -94,32 +98,58 @@ fn extract_code(
     let mut parser = Parser::new();
     if parser.set_language(&language).is_err() {
         return Ok(ExtractionOutput {
-            fragments: fallback(source, max_chars, overlap_chars),
+            fragments: fallback(source, max_chars, overlap_chars, profile),
             graph: None,
         });
     }
-    let Some(tree) = parser.parse(&source.text, None) else {
+    let parse_started = Instant::now();
+    let tree = parser.parse(&source.text, None);
+    profile.parser = profile.parser.saturating_add(parse_started.elapsed());
+    profile.parser_calls = profile.parser_calls.saturating_add(1);
+    let Some(tree) = tree else {
         return Ok(ExtractionOutput {
-            fragments: fallback(source, max_chars, overlap_chars),
+            fragments: fallback(source, max_chars, overlap_chars, profile),
             graph: None,
         });
     };
     let bytes = source.text.as_bytes();
     let mut entities = Vec::new();
+    let walk_started = Instant::now();
     walk_code_node(tree.root_node(), adapter, bytes, &[], &mut entities);
+    profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
+    profile.code_ast_walk_calls = profile.code_ast_walk_calls.saturating_add(1);
+    profile.record_temporary_capacity(code_entity_capacity_bytes(&entities, entities.capacity()));
 
     let coverage = (adapter.language() == crate::domain::Language::CSharp)
         .then(|| csharp_coverage_ranges(&entities));
     let mut output = Vec::new();
+    let emission_started = Instant::now();
     for entity in &entities {
-        append_entity(source, entity, max_chars, overlap_chars, &mut output);
+        append_entity(
+            source,
+            entity,
+            max_chars,
+            overlap_chars,
+            &mut output,
+            profile,
+        );
     }
     if let Some(ranges) = coverage {
-        append_csharp_gap_entities(source, &ranges, max_chars, overlap_chars, &mut output)?;
+        append_csharp_gap_entities(
+            source,
+            &ranges,
+            max_chars,
+            overlap_chars,
+            &mut output,
+            profile,
+        )?;
     }
+    profile.code_entity_emission = profile
+        .code_entity_emission
+        .saturating_add(emission_started.elapsed());
     if output.is_empty() {
         Ok(ExtractionOutput {
-            fragments: fallback(source, max_chars, overlap_chars),
+            fragments: fallback(source, max_chars, overlap_chars, profile),
             graph: None,
         })
     } else {
@@ -164,8 +194,13 @@ fn resolve_options(options: ChunkOptions) -> Result<(usize, usize), EngineError>
     Ok((max_chars, overlap_chars))
 }
 
-fn fallback(source: &TextSource, max_chars: usize, overlap_chars: usize) -> Vec<ExtractedEntity> {
-    extract_plain_text_entities(source, max_chars, overlap_chars)
+fn fallback(
+    source: &TextSource,
+    max_chars: usize,
+    overlap_chars: usize,
+    profile: &mut ExtractionProfile,
+) -> Vec<ExtractedEntity> {
+    extract_plain_text_entities_profiled(source, max_chars, overlap_chars, profile)
 }
 
 #[derive(Debug)]
@@ -177,6 +212,30 @@ struct CodeEntity<'tree> {
     breadcrumb: Vec<String>,
     signature: Option<String>,
     documentation: Option<String>,
+}
+
+fn code_entity_capacity_bytes(entities: &[CodeEntity<'_>], vector_capacity: usize) -> usize {
+    let mut bytes = vector_capacity.saturating_mul(std::mem::size_of::<CodeEntity<'_>>());
+    for entity in entities {
+        bytes = bytes
+            .saturating_add(
+                entity
+                    .breadcrumb
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<String>()),
+            )
+            .saturating_add(
+                entity
+                    .breadcrumb
+                    .iter()
+                    .map(String::capacity)
+                    .sum::<usize>(),
+            )
+            .saturating_add(entity.name.as_ref().map_or(0, String::capacity))
+            .saturating_add(entity.signature.as_ref().map_or(0, String::capacity))
+            .saturating_add(entity.documentation.as_ref().map_or(0, String::capacity));
+    }
+    bytes
 }
 
 fn walk_code_node<'tree>(
@@ -319,6 +378,7 @@ fn append_csharp_gap_entities(
     max_chars: usize,
     overlap_chars: usize,
     output: &mut Vec<ExtractedEntity>,
+    profile: &mut ExtractionProfile,
 ) -> Result<(), EngineError> {
     let line_offsets = line_byte_offsets(&source.text);
     let mut cursor = 0;
@@ -336,6 +396,7 @@ fn append_csharp_gap_entities(
                 max_chars,
                 overlap_chars,
                 output,
+                profile,
             )?;
         }
         cursor = cursor.max(end);
@@ -351,6 +412,7 @@ fn append_gap(
     max_chars: usize,
     overlap_chars: usize,
     output: &mut Vec<ExtractedEntity>,
+    profile: &mut ExtractionProfile,
 ) -> Result<(), EngineError> {
     let raw = crate::utils::slice_text(&source.text, start, end)?;
     let Some(first) = raw.find(|character: char| !character.is_whitespace()) else {
@@ -373,7 +435,12 @@ fn append_gap(
     output.push(ExtractedEntity {
         index: output.len(),
         source_range: Range::Text(range),
-        fragments: text_fragments(&content, max_chars, overlap_chars),
+        fragments: {
+            let chunk_started = Instant::now();
+            let fragments = text_fragments(&content, max_chars, overlap_chars);
+            profile.record_chunking(chunk_started.elapsed());
+            fragments
+        },
         content: Content::Code(content),
         metadata: None,
     });
@@ -386,6 +453,7 @@ fn append_entity(
     max_chars: usize,
     overlap_chars: usize,
     output: &mut Vec<ExtractedEntity>,
+    profile: &mut ExtractionProfile,
 ) {
     let metadata = code_entity_metadata(entity);
     let (content_max, content_overlap) =
@@ -409,7 +477,12 @@ fn append_entity(
     output.push(ExtractedEntity {
         index: output.len(),
         source_range: Range::Text(range),
-        fragments: text_fragments(&content, content_max, content_overlap),
+        fragments: {
+            let chunk_started = Instant::now();
+            let fragments = text_fragments(&content, content_max, content_overlap);
+            profile.record_chunking(chunk_started.elapsed());
+            fragments
+        },
         content: Content::Text(content),
         metadata: Some(metadata),
     });
@@ -439,10 +512,17 @@ fn extract_script_blocks(
     source: &TextSource,
     max_chars: usize,
     overlap_chars: usize,
+    profile: &mut ExtractionProfile,
 ) -> Result<Vec<ExtractedEntity>, EngineError> {
+    let scan_started = Instant::now();
+    let blocks = find_script_blocks(&source.text);
+    profile.code_script_scan = profile
+        .code_script_scan
+        .saturating_add(scan_started.elapsed());
+    profile.code_script_scan_calls = profile.code_script_scan_calls.saturating_add(1);
     let line_offsets = line_byte_offsets(&source.text);
     let mut fragments = Vec::new();
-    for block in find_script_blocks(&source.text) {
+    for block in blocks {
         let mut block_source = source.clone();
         block_source.formats = vec![block.format];
         block.text.clone_into(&mut block_source.text);
@@ -453,8 +533,10 @@ fn extract_script_blocks(
                 chunk_overlap_chars: Some(overlap_chars),
             },
             block.jsx,
+            profile,
         )?
         .fragments;
+        let remap_started = Instant::now();
         let remapped = remap_script_block_entities(
             source,
             block_fragments,
@@ -463,6 +545,9 @@ fn extract_script_blocks(
             block.start_byte_offset,
         );
         fragments.extend(remapped);
+        profile.code_entity_emission = profile
+            .code_entity_emission
+            .saturating_add(remap_started.elapsed());
     }
     Ok(fragments)
 }

@@ -3,9 +3,11 @@
 #[cfg(test)]
 use super::TextSource;
 use super::{
-    ChunkOptions, ExtractedEntity, ExtractionOutput, Source, SourceKind, code, image, markdown,
-    text,
+    ChunkOptions, ExtractedEntity, ExtractedEntityFragment, ExtractionOutput, ExtractionProfile,
+    Source, SourceKind, code, image, markdown, text,
 };
+use std::time::Instant;
+
 use crate::{
     EngineError,
     domain::{
@@ -25,14 +27,37 @@ pub(super) fn extract_for_indexing<'source>(
     source: impl Into<Source<'source>>,
     options: ChunkOptions,
 ) -> Result<ExtractionOutput, EngineError> {
-    let source = source.into();
+    extract_for_indexing_inner(source.into(), options, &mut ExtractionProfile::default())
+}
+
+pub(super) fn extract_for_indexing_profiled<'source>(
+    source: impl Into<Source<'source>>,
+    options: ChunkOptions,
+) -> Result<(ExtractionOutput, ExtractionProfile), EngineError> {
+    let mut profile = ExtractionProfile::default();
+    let output = extract_for_indexing_inner(source.into(), options, &mut profile)?;
+    profile.entities = output.fragments.len();
+    profile.fragments = output
+        .fragments
+        .iter()
+        .map(|entity| entity.fragments.len())
+        .sum();
+    profile.retained_capacity_bytes = retained_capacity_bytes(&output);
+    Ok((output, profile))
+}
+
+fn extract_for_indexing_inner(
+    source: Source<'_>,
+    options: ChunkOptions,
+    profile: &mut ExtractionProfile,
+) -> Result<ExtractionOutput, EngineError> {
     let source_text = match &source {
         Source::Text(source) => Some(source.text.as_str()),
         Source::Image(_) => None,
     };
     let output = match source {
         Source::Text(source) if is_code_source(&source.formats) => {
-            code::extract_for_indexing(source, options)
+            code::extract_for_indexing_profiled(source, options, profile)
         }
         Source::Image(source) => Ok(ExtractionOutput {
             fragments: image::extract(source),
@@ -40,16 +65,17 @@ pub(super) fn extract_for_indexing<'source>(
         }),
         Source::Text(source) if source.formats.contains(&FileFormat::Markdown) => {
             Ok(ExtractionOutput {
-                fragments: markdown::extract(source, options)?,
+                fragments: markdown::extract_profiled(source, options, profile)?,
                 graph: None,
             })
         }
         Source::Text(source) => Ok(ExtractionOutput {
-            fragments: text::extract(source, options)?,
+            fragments: text::extract_profiled(source, options, profile)?,
             graph: None,
         }),
     }?;
     if let Some(source_text) = source_text {
+        let validation_started = Instant::now();
         for entity in &output.fragments {
             if let Range::Text(range) = &entity.source_range {
                 let original = crate::utils::slice_text(
@@ -65,8 +91,58 @@ pub(super) fn extract_for_indexing<'source>(
                 }
             }
         }
+        profile.range_validation = validation_started.elapsed();
     }
     Ok(output)
+}
+
+fn retained_capacity_bytes(output: &ExtractionOutput) -> usize {
+    let mut bytes = output
+        .fragments
+        .capacity()
+        .saturating_mul(std::mem::size_of::<ExtractedEntity>());
+    for entity in &output.fragments {
+        bytes = bytes
+            .saturating_add(
+                entity
+                    .fragments
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<ExtractedEntityFragment>()),
+            )
+            .saturating_add(content_capacity(&entity.content))
+            .saturating_add(metadata_capacity(entity.metadata.as_ref()));
+    }
+    bytes
+}
+
+fn content_capacity(content: &Content) -> usize {
+    match content {
+        Content::Text(text) | Content::Code(text) => text.capacity(),
+        Content::Image(_) => 0,
+    }
+}
+
+fn metadata_capacity(metadata: Option<&EntityMetadata>) -> usize {
+    match metadata {
+        Some(EntityMetadata::Code(metadata)) => [
+            metadata.symbol_name.as_ref(),
+            metadata.scope.as_ref(),
+            metadata.signature.as_ref(),
+            metadata.documentation.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(String::capacity)
+        .sum(),
+        Some(EntityMetadata::Markdown(metadata)) => {
+            [metadata.heading.as_ref(), metadata.scope.as_ref()]
+                .into_iter()
+                .flatten()
+                .map(String::capacity)
+                .sum()
+        }
+        None => 0,
+    }
 }
 
 pub(super) fn source_kind(formats: &[FileFormat]) -> Option<SourceKind> {
@@ -266,6 +342,148 @@ mod tests {
         assert_eq!(fragments.len(), 1);
         assert_eq!(test_content(&fragments[0]), Content::Text(source.text));
         assert!(test_metadata(&fragments[0]).is_none());
+    }
+
+    #[test]
+    #[ignore = "synthetic parser/chunking profile; run with the frozen fixture root and hash"]
+    fn measure_frozen_extraction_profile_fixture() {
+        use std::{fs, time::Instant};
+
+        let root = std::path::PathBuf::from(
+            std::env::var("ZG_EXTRACTION_PROFILE_FIXTURE")
+                .expect("set ZG_EXTRACTION_PROFILE_FIXTURE to the frozen fixture directory"),
+        );
+        let expected_hash = std::env::var("ZG_EXTRACTION_PROFILE_SHA256")
+            .expect("set ZG_EXTRACTION_PROFILE_SHA256 to the frozen manifest hash");
+        let mut fixtures = Vec::new();
+        for format_dir in ["rust", "vue", "markdown", "text"] {
+            let directory = root.join(format_dir);
+            let mut paths = fs::read_dir(&directory)
+                .expect("fixture format directory")
+                .map(|entry| entry.expect("fixture directory entry").path())
+                .collect::<Vec<_>>();
+            paths.sort();
+            for path in paths {
+                let relative = path
+                    .strip_prefix(&root)
+                    .expect("fixture is under root")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let bytes = fs::read(&path).expect("fixture source");
+                let format = match path.extension().and_then(|extension| extension.to_str()) {
+                    Some("rs") => FileFormat::Rust,
+                    Some("vue") => FileFormat::Vue,
+                    Some("md") => FileFormat::Markdown,
+                    Some("txt") => FileFormat::Text,
+                    extension => panic!("unexpected fixture extension {extension:?}"),
+                };
+                fixtures.push((relative, bytes, format));
+            }
+        }
+        fixtures.sort_by(|left, right| left.0.cmp(&right.0));
+        let mut canonical = Vec::new();
+        for (relative, bytes, _) in &fixtures {
+            canonical.extend_from_slice(relative.as_bytes());
+            canonical.push(0);
+            canonical.extend_from_slice(bytes);
+            canonical.push(0);
+        }
+        let actual_hash = crate::utils::sha256_hex(&canonical);
+        assert_eq!(
+            actual_hash, expected_hash,
+            "frozen extraction fixture changed"
+        );
+        assert_eq!(fixtures.len(), 96);
+        eprintln!(
+            "EXTRACTION_PROFILE_DATASET sha256={actual_hash} files={}",
+            fixtures.len()
+        );
+
+        let options = ChunkOptions {
+            max_chunk_chars: Some(1_850),
+            chunk_overlap_chars: Some(277),
+        };
+        for (relative, bytes, format) in fixtures {
+            let source = TextSource {
+                relative_path: crate::domain::SourcePath::new(relative.clone())
+                    .expect("fixture source path"),
+                formats: vec![format],
+                text: String::from_utf8(bytes).expect("UTF-8 fixture source"),
+            };
+            let started = Instant::now();
+            let (output, profile) = extract_for_indexing_profiled(&source, options)
+                .expect("profile fixture extraction");
+            let total_us = started.elapsed().as_micros();
+            assert!(
+                !output.fragments.is_empty(),
+                "empty extraction for {relative}"
+            );
+            eprintln!(
+                "EXTRACTION_PROFILE_SAMPLE path={relative} format={format:?} source_bytes={} total_us={total_us} parser_us={} parser_calls={} ast_walk_us={} ast_walk_calls={} script_scan_us={} script_scan_calls={} code_emit_us={} markdown_structure_us={} markdown_structure_calls={} markdown_emit_us={} text_emit_us={} chunk_us={} chunk_calls={} validate_us={} entities={} fragments={} retained_capacity_bytes={} temporary_capacity_bytes={}",
+                source.text.len(),
+                profile.parser.as_micros(),
+                profile.parser_calls,
+                profile.code_ast_walk.as_micros(),
+                profile.code_ast_walk_calls,
+                profile.code_script_scan.as_micros(),
+                profile.code_script_scan_calls,
+                profile.code_entity_emission.as_micros(),
+                profile.markdown_structure.as_micros(),
+                profile.markdown_structure_calls,
+                profile.markdown_entity_emission.as_micros(),
+                profile.text_entity_emission.as_micros(),
+                profile.chunking.as_micros(),
+                profile.chunking_calls,
+                profile.range_validation.as_micros(),
+                profile.entities,
+                profile.fragments,
+                profile.retained_capacity_bytes,
+                profile.temporary_capacity_bytes,
+            );
+        }
+    }
+
+    #[test]
+    fn profiled_extraction_reports_parser_chunking_and_retained_capacity() {
+        let code = test_source(
+            FileFormat::Rust,
+            "fixture.rs",
+            "pub fn harvest() { let fruit = 3; }",
+        );
+        let (code_output, code_profile) =
+            extract_for_indexing_profiled(&code, ChunkOptions::default())
+                .expect("profile code extraction");
+        assert!(!code_output.fragments.is_empty());
+        assert!(code_profile.parser > std::time::Duration::ZERO);
+        assert!(code_profile.code_ast_walk > std::time::Duration::ZERO);
+        assert!(code_profile.chunking > std::time::Duration::ZERO);
+        assert_eq!(code_profile.entities, code_output.fragments.len());
+        assert!(code_profile.retained_capacity_bytes > code.text.len());
+        assert!(code_profile.temporary_capacity_bytes > 0);
+
+        let markdown = test_source(
+            FileFormat::Markdown,
+            "fixture.md",
+            "# Harvest\n\nFruit from the orchard.\n",
+        );
+        let (markdown_output, markdown_profile) =
+            extract_for_indexing_profiled(&markdown, ChunkOptions::default())
+                .expect("profile markdown extraction");
+        assert_eq!(markdown_profile.entities, markdown_output.fragments.len());
+        assert!(markdown_profile.markdown_structure > std::time::Duration::ZERO);
+        assert!(markdown_profile.chunking > std::time::Duration::ZERO);
+        assert!(markdown_profile.retained_capacity_bytes > 0);
+        assert!(markdown_profile.temporary_capacity_bytes > 0);
+
+        let text = test_source(FileFormat::Text, "fixture.txt", &"word ".repeat(2_000));
+        let (text_output, text_profile) =
+            extract_for_indexing_profiled(&text, ChunkOptions::default())
+                .expect("profile text extraction");
+        assert!(text_output.fragments.len() > 1);
+        assert!(text_profile.chunking > std::time::Duration::ZERO);
+        assert!(text_profile.text_entity_emission > std::time::Duration::ZERO);
+        assert!(text_profile.retained_capacity_bytes > text.text.len());
+        assert!(text_profile.temporary_capacity_bytes > 0);
     }
 
     #[test]

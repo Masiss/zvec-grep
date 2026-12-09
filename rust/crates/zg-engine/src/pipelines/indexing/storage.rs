@@ -3,13 +3,20 @@
 use std::path::PathBuf;
 
 use crate::{
-    EngineResult,
+    EngineError, EngineResult,
     domain::{Entity, FileGraphResult, FileId, FileRecord},
-    storage::{IndexStore, manifest::FileManifest, types::IndexedFragment},
+    storage::{
+        IndexStore,
+        types::{BulkIngestFile, IndexedFragment, ReusableVector},
+    },
 };
 
 pub(crate) trait IndexStorage: Send + Sync {
     fn is_read_only(&self) -> bool;
+    /// True only for an unpublished, empty generation built via bulk ingestion.
+    fn is_fresh_build(&self) -> bool {
+        false
+    }
     fn list_files(&self) -> EngineResult<Vec<FileRecord>>;
     fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>>;
     fn replace_file(
@@ -19,6 +26,13 @@ pub(crate) trait IndexStorage: Send + Sync {
         entries: &[IndexedFragment],
         graph: &FileGraphResult,
     ) -> EngineResult<()>;
+    /// Insert a bounded set of files into an empty staged generation. The result
+    /// is aligned with `files`; invalid file payloads can fail independently,
+    /// while native/storage failures abort the batch.
+    fn bulk_ingest_files(
+        &self,
+        files: &[BulkIngestFile<'_>],
+    ) -> EngineResult<Vec<Result<(), EngineError>>>;
     fn update_file_snapshot(&self, file: &FileRecord) -> EngineResult<()>;
     fn mark_file_failed(&self, file: &FileRecord, error: &str) -> EngineResult<()>;
     fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()>;
@@ -29,33 +43,25 @@ pub(crate) trait IndexStorage: Send + Sync {
     fn finalize_writes_detailed(&self) -> EngineResult<Vec<(String, std::time::Duration)>> {
         self.finalize_writes().map(|()| Vec::new())
     }
-    /// Return stored vectors whose fragment identity and model still match.
-    /// The default keeps lightweight test storages from implementing M2.
+    /// Return fingerprinted vectors for one file. Implementations must enforce
+    /// the file's Indexed completion marker before exposing reusable rows.
+    /// The default keeps lightweight test storages from implementing reuse.
     fn load_reusable_vectors(
         &self,
         _file_id: FileId,
         _model: &str,
-        _fragment_ids: &[String],
-    ) -> EngineResult<std::collections::HashMap<String, Vec<f32>>> {
+    ) -> EngineResult<std::collections::HashMap<String, ReusableVector>> {
         Ok(std::collections::HashMap::new())
-    }
-
-    fn load_embedding_manifest(&self, _file_id: FileId) -> EngineResult<Option<FileManifest>> {
-        Ok(None)
-    }
-
-    fn publish_embedding_manifest(&self, _manifest: &mut FileManifest) -> EngineResult<bool> {
-        Ok(true)
-    }
-
-    fn delete_embedding_manifest(&self, _file_id: FileId) -> EngineResult<()> {
-        Ok(())
     }
 }
 
 impl IndexStorage for IndexStore {
     fn is_read_only(&self) -> bool {
         self.is_read_only()
+    }
+
+    fn is_fresh_build(&self) -> bool {
+        self.is_bulk_ingestion()
     }
 
     fn list_files(&self) -> EngineResult<Vec<FileRecord>> {
@@ -74,6 +80,13 @@ impl IndexStorage for IndexStore {
         graph: &FileGraphResult,
     ) -> EngineResult<()> {
         self.replace_file_with_graph(file, entities, entries, graph)
+    }
+
+    fn bulk_ingest_files(
+        &self,
+        files: &[BulkIngestFile<'_>],
+    ) -> EngineResult<Vec<Result<(), EngineError>>> {
+        self.bulk_ingest_files(files)
     }
 
     fn update_file_snapshot(&self, file: &FileRecord) -> EngineResult<()> {
@@ -104,20 +117,7 @@ impl IndexStorage for IndexStore {
         &self,
         file_id: FileId,
         model: &str,
-        fragment_ids: &[String],
-    ) -> EngineResult<std::collections::HashMap<String, Vec<f32>>> {
-        self.load_reusable_vectors(file_id, model, fragment_ids)
-    }
-
-    fn load_embedding_manifest(&self, file_id: FileId) -> EngineResult<Option<FileManifest>> {
-        self.load_embedding_manifest(file_id)
-    }
-
-    fn publish_embedding_manifest(&self, manifest: &mut FileManifest) -> EngineResult<bool> {
-        self.publish_embedding_manifest(manifest)
-    }
-
-    fn delete_embedding_manifest(&self, file_id: FileId) -> EngineResult<()> {
-        self.delete_embedding_manifest(file_id)
+    ) -> EngineResult<std::collections::HashMap<String, ReusableVector>> {
+        self.load_reusable_vectors_for_file(file_id, model)
     }
 }

@@ -87,21 +87,24 @@ fn fixture_records(
         .iter()
         .map(|fixture| fixture.entity.clone())
         .collect();
-    let entries =
-        fixtures
-            .iter()
-            .flat_map(|fixture| {
-                fixture.entity.fragments().iter().map(|fragment| {
-                    super::super::types::IndexedFragment {
-                        entity_id: fixture.entity.id().clone(),
-                        fragment_id: fragment.id.clone(),
-                        model: fixture.model.clone(),
-                        vector: fixture.vector.clone(),
-                        fts_text: fixture.fts_text.clone(),
-                    }
+    let entries = fixtures
+        .iter()
+        .flat_map(|fixture| {
+            fixture
+                .entity
+                .fragments()
+                .iter()
+                .map(|fragment| super::super::types::IndexedFragment {
+                    entity_id: fixture.entity.id().clone(),
+                    fragment_id: fragment.id.clone(),
+                    model: fixture.model.clone(),
+                    input_fingerprint: crate::utils::sha256_hex(fragment.id.as_str().as_bytes()),
+                    vector: fixture.vector.clone(),
+                    fts_text: fixture.fts_text.clone(),
+                    vector_reused: false,
                 })
-            })
-            .collect();
+        })
+        .collect();
     (entities, entries)
 }
 
@@ -1437,6 +1440,10 @@ fn committed_rows_are_searchable_before_optimize_and_optimize_preserves_results(
     assert_eq!(vector_before.len(), 1);
     assert_eq!(vector_before[0].entity_id, entry.entity.id().clone());
     let completeness_before = vector_index_completeness(&storage, &model);
+    let row_fingerprints_before = storage
+        .load_reusable_vectors_for_file(file.id(), &model)
+        .expect("fingerprinted rows before optimize");
+    assert_eq!(row_fingerprints_before.len(), 1);
 
     storage.finalize_writes().expect("optimize");
     let fts_after = storage
@@ -1446,6 +1453,16 @@ fn committed_rows_are_searchable_before_optimize_and_optimize_preserves_results(
         .search_vector(&model, &[1.0, 0.0, 0.0], 10, None)
         .expect("vector after optimize");
     let completeness_after = vector_index_completeness(&storage, &model);
+    let row_fingerprints_after = storage
+        .load_reusable_vectors_for_file(file.id(), &model)
+        .expect("fingerprinted rows after same-schema GC");
+    assert_eq!(row_fingerprints_after.len(), row_fingerprints_before.len());
+    for (id, before) in &row_fingerprints_before {
+        let after = row_fingerprints_after.get(id).expect("row survives GC");
+        assert_eq!(after.input_fingerprint, before.input_fingerprint);
+        assert_eq!(after.canonical_fingerprint, before.canonical_fingerprint);
+        assert_eq!(after.fingerprint_version, before.fingerprint_version);
+    }
     assert_eq!(
         fts_after
             .iter()
@@ -1676,12 +1693,11 @@ fn model_tables_partition_fragments_and_failed_files_clear_every_partition() {
         "entities".to_owned(),
         "fragments_438e".to_owned(),
         "fragments_d020".to_owned(),
-        "reconciliation".to_owned(),
     ];
     expected.sort();
     assert_eq!(
         collections, expected,
-        "three canonical collections, one per model, and the additive reconciliation sidecar"
+        "canonical collections only; reuse metadata is stored on fragment rows"
     );
 
     let reader = open(home.path(), true);
@@ -2056,135 +2072,78 @@ fn reusable_vectors_are_scoped_to_their_owning_file() {
     let fragment_id = entry_a.entity.fragments()[0].id.as_str().to_owned();
     assert!(
         storage
-            .load_reusable_vectors(
-                file_a.id(),
-                &entry_a.model,
-                std::slice::from_ref(&fragment_id)
-            )
+            .load_reusable_vectors_for_file(file_a.id(), &entry_a.model)
             .expect("owner fetch")
             .contains_key(&fragment_id)
     );
     assert!(
         storage
-            .load_reusable_vectors(file_b.id(), &entry_a.model, &[fragment_id])
+            .load_reusable_vectors_for_file(file_b.id(), &entry_a.model)
             .expect("foreign fetch")
             .is_empty(),
-        "a per-file sidecar must not read another file's vector"
+        "row metadata must not authorize another file's vector"
     );
 }
 
 #[test]
-fn reconciliation_manifest_survives_reopen_and_is_removed_with_the_file() {
-    use crate::storage::manifest::{FileManifest, FragmentManifestEntry};
-
+fn reusable_rows_are_hidden_until_the_indexed_completion_marker_is_published() {
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open(directory.path(), false);
     let (file, entry) = fixture(
         Some(&storage),
-        "manifest-lifecycle",
-        "manifest lifecycle",
-        vec![0.5, -0.25, 1.0],
-    );
-    storage
-        .replace_fixture_file(&file, std::slice::from_ref(&entry))
-        .expect("write file");
-    let mut manifest = FileManifest::new(file.id());
-    manifest.fragments.push(FragmentManifestEntry {
-        fragment_id: entry.entity.fragments()[0].id.as_str().to_owned(),
-        model: entry.model.clone(),
-        embedding_fingerprint: "a".repeat(64),
-        vector_fingerprint: crate::storage::manifest::vector_fingerprint(&entry.vector),
-    });
-    assert!(
-        storage
-            .publish_embedding_manifest(&mut manifest)
-            .expect("publish")
-    );
-    storage.close().expect("close storage");
-
-    let storage = open(directory.path(), false);
-    let loaded = storage
-        .load_embedding_manifest(file.id())
-        .expect("load manifest")
-        .expect("manifest survives reopen");
-    assert_eq!(loaded.fragments.len(), 1);
-    let vectors = storage
-        .load_reusable_vectors(
-            file.id(),
-            &entry.model,
-            &[entry.entity.fragments()[0].id.as_str().to_owned()],
-        )
-        .expect("load vector");
-    let vector = vectors
-        .get(entry.entity.fragments()[0].id.as_str())
-        .expect("stored vector");
-    assert_eq!(vector.len(), entry.vector.len());
-    assert_eq!(
-        vector[0].to_bits(),
-        half::f16::from_f32(entry.vector[0]).to_f32().to_bits()
-    );
-
-    storage.delete_file(file.id()).expect("delete file");
-    assert!(
-        storage
-            .load_embedding_manifest(file.id())
-            .expect("load deleted manifest")
-            .is_none()
-    );
-}
-
-#[test]
-fn missing_or_invalid_reconciliation_sidecar_never_blocks_reopen_or_queries() {
-    let directory = tempfile::tempdir().expect("fixture directory");
-    let storage = open(directory.path(), false);
-    let (file, entry) = fixture(
-        Some(&storage),
-        "manifest-missing",
-        "manifest missing",
+        "retry-gate",
+        "retry gate",
         vec![1.0, 0.0, 0.0],
     );
     storage
         .replace_fixture_file(&file, std::slice::from_ref(&entry))
-        .expect("write file");
-    storage.close().expect("close storage");
-
-    let manifest_path = directory
-        .path()
-        .join("reconciliation")
-        .join(format!("file-{:08x}.json", file.id().get()));
-    fs::create_dir_all(manifest_path.parent().expect("manifest parent"))
-        .expect("manifest directory");
-    fs::write(&manifest_path, b"not json").expect("corrupt sidecar");
-    let storage = open(directory.path(), false);
+        .expect("complete initial write");
+    let fragment_id = entry.entity.fragments()[0].id.as_str().to_owned();
     assert!(
         storage
-            .load_embedding_manifest(file.id())
-            .expect("invalid sidecar is ignored")
-            .is_none()
+            .load_reusable_vectors_for_file(file.id(), &entry.model)
+            .expect("complete rows")
+            .contains_key(&fragment_id)
     );
-    assert_eq!(
-        storage
-            .search_fts("manifest", 10, None)
-            .expect("query after sidecar corruption")
-            .len(),
-        1
-    );
-    storage.close().expect("close storage");
 
-    fs::remove_dir_all(directory.path().join("reconciliation")).expect("rollback sidecar");
-    let storage = open(directory.path(), false);
+    // Simulate a crash after row mutations started but before the final
+    // Indexed publication marker. Physical rows exist, but are not reusable.
+    storage
+        .write(|state| {
+            let mut stored = state
+                .files
+                .fetch(&[file.id()])?
+                .remove(&file.id())
+                .ok_or_else(|| EngineError::storage_failure("file disappeared"))?;
+            stored.set_index_status(FileIndexStatus::NotIndexed)?;
+            let directories = state.directories.ensure(stored.relative_path())?;
+            state.files.put(&stored, &directories)
+        })
+        .expect("persist interrupted state");
     assert!(
         storage
-            .load_embedding_manifest(file.id())
-            .expect("missing sidecar is ignored")
-            .is_none()
+            .load_reusable_vectors_for_file(file.id(), &entry.model)
+            .expect("incomplete rows fail closed")
+            .is_empty()
     );
-    assert_eq!(
+
+    // A successful retry publishes Indexed only after rewriting the full row.
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("retry and publish");
+    assert!(
         storage
-            .search_fts("manifest", 10, None)
-            .expect("query after sidecar rollback")
-            .len(),
-        1
+            .load_reusable_vectors_for_file(file.id(), &entry.model)
+            .expect("retry rows")
+            .contains_key(&fragment_id)
+    );
+    storage.close().expect("close storage");
+    let reopened = open(directory.path(), false);
+    assert!(
+        reopened
+            .load_reusable_vectors_for_file(file.id(), &entry.model)
+            .expect("rows survive reopen")
+            .contains_key(&fragment_id)
     );
 }
 
@@ -2377,65 +2336,6 @@ fn fragment_optimize_failure_preserves_marker_and_retries_after_reopen() {
         storage
             .search_fts("optimize", 10, None)
             .expect("query after recovery")
-            .len(),
-        1
-    );
-}
-
-#[test]
-fn reconciliation_manifest_is_removed_when_rename_replaces_file_identity() {
-    use crate::storage::manifest::{FileManifest, FragmentManifestEntry};
-
-    let directory = tempfile::tempdir().expect("fixture directory");
-    let storage = open(directory.path(), false);
-    let (file, entry) = fixture(
-        Some(&storage),
-        "manifest-before-rename",
-        "manifest rename",
-        vec![1.0, 0.0, 0.0],
-    );
-    storage
-        .replace_fixture_file(&file, std::slice::from_ref(&entry))
-        .expect("write file");
-    let mut manifest = FileManifest::new(file.id());
-    manifest.fragments.push(FragmentManifestEntry {
-        fragment_id: entry.entity.fragments()[0].id.as_str().to_owned(),
-        model: entry.model.clone(),
-        embedding_fingerprint: "a".repeat(64),
-        vector_fingerprint: crate::storage::manifest::vector_fingerprint(&entry.vector),
-    });
-    storage
-        .publish_embedding_manifest(&mut manifest)
-        .expect("publish manifest");
-
-    // Upstream treats a rename as delete + new identity; the old sidecar must
-    // not survive and the new file must not reuse the old vector.
-    storage.delete_file(file.id()).expect("delete old path");
-    let (renamed, renamed_entry) = fixture(
-        Some(&storage),
-        "manifest-after-rename",
-        "manifest renamed",
-        vec![0.0, 1.0, 0.0],
-    );
-    storage
-        .replace_fixture_file(&renamed, std::slice::from_ref(&renamed_entry))
-        .expect("index renamed path");
-    assert!(
-        storage
-            .load_embedding_manifest(file.id())
-            .expect("old manifest")
-            .is_none()
-    );
-    assert!(
-        storage
-            .load_embedding_manifest(renamed.id())
-            .expect("new manifest")
-            .is_none()
-    );
-    assert_eq!(
-        storage
-            .search_fts("manifest", 10, None)
-            .expect("query renamed file")
             .len(),
         1
     );
@@ -3156,62 +3056,32 @@ fn read_write_session_opens_entity_and_fragment_collections_lazily() {
 /// Run with `E2_VECTOR_INDEXES=a,b[,c]` and `--ignored`.
 #[test]
 #[ignore = "manual real-index vector equivalence"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one self-contained qualification harness"
-)]
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "diagnostic-only mean of a bounded vector count"
-)]
 fn e2_real_index_vector_equivalence() {
     use std::collections::BTreeMap;
 
-    fn load_index(root: &Path) -> BTreeMap<String, (String, Vec<f32>)> {
+    fn load_index(root: &Path) -> BTreeMap<String, (String, Vec<f32>, Vec<u8>)> {
         let storage = open(root, true);
-        let reconciliation = root.join("reconciliation");
-        let mut by_model: BTreeMap<(u32, String), Vec<String>> = BTreeMap::new();
-        let mut entries = Vec::new();
-        for item in fs::read_dir(&reconciliation).expect("reconciliation directory") {
-            let item = item.expect("sidecar entry");
-            let name = item.file_name().to_string_lossy().into_owned();
-            let Some(hex) = name
-                .strip_prefix("file-")
-                .and_then(|name| name.strip_suffix(".json"))
-            else {
-                continue;
-            };
-            let Ok(id) = u32::from_str_radix(hex, 16) else {
-                continue;
-            };
-            let Some(manifest) = storage
-                .load_embedding_manifest(FileId::new(id))
-                .expect("load sidecar")
-            else {
-                continue;
-            };
-            for entry in manifest.fragments() {
-                by_model
-                    .entry((id, entry.model.clone()))
-                    .or_default()
-                    .push(entry.fragment_id.clone());
-                entries.push((entry.fragment_id.clone(), entry.model.clone()));
-            }
-        }
+        let models = storage.shared().expect("storage lease").schema.clone();
         let mut vectors = BTreeMap::new();
-        for ((file_id, model), ids) in by_model {
-            let loaded = storage
-                .load_reusable_vectors(FileId::new(file_id), &model, &ids)
-                .expect("load vectors");
-            for (id, vector) in loaded {
-                vectors.insert(id, vector);
+        for file in storage.list_files().expect("list files") {
+            if !matches!(file.index_status(), FileIndexStatus::Indexed { .. }) {
+                continue;
+            }
+            for model in &models {
+                let reference = model.model().reference();
+                for (id, row) in storage
+                    .load_reusable_vectors_for_file(file.id(), &reference)
+                    .expect("load row vectors")
+                {
+                    vectors.insert(
+                        id,
+                        (reference.clone(), row.vector, row.canonical_fingerprint),
+                    );
+                }
             }
         }
         storage.close().expect("close storage");
-        entries
-            .into_iter()
-            .filter_map(|(id, model)| vectors.remove(&id).map(|vector| (id, (model, vector))))
-            .collect()
+        vectors
     }
 
     let roots = std::env::var("E2_VECTOR_INDEXES").expect("E2_VECTOR_INDEXES=a,b[,c]");
@@ -3223,78 +3093,36 @@ fn e2_real_index_vector_equivalence() {
         .collect::<Vec<_>>();
     let reused = &indexes[0];
     let fresh = &indexes[1];
-    let fresh2 = indexes.get(2);
-
     let mut common = 0_usize;
     let mut exact_fp = 0_usize;
     let mut cosine = Vec::new();
-    let mut max_abs = Vec::new();
-    let mut norm_drift = Vec::new();
-    for (id, (model, reused_vector)) in reused {
-        let Some((fresh_model, fresh_vector)) = fresh.get(id) else {
+    for (id, (model, reused_vector, reused_fp)) in reused {
+        let Some((fresh_model, fresh_vector, fresh_fp)) = fresh.get(id) else {
             continue;
         };
         if model != fresh_model || reused_vector.len() != fresh_vector.len() {
             continue;
         }
         common += 1;
+        if reused_fp == fresh_fp {
+            exact_fp += 1;
+        }
         let dot = reused_vector
             .iter()
             .zip(fresh_vector)
-            .map(|(left, right)| left * right)
+            .map(|(a, b)| a * b)
             .sum::<f32>();
-        let left_norm = reused_vector.iter().map(|v| v * v).sum::<f32>().sqrt();
-        let right_norm = fresh_vector.iter().map(|v| v * v).sum::<f32>().sqrt();
-        cosine.push(dot / (left_norm * right_norm));
-        max_abs.push(
-            reused_vector
-                .iter()
-                .zip(fresh_vector)
-                .map(|(left, right)| (left - right).abs())
-                .fold(0.0_f32, f32::max),
+        let ln = reused_vector.iter().map(|v| v * v).sum::<f32>().sqrt();
+        let rn = fresh_vector.iter().map(|v| v * v).sum::<f32>().sqrt();
+        cosine.push(dot / (ln * rn));
+    }
+    println!("common={common} canonical_fingerprint_equal={exact_fp}");
+    if !cosine.is_empty() {
+        println!(
+            "mean_cosine={}",
+            cosine.iter().sum::<f32>() / cosine.len() as f32
         );
-        norm_drift.push((left_norm - right_norm).abs());
-        if crate::storage::manifest::vector_fingerprint(reused_vector)
-            == crate::storage::manifest::vector_fingerprint(fresh_vector)
-        {
-            exact_fp += 1;
-        }
     }
-
-    let mut baseline = Vec::new();
-    if let Some(fresh2) = fresh2 {
-        for (id, (model, first)) in fresh {
-            let Some((second_model, second)) = fresh2.get(id) else {
-                continue;
-            };
-            if model != second_model || first.len() != second.len() {
-                continue;
-            }
-            let dot = first
-                .iter()
-                .zip(second)
-                .map(|(left, right)| left * right)
-                .sum::<f32>();
-            let left_norm = first.iter().map(|v| v * v).sum::<f32>().sqrt();
-            let right_norm = second.iter().map(|v| v * v).sum::<f32>().sqrt();
-            baseline.push(dot / (left_norm * right_norm));
-        }
-    }
-
-    let summary = serde_json::json!({
-        "reused_entries": reused.len(),
-        "fresh_entries": fresh.len(),
-        "common": common,
-        "exact_vector_fingerprint": exact_fp,
-        "cosine_min": cosine.iter().copied().fold(f32::INFINITY, f32::min),
-        "cosine_mean": cosine.iter().sum::<f32>() / cosine.len().max(1) as f32,
-        "max_abs_max": max_abs.iter().copied().fold(0.0_f32, f32::max),
-        "norm_drift_max": norm_drift.iter().copied().fold(0.0_f32, f32::max),
-        "fresh_fresh_cosine_min": baseline.iter().copied().fold(f32::INFINITY, f32::min),
-        "fresh_fresh_cosine_mean": baseline.iter().sum::<f32>() / baseline.len().max(1) as f32,
-        "fresh_fresh_pairs": baseline.len(),
-    });
-    println!("{summary}");
 }
 
 #[test]

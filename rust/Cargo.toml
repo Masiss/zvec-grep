@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "crates/zg-engine/macros"]
+exclude = ["crates/zvec-rust"]
 default-members = ["crates/zg"]
 
 [workspace.package]
@@ -63,6 +64,9 @@ unicode-width = { version = "0.2.3", default-features = false }
 windows-spawn = "0.1.0"
 zvec-rust = "=0.8.1"
 zvec-rust-build = "=0.8.1"
+
+[patch.crates-io]
+zvec-rust = { path = "crates/zvec-rust" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

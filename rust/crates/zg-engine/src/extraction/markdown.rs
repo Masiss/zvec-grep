@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use crate::{
     EngineError,
     domain::{Content, EntityMetadata, FileFormat, MarkdownMetadata, Range},
@@ -5,8 +7,9 @@ use crate::{
 };
 
 use super::{
-    ChunkOptions, ExtractedEntity, TextRange, TextSource, chunk_options_for_metadata,
-    chunking::text_fragments, text::extract_plain_text_entities, validate_formats,
+    ChunkOptions, ExtractedEntity, ExtractionProfile, TextRange, TextSource,
+    chunk_options_for_metadata, chunking::text_fragments,
+    text::extract_plain_text_entities_profiled, validate_formats,
 };
 
 const DEFAULT_MARKDOWN_CHUNK_CHARS: usize = 3_600;
@@ -27,26 +30,55 @@ struct Section {
     breadcrumb: Vec<String>,
 }
 
+#[cfg(test)]
 pub(super) fn extract(
     source: &TextSource,
     options: ChunkOptions,
+) -> Result<Vec<ExtractedEntity>, EngineError> {
+    extract_profiled(source, options, &mut ExtractionProfile::default())
+}
+
+pub(super) fn extract_profiled(
+    source: &TextSource,
+    options: ChunkOptions,
+    profile: &mut ExtractionProfile,
 ) -> Result<Vec<ExtractedEntity>, EngineError> {
     if !source.formats.contains(&FileFormat::Markdown) {
         return Ok(Vec::new());
     }
     validate_formats(&source.formats)?;
     let (max_chars, overlap_chars) = resolve_options(options)?;
+    let structure_started = Instant::now();
     let lines = source.text.split('\n').collect::<Vec<_>>();
     let headings = scan_headings(&lines);
-    if headings.is_empty() {
-        return Ok(extract_plain_text_entities(
+    let sections = if headings.is_empty() {
+        None
+    } else {
+        Some(build_sections(&headings, &lines))
+    };
+    profile.markdown_structure = profile
+        .markdown_structure
+        .saturating_add(structure_started.elapsed());
+    profile.markdown_structure_calls = profile.markdown_structure_calls.saturating_add(1);
+    let section_capacity = sections.as_ref().map_or(0, Vec::capacity);
+    profile.record_temporary_capacity(markdown_temporary_capacity_bytes(
+        lines.capacity(),
+        &headings,
+        headings.capacity(),
+        sections.as_deref().unwrap_or_default(),
+        section_capacity,
+    ));
+    let Some(sections) = sections else {
+        return Ok(extract_plain_text_entities_profiled(
             source,
             max_chars,
             overlap_chars,
+            profile,
         ));
-    }
+    };
     let line_offsets = line_byte_offsets(&source.text);
-    let entities = build_sections(&headings, &lines)
+    let emission_started = Instant::now();
+    let entities = sections
         .into_iter()
         .enumerate()
         .map(|(index, section)| {
@@ -66,24 +98,65 @@ pub(super) fn extract(
             )
             .expect("section range refers to source")
             .to_owned();
+            let chunk_started = Instant::now();
+            let fragments = text_fragments(&content, content_max, content_overlap);
+            profile.record_chunking(chunk_started.elapsed());
             ExtractedEntity {
                 index,
                 source_range: Range::Text(range),
-                fragments: text_fragments(&content, content_max, content_overlap),
+                fragments,
                 content: Content::Text(content),
                 metadata: Some(metadata),
             }
         })
         .collect::<Vec<_>>();
+    profile.markdown_entity_emission = profile
+        .markdown_entity_emission
+        .saturating_add(emission_started.elapsed());
     if entities.is_empty() {
-        Ok(extract_plain_text_entities(
+        Ok(extract_plain_text_entities_profiled(
             source,
             max_chars,
             overlap_chars,
+            profile,
         ))
     } else {
         Ok(entities)
     }
+}
+
+fn markdown_temporary_capacity_bytes(
+    line_capacity: usize,
+    headings: &[Heading],
+    heading_capacity: usize,
+    sections: &[Section],
+    section_capacity: usize,
+) -> usize {
+    let mut bytes = line_capacity
+        .saturating_mul(std::mem::size_of::<&str>())
+        .saturating_add(heading_capacity.saturating_mul(std::mem::size_of::<Heading>()))
+        .saturating_add(section_capacity.saturating_mul(std::mem::size_of::<Section>()));
+    for heading in headings {
+        bytes = bytes.saturating_add(heading.text.capacity());
+    }
+    for section in sections {
+        bytes = bytes
+            .saturating_add(section.breadcrumb.capacity() * std::mem::size_of::<String>())
+            .saturating_add(
+                section
+                    .breadcrumb
+                    .iter()
+                    .map(String::capacity)
+                    .sum::<usize>(),
+            )
+            .saturating_add(
+                section
+                    .heading
+                    .as_ref()
+                    .map_or(0, |heading| heading.text.capacity()),
+            );
+    }
+    bytes
 }
 
 fn resolve_options(options: ChunkOptions) -> Result<(usize, usize), EngineError> {

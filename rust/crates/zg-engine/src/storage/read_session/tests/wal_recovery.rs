@@ -101,12 +101,12 @@ async fn first_search_recovers_interrupted_incremental_wal() {
         interrupted_incremental_writer(Path::new(&root));
     }
     for (cached, auto_update) in [(false, false), (true, false), (false, true), (true, true)] {
+        let cache = cache();
         let fixture = Fixture::new();
         let (_manifest, mut options) = fixture.publish();
         interrupt_incremental_write(&fixture);
         options.routes[0].query = "vineyard".into();
         options.auto_update = auto_update;
-        let cache = cache();
         let indexing = WorkspaceIndexService::new();
         let models = ModelRuntimeManager::new();
         let result = context(
@@ -118,8 +118,24 @@ async fn first_search_recovers_interrupted_incremental_wal() {
         )
         .await
         .expect("first search or automatic refresh check recovers WAL");
+        cache.close();
         assert_eq!(result.items.len(), 1, "recovered incremental content");
         assert_eq!(models.snapshot().cached_runtimes, 0, "no reindex is needed");
+        let storage = IndexStore::open(WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: fixture.storage_home.clone(),
+            embeddings: vec![schema()],
+        })
+        .expect("open recovered storage");
+        let file = storage.list_files().expect("recovered file").remove(0);
+        let rows = storage
+            .load_reusable_vectors_for_file(file.id(), &schema().model().reference())
+            .expect("recovered canonical rows");
+        assert_eq!(rows.len(), 1);
+        assert!(
+            rows.values()
+                .all(|row| row.canonical_fingerprint.len() == 32)
+        );
+        storage.close().expect("close recovered storage");
     }
 }
 

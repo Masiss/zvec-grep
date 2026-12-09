@@ -7,8 +7,11 @@ use std::{
 
 use std::sync::{Arc, Mutex};
 
+use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use zg_host_native::NativeScanner;
+
+use super::resource_profile;
 
 use crate::{
     EngineError,
@@ -56,6 +59,33 @@ use super::pipeline::{
 
 const DEFAULT_LOCAL_EMBEDDING: &str = "local/potion-code-16m-v2";
 
+fn inspect_storage_freshness(storage_path: &Path) -> Result<(bool, bool), EngineError> {
+    let entries = match std::fs::read_dir(storage_path) {
+        Ok(entries) => entries.collect::<Result<Vec<_>, _>>().map_err(|error| {
+            EngineError::storage_failure(format!(
+                "inspect index storage {}: {error}",
+                storage_path.display()
+            ))
+        })?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok((true, true));
+        }
+        Err(error) => {
+            return Err(EngineError::storage_failure(format!(
+                "inspect index storage {}: {error}",
+                storage_path.display()
+            )));
+        }
+    };
+    let fresh_storage = !entries.iter().any(|entry| {
+        entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("fragments_")
+    });
+    Ok((fresh_storage, entries.is_empty()))
+}
+
 #[derive(Clone)]
 pub(crate) struct WorkspaceIndexService {
     pub(crate) writers: crate::pipelines::indexed_search::writer::WriterContexts,
@@ -83,6 +113,7 @@ impl WorkspaceIndexService {
         models: &ModelRuntimeManager,
         mut options: IndexOptions,
     ) -> Result<IndexResult, EngineError> {
+        resource_profile::snapshot("service_index_start", json!({}));
         normalize_model_paths(&mut options)?;
         let requested_root = resolve_directory(options.root.as_deref())?;
         let layout = WorkspaceLayout::new(requested_root.join(".zvec-grep"))?;
@@ -215,6 +246,7 @@ impl WorkspaceIndexService {
             }
             prepare_build(&workspace)?;
         }
+        resource_profile::snapshot("service_run_index_start", json!({"rebuilding": rebuilding}));
         let result = self
             .run_index(
                 &workspace,
@@ -224,6 +256,10 @@ impl WorkspaceIndexService {
                 Arc::clone(&home_lock),
             )
             .await;
+        resource_profile::snapshot(
+            "service_run_index_end",
+            json!({"success": result.is_ok(), "rebuilding": rebuilding}),
+        );
         if result.is_err() && rebuilding {
             let _ = discard_build(&workspace);
         }
@@ -231,6 +267,7 @@ impl WorkspaceIndexService {
         // Every non-fast-path pass publishes, exactly as before. Skipping the
         // manifest rewrite is reserved for the read-only preflight, which has
         // proven that storage and manifest already agree.
+        resource_profile::snapshot("workspace_publish_start", json!({"rebuilding": rebuilding}));
         publish_index_state(
             workspace,
             rebuilding,
@@ -240,6 +277,7 @@ impl WorkspaceIndexService {
             &options,
             source_before_pipeline.as_deref(),
         )?;
+        resource_profile::snapshot("workspace_publish_end", json!({"rebuilding": rebuilding}));
         report_index_completion(&options, completed);
         Ok(indexed)
     }
@@ -379,6 +417,10 @@ impl WorkspaceIndexService {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "index locking, staged storage selection, pipeline execution, close, and publication order are coupled"
+    )]
     async fn run_index(
         &self,
         workspace: &Workspace,
@@ -398,26 +440,32 @@ impl WorkspaceIndexService {
         // A config-only workspace is not always marked as rebuilding, but its
         // first write still creates the index a query will use. Inspect before
         // opening storage: opening creates the native collections.
-        let fresh_storage = std::fs::read_dir(&storage_path)
-            .map(|entries| {
-                !entries.flatten().any(|entry| {
-                    entry
-                        .file_name()
-                        .to_string_lossy()
-                        .starts_with("fragments_")
-                })
-            })
-            .unwrap_or(true);
-        let storage = IndexStore::open_with_maintenance(
-            WorkspaceIndexStorageOptions::ReadWrite {
-                storage_path: storage_path.to_path_buf(),
-                embeddings: models.iter().map(|model| model.info().clone()).collect(),
-            },
-            workspace.maintenance_config().cloned(),
-        )?;
+        let (fresh_storage, storage_is_empty) = inspect_storage_freshness(storage_path)?;
+        // Enable the no-old-rows writer only for an explicitly staged rebuild
+        // or a storage directory that is truly empty before opening collections.
+        let fresh_generation = rebuilding || storage_is_empty;
+        let storage_options = WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: storage_path.to_path_buf(),
+            embeddings: models.iter().map(|model| model.info().clone()).collect(),
+        };
+        let storage = if fresh_generation {
+            IndexStore::open_for_bulk_ingestion(
+                storage_options,
+                workspace.maintenance_config().cloned(),
+            )?
+        } else {
+            IndexStore::open_with_maintenance(
+                storage_options,
+                workspace.maintenance_config().cloned(),
+            )?
+        };
         if rebuilding || fresh_storage {
             storage.force_maintenance()?;
         }
+        resource_profile::snapshot(
+            "storage_opened",
+            json!({"fresh_generation": fresh_generation, "storage_is_empty": storage_is_empty}),
+        );
         let writer = self.writers.register(
             crate::pipelines::indexed_search::writer::WriterSession::new(
                 storage,
@@ -487,8 +535,13 @@ impl WorkspaceIndexService {
         }
         // Flush writes and close storage before the active manifest can select
         // the completed generation.
+        resource_profile::snapshot("storage_close_start", json!({}));
         writer.retire().await;
         let close_result = writer.session.storage.close();
+        resource_profile::snapshot(
+            "storage_close_end",
+            json!({"success": close_result.is_ok()}),
+        );
         let indexed = result?;
         close_result?;
         if options
@@ -1468,7 +1521,36 @@ mod tests {
         domain::{IndexState, Workspace, WorkspaceLayout, model::Device},
     };
 
-    use super::{ModelRuntimeManager, WorkspaceIndexService};
+    use super::{ModelRuntimeManager, WorkspaceIndexService, inspect_storage_freshness};
+
+    #[test]
+    fn bulk_freshness_requires_a_missing_or_empty_storage_directory() {
+        let temporary = tempdir().expect("temporary root");
+        let missing = temporary.path().join("missing");
+        assert_eq!(
+            inspect_storage_freshness(&missing).expect("missing"),
+            (true, true)
+        );
+
+        let storage = temporary.path().join("storage");
+        std::fs::create_dir(&storage).expect("empty storage");
+        assert_eq!(
+            inspect_storage_freshness(&storage).expect("empty"),
+            (true, true)
+        );
+
+        std::fs::write(storage.join("schema.json"), "{}").expect("existing data");
+        assert_eq!(
+            inspect_storage_freshness(&storage).expect("non-empty"),
+            (true, false)
+        );
+
+        std::fs::write(storage.join("fragments_fixture"), "collection").expect("fragment table");
+        assert_eq!(
+            inspect_storage_freshness(&storage).expect("fragment table"),
+            (false, false)
+        );
+    }
 
     #[test]
     fn normalizes_selected_model_cache_paths() {

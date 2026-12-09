@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use super::*;
 use crate::domain::model::EmbeddingMetric;
 use crate::domain::{
@@ -30,6 +32,22 @@ fn model() -> EmbeddingModelInfo {
         None,
     )
     .expect("valid embedding metadata")
+}
+
+fn assert_no_wal_files(root: &Path) {
+    for entry in std::fs::read_dir(root).expect("read storage directory") {
+        let path = entry.expect("read storage entry").path();
+        if path.is_dir() {
+            assert_no_wal_files(&path);
+        } else {
+            assert_ne!(
+                path.extension().and_then(|extension| extension.to_str()),
+                Some("wal"),
+                "fresh staged collection unexpectedly created a WAL: {}",
+                path.display()
+            );
+        }
+    }
 }
 
 fn metadata_store(path: &Path) -> IndexStore {
@@ -151,10 +169,386 @@ fn metadata_fragments(
             model: "fixture/fixture".into(),
             entity_id: owner.id().clone(),
             fragment_id: fragment.id.clone(),
+            input_fingerprint: crate::utils::sha256_hex(fragment.id.as_str().as_bytes()),
             vector,
+            vector_reused: false,
         })
         .collect();
     (source, vec![owner], entries)
+}
+
+#[cfg(target_os = "linux")]
+fn proc_memory_field<'a>(contents: &'a str, name: &str) -> &'a str {
+    contents
+        .lines()
+        .find_map(|line| line.strip_prefix(name).map(str::trim))
+        .unwrap_or("unavailable")
+}
+
+#[cfg(target_os = "linux")]
+fn process_memory_snapshot() -> String {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let rollup = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap_or_default();
+    format!(
+        "rss_kib={} pss_kib={} swap_kib={}",
+        proc_memory_field(&status, "VmRSS:"),
+        proc_memory_field(&rollup, "Pss:"),
+        proc_memory_field(&status, "VmSwap:"),
+    )
+}
+
+#[cfg(not(target_os = "linux"))]
+fn process_memory_snapshot() -> String {
+    "rss_kib=unavailable pss_kib=unavailable swap_kib=unavailable".into()
+}
+
+#[test]
+#[ignore = "controlled native bulk-writer batch-size probe; run explicitly with resource receipts"]
+fn probe_bulk_writer_batch_sizes() {
+    const FILES: usize = 128;
+    const FRAGMENTS_PER_FILE: usize = 16;
+    const SOURCE_BYTES: usize = 2_048;
+    let cases = [
+        (8, 1_024),
+        (16, 1_024),
+        (32, 1_024),
+        (64, 1_024),
+        (64, 512),
+        (64, 2_048),
+    ];
+    let mut manifest = Vec::new();
+    for file_index in 0..FILES {
+        let prefix = format!("probe file {file_index:05} ");
+        manifest.extend_from_slice(prefix.as_bytes());
+        manifest.extend(std::iter::repeat_n(b'x', SOURCE_BYTES - prefix.len()));
+    }
+    let corpus_hash = crate::utils::sha256_hex(&manifest);
+    eprintln!(
+        "BULK_PROBE dataset=v1 sha256={corpus_hash} files={FILES} fragments_per_file={FRAGMENTS_PER_FILE} source_bytes={SOURCE_BYTES} cases={cases:?}"
+    );
+
+    for (file_limit, document_limit) in cases {
+        let memory_before = process_memory_snapshot();
+        let temporary = tempfile::tempdir().expect("probe storage root");
+        let store = IndexStore::open_for_bulk_ingestion(
+            WorkspaceIndexStorageOptions::ReadWrite {
+                storage_path: temporary.path().to_path_buf(),
+                embeddings: vec![model()],
+            },
+            None,
+        )
+        .expect("probe store");
+        let paths = (0..FILES)
+            .map(|index| PathBuf::from(format!("probe/file-{index:05}.txt")))
+            .collect::<Vec<_>>();
+        let ids = store
+            .resolve_file_ids(&paths)
+            .expect("allocate probe file IDs");
+        let records = ids
+            .into_iter()
+            .zip(paths)
+            .enumerate()
+            .map(|(index, (id, path))| {
+                let prefix = format!("probe file {index:05} ");
+                let text = format!("{prefix}{}", "x".repeat(SOURCE_BYTES - prefix.len()));
+                let content_hash = crate::utils::sha256_hex(text.as_bytes());
+                let content = Content::Text(text);
+                let entity_id = EntityId::new(id, &content, Range::Full).expect("probe entity ID");
+                let fragments = (0..FRAGMENTS_PER_FILE)
+                    .map(|ordinal| EntityFragment {
+                        id: FragmentId::new(
+                            &entity_id,
+                            u32::try_from(ordinal).expect("probe fragment ordinal"),
+                        ),
+                        range: Range::Byte(
+                            ByteRange::new(
+                                u64::try_from(ordinal * SOURCE_BYTES / FRAGMENTS_PER_FILE)
+                                    .expect("probe range start"),
+                                u64::try_from((ordinal + 1) * SOURCE_BYTES / FRAGMENTS_PER_FILE)
+                                    .expect("probe range end"),
+                            )
+                            .expect("probe fragment range"),
+                        ),
+                    })
+                    .collect::<Vec<_>>();
+                let entity = Entity::new(
+                    entity_id.clone(),
+                    id,
+                    Range::Full,
+                    content,
+                    None,
+                    fragments.clone(),
+                )
+                .expect("probe entity");
+                let entries = fragments
+                    .into_iter()
+                    .enumerate()
+                    .map(|(ordinal, fragment)| IndexedFragment {
+                        entity_id: entity_id.clone(),
+                        fragment_id: fragment.id,
+                        model: "fixture/fixture".into(),
+                        input_fingerprint: String::new(),
+                        vector: vec![0.0, 1.0, 0.0],
+                        fts_text: format!("probe file {index:05} fragment {ordinal:02}"),
+                        vector_reused: false,
+                    })
+                    .collect::<Vec<_>>();
+                let file = FileRecord::new(
+                    id,
+                    SourcePath::new(path).expect("probe source path"),
+                    FileSnapshot {
+                        size_bytes: SOURCE_BYTES as u64,
+                        modified_epoch_ms: None,
+                        content_hash: Some(content_hash),
+                    },
+                    FileIndexStatus::Indexed {
+                        indexed_epoch_ms: 1,
+                        entity_count: 1,
+                    },
+                )
+                .expect("probe file");
+                (file, vec![entity], entries)
+            })
+            .collect::<Vec<_>>();
+        let graph = FileGraphResult::default();
+        let mut ingest_micros = Vec::new();
+        let mut batch_files = Vec::new();
+        let mut batch_documents = Vec::new();
+        let ingest_started = Instant::now();
+        let mut start = 0;
+        while start < records.len() {
+            let mut end = start;
+            let mut documents = 0;
+            while end < records.len() {
+                let row = &records[end];
+                documents += 1 + row.1.len() + row.2.len();
+                end += 1;
+                if end - start >= file_limit || documents >= document_limit {
+                    break;
+                }
+            }
+            let inputs = records[start..end]
+                .iter()
+                .map(|(file, entities, entries)| BulkIngestFile {
+                    file,
+                    entities,
+                    entries,
+                    graph: &graph,
+                })
+                .collect::<Vec<_>>();
+            let batch_started = Instant::now();
+            let results = store.bulk_ingest_files(&inputs).expect("bulk batch");
+            assert!(results.into_iter().all(|result| result.is_ok()));
+            ingest_micros.push(
+                u64::try_from(batch_started.elapsed().as_micros())
+                    .expect("short probe batch duration fits u64 microseconds"),
+            );
+            batch_files.push(end - start);
+            batch_documents.push(documents);
+            start = end;
+        }
+        let ingest_elapsed = ingest_started.elapsed();
+        let finalize_started = Instant::now();
+        store
+            .force_maintenance()
+            .expect("force fresh-build maintenance");
+        store
+            .finalize_writes_detailed()
+            .expect("finalize probe index");
+        let finalize_elapsed = finalize_started.elapsed();
+        let close_started = Instant::now();
+        store.close().expect("close probe index");
+        let close_elapsed = close_started.elapsed();
+        let memory_after = process_memory_snapshot();
+        ingest_micros.sort_unstable();
+        let percentile = |percent: usize| ingest_micros[(ingest_micros.len() - 1) * percent / 100];
+        eprintln!(
+            "BULK_PROBE_RESULT files_limit={file_limit} documents_limit={document_limit} batches={} batch_files_min={} batch_files_max={} batch_documents_min={} batch_documents_max={} ingest_ms={} batch_p50_us={} batch_p95_us={} finalize_ms={} close_ms={} memory_before=[{memory_before}] memory_after=[{memory_after}]",
+            ingest_micros.len(),
+            batch_files.iter().min().unwrap_or(&0),
+            batch_files.iter().max().unwrap_or(&0),
+            batch_documents.iter().min().unwrap_or(&0),
+            batch_documents.iter().max().unwrap_or(&0),
+            ingest_elapsed.as_millis(),
+            percentile(50),
+            percentile(95),
+            finalize_elapsed.as_millis(),
+            close_elapsed.as_millis(),
+        );
+    }
+}
+
+#[test]
+fn fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_limit() {
+    let temporary = tempfile::tempdir().expect("temporary storage");
+    let store = IndexStore::open_for_bulk_ingestion(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: temporary.path().to_path_buf(),
+            embeddings: vec![model()],
+        },
+        None,
+    )
+    .expect("fresh-build store");
+    let file_id = store
+        .resolve_file_ids(&[PathBuf::from("large.rs")])
+        .expect("allocate file ID")[0];
+    let mut source = file(file_id.get(), "large.rs");
+    source
+        .set_index_status(FileIndexStatus::NotIndexed)
+        .expect("fresh file starts unindexed");
+    let row_count = BULK_INGEST_NATIVE_ROW_LIMIT + 17;
+    let mut entities = Vec::with_capacity(row_count);
+    let mut entries = Vec::with_capacity(row_count);
+    for ordinal in 0..row_count {
+        let content = Content::Text(format!("bounded entity {ordinal}"));
+        let entity_id = EntityId::new(source.id(), &content, Range::Full).expect("entity ID");
+        let fragment = EntityFragment {
+            id: FragmentId::new(&entity_id, 0),
+            range: Range::Full,
+        };
+        entities.push(
+            Entity::new(
+                entity_id.clone(),
+                source.id(),
+                Range::Full,
+                content,
+                None,
+                vec![fragment.clone()],
+            )
+            .expect("entity"),
+        );
+        entries.push(IndexedFragment {
+            entity_id,
+            fragment_id: fragment.id,
+            model: "fixture/fixture".into(),
+            input_fingerprint: String::new(),
+            vector: vec![0.0, 1.0, 0.0],
+            fts_text: format!("boundedmarker {ordinal}"),
+            vector_reused: false,
+        });
+    }
+    let graph = FileGraphResult::default();
+    let input = BulkIngestFile {
+        file: &source,
+        entities: &entities,
+        entries: &entries,
+        graph: &graph,
+    };
+
+    let result = store
+        .bulk_ingest_files(&[input])
+        .expect("large file is ingested in bounded native-doc slices");
+
+    assert_eq!(result.len(), 1);
+    assert!(result[0].is_ok());
+    assert!(matches!(
+        store.list_files().expect("stored file")[0].index_status(),
+        FileIndexStatus::Indexed { entity_count, .. } if *entity_count == row_count as u64
+    ));
+    assert_eq!(
+        store
+            .search_fts("boundedmarker", row_count + 1, None)
+            .expect("search indexed rows")
+            .len(),
+        row_count
+    );
+    store.close().expect("close build store");
+}
+
+#[test]
+fn fresh_build_bulk_ingestion_writes_multiple_files_without_replacement() {
+    let temporary = tempfile::tempdir().expect("temporary storage");
+    let store = IndexStore::open_for_bulk_ingestion(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: temporary.path().to_path_buf(),
+            embeddings: vec![model()],
+        },
+        None,
+    )
+    .expect("fresh-build store");
+    let paths = [
+        PathBuf::from("a.txt"),
+        PathBuf::from("b.txt"),
+        PathBuf::from("c.txt"),
+    ];
+    let file_ids = store.resolve_file_ids(&paths).expect("allocate file IDs");
+    let mut rows = Vec::new();
+    for (position, (id, path)) in file_ids
+        .into_iter()
+        .zip(["a.txt", "b.txt", "c.txt"])
+        .enumerate()
+    {
+        let mut source = file(id.get(), path);
+        source
+            .set_index_status(FileIndexStatus::NotIndexed)
+            .expect("fresh source starts unindexed");
+        let content = Content::Text(format!("bulk source {id}"));
+        let entity_id = EntityId::new(source.id(), &content, Range::Full).expect("entity ID");
+        let fragment = EntityFragment {
+            id: FragmentId::new(&entity_id, 0),
+            range: Range::Full,
+        };
+        let entity = Entity::new(
+            entity_id.clone(),
+            source.id(),
+            Range::Full,
+            content,
+            None,
+            vec![fragment.clone()],
+        )
+        .expect("entity");
+        let entry = IndexedFragment {
+            entity_id,
+            fragment_id: fragment.id,
+            model: "fixture/fixture".into(),
+            input_fingerprint: String::new(),
+            vector: if position == 1 {
+                vec![1.0]
+            } else {
+                vec![1.0, 0.0, 0.0]
+            },
+            fts_text: format!("bulk source {id}"),
+            vector_reused: false,
+        };
+        rows.push((source, vec![entity], vec![entry]));
+    }
+    let empty_graph = FileGraphResult::default();
+    let inputs = rows
+        .iter()
+        .map(|(file, entities, entries)| BulkIngestFile {
+            file,
+            entities,
+            entries,
+            graph: &empty_graph,
+        })
+        .collect::<Vec<_>>();
+
+    let result = store.bulk_ingest_files(&inputs).expect("bulk write");
+
+    assert_no_wal_files(temporary.path());
+    store.finalize_writes().expect("flush WAL-free staged rows");
+    assert_no_wal_files(temporary.path());
+    assert_eq!(result.len(), 3);
+    assert!(result[0].is_ok());
+    assert!(result[1].is_err(), "invalid vector is isolated to its file");
+    assert!(result[2].is_ok());
+    let stored_files = store.list_files().expect("stored files");
+    assert_eq!(stored_files.len(), 2);
+    assert!(stored_files.iter().all(|file| matches!(
+        file.index_status(),
+        FileIndexStatus::Indexed {
+            entity_count: 1,
+            ..
+        }
+    )));
+    assert_eq!(
+        store
+            .search_fts("bulk", 10, None)
+            .expect("bulk search")
+            .len(),
+        2
+    );
+    store.close().expect("close build store");
 }
 
 fn assert_projection(store: &IndexStore, entry: &IndexedFragment) {
@@ -624,6 +1018,53 @@ fn interrupted_replacements_remain_readable_and_retry_removes_stale_fragments() 
     let new_hits = store.search_fts("Harvest", 10, None).expect("new results");
     assert_eq!(new_hits.len(), 1);
     assert_eq!(new_hits[0].entity_id, *replacement[0].id());
+}
+
+#[test]
+fn delta_write_set_skips_only_verified_identical_fragment_projections() {
+    let home = tempfile::tempdir().expect("storage");
+    let store = metadata_store(home.path());
+    let (source, entities, entries) = metadata_fragments(0, "owner");
+    store
+        .apply_fixture_records(&source, &entities, &entries)
+        .expect("initial file");
+
+    let inspect_write_set = |entries: &[super::super::types::IndexedFragment]| {
+        store
+            .write(|state| {
+                let directories = state.directories.ensure(source.relative_path())?;
+                let mut projections =
+                    super::Fragments::prepare(&source, &entities, entries, &directories)?;
+                let reusable = entries.iter().filter(|entry| entry.vector_reused).fold(
+                    std::collections::BTreeMap::<String, std::collections::HashSet<String>>::new(),
+                    |mut by_model, entry| {
+                        by_model
+                            .entry(entry.model.clone())
+                            .or_default()
+                            .insert(entry.fragment_id.as_str().to_owned());
+                        by_model
+                    },
+                );
+                state
+                    .fragments
+                    .retain_unchanged(&mut projections, &reusable)?;
+                Ok(projections.values().map(Vec::len).sum::<usize>())
+            })
+            .expect("plan fragment delta")
+    };
+
+    let mut reused = entries.clone();
+    for entry in &mut reused {
+        entry.vector_reused = true;
+    }
+    assert_eq!(inspect_write_set(&reused), 0);
+
+    reused[0].fts_text.push_str(" changed");
+    assert_eq!(inspect_write_set(&reused), 1);
+
+    reused[0].fts_text = entries[0].fts_text.clone();
+    reused[0].vector_reused = false;
+    assert_eq!(inspect_write_set(&reused), 1);
 }
 
 #[test]

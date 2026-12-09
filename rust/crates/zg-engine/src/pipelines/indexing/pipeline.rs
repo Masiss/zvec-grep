@@ -10,6 +10,9 @@ use std::{
 
 use async_trait::async_trait;
 use futures_util::{StreamExt, stream::FuturesUnordered};
+use serde_json::json;
+
+use super::resource_profile;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use zg_host_native::{
@@ -19,6 +22,9 @@ use zg_host_native::{
 
 #[cfg(test)]
 use zg_host_native::ScanSnapshot;
+
+#[cfg(test)]
+use crate::extraction::extract_for_indexing;
 
 use crate::{
     EngineError, ErrorSite,
@@ -40,7 +46,7 @@ use crate::{
         model::{EmbeddingModelInfo, EmbeddingPurpose, EmbeddingResult},
     },
     extraction::{
-        ExtractedEntity, SourceKind, TextSource, extract_for_indexing, source_kind,
+        ExtractedEntity, SourceKind, TextSource, extract_for_indexing_profiled, source_kind,
         vector_content_for_fragment,
     },
     file_selection::ScanPolicy,
@@ -48,13 +54,20 @@ use crate::{
         EmbeddingConcurrencyDefaults, EmbeddingOptions, EmbeddingPrepareOptions, ModelError,
         ModelRuntimeLease,
     },
-    storage::{manifest::FileManifest, types::IndexedFragment},
+    storage::types::{BULK_INGEST_NATIVE_ROW_LIMIT, BulkIngestFile, IndexedFragment},
     utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
 };
 
 use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
 
 const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
+const BULK_INGEST_FILE_LIMIT: usize = 32;
+// Hard limits for one source file and the prepared Rust payload retained by one
+// indexing window. These are payload budgets, not an RSS cap; native allocations
+// and parser scratch outside the accounted values remain additional memory.
+const INDEX_PIPELINE_SOURCE_WINDOW_BYTES: u64 = 64 * 1024 * 1024;
+const INDEX_PIPELINE_PREPARED_FILE_BYTES: usize = 256 * 1024 * 1024;
+const INDEX_PIPELINE_PREPARED_WINDOW_BYTES: usize = 512 * 1024 * 1024;
 // All default file-size limits are at least this large.
 const MIN_DEFAULT_FILE_SIZE_BYTES: u64 = 1024 * 1024;
 const EMBEDDING_TRANSIENT_MAX_RETRIES: usize = 3;
@@ -149,6 +162,10 @@ pub(crate) async fn index_workspace(
 ) -> Result<IndexResult, EngineError> {
     validate_context(context)?;
     let started = Instant::now();
+    resource_profile::snapshot(
+        "index_pipeline_start",
+        json!({"source_root": context.workspace.source_root().display().to_string()}),
+    );
     let mut timings = TimingCollector::default();
     let mut model_prepared = false;
 
@@ -199,6 +216,7 @@ pub(crate) async fn index_workspace(
             embedding: None,
         },
     );
+    resource_profile::snapshot("finalize_start", json!({}));
     let finalize_started = Instant::now();
     let optimize_stages = context
         .storage
@@ -211,6 +229,10 @@ pub(crate) async fn index_workspace(
             }
         })?;
     timings.record("index_optimize", finalize_started.elapsed(), 1);
+    resource_profile::snapshot(
+        "finalize_end",
+        json!({"elapsed_us": finalize_started.elapsed().as_micros()}),
+    );
     // Stages run sequentially. Fragment maintenance happens outside the store
     // state lock; scalar maintenance holds it. Durations are wall durations,
     // not additive shares of `index_optimize`.
@@ -219,6 +241,17 @@ pub(crate) async fn index_workspace(
     }
 
     let result = build_index_result(&passes, started.elapsed(), timings);
+    resource_profile::snapshot(
+        "index_pipeline_result_ready",
+        json!({
+            "elapsed_us": started.elapsed().as_micros(),
+            "files_scanned": result.files_scanned,
+            "files_added": result.files_added,
+            "files_modified": result.files_modified,
+            "files_failed": result.files_failed,
+            "entities_created": result.entities_created,
+        }),
+    );
     if result.files_failed > 0 {
         report(
             context,
@@ -340,18 +373,14 @@ struct IndexWriteStats {
     entities_created: usize,
     failed_files: Vec<PathBuf>,
     failed_reasons: Vec<String>,
-    reconcile_manifest_loads: usize,
-    reconcile_manifest_hit_files: usize,
-    reconcile_manifest_miss_files: usize,
+    reconcile_row_reads: usize,
+    reconcile_row_hit_files: usize,
+    reconcile_row_miss_files: usize,
     reconcile_vectors_reused: usize,
     reconcile_content_addressed_reused: usize,
     reconcile_embeddings_computed: usize,
-    reconcile_manifest_publishes: usize,
-    reconcile_manifest_load_micros: u64,
+    reconcile_row_read_micros: u64,
     reconcile_vector_fetch_micros: u64,
-    reconcile_manifest_publish_micros: u64,
-    reconcile_manifest_readback_micros: u64,
-    reconcile_manifest_readback_storage_calls: usize,
     embedding_requests: usize,
     embedding_unique_inputs: usize,
     embedding_cross_file_duplicates: usize,
@@ -575,6 +604,15 @@ async fn run_index_pass(
         },
     );
 
+    resource_profile::snapshot(
+        "scan_diff_complete",
+        json!({
+            "files_scanned": diff.files_scanned,
+            "candidates": diff.candidates.len(),
+            "deleted": diff.deleted.len(),
+            "unchanged": diff.unchanged,
+        }),
+    );
     let control = task_control(context.signal.clone());
     let delete_started = Instant::now();
     delete_stale_files(context, &diff.deleted)?;
@@ -584,6 +622,10 @@ async fn run_index_pass(
         diff.deleted.len(),
     );
 
+    resource_profile::snapshot(
+        "candidate_ingest_start",
+        json!({"candidates": diff.candidates.len()}),
+    );
     let stats = index_candidates(
         context,
         &control,
@@ -593,6 +635,15 @@ async fn run_index_pass(
         model_prepared,
     )
     .await?;
+    resource_profile::snapshot(
+        "candidate_ingest_end",
+        json!({
+            "files_indexed": stats.files_indexed,
+            "files_failed": stats.files_failed,
+            "embedding_requests": stats.embedding_requests,
+            "embedding_unique_inputs": stats.embedding_unique_inputs,
+        }),
+    );
     for file in &stats.skipped_files {
         *skipped_counts.entry("binary".to_owned()).or_default() += 1;
         skipped.push(file.clone());
@@ -619,9 +670,6 @@ fn delete_stale_files(
                 file.relative_path().display()
             ))
         })?;
-        if let Err(error) = context.storage.delete_embedding_manifest(file.id()) {
-            tracing::warn!(file_id = file.id().get(), %error, "cannot delete reconciliation manifest");
-        }
     }
     Ok(())
 }
@@ -648,6 +696,111 @@ fn resolve_scanned_identities(
         scan.id = Some(id);
     }
     Ok(())
+}
+
+fn source_file_exceeds_pipeline_limit(source_bytes: u64) -> bool {
+    source_bytes > INDEX_PIPELINE_SOURCE_WINDOW_BYTES
+}
+
+fn pipeline_window_needs_drain(current_bytes: u64, next_bytes: u64, has_candidates: bool) -> bool {
+    has_candidates && current_bytes.saturating_add(next_bytes) > INDEX_PIPELINE_SOURCE_WINDOW_BYTES
+}
+
+fn prepared_file_exceeds_pipeline_limit(prepared_bytes: usize) -> bool {
+    prepared_bytes > INDEX_PIPELINE_PREPARED_FILE_BYTES
+}
+
+fn prepared_window_needs_drain(current_bytes: usize) -> bool {
+    current_bytes.saturating_add(INDEX_PIPELINE_PREPARED_FILE_BYTES)
+        > INDEX_PIPELINE_PREPARED_WINDOW_BYTES
+}
+
+fn content_payload_bytes(content: &Content) -> usize {
+    match content {
+        Content::Text(text) | Content::Code(text) => text.capacity(),
+        Content::Image(image) => image.data().len(),
+    }
+}
+
+fn metadata_payload_bytes(metadata: &EntityMetadata) -> usize {
+    let strings = match metadata {
+        EntityMetadata::Code(metadata) => [
+            metadata.symbol_name.as_ref(),
+            metadata.scope.as_ref(),
+            metadata.signature.as_ref(),
+            metadata.documentation.as_ref(),
+        ],
+        EntityMetadata::Markdown(metadata) => [
+            metadata.heading.as_ref(),
+            metadata.scope.as_ref(),
+            None,
+            None,
+        ],
+    };
+    strings.into_iter().flatten().map(String::capacity).sum()
+}
+
+fn prepared_payload_bytes(
+    extraction_bytes: usize,
+    entities: &[Entity],
+    entity_capacity: usize,
+    fragments: &[PreparedFragment],
+    fragment_capacity: usize,
+    embedding_models: &[&dyn IndexEmbeddingRuntime],
+) -> usize {
+    let entity_bytes = entities.iter().fold(
+        entity_capacity * std::mem::size_of::<Entity>(),
+        |total, entity| {
+            total
+                .saturating_add(entity.id().as_str().len())
+                .saturating_add(content_payload_bytes(entity.content()))
+                .saturating_add(entity.fragments().len() * std::mem::size_of::<EntityFragment>())
+                .saturating_add(
+                    entity
+                        .fragments()
+                        .iter()
+                        .map(|fragment| fragment.id.as_str().len())
+                        .sum::<usize>(),
+                )
+                .saturating_add(entity.metadata().map_or(0, metadata_payload_bytes))
+        },
+    );
+    let fragment_bytes = fragments.iter().fold(
+        fragment_capacity * std::mem::size_of::<PreparedFragment>(),
+        |total, fragment| {
+            let vector_bytes = fragment.reusable_vector.as_ref().map_or_else(
+                || {
+                    embedding_models
+                        .iter()
+                        .find(|runtime| runtime.info().model().reference() == fragment.model)
+                        .map_or(0, |runtime| {
+                            runtime.info().dimension() * std::mem::size_of::<f32>()
+                        })
+                },
+                |vector| vector.capacity() * std::mem::size_of::<f32>(),
+            );
+            total
+                .saturating_add(fragment.model.capacity())
+                .saturating_add(fragment.entity_id.as_str().len())
+                .saturating_add(fragment.fragment_id.as_str().len())
+                .saturating_add(
+                    fragment.embedding_content.capacity() * std::mem::size_of::<Content>(),
+                )
+                .saturating_add(
+                    fragment
+                        .embedding_content
+                        .iter()
+                        .map(content_payload_bytes)
+                        .sum::<usize>(),
+                )
+                .saturating_add(fragment.embedding_fingerprint.capacity())
+                .saturating_add(fragment.fts_text.capacity())
+                .saturating_add(vector_bytes)
+        },
+    );
+    extraction_bytes
+        .saturating_add(entity_bytes)
+        .saturating_add(fragment_bytes)
 }
 
 fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> DiffPlan {
@@ -766,6 +919,8 @@ struct PreparedFragment {
     /// A stored vector whose manifest fingerprint proves the same embedding
     /// input, model identity, and fragment ordinal.
     reusable_vector: Option<Vec<f32>>,
+    /// Set only when that verified vector came from this exact fragment key.
+    reusable_same_identity: bool,
 }
 
 impl PreparedFile {
@@ -779,16 +934,13 @@ impl PreparedFile {
 
 #[derive(Clone, Copy, Default)]
 struct ReconcileStats {
-    manifest_loaded: bool,
-    manifest_hit: bool,
+    rows_loaded: bool,
+    rows_hit: bool,
     vectors_reused: usize,
     content_addressed_reused: usize,
     embeddings_computed: usize,
-    manifest_load_micros: u64,
+    row_read_micros: u64,
     vector_fetch_micros: u64,
-    manifest_publish_micros: u64,
-    manifest_readback_micros: u64,
-    manifest_readback_storage_calls: usize,
 }
 
 struct PreparedFile {
@@ -797,6 +949,16 @@ struct PreparedFile {
     fragments: Vec<PreparedFragment>,
     graph: FileGraphResult,
     reconcile: ReconcileStats,
+    prepared_payload_bytes: usize,
+}
+
+struct PendingFileCommit {
+    file: FileRecord,
+    entities: Vec<Entity>,
+    entries: Vec<IndexedFragment>,
+    graph: FileGraphResult,
+    reconcile: ReconcileStats,
+    public_entities: usize,
 }
 
 enum PreparedCandidate {
@@ -855,6 +1017,11 @@ async fn index_candidates_inner<'context>(
     let mut stats = IndexWriteStats::default();
     let mut current_batch = Vec::new();
     let mut current_fragments = 0;
+    let mut bulk_commits = Vec::new();
+    let mut bulk_documents = 0;
+    let mut window_source_bytes = 0_u64;
+    let mut window_prepared_bytes = 0_usize;
+    let mut window_has_candidates = false;
 
     report_indexing(
         context,
@@ -868,6 +1035,56 @@ async fn index_candidates_inner<'context>(
     let candidates = std::mem::take(&mut diff.candidates);
     for mut candidate in candidates {
         throw_if_cancelled(context.signal.as_ref())?;
+        let candidate_source_bytes = candidate.scanned.discovered.size_bytes.max(1);
+        if source_file_exceeds_pipeline_limit(candidate_source_bytes) {
+            return Err(EngineError::invalid_argument(format!(
+                "source file exceeds the indexing pipeline's {} MiB per-file byte limit: {}",
+                INDEX_PIPELINE_SOURCE_WINDOW_BYTES / (1024 * 1024),
+                candidate.scanned.relative_path.display(),
+            )));
+        }
+        if pipeline_window_needs_drain(
+            window_source_bytes,
+            candidate_source_bytes,
+            window_has_candidates,
+        ) || prepared_window_needs_drain(window_prepared_bytes)
+        {
+            if !current_batch.is_empty() {
+                ensure_model_prepared(context, model_prepared).await?;
+                push_embedding(
+                    running,
+                    std::mem::take(&mut current_batch),
+                    context,
+                    Arc::clone(&scheduler),
+                );
+                current_fragments = 0;
+            }
+            while let Some(outcome) = running.next().await {
+                apply_embedding_outcome(
+                    context,
+                    diff,
+                    progress_base,
+                    timings,
+                    &mut stats,
+                    &mut bulk_commits,
+                    &mut bulk_documents,
+                    outcome,
+                )?;
+            }
+            flush_bulk_commits(
+                context,
+                diff,
+                progress_base,
+                timings,
+                &mut stats,
+                &mut bulk_commits,
+                &mut bulk_documents,
+            )?;
+            window_source_bytes = 0;
+            window_prepared_bytes = 0;
+        }
+        window_source_bytes = window_source_bytes.saturating_add(candidate_source_bytes);
+        window_has_candidates = true;
         report_indexing(
             context,
             &stats,
@@ -883,7 +1100,7 @@ async fn index_candidates_inner<'context>(
         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
             Err(error)
         } else {
-            prepare_candidate(context, control, &candidate).await
+            prepare_candidate(context, control, &candidate, timings).await
         };
         timings.record("index_prepare", prepare_started.elapsed(), 1);
         throw_if_cancelled(context.signal.as_ref())?;
@@ -936,13 +1153,37 @@ async fn index_candidates_inner<'context>(
                 continue;
             }
         };
+        if prepared_file_exceeds_pipeline_limit(prepared.prepared_payload_bytes) {
+            return Err(EngineError::resource_busy(format!(
+                "prepared data for {} exceeds the indexing pipeline's {} MiB per-file byte limit ({} bytes)",
+                prepared.file.relative_path().display(),
+                INDEX_PIPELINE_PREPARED_FILE_BYTES / (1024 * 1024),
+                prepared.prepared_payload_bytes,
+            )));
+        }
+        window_prepared_bytes =
+            window_prepared_bytes.saturating_add(prepared.prepared_payload_bytes);
 
         let pending_embeddings = prepared.pending_embedding_count();
         if prepared.fragments.is_empty() || pending_embeddings == 0 {
-            let commit_started = Instant::now();
-            let detail = commit_file(context.storage, prepared, Vec::new(), &mut stats)?;
-            timings.record("index_commit", commit_started.elapsed(), 1);
-            report_indexing(context, &stats, diff, progress_base, Some(detail), None);
+            if context.storage.is_fresh_build() {
+                let commit = prepare_file_commit(prepared, Vec::new())?;
+                queue_bulk_commit(
+                    context,
+                    diff,
+                    progress_base,
+                    timings,
+                    &mut stats,
+                    &mut bulk_commits,
+                    &mut bulk_documents,
+                    commit,
+                )?;
+            } else {
+                let commit_started = Instant::now();
+                let detail = commit_file(context.storage, prepared, Vec::new(), &mut stats)?;
+                timings.record("index_commit", commit_started.elapsed(), 1);
+                report_indexing(context, &stats, diff, progress_base, Some(detail), None);
+            }
             continue;
         }
 
@@ -987,7 +1228,16 @@ async fn index_candidates_inner<'context>(
         if running.len() >= scheduler.task_concurrency()
             && let Some(outcome) = running.next().await
         {
-            apply_embedding_outcome(context, diff, progress_base, timings, &mut stats, outcome)?;
+            apply_embedding_outcome(
+                context,
+                diff,
+                progress_base,
+                timings,
+                &mut stats,
+                &mut bulk_commits,
+                &mut bulk_documents,
+                outcome,
+            )?;
         }
     }
 
@@ -996,8 +1246,26 @@ async fn index_candidates_inner<'context>(
         push_embedding(running, current_batch, context, Arc::clone(&scheduler));
     }
     while let Some(outcome) = running.next().await {
-        apply_embedding_outcome(context, diff, progress_base, timings, &mut stats, outcome)?;
+        apply_embedding_outcome(
+            context,
+            diff,
+            progress_base,
+            timings,
+            &mut stats,
+            &mut bulk_commits,
+            &mut bulk_documents,
+            outcome,
+        )?;
     }
+    flush_bulk_commits(
+        context,
+        diff,
+        progress_base,
+        timings,
+        &mut stats,
+        &mut bulk_commits,
+        &mut bulk_documents,
+    )?;
     throw_if_cancelled(context.signal.as_ref())?;
     Ok(stats)
 }
@@ -1011,6 +1279,10 @@ async fn ensure_model_prepared(
     }
     throw_if_cancelled(context.signal.as_ref())?;
     let model = context.embedding_models[0];
+    resource_profile::snapshot(
+        "model_prepare_start",
+        json!({"model": model.info().model().reference()}),
+    );
     model
         .prepare(
             EmbeddingPrepareOptions {
@@ -1029,6 +1301,7 @@ async fn ensure_model_prepared(
                 .into_engine_error()
         })?;
     throw_if_cancelled(context.signal.as_ref())?;
+    resource_profile::snapshot("model_prepare_end", json!({}));
     *prepared = true;
     Ok(())
 }
@@ -1046,12 +1319,138 @@ async fn drain_embedding_futures(running: &mut FuturesUnordered<EmbeddingFuture<
     while running.next().await.is_some() {}
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "bounded bulk-commit batching updates timing, counters, and progress together"
+)]
+fn bulk_commit_native_row_count(
+    entity_rows: usize,
+    fragment_rows: usize,
+    relative_path: &Path,
+) -> usize {
+    let possible_directory_rows = relative_path
+        .components()
+        .filter(|component| matches!(component, Component::Normal(_)))
+        .count()
+        .saturating_sub(1);
+    entity_rows
+        .saturating_add(fragment_rows)
+        .saturating_add(1) // file row
+        .saturating_add(possible_directory_rows)
+}
+
+fn bulk_commit_requires_flush_before(
+    current_files: usize,
+    current_documents: usize,
+    next_documents: usize,
+) -> bool {
+    current_files > 0
+        && (current_files >= BULK_INGEST_FILE_LIMIT
+            || current_documents.saturating_add(next_documents) > BULK_INGEST_NATIVE_ROW_LIMIT)
+}
+
+fn queue_bulk_commit(
+    context: &IndexingContext<'_>,
+    diff: &DiffPlan,
+    progress_base: Option<ProgressBase>,
+    timings: &mut TimingCollector,
+    stats: &mut IndexWriteStats,
+    bulk_commits: &mut Vec<PendingFileCommit>,
+    bulk_documents: &mut usize,
+    commit: PendingFileCommit,
+) -> Result<(), EngineError> {
+    let commit_documents = bulk_commit_native_row_count(
+        commit.entities.len(),
+        commit.entries.len(),
+        commit.file.relative_path().as_path(),
+    );
+    if bulk_commit_requires_flush_before(bulk_commits.len(), *bulk_documents, commit_documents) {
+        flush_bulk_commits(
+            context,
+            diff,
+            progress_base,
+            timings,
+            stats,
+            bulk_commits,
+            bulk_documents,
+        )?;
+    }
+    *bulk_documents = bulk_documents.saturating_add(commit_documents);
+    bulk_commits.push(commit);
+    if bulk_commits.len() >= BULK_INGEST_FILE_LIMIT
+        || *bulk_documents >= BULK_INGEST_NATIVE_ROW_LIMIT
+    {
+        flush_bulk_commits(
+            context,
+            diff,
+            progress_base,
+            timings,
+            stats,
+            bulk_commits,
+            bulk_documents,
+        )?;
+    }
+    Ok(())
+}
+
+fn flush_bulk_commits(
+    context: &IndexingContext<'_>,
+    diff: &DiffPlan,
+    progress_base: Option<ProgressBase>,
+    timings: &mut TimingCollector,
+    stats: &mut IndexWriteStats,
+    bulk_commits: &mut Vec<PendingFileCommit>,
+    bulk_documents: &mut usize,
+) -> Result<(), EngineError> {
+    if bulk_commits.is_empty() {
+        *bulk_documents = 0;
+        return Ok(());
+    }
+    let commits = std::mem::take(bulk_commits);
+    let count = commits.len();
+    let documents = *bulk_documents;
+    *bulk_documents = 0;
+    let operation_id = resource_profile::next_operation_id();
+    let commit_started = Instant::now();
+    let details = json!({
+        "operation_id": operation_id,
+        "files": count,
+        "documents": documents,
+        "native_row_limit": BULK_INGEST_NATIVE_ROW_LIMIT,
+        "oversized_single_file": count == 1 && documents > BULK_INGEST_NATIVE_ROW_LIMIT,
+    });
+    resource_profile::io_checkpoint("bulk_commit_start", details.clone());
+    let result = commit_bulk_files(context.storage, commits, stats);
+    resource_profile::io_checkpoint(
+        "bulk_commit_end",
+        json!({
+            "operation_id": operation_id,
+            "files": count,
+            "documents": documents,
+            "elapsed_us": commit_started.elapsed().as_micros(),
+            "success": result.is_ok(),
+        }),
+    );
+    let details = result?;
+    timings.record("index_commit", commit_started.elapsed(), count);
+    for detail in details {
+        report_indexing(context, stats, diff, progress_base, Some(detail), None);
+    }
+    Ok(())
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the ordered outcome handler updates embedding, commit, and progress state together"
+)]
 fn apply_embedding_outcome(
     context: &IndexingContext<'_>,
     diff: &DiffPlan,
     progress_base: Option<ProgressBase>,
     timings: &mut TimingCollector,
     stats: &mut IndexWriteStats,
+    bulk_commits: &mut Vec<PendingFileCommit>,
+    bulk_documents: &mut usize,
     outcome: Result<EmbeddingBatchOutcome, ModelError>,
 ) -> Result<(), EngineError> {
     let outcome = outcome.map_err(ModelError::into_engine_error)?;
@@ -1065,18 +1464,65 @@ fn apply_embedding_outcome(
         progress_base,
         timings,
         stats,
+        bulk_commits,
+        bulk_documents,
         outcome.outcomes,
     )
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the file-outcome handler updates bounded ingestion and progress state together"
+)]
 fn apply_embedding_files(
     context: &IndexingContext<'_>,
     diff: &DiffPlan,
     progress_base: Option<ProgressBase>,
     timings: &mut TimingCollector,
     stats: &mut IndexWriteStats,
+    bulk_commits: &mut Vec<PendingFileCommit>,
+    bulk_documents: &mut usize,
     outcomes: Vec<EmbeddedFileOutcome>,
 ) -> Result<(), EngineError> {
+    if context.storage.is_fresh_build() {
+        for outcome in outcomes {
+            throw_if_cancelled(context.signal.as_ref())?;
+            match outcome {
+                EmbeddedFileOutcome::Success { file, vectors } => {
+                    let commit = prepare_file_commit(file, vectors)?;
+                    queue_bulk_commit(
+                        context,
+                        diff,
+                        progress_base,
+                        timings,
+                        stats,
+                        bulk_commits,
+                        bulk_documents,
+                        commit,
+                    )?;
+                }
+                EmbeddedFileOutcome::Failed { file, reason } => {
+                    let reason = mark_file_failed(
+                        context.storage,
+                        &file.file,
+                        "embed",
+                        &EngineError::internal(format!("embedding failed: {reason}")),
+                    )?;
+                    record_file_failed(stats, &file.file, &reason);
+                    report_indexing(
+                        context,
+                        stats,
+                        diff,
+                        progress_base,
+                        Some(format!("failed {}", file.file.relative_path().display())),
+                        None,
+                    );
+                }
+            }
+        }
+        return Ok(());
+    }
+
     for outcome in outcomes {
         throw_if_cancelled(context.signal.as_ref())?;
         match outcome {
@@ -1108,87 +1554,24 @@ fn apply_embedding_files(
     Ok(())
 }
 
-/// Bind manifest entries to the exact vector bytes the native collection
-/// returned, not to the encoder input: cosine collections may rotate or
-/// normalize FP16 payloads, so only a storage round trip proves what a later
-/// reuse will fetch. A readback failure disables reuse for this file but does
-/// not fail the already-committed rows.
-fn bind_manifest_to_stored_vectors(
-    storage: &dyn IndexStorage,
-    file_id: FileId,
-    manifest_inputs: Vec<(String, String, String)>,
-    manifest: &mut FileManifest,
-) -> (u64, usize) {
-    let readback_started = Instant::now();
-    let mut stored_by_model: HashMap<String, HashMap<String, String>> = HashMap::new();
-    let mut inputs_by_model: HashMap<String, Vec<String>> = HashMap::new();
-    for (fragment_id, model, _) in &manifest_inputs {
-        inputs_by_model
-            .entry(model.clone())
-            .or_default()
-            .push(fragment_id.clone());
-    }
-    let mut readback_failed = false;
-    let mut storage_calls = 0_usize;
-    for (model, ids) in inputs_by_model {
-        let mut ids = ids;
-        ids.sort_unstable();
-        ids.dedup();
-        storage_calls = storage_calls.saturating_add(1);
-        match storage.load_reusable_vectors(file_id, &model, &ids) {
-            Ok(vectors) => {
-                stored_by_model.insert(
-                    model,
-                    vectors
-                        .into_iter()
-                        .map(|(id, vector)| {
-                            (id, crate::storage::manifest::vector_fingerprint(&vector))
-                        })
-                        .collect(),
-                );
-            }
-            Err(error) => {
-                tracing::warn!(
-                    file_id = file_id.get(),
-                    %error,
-                    "cannot verify stored vectors; disabling reuse for this file"
-                );
-                readback_failed = true;
-                break;
-            }
-        }
-    }
-    if readback_failed {
-        manifest.fragments.clear();
-    } else {
-        for (fragment_id, model, embedding_fingerprint) in manifest_inputs {
-            let Some(stored) = stored_by_model
-                .get(&model)
-                .and_then(|vectors| vectors.get(&fragment_id))
-            else {
-                // A missing round-trip vector means the sidecar cannot
-                // authorize reuse for this fragment.
-                continue;
-            };
-            manifest
-                .fragments
-                .push(crate::storage::manifest::FragmentManifestEntry {
-                    fragment_id,
-                    model,
-                    embedding_fingerprint,
-                    vector_fingerprint: stored.clone(),
-                });
-        }
-    }
-    (duration_micros(readback_started.elapsed()), storage_calls)
-}
-
 fn commit_file(
     storage: &dyn IndexStorage,
     file: PreparedFile,
     vectors: Vec<Vec<f32>>,
     stats: &mut IndexWriteStats,
 ) -> Result<String, EngineError> {
+    let commit = prepare_file_commit(file, vectors)?;
+    if storage.is_fresh_build() {
+        return commit_bulk_files(storage, vec![commit], stats)
+            .map(|mut details| details.pop().unwrap_or_default());
+    }
+    commit_incremental_file(storage, commit, stats)
+}
+
+fn prepare_file_commit(
+    file: PreparedFile,
+    vectors: Vec<Vec<f32>>,
+) -> Result<PendingFileCommit, EngineError> {
     let pending = file.pending_embedding_count();
     if pending != vectors.len() {
         return Err(EngineError::internal(format!(
@@ -1197,89 +1580,131 @@ fn commit_file(
         )));
     }
     let public_entities = file.entities.len();
-    let mut reconcile = file.reconcile;
-    let mut manifest = FileManifest::new(file.file.id());
-    let mut manifest_inputs: Vec<(String, String, String)> = Vec::new();
     let mut vectors = vectors.into_iter();
     let mut entries = Vec::with_capacity(file.fragments.len());
     for fragment in file.fragments {
+        let vector_reused = fragment.reusable_same_identity;
         let vector = match fragment.reusable_vector {
             Some(vector) => vector,
             None => vectors
                 .next()
                 .ok_or_else(|| EngineError::internal("missing embedding for a pending fragment"))?,
         };
-        if !fragment.embedding_fingerprint.is_empty() {
-            manifest_inputs.push((
-                fragment.fragment_id.as_str().to_owned(),
-                fragment.model.clone(),
-                fragment.embedding_fingerprint,
-            ));
-        }
         entries.push(IndexedFragment {
             model: fragment.model,
             entity_id: fragment.entity_id,
             fragment_id: fragment.fragment_id,
             fts_text: fragment.fts_text,
+            input_fingerprint: fragment.embedding_fingerprint,
             vector,
+            vector_reused,
         });
     }
-    if let Err(error) = storage.replace_file(&file.file, &file.entities, &entries, &file.graph) {
-        // Invalid file content or graph data is local to this file. Native write
-        // failures must still abort the pass, including failure to record Failed.
+    Ok(PendingFileCommit {
+        file: file.file,
+        entities: file.entities,
+        entries,
+        graph: file.graph,
+        reconcile: file.reconcile,
+        public_entities,
+    })
+}
+
+fn commit_incremental_file(
+    storage: &dyn IndexStorage,
+    mut commit: PendingFileCommit,
+    stats: &mut IndexWriteStats,
+) -> Result<String, EngineError> {
+    if let Err(error) = storage.replace_file(
+        &commit.file,
+        &commit.entities,
+        &commit.entries,
+        &commit.graph,
+    ) {
         if error.code() == EngineError::INVALID_ARGUMENT {
-            let reason = mark_file_failed(storage, &file.file, "validate", &error)?;
-            if let Err(error) = storage.delete_embedding_manifest(file.file.id()) {
-                tracing::warn!(file_id = file.file.id().get(), %error, "cannot delete stale reconciliation manifest");
-            }
-            record_file_failed(stats, &file.file, &reason);
-            return Ok(format!("failed {}", file.file.relative_path().display()));
+            return record_invalid_commit(storage, &commit, &error, stats);
         }
         return Err(EngineError::storage_failure(format!(
             "replace file {}: {error}",
-            file.file.relative_path().display()
+            commit.file.relative_path().display()
         )));
     }
-    let (readback_micros, readback_storage_calls) =
-        bind_manifest_to_stored_vectors(storage, file.file.id(), manifest_inputs, &mut manifest);
-    reconcile.manifest_readback_micros = readback_micros;
-    reconcile.manifest_readback_storage_calls = readback_storage_calls;
-    let publish_started = Instant::now();
-    let publish_result = storage.publish_embedding_manifest(&mut manifest);
-    reconcile.manifest_publish_micros = duration_micros(publish_started.elapsed());
-    let manifest_published = match publish_result {
-        Ok(published) => published,
-        Err(error) => {
-            tracing::warn!(file_id = file.file.id().get(), %error, "cannot publish reconciliation manifest");
-            false
+    Ok(finish_file_commit(storage, &mut commit, stats))
+}
+
+fn commit_bulk_files(
+    storage: &dyn IndexStorage,
+    mut commits: Vec<PendingFileCommit>,
+    stats: &mut IndexWriteStats,
+) -> Result<Vec<String>, EngineError> {
+    if commits.is_empty() {
+        return Ok(Vec::new());
+    }
+    let inputs = commits
+        .iter()
+        .map(|commit| BulkIngestFile {
+            file: &commit.file,
+            entities: &commit.entities,
+            entries: &commit.entries,
+            graph: &commit.graph,
+        })
+        .collect::<Vec<_>>();
+    let results = storage.bulk_ingest_files(&inputs)?;
+    if results.len() != commits.len() {
+        return Err(EngineError::internal(
+            "bulk ingestion returned an incorrect result count",
+        ));
+    }
+    let mut details = Vec::with_capacity(commits.len());
+    for (mut commit, result) in commits.drain(..).zip(results) {
+        match result {
+            Ok(()) => details.push(finish_file_commit(storage, &mut commit, stats)),
+            Err(error) if error.code() == EngineError::INVALID_ARGUMENT => {
+                details.push(record_invalid_commit(storage, &commit, &error, stats)?);
+            }
+            Err(error) => {
+                return Err(EngineError::storage_failure(format!(
+                    "bulk-ingest file {}: {error}",
+                    commit.file.relative_path().display()
+                )));
+            }
         }
-    };
-    stats.reconcile_manifest_loads += usize::from(reconcile.manifest_loaded);
-    stats.reconcile_manifest_hit_files += usize::from(reconcile.manifest_hit);
-    stats.reconcile_manifest_miss_files +=
-        usize::from(reconcile.manifest_loaded && !reconcile.manifest_hit);
+    }
+    Ok(details)
+}
+
+fn record_invalid_commit(
+    storage: &dyn IndexStorage,
+    commit: &PendingFileCommit,
+    error: &EngineError,
+    stats: &mut IndexWriteStats,
+) -> Result<String, EngineError> {
+    let reason = mark_file_failed(storage, &commit.file, "validate", error)?;
+    record_file_failed(stats, &commit.file, &reason);
+    Ok(format!("failed {}", commit.file.relative_path().display()))
+}
+
+fn finish_file_commit(
+    _storage: &dyn IndexStorage,
+    commit: &mut PendingFileCommit,
+    stats: &mut IndexWriteStats,
+) -> String {
+    let reconcile = &commit.reconcile;
+    stats.reconcile_row_reads += usize::from(reconcile.rows_loaded);
+    stats.reconcile_row_hit_files += usize::from(reconcile.rows_hit);
+    stats.reconcile_row_miss_files += usize::from(reconcile.rows_loaded && !reconcile.rows_hit);
     stats.reconcile_vectors_reused += reconcile.vectors_reused;
     stats.reconcile_content_addressed_reused += reconcile.content_addressed_reused;
     stats.reconcile_embeddings_computed += reconcile.embeddings_computed;
-    stats.reconcile_manifest_publishes += usize::from(manifest_published);
-    stats.reconcile_manifest_load_micros = stats
-        .reconcile_manifest_load_micros
-        .saturating_add(reconcile.manifest_load_micros);
+    stats.reconcile_row_read_micros = stats
+        .reconcile_row_read_micros
+        .saturating_add(reconcile.row_read_micros);
     stats.reconcile_vector_fetch_micros = stats
         .reconcile_vector_fetch_micros
         .saturating_add(reconcile.vector_fetch_micros);
-    stats.reconcile_manifest_publish_micros = stats
-        .reconcile_manifest_publish_micros
-        .saturating_add(reconcile.manifest_publish_micros);
-    stats.reconcile_manifest_readback_micros = stats
-        .reconcile_manifest_readback_micros
-        .saturating_add(reconcile.manifest_readback_micros);
-    stats.reconcile_manifest_readback_storage_calls = stats
-        .reconcile_manifest_readback_storage_calls
-        .saturating_add(reconcile.manifest_readback_storage_calls);
     stats.files_indexed += 1;
-    stats.entities_created += public_entities;
-    Ok(format!("indexed {}", file.file.relative_path().display()))
+    stats.entities_created += commit.public_entities;
+    format!("indexed {}", commit.file.relative_path().display())
 }
 
 fn reconcile_prepared_fragments(
@@ -1290,15 +1715,11 @@ fn reconcile_prepared_fragments(
     if !embedding_reuse_enabled() {
         return Ok(ReconcileStats::default());
     }
-    let load_started = Instant::now();
-    let manifest = storage.load_embedding_manifest(file_id)?;
+    let reuse = reuse_existing_vectors(storage, file_id, fragments)?;
     let mut reconcile = ReconcileStats {
-        manifest_loaded: manifest.is_some(),
-        manifest_load_micros: duration_micros(load_started.elapsed()),
+        rows_hit: reuse.rows_hits > 0,
         ..ReconcileStats::default()
     };
-    let reuse = reuse_existing_vectors(storage, file_id, manifest.as_ref(), fragments)?;
-    reconcile.manifest_hit = reuse.manifest_hits > 0;
     reconcile.vectors_reused = reuse.vectors_reused;
     reconcile.content_addressed_reused = reuse.content_addressed_reused;
     reconcile.vector_fetch_micros = reuse.vector_fetch_micros;
@@ -1344,8 +1765,11 @@ async fn prepare_candidate(
     context: &IndexingContext<'_>,
     control: &TaskControl,
     candidate: &IndexCandidate,
+    timings: &mut TimingCollector,
 ) -> Result<PreparedCandidate, EngineError> {
+    let read_started = Instant::now();
     let source = read_source(context.scanner, control, &candidate.scanned.discovered).await?;
+    timings.record("index_prepare_read_source", read_started.elapsed(), 1);
     let file = match prepare_candidate_file(candidate, &source.bytes)? {
         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
         CandidateFileState::Changed(file) => file,
@@ -1362,25 +1786,124 @@ async fn prepare_candidate(
             file.relative_path().display()
         )));
     }
+    let decode_started = Instant::now();
     let source_text = match decode_index_text(formats, &source.bytes) {
         Ok(text) => text,
-        Err(DecodeFailure::Binary) => return Ok(PreparedCandidate::Skipped(file)),
+        Err(DecodeFailure::Binary) => {
+            timings.record("index_prepare_decode", decode_started.elapsed(), 1);
+            return Ok(PreparedCandidate::Skipped(file));
+        }
         Err(DecodeFailure::MalformedBom) => {
+            timings.record("index_prepare_decode", decode_started.elapsed(), 1);
             return Err(EngineError::invalid_argument(format!(
                 "cannot extract text from {}: malformed BOM-marked text",
                 file.relative_path().display()
             )));
         }
     };
+    timings.record("index_prepare_decode", decode_started.elapsed(), 1);
+    timings.record(
+        "index_prepare_source_buffer_capacity_bytes",
+        Duration::ZERO,
+        source.bytes.capacity(),
+    );
+    let decoded_capacity = match &source_text {
+        Cow::Borrowed(_) => 0,
+        Cow::Owned(text) => text.capacity(),
+    };
+    timings.record(
+        "index_prepare_decode_owned_capacity_bytes",
+        Duration::ZERO,
+        decoded_capacity,
+    );
     let model = model_for_content(context, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
+    let text = source_text.into_owned();
+    timings.record(
+        "index_prepare_text_source_capacity_bytes",
+        Duration::ZERO,
+        text.capacity(),
+    );
     let text = TextSource {
         relative_path: file.relative_path().clone(),
         formats: formats.clone(),
-        text: source_text.into_owned(),
+        text,
     };
-    let extracted = extract_for_indexing(&text, chunk_options)?;
+    let extract_started = Instant::now();
+    let (extracted, extraction_profile) = extract_for_indexing_profiled(&text, chunk_options)?;
+    timings.record("index_prepare_extract", extract_started.elapsed(), 1);
+    timings.record(
+        "index_prepare_code_parse",
+        extraction_profile.parser,
+        extraction_profile.parser_calls,
+    );
+    timings.record(
+        "index_prepare_code_ast_walk",
+        extraction_profile.code_ast_walk,
+        extraction_profile.code_ast_walk_calls,
+    );
+    timings.record(
+        "index_prepare_code_script_scan",
+        extraction_profile.code_script_scan,
+        extraction_profile.code_script_scan_calls,
+    );
+    timings.record(
+        "index_prepare_code_entity_emission",
+        extraction_profile.code_entity_emission,
+        1,
+    );
+    timings.record(
+        "index_prepare_markdown_structure",
+        extraction_profile.markdown_structure,
+        extraction_profile.markdown_structure_calls,
+    );
+    timings.record(
+        "index_prepare_markdown_entity_emission",
+        extraction_profile.markdown_entity_emission,
+        1,
+    );
+    timings.record(
+        "index_prepare_text_entity_emission",
+        extraction_profile.text_entity_emission,
+        extraction_profile.entities,
+    );
+    timings.record(
+        "index_prepare_chunking",
+        extraction_profile.chunking,
+        extraction_profile.chunking_calls,
+    );
+    timings.record(
+        "index_prepare_range_validation",
+        extraction_profile.range_validation,
+        extraction_profile.entities,
+    );
+    timings.record(
+        "index_prepare_extraction_entities",
+        Duration::ZERO,
+        extraction_profile.entities,
+    );
+    timings.record(
+        "index_prepare_extraction_fragments",
+        Duration::ZERO,
+        extraction_profile.fragments,
+    );
+    timings.record(
+        "index_prepare_retained_capacity_bytes",
+        Duration::ZERO,
+        extraction_profile.retained_capacity_bytes,
+    );
+    timings.record(
+        "index_prepare_temporary_capacity_bytes",
+        Duration::ZERO,
+        extraction_profile.temporary_capacity_bytes,
+    );
+    let bind_started = Instant::now();
     let entities = bind_entities(file.id(), extracted.fragments)?;
+    timings.record(
+        "index_prepare_bind_entities",
+        bind_started.elapsed(),
+        entities.len(),
+    );
     let owners = entities
         .iter()
         .map(|entity| {
@@ -1393,7 +1916,14 @@ async fn prepare_candidate(
             ))
         })
         .collect::<Result<HashMap<_, _>, EngineError>>()?;
+    let fragment_prepare_started = Instant::now();
     let mut fragments = prepare_fragments(&entities, chunk_options.max_chunk_chars)?;
+    timings.record(
+        "index_prepare_fragment_materialization",
+        fragment_prepare_started.elapsed(),
+        fragments.len(),
+    );
+    let fingerprint_started = Instant::now();
     for fragment in &mut fragments {
         let model = owners[&fragment.entity_id].clone();
         let runtime = context
@@ -1415,32 +1945,54 @@ async fn prepare_candidate(
         };
         fragment.model = model;
     }
+    timings.record(
+        "index_prepare_fingerprint",
+        fingerprint_started.elapsed(),
+        fragments.len(),
+    );
+    let reconcile_started = Instant::now();
     let mut reconcile = if candidate.kind == CandidateKind::Modified
         && let Some(existing) = candidate.existing.as_ref()
+        && matches!(existing.index_status(), FileIndexStatus::Indexed { .. })
     {
         reconcile_prepared_fragments(context.storage, existing.id(), &mut fragments)?
     } else {
         ReconcileStats::default()
     };
+    timings.record(
+        "index_prepare_reconcile_existing",
+        reconcile_started.elapsed(),
+        reconcile.vectors_reused,
+    );
     reconcile.embeddings_computed = fragments
         .iter()
         .filter(|fragment| fragment.reusable_vector.is_none())
         .count();
+    let prepared_payload_bytes = prepared_payload_bytes(
+        extraction_profile
+            .retained_capacity_bytes
+            .saturating_add(extraction_profile.temporary_capacity_bytes),
+        &entities,
+        entities.capacity(),
+        &fragments,
+        fragments.capacity(),
+        context.embedding_models,
+    );
     Ok(PreparedCandidate::File(Box::new(PreparedFile {
         file,
         entities,
         fragments,
         graph: extracted.graph.unwrap_or_default(),
         reconcile,
+        prepared_payload_bytes,
     })))
 }
 
-/// Reuse vectors only when the manifest records the same fragment identity,
-/// model, and embedding-input fingerprint. Missing or invalid evidence simply
-/// falls back to embedding again.
+/// Reuse vectors only from completed file rows whose model and input
+/// fingerprint match. Missing or invalid row evidence falls back to embedding.
 #[derive(Default)]
 struct ReconcileReuse {
-    manifest_hits: usize,
+    rows_hits: usize,
     vectors_reused: usize,
     content_addressed_reused: usize,
     vector_fetch_micros: u64,
@@ -1449,86 +2001,63 @@ struct ReconcileReuse {
 fn reuse_existing_vectors(
     storage: &dyn IndexStorage,
     file_id: FileId,
-    manifest: Option<&FileManifest>,
     fragments: &mut [PreparedFragment],
 ) -> Result<ReconcileReuse, EngineError> {
     let mut reuse = ReconcileReuse::default();
-    let Some(manifest) = manifest else {
-        return Ok(reuse);
-    };
-    // Content-addressed within one file: an old row may be reused when its
-    // complete embedding function identity and effective input digest match,
-    // even though the new EntityId/FragmentId and source range moved. The
-    // manifest is per-file, so no cross-file vector can be selected here.
-    let mut candidates: HashMap<(String, String), Vec<usize>> = HashMap::new();
-    for (index, entry) in manifest.fragments().iter().enumerate() {
-        if entry.embedding_fingerprint.is_empty() {
-            continue;
-        }
-        candidates
-            .entry((entry.model.clone(), entry.embedding_fingerprint.clone()))
-            .or_default()
-            .push(index);
-    }
-    let mut needed: HashMap<String, Vec<String>> = HashMap::new();
-    for fragment in fragments.iter() {
-        if fragment.embedding_fingerprint.is_empty() {
-            continue;
-        }
-        let key = (
-            fragment.model.clone(),
-            fragment.embedding_fingerprint.clone(),
-        );
-        let Some(indices) = candidates.get(&key) else {
-            continue;
-        };
-        reuse.manifest_hits += 1;
-        let ids = needed.entry(fragment.model.clone()).or_default();
-        for index in indices {
-            ids.push(manifest.fragments()[*index].fragment_id.clone());
-        }
-    }
-    for ids in needed.values_mut() {
-        ids.sort_unstable();
-        ids.dedup();
-    }
-    for (model, ids) in needed {
+    let mut models = fragments
+        .iter()
+        .filter(|fragment| !fragment.embedding_fingerprint.is_empty())
+        .map(|fragment| fragment.model.clone())
+        .collect::<Vec<_>>();
+    models.sort_unstable();
+    models.dedup();
+
+    for model in models {
         let fetch_started = Instant::now();
-        let vectors = storage.load_reusable_vectors(file_id, &model, &ids)?;
+        let rows = storage.load_reusable_vectors(file_id, &model)?;
         reuse.vector_fetch_micros = reuse
             .vector_fetch_micros
             .saturating_add(duration_micros(fetch_started.elapsed()));
-        if vectors.is_empty() {
+        if rows.is_empty() {
             continue;
         }
-        for fragment in fragments.iter_mut() {
-            if fragment.reusable_vector.is_some()
-                || fragment.model != model
-                || fragment.embedding_fingerprint.is_empty()
-            {
-                continue;
-            }
-            let key = (
-                fragment.model.clone(),
-                fragment.embedding_fingerprint.clone(),
-            );
-            let Some(indices) = candidates.get(&key) else {
+        let mut row_ids = rows.keys().collect::<Vec<_>>();
+        row_ids.sort_unstable();
+        for fragment in fragments.iter_mut().filter(|fragment| {
+            fragment.reusable_vector.is_none()
+                && fragment.model == model
+                && !fragment.embedding_fingerprint.is_empty()
+        }) {
+            let Ok(expected_input) = hex::decode(&fragment.embedding_fingerprint) else {
                 continue;
             };
-            for index in indices {
-                let entry = &manifest.fragments()[*index];
-                let Some(vector) = vectors.get(&entry.fragment_id) else {
-                    continue;
-                };
-                if entry.vector_fingerprint == crate::storage::manifest::vector_fingerprint(vector)
-                {
-                    fragment.reusable_vector = Some(vector.clone());
-                    reuse.vectors_reused += 1;
-                    if entry.fragment_id != fragment.fragment_id.as_str() {
-                        reuse.content_addressed_reused += 1;
-                    }
-                    break;
-                }
+            if expected_input.len() != 32 {
+                continue;
+            }
+            let same_identity = fragment.fragment_id.as_str();
+            let selected = std::iter::once(same_identity)
+                .chain(
+                    row_ids
+                        .iter()
+                        .map(|id| id.as_str())
+                        .filter(|id| *id != same_identity),
+                )
+                .find_map(|id| {
+                    let row = rows.get(id)?;
+                    (row.fingerprint_version == 1
+                        && row.input_fingerprint == expected_input
+                        && row.canonical_fingerprint.len() == 32)
+                        .then_some((id, row))
+                });
+            let Some((id, row)) = selected else {
+                continue;
+            };
+            reuse.rows_hits += 1;
+            fragment.reusable_vector = Some(row.vector.clone());
+            fragment.reusable_same_identity = id == same_identity;
+            reuse.vectors_reused += 1;
+            if id != same_identity {
+                reuse.content_addressed_reused += 1;
             }
         }
     }
@@ -1643,6 +2172,7 @@ fn prepare_fragments(
                     ),
                     embedding_fingerprint: String::new(),
                     reusable_vector: None,
+                    reusable_same_identity: false,
                 })
             })
         })
@@ -3012,18 +3542,14 @@ fn build_index_result(
 }
 
 fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassResult]) {
-    let mut loads = 0;
+    let mut reads = 0;
     let mut hit_files = 0;
     let mut miss_files = 0;
     let mut reused = 0;
     let mut content_addressed = 0;
     let mut embeddings = 0;
-    let mut publishes = 0;
-    let mut load_micros = 0_u64;
+    let mut read_micros = 0_u64;
     let mut fetch_micros = 0_u64;
-    let mut publish_micros = 0_u64;
-    let mut readback_micros = 0_u64;
-    let mut readback_storage_calls = 0_usize;
     let mut embedding_requests = 0;
     let mut embedding_unique = 0;
     let mut cross_file_duplicates = 0;
@@ -3032,27 +3558,22 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
         embedding_requests += stats.embedding_requests;
         embedding_unique += stats.embedding_unique_inputs;
         cross_file_duplicates += stats.embedding_cross_file_duplicates;
-        loads += stats.reconcile_manifest_loads;
-        hit_files += stats.reconcile_manifest_hit_files;
-        miss_files += stats.reconcile_manifest_miss_files;
+        reads += stats.reconcile_row_reads;
+        hit_files += stats.reconcile_row_hit_files;
+        miss_files += stats.reconcile_row_miss_files;
         reused += stats.reconcile_vectors_reused;
         content_addressed += stats.reconcile_content_addressed_reused;
         embeddings += stats.reconcile_embeddings_computed;
-        publishes += stats.reconcile_manifest_publishes;
-        load_micros = load_micros.saturating_add(stats.reconcile_manifest_load_micros);
+        read_micros = read_micros.saturating_add(stats.reconcile_row_read_micros);
         fetch_micros = fetch_micros.saturating_add(stats.reconcile_vector_fetch_micros);
-        publish_micros = publish_micros.saturating_add(stats.reconcile_manifest_publish_micros);
-        readback_micros = readback_micros.saturating_add(stats.reconcile_manifest_readback_micros);
-        readback_storage_calls =
-            readback_storage_calls.saturating_add(stats.reconcile_manifest_readback_storage_calls);
     }
     timings.record(
-        "index_reconcile_manifest_load",
-        Duration::from_micros(load_micros),
-        loads,
+        "index_reconcile_row_read",
+        Duration::from_micros(read_micros),
+        reads,
     );
-    timings.record("index_reconcile_manifest_hit", Duration::ZERO, hit_files);
-    timings.record("index_reconcile_manifest_miss", Duration::ZERO, miss_files);
+    timings.record("index_reconcile_row_hit", Duration::ZERO, hit_files);
+    timings.record("index_reconcile_row_miss", Duration::ZERO, miss_files);
     timings.record(
         "index_reconcile_vector_fetch",
         Duration::from_micros(fetch_micros),
@@ -3062,16 +3583,6 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
         "index_reconcile_embeddings_computed",
         Duration::ZERO,
         embeddings,
-    );
-    timings.record(
-        "index_reconcile_manifest_publish",
-        Duration::from_micros(publish_micros),
-        publishes,
-    );
-    timings.record(
-        "index_reconcile_manifest_readback",
-        Duration::from_micros(readback_micros),
-        readback_storage_calls,
     );
     timings.record(
         "index_reconcile_content_addressed_reused",
@@ -3118,6 +3629,7 @@ impl TimingCollector {
 
 #[cfg(test)]
 mod tests {
+    use crate::storage::types::ReusableVector;
     use std::collections::HashSet;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -3136,48 +3648,6 @@ mod tests {
     };
 
     use super::*;
-
-    #[test]
-    fn readback_timing_count_uses_storage_calls_not_manifest_hits() {
-        let storage = MemoryStorage::default();
-        let file_id = FileId::new(7);
-        let mut manifest = FileManifest::new(file_id);
-        let (readback_micros, storage_calls) = bind_manifest_to_stored_vectors(
-            &storage,
-            file_id,
-            vec![
-                ("fragment-a".into(), "model-a".into(), "embedding-a".into()),
-                ("fragment-b".into(), "model-a".into(), "embedding-b".into()),
-                ("fragment-c".into(), "model-b".into(), "embedding-c".into()),
-            ],
-            &mut manifest,
-        );
-        assert_eq!(storage_calls, 2, "one storage readback per model");
-
-        let pass = IndexPassResult {
-            files_scanned: 0,
-            diff: DiffPlan::default(),
-            stats: IndexWriteStats {
-                reconcile_manifest_hit_files: 0,
-                reconcile_manifest_readback_micros: readback_micros,
-                reconcile_manifest_readback_storage_calls: storage_calls,
-                ..IndexWriteStats::default()
-            },
-            skipped: Vec::new(),
-            skipped_counts: std::collections::BTreeMap::new(),
-        };
-        let mut timings = TimingCollector::default();
-
-        record_reconcile_timings(&mut timings, &[pass]);
-
-        let readback = timings
-            .entries
-            .iter()
-            .find(|entry| entry.name == "index_reconcile_manifest_readback")
-            .expect("readback timing is recorded");
-        assert_eq!(readback.duration_micros, readback_micros);
-        assert_eq!(readback.count, Some(2));
-    }
 
     #[test]
     fn lexical_text_reserves_the_trailing_separator_with_large_fragments() {
@@ -3422,66 +3892,6 @@ mod tests {
     }
 
     #[test]
-    fn m2_reuse_requires_matching_fragment_identity_and_model() {
-        let file_id = FileId::new(91);
-        let mut first = prepared_fragment("alpha", 0);
-        let mut second = prepared_fragment("beta", 1);
-        first.model = "local/test".to_owned();
-        second.model = "local/other".to_owned();
-        let mut fragments = vec![first, second];
-        let storage = MemoryStorage::default();
-        storage
-            .reusable_vectors
-            .lock()
-            .expect("reusable vectors")
-            .insert(fragments[0].fragment_id.as_str().to_owned(), vec![1.0, 2.0]);
-        let mut manifest = FileManifest::new(file_id);
-        manifest.fragments = fragments
-            .iter()
-            .map(|fragment| crate::storage::manifest::FragmentManifestEntry {
-                fragment_id: fragment.fragment_id.as_str().to_owned(),
-                model: fragment.model.clone(),
-                embedding_fingerprint: fragment.embedding_fingerprint.clone(),
-                vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[1.0, 2.0]),
-            })
-            .collect();
-        let reuse = reuse_existing_vectors(&storage, file_id, Some(&manifest), &mut fragments)
-            .expect("reuse");
-        assert_eq!(reuse.manifest_hits, 2);
-        assert_eq!(reuse.vectors_reused, 1);
-        assert_eq!(fragments[0].reusable_vector, Some(vec![1.0, 2.0]));
-        assert_eq!(fragments[1].reusable_vector, None);
-    }
-
-    #[tokio::test]
-    async fn same_pass_dedup_embeds_identical_inputs_once_and_fans_out() {
-        let model = DedupModel::new();
-        let scheduler = EmbeddingScheduler::new(
-            resolve_embedding_policy(Some(1), model.concurrency_defaults())
-                .expect("concurrency policy"),
-        );
-        let mut first = prepared_fragment("alpha", 0);
-        let mut second = prepared_fragment("beta", 1);
-        let mut third = prepared_fragment("alpha", 2);
-        first.embedding_fingerprint = "a".repeat(64);
-        second.embedding_fingerprint = "b".repeat(64);
-        third.embedding_fingerprint = "a".repeat(64);
-        let fragments = vec![first, second, third];
-        let result = embed_file(&fragments, &model, &scheduler, None, None)
-            .await
-            .expect("deduplicated embedding");
-        assert_eq!(result.requests, 3);
-        assert_eq!(result.unique_inputs, 2);
-        assert_eq!(*model.batches.lock().expect("batches"), vec![2]);
-        assert_eq!(result.embedding.vectors.len(), 3);
-        assert_eq!(
-            result.embedding.vectors[0], result.embedding.vectors[2],
-            "duplicate inputs must receive the same vector",
-        );
-        assert_ne!(result.embedding.vectors[0], result.embedding.vectors[1]);
-    }
-
-    #[test]
     fn dedup_shares_vectors_without_merging_canonical_identity_or_fts() {
         let mut first = prepared_fragment("alpha", 0);
         let mut second = prepared_fragment("beta", 1);
@@ -3515,407 +3925,6 @@ mod tests {
         );
         assert_eq!(plan.positions, vec![0, 0, 1]);
         assert_eq!(plan.cross_file_duplicates, 1);
-    }
-
-    #[test]
-    fn content_addressed_reuse_survives_entity_identity_and_range_shift() {
-        let file_id = FileId::new(91);
-        let old = prepared_fragment("alpha", 0);
-        let old_id = old.fragment_id.as_str().to_owned();
-        let old_fingerprint = old.embedding_fingerprint.clone();
-        let old_model = old.model.clone();
-        let mut shifted = prepared_fragment("alpha", 0);
-        let moved_content = Content::Text("\n// line shift\nalpha".to_string());
-        let moved_entity =
-            EntityId::new(file_id, &moved_content, Range::Full).expect("moved entity");
-        shifted.entity_id = moved_entity.clone();
-        shifted.fragment_id = FragmentId::new(&moved_entity, 0);
-        shifted.embedding_fingerprint = old_fingerprint.clone();
-        assert_ne!(shifted.fragment_id.as_str(), old_id);
-        let mut fragments = vec![shifted];
-        let storage = MemoryStorage::default();
-        storage
-            .reusable_vectors
-            .lock()
-            .expect("reusable vectors")
-            .insert(old_id.clone(), vec![1.0, 2.0]);
-        let mut manifest = FileManifest::new(file_id);
-        manifest.fragments = vec![crate::storage::manifest::FragmentManifestEntry {
-            fragment_id: old_id,
-            model: old_model,
-            embedding_fingerprint: old_fingerprint,
-            vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[1.0, 2.0]),
-        }];
-        let reuse = reuse_existing_vectors(&storage, file_id, Some(&manifest), &mut fragments)
-            .expect("reuse");
-        assert_eq!(reuse.manifest_hits, 1);
-        assert_eq!(reuse.vectors_reused, 1);
-        assert_eq!(reuse.content_addressed_reused, 1);
-        assert_eq!(fragments[0].reusable_vector, Some(vec![1.0, 2.0]));
-    }
-
-    #[test]
-    fn content_addressed_reuse_rejects_a_different_input_or_vector() {
-        let file_id = FileId::new(91);
-        let old = prepared_fragment("alpha", 0);
-        let old_id = old.fragment_id.as_str().to_owned();
-        let old_fingerprint = old.embedding_fingerprint.clone();
-        let old_model = old.model.clone();
-        let storage = MemoryStorage::default();
-        storage
-            .reusable_vectors
-            .lock()
-            .expect("reusable vectors")
-            .insert(old_id.clone(), vec![1.0, 2.0]);
-        let mut manifest = FileManifest::new(file_id);
-        manifest.fragments = vec![crate::storage::manifest::FragmentManifestEntry {
-            fragment_id: old_id,
-            model: old_model,
-            embedding_fingerprint: old_fingerprint.clone(),
-            vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[1.0, 2.0]),
-        }];
-        let mut different_input = prepared_fragment("alpha", 0);
-        different_input.embedding_fingerprint = "c".repeat(64);
-        let reuse =
-            reuse_existing_vectors(&storage, file_id, Some(&manifest), &mut [different_input])
-                .expect("reuse");
-        assert_eq!(reuse.vectors_reused, 0);
-
-        let mut rolled_back = prepared_fragment("alpha", 0);
-        rolled_back.embedding_fingerprint = old_fingerprint;
-        manifest.fragments[0].vector_fingerprint =
-            crate::storage::manifest::vector_fingerprint(&[9.0, 9.0]);
-        let reuse = reuse_existing_vectors(&storage, file_id, Some(&manifest), &mut [rolled_back])
-            .expect("reuse");
-        assert_eq!(reuse.vectors_reused, 0);
-    }
-
-    #[test]
-    fn committed_manifest_binds_vector_fingerprint_to_stored_vector() {
-        let file_id = FileId::new(92);
-        let storage = MemoryStorage::default();
-        let content = Content::Text("round trip".to_owned());
-        let entity_id = EntityId::new(file_id, &content, Range::Full).expect("entity id");
-        let entity = Entity::new(
-            entity_id.clone(),
-            file_id,
-            Range::Full,
-            content,
-            None,
-            vec![EntityFragment {
-                id: FragmentId::new(&entity_id, 0),
-                range: Range::Full,
-            }],
-        )
-        .expect("entity");
-        let mut fragment = prepared_fragment("round trip", 0);
-        fragment.entity_id = entity_id;
-        fragment.model = "local/test".to_owned();
-        let prepared = PreparedFile {
-            file: FileRecord::new(
-                file_id,
-                SourcePath::new("round-trip.txt").expect("path"),
-                FileSnapshot {
-                    size_bytes: 11,
-                    modified_epoch_ms: None,
-                    content_hash: Some("round-trip".to_owned()),
-                },
-                FileIndexStatus::NotIndexed,
-            )
-            .expect("file"),
-            entities: vec![entity],
-            fragments: vec![fragment],
-            graph: FileGraphResult::default(),
-            reconcile: ReconcileStats::default(),
-        };
-        commit_file(
-            &storage,
-            prepared,
-            vec![vec![1.0, 2.0, 3.0]],
-            &mut IndexWriteStats::default(),
-        )
-        .expect("commit");
-
-        let manifests = storage.published_entries.lock().expect("published entries");
-        let entry = &manifests[0].fragments[0];
-        let stored = storage
-            .reusable_vectors
-            .lock()
-            .expect("reusable vectors")
-            .get(&entry.fragment_id)
-            .expect("stored vector")
-            .clone();
-        assert_eq!(
-            entry.vector_fingerprint,
-            crate::storage::manifest::vector_fingerprint(&stored)
-        );
-    }
-
-    #[test]
-    fn readback_failure_commits_file_but_publishes_no_reuse_evidence() {
-        let file_id = FileId::new(93);
-        let storage = MemoryStorage::default();
-        storage
-            .fail_vector_fetch
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-        let content = Content::Text("readback failure".to_owned());
-        let entity_id = EntityId::new(file_id, &content, Range::Full).expect("entity id");
-        let entity = Entity::new(
-            entity_id.clone(),
-            file_id,
-            Range::Full,
-            content,
-            None,
-            vec![EntityFragment {
-                id: FragmentId::new(&entity_id, 0),
-                range: Range::Full,
-            }],
-        )
-        .expect("entity");
-        let mut fragment = prepared_fragment("readback failure", 0);
-        fragment.entity_id = entity_id;
-        fragment.model = "local/test".to_owned();
-        let prepared = PreparedFile {
-            file: FileRecord::new(
-                file_id,
-                SourcePath::new("readback-failure.txt").expect("path"),
-                FileSnapshot {
-                    size_bytes: 16,
-                    modified_epoch_ms: None,
-                    content_hash: Some("readback-failure".to_owned()),
-                },
-                FileIndexStatus::NotIndexed,
-            )
-            .expect("file"),
-            entities: vec![entity],
-            fragments: vec![fragment],
-            graph: FileGraphResult::default(),
-            reconcile: ReconcileStats::default(),
-        };
-        commit_file(
-            &storage,
-            prepared,
-            vec![vec![1.0, 2.0, 3.0]],
-            &mut IndexWriteStats::default(),
-        )
-        .expect("readback failure must not fail the committed file");
-        assert_eq!(
-            storage
-                .entries
-                .lock()
-                .expect("stored entries")
-                .get(&file_id)
-                .map(Vec::len),
-            Some(1)
-        );
-        let manifests = storage.published_entries.lock().expect("published entries");
-        assert_eq!(manifests.last().expect("empty manifest").fragments.len(), 0);
-    }
-
-    #[test]
-    fn stale_sidecar_after_failed_publication_cannot_reuse_replaced_vector() {
-        let file_id = FileId::new(94);
-        let storage = MemoryStorage::default();
-        let mut fragment = prepared_fragment("replaced input", 0);
-        fragment.model = "local/test".to_owned();
-        let old_input = fragment.embedding_fingerprint.clone();
-        let fragment_id = fragment.fragment_id.as_str().to_owned();
-        let mut old_manifest = FileManifest::new(file_id);
-        old_manifest
-            .fragments
-            .push(crate::storage::manifest::FragmentManifestEntry {
-                fragment_id: fragment_id.clone(),
-                model: fragment.model.clone(),
-                embedding_fingerprint: old_input.clone(),
-                vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[9.0, 9.0]),
-            });
-        storage
-            .published_entries
-            .lock()
-            .expect("published entries")
-            .push(old_manifest);
-        storage
-            .fail_manifest_publish
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-
-        // Native rows commit with a different vector, but publication of the
-        // new sidecar fails. The stale sidecar must not authorize the new row.
-        let prepared = PreparedFile {
-            file: FileRecord::new(
-                file_id,
-                SourcePath::new("stale-publish.txt").expect("path"),
-                FileSnapshot {
-                    size_bytes: 14,
-                    modified_epoch_ms: None,
-                    content_hash: Some("stale-publish".to_owned()),
-                },
-                FileIndexStatus::NotIndexed,
-            )
-            .expect("file"),
-            entities: Vec::new(),
-            fragments: vec![fragment],
-            graph: FileGraphResult::default(),
-            reconcile: ReconcileStats::default(),
-        };
-        commit_file(
-            &storage,
-            prepared,
-            vec![vec![1.0, 2.0]],
-            &mut IndexWriteStats::default(),
-        )
-        .expect("commit");
-        let mut next = prepared_fragment("replaced input", 0);
-        next.model = "local/test".to_owned();
-        next.embedding_fingerprint = old_input;
-        let reuse = reuse_existing_vectors(
-            &storage,
-            file_id,
-            storage
-                .load_embedding_manifest(file_id)
-                .expect("stale sidecar")
-                .as_ref(),
-            &mut [next],
-        )
-        .expect("reuse check");
-        assert_eq!(reuse.vectors_reused, 0);
-    }
-
-    #[test]
-    fn failed_replacement_does_not_publish_a_reconciliation_manifest() {
-        let file_id = FileId::new(91);
-        let storage = MemoryStorage::default();
-        storage
-            .fail_replacements_once
-            .lock()
-            .expect("failure injection")
-            .insert(file_id);
-        let content = Content::Text("failure".to_owned());
-        let entity_id = EntityId::new(file_id, &content, Range::Full).expect("entity id");
-        let entity = Entity::new(
-            entity_id.clone(),
-            file_id,
-            Range::Full,
-            content,
-            None,
-            vec![EntityFragment {
-                id: FragmentId::new(&entity_id, 0),
-                range: Range::Full,
-            }],
-        )
-        .expect("entity");
-        let mut fragment = prepared_fragment("failure", 0);
-        fragment.entity_id = entity_id;
-        fragment.model = "local/test".to_owned();
-        let prepared = PreparedFile {
-            file: FileRecord::new(
-                file_id,
-                SourcePath::new("failure.txt").expect("path"),
-                FileSnapshot {
-                    size_bytes: 7,
-                    modified_epoch_ms: None,
-                    content_hash: Some("failure".to_owned()),
-                },
-                FileIndexStatus::NotIndexed,
-            )
-            .expect("file"),
-            entities: vec![entity],
-            fragments: vec![fragment],
-            graph: FileGraphResult::default(),
-            reconcile: ReconcileStats::default(),
-        };
-        assert!(
-            commit_file(
-                &storage,
-                prepared,
-                vec![vec![1.0, 0.0]],
-                &mut IndexWriteStats::default()
-            )
-            .is_err()
-        );
-        assert!(
-            storage
-                .published_manifests
-                .lock()
-                .expect("published manifests")
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn m2_reuse_rejects_fingerprint_and_model_mismatch() {
-        let file_id = FileId::new(91);
-        let mut fragments = vec![prepared_fragment("alpha", 0)];
-        fragments[0].model = "local/test".to_owned();
-        let storage = MemoryStorage::default();
-        storage
-            .reusable_vectors
-            .lock()
-            .expect("reusable vectors")
-            .insert(fragments[0].fragment_id.as_str().to_owned(), vec![1.0, 2.0]);
-
-        let mut wrong_fingerprint = FileManifest::new(file_id);
-        wrong_fingerprint.fragments = vec![crate::storage::manifest::FragmentManifestEntry {
-            fragment_id: fragments[0].fragment_id.as_str().to_owned(),
-            model: fragments[0].model.clone(),
-            embedding_fingerprint: "b".repeat(64),
-            vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[1.0, 2.0]),
-        }];
-        reuse_existing_vectors(&storage, file_id, Some(&wrong_fingerprint), &mut fragments)
-            .expect("fingerprint mismatch");
-        assert_eq!(fragments[0].reusable_vector, None);
-
-        let mut wrong_model = FileManifest::new(file_id);
-        wrong_model.fragments = vec![crate::storage::manifest::FragmentManifestEntry {
-            fragment_id: fragments[0].fragment_id.as_str().to_owned(),
-            model: "local/old".to_owned(),
-            embedding_fingerprint: fragments[0].embedding_fingerprint.clone(),
-            vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[1.0, 2.0]),
-        }];
-        reuse_existing_vectors(&storage, file_id, Some(&wrong_model), &mut fragments)
-            .expect("model mismatch");
-        assert_eq!(fragments[0].reusable_vector, None);
-
-        let mut stale_vector = FileManifest::new(file_id);
-        stale_vector.fragments = vec![crate::storage::manifest::FragmentManifestEntry {
-            fragment_id: fragments[0].fragment_id.as_str().to_owned(),
-            model: fragments[0].model.clone(),
-            embedding_fingerprint: fragments[0].embedding_fingerprint.clone(),
-            vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[9.0, 9.0]),
-        }];
-        reuse_existing_vectors(&storage, file_id, Some(&stale_vector), &mut fragments)
-            .expect("stale vector fingerprint");
-        assert_eq!(fragments[0].reusable_vector, None);
-
-        fragments[0].embedding_fingerprint.clear();
-        let mut unstable = FileManifest::new(file_id);
-        unstable.fragments = vec![crate::storage::manifest::FragmentManifestEntry {
-            fragment_id: fragments[0].fragment_id.as_str().to_owned(),
-            model: fragments[0].model.clone(),
-            embedding_fingerprint: "c".repeat(64),
-            vector_fingerprint: crate::storage::manifest::vector_fingerprint(&[1.0, 2.0]),
-        }];
-        reuse_existing_vectors(&storage, file_id, Some(&unstable), &mut fragments)
-            .expect("unstable identity");
-        assert_eq!(fragments[0].reusable_vector, None);
-    }
-
-    #[derive(Default)]
-    struct MemoryStorage {
-        files: Mutex<Vec<FileRecord>>,
-        graphs: Mutex<HashMap<FileId, FileGraphResult>>,
-        entries: Mutex<HashMap<FileId, Vec<IndexedFragment>>>,
-        identities: Mutex<HashMap<PathBuf, FileId>>,
-        resolved_paths: Mutex<Vec<Vec<PathBuf>>>,
-        finalized: AtomicUsize,
-        failed_markers: AtomicUsize,
-        fail_replacements_once: Mutex<HashSet<FileId>>,
-        fail_snapshot_updates: AtomicBool,
-        snapshot_update_failed: Notify,
-        reusable_vectors: Mutex<HashMap<String, Vec<f32>>>,
-        fail_vector_fetch: AtomicBool,
-        fail_manifest_publish: AtomicBool,
-        published_manifests: Mutex<Vec<FileId>>,
-        published_entries: Mutex<Vec<FileManifest>>,
     }
 
     #[test]
@@ -3990,6 +3999,7 @@ mod tests {
             fragments,
             graph: graph.clone(),
             reconcile: ReconcileStats::default(),
+            prepared_payload_bytes: 0,
         };
         let vectors = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
         commit_file(
@@ -4018,9 +4028,52 @@ mod tests {
         }
     }
 
+    #[derive(Default)]
+    struct MemoryStorage {
+        files: Mutex<Vec<FileRecord>>,
+        bulk_ingestion: AtomicBool,
+        bulk_batches: Mutex<Vec<Vec<FileId>>>,
+        graphs: Mutex<HashMap<FileId, FileGraphResult>>,
+        entries: Mutex<HashMap<FileId, Vec<IndexedFragment>>>,
+        identities: Mutex<HashMap<PathBuf, FileId>>,
+        resolved_paths: Mutex<Vec<Vec<PathBuf>>>,
+        finalized: AtomicUsize,
+        failed_markers: AtomicUsize,
+        fail_replacements_once: Mutex<HashSet<FileId>>,
+        fail_snapshot_updates: AtomicBool,
+        snapshot_update_failed: Notify,
+        reusable_vectors: Mutex<HashMap<String, ReusableVector>>,
+        fail_vector_fetch: AtomicBool,
+    }
+
     impl IndexStorage for MemoryStorage {
         fn is_read_only(&self) -> bool {
             false
+        }
+
+        fn is_fresh_build(&self) -> bool {
+            self.bulk_ingestion.load(Ordering::Acquire)
+        }
+
+        fn bulk_ingest_files(
+            &self,
+            files: &[BulkIngestFile<'_>],
+        ) -> EngineResult<Vec<Result<(), EngineError>>> {
+            self.bulk_batches
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(files.iter().map(|file| file.file.id()).collect());
+            let mut results = Vec::with_capacity(files.len());
+            for file in files {
+                match self.replace_file(file.file, file.entities, file.entries, file.graph) {
+                    Ok(()) => results.push(Ok(())),
+                    Err(error) if error.code() == EngineError::INVALID_ARGUMENT => {
+                        results.push(Err(error));
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(results)
         }
 
         fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>> {
@@ -4083,7 +4136,20 @@ mod tests {
                 .insert(file.id(), entries.to_vec());
             let mut vectors = self.reusable_vectors.lock().expect("reusable vectors");
             for entry in entries {
-                vectors.insert(entry.fragment_id.as_str().to_owned(), entry.vector.clone());
+                let input_fingerprint = if entry.input_fingerprint.is_empty() {
+                    vec![0; 32]
+                } else {
+                    hex::decode(&entry.input_fingerprint).unwrap_or_default()
+                };
+                vectors.insert(
+                    entry.fragment_id.as_str().to_owned(),
+                    ReusableVector {
+                        vector: entry.vector.clone(),
+                        input_fingerprint,
+                        canonical_fingerprint: vec![1; 32],
+                        fingerprint_version: 1,
+                    },
+                );
             }
             drop(vectors);
             let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
@@ -4184,10 +4250,9 @@ mod tests {
 
         fn load_reusable_vectors(
             &self,
-            _file_id: FileId,
+            file_id: FileId,
             _model: &str,
-            fragment_ids: &[String],
-        ) -> EngineResult<HashMap<String, Vec<f32>>> {
+        ) -> EngineResult<HashMap<String, ReusableVector>> {
             if self
                 .fail_vector_fetch
                 .load(std::sync::atomic::Ordering::Relaxed)
@@ -4196,129 +4261,18 @@ mod tests {
                     "injected vector readback failure",
                 ));
             }
-            let vectors = self.reusable_vectors.lock().expect("reusable vectors");
-            Ok(fragment_ids
-                .iter()
-                .filter_map(|id| vectors.get(id).map(|vector| (id.clone(), vector.clone())))
-                .collect())
-        }
-
-        fn load_embedding_manifest(&self, _file_id: FileId) -> EngineResult<Option<FileManifest>> {
+            let is_indexed = self.files.lock().expect("files").iter().any(|file| {
+                file.id() == file_id
+                    && matches!(file.index_status(), FileIndexStatus::Indexed { .. })
+            });
+            if !is_indexed {
+                return Ok(HashMap::new());
+            }
             Ok(self
-                .published_entries
+                .reusable_vectors
                 .lock()
-                .expect("published entries")
-                .last()
-                .cloned())
-        }
-
-        fn publish_embedding_manifest(&self, manifest: &mut FileManifest) -> EngineResult<bool> {
-            if self
-                .fail_manifest_publish
-                .load(std::sync::atomic::Ordering::Relaxed)
-            {
-                return Err(EngineError::storage_failure(
-                    "injected manifest publish failure",
-                ));
-            }
-            self.published_manifests
-                .lock()
-                .expect("published manifests")
-                .push(manifest.file_id());
-            self.published_entries
-                .lock()
-                .expect("published entries")
-                .push(manifest.clone());
-            Ok(true)
-        }
-
-        fn delete_embedding_manifest(&self, _file_id: FileId) -> EngineResult<()> {
-            Ok(())
-        }
-    }
-
-    struct DedupModel {
-        info: EmbeddingModelInfo,
-        batches: Mutex<Vec<usize>>,
-    }
-
-    impl DedupModel {
-        fn new() -> Self {
-            Self {
-                info: EmbeddingModelInfo::new(
-                    crate::domain::model::ModelInfo::new(
-                        "local".to_owned(),
-                        "dedup-test".to_owned(),
-                        [
-                            crate::domain::ContentKind::Text,
-                            crate::domain::ContentKind::Code,
-                        ],
-                        8,
-                    )
-                    .expect("valid model metadata"),
-                    2,
-                    EmbeddingMetric::Cosine,
-                    Some(64),
-                    None,
-                )
-                .expect("valid embedding metadata"),
-                batches: Mutex::new(Vec::new()),
-            }
-        }
-    }
-
-    #[async_trait]
-    impl IndexEmbeddingRuntime for DedupModel {
-        fn info(&self) -> &EmbeddingModelInfo {
-            &self.info
-        }
-
-        fn embedding_identity(&self) -> Option<String> {
-            Some("dedup-fixture-v1".to_owned())
-        }
-
-        fn concurrency_defaults(&self) -> EmbeddingConcurrencyDefaults {
-            EmbeddingConcurrencyDefaults {
-                initial: 1,
-                maximum: 1,
-            }
-        }
-
-        async fn prepare(
-            &self,
-            _options: EmbeddingPrepareOptions,
-            _progress: Option<IndexProgressReporter>,
-        ) -> Result<(), ModelError> {
-            Ok(())
-        }
-
-        async fn embed(
-            &self,
-            contents: &[Vec<Content>],
-            _options: EmbeddingOptions,
-            _progress: Option<IndexProgressReporter>,
-        ) -> Result<EmbeddingResult, ModelError> {
-            self.batches
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(contents.len());
-            Ok(EmbeddingResult {
-                vectors: contents
-                    .iter()
-                    .map(|input| {
-                        let text = format!("{input:?}");
-                        let mut hash = 0_u64;
-                        for byte in text.bytes() {
-                            hash = hash.wrapping_mul(131).wrapping_add(u64::from(byte));
-                        }
-                        vec![
-                            f32::from(u16::try_from(hash & 0xffff).expect("low bits")),
-                            1.0,
-                        ]
-                    })
-                    .collect(),
-                truncated: Vec::new(),
-            })
+                .expect("reusable vectors")
+                .clone())
         }
     }
 
@@ -4669,6 +4623,7 @@ mod tests {
             embedding_fingerprint: "a".repeat(64),
             fts_text: text.to_owned(),
             reusable_vector: None,
+            reusable_same_identity: false,
         }
     }
 
@@ -5405,6 +5360,70 @@ mod tests {
         );
     }
 
+    #[test]
+    fn bulk_commit_flushes_before_adding_a_file_that_would_cross_the_row_budget() {
+        assert_eq!(bulk_commit_native_row_count(0, 0, Path::new("a/b.rs")), 2);
+        assert_eq!(
+            bulk_commit_native_row_count(10, 20, Path::new("root.rs")),
+            31
+        );
+        assert!(!bulk_commit_requires_flush_before(0, 0, 20_065));
+        assert!(!bulk_commit_requires_flush_before(1, 1_000, 24));
+        assert!(bulk_commit_requires_flush_before(1, 1_000, 25));
+        assert!(bulk_commit_requires_flush_before(
+            BULK_INGEST_FILE_LIMIT,
+            1,
+            1
+        ));
+    }
+
+    #[test]
+    fn pipeline_window_drains_before_adding_another_candidate_past_budget() {
+        assert!(!pipeline_window_needs_drain(
+            INDEX_PIPELINE_SOURCE_WINDOW_BYTES - 10,
+            10,
+            false
+        ));
+        assert!(!pipeline_window_needs_drain(
+            INDEX_PIPELINE_SOURCE_WINDOW_BYTES - 10,
+            10,
+            true
+        ));
+        assert!(pipeline_window_needs_drain(
+            INDEX_PIPELINE_SOURCE_WINDOW_BYTES - 10,
+            11,
+            true
+        ));
+        assert!(pipeline_window_needs_drain(
+            INDEX_PIPELINE_SOURCE_WINDOW_BYTES,
+            1,
+            true
+        ));
+        assert!(!pipeline_window_needs_drain(
+            0,
+            INDEX_PIPELINE_SOURCE_WINDOW_BYTES,
+            false
+        ));
+        assert!(source_file_exceeds_pipeline_limit(
+            INDEX_PIPELINE_SOURCE_WINDOW_BYTES + 1
+        ));
+        assert!(!source_file_exceeds_pipeline_limit(
+            INDEX_PIPELINE_SOURCE_WINDOW_BYTES
+        ));
+        assert!(!prepared_window_needs_drain(
+            INDEX_PIPELINE_PREPARED_WINDOW_BYTES - INDEX_PIPELINE_PREPARED_FILE_BYTES
+        ));
+        assert!(prepared_window_needs_drain(
+            INDEX_PIPELINE_PREPARED_WINDOW_BYTES - INDEX_PIPELINE_PREPARED_FILE_BYTES + 1
+        ));
+        assert!(!prepared_file_exceeds_pipeline_limit(
+            INDEX_PIPELINE_PREPARED_FILE_BYTES
+        ));
+        assert!(prepared_file_exceeds_pipeline_limit(
+            INDEX_PIPELINE_PREPARED_FILE_BYTES + 1
+        ));
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn classification_keeps_distinct_non_unicode_paths_and_existing_ids() {
@@ -5506,6 +5525,41 @@ mod tests {
         assert_eq!(status.files_failed, 1);
         assert_eq!(status.indexed_size_bytes, 0);
         assert_eq!(status.entities_indexed, 0);
+    }
+
+    #[tokio::test]
+    async fn fresh_build_bulk_commits_multiple_files_together() {
+        let directory = tempdir().expect("temporary directory");
+        for name in ["a.txt", "b.txt"] {
+            std::fs::write(directory.path().join(name), format!("source {name}"))
+                .expect("fixture file");
+        }
+        let workspace = workspace(directory.path());
+        let scanner = NativeScanner::default();
+        let storage = MemoryStorage {
+            bulk_ingestion: AtomicBool::new(true),
+            ..MemoryStorage::default()
+        };
+        let model = ConcurrentModel::new();
+        let context = IndexingContext {
+            workspace: &workspace,
+            storage: &storage,
+            scanner: &scanner,
+            embedding_models: &[&model],
+            embedding_concurrency: Some(2),
+            on_progress: None,
+            signal: None,
+            changes: &[],
+        };
+
+        let result = index_workspace(&context).await.expect("fresh build");
+
+        assert_eq!(result.files_added, 2);
+        assert_eq!(storage.list_files().expect("files").len(), 2);
+        assert_eq!(
+            *storage.bulk_batches.lock().expect("bulk batches"),
+            [vec![FileId::new(0), FileId::new(1)]]
+        );
     }
 
     #[tokio::test]

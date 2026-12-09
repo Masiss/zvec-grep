@@ -772,6 +772,7 @@ pub mod result {
     pub struct TimingEntry {
         pub name: String,
         pub duration_micros: u64,
+        /// Aggregated sample/item count; byte-valued counters use a `_bytes` name.
         pub count: Option<u64>,
     }
 }

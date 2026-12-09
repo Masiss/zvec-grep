@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use crate::{
     EngineError,
     domain::{Content, Range},
@@ -5,32 +7,52 @@ use crate::{
 };
 
 use super::{
-    ChunkOptions, ExtractedEntity, ExtractedEntityFragment, TextRange, TextSource,
-    chunking::find_line_cut, validate_formats,
+    ChunkOptions, ExtractedEntity, ExtractedEntityFragment, ExtractionProfile, TextRange,
+    TextSource, chunking::find_line_cut, validate_formats,
 };
 
 const DEFAULT_TEXT_CHUNK_CHARS: usize = 3_600;
 const DEFAULT_TEXT_CHUNK_OVERLAP_CHARS: usize = 540;
 
+#[cfg(test)]
 pub(super) fn extract(
     source: &TextSource,
     options: ChunkOptions,
 ) -> Result<Vec<ExtractedEntity>, EngineError> {
+    extract_profiled(source, options, &mut ExtractionProfile::default())
+}
+
+pub(super) fn extract_profiled(
+    source: &TextSource,
+    options: ChunkOptions,
+    profile: &mut ExtractionProfile,
+) -> Result<Vec<ExtractedEntity>, EngineError> {
     validate_formats(&source.formats)?;
     let (max_chars, overlap_chars) = resolve_options(options)?;
-    Ok(extract_plain_text_entities(
+    Ok(extract_plain_text_entities_profiled(
         source,
         max_chars,
         overlap_chars,
+        profile,
     ))
 }
 
-pub(super) fn extract_plain_text_entities(
+pub(super) fn extract_plain_text_entities_profiled(
     source: &TextSource,
     max_chars: usize,
     overlap_chars: usize,
+    profile: &mut ExtractionProfile,
 ) -> Vec<ExtractedEntity> {
-    chunk_text(&source.text, max_chars, overlap_chars)
+    let chunk_started = Instant::now();
+    let chunks = chunk_text(&source.text, max_chars, overlap_chars);
+    profile.record_chunking(chunk_started.elapsed());
+    profile.record_temporary_capacity(
+        chunks
+            .capacity()
+            .saturating_mul(std::mem::size_of::<TextChunk>()),
+    );
+    let emission_started = Instant::now();
+    let entities = chunks
         .into_iter()
         .enumerate()
         .map(|(index, chunk)| ExtractedEntity {
@@ -40,7 +62,11 @@ pub(super) fn extract_plain_text_entities(
             metadata: None,
             fragments: vec![ExtractedEntityFragment { range: Range::Full }],
         })
-        .collect()
+        .collect();
+    profile.text_entity_emission = profile
+        .text_entity_emission
+        .saturating_add(emission_started.elapsed());
+    entities
 }
 
 fn resolve_options(options: ChunkOptions) -> Result<(usize, usize), EngineError> {

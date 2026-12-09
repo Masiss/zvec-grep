@@ -1,7 +1,7 @@
 //! Index lifecycle and operations that span multiple tables.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs::{self, File, OpenOptions},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock, Weak},
@@ -91,12 +91,14 @@ fn take_state_lock_wait_for_test() -> (u64, u64, u64) {
 }
 
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 #[cfg(test)]
 use zvec_rust::Collection;
 
 use crate::{
     EngineError, EngineResult,
     domain::{Entity, FileId, FileIndexStatus, FileRecord, MaintenanceConfig},
+    pipelines::indexing::resource_profile,
     utils::{
         atomic_write as write_record, directory_exists, ensure_directory, file_exists,
         reject_symlink, sync_directory,
@@ -109,10 +111,10 @@ use super::{
     files::Files,
     fragments::{self, Fragments},
     graph::{self, OpenMode, SqliteGraphStorage},
-    manifest::{FileManifest, ManifestStore},
     types::{
-        IndexedFragment, StorageSearchFilter, StorageSearchHit, StoredEntity, StoredFileAttributes,
-        StoredSearchData, WorkspaceIndexStorageOptions,
+        BULK_INGEST_NATIVE_ROW_LIMIT, BulkIngestFile, IndexedFragment, StorageSearchFilter,
+        StorageSearchHit, StoredEntity, StoredFileAttributes, StoredSearchData,
+        WorkspaceIndexStorageOptions,
     },
     zvec::{WAL_RECOVERY_REQUIRED, corrupt, initialize, recover_collection},
 };
@@ -135,7 +137,6 @@ struct SharedStore {
     /// native state. Lock order is always gate then `state`.
     maintenance: RwLock<()>,
     schema: Vec<EmbeddingModelInfo>,
-    manifest: ManifestStore,
     read_only: bool,
     // The native handles must close before the operating-system lock is released.
     _lock: File,
@@ -180,6 +181,7 @@ struct StoreState {
 pub(crate) struct IndexStore {
     shared: Mutex<Option<Arc<SharedStore>>>,
     read_only: bool,
+    bulk_ingestion: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -256,10 +258,30 @@ impl IndexStore {
         Self::open_with_graph(options, false, maintenance_config)
     }
 
+    pub(crate) fn open_for_bulk_ingestion(
+        options: WorkspaceIndexStorageOptions,
+        maintenance_config: Option<MaintenanceConfig>,
+    ) -> EngineResult<Self> {
+        Self::open_with_mode(options, false, maintenance_config, true)
+    }
+
+    pub(crate) const fn is_bulk_ingestion(&self) -> bool {
+        self.bulk_ingestion
+    }
+
     fn open_with_graph(
         options: WorkspaceIndexStorageOptions,
         graph_enabled: bool,
         maintenance_config: Option<MaintenanceConfig>,
+    ) -> EngineResult<Self> {
+        Self::open_with_mode(options, graph_enabled, maintenance_config, false)
+    }
+
+    fn open_with_mode(
+        options: WorkspaceIndexStorageOptions,
+        graph_enabled: bool,
+        maintenance_config: Option<MaintenanceConfig>,
+        bulk_ingestion: bool,
     ) -> EngineResult<Self> {
         if let WorkspaceIndexStorageOptions::ReadWrite { embeddings, .. } = &options {
             validate_models(embeddings)?;
@@ -289,6 +311,7 @@ impl IndexStore {
                 return Ok(Self {
                     shared: Mutex::new(Some(shared)),
                     read_only,
+                    bulk_ingestion,
                 });
             }
             return Err(EngineError::resource_busy(
@@ -296,19 +319,18 @@ impl IndexStore {
             ));
         }
         let (mut lock, mut schema) = prepare_storage(&path, options.clone())?;
-        let manifest = ManifestStore::open(&path, read_only)?;
         let optimize_marker = path.join("optimize.pending");
         let needs_optimize = file_exists(&optimize_marker)?;
         let segment_max_docs = maintenance_config.as_ref().map_or_else(
             || MaintenanceConfig::default_for_new_index().segment_max_docs(),
             MaintenanceConfig::segment_max_docs,
         );
-        let tables = open_tables(&path, &schema, read_only, segment_max_docs);
+        let tables = open_tables(&path, &schema, read_only, segment_max_docs, !bulk_ingestion);
         let (files, directories, entities, fragments) = match tables {
             Err(error) if read_only && error.code() == WAL_RECOVERY_REQUIRED => {
                 // open_tables drops every partial native reader before recovery.
                 (lock, schema) = recover_wal(&path, options, lock)?;
-                open_tables(&path, &schema, true, segment_max_docs)?
+                open_tables(&path, &schema, true, segment_max_docs, true)?
             }
             result => result?,
         };
@@ -355,7 +377,6 @@ impl IndexStore {
                 closed: false,
             }),
             schema,
-            manifest,
             read_only,
             _lock: lock,
         });
@@ -363,6 +384,7 @@ impl IndexStore {
         Ok(Self {
             shared: Mutex::new(Some(shared)),
             read_only,
+            bulk_ingestion,
         })
     }
 
@@ -579,34 +601,19 @@ impl IndexStore {
         self.replace_file_with_graph(file, entities, entries, &FileGraphResult::default())
     }
 
-    pub(crate) fn load_embedding_manifest(
-        &self,
-        file_id: FileId,
-    ) -> EngineResult<Option<FileManifest>> {
-        Ok(self.shared()?.manifest.load(file_id))
-    }
-
-    pub(crate) fn publish_embedding_manifest(
-        &self,
-        manifest: &mut FileManifest,
-    ) -> EngineResult<bool> {
-        self.shared()?.manifest.publish(manifest)
-    }
-
-    pub(crate) fn delete_embedding_manifest(&self, file_id: FileId) -> EngineResult<()> {
-        self.shared()?.manifest.delete(file_id)
-    }
-
-    pub(crate) fn load_reusable_vectors(
+    pub(crate) fn load_reusable_vectors_for_file(
         &self,
         file_id: FileId,
         model: &str,
-        fragment_ids: &[String],
-    ) -> EngineResult<HashMap<String, Vec<f32>>> {
+    ) -> EngineResult<HashMap<String, crate::storage::types::ReusableVector>> {
         self.read(|state| {
-            state
-                .fragments
-                .load_vectors(model, fragment_ids, Some(file_id.get()))
+            let file = state.files.fetch(&[file_id])?.remove(&file_id);
+            if !file
+                .is_some_and(|file| matches!(file.index_status(), FileIndexStatus::Indexed { .. }))
+            {
+                return Ok(HashMap::new());
+            }
+            state.fragments.load_vectors_for_file(model, file_id.get())
         })
     }
 
@@ -640,7 +647,175 @@ impl IndexStore {
         self.write(|state| replace_file(state, &file, entities, entries, graph))
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "batch validation, projection preparation, and ordered writes share one store lock"
+    )]
+    pub(crate) fn bulk_ingest_files(
+        &self,
+        files: &[BulkIngestFile<'_>],
+    ) -> EngineResult<Vec<Result<(), EngineError>>> {
+        if !self.bulk_ingestion {
+            return Err(EngineError::invalid_argument(
+                "bulk ingestion requires a fresh staged index",
+            ));
+        }
+        if self.read_only {
+            return Err(EngineError::invalid_argument(
+                "cannot bulk-ingest into read-only index storage",
+            ));
+        }
+        let schema = self.shared()?.schema.clone();
+        self.write(|state| {
+            let mut results: Vec<Option<Result<(), EngineError>>> =
+                (0..files.len()).map(|_| None).collect();
+            let mut file_ids = HashSet::new();
+            let mut entity_ids = HashSet::new();
+            let mut fragment_ids = HashSet::new();
+            let mut valid = Vec::new();
+
+            for (position, input) in files.iter().enumerate() {
+                let validation = (|| {
+                    state.files.validate(input.file)?;
+                    if state.graph.is_none()
+                        && (!input.graph.nodes.is_empty()
+                            || !input.graph.edges.is_empty()
+                            || !input.graph.pending_refs.is_empty())
+                    {
+                        return Err(graph_disabled());
+                    }
+                    validate_batch(input.file, input.entities, input.entries, &schema)?;
+                    SqliteGraphStorage::validate_snapshot(input.file.id().get(), input.graph)
+                        .map_err(graph_error)?;
+
+                    if !file_ids.insert(input.file.id()) {
+                        return Err(EngineError::invalid_argument(
+                            "duplicate file in fresh-build ingestion batch",
+                        ));
+                    }
+                    let current_entities: HashSet<_> = input
+                        .entities
+                        .iter()
+                        .map(|entity| entity.id().as_str())
+                        .collect();
+                    let current_fragments: HashSet<_> = input
+                        .entries
+                        .iter()
+                        .map(|entry| entry.fragment_id.as_str())
+                        .collect();
+                    if current_entities.len() != input.entities.len()
+                        || current_fragments.len() != input.entries.len()
+                        || current_entities.iter().any(|id| entity_ids.contains(*id))
+                        || current_fragments
+                            .iter()
+                            .any(|id| fragment_ids.contains(*id))
+                    {
+                        return Err(EngineError::invalid_argument(
+                            "duplicate entity or fragment identity across fresh-build files",
+                        ));
+                    }
+                    entity_ids.extend(current_entities);
+                    fragment_ids.extend(current_fragments);
+                    Ok(())
+                })();
+                match validation {
+                    Ok(()) => valid.push((position, input)),
+                    Err(error) if error.code() == EngineError::INVALID_ARGUMENT => {
+                        results[position] = Some(Err(error));
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+
+            if valid.is_empty() {
+                return Ok(results
+                    .into_iter()
+                    .map(|result| result.unwrap_or(Ok(())))
+                    .collect());
+            }
+
+            let mut file_rows = Vec::with_capacity(valid.len());
+            let mut graph_writes = Vec::with_capacity(valid.len());
+            // Directory creation may write native rows before the main bulk docs.
+            state.needs_optimize = true;
+            state.dirty |= DIRTY_DIRECTORIES;
+            for (position, input) in valid {
+                let directories = state.directories.ensure(input.file.relative_path())?;
+
+                // Do not materialize every native Doc for a large file at once.
+                // The original Entity/IndexedFragment values remain owned by the
+                // pipeline commit, while each encoded native write slice is capped.
+                for entities in input.entities.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
+                    let docs = Entities::prepare(entities)?;
+                    state.entities.write(&docs)?;
+                }
+                for entries in input.entries.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
+                    let projections =
+                        Fragments::prepare(input.file, input.entities, entries, &directories)?;
+                    state.fragments.write(&projections)?;
+                }
+
+                let mut completed_file = input.file.clone();
+                if matches!(completed_file.index_status(), FileIndexStatus::NotIndexed) {
+                    completed_file.set_index_status(FileIndexStatus::Indexed {
+                        indexed_epoch_ms: now_epoch_ms()?,
+                        entity_count: u64::try_from(input.entities.len()).map_err(|_| {
+                            EngineError::invalid_argument("entity count exceeds u64")
+                        })?,
+                    })?;
+                }
+                file_rows.push((completed_file, directories));
+                graph_writes.push((input.file.id().get(), input.graph));
+                results[position] = Some(Ok(()));
+            }
+
+            if !file_rows.is_empty() {
+                state.write_generation = state
+                    .write_generation
+                    .wrapping_add(u64::try_from(file_rows.len()).unwrap_or(u64::MAX));
+                state.writes = state
+                    .writes
+                    .saturating_add(u64::try_from(file_rows.len()).unwrap_or(u64::MAX));
+                state.dirty |= DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
+                if let Some(graph) = state.graph.as_mut() {
+                    for (file_id, snapshot) in graph_writes {
+                        graph
+                            .write_file_graph(file_id, snapshot, &[])
+                            .map_err(graph_error)?;
+                    }
+                }
+                let file_rows = file_rows
+                    .iter()
+                    .map(|(file, directories)| (file, directories.as_slice()))
+                    .collect::<Vec<_>>();
+                state.files.write_batch(&file_rows)?;
+            }
+
+            Ok(results
+                .into_iter()
+                .map(|result| result.unwrap_or(Ok(())))
+                .collect())
+        })
+    }
+
     pub(crate) fn mark_file_failed(&self, file: &FileRecord, error: &str) -> EngineResult<()> {
+        if self.bulk_ingestion {
+            let mut failed = file.clone();
+            failed.set_index_status(FileIndexStatus::Failed {
+                error: error.to_owned(),
+            })?;
+            let batch = [BulkIngestFile {
+                file: &failed,
+                entities: &[],
+                entries: &[],
+                graph: &FileGraphResult::default(),
+            }];
+            return self
+                .bulk_ingest_files(&batch)?
+                .into_iter()
+                .next()
+                .unwrap_or(Ok(()));
+        }
         let mut file = file.clone();
         file.set_index_status(FileIndexStatus::Failed {
             error: error.to_owned(),
@@ -651,6 +826,23 @@ impl IndexStore {
     /// Persist why a path carries no indexable text, keeping its snapshot so a
     /// later pass sees it unchanged instead of re-reading and re-reporting it.
     pub(crate) fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()> {
+        if self.bulk_ingestion {
+            let mut skipped = file.clone();
+            skipped.set_index_status(FileIndexStatus::Skipped {
+                reason: reason.to_owned(),
+            })?;
+            let batch = [BulkIngestFile {
+                file: &skipped,
+                entities: &[],
+                entries: &[],
+                graph: &FileGraphResult::default(),
+            }];
+            return self
+                .bulk_ingest_files(&batch)?
+                .into_iter()
+                .next()
+                .unwrap_or(Ok(()));
+        }
         let mut file = file.clone();
         file.set_index_status(FileIndexStatus::Skipped {
             reason: reason.to_owned(),
@@ -698,11 +890,6 @@ impl IndexStore {
             state.entities.delete_file(file_id)?;
             state.files.delete(file_id)
         })?;
-        // A stale manifest only disables reuse; deleting it is best-effort and
-        // must not turn a committed deletion into a failed pass.
-        if let Err(error) = self.delete_embedding_manifest(file_id) {
-            tracing::warn!(file_id = file_id.get(), %error, "cannot delete reconciliation manifest");
-        }
         Ok(())
     }
 
@@ -821,16 +1008,25 @@ impl IndexStore {
     ) -> EngineResult<OptimizeStageTimings> {
         let mut timings: OptimizeStageTimings = Vec::new();
         if let Some(fragments) = fragments {
+            resource_profile::snapshot("fragment_seal_start", json!({}));
             let started = Instant::now();
             optimize_with_backoff(|| fragments.seal_all())?;
             timings.push(("index_forced_seal_fragments".to_owned(), started.elapsed()));
+            resource_profile::snapshot(
+                "fragment_seal_end",
+                json!({"elapsed_us": started.elapsed().as_micros()}),
+            );
+            resource_profile::snapshot("fragment_index_build_start", json!({}));
             let started = Instant::now();
             optimize_with_backoff(|| fragments.build_indexes())?;
-            timings.push((
-                "index_forced_build_fragment_indexes".to_owned(),
-                started.elapsed(),
-            ));
+            let elapsed = started.elapsed();
+            timings.push(("index_forced_build_fragment_indexes".to_owned(), elapsed));
+            resource_profile::snapshot(
+                "fragment_index_build_end",
+                json!({"elapsed_us": elapsed.as_micros()}),
+            );
         }
+        resource_profile::snapshot("scalar_seal_start", json!({}));
         let started = Instant::now();
         self.write(|state| {
             if dirty & DIRTY_DIRECTORIES != 0 {
@@ -845,6 +1041,11 @@ impl IndexStore {
             Ok(())
         })?;
         timings.push(("index_forced_seal_scalars".to_owned(), started.elapsed()));
+        resource_profile::snapshot(
+            "scalar_seal_end",
+            json!({"elapsed_us": started.elapsed().as_micros()}),
+        );
+        resource_profile::snapshot("scalar_index_build_start", json!({}));
         let started = Instant::now();
         self.write(|state| {
             if dirty & DIRTY_DIRECTORIES != 0 {
@@ -862,6 +1063,10 @@ impl IndexStore {
             "index_forced_build_scalar_indexes".to_owned(),
             started.elapsed(),
         ));
+        resource_profile::snapshot(
+            "scalar_index_build_end",
+            json!({"elapsed_us": started.elapsed().as_micros()}),
+        );
         Ok(timings)
     }
 
@@ -1669,16 +1874,18 @@ fn open_tables(
     schema: &[EmbeddingModelInfo],
     read_only: bool,
     segment_max_docs: u64,
+    enable_wal: bool,
 ) -> EngineResult<(Files, Directories, Entities, Arc<Fragments>)> {
     Ok((
-        Files::open_with_segment_cap(path, read_only, segment_max_docs)?,
-        Directories::open_with_segment_cap(path, read_only, segment_max_docs)?,
-        Entities::open_with_segment_cap(path, read_only, segment_max_docs)?,
+        Files::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal)?,
+        Directories::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal)?,
+        Entities::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal)?,
         Arc::new(Fragments::open_with_segment_cap(
             path,
             schema,
             read_only,
             segment_max_docs,
+            enable_wal,
         )?),
     ))
 }
@@ -1741,17 +1948,84 @@ fn replace_file(
     let existing = state.files.fetch(&[file.id()])?.remove(&file.id());
     let path_changed = existing
         .as_ref()
-        .is_some_and(|old| old.relative_path() != file.relative_path());
+        .is_none_or(|old| old.relative_path() != file.relative_path());
     state.needs_optimize = true;
     state.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
     if existing.is_none() || path_changed {
         state.dirty |= DIRTY_DIRECTORIES;
     }
     let directories = state.directories.ensure(file.relative_path())?;
-    // Encode every projection before removing any of the previous file's data.
-    let entity_docs = Entities::prepare(entities)?;
-    let fragment_docs = Fragments::prepare(file, entities, entries, &directories)?;
-    let old_ids = invalidation_entity_ids(state, file.id())?;
+    // Encode all replacements before changing any previous rows. Stable IDs let
+    // us retain unchanged canonical entities and model projections while
+    // deleting only records no longer present in the new file snapshot.
+    let mut fragment_docs = Fragments::prepare(file, entities, entries, &directories)?;
+    let old_entity_ids = state.entities.list_ids_for_file(file.id())?;
+    let old_entity_set: HashSet<_> = old_entity_ids.iter().cloned().collect();
+    let new_entity_set: HashSet<_> = entities
+        .iter()
+        .map(|entity| entity.id().as_str().to_owned())
+        .collect();
+    let common_entity_ids = entities
+        .iter()
+        .filter(|entity| old_entity_set.contains(entity.id().as_str()))
+        .map(|entity| entity.id().clone())
+        .collect::<Vec<_>>();
+    let old_entities = state.entities.fetch(&common_entity_ids)?;
+    let unchanged_entities: HashSet<_> = entities
+        .iter()
+        .filter(|entity| old_entities.get(entity.id()) == Some(*entity))
+        .map(|entity| entity.id().as_str().to_owned())
+        .collect();
+    let changed_entities = entities
+        .iter()
+        .filter(|entity| !unchanged_entities.contains(entity.id().as_str()))
+        .cloned()
+        .collect::<Vec<_>>();
+    let entity_docs = Entities::prepare(&changed_entities)?;
+    let stale_entity_ids = old_entity_ids
+        .iter()
+        .filter(|id| !new_entity_set.contains(*id))
+        .cloned()
+        .collect::<Vec<_>>();
+
+    let old_fragment_ids = state.fragments.list_ids_for_file(file.id())?;
+    let current_fragment_ids: BTreeMap<String, HashSet<String>> =
+        entries.iter().fold(BTreeMap::new(), |mut by_model, entry| {
+            by_model
+                .entry(entry.model.clone())
+                .or_default()
+                .insert(entry.fragment_id.as_str().to_owned());
+            by_model
+        });
+    let reusable_ids = if path_changed {
+        BTreeMap::new()
+    } else {
+        entries.iter().filter(|entry| entry.vector_reused).fold(
+            BTreeMap::<String, HashSet<String>>::new(),
+            |mut by_model, entry| {
+                by_model
+                    .entry(entry.model.clone())
+                    .or_default()
+                    .insert(entry.fragment_id.as_str().to_owned());
+                by_model
+            },
+        )
+    };
+    state
+        .fragments
+        .retain_unchanged(&mut fragment_docs, &reusable_ids)?;
+    let stale_fragment_ids: BTreeMap<String, Vec<String>> = old_fragment_ids
+        .into_iter()
+        .map(|(model, old_ids)| {
+            let new_ids = current_fragment_ids.get(&model);
+            let stale = old_ids
+                .into_iter()
+                .filter(|id| !new_ids.is_some_and(|ids| ids.contains(id)))
+                .collect();
+            (model, stale)
+        })
+        .collect();
+    let old_ids = old_entity_ids;
     let mut unfinished = file.clone();
     unfinished.set_index_status(FileIndexStatus::NotIndexed)?;
     state.files.put(&unfinished, &directories)?;
@@ -1761,10 +2035,10 @@ fn replace_file(
             .write_file_graph(file.id().get(), graph, &old_ids)
             .map_err(graph_error)?;
     }
-    state.fragments.delete_file(file.id())?;
-    state.entities.delete_file(file.id())?;
+    state.entities.delete_ids(&stale_entity_ids)?;
     state.entities.write(&entity_docs)?;
     state.fragments.write(&fragment_docs)?;
+    state.fragments.delete_ids(&stale_fragment_ids)?;
     // Indexed is the publication marker: all content must already be durable.
     state.files.put(file, &directories)
 }

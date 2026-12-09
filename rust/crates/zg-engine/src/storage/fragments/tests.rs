@@ -120,7 +120,9 @@ fn metadata_fragments(
             model: "fixture/fixture".into(),
             entity_id: owner.id().clone(),
             fragment_id: fragment.id.clone(),
+            input_fingerprint: crate::utils::sha256_hex(fragment.id.as_str().as_bytes()),
             vector,
+            vector_reused: false,
         })
         .collect();
     (source, vec![owner], entries)
@@ -132,6 +134,219 @@ fn fragment_document(collection: &Collection, id: &str) -> Doc {
         .expect("stored documents")
         .remove(&key)
         .expect("stored fragment")
+}
+
+#[test]
+fn native_canonical_fingerprint_matrix_survives_flush_reopen() {
+    let temporary = tempfile::tempdir().expect("temporary storage");
+    let dimensions = [256_usize, 384, 512, 768, 1_024, 2_560];
+    let metrics = [
+        ("cosine", MetricType::Cosine),
+        ("ip", MetricType::Ip),
+        ("l2", MetricType::L2),
+    ];
+
+    for dimension in dimensions {
+        for (metric_name, metric) in metrics {
+            let (file, entities, mut entries) =
+                metadata_fragments(41, &format!("roundtrip-{metric_name}-{dimension}"));
+            for (vector_index, entry) in entries.iter_mut().enumerate() {
+                entry.vector = (0..dimension)
+                    .map(|component| {
+                        let value = ((component * 17 + vector_index * 13) % 101) as i32 - 50;
+                        value as f32 / 37.0
+                    })
+                    .collect();
+                if vector_index == 1 {
+                    let norm = entry.vector.iter().map(|v| v * v).sum::<f32>().sqrt();
+                    for value in &mut entry.vector {
+                        *value /= norm;
+                    }
+                }
+                entry.input_fingerprint =
+                    crate::utils::sha256_hex(entry.fragment_id.as_str().as_bytes());
+            }
+            let projections =
+                Fragments::prepare(&file, &entities, &entries, &[]).expect("prepare fragment rows");
+            let docs = projections
+                .get("fixture/fixture")
+                .expect("fixture model rows");
+            let path = temporary
+                .path()
+                .join(format!("roundtrip-{metric_name}-{dimension}"));
+            let collection = super::super::zvec::create_collection(
+                &path,
+                fragments_schema(dimension as u32, metric).expect("fragment schema"),
+                false,
+                1_000,
+            )
+            .expect("create isolated native collection");
+            let doc_refs = docs.iter().collect::<Vec<_>>();
+            let result = collection.upsert(&doc_refs).expect("upsert rows");
+            assert_eq!(
+                result.error_count, 0,
+                "{metric_name}, dimension {dimension}"
+            );
+            collection.flush().expect("flush rows");
+            collection.try_close().expect("close before reopen");
+
+            let reopened = super::super::zvec::open_fragment_collection(&path, false)
+                .expect("reopen collection");
+            let keys = docs
+                .iter()
+                .map(|doc| doc_key(doc).expect("key"))
+                .collect::<Vec<_>>();
+            let metadata = reopened
+                .fetch_with_options(
+                    &keys,
+                    Some(&[
+                        "file_id",
+                        "document_id",
+                        "input_vector_fingerprint",
+                        "canonical_vector_fingerprint",
+                        "fingerprint_version",
+                    ]),
+                    false,
+                )
+                .expect("fetch metadata without vector payload");
+            assert_eq!(metadata.len(), entries.len());
+            for doc in metadata {
+                assert_eq!(u32_field(&doc, "file_id").expect("owner"), 41);
+                assert_eq!(
+                    doc.get_binary("input_vector_fingerprint")
+                        .expect("input fp")
+                        .unwrap()
+                        .len(),
+                    32,
+                );
+                assert_eq!(
+                    doc.get_binary("canonical_vector_fingerprint")
+                        .expect("canonical fp")
+                        .unwrap()
+                        .len(),
+                    32,
+                );
+                assert_eq!(
+                    doc.get_u32("fingerprint_version").expect("version"),
+                    Some(1)
+                );
+            }
+            // Native fetch compares the row fingerprint to the raw prepared
+            // streamer bytes before any cosine revert/de-normalization.
+            let fetched = reopened
+                .fetch(&keys)
+                .expect("native canonical verification");
+            assert_eq!(fetched.len(), entries.len());
+            for doc in fetched {
+                assert!(
+                    zg_zvec_fp16::decode_embedding(&doc, "embedding")
+                        .expect("decode stored vector")
+                        .is_some()
+                );
+            }
+            reopened.try_close().expect("close reopened collection");
+        }
+    }
+}
+
+#[test]
+fn native_row_fingerprints_are_atomic_and_checked_against_canonical_bytes() {
+    let temporary = tempfile::tempdir().expect("temporary storage");
+    let (file, entities, mut entries) = metadata_fragments(41, "canonical-row-fingerprint");
+    for entry in &mut entries {
+        entry.input_fingerprint = crate::utils::sha256_hex(entry.fragment_id.as_str().as_bytes());
+    }
+    let mut projections = Fragments::prepare(&file, &entities, &entries, &[])
+        .expect("prepare rows with input fingerprints");
+    let docs = projections.get_mut("fixture/fixture").expect("model rows");
+    let path = temporary.path().join("canonical-fingerprint-rows");
+    let collection = super::super::zvec::create_collection(
+        &path,
+        fragments_schema(3, MetricType::Cosine).expect("fragment schema"),
+        false,
+        1_000,
+    )
+    .expect("create native collection");
+    let doc_refs = docs.iter().collect::<Vec<_>>();
+    let result = collection.upsert(&doc_refs).expect("upsert rows");
+    assert_eq!(result.error_count, 0);
+    assert_eq!(result.success_count, docs.len() as u64);
+    collection.flush().expect("flush rows");
+    collection.try_close().expect("close before reopen");
+
+    let reopened =
+        super::super::zvec::open_fragment_collection(&path, false).expect("reopen collection");
+    let keys = docs
+        .iter()
+        .map(|doc| doc_key(doc).expect("key").to_owned())
+        .collect::<Vec<_>>();
+    let key_refs = keys.iter().map(String::as_str).collect::<Vec<_>>();
+    let fields = [
+        "file_id",
+        "document_id",
+        "input_vector_fingerprint",
+        "canonical_vector_fingerprint",
+        "fingerprint_version",
+    ];
+    let metadata = reopened
+        .fetch_with_options(&key_refs, Some(&fields), false)
+        .expect("fetch metadata");
+    assert_eq!(metadata.len(), entries.len());
+    for doc in metadata {
+        let key = doc_key(&doc).expect("fragment key");
+        let input = entries
+            .iter()
+            .find(|entry| entry.fragment_id.as_str() == key)
+            .expect("source entry");
+        assert_eq!(u32_field(&doc, "file_id").expect("owner"), 41);
+        assert_eq!(
+            doc.get_binary("input_vector_fingerprint")
+                .expect("input fp")
+                .as_deref(),
+            Some(
+                hex::decode(&input.input_fingerprint)
+                    .expect("input digest")
+                    .as_slice()
+            ),
+        );
+        assert_eq!(
+            doc.get_binary("canonical_vector_fingerprint")
+                .expect("canonical fp")
+                .expect("canonical fingerprint exists")
+                .len(),
+            32
+        );
+        assert_eq!(
+            doc.get_u32("fingerprint_version").expect("version"),
+            Some(1)
+        );
+        assert!(
+            zg_zvec_fp16::decode_embedding(&doc, "embedding")
+                .expect("metadata fetch excludes vector")
+                .is_none()
+        );
+    }
+    // This fetch validates the stored fingerprint against native prepared
+    // streamer bytes, not against the denormalized vector returned to Rust.
+    let fetched = reopened
+        .fetch(&key_refs)
+        .expect("verify canonical representation");
+    assert_eq!(fetched.len(), entries.len());
+
+    // A caller-supplied stale canonical fingerprint is rejected before WAL or
+    // forward-row mutation; it cannot authorize a later reuse.
+    docs[0]
+        .add_binary("canonical_vector_fingerprint", &[0xff; 32])
+        .expect("inject invalid canonical fingerprint");
+    let rejected = reopened
+        .upsert(&[&docs[0]])
+        .expect("receive row validation result");
+    assert_eq!(rejected.error_count, 1);
+    assert_eq!(rejected.success_count, 0);
+    reopened
+        .fetch(&key_refs)
+        .expect("original rows remain verifiable");
+    reopened.try_close().expect("close reopened collection");
 }
 
 #[test]
@@ -739,6 +954,9 @@ fn reusable_vectors_are_loaded_by_fragment_identity_and_model() {
     let (source, entities, entries) = metadata_fragments(1, "reuse");
     let mut entries = entries;
     entries[1].vector = vec![0.25, -0.5, 1.0];
+    for entry in &mut entries {
+        entry.input_fingerprint = crate::utils::sha256_hex(entry.fragment_id.as_str().as_bytes());
+    }
     write_fixture(&store, &source, &entities, &entries);
     store.flush().expect("flush storage");
 
@@ -751,8 +969,8 @@ fn reusable_vectors_are_loaded_by_fragment_identity_and_model() {
         .expect("load reusable vectors");
     assert_eq!(vectors.len(), entries.len());
     let decoded = &vectors[entries[1].fragment_id.as_str()];
-    assert_eq!(decoded.len(), entries[1].vector.len());
-    for (decoded, original) in decoded.iter().zip(&entries[1].vector) {
+    assert_eq!(decoded.vector.len(), entries[1].vector.len());
+    for (decoded, original) in decoded.vector.iter().zip(&entries[1].vector) {
         assert_eq!(
             decoded.to_bits(),
             half::f16::from_f32(*original).to_f32().to_bits()

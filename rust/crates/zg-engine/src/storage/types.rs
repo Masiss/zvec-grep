@@ -6,9 +6,12 @@ use std::{
 };
 
 use crate::domain::{
-    CodeMetadata, Entity, EntityFragment, EntityId, FileId, FileRecord, FragmentId, Range,
-    SourcePath, SymbolType, model::EmbeddingModelInfo,
+    CodeMetadata, Entity, EntityFragment, EntityId, FileGraphResult, FileId, FileRecord,
+    FragmentId, Range, SourcePath, SymbolType, model::EmbeddingModelInfo,
 };
+
+/// Maximum number of native document `Doc`s materialized for one fresh-build write slice.
+pub(crate) const BULK_INGEST_NATIVE_ROW_LIMIT: usize = 1_024;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum WorkspaceIndexStorageOptions {
@@ -68,13 +71,36 @@ impl From<&FileRecord> for StoredFileAttributes {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ReusableVector {
+    pub vector: Vec<f32>,
+    pub input_fingerprint: Vec<u8>,
+    pub canonical_fingerprint: Vec<u8>,
+    pub fingerprint_version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct IndexedFragment {
     pub entity_id: EntityId,
     pub fragment_id: FragmentId,
     /// Unique configured embedding model reference (provider/name).
     pub model: String,
+    /// Versioned SHA-256 of the model input, represented as lowercase hex.
+    /// Empty only in tests/legacy write fixtures; such rows are never reusable.
+    pub input_fingerprint: String,
     pub vector: Vec<f32>,
     pub fts_text: String,
+    /// True only when the pipeline verified this exact fragment/model vector
+    /// against the completed file row and native canonical fingerprint.
+    pub vector_reused: bool,
+}
+
+/// One new file's prepared rows for a fresh, unpublished index generation.
+/// Borrowed views let a build batch documents across files without cloning payloads.
+pub(crate) struct BulkIngestFile<'a> {
+    pub file: &'a FileRecord,
+    pub entities: &'a [Entity],
+    pub entries: &'a [IndexedFragment],
+    pub graph: &'a FileGraphResult,
 }
 
 /// One exact-name declaration with its source location, without content.

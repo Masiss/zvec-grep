@@ -13,8 +13,8 @@ use crate::{
 };
 
 use super::zvec::{
-    WRITE_BATCH, collect_entity_ids, corrupt, doc_key, fetch_map, native, open_collection, scalar,
-    string_field, u32_field, write_docs,
+    WRITE_BATCH, collect_entity_ids, corrupt, delete_keys, doc_key, fetch_map, native,
+    open_collection_with_wal, scalar, string_field, u32_field, write_docs,
 };
 use crate::utils::directory_exists;
 
@@ -24,6 +24,7 @@ pub(super) struct Entities {
     path: PathBuf,
     read_only: bool,
     segment_max_docs: u64,
+    enable_wal: bool,
     /// Opened on first use so a pass with no entity work never pays for the
     /// native collection (the E1/no-op audit measured ~8 ms here, and the same
     /// pattern removes the much larger vector-collection cost).
@@ -49,6 +50,7 @@ impl Entities {
             path,
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+            true,
         )
     }
 
@@ -56,11 +58,13 @@ impl Entities {
         path: &Path,
         read_only: bool,
         segment_max_docs: u64,
+        enable_wal: bool,
     ) -> EngineResult<Self> {
         let entities = Self {
             path: path.to_path_buf(),
             read_only,
             segment_max_docs,
+            enable_wal,
             collection: OnceLock::new(),
         };
         // New storage must publish a complete layout immediately; existing
@@ -112,11 +116,12 @@ impl Entities {
         if let Some(collection) = self.collection.get() {
             return Ok(collection);
         }
-        let opened = Arc::new(open_collection(
+        let opened = Arc::new(open_collection_with_wal(
             &self.path.join("entities"),
             schema()?,
             self.read_only,
             self.segment_max_docs,
+            self.enable_wal,
         )?);
         let _ = self.collection.set(opened);
         Ok(self.collection.get().expect("initialized"))
@@ -277,6 +282,10 @@ impl Entities {
             }
         }
         Ok(())
+    }
+
+    pub(super) fn delete_ids(&self, ids: &[String]) -> EngineResult<()> {
+        delete_keys(self.ensure_collection()?, ids, "delete stale entities")
     }
 
     pub(super) fn delete_file(&self, file_id: FileId) -> EngineResult<()> {

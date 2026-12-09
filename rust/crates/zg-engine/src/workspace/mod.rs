@@ -10,7 +10,7 @@ pub(crate) mod lock;
 pub(crate) mod manifest;
 
 /// Compatibility version of the workspace index contents.
-pub(crate) const CURRENT_INDEX_VERSION: u32 = 3;
+pub(crate) const CURRENT_INDEX_VERSION: u32 = 5;
 
 /// Compatibility version of the on-disk index layout produced by garbage collection.
 pub(crate) const GC_LAYOUT_VERSION: u32 = 2;

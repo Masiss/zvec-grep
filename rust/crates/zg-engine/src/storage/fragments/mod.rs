@@ -38,9 +38,9 @@ use super::{
         StorageSearchPath,
     },
     zvec::{
-        collect_entity_ids, corrupt, create_collection, doc_key, fetch_map, jieba_dict_dir, native,
-        open_fragment_collection, quote, scalar, segment_cap_docs, string_field, u32_field,
-        write_docs,
+        WRITE_BATCH, collect_entity_ids, collect_string_ids, corrupt, create_collection_with_wal,
+        delete_keys, doc_key, fetch_map, jieba_dict_dir, native, open_fragment_collection_with_wal,
+        quote, scalar, segment_cap_docs, string_field, u32_field, write_docs,
     },
 };
 use crate::{
@@ -60,6 +60,7 @@ pub(super) struct Fragments {
     embeddings: Vec<EmbeddingModelInfo>,
     read_only: bool,
     segment_max_docs: u64,
+    enable_wal: bool,
     /// Native collections are opened on first use. A no-op indexing pass must
     /// not pay the vector/FTS index initialization cost (measured at ~330 ms
     /// cold on a 54 MB index, size-independent).
@@ -80,6 +81,7 @@ impl Fragments {
             embeddings,
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
+            true,
         )
     }
 
@@ -88,6 +90,7 @@ impl Fragments {
         embeddings: &[EmbeddingModelInfo],
         read_only: bool,
         segment_max_docs: u64,
+        enable_wal: bool,
     ) -> EngineResult<Self> {
         let mut names = BTreeSet::new();
         for embedding in embeddings {
@@ -108,6 +111,7 @@ impl Fragments {
             embeddings: embeddings.to_vec(),
             read_only,
             segment_max_docs,
+            enable_wal,
             indexes: OnceLock::new(),
         };
         // New storage must publish a complete layout immediately; existing
@@ -167,13 +171,14 @@ impl Fragments {
             let name = fragment_collection_name(embedding);
             let path = self.root.join(&name);
             let collection = if crate::utils::directory_exists(&path)? {
-                open_fragment_collection(&path, self.read_only)?
+                open_fragment_collection_with_wal(&path, self.read_only, self.enable_wal)?
             } else {
-                create_collection(
+                create_collection_with_wal(
                     &path,
                     fragments_schema(dimension, metric)?,
                     self.read_only,
                     self.segment_max_docs,
+                    self.enable_wal,
                 )?
             };
             indexes.insert(embedding.model().reference(), collection);
@@ -226,6 +231,23 @@ impl Fragments {
                 zg_zvec_fp16::add_embedding(&mut doc, "embedding", &entry.vector),
                 "encode embedding vector",
             )?;
+            let input_fingerprint = if entry.input_fingerprint.is_empty() {
+                vec![0u8; 32]
+            } else {
+                let bytes = hex::decode(&entry.input_fingerprint).map_err(|error| {
+                    EngineError::invalid_argument(format!("invalid input fingerprint: {error}"))
+                })?;
+                if bytes.len() != 32 {
+                    return Err(EngineError::invalid_argument(
+                        "input fingerprint must be a 32-byte SHA-256 digest",
+                    ));
+                }
+                bytes
+            };
+            native(
+                doc.add_binary("input_vector_fingerprint", &input_fingerprint),
+                "encode input vector fingerprint",
+            )?;
             projections
                 .entry(entry.model.clone())
                 .or_default()
@@ -234,9 +256,104 @@ impl Fragments {
         Ok(projections)
     }
 
+    /// Remove rows from the write set only when the exact same identity/model
+    /// vector was verified by M2 reuse and every non-vector projection field is
+    /// unchanged. Content-addressed reuse under a new fragment ID remains a write.
+    pub(super) fn retain_unchanged(
+        &self,
+        projections: &mut BTreeMap<String, Vec<Doc>>,
+        reusable_ids: &BTreeMap<String, HashSet<String>>,
+    ) -> EngineResult<()> {
+        let mut fields = vec![
+            "file_id",
+            "entity_id",
+            "document_id",
+            "file_name",
+            "text",
+            "input_vector_fingerprint",
+        ];
+        fields.extend(EntityMetadata::index_schema().map(IndexField::name));
+        fields.sort_unstable();
+        fields.dedup();
+
+        for (model, docs) in projections.iter_mut() {
+            let Some(reusable) = reusable_ids.get(model) else {
+                continue;
+            };
+            let mut keys = Vec::new();
+            for doc in docs.iter() {
+                let key = doc_key(doc)?;
+                if reusable.contains(key) {
+                    keys.push(key.to_owned());
+                }
+            }
+            if keys.is_empty() {
+                continue;
+            }
+            let collection = self.index(model)?;
+            let mut stored = HashMap::with_capacity(keys.len());
+            for batch in keys.chunks(WRITE_BATCH) {
+                let refs = batch.iter().map(String::as_str).collect::<Vec<_>>();
+                for doc in native(
+                    collection.fetch_with_options(&refs, Some(&fields), false),
+                    "fetch fragment projection for delta",
+                )? {
+                    stored.insert(doc_key(&doc)?.to_owned(), doc);
+                }
+            }
+            let mut changed = Vec::with_capacity(docs.len());
+            for doc in std::mem::take(docs) {
+                let key = doc_key(&doc)?.to_owned();
+                let unchanged = reusable.contains(&key)
+                    && match stored.get(&key) {
+                        Some(old) => same_non_vector_projection(&doc, old)?,
+                        None => false,
+                    };
+                if !unchanged {
+                    changed.push(doc);
+                }
+            }
+            *docs = changed;
+        }
+        Ok(())
+    }
+
     pub(super) fn write(&self, projections: &BTreeMap<String, Vec<Doc>>) -> EngineResult<()> {
         for (model, docs) in projections {
             write_docs(self.index(model)?, docs, "write model fragments")?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn list_ids_for_file(
+        &self,
+        file_id: FileId,
+    ) -> EngineResult<BTreeMap<String, Vec<String>>> {
+        self.ensure_indexes()?
+            .iter()
+            .map(|(model, collection)| {
+                let ids = collect_string_ids(
+                    collection,
+                    &format!("file_id = {}", file_id.get()),
+                    "document_id",
+                    |doc| {
+                        if u32_field(doc, "file_id")? != file_id.get() {
+                            return Err(corrupt("fragment query returned another file's record"));
+                        }
+                        if doc_key(doc)? != string_field(doc, "document_id")? {
+                            return Err(corrupt("fragment identity differs from its index fields"));
+                        }
+                        Ok(())
+                    },
+                )?;
+                Ok((model.clone(), ids))
+            })
+            .collect()
+    }
+
+    pub(super) fn delete_ids(&self, stale: &BTreeMap<String, Vec<String>>) -> EngineResult<()> {
+        for (model, ids) in stale {
+            delete_keys(self.index(model)?, ids, "delete stale fragments")?;
         }
         Ok(())
     }
@@ -272,7 +389,7 @@ impl Fragments {
         model: &str,
         keys: &[String],
         expected_file_id: Option<u32>,
-    ) -> EngineResult<HashMap<String, Vec<f32>>> {
+    ) -> EngineResult<HashMap<String, crate::storage::types::ReusableVector>> {
         let index = self.index(model)?;
         let mut vectors = HashMap::with_capacity(keys.len());
         for batch in keys.chunks(super::zvec::WRITE_BATCH) {
@@ -282,20 +399,79 @@ impl Fragments {
                 if let Some(expected) = expected_file_id {
                     let actual = crate::storage::zvec::u32_field(&doc, "file_id")?;
                     if actual != expected {
-                        // A manifest is per-file; a row owned by another file
-                        // must never authorize this file's reuse.
+                        // Row metadata is scoped to one file; a mismatched
+                        // owner must never authorize this file's reuse.
                         continue;
                     }
+                }
+                let Some(input_fingerprint) = native(
+                    doc.get_binary("input_vector_fingerprint"),
+                    "read input vector fingerprint",
+                )?
+                else {
+                    continue;
+                };
+                let Some(canonical_fingerprint) = native(
+                    doc.get_binary("canonical_vector_fingerprint"),
+                    "read canonical vector fingerprint",
+                )?
+                else {
+                    continue;
+                };
+                let Some(fingerprint_version) = native(
+                    doc.get_u32("fingerprint_version"),
+                    "read vector fingerprint version",
+                )?
+                else {
+                    continue;
+                };
+                if input_fingerprint.len() != 32
+                    || canonical_fingerprint.len() != 32
+                    || fingerprint_version != 1
+                {
+                    continue;
                 }
                 let Some(vector) = zg_zvec_fp16::decode_embedding(&doc, "embedding")
                     .map_err(|error| corrupt(format!("decode reusable embedding: {error}")))?
                 else {
                     continue;
                 };
-                vectors.insert(key, vector);
+                vectors.insert(
+                    key,
+                    crate::storage::types::ReusableVector {
+                        vector,
+                        input_fingerprint,
+                        canonical_fingerprint,
+                        fingerprint_version,
+                    },
+                );
             }
         }
         Ok(vectors)
+    }
+
+    /// Fetch all reusable rows owned by one file. The store first checks the
+    /// file's Indexed completion marker before calling this method.
+    pub(super) fn load_vectors_for_file(
+        &self,
+        model: &str,
+        file_id: u32,
+    ) -> EngineResult<HashMap<String, crate::storage::types::ReusableVector>> {
+        let index = self.index(model)?;
+        let keys = crate::storage::zvec::collect_string_ids(
+            index,
+            &format!("file_id = {file_id}"),
+            "document_id",
+            |doc| {
+                if crate::storage::zvec::u32_field(doc, "file_id")? != file_id {
+                    return Err(corrupt(
+                        "file row query returned a row with the wrong owner",
+                    ));
+                }
+                Ok(())
+            },
+        )?;
+        self.load_vectors(model, &keys, Some(file_id))
     }
 
     /// Flushes only opened collections; an untouched pass writes nothing.
@@ -619,6 +795,18 @@ fn fragments_schema(dimension: u32, metric: MetricType) -> EngineResult<Collecti
         "attach vector index",
     )?;
     native(schema.add_field(&vector), "add vector field")?;
+
+    for (name, data_type, nullable) in [
+        ("input_vector_fingerprint", DataType::Binary, false),
+        ("canonical_vector_fingerprint", DataType::Binary, true),
+        ("fingerprint_version", DataType::Uint32, true),
+    ] {
+        let field = native(
+            FieldSchema::new(name, data_type, nullable, 0),
+            "define vector fingerprint metadata",
+        )?;
+        native(schema.add_field(&field), "add vector fingerprint metadata")?;
+    }
     Ok(schema)
 }
 
@@ -656,6 +844,46 @@ fn fragment_doc(
         )?;
     }
     Ok(doc)
+}
+
+fn same_non_vector_projection(expected: &Doc, stored: &Doc) -> EngineResult<bool> {
+    if doc_key(expected)? != doc_key(stored)? {
+        return Ok(false);
+    }
+    let expected_file = native(expected.get_u32("file_id"), "compare fragment file ID")?;
+    let stored_file = native(stored.get_u32("file_id"), "compare stored fragment file ID")?;
+    if expected_file.is_none() || expected_file != stored_file {
+        return Ok(false);
+    }
+    for field in ["entity_id", "document_id", "file_name", "text"] {
+        let expected_value = native(expected.get_string(field), "compare fragment projection")?;
+        let stored_value = native(
+            stored.get_string(field),
+            "compare stored fragment projection",
+        )?;
+        if expected_value.is_none() || expected_value != stored_value {
+            return Ok(false);
+        }
+    }
+    let expected_fingerprint = native(
+        expected.get_binary("input_vector_fingerprint"),
+        "compare fragment input fingerprint",
+    )?;
+    let stored_fingerprint = native(
+        stored.get_binary("input_vector_fingerprint"),
+        "compare stored fragment input fingerprint",
+    )?;
+    if expected_fingerprint != stored_fingerprint {
+        return Ok(false);
+    }
+    for field in EntityMetadata::index_schema().map(IndexField::name) {
+        let expected_value = native(expected.get_string(field), "compare fragment metadata")?;
+        let stored_value = native(stored.get_string(field), "compare stored fragment metadata")?;
+        if expected_value != stored_value {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn decode_search_hit(doc: &Doc, path: StorageSearchPath) -> EngineResult<StorageSearchHit> {

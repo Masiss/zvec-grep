@@ -177,7 +177,16 @@ fn persisted_jieba_dict_dir(collection: &Path) -> Option<std::path::PathBuf> {
 /// Opens an existing collection without constructing a schema. Reopening must
 /// not depend on currently discoverable native prerequisites: the FTS
 /// dictionary location is persisted in the stored schema.
+#[cfg(test)]
 pub(super) fn open_fragment_collection(path: &Path, read_only: bool) -> EngineResult<Collection> {
+    open_fragment_collection_with_wal(path, read_only, true)
+}
+
+pub(super) fn open_fragment_collection_with_wal(
+    path: &Path,
+    read_only: bool,
+    enable_wal: bool,
+) -> EngineResult<Collection> {
     match persisted_jieba_dict_dir(path) {
         Some(dictionary) if !is_jieba_dict_dir(&dictionary) => {
             return Err(EngineError::storage_failure(format!(
@@ -207,15 +216,21 @@ pub(super) fn open_fragment_collection(path: &Path, read_only: bool) -> EngineRe
         options.set_read_only(read_only),
         "set collection access mode",
     )?;
+    native(options.set_enable_wal(enable_wal), "set segment WAL mode")?;
     open_native_collection(path, &options, read_only)
 }
 
-pub(super) fn open_existing_collection(path: &Path, read_only: bool) -> EngineResult<Collection> {
+pub(super) fn open_existing_collection_with_wal(
+    path: &Path,
+    read_only: bool,
+    enable_wal: bool,
+) -> EngineResult<Collection> {
     let mut options = native(CollectionOptions::new(), "configure collection")?;
     native(
         options.set_read_only(read_only),
         "set collection access mode",
     )?;
+    native(options.set_enable_wal(enable_wal), "set segment WAL mode")?;
     open_native_collection(path, &options, read_only)
 }
 
@@ -268,24 +283,46 @@ pub(super) fn recover_collection(path: &Path) -> EngineResult<()> {
 }
 
 /// Opens an existing collection or creates it from `schema` when absent.
+#[cfg(test)]
 pub(super) fn open_collection(
     path: &Path,
     schema: CollectionSchema,
     read_only: bool,
     segment_max_docs: u64,
 ) -> EngineResult<Collection> {
+    open_collection_with_wal(path, schema, read_only, segment_max_docs, true)
+}
+
+pub(super) fn open_collection_with_wal(
+    path: &Path,
+    schema: CollectionSchema,
+    read_only: bool,
+    segment_max_docs: u64,
+    enable_wal: bool,
+) -> EngineResult<Collection> {
     if directory_exists(path)? {
-        open_existing_collection(path, read_only)
+        open_existing_collection_with_wal(path, read_only, enable_wal)
     } else {
-        create_collection(path, schema, read_only, segment_max_docs)
+        create_collection_with_wal(path, schema, read_only, segment_max_docs, enable_wal)
     }
 }
 
+#[cfg(test)]
 pub(super) fn create_collection(
+    path: &Path,
+    schema: CollectionSchema,
+    read_only: bool,
+    segment_max_docs: u64,
+) -> EngineResult<Collection> {
+    create_collection_with_wal(path, schema, read_only, segment_max_docs, true)
+}
+
+pub(super) fn create_collection_with_wal(
     path: &Path,
     mut schema: CollectionSchema,
     read_only: bool,
     segment_max_docs: u64,
+    enable_wal: bool,
 ) -> EngineResult<Collection> {
     if read_only {
         return Err(EngineError::not_found(format!(
@@ -299,6 +336,7 @@ pub(super) fn create_collection(
         options.set_read_only(read_only),
         "set collection access mode",
     )?;
+    native(options.set_enable_wal(enable_wal), "set segment WAL mode")?;
     native(
         schema.set_max_doc_count_per_segment(segment_max_docs),
         "set segment size cap",
@@ -382,6 +420,35 @@ pub(super) fn fetch_map(
     Ok(result)
 }
 
+pub(super) fn delete_keys(
+    collection: &Collection,
+    keys: &[String],
+    operation: &str,
+) -> EngineResult<()> {
+    for batch in keys.chunks(WRITE_BATCH) {
+        let refs = batch.iter().map(String::as_str).collect::<Vec<_>>();
+        let result = native(collection.delete(&refs), operation)?;
+        if result.results.len() != batch.len()
+            || result.error_count != 0
+            || result.success_count != u64::try_from(batch.len()).unwrap_or(u64::MAX)
+            || result.results.iter().any(|status| !status.success)
+        {
+            let detail = result
+                .results
+                .iter()
+                .find(|status| !status.success)
+                .map_or_else(
+                    || "incomplete delete result".to_owned(),
+                    |status| format!("{}: {}", status.code, status.message),
+                );
+            return Err(EngineError::storage_failure(format!(
+                "{operation}: {detail}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn write_docs(
     collection: &Collection,
     docs: &[Doc],
@@ -434,11 +501,21 @@ pub(super) fn native<T>(result: zvec_rust::Result<T>, operation: &str) -> Engine
 }
 
 /// Read every distinct entity ID matching a scalar filter without a result cap.
-/// Full batches split into open ranges around an already-collected pivot. This
-/// also progresses when one entity has enough fragment rows to fill a batch.
 pub(super) fn collect_entity_ids(
     collection: &Collection,
     filter: &str,
+    validate: impl Fn(&Doc) -> EngineResult<()>,
+) -> EngineResult<Vec<String>> {
+    collect_string_ids(collection, filter, "entity_id", validate)
+}
+
+/// Read every distinct indexed string ID matching a scalar filter without a
+/// result cap. Full batches split into open ranges so a retrieval limit cannot
+/// silently omit records needed by replacement or deletion.
+pub(super) fn collect_string_ids(
+    collection: &Collection,
+    filter: &str,
+    id_field: &str,
     validate: impl Fn(&Doc) -> EngineResult<()>,
 ) -> EngineResult<Vec<String>> {
     const BATCH_SIZE: usize = 1024;
@@ -447,32 +524,32 @@ pub(super) fn collect_entity_ids(
     while let Some((lower, upper)) = ranges.pop() {
         let mut filter = filter.to_owned();
         if let Some(lower) = &lower {
-            let _ = write!(filter, " AND entity_id > {}", quote(lower));
+            let _ = write!(filter, " AND {id_field} > {}", quote(lower));
         }
         if let Some(upper) = &upper {
-            let _ = write!(filter, " AND entity_id < {}", quote(upper));
+            let _ = write!(filter, " AND {id_field} < {}", quote(upper));
         }
         let mut query = native(
             SearchQuery::scalar(i32::try_from(BATCH_SIZE).expect("batch size fits i32")),
-            "create entity ID query",
+            "create record ID query",
         )?;
-        native(query.set_filter(&filter), "filter entity IDs")?;
+        native(query.set_filter(&filter), "filter record IDs")?;
         native(
-            query.set_output_fields(&["file_id", "entity_id"]),
-            "project entity IDs",
+            query.set_output_fields(&["file_id", id_field]),
+            "project record IDs",
         )?;
-        native(query.set_include_vector(false), "omit entity vectors")?;
+        native(query.set_include_vector(false), "omit record vectors")?;
         let docs = native(collection.query(&query), "query entity IDs")?;
         let full = docs.len() == BATCH_SIZE;
         let mut batch = BTreeSet::new();
         for doc in docs {
             validate(&doc)?;
-            let id = string_field(&doc, "entity_id")?;
+            let id = string_field(&doc, id_field)?;
             if lower.as_ref().is_some_and(|bound| id <= *bound)
                 || upper.as_ref().is_some_and(|bound| id >= *bound)
             {
                 return Err(corrupt(
-                    "entity query returned an ID outside its requested range",
+                    "record query returned an ID outside its requested range",
                 ));
             }
             batch.insert(id);

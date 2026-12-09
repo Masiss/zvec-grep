@@ -1,0 +1,2922 @@
+diff --git a/src/binding/c/CMakeLists.txt b/src/binding/c/CMakeLists.txt
+index 91b1e23..34b7b09 100644
+--- a/src/binding/c/CMakeLists.txt
++++ b/src/binding/c/CMakeLists.txt
+@@ -39,6 +39,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
+ # C API library source files
+ set(ZVEC_C_API_SOURCES
+     c_api.cc
++    integrity_verify.cc
+ )
+ 
+ # C API library header files
+diff --git a/src/binding/c/c_api.cc b/src/binding/c/c_api.cc
+index f7d5214..9b7827d 100644
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -1257,6 +1257,18 @@ bool zvec_collection_options_get_read_only(
+   return ptr->read_only_;
+ }
+ 
++zvec_error_code_t zvec_collection_options_set_enable_wal(
++    zvec_collection_options_t *options, bool enable) {
++  if (!options) {
++    SET_LAST_ERROR(ZVEC_ERROR_INVALID_ARGUMENT,
++                   "Collection options pointer is null");
++    return ZVEC_ERROR_INVALID_ARGUMENT;
++  }
++  auto *ptr = reinterpret_cast<zvec::CollectionOptions *>(options);
++  ptr->enable_wal_ = enable;
++  return ZVEC_OK;
++}
++
+ // =============================================================================
+ // CollectionStats functions implementation
+ // =============================================================================
+@@ -4815,6 +4827,7 @@ zvec_error_code_t zvec_collection_create_and_open(
+         collection_options.enable_mmap_ = opts->enable_mmap_;
+         collection_options.max_buffer_size_ = opts->max_buffer_size_;
+         collection_options.read_only_ = opts->read_only_;
++        collection_options.enable_wal_ = opts->enable_wal_;
+       }
+ 
+       auto result = zvec::Collection::CreateAndOpen(path, *schema_ptr,
+@@ -4844,6 +4857,7 @@ zvec_error_code_t zvec_collection_open(const char *path,
+         collection_options.enable_mmap_ = opts->enable_mmap_;
+         collection_options.max_buffer_size_ = opts->max_buffer_size_;
+         collection_options.read_only_ = opts->read_only_;
++        collection_options.enable_wal_ = opts->enable_wal_;
+       }
+ 
+       auto result = zvec::Collection::Open(path, collection_options);
+diff --git a/src/binding/c/exported_symbols.lds b/src/binding/c/exported_symbols.lds
+index 17e1810..c951715 100644
+--- a/src/binding/c/exported_symbols.lds
++++ b/src/binding/c/exported_symbols.lds
+@@ -35,6 +35,7 @@
+     zvec_collection_options_get_enable_mmap;
+     zvec_collection_options_get_max_buffer_size;
+     zvec_collection_options_get_read_only;
++    zvec_collection_options_set_enable_wal;
+     zvec_collection_options_set_enable_mmap;
+     zvec_collection_options_set_max_buffer_size;
+     zvec_collection_options_set_read_only;
+diff --git a/src/binding/c/exported_symbols.txt b/src/binding/c/exported_symbols.txt
+index 6481d97..2f3a80b 100644
+--- a/src/binding/c/exported_symbols.txt
++++ b/src/binding/c/exported_symbols.txt
+@@ -30,6 +30,7 @@ _zvec_collection_options_destroy
+ _zvec_collection_options_get_enable_mmap
+ _zvec_collection_options_get_max_buffer_size
+ _zvec_collection_options_get_read_only
++_zvec_collection_options_set_enable_wal
+ _zvec_collection_options_set_enable_mmap
+ _zvec_collection_options_set_max_buffer_size
+ _zvec_collection_options_set_read_only
+@@ -66,6 +67,7 @@ _zvec_collection_update
+ _zvec_collection_update_with_results
+ _zvec_collection_upsert
+ _zvec_collection_upsert_with_results
++_zvec_collection_verify_integrity
+ _zvec_config_data_create
+ _zvec_config_data_destroy
+ _zvec_config_data_get_brute_force_by_keys_ratio
+@@ -234,6 +236,11 @@ _zvec_index_type_to_string
+ _zvec_initialize
+ _zvec_int64_array_create
+ _zvec_int64_array_destroy
++_zvec_integrity_abi_version
++_zvec_integrity_report_complete
++_zvec_integrity_report_free
++_zvec_integrity_report_json
++_zvec_integrity_report_ok
+ _zvec_is_initialized
+ _zvec_iterator_options_create
+ _zvec_iterator_options_destroy
+diff --git a/src/binding/c/integrity_verify.cc b/src/binding/c/integrity_verify.cc
+new file mode 100644
+index 0000000..d01f388
+--- /dev/null
++++ b/src/binding/c/integrity_verify.cc
+@@ -0,0 +1,1159 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++// Read-only deep integrity verification for a sealed zvec collection.
++//
++// The verifier never creates, repairs or rewrites storage. It takes a shared
++// advisory lock on the owning storage generation (when present), refuses an
++// actively written generation, and then walks the collection:
++//
++//   * Proxima files: header/footer/segment-table CRCs, declared sizes, content
++//     CRC (when requested) and per-segment CRCs when the writer supplied them.
++//   * RocksDB directories: read-only open with paranoid checks plus
++//     VerifyChecksum, covering SST, MANIFEST and column-family metadata.
++//   * Arrow IPC files: footer, schema and every record batch.
++//   * zg reconciliation sidecars (file-XXXXXXXX.bin): bounded structural
++//     validation of the ZGM2 compact manifest layout.
++//
++// WAL bytes are not verified. Any RocksDB log file makes WAL coverage
++// explicitly "unsupported" instead of being silently promoted to complete.
++
++#include <fcntl.h>
++#include <sys/file.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include <algorithm>
++#include <cerrno>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <filesystem>
++#include <map>
++#include <memory>
++#include <set>
++#include <sstream>
++#include <string>
++#include <vector>
++
++#include <arrow/api.h>
++#include <arrow/io/file.h>
++#include <arrow/ipc/reader.h>
++#include <rocksdb/db.h>
++#include <rocksdb/options.h>
++#include <zvec/ailego/hash/crc32c.h>
++#include <zvec/core/framework/index_format.h>
++#include <zvec/core/framework/index_unpacker.h>
++
++#include "zvec/c_api.h"
++
++namespace fs = std::filesystem;
++
++namespace {
++
++constexpr size_t kMaxSidecarBytes = 4u * 1024u * 1024u;
++constexpr uint64_t kChecksumCapabilityV1 = 0x5A564543484B5331ULL;
++constexpr const char kSidecarMagic[4] = {'Z', 'G', 'M', '2'};
++
++std::string json_escape(const std::string &value) {
++  std::ostringstream out;
++  for (unsigned char c : value) {
++    switch (c) {
++      case '"':
++        out << "\\\"";
++        break;
++      case '\\':
++        out << "\\\\";
++        break;
++      case '\n':
++        out << "\\n";
++        break;
++      case '\r':
++        out << "\\r";
++        break;
++      case '\t':
++        out << "\\t";
++        break;
++      default:
++        if (c < 0x20) {
++          char buf[7];
++          std::snprintf(buf, sizeof(buf), "\\u%04x", c);
++          out << buf;
++        } else {
++          out << c;
++        }
++    }
++  }
++  return out.str();
++}
++
++bool is_lower_hex(const std::string &value) {
++  if (value.empty()) return false;
++  for (unsigned char c : value) {
++    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
++  }
++  return true;
++}
++
++bool is_hex_uuid(const std::string &value) {
++  if (value.size() != 36) return false;
++  for (size_t i = 0; i < value.size(); ++i) {
++    const char c = value[i];
++    if (i == 8 || i == 13 || i == 18 || i == 23) {
++      if (c != '-') return false;
++      continue;
++    }
++    const bool digit = c >= '0' && c <= '9';
++    const bool lower = c >= 'a' && c <= 'f';
++    const bool upper = c >= 'A' && c <= 'F';
++    if (!digit && !lower && !upper) return false;
++  }
++  return true;
++}
++
++uint16_t read_u16(const uint8_t *data) {
++  return static_cast<uint16_t>(data[0]) |
++         (static_cast<uint16_t>(data[1]) << 8);
++}
++
++uint32_t read_u32(const uint8_t *data) {
++  return static_cast<uint32_t>(data[0]) |
++         (static_cast<uint32_t>(data[1]) << 8) |
++         (static_cast<uint32_t>(data[2]) << 16) |
++         (static_cast<uint32_t>(data[3]) << 24);
++}
++
++struct MappedFile {
++  explicit MappedFile(const fs::path &path) : path(path) {
++    fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
++    if (fd < 0) {
++      error = std::strerror(errno);
++      return;
++    }
++    struct stat st {};
++    if (::fstat(fd, &st) != 0) {
++      error = std::strerror(errno);
++      return;
++    }
++    size = static_cast<size_t>(st.st_size);
++    if (size == 0) {
++      error = "empty file";
++      return;
++    }
++    void *mapped = ::mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
++    if (mapped == MAP_FAILED) {
++      mapped_data = nullptr;
++      error = std::strerror(errno);
++      return;
++    }
++    mapped_data = static_cast<const uint8_t *>(mapped);
++  }
++
++  ~MappedFile() {
++    if (mapped_data != nullptr) ::munmap(const_cast<uint8_t *>(mapped_data), size);
++    if (fd >= 0) ::close(fd);
++  }
++
++  MappedFile(const MappedFile &) = delete;
++  MappedFile &operator=(const MappedFile &) = delete;
++
++  bool ok() const { return mapped_data != nullptr; }
++
++  fs::path path;
++  int fd = -1;
++  const uint8_t *mapped_data = nullptr;
++  size_t size = 0;
++  std::string error;
++};
++
++struct Component {
++  std::string kind;
++  std::string path;
++  std::string status;  // ok | corrupt | legacy | unsupported | not_present
++  std::string error;
++  uint64_t bytes = 0;
++  bool complete = true;
++  bool legacy = false;
++  bool limitation = false;
++
++  // Proxima details
++  uint64_t segments = 0;
++  uint64_t segments_with_crc = 0;
++  uint64_t segments_without_crc = 0;
++  uint64_t unprotected_bytes = 0;
++  uint64_t segment_crc_mismatches = 0;
++  uint64_t content_size = 0;
++  uint32_t content_crc = 0;
++  uint64_t capability = 0;
++  bool capability_ok = false;
++  bool content_crc_checked = false;
++
++  // RocksDB details
++  uint64_t wal_files = 0;
++  uint64_t wal_bytes = 0;
++};
++
++struct Coverage {
++  std::string name;
++  std::string status;  // covered | partial | unsupported | not_present
++  uint64_t files = 0;
++  uint64_t bytes = 0;
++};
++
++struct Report {
++  std::string status;
++  std::string collection_path;
++  std::string generation;
++  std::string stability = "stable";
++  std::string stability_detail;
++  bool pass = true;
++  bool complete = true;
++  bool legacy = false;
++  bool limitation = false;
++  bool stable = true;
++  unsigned int flags = 0;
++  std::vector<Coverage> coverage;
++  std::vector<std::string> missing_coverage;
++  std::vector<std::string> limitations;
++  std::vector<Component> components;
++  std::vector<std::string> errors;
++
++  void add_error(const std::string &message) {
++    pass = false;
++    errors.push_back(message);
++  }
++};
++
++struct StabilityGuard {
++  int fd = -1;
++  bool stable = true;
++  std::string detail;
++
++  ~StabilityGuard() {
++    if (fd >= 0) ::close(fd);
++  }
++
++  StabilityGuard() = default;
++  StabilityGuard(const StabilityGuard &) = delete;
++  StabilityGuard &operator=(const StabilityGuard &) = delete;
++  StabilityGuard(StabilityGuard &&other) noexcept
++      : fd(other.fd), stable(other.stable), detail(std::move(other.detail)) {
++    other.fd = -1;
++  }
++  StabilityGuard &operator=(StabilityGuard &&other) noexcept {
++    if (this != &other) {
++      if (fd >= 0) ::close(fd);
++      fd = other.fd;
++      stable = other.stable;
++      detail = std::move(other.detail);
++      other.fd = -1;
++    }
++    return *this;
++  }
++};
++
++// Find the generation home (the directory holding storage.lock and the
++// `storage` collection directory) by walking a small number of ancestors.
++fs::path find_generation_home(const fs::path &root) {
++  fs::path current = root;
++  for (int depth = 0; depth < 4; ++depth) {
++    if (depth > 0) {
++      current = current.parent_path();
++      if (current.empty()) break;
++    }
++    std::error_code ec;
++    if (fs::exists(current / "storage.lock", ec)) return current;
++  }
++  return {};
++}
++
++std::string find_generation_uuid(const fs::path &root) {
++  fs::path current = root;
++  for (int depth = 0; depth < 5; ++depth) {
++    if (depth > 0) {
++      current = current.parent_path();
++      if (current.empty()) break;
++    }
++    const std::string name = current.filename().string();
++    if (is_hex_uuid(name)) return name;
++  }
++  return {};
++}
++
++StabilityGuard check_stability(const fs::path &root) {
++  StabilityGuard guard;
++  const fs::path home = find_generation_home(root);
++  if (home.empty()) {
++    guard.detail = "no storage.lock found; writer presence unknown";
++    return guard;
++  }
++  std::error_code ec;
++  if (fs::exists(home / "build.json", ec)) {
++    guard.stable = false;
++    guard.detail = "generation has an in-progress build record";
++    return guard;
++  }
++  const fs::path lock_path = home / "storage.lock";
++  guard.fd = ::open(lock_path.c_str(), O_RDONLY | O_CLOEXEC);
++  if (guard.fd < 0) {
++    guard.detail = "cannot open storage.lock for stability check";
++    return guard;
++  }
++  if (::flock(guard.fd, LOCK_SH | LOCK_NB) != 0) {
++    guard.stable = false;
++    guard.detail = (errno == EWOULDBLOCK || errno == EAGAIN)
++                       ? "generation is held by an active writer"
++                       : std::string("storage.lock probe failed: ") +
++                             std::strerror(errno);
++    ::close(guard.fd);
++    guard.fd = -1;
++    return guard;
++  }
++  guard.detail = "shared lock acquired; no active writer";
++  return guard;
++}
++
++bool verify_proxima(const fs::path &path, unsigned int flags,
++                    Component &result) {
++  result.kind = "proxima";
++  result.path = path.string();
++  MappedFile file(path);
++  if (!file.ok()) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "cannot map file: " + file.error;
++    return false;
++  }
++  const uint8_t *base = file.mapped_data;
++  const size_t total = file.size;
++  auto read_data = [&](size_t offset, const void **data, size_t len) -> size_t {
++    if (offset > total || len > total - offset) return 0;
++    *data = base + offset;
++    return len;
++  };
++
++  const bool check_content =
++      (flags & ZVEC_INTEGRITY_PROXIMA_CONTENT) != 0;
++  zvec::core::IndexUnpacker unpacker;
++  if (!unpacker.unpack(read_data, total, check_content)) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error =
++        check_content
++            ? "IndexUnpacker rejected header/footer/segment table/content CRC"
++            : "IndexUnpacker rejected header/footer/segment table";
++    return false;
++  }
++
++  result.bytes = total;
++  result.capability = unpacker.header().reserved3_[0];
++  result.capability_ok = result.capability == kChecksumCapabilityV1;
++  result.content_crc = unpacker.footer().content_crc;
++  result.content_size = unpacker.footer().content_size;
++  result.segments = unpacker.segments().size();
++  result.content_crc_checked = check_content;
++
++  if (total < unpacker.footer().total_size) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "file is smaller than footer total_size";
++    return false;
++  }
++
++  bool segment_ok = true;
++  for (const auto &[id, meta] : unpacker.segments()) {
++    (void)id;
++    if (meta.data_crc() == 0) {
++      ++result.segments_without_crc;
++      result.unprotected_bytes +=
++          static_cast<uint64_t>(meta.data_size()) + meta.padding_size();
++      continue;
++    }
++    ++result.segments_with_crc;
++    if (!check_content) continue;
++    const uint8_t *data = nullptr;
++    const size_t got =
++        read_data(meta.data_offset(), (const void **)&data, meta.data_size());
++    if (got != meta.data_size() ||
++        zvec::ailego::Crc32c::Hash(data, got, 0u) != meta.data_crc()) {
++      ++result.segment_crc_mismatches;
++      segment_ok = false;
++    }
++  }
++
++  if (!segment_ok) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "segment CRC mismatch";
++    return false;
++  }
++
++  if (check_content && result.content_size > 0 && result.content_crc == 0) {
++    result.status = "legacy";
++    result.legacy = true;
++    result.complete = false;
++    result.error = "content CRC absent (legacy writer)";
++    return true;
++  }
++
++  if (!result.capability_ok || (check_content && result.content_size > 0 &&
++                                result.content_crc == 0)) {
++    result.status = "legacy";
++    result.legacy = true;
++    result.complete = false;
++    result.error = "checksum capability marker absent (legacy writer)";
++    return true;
++  }
++
++  if (!check_content) {
++    result.status = "partial";
++    result.complete = false;
++    return true;
++  }
++
++  result.status = "ok";
++  return true;
++}
++
++bool is_rocksdb_dir(const fs::path &path) {
++  std::error_code ec;
++  if (!fs::is_directory(path, ec)) return false;
++  if (!fs::exists(path / "CURRENT", ec)) return false;
++  for (const auto &entry : fs::directory_iterator(path, ec)) {
++    if (!entry.is_regular_file()) continue;
++    const std::string name = entry.path().filename().string();
++    if (name.rfind("MANIFEST-", 0) == 0) return true;
++  }
++  return false;
++}
++
++bool verify_rocksdb(const fs::path &path, Component &result) {
++  result.kind = "rocksdb";
++  result.path = path.string();
++
++  std::error_code ec;
++  uint64_t wal_files = 0;
++  uint64_t wal_bytes = 0;
++  uint64_t bytes = 0;
++  for (const auto &entry : fs::directory_iterator(path, ec)) {
++    if (!entry.is_regular_file(ec)) continue;
++    const std::string name = entry.path().filename().string();
++    std::error_code size_ec;
++    const auto size = entry.file_size(size_ec);
++    if (!size_ec) bytes += size;
++    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".log") == 0) {
++      ++wal_files;
++      if (!size_ec) wal_bytes += size;
++    }
++  }
++  result.wal_files = wal_files;
++  result.wal_bytes = wal_bytes;
++  result.bytes = bytes;
++
++  rocksdb::Options options;
++  options.create_if_missing = false;
++  options.paranoid_checks = true;
++  std::vector<std::string> names;
++  auto status = rocksdb::DB::ListColumnFamilies(options, path.string(), &names);
++  if (!status.ok()) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "ListColumnFamilies: " + status.ToString();
++    return false;
++  }
++  std::vector<rocksdb::ColumnFamilyDescriptor> descriptors;
++  descriptors.reserve(names.size());
++  for (const auto &name : names) {
++    descriptors.emplace_back(name, rocksdb::ColumnFamilyOptions(options));
++  }
++  if (descriptors.empty()) {
++    descriptors.emplace_back(rocksdb::kDefaultColumnFamilyName,
++                             rocksdb::ColumnFamilyOptions(options));
++  }
++  std::vector<rocksdb::ColumnFamilyHandle *> handles;
++  rocksdb::DB *db = nullptr;
++  status = rocksdb::DB::OpenForReadOnly(options, path.string(), descriptors,
++                                        &handles, &db);
++  if (!status.ok()) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "OpenForReadOnly: " + status.ToString();
++    return false;
++  }
++  rocksdb::ReadOptions read_options;
++  read_options.verify_checksums = true;
++  status = db->VerifyChecksum(read_options);
++  for (auto *handle : handles) db->DestroyColumnFamilyHandle(handle);
++  delete db;
++  if (!status.ok()) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "VerifyChecksum: " + status.ToString();
++    return false;
++  }
++
++  result.status = "ok";
++  if (wal_bytes > 0) {
++    result.complete = false;
++    result.error =
++        "non-empty RocksDB WAL files present; WAL coverage is unsupported";
++  }
++  return true;
++}
++
++bool verify_ipc(const fs::path &path, Component &result) {
++  result.kind = "ipc";
++  result.path = path.string();
++  std::error_code ec;
++  result.bytes = fs::file_size(path, ec);
++  if (ec) result.bytes = 0;
++
++  auto input = arrow::io::ReadableFile::Open(path.string());
++  if (!input.ok()) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "open IPC: " + input.status().ToString();
++    return false;
++  }
++  auto reader = arrow::ipc::RecordBatchFileReader::Open(*input);
++  if (!reader.ok()) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "read IPC footer: " + reader.status().ToString();
++    return false;
++  }
++  if ((*reader)->schema() == nullptr) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "read IPC schema: null schema";
++    return false;
++  }
++  const int batches = (*reader)->num_record_batches();
++  for (int i = 0; i < batches; ++i) {
++    auto batch = (*reader)->ReadRecordBatch(i);
++    if (!batch.ok()) {
++      result.status = "corrupt";
++      result.complete = false;
++      result.error = "read IPC record batch " + std::to_string(i) + ": " +
++                     batch.status().ToString();
++      return false;
++    }
++  }
++  result.status = "partial";
++  result.complete = false;
++  result.limitation = true;
++  result.error =
++      "IPC structure verified; the format has no content checksum";
++  return true;
++}
++
++bool verify_sidecar(const fs::path &path, Component &result) {
++  result.kind = "sidecar";
++  result.path = path.string();
++  MappedFile file(path);
++  if (!file.ok()) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "cannot read sidecar: " + file.error;
++    return false;
++  }
++  result.bytes = file.size;
++  if (file.size > kMaxSidecarBytes) {
++    // The Rust loader intentionally ignores an oversized sidecar. It is not a
++    // canonical prerequisite, so report it rather than failing verification.
++    result.status = "unsupported";
++    result.complete = false;
++    result.error = "sidecar exceeds the bounded manifest size";
++    return true;
++  }
++
++  const uint8_t *data = file.mapped_data;
++  const size_t size = file.size;
++  size_t position = 0;
++  auto take = [&](size_t length) -> const uint8_t * {
++    if (position > size || length > size - position) return nullptr;
++    const uint8_t *slice = data + position;
++    position += length;
++    return slice;
++  };
++
++  const uint8_t *magic = take(4);
++  if (magic == nullptr || std::memcmp(magic, kSidecarMagic, 4) != 0) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "invalid sidecar magic";
++    return false;
++  }
++  const uint8_t *version_bytes = take(4);
++  const uint8_t *file_id_bytes = take(4);
++  const uint8_t *entity_count_bytes = take(4);
++  if (version_bytes == nullptr || file_id_bytes == nullptr ||
++      entity_count_bytes == nullptr) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "sidecar is truncated";
++    return false;
++  }
++  const uint32_t version = read_u32(version_bytes);
++  if (version != 2) {
++    result.status = "unsupported";
++    result.complete = false;
++    result.error = "unsupported sidecar manifest version";
++    return true;
++  }
++
++  const std::string name = path.filename().string();
++  const std::string expected_prefix = "file-";
++  if (name.rfind(expected_prefix, 0) == 0) {
++    const std::string id_text = name.substr(
++        expected_prefix.size(), name.size() - expected_prefix.size() - 4);
++    if (id_text.size() == 8 && is_lower_hex(id_text)) {
++      char *end = nullptr;
++      const unsigned long path_id =
++          std::strtoul(id_text.c_str(), &end, 16);
++      if (end != nullptr && *end == '\0' &&
++          static_cast<uint32_t>(path_id) != read_u32(file_id_bytes)) {
++        result.status = "corrupt";
++        result.complete = false;
++        result.error = "sidecar file identity does not match its name";
++        return false;
++      }
++    }
++  }
++
++  const uint32_t entity_count = read_u32(entity_count_bytes);
++  if (entity_count > size / 48) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "sidecar entity count exceeds payload";
++    return false;
++  }
++  for (uint32_t i = 0; i < entity_count; ++i) {
++    if (take(16) == nullptr || take(32) == nullptr) {
++      result.status = "corrupt";
++      result.complete = false;
++      result.error = "sidecar entity table is truncated";
++      return false;
++    }
++  }
++  const uint8_t *fragment_count_bytes = take(4);
++  if (fragment_count_bytes == nullptr) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "sidecar fragment table is truncated";
++    return false;
++  }
++  const uint32_t fragment_count = read_u32(fragment_count_bytes);
++  if (fragment_count > size / 120) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "sidecar fragment count exceeds payload";
++    return false;
++  }
++  for (uint32_t i = 0; i < fragment_count; ++i) {
++    if (take(20) == nullptr || take(16) == nullptr) {
++      result.status = "corrupt";
++      result.complete = false;
++      result.error = "sidecar fragment table is truncated";
++      return false;
++    }
++    const uint8_t *model_len_bytes = take(2);
++    if (model_len_bytes == nullptr) {
++      result.status = "corrupt";
++      result.complete = false;
++      result.error = "sidecar fragment model length is truncated";
++      return false;
++    }
++    const size_t model_len = read_u16(model_len_bytes);
++    const uint8_t *model = take(model_len);
++    if (model == nullptr) {
++      result.status = "corrupt";
++      result.complete = false;
++      result.error = "sidecar fragment model is truncated";
++      return false;
++    }
++    if (std::find_if(model, model + model_len, [](uint8_t value) {
++          return value >= 0x80;
++        }) != model + model_len) {
++      // Full UTF-8 validation is not structural integrity. Report the
++      // limitation rather than rejecting a manifest the reader may accept.
++      result.status = "partial";
++      result.complete = false;
++      result.limitation = true;
++      result.error = "sidecar model is not ASCII; UTF-8 validity unchecked";
++    }
++    if (take(32) == nullptr || take(32) == nullptr) {
++      result.status = "corrupt";
++      result.complete = false;
++      result.error = "sidecar fragment fingerprints are truncated";
++      return false;
++    }
++  }
++  if (position != size) {
++    result.status = "corrupt";
++    result.complete = false;
++    result.error = "sidecar has trailing bytes";
++    return false;
++  }
++  if (result.status.empty()) {
++    result.status = "partial";
++    result.complete = false;
++    result.limitation = true;
++    result.error =
++        "sidecar structure verified; the format has no content checksum";
++  }
++  return true;
++}
++
++bool is_sidecar_path(const fs::path &path) {
++  const std::string name = path.filename().string();
++  if (name.size() < 17) return false;
++  if (name.rfind("file-", 0) != 0) return false;
++  if (name.compare(name.size() - 4, 4, ".bin") != 0) return false;
++  return path.parent_path().filename() == "reconciliation";
++}
++
++// A zg generation storage root has a fixed collection layout. Missing
++// collections are a truncated/replaced generation, not a clean subset.
++void verify_required_layout(const fs::path &root, Report &report) {
++  if (root.filename() != "storage") return;
++  std::error_code ec;
++  const bool looks_like_zg =
++      fs::exists(root / "schema.json", ec) ||
++      fs::is_directory(root / "files", ec) ||
++      fs::is_directory(root / "directories", ec) ||
++      fs::is_directory(root / "entities", ec);
++  if (!looks_like_zg) return;
++  for (const char *name : {"schema.json", "files", "directories", "entities"}) {
++    if (!fs::exists(root / name, ec)) {
++      report.add_error(std::string("missing required collection ") + name);
++    }
++  }
++  bool fragments_present = false;
++  for (const auto &entry : fs::directory_iterator(root, ec)) {
++    if (!entry.is_directory(ec)) continue;
++    if (entry.path().filename().string().rfind("fragments_", 0) == 0) {
++      fragments_present = true;
++      break;
++    }
++  }
++  if (!fragments_present) {
++    report.add_error("missing required fragments_* collection");
++  }
++}
++
++std::string status_string(const Report &report) {
++  if (!report.pass) return "CORRUPT";
++  if (report.legacy) return "INCOMPLETE_LEGACY";
++  if (!report.complete || !report.stable) return "INCOMPLETE";
++  return "PASS_COMPLETE";
++}
++
++Coverage *find_coverage(Report &report, const std::string &name) {
++  for (auto &entry : report.coverage) {
++    if (entry.name == name) return &entry;
++  }
++  return nullptr;
++}
++
++void mark_missing(Report &report, const std::string &name,
++                  const std::string &status) {
++  if (std::find(report.missing_coverage.begin(), report.missing_coverage.end(),
++                name) == report.missing_coverage.end()) {
++    report.missing_coverage.push_back(name);
++  }
++  Coverage *coverage = find_coverage(report, name);
++  if (coverage != nullptr) coverage->status = status;
++}
++
++std::string format_report(const Report &report) {
++  std::ostringstream out;
++  out << "{\"status\":\"" << report.status << "\""
++      << ",\"pass\":" << (report.pass ? "true" : "false")
++      << ",\"complete\":" << (report.complete ? "true" : "false")
++      << ",\"legacy\":" << (report.legacy ? "true" : "false")
++      << ",\"stable\":" << (report.stable ? "true" : "false")
++      << ",\"stability\":\"" << json_escape(report.stability) << "\""
++      << ",\"stability_detail\":\"" << json_escape(report.stability_detail)
++      << "\""
++      << ",\"flags\":" << report.flags << ",\"collection_path\":\""
++      << json_escape(report.collection_path) << "\""
++      << ",\"generation\":";
++  if (report.generation.empty()) {
++    out << "null";
++  } else {
++    out << '"' << json_escape(report.generation) << '"';
++  }
++  out << ",\"coverage\":[";
++  for (size_t i = 0; i < report.coverage.size(); ++i) {
++    const auto &coverage = report.coverage[i];
++    if (i) out << ',';
++    out << "{\"name\":\"" << json_escape(coverage.name) << "\""
++        << ",\"status\":\"" << json_escape(coverage.status) << "\""
++        << ",\"files\":" << coverage.files
++        << ",\"bytes\":" << coverage.bytes << "}";
++  }
++  out << "],\"missing_coverage\":[";
++  for (size_t i = 0; i < report.missing_coverage.size(); ++i) {
++    if (i) out << ',';
++    out << '"' << json_escape(report.missing_coverage[i]) << '"';
++  }
++  out << "],\"limitations\":[";
++  for (size_t i = 0; i < report.limitations.size(); ++i) {
++    if (i) out << ',';
++    out << '"' << json_escape(report.limitations[i]) << '"';
++  }
++  out << "],\"errors\":[";
++  for (size_t i = 0; i < report.errors.size(); ++i) {
++    if (i) out << ',';
++    out << '"' << json_escape(report.errors[i]) << '"';
++  }
++  out << "],\"components\":[";
++  for (size_t i = 0; i < report.components.size(); ++i) {
++    const auto &component = report.components[i];
++    if (i) out << ',';
++    out << "{\"kind\":\"" << json_escape(component.kind) << "\""
++        << ",\"path\":\"" << json_escape(component.path) << "\""
++        << ",\"status\":\"" << json_escape(component.status) << "\""
++        << ",\"complete\":" << (component.complete ? "true" : "false")
++        << ",\"bytes\":" << component.bytes
++        << ",\"error\":\"" << json_escape(component.error) << "\"";
++    if (component.kind == "proxima") {
++      out << ",\"segments\":" << component.segments
++          << ",\"segments_with_crc\":" << component.segments_with_crc
++          << ",\"segments_without_crc\":" << component.segments_without_crc
++          << ",\"unprotected_bytes\":" << component.unprotected_bytes
++          << ",\"segment_crc_mismatches\":"
++          << component.segment_crc_mismatches
++          << ",\"content_size\":" << component.content_size
++          << ",\"content_crc\":" << component.content_crc
++          << ",\"capability\":" << component.capability
++          << ",\"capability_ok\":"
++          << (component.capability_ok ? "true" : "false")
++          << ",\"content_crc_checked\":"
++          << (component.content_crc_checked ? "true" : "false");
++    }
++    if (component.kind == "rocksdb") {
++      out << ",\"wal_files\":" << component.wal_files
++          << ",\"wal_bytes\":" << component.wal_bytes;
++    }
++    out << "}";
++  }
++  out << "]}";
++  return out.str();
++}
++
++Report verify_collection(const fs::path &root, unsigned int requested_flags) {
++  Report report;
++  report.collection_path = root.string();
++  report.generation = find_generation_uuid(root);
++  report.flags = requested_flags == 0
++                     ? (ZVEC_INTEGRITY_ROCKSDB |
++                        ZVEC_INTEGRITY_PROXIMA_STRUCTURE |
++                        ZVEC_INTEGRITY_PROXIMA_CONTENT)
++                     : requested_flags;
++  const bool check_rocksdb =
++      (report.flags & ZVEC_INTEGRITY_ROCKSDB) != 0;
++  const bool check_proxima_structure =
++      (report.flags & ZVEC_INTEGRITY_PROXIMA_STRUCTURE) != 0;
++  const bool check_proxima_content =
++      (report.flags & ZVEC_INTEGRITY_PROXIMA_CONTENT) != 0;
++  const bool check_proxima = check_proxima_structure || check_proxima_content;
++  const bool light = (report.flags & ZVEC_INTEGRITY_LIGHT) != 0;
++  const bool skip_stability =
++      light || (report.flags & ZVEC_INTEGRITY_SKIP_STABILITY) != 0;
++
++  StabilityGuard guard;
++  if (skip_stability) {
++    guard.stable = true;
++    guard.detail = "stability probe skipped for sealed-stage verification";
++  } else {
++    guard = check_stability(root);
++  }
++  report.stable = guard.stable;
++  report.stability = guard.stable ? "stable" : "active_writer";
++  report.stability_detail = guard.detail;
++  if (!guard.stable) {
++    // Unstable is not corruption: no artifact was read. The report stays
++    // INCOMPLETE and the stability fields carry the reason.
++    report.complete = false;
++  }
++  verify_required_layout(root, report);
++
++  report.coverage.push_back({"proxima", "not_present", 0, 0});
++  report.coverage.push_back({"rocksdb", "not_present", 0, 0});
++  report.coverage.push_back({"ipc", "not_present", 0, 0});
++  report.coverage.push_back({"sidecars", "not_present", 0, 0});
++  report.coverage.push_back({"wal", "not_present", 0, 0});
++
++  uint64_t wal_files = 0;
++  uint64_t wal_bytes = 0;
++
++  std::vector<fs::path> pending{root};
++  while (!pending.empty()) {
++    const fs::path directory = pending.back();
++    pending.pop_back();
++    std::error_code ec;
++    fs::directory_iterator iterator(directory, ec);
++    if (ec) {
++      report.add_error("cannot read directory " + directory.string() + ": " +
++                       ec.message());
++      continue;
++    }
++    // Snapshot entries before opening RocksDB: a read-only open may create a
++    // LOCK file and mutating a directory during iteration is unspecified.
++    std::vector<fs::path> entries;
++    entries.reserve(256);
++    for (const auto &entry : iterator) entries.push_back(entry.path());
++    for (const auto &path : entries) {
++      std::error_code type_ec;
++      if (fs::is_directory(path, type_ec)) {
++        if (is_rocksdb_dir(path)) {
++          if (light) {
++            continue;
++          }
++          if (!check_rocksdb) {
++            report.complete = false;
++            mark_missing(report, "rocksdb", "skipped");
++            continue;
++          }
++          Component component;
++          if (!verify_rocksdb(path, component)) {
++            report.add_error(component.error);
++          }
++          if (component.wal_files > 0) {
++            wal_files += component.wal_files;
++            wal_bytes += component.wal_bytes;
++            if (component.wal_bytes > 0) component.complete = false;
++          }
++          if (component.status == "ok") component.complete = true;
++          report.components.push_back(component);
++        } else {
++          pending.push_back(path);
++        }
++        continue;
++      }
++      if (!fs::is_regular_file(path, type_ec)) continue;
++
++      const std::string extension = path.extension().string();
++      if (extension == ".proxima") {
++        if (!check_proxima) {
++          report.complete = false;
++          mark_missing(report, "proxima", "skipped");
++          continue;
++        }
++        Component component;
++        if (!verify_proxima(path, report.flags, component)) {
++          report.add_error(component.error);
++        }
++        report.components.push_back(component);
++      } else if (extension == ".ipc" || extension == ".arrow" ||
++                 extension == ".feather") {
++        if (light) {
++          continue;
++        }
++        if (!check_proxima) {
++          report.complete = false;
++          mark_missing(report, "ipc", "skipped");
++          continue;
++        }
++        Component component;
++        if (!verify_ipc(path, component)) {
++          report.add_error(component.error);
++        }
++        report.components.push_back(component);
++      } else if (is_sidecar_path(path)) {
++        if (light) {
++          continue;
++        }
++        Component component;
++        if (!verify_sidecar(path, component)) {
++          report.add_error(component.error);
++        }
++        report.components.push_back(component);
++      }
++    }
++  }
++
++  for (const auto &component : report.components) {
++    if (component.kind == "proxima") {
++      auto *coverage = find_coverage(report, "proxima");
++      ++coverage->files;
++      coverage->bytes += component.bytes;
++      if (component.status == "corrupt") {
++        coverage->status = "partial";
++      } else if (component.status == "legacy") {
++        report.legacy = true;
++        report.complete = false;
++        if (coverage->status != "partial") coverage->status = "partial";
++      } else if (!component.complete) {
++        report.complete = false;
++        if (coverage->status != "covered") coverage->status = "partial";
++      } else if (coverage->status != "partial") {
++        coverage->status = "covered";
++      }
++    } else if (component.kind == "rocksdb") {
++      auto *coverage = find_coverage(report, "rocksdb");
++      ++coverage->files;
++      coverage->bytes += component.bytes;
++      if (component.status == "corrupt") {
++        coverage->status = "partial";
++      } else if (coverage->status != "partial") {
++        coverage->status = "covered";
++      }
++      if (component.wal_bytes > 0) {
++        report.complete = false;
++      }
++    } else if (component.kind == "ipc") {
++      auto *coverage = find_coverage(report, "ipc");
++      ++coverage->files;
++      coverage->bytes += component.bytes;
++      if (component.status == "corrupt") {
++        coverage->status = "partial";
++      } else if (component.limitation) {
++        coverage->status = "partial";
++        if (std::find(report.limitations.begin(), report.limitations.end(),
++                      "ipc.content_checksum") == report.limitations.end()) {
++          report.limitations.push_back("ipc.content_checksum");
++        }
++      } else if (!component.complete) {
++        report.complete = false;
++        coverage->status = "partial";
++      } else if (coverage->status != "partial") {
++        coverage->status = "covered";
++      }
++    } else if (component.kind == "sidecar") {
++      auto *coverage = find_coverage(report, "sidecars");
++      ++coverage->files;
++      coverage->bytes += component.bytes;
++      if (component.status == "corrupt") {
++        coverage->status = "partial";
++      } else if (component.limitation) {
++        coverage->status = "partial";
++        if (std::find(report.limitations.begin(), report.limitations.end(),
++                      "sidecars.content_checksum") ==
++            report.limitations.end()) {
++          report.limitations.push_back("sidecars.content_checksum");
++        }
++      } else if (!component.complete) {
++        report.complete = false;
++        if (component.status == "unsupported") {
++          coverage->status = "unsupported";
++        } else if (coverage->status != "covered") {
++          coverage->status = "partial";
++        }
++      } else if (coverage->status != "partial" &&
++                 coverage->status != "unsupported") {
++        coverage->status = "covered";
++      }
++    }
++  }
++
++  // A category with no files is complete by absence; a category that exists but
++  // was not checked was already recorded in missing_coverage.
++  auto *wal_coverage = find_coverage(report, "wal");
++  wal_coverage->files = wal_files;
++  wal_coverage->bytes = wal_bytes;
++  if (light) {
++    // A seal check deliberately skips RocksDB content, IPC, sidecars and WAL.
++    // Completeness therefore means "required layout plus Proxima structure".
++    for (const char *name : {"rocksdb", "ipc", "sidecars", "wal"}) {
++      auto *coverage = find_coverage(report, name);
++      coverage->status = "skipped";
++    }
++    report.missing_coverage.clear();
++    report.limitations.clear();
++    report.complete = report.pass && report.stable && !report.legacy;
++  } else if (wal_bytes > 0) {
++    mark_missing(report, "wal", "unsupported");
++    report.complete = false;
++  } else {
++    // A sealed RocksDB generation leaves only empty WAL files; there is no
++    // unverified payload. This is reported as covered rather than "missing".
++    wal_coverage->status = wal_files == 0 ? "not_present" : "covered";
++  }
++
++  if (!report.pass) {
++    report.legacy = false;
++  }
++  if (!report.stable) report.complete = false;
++  report.status = status_string(report);
++  return report;
++}
++
++}  // namespace
++
++struct zvec_integrity_report {
++  std::string json;
++  bool ok = true;
++  bool complete = false;
++  int code = 0;
++};
++
++extern "C" {
++
++int zvec_collection_verify_integrity(const char *collection_path,
++                                     unsigned int flags,
++                                     zvec_integrity_report **out) {
++  if (out == nullptr) return ZVEC_INTEGRITY_INVALID_ARG;
++  *out = nullptr;
++  if (collection_path == nullptr || collection_path[0] == '\0') {
++    return ZVEC_INTEGRITY_INVALID_ARG;
++  }
++  std::error_code ec;
++  const fs::path root(collection_path);
++  if (!fs::exists(root, ec) || !fs::is_directory(root, ec)) {
++    return ZVEC_INTEGRITY_INVALID_ARG;
++  }
++
++  Report report = verify_collection(root, flags);
++  auto result = std::make_unique<zvec_integrity_report>();
++  result->json = format_report(report);
++  result->ok = report.pass;
++  result->complete = report.complete && report.stable;
++  if (!report.pass) {
++    result->code = ZVEC_INTEGRITY_CORRUPT;
++  } else if (report.status == "PASS_COMPLETE" && result->complete) {
++    result->code = ZVEC_INTEGRITY_PASS;
++  } else {
++    result->code = ZVEC_INTEGRITY_INCOMPLETE;
++  }
++  const int code = result->code;
++  *out = result.release();
++  return code;
++}
++
++unsigned int zvec_integrity_abi_version(void) {
++  return ZVEC_INTEGRITY_ABI_VERSION;
++}
++
++int zvec_integrity_report_ok(const zvec_integrity_report *report) {
++  return report != nullptr && report->ok ? 1 : 0;
++}
++
++int zvec_integrity_report_complete(const zvec_integrity_report *report) {
++  return report != nullptr && report->complete ? 1 : 0;
++}
++
++const char *zvec_integrity_report_json(const zvec_integrity_report *report) {
++  return report == nullptr ? nullptr : report->json.c_str();
++}
++
++void zvec_integrity_report_free(zvec_integrity_report *report) {
++  delete report;
++}
++
++}  // extern "C"
+diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
+index c4a6af0..07d52a2 100644
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -46,7 +46,8 @@ if(NOT DISKANN_SUPPORTED)
+   list(FILTER ALL_CORE_SRCS EXCLUDE REGEX ".*/algorithm/diskann/.*")
+ endif()
+ 
+-set(ZVEC_CORE_LIBS zvec_ailego zvec_turbo sparsehash magic_enum rabitqlib)
++find_package(OpenSSL REQUIRED COMPONENTS Crypto)
++set(ZVEC_CORE_LIBS zvec_ailego zvec_turbo sparsehash magic_enum rabitqlib OpenSSL::Crypto)
+ # The DiskAnn runtime loader uses dlopen/dlsym, so link libdl on Linux.
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+   list(APPEND ZVEC_CORE_LIBS ${CMAKE_DL_LIBS})
+diff --git a/src/core/framework/index_mapping.cc b/src/core/framework/index_mapping.cc
+index b5c793d..c5f461c 100644
+--- a/src/core/framework/index_mapping.cc
++++ b/src/core/framework/index_mapping.cc
+@@ -268,6 +268,105 @@ void IndexMapping::refresh(uint64_t check_point) {
+     auto segment_start = reinterpret_cast<IndexFormat::SegmentMeta *>(
+         reinterpret_cast<uint8_t *>(header) +
+         (header->meta_footer_offset - footer->segments_meta_size));
++
++    // Recompute checksums with this header's own content base. The active
++    // header is rewritten on every refresh. Sealed headers are only revisited
++    // when they lack a capability marker or still contain a zero segment CRC,
++    // which closes the late-segment CRC gap without rehashing every seal.
++    auto recompute_header_checksums = [&](
++                                          IndexFormat::MetaHeader *target_header,
++                                          uint64_t header_start_offset,
++                                          bool force) {
++      auto *target_footer = reinterpret_cast<IndexFormat::MetaFooter *>(
++          reinterpret_cast<uint8_t *>(target_header) +
++          target_header->meta_footer_offset);
++      auto *target_segments = reinterpret_cast<IndexFormat::SegmentMeta *>(
++          reinterpret_cast<uint8_t *>(target_header) +
++          (target_header->meta_footer_offset -
++           target_footer->segments_meta_size));
++
++      bool needs = force;
++      if (!needs && target_header->reserved3_[0] !=
++                        IndexFormat::CHECKSUM_CAPABILITY_V1) {
++        needs = true;
++      }
++      if (!needs && target_footer->content_size > 0 &&
++          target_footer->content_crc == 0) {
++        needs = true;
++      }
++      if (!needs) {
++        for (size_t i = 0; i < target_footer->segment_count; ++i) {
++          const auto *segment = target_segments + i;
++          if (segment->data_size > 0 && segment->data_crc == 0) {
++            needs = true;
++            break;
++          }
++        }
++      }
++      if (!needs) {
++        return;
++      }
++
++      bool content_ok = true;
++      const uint8_t *content = nullptr;
++      const size_t content_start =
++          header_start_offset + target_header->content_offset;
++      if (target_footer->content_size > 0 &&
++          (content_start > file_.size() ||
++           target_footer->content_size > file_.size() - content_start)) {
++        content_ok = false;
++      }
++      if (content_ok && target_footer->content_size > 0) {
++        int opts = ailego::File::MMAP_SHARED;
++        if (huge_page_) {
++          opts |= ailego::File::MMAP_HUGE_PAGE;
++        }
++        content = reinterpret_cast<const uint8_t *>(ailego::File::MemoryMap(
++            file_.native_handle(), content_start, target_footer->content_size,
++            opts));
++        if (content == nullptr) {
++          content_ok = false;
++        }
++      }
++      if (content_ok) {
++        for (size_t i = 0; i < target_footer->segment_count; ++i) {
++          auto *segment = target_segments + i;
++          if (segment->data_index > target_footer->content_size ||
++              segment->data_size >
++                  target_footer->content_size - segment->data_index) {
++            content_ok = false;
++            break;
++          }
++          segment->data_crc =
++              segment->data_size == 0
++                  ? 0
++                  : ailego::Crc32c::Hash(content + segment->data_index,
++                                          segment->data_size, 0);
++        }
++      }
++      if (content_ok) {
++        target_footer->content_crc =
++            target_footer->content_size == 0
++                ? 0
++                : ailego::Crc32c::Hash(content, target_footer->content_size, 0);
++        target_header->reserved3_[0] =
++            IndexFormat::CHECKSUM_CAPABILITY_V1;
++      } else {
++        // Never publish a partial seal as fully checksummed.
++        target_footer->content_crc = 0;
++        target_header->reserved3_[0] = 0;
++        checksum_valid_ = false;
++        LOG_ERROR("Failed to compute index checksums for %s", path_.c_str());
++      }
++      if (content != nullptr) {
++        ailego::File::MemoryUnmap(const_cast<uint8_t *>(content),
++                                  target_footer->content_size);
++      }
++      IndexFormat::UpdateMetaHeader(target_header);
++    };
++
++    recompute_header_checksums(header, item.first, header == header_);
++
+     footer->segments_meta_crc =
+         ailego::Crc32c::Hash(segment_start, footer->segments_meta_size, 0);
+     IndexFormat::UpdateMetaFooter(footer, check_point);
+diff --git a/src/core/interface/index.cc b/src/core/interface/index.cc
+index 1932d40..1a2c465 100644
+--- a/src/core/interface/index.cc
++++ b/src/core/interface/index.cc
+@@ -17,6 +17,7 @@
+ #include <cmath>
+ #include <limits>
+ #include <magic_enum/magic_enum.hpp>
++#include <openssl/sha.h>
+ #include <turbo/quantizer/quantizer.h>
+ #include <zvec/core/framework/index_error.h>
+ #include <zvec/core/framework/index_holder.h>
+@@ -33,6 +34,12 @@ bool has_group_by_search(const BaseIndexQueryParam::Pointer &search_param) {
+   return search_param->group_by_param && search_param->group_by_param->group_by;
+ }
+ 
++std::string sha256_fingerprint(const void *data, size_t size) {
++  std::array<unsigned char, SHA256_DIGEST_LENGTH> digest{};
++  SHA256(static_cast<const unsigned char *>(data), size, digest.data());
++  return {reinterpret_cast<const char *>(digest.data()), digest.size()};
++}
++
+ // A multipass training view over merge sources. Decode through each source's
+ // existing quantizer or reformer, just as the merge reducer does. This lets
+ // global quantizers train from FP16/UINT8 Flat references without materializing
+@@ -696,6 +703,61 @@ int Index::fetch(const uint32_t doc_id, VectorDataBuffer *vector_data_buffer) {
+   return _dense_fetch(doc_id, vector_data_buffer);
+ }
+ 
++int Index::prepare_dense_add(const VectorData &vector_data,
++                             PreparedDenseVector *prepared) const {
++  if (!is_open_ || prepared == nullptr || is_sparse_ ||
++      !std::holds_alternative<DenseVector>(vector_data.vector)) {
++    LOG_ERROR("Cannot prepare invalid dense vector");
++    return core::IndexError_Runtime;
++  }
++
++  const auto &dense = std::get<DenseVector>(vector_data.vector);
++  core::IndexQueryMeta storage_meta;
++  std::string storage_data;
++  int ret = 0;
++  if (turbo_quantizer_ != nullptr) {
++    ret = turbo_quantizer_->quantize(dense.data, input_vector_meta_,
++                                     &storage_data, &storage_meta);
++  } else if (reformer_ != nullptr) {
++    ret = reformer_->convert(dense.data, input_vector_meta_, &storage_data,
++                             &storage_meta);
++  } else {
++    storage_meta = input_vector_meta_;
++    storage_data.assign(static_cast<const char *>(dense.data),
++                        input_vector_meta_.element_size());
++  }
++  if (ret != 0) {
++    LOG_ERROR("Failed to prepare dense vector for storage");
++    return ret;
++  }
++
++  prepared->canonical_fingerprint =
++      sha256_fingerprint(storage_data.data(), storage_data.size());
++  prepared->storage_data = std::move(storage_data);
++  prepared->storage_meta = storage_meta;
++  return 0;
++}
++
++int Index::add_prepared_dense(const PreparedDenseVector &prepared,
++                              uint32_t doc_id) {
++  if (!is_open_ || is_read_only_ || is_sparse_) {
++    LOG_ERROR("Cannot add prepared dense vector to this index");
++    return core::IndexError_Runtime;
++  }
++  auto &context = acquire_context();
++  if (!context) {
++    LOG_ERROR("Failed to acquire context");
++    return core::IndexError_Runtime;
++  }
++  const int ret = streamer_->add_with_id_impl(
++      doc_id, prepared.storage_data.data(), prepared.storage_meta, context);
++  context->reset();
++  if (ret != 0) {
++    LOG_ERROR("Failed to add prepared dense vector");
++  }
++  return ret;
++}
++
+ int Index::add(const VectorData &vector_data, const uint32_t doc_id) {
+   if (!is_open_) {
+     LOG_ERROR("Index is not open");
+@@ -848,6 +910,8 @@ int Index::_dense_fetch(const uint32_t doc_id,
+     return core::IndexError_Runtime;
+   }
+   const void *vector = vector_block.data();
++  vector_data_buffer->canonical_fingerprint =
++      sha256_fingerprint(vector, streamer_vector_meta_.element_size());
+ 
+   DenseVectorBuffer dense_vector_buffer;
+   std::string &out_vector_buffer = dense_vector_buffer.data;
+diff --git a/src/core/utility/mmap_file_storage.cc b/src/core/utility/mmap_file_storage.cc
+index 7ebf4e4..8ff71f0 100644
+--- a/src/core/utility/mmap_file_storage.cc
++++ b/src/core/utility/mmap_file_storage.cc
+@@ -199,7 +199,8 @@ class MMapFileStorage : public IndexStorage {
+   //! Close storage
+   int close() override {
+     this->close_index();
+-    return 0;
++    checksum_valid_ = mapping_.checksum_valid();
++    return checksum_valid_ ? 0 : IndexError_InvalidChecksum;
+   }
+ 
+   //! Append a segment into storage
+@@ -298,6 +299,7 @@ class MMapFileStorage : public IndexStorage {
+   //! Refresh meta information (checksum, update time, etc.)
+   void refresh_index(uint64_t chkp) {
+     mapping_.refresh(chkp);
++    checksum_valid_ = mapping_.checksum_valid();
+     index_dirty_ = false;
+   }
+ 
+@@ -307,7 +309,12 @@ class MMapFileStorage : public IndexStorage {
+       this->refresh_index(0);
+     }
+     std::lock_guard<std::mutex> latch(mapping_mutex_);
+-    return mapping_.flush();
++    int ret = mapping_.flush();
++    if (ret != 0) {
++      return ret;
++    }
++    checksum_valid_ = mapping_.checksum_valid();
++    return checksum_valid_ ? 0 : IndexError_InvalidChecksum;
+   }
+ 
+   //! Close index storage
+@@ -339,6 +346,7 @@ class MMapFileStorage : public IndexStorage {
+ 
+  private:
+   uint32_t segment_meta_capacity_{1024 * 1024};
++  bool checksum_valid_{true};
+   bool copy_on_write_{false};
+   bool force_flush_{false};
+   bool memory_locked_{false};
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index c0c9ba4..26f937d 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -1073,7 +1073,9 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+     auto new_segment =
+         Segment::Open(path_, *schema_, *compact_task.output_segment_meta_,
+                       id_map_, delete_store_, version_manager_,
+-                      SegmentOptions{true, options_.enable_mmap_});
++                      SegmentOptions{true, options_.enable_mmap_,
++                                     options_.max_buffer_size_,
++                                     options_.enable_wal_});
+     if (!new_segment.has_value()) {
+       // best-effort cleanup: these directories are not referenced by any
+       // manifest yet, so remove them rather than leaking them on disk
+@@ -1770,6 +1772,7 @@ Status CollectionImpl::add_column(const FieldSchema::Ptr &column_schema,
+   seg_options.enable_mmap_ = options_.enable_mmap_;
+   seg_options.max_buffer_size_ = options_.max_buffer_size_;
+   seg_options.read_only_ = options_.read_only_;
++  seg_options.enable_wal_ = options_.enable_wal_;
+   auto writing_segment =
+       Segment::CreateAndOpen(path_, *new_schema, id, min_doc_id, id_map_,
+                              delete_store_, version_manager_, seg_options);
+@@ -1845,6 +1848,7 @@ Status CollectionImpl::drop_column(const std::string &column_name) {
+   seg_options.enable_mmap_ = options_.enable_mmap_;
+   seg_options.max_buffer_size_ = options_.max_buffer_size_;
+   seg_options.read_only_ = options_.read_only_;
++  seg_options.enable_wal_ = options_.enable_wal_;
+   auto writing_segment =
+       Segment::CreateAndOpen(path_, *new_schema, id, min_doc_id, id_map_,
+                              delete_store_, version_manager_, seg_options);
+@@ -1932,6 +1936,7 @@ Status CollectionImpl::alter_column(const std::string &column_name,
+   seg_options.enable_mmap_ = options_.enable_mmap_;
+   seg_options.max_buffer_size_ = options_.max_buffer_size_;
+   seg_options.read_only_ = options_.read_only_;
++  seg_options.enable_wal_ = options_.enable_wal_;
+   auto writing_segment =
+       Segment::CreateAndOpen(path_, *new_schema, id, min_doc_id, id_map_,
+                              delete_store_, version_manager_, seg_options);
+@@ -2084,8 +2089,9 @@ Status CollectionImpl::commit_schema_change_with_new_writing_segment(
+     return Status::InvalidArgument("new_version is null");
+   }
+ 
+-  auto seg_options =
+-      SegmentOptions{false, options_.enable_mmap_, options_.max_buffer_size_};
++  auto seg_options = SegmentOptions{false, options_.enable_mmap_,
++                                    options_.max_buffer_size_,
++                                    options_.enable_wal_};
+   auto new_writing_segment = Segment::CreateAndOpen(
+       path_, *new_schema, allocate_segment_id(), writing_min_doc_id, id_map_,
+       delete_store_, version_manager_, seg_options);
+@@ -2135,7 +2141,8 @@ Status CollectionImpl::switch_to_new_segment_for_writing(
+       path_, schema == nullptr ? *schema_ : *schema, allocate_segment_id(),
+       writing_segment_->meta()->max_doc_id() + 1, id_map_, delete_store_,
+       version_manager_,
+-      SegmentOptions{false, options_.enable_mmap_, options_.max_buffer_size_});
++      SegmentOptions{false, options_.enable_mmap_, options_.max_buffer_size_,
++                     options_.enable_wal_});
+   if (!new_segment) {
+     return new_segment.error();
+   }
+@@ -2785,6 +2792,7 @@ Status CollectionImpl::init_writing_segment() {
+   options.enable_mmap_ = options_.enable_mmap_;
+   options.max_buffer_size_ = options_.max_buffer_size_;
+   options.read_only_ = options_.read_only_;
++  options.enable_wal_ = options_.enable_wal_;
+ 
+   auto writing_segment = Segment::CreateAndOpen(
+       path_, *schema_, 0, 0, id_map_, delete_store_, version_manager_, options);
+diff --git a/src/db/common/rocksdb_context.cc b/src/db/common/rocksdb_context.cc
+index 24176e8..67f58cc 100644
+--- a/src/db/common/rocksdb_context.cc
++++ b/src/db/common/rocksdb_context.cc
+@@ -50,6 +50,11 @@ Status RocksdbContext::create(Args args) {
+ 
+   create_opts_.create_if_missing = true;
+   prepare_options(std::move(args.merge_op));
++  if (args.disable_auto_compaction) {
++    // The destination is written once, flushed and closed, then reopened
++    // read-only. Level-style background compaction in that window is redundant.
++    create_opts_.disable_auto_compactions = true;
++  }
+ 
+   rocksdb::DB *db;
+   rocksdb::Status s = rocksdb::DB::Open(create_opts_, args.db_path, &db);
+diff --git a/src/db/common/rocksdb_context.h b/src/db/common/rocksdb_context.h
+index 654fa55..86efcab 100644
+--- a/src/db/common/rocksdb_context.h
++++ b/src/db/common/rocksdb_context.h
+@@ -39,6 +39,9 @@ struct RocksdbContext {
+     std::unordered_map<std::string, std::shared_ptr<rocksdb::MergeOperator>>
+         per_cf_merge_ops;
+     bool enable_hash_skiplist = false;
++    // Build-once/publish destination DBs (written, flushed, closed, then
++    // reopened read-only) can skip auto-compaction. Default false.
++    bool disable_auto_compaction = false;
+   };
+   std::unique_ptr<rocksdb::DB> db_{nullptr};
+   std::string db_path_;
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer.h b/src/db/index/column/inverted_column/inverted_column_indexer.h
+index 1770be5..fcba6fc 100644
+--- a/src/db/index/column/inverted_column/inverted_column_indexer.h
++++ b/src/db/index/column/inverted_column/inverted_column_indexer.h
+@@ -148,6 +148,10 @@ class InvertedColumnIndexer {
+    * \return Status indicating success or failure of the insert operation
+    */
+   Status insert(uint32_t id, const std::string &value);
++  // Batch variant used by the reduce path: same Merge operands/order as
++  // repeated `insert(id, value)`, written in a single WriteBatch. Research-only.
++  Status insert_batch(const std::vector<uint32_t> &ids,
++                      const std::vector<std::string> &values);
+ 
+ 
+   /*!
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+index 43d59c0..cba2422 100644
+--- a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
++++ b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+@@ -114,6 +114,53 @@ Status InvertedColumnIndexer::insert(uint32_t id,
+ }
+ 
+ 
++Status InvertedColumnIndexer::insert_batch(
++    const std::vector<uint32_t> &ids,
++    const std::vector<std::string> &values) {
++  if (read_only_) {
++    return Status::PermissionDenied();
++  }
++  if (ids.size() != values.size()) {
++    return Status::InvalidArgument("insert_batch size mismatch");
++  }
++  if (ids.empty()) {
++    return Status::OK();
++  }
++
++  rocksdb::WriteBatch batch;
++  rocksdb::Status s;
++  uint32_t batch_max_id = ids[0];
++  for (size_t i = 0; i < ids.size(); ++i) {
++    std::string encoded_id = std::string{1}.append(
++        reinterpret_cast<const char *>(&ids[i]), sizeof(uint32_t));
++    std::string encoded_value = encode(values[i]);
++    s = batch.Merge(cf_terms_, encoded_value, encoded_id);
++    if (!s.ok()) {
++      LOG_ERROR("insert_batch Merge failed id[%u] reason[%s]", ids[i],
++                s.ToString().c_str());
++      return Status::InternalError();
++    }
++    if (cf_reversed_terms_) {
++      s = batch.Merge(cf_reversed_terms_, encode_reversed(values[i]), encoded_id);
++      if (!s.ok()) {
++        LOG_ERROR("insert_batch Merge reversed failed id[%u] reason[%s]", ids[i],
++                  s.ToString().c_str());
++        return Status::InternalError();
++      }
++    }
++    if (ids[i] > batch_max_id) batch_max_id = ids[i];
++  }
++
++  s = ctx_.db_->Write(ctx_.write_opts_, &batch);
++  if (!s.ok()) {
++    LOG_ERROR("insert_batch Write failed reason[%s]", s.ToString().c_str());
++    return Status::InternalError();
++  }
++  update_max_id(batch_max_id);
++  return Status::OK();
++}
++
++
+ Status InvertedColumnIndexer::insert(uint32_t id, bool value) {
+   if (read_only_) {
+     return Status::PermissionDenied();
+diff --git a/src/db/index/column/vector_column/engine_helper.hpp b/src/db/index/column/vector_column/engine_helper.hpp
+index b82ad81..daab93d 100644
+--- a/src/db/index/column/vector_column/engine_helper.hpp
++++ b/src/db/index/column/vector_column/engine_helper.hpp
+@@ -39,13 +39,15 @@ class ProximaEngineHelper {
+       return vector_column_params::VectorDataBuffer{
+           vector_column_params::SparseVectorBuffer{
+               std::move(sparse_vector_buffer.indices),
+-              std::move(sparse_vector_buffer.values)}};
++              std::move(sparse_vector_buffer.values)},
++          std::move(vector_data_buffer.canonical_fingerprint)};
+     }
+     auto dense_vector_buffer = std::get<core_interface::DenseVectorBuffer>(
+         vector_data_buffer.vector_buffer);
+     return vector_column_params::VectorDataBuffer{
+         vector_column_params::DenseVectorBuffer{
+-            std::move(dense_vector_buffer.data)}};
++            std::move(dense_vector_buffer.data)},
++        std::move(vector_data_buffer.canonical_fingerprint)};
+   }
+ 
+   static Result<vector_column_params::VectorData> convert_from_engine_vector(
+diff --git a/src/db/index/column/vector_column/vector_column_indexer.cc b/src/db/index/column/vector_column/vector_column_indexer.cc
+index d44b6dd..4d03d67 100644
+--- a/src/db/index/column/vector_column/vector_column_indexer.cc
++++ b/src/db/index/column/vector_column/vector_column_indexer.cc
+@@ -133,6 +133,35 @@ Status VectorColumnIndexer::merge(
+   return Status::OK();
+ }
+ 
++Result<core_interface::PreparedDenseVector>
++VectorColumnIndexer::prepare_dense_insert(
++    const vector_column_params::VectorData &vector_data) const {
++  if (index == nullptr || is_sparse_) {
++    return tl::make_unexpected(Status::InvalidArgument(
++        "Dense vector index is not available for preparation"));
++  }
++  auto engine_vector_data =
++      ProximaEngineHelper::convert_to_engine_vector(vector_data, false);
++  core_interface::PreparedDenseVector prepared;
++  const int ret = index->prepare_dense_add(engine_vector_data.value(), &prepared);
++  if (ret != 0) {
++    return tl::make_unexpected(
++        Status::InternalError("Failed to prepare vector for storage"));
++  }
++  return prepared;
++}
++
++Status VectorColumnIndexer::insert_prepared_dense(
++    const core_interface::PreparedDenseVector &prepared, uint32_t doc_id) {
++  if (index == nullptr || is_sparse_) {
++    return Status::InvalidArgument("Dense vector index is not available");
++  }
++  if (index->add_prepared_dense(prepared, doc_id) != 0) {
++    return Status::InternalError("Failed to add prepared vector to index");
++  }
++  return Status::OK();
++}
++
+ Status VectorColumnIndexer::insert(
+     const vector_column_params::VectorData &vector_data, uint32_t doc_id) {
+   if (index == nullptr) {
+diff --git a/src/db/index/column/vector_column/vector_column_indexer.h b/src/db/index/column/vector_column/vector_column_indexer.h
+index a03e099..5cfa0bd 100644
+--- a/src/db/index/column/vector_column/vector_column_indexer.h
++++ b/src/db/index/column/vector_column/vector_column_indexer.h
+@@ -76,6 +76,10 @@ class VectorColumnIndexer {
+   //! Insert vector
+   Status insert(const vector_column_params::VectorData &vector_data,
+                 uint32_t doc_id);
++  Result<core_interface::PreparedDenseVector> prepare_dense_insert(
++      const vector_column_params::VectorData &vector_data) const;
++  Status insert_prepared_dense(
++      const core_interface::PreparedDenseVector &prepared, uint32_t doc_id);
+   // TODO: batch insert
+ 
+   virtual Result<IndexResults::Ptr> search(
+diff --git a/src/db/index/column/vector_column/vector_column_params.h b/src/db/index/column/vector_column/vector_column_params.h
+index 86b32eb..6721473 100644
+--- a/src/db/index/column/vector_column/vector_column_params.h
++++ b/src/db/index/column/vector_column/vector_column_params.h
+@@ -60,6 +60,7 @@ struct SparseVectorBuffer {
+ 
+ struct VectorDataBuffer {
+   std::variant<DenseVectorBuffer, SparseVectorBuffer> vector_buffer;
++  std::string canonical_fingerprint;
+ };
+ 
+ 
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index 3fe411c..1b17591 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -378,6 +378,9 @@ class SegmentImpl : public Segment,
+   Status insert_scalar_indexer(Doc &doc);
+   Status insert_fts_indexer(Doc &doc);
+   Status insert_vector_indexer(Doc &doc);
++  Status prepare_doc_fingerprint(Doc &doc);
++  Status verify_doc_fingerprint(const Doc &doc,
++                                const std::string &canonical_fingerprint) const;
+   Status internal_insert(Doc &doc);
+   Status internal_update(Doc &doc);
+   Status internal_upsert(Doc &doc);
+@@ -488,6 +491,7 @@ class SegmentImpl : public Segment,
+ 
+   // WAL
+   WalFilePtr wal_file_{nullptr};
++  bool has_unflushed_changes_{false};
+ 
+   bool sealed_{false};
+ 
+@@ -792,6 +796,19 @@ Status SegmentImpl::insert_vector(VectorColumnIndexer::Ptr &indexer,
+     auto &mem_block_meta = segment_meta_->writing_forward_block().value();
+     auto &block_doc_id = mem_block_meta.doc_count_;
+ 
++    if (collection_schema_->has_field("canonical_vector_fingerprint")) {
++      auto prepared = indexer->prepare_dense_insert(vector_data);
++      if (!prepared) {
++        return prepared.error();
++      }
++      const auto expected = doc.get<std::string>("canonical_vector_fingerprint");
++      if (!expected || expected.value() != prepared.value().canonical_fingerprint) {
++        return Status::InvalidArgument(
++            "canonical vector fingerprint does not match prepared storage representation");
++      }
++      return indexer->insert_prepared_dense(prepared.value(), block_doc_id);
++    }
++
+     return indexer->insert(vector_data, block_doc_id);
+   } else {
+     LOG_WARN("Field %s not found or is null for doc: %s", field->name().c_str(),
+@@ -881,6 +898,88 @@ Status SegmentImpl::insert_scalar_indexer(Doc &doc) {
+   return Status::OK();
+ }
+ 
++Status SegmentImpl::prepare_doc_fingerprint(Doc &doc) {
++  constexpr uint32_t kFingerprintVersion = 1;
++  if (!collection_schema_->has_field("canonical_vector_fingerprint")) {
++    return Status::OK();
++  }
++  if (collection_schema_->vector_fields().size() != 1) {
++    return Status::InvalidArgument(
++        "canonical vector fingerprints require one vector field");
++  }
++  const auto vector_fields = collection_schema_->vector_fields();
++  const auto field = vector_fields.front();
++  if (field->data_type() != DataType::VECTOR_FP16) {
++    return Status::InvalidArgument(
++        "canonical vector fingerprints currently require VECTOR_FP16");
++  }
++  auto vector_params =
++      std::dynamic_pointer_cast<VectorIndexParams>(field->index_params());
++  if (!vector_params ||
++      vector_params->quantize_type() != QuantizeType::UNDEFINED) {
++    return Status::InvalidArgument(
++        "canonical vector fingerprints do not support quantized indexes");
++  }
++  auto input_fingerprint = doc.get<std::string>("input_vector_fingerprint");
++  if (!input_fingerprint || input_fingerprint->size() != 32) {
++    return Status::InvalidArgument("missing or invalid input vector fingerprint");
++  }
++  auto version = doc.get<uint32_t>("fingerprint_version");
++  if (version && version.value() != kFingerprintVersion) {
++    return Status::InvalidArgument("unsupported vector fingerprint version");
++  }
++  auto vector = doc.get<std::vector<float16_t>>(field->name());
++  if (!vector) {
++    return Status::InvalidArgument("missing vector for canonical fingerprint");
++  }
++  // The first write reaches fingerprint preparation before internal_insert()
++  // would lazily create the memory vector indexer. Initialize the write
++  // components here so canonical preparation uses the same native indexer
++  // that will store the vector, still before the WAL append.
++  if (!memory_store_) {
++    auto status = init_memory_components();
++    CHECK_RETURN_STATUS(status);
++  }
++  auto indexer = get_memory_vector_indexer(field->name());
++  if (!indexer) {
++    return Status::InternalError("vector indexer missing during fingerprint preparation");
++  }
++  vector_column_params::VectorData vector_data;
++  vector_data.vector = vector_column_params::DenseVector{vector->data()};
++  auto prepared = indexer->prepare_dense_insert(vector_data);
++  if (!prepared) {
++    return prepared.error();
++  }
++  auto existing = doc.get<std::string>("canonical_vector_fingerprint");
++  if (existing && existing.value() != prepared.value().canonical_fingerprint) {
++    return Status::InvalidArgument(
++        "WAL canonical fingerprint does not match prepared vector representation");
++  }
++  doc.set("canonical_vector_fingerprint",
++          prepared.value().canonical_fingerprint);
++  doc.set("fingerprint_version", kFingerprintVersion);
++  return Status::OK();
++}
++
++Status SegmentImpl::verify_doc_fingerprint(
++    const Doc &doc, const std::string &canonical_fingerprint) const {
++  if (!collection_schema_->has_field("canonical_vector_fingerprint")) {
++    return Status::OK();
++  }
++  const auto version = doc.get<uint32_t>("fingerprint_version");
++  const auto expected = doc.get<std::string>("canonical_vector_fingerprint");
++  if (!version || version.value() != 1 || !expected ||
++      expected.value() != canonical_fingerprint) {
++    return Status::InternalError(
++        "stored vector fingerprint does not match native canonical representation");
++  }
++  const auto input = doc.get<std::string>("input_vector_fingerprint");
++  if (!input || input->size() != 32) {
++    return Status::InternalError("stored input vector fingerprint is missing or invalid");
++  }
++  return Status::OK();
++}
++
+ Status SegmentImpl::insert_vector_indexer(Doc &doc) {
+   for (const auto &field : collection_schema_->vector_fields()) {
+     std::vector<VectorColumnIndexer::Ptr> indexers;
+@@ -1004,6 +1103,7 @@ Status SegmentImpl::internal_insert(Doc &doc) {
+   mem_block.doc_count_ = mem_block.doc_count_ + 1;
+ 
+   doc_ids_.push_back(g_doc_id);
++  has_unflushed_changes_ = true;
+ 
+   return Status::OK();
+ }
+@@ -1025,6 +1125,7 @@ Status SegmentImpl::internal_upsert(Doc &doc) {
+ Status SegmentImpl::internal_delete(const Doc &doc) {
+   delete_store_->mark_deleted(doc.doc_id());
+   id_map_->remove(doc.pk_ref());
++  has_unflushed_changes_ = true;
+   return Status::OK();
+ }
+ 
+@@ -1037,6 +1138,8 @@ Status SegmentImpl::insert(Doc &doc) {
+   }
+ 
+   doc.set_operator(Operator::INSERT);
++  auto fingerprint_status = prepare_doc_fingerprint(doc);
++  CHECK_RETURN_STATUS(fingerprint_status);
+ 
+   // append WAL
+   auto s = append_wal(doc);
+@@ -1055,6 +1158,8 @@ Status SegmentImpl::update(Doc &doc) {
+ 
+   doc.set_doc_id(g_doc_id);
+   doc.set_operator(Operator::UPDATE);
++  auto fingerprint_status = prepare_doc_fingerprint(doc);
++  CHECK_RETURN_STATUS(fingerprint_status);
+ 
+   // append WAL
+   auto s = append_wal(doc);
+@@ -1067,6 +1172,8 @@ Status SegmentImpl::upsert(Doc &doc) {
+   std::lock_guard lock(seg_mtx_);
+ 
+   doc.set_operator(Operator::UPSERT);
++  auto fingerprint_status = prepare_doc_fingerprint(doc);
++  CHECK_RETURN_STATUS(fingerprint_status);
+ 
+   // append WAL
+   auto s = append_wal(doc);
+@@ -1390,6 +1497,13 @@ Doc::Ptr SegmentImpl::fetch(
+           return nullptr;
+         }
+         const auto &vector_buffer = fetch_result.value();
++        auto verification = verify_doc_fingerprint(
++            *doc, vector_buffer.canonical_fingerprint);
++        if (!verification.ok()) {
++          LOG_ERROR("canonical vector verification failed: %s",
++                    verification.message().c_str());
++          return nullptr;
++        }
+         auto status =
+             ConvertVectorDataBufferToDocField(field, vector_buffer, doc.get());
+         if (!status.ok()) {
+@@ -1423,6 +1537,13 @@ Doc::Ptr SegmentImpl::fetch(
+             continue;
+           }
+           const auto &vector_buffer = fetch_result.value();
++          auto verification = verify_doc_fingerprint(
++              *doc, vector_buffer.canonical_fingerprint);
++          if (!verification.ok()) {
++            LOG_ERROR("canonical vector verification failed: %s",
++                      verification.message().c_str());
++            return nullptr;
++          }
+           auto status = ConvertVectorDataBufferToDocField(field, vector_buffer,
+                                                           doc.get());
+           if (!status.ok()) {
+@@ -2238,7 +2359,8 @@ Status SegmentImpl::flush_impl(bool segment_lock_held) {
+   // exclusively for the metadata/store swap. Internal callers already hold it.
+   CHECK_SEGMENT_READONLY_RETURN_STATUS;
+ 
+-  if (wal_file_ == nullptr || !wal_file_->has_record()) {
++  const bool wal_has_record = wal_file_ != nullptr && wal_file_->has_record();
++  if (!has_unflushed_changes_ && !wal_has_record) {
+     return Status::OK();
+   }
+ 
+@@ -2359,6 +2481,7 @@ Status SegmentImpl::flush_impl(bool segment_lock_held) {
+     FileHelper::RemoveFile(delete_store_path);
+   }
+ 
++  has_unflushed_changes_ = false;
+   return Status::OK();
+ }
+ 
+@@ -4525,6 +4648,9 @@ Status SegmentImpl::open_wal_file() {
+ }
+ 
+ Status SegmentImpl::append_wal(const Doc &doc) {
++  if (!options_.enable_wal_) {
++    return Status::OK();
++  }
+   std::vector<uint8_t> buf = doc.serialize();
+ 
+   if (!wal_file_) {
+diff --git a/src/db/index/segment/segment_helper.cc b/src/db/index/segment/segment_helper.cc
+index 8d2902b..8e87525 100644
+--- a/src/db/index/segment/segment_helper.cc
++++ b/src/db/index/segment/segment_helper.cc
+@@ -132,8 +132,9 @@ Status SegmentHelper::ExecuteCompactTask(CompactTask &task) {
+   uint64_t max_doc_id{0};
+   uint32_t doc_count{0};
+   std::vector<BlockMeta> block_metas;
+-  Status s = ReduceScalar(schema, input_segments, output_segment_path, columns,
+-                          filter, task.forward_use_parquet_, block_id_generator,
++  Status s = ReduceScalar(schema, collection_path, input_segments,
++                          output_segment_path, columns, filter,
++                          task.forward_use_parquet_, block_id_generator,
+                           &delete_row_id_bitmap, &block_metas, &min_doc_id,
+                           &max_doc_id, &doc_count);
+   CHECK_RETURN_STATUS(s);
+@@ -176,8 +177,233 @@ Status SegmentHelper::ExecuteCompactTask(CompactTask &task) {
+   return Status::OK();
+ }
+ 
++namespace {
++
++// Research-only: reuse the base input segment's forward block and scalar index
++// during a non-purge merge, appending only the tail segments. Off by default
++// (byte-for-byte original behavior). See
++// rust/docs/m3.2-incremental-native-index-design.md.
++bool scalar_reuse_from_env() {
++  static const bool enabled = [] {
++    const char *raw = std::getenv("ZVEC_RESEARCH_SCALAR_REUSE");
++    return raw != nullptr && raw[0] != '\0' && raw[0] != '0';
++  }();
++  return enabled;
++}
++
++// Attempts the reuse fast path. On any unmet precondition sets *reused=false and
++// returns OK so the caller falls back to the full reduce. Once the base files
++// are copied it commits to reuse and reports hard errors.
++Status ReduceScalarReuse(
++    const CollectionSchema::Ptr &schema, const std::string &collection_path,
++    const std::vector<Segment::Ptr> &input_segments,
++    const std::string &output_segment_path, bool forward_use_parquet,
++    std::function<BlockID()> &block_id_generator,
++    const std::vector<std::string> &all_reduce_columns,
++    std::vector<BlockMeta> *output_block_metas, uint64_t *min_doc_id,
++    uint64_t *max_doc_id, uint32_t *doc_count, bool *reused) {
++  *reused = false;
++  const auto &base = input_segments.front();
++
++  // Collect the base segment's forward blocks (the reused prefix). Require each
++  // to carry every reduced column so no schema-evolution block is skipped.
++  std::vector<const BlockMeta *> base_blocks;
++  for (const auto &b : base->meta()->persisted_blocks()) {
++    if (b.type() != BlockType::SCALAR) {
++      continue;
++    }
++    for (const auto &col : all_reduce_columns) {
++      if (!b.contain_column(col)) {
++        return Status::OK();
++      }
++    }
++    base_blocks.push_back(&b);
++  }
++  if (base_blocks.empty()) {
++    return Status::OK();
++  }
++  uint32_t base_rows = 0;
++  for (auto *b : base_blocks) {
++    base_rows += b->doc_count();
++  }
++  if (base_rows == 0) {
++    return Status::OK();
++  }
++
++  // Require contiguous, strictly increasing, non-overlapping doc-id ranges so
++  // the base rows form a prefix of the merged segment's local row ids.
++  uint64_t prev_max = 0;
++  bool first = true;
++  for (const auto &seg : input_segments) {
++    uint64_t mn = seg->meta()->min_doc_id();
++    if (!first && mn <= prev_max) {
++      return Status::OK();
++    }
++    prev_max = seg->meta()->max_doc_id();
++    first = false;
++  }
++
++  std::vector<FieldSchema> invert_fields;
++  for (auto &field : schema->fields()) {
++    if (!field->is_vector_field() && field->index_params() &&
++        field->index_params()->type() == IndexType::INVERT) {
++      invert_fields.push_back(*field);
++    }
++  }
++
++  BlockID delta_forward_id = block_id_generator();
++  BlockID invert_id{0};
++  if (!invert_fields.empty()) {
++    invert_id = block_id_generator();
++  }
++
++  // Copy every base forward block with a fresh local block id, preserving order
++  // so the copied blocks stay the local-row prefix of the merged segment.
++  for (auto *bb : base_blocks) {
++    BlockID id = block_id_generator();
++    auto src_forward = FileHelper::MakeForwardBlockPath(
++        collection_path, base->id(), bb->id(), forward_use_parquet);
++    auto dst_forward =
++        FileHelper::MakeForwardBlockPath(output_segment_path, id,
++                                         forward_use_parquet);
++    if (!FileHelper::CopyFile(src_forward, dst_forward)) {
++      return Status::InternalError(
++          "scalar reuse: copy base forward block failed: ", src_forward);
++    }
++    BlockMeta meta = *bb;
++    meta.set_id(id);
++    output_block_metas->push_back(meta);
++  }
++
++  // The base scalar index is sealed (immutable BitPacked postings, read_only),
++  // so it cannot be appended to in place. Rebuild it fully from all input rows
++  // (the ReduceScalarIndex fallback) while still reusing the base forward block.
++  InvertedIndexer::Ptr invert_indexer;
++  if (!invert_fields.empty()) {
++    auto invert_path =
++        FileHelper::MakeInvertIndexPath(output_segment_path, invert_id);
++    invert_indexer = InvertedIndexer::CreateAndOpen(
++        schema->name(), invert_path, true, invert_fields, false);
++    if (invert_indexer == nullptr) {
++      return Status::InternalError("scalar reuse: open scalar indexer failed");
++    }
++  }
++
++  auto delta_path = FileHelper::MakeForwardBlockPath(
++      output_segment_path, delta_forward_id, forward_use_parquet);
++  std::shared_ptr<ForwardWriter> forward_writer =
++      forward_use_parquet ? ForwardWriter::CreateParquetWriter(delta_path)
++                          : ForwardWriter::CreateArrowIPCWriter(delta_path);
++
++  // Base rows are already present in the copied forward block; scan them only
++  // to feed the rebuilt scalar index. Tail rows are appended to both.
++  uint32_t offset = 0;
++  uint32_t delta_count = 0;
++  uint64_t dmin = std::numeric_limits<uint64_t>::max();
++  uint64_t dmax = 0;
++
++  for (size_t i = 0; i < input_segments.size(); ++i) {
++    bool is_base = (i == 0);
++    // Base rows are already in the copied forward block; scan them only when a
++    // scalar index must be rebuilt from all rows.
++    if (is_base && invert_indexer == nullptr) {
++      continue;
++    }
++    auto reader = input_segments[i]->scan(all_reduce_columns);
++    if (reader == nullptr) {
++      return Status::InternalError("scalar reuse: scan segment failed");
++    }
++    while (true) {
++      auto batch = reader->Next();
++      if (!batch.ok()) {
++        return Status::InternalError("scalar reuse: reader next failed: ",
++                                     batch.status().message());
++      }
++      auto batch_value = batch.ValueOrDie();
++      if (!batch_value) {
++        break;
++      }
++      if (batch_value->num_rows() == 0) {
++        continue;
++      }
++
++      if (!is_base) {
++        auto doc_id_col = batch_value->GetColumnByName(GLOBAL_DOC_ID);
++        if (doc_id_col == nullptr) {
++          return Status::InternalError(
++              "scalar reuse: tail batch missing global doc id column");
++        }
++        auto doc_id_array =
++            std::dynamic_pointer_cast<arrow::UInt64Array>(doc_id_col);
++        if (doc_id_array == nullptr) {
++          return Status::InternalError(
++              "scalar reuse: global doc id column type mismatch");
++        }
++        for (int64_t r = 0; r < doc_id_array->length(); ++r) {
++          uint64_t value = doc_id_array->Value(r);
++          dmin = std::min(dmin, value);
++          dmax = std::max(dmax, value);
++        }
++
++        auto as = forward_writer->insert_batch(batch_value);
++        if (!as.ok()) {
++          return Status::InternalError("scalar reuse: forward insert failed: ",
++                                       as.message());
++        }
++        delta_count += batch_value->num_rows();
++      }
++
++      if (invert_indexer) {
++        auto s = SegmentHelper::ReduceScalarIndex(invert_indexer, batch_value,
++                                                  offset);
++        CHECK_RETURN_STATUS(s);
++      }
++      offset += batch_value->num_rows();
++    }
++  }
++
++  auto fwd_status = forward_writer->finalize();
++  if (!fwd_status.ok()) {
++    return Status::InternalError("scalar reuse: forward finalize failed: ",
++                                 fwd_status.message());
++  }
++
++  if (delta_count > 0) {
++    BlockMeta delta_meta;
++    delta_meta.set_id(delta_forward_id);
++    delta_meta.set_type(BlockType::SCALAR);
++    delta_meta.set_min_doc_id(dmin);
++    delta_meta.set_max_doc_id(dmax);
++    delta_meta.set_doc_count(delta_count);
++    delta_meta.set_columns(all_reduce_columns);
++    output_block_metas->push_back(delta_meta);
++  } else {
++    ailego::FileHelper::RemovePath(delta_path.c_str());
++  }
++
++  if (invert_indexer) {
++    auto s = invert_indexer->flush();
++    CHECK_RETURN_STATUS(s);
++    s = invert_indexer->seal();
++    CHECK_RETURN_STATUS(s);
++
++    BlockMeta meta;
++    meta.set_id(invert_id);
++    meta.set_type(BlockType::SCALAR_INDEX);
++    output_block_metas->push_back(meta);
++  }
++
++  *min_doc_id = base->meta()->min_doc_id();
++  *max_doc_id = (delta_count > 0) ? dmax : base->meta()->max_doc_id();
++  *doc_count = base_rows + delta_count;
++  *reused = true;
++  return Status::OK();
++}
++
++}  // namespace
++
+ Status SegmentHelper::ReduceScalar(
+-    const CollectionSchema::Ptr schema,
++    const CollectionSchema::Ptr schema, const std::string &collection_path,
+     const std::vector<Segment::Ptr> &input_segments,
+     const std::string &output_segment_path,
+     const std::vector<std::string> &columns, const IndexFilter::Ptr &filter,
+@@ -185,6 +411,31 @@ Status SegmentHelper::ReduceScalar(
+     roaring::Roaring *delete_row_id_bitmap,
+     std::vector<BlockMeta> *output_block_metas, uint64_t *min_doc_id,
+     uint64_t *max_doc_id, uint32_t *doc_count) {
++  std::vector<std::string> all_reduce_columns{GLOBAL_DOC_ID, USER_ID};
++  for (auto &column : columns) {
++    all_reduce_columns.push_back(column);
++  }
++
++  // Research-only fast path: reuse the base input segment's forward block(s),
++  // appending only the tail. Falls through to the full reduce whenever any
++  // precondition is unmet.
++  if (scalar_reuse_from_env() && filter == nullptr &&
++      input_segments.size() >= 2) {
++    bool reused = false;
++    Status rs = ReduceScalarReuse(
++        schema, collection_path, input_segments, output_segment_path,
++        forward_use_parquet, block_id_generator, all_reduce_columns,
++        output_block_metas, min_doc_id, max_doc_id, doc_count, &reused);
++    if (!rs.ok()) {
++      return rs;
++    }
++    if (reused) {
++      LOG_INFO("ReduceScalar reuse applied. segments[%zu] doc_count[%u]",
++               input_segments.size(), *doc_count);
++      return Status::OK();
++    }
++  }
++
+   // forward
+   auto forward_block_id = block_id_generator();
+   auto forward_path = FileHelper::MakeForwardBlockPath(
+@@ -226,11 +477,6 @@ Status SegmentHelper::ReduceScalar(
+   uint32_t row_id_offset{0U};
+   *doc_count = 0;
+ 
+-  std::vector<std::string> all_reduce_columns{GLOBAL_DOC_ID, USER_ID};
+-  for (auto &column : columns) {
+-    all_reduce_columns.push_back(column);
+-  }
+-
+   for (auto &segment : input_segments) {
+     auto reader = segment->scan(all_reduce_columns);
+     if (reader == nullptr) {
+@@ -323,6 +569,17 @@ Status SegmentHelper::ReduceScalar(
+   return Status::OK();
+ }
+ 
++namespace {
++// Research-only A/B flag: batch scalar-index inserts in the reduce path.
++bool scalar_batch_enabled() {
++  static const bool enabled = [] {
++    const char *value = std::getenv("ZVEC_SCALAR_BATCH");
++    return value != nullptr && std::string(value) == "1";
++  }();
++  return enabled;
++}
++}  // namespace
++
+ Status SegmentHelper::ReduceScalarIndex(
+     InvertedIndexer::Ptr invert_indexer,
+     const std::shared_ptr<arrow::RecordBatch> &batch, uint32_t doc_id_offset) {
+@@ -392,18 +649,29 @@ Status SegmentHelper::ReduceScalarIndex(
+       }
+       case arrow::Type::UINT32: {
+         auto typed_array = std::static_pointer_cast<arrow::UInt32Array>(array);
++        std::vector<uint32_t> batch_ids;
++        std::vector<std::string> batch_values;
+         for (int64_t j = 0; j < typed_array->length(); ++j) {
+           if (!typed_array->IsNull(j)) {
+             uint32_t value = typed_array->Value(j);
+             std::string value_str(reinterpret_cast<const char *>(&value),
+                                   sizeof(value));
+-            s = indexer->insert(j + doc_id_offset, value_str);
+-            CHECK_RETURN_STATUS(s);
++            if (scalar_batch_enabled()) {
++              batch_ids.push_back(static_cast<uint32_t>(j + doc_id_offset));
++              batch_values.push_back(std::move(value_str));
++            } else {
++              s = indexer->insert(j + doc_id_offset, value_str);
++              CHECK_RETURN_STATUS(s);
++            }
+           } else {
+             s = indexer->insert_null(j + doc_id_offset);
+             CHECK_RETURN_STATUS(s);
+           }
+         }
++        if (scalar_batch_enabled() && !batch_ids.empty()) {
++          s = indexer->insert_batch(batch_ids, batch_values);
++          CHECK_RETURN_STATUS(s);
++        }
+         break;
+       }
+       case arrow::Type::UINT64: {
+@@ -456,16 +724,27 @@ Status SegmentHelper::ReduceScalarIndex(
+       }
+       case arrow::Type::STRING: {
+         auto typed_array = std::static_pointer_cast<arrow::StringArray>(array);
++        std::vector<uint32_t> batch_ids;
++        std::vector<std::string> batch_values;
+         for (int64_t j = 0; j < typed_array->length(); ++j) {
+           if (!typed_array->IsNull(j)) {
+             std::string value_str = typed_array->GetString(j);
+-            s = indexer->insert(j + doc_id_offset, value_str);
+-            CHECK_RETURN_STATUS(s);
++            if (scalar_batch_enabled()) {
++              batch_ids.push_back(static_cast<uint32_t>(j + doc_id_offset));
++              batch_values.push_back(std::move(value_str));
++            } else {
++              s = indexer->insert(j + doc_id_offset, value_str);
++              CHECK_RETURN_STATUS(s);
++            }
+           } else {
+             s = indexer->insert_null(j + doc_id_offset);
+             CHECK_RETURN_STATUS(s);
+           }
+         }
++        if (scalar_batch_enabled() && !batch_ids.empty()) {
++          s = indexer->insert_batch(batch_ids, batch_values);
++          CHECK_RETURN_STATUS(s);
++        }
+         break;
+       }
+       case arrow::Type::LIST: {
+@@ -946,16 +1225,29 @@ arrow::Status SegmentHelper::FilterRecordBatch(
+     std::shared_ptr<arrow::RecordBatch> *filterd,
+     roaring::Roaring *delete_row_id_bitmap, uint64_t *min_doc_id,
+     uint64_t *max_doc_id) {
++  // The first scanned column is the uint64 global document id. Read the typed
++  // array directly; per-row `GetScalar` materializes a Scalar object for every
++  // row of every merged batch, which is pure overhead in the forward merge.
++  auto doc_ids =
++      std::dynamic_pointer_cast<arrow::UInt64Array>(batch->column(0));
++  auto read_doc_id = [&](int64_t index, uint64_t *doc_id) -> arrow::Status {
++    if (doc_ids) {
++      *doc_id = doc_ids->Value(index);
++      return arrow::Status::OK();
++    }
++    auto scalar = batch->column(0)->GetScalar(index);
++    if (!scalar.ok()) {
++      return scalar.status();
++    }
++    *doc_id = std::dynamic_pointer_cast<arrow::UInt64Scalar>(*scalar)->value;
++    return arrow::Status::OK();
++  };
++
+   if (!filter) {
+     *filterd = batch;
+     for (int64_t i = 0; i < batch->num_rows(); ++i) {
+-      // column 0 is doc_id
+-      auto result = batch->column(0)->GetScalar(i);
+-      if (!result.ok()) {
+-        return result.status();
+-      }
+-      uint64_t doc_id =
+-          std::dynamic_pointer_cast<arrow::UInt64Scalar>(*result)->value;
++      uint64_t doc_id{0};
++      ARROW_RETURN_NOT_OK(read_doc_id(i, &doc_id));
+       *min_doc_id = std::min(*min_doc_id, doc_id);
+       *max_doc_id = std::max(*max_doc_id, doc_id);
+     }
+@@ -964,12 +1256,8 @@ arrow::Status SegmentHelper::FilterRecordBatch(
+ 
+   std::vector<uint64_t> selected_indices;
+   for (int64_t i = 0; i < batch->num_rows(); ++i) {
+-    auto result = batch->column(0)->GetScalar(i);
+-    if (!result.ok()) {
+-      return result.status();
+-    }
+-    uint64_t doc_id =
+-        std::dynamic_pointer_cast<arrow::UInt64Scalar>(*result)->value;
++    uint64_t doc_id{0};
++    ARROW_RETURN_NOT_OK(read_doc_id(i, &doc_id));
+     if (!filter->is_filtered(doc_id)) {
+       selected_indices.push_back(i);
+       *min_doc_id = std::min(*min_doc_id, doc_id);
+@@ -983,6 +1271,15 @@ arrow::Status SegmentHelper::FilterRecordBatch(
+     return arrow::Status::OK();
+   }
+ 
++  // No deletions in this batch: reuse the source batch instead of copying every
++  // column through Take. A small delete set usually leaves most batches
++  // untouched, so this avoids a per-batch full-column materialization during
++  // compaction without changing the output rows.
++  if (static_cast<int64_t>(selected_indices.size()) == batch->num_rows()) {
++    *filterd = batch;
++    return arrow::Status::OK();
++  }
++
+   arrow::UInt64Builder builder;
+   ARROW_RETURN_NOT_OK(builder.AppendValues(selected_indices));
+   std::shared_ptr<arrow::Array> selection_array;
+@@ -1043,7 +1340,8 @@ Status SegmentHelper::ReduceFts(const CollectionSchema::Ptr &schema,
+   auto dst_ctx = std::make_shared<RocksdbContext>();
+   Status s = dst_ctx->create(
+       RocksdbContext::Args{dst_fts_path, cf_names, nullptr, per_cf_merge_ops,
+-                           /*enable_hash_skiplist=*/true});
++                           /*enable_hash_skiplist=*/true,
++                           /*disable_auto_compaction=*/true});
+   if (!s.ok()) {
+     LOG_ERROR("ReduceFts: create destination FTS RocksDB failed at [%s]: %s",
+               dst_fts_path.c_str(), s.message().c_str());
+diff --git a/src/db/index/segment/segment_helper.h b/src/db/index/segment/segment_helper.h
+index be50685..47e9dfc 100644
+--- a/src/db/index/segment/segment_helper.h
++++ b/src/db/index/segment/segment_helper.h
+@@ -259,6 +259,7 @@ class SegmentHelper {
+ 
+  public:
+   static Status ReduceScalar(const CollectionSchema::Ptr schema,
++                             const std::string &collection_path,
+                              const std::vector<Segment::Ptr> &input_segments,
+                              const std::string &output_segment_path,
+                              const std::vector<std::string> &columns,
+diff --git a/src/db/index/storage/memory_forward_store.cc b/src/db/index/storage/memory_forward_store.cc
+index db06f83..0220a88 100644
+--- a/src/db/index/storage/memory_forward_store.cc
++++ b/src/db/index/storage/memory_forward_store.cc
+@@ -297,15 +297,37 @@ arrow::Result<TablePtr> MemForwardStore::convert_to_table(
+ }
+ 
+ Status MemForwardStore::flush() {
+-  std::lock_guard lock(cache_mtx_);
+-  return flush_locked();
++  std::lock_guard flush_lock(flush_mtx_);
++
++  std::vector<RecordBatchPtr> pending;
++  std::size_t first_batch = 0;
++  {
++    std::unique_lock cache_lock(cache_mtx_);
++    if (cache_.empty() && batches_.empty()) {
++      return Status::OK();
++    }
++
++    auto status = append_cache_batch_locked();
++    if (!status.ok()) {
++      return status;
++    }
++
++    first_batch = flushed_batches_;
++    if (first_batch > batches_.size()) {
++      return Status::InternalError("flushed batch count exceeds batch count");
++    }
++    pending.assign(batches_.begin() + first_batch, batches_.end());
++  }
++
++  // The RecordBatches are immutable and owned by batches_, so the expensive
++  // file writes can proceed without blocking fetch()/scan() readers.
++  return flush_batch_snapshot(pending, first_batch);
+ }
+ 
+-Status MemForwardStore::flush_locked() {
+-  if (cache_.empty() && batches_.empty()) {
++Status MemForwardStore::append_cache_batch_locked() {
++  if (cache_.empty()) {
+     return Status::OK();
+   }
+-
+   if (!writer_) {
+     return Status::InternalError(
+         "forward store writer not open, cannot flush [", path_, "]");
+@@ -322,17 +344,29 @@ Status MemForwardStore::flush_locked() {
+     batches_.push_back(cache_batch);
+     cache_.clear();
+   }
++  return Status::OK();
++}
++
++Status MemForwardStore::flush_batch_snapshot(
++    const std::vector<RecordBatchPtr> &pending, std::size_t first_batch) {
++  if (pending.empty()) {
++    return Status::OK();
++  }
++  if (!writer_) {
++    return Status::InternalError(
++        "forward store writer not open, cannot flush [", path_, "]");
++  }
+ 
+   bool has_incr = false;
+-  size_t start_index = flushed_batches_;
++  std::size_t start_index = 0;
+ 
+-  while (start_index < batches_.size()) {
+-    std::vector<std::shared_ptr<arrow::RecordBatch>> batches_to_merge;
++  while (start_index < pending.size()) {
++    std::vector<RecordBatchPtr> batches_to_merge;
+     int64_t total_rows = 0;
+-    size_t end_index = start_index;
++    std::size_t end_index = start_index;
+ 
+-    while (end_index < batches_.size()) {
+-      auto &current_batch = batches_[end_index];
++    while (end_index < pending.size()) {
++      const auto &current_batch = pending[end_index];
+       int64_t current_rows = current_batch->num_rows();
+ 
+       if (current_rows >= kMaxRecordBatchNumRows) {
+@@ -353,40 +387,38 @@ Status MemForwardStore::flush_locked() {
+       end_index++;
+     }
+ 
+-    if (!batches_to_merge.empty()) {
+-      std::shared_ptr<arrow::RecordBatch> batch_to_write;
+-
+-      if (batches_to_merge.size() == 1) {
+-        batch_to_write = batches_to_merge[0];
+-      } else {
+-        std::shared_ptr<arrow::Table> table;
+-        auto status =
+-            arrow::Table::FromRecordBatches(batches_to_merge).Value(&table);
+-        if (!status.ok()) {
+-          return Status::InternalError("failed to merge batches: ",
+-                                       status.ToString());
+-        }
+-
+-        result = table->CombineChunksToBatch();
+-        if (!result.ok()) {
+-          return Status::InternalError("failed to combine chunks: ",
+-                                       result.status().ToString());
+-        }
+-        batch_to_write = result.ValueOrDie();
+-      }
++    if (batches_to_merge.empty()) {
++      break;
++    }
+ 
+-      auto status = writer_->write(*batch_to_write);
++    std::shared_ptr<arrow::RecordBatch> batch_to_write;
++    if (batches_to_merge.size() == 1) {
++      batch_to_write = batches_to_merge[0];
++    } else {
++      std::shared_ptr<arrow::Table> table;
++      auto status =
++          arrow::Table::FromRecordBatches(batches_to_merge).Value(&table);
+       if (!status.ok()) {
+-        return Status::InternalError("failed to write RecordBatch to file: ",
++        return Status::InternalError("failed to merge batches: ",
+                                      status.ToString());
+       }
+ 
+-      flushed_batches_ = end_index;
+-      has_incr = true;
+-    } else {
+-      break;
++      auto result = table->CombineChunksToBatch();
++      if (!result.ok()) {
++        return Status::InternalError("failed to combine chunks: ",
++                                     result.status().ToString());
++      }
++      batch_to_write = result.ValueOrDie();
++    }
++
++    auto status = writer_->write(*batch_to_write);
++    if (!status.ok()) {
++      return Status::InternalError("failed to write RecordBatch to file: ",
++                                   status.ToString());
+     }
+ 
++    flushed_batches_ = first_batch + end_index;
++    has_incr = true;
+     start_index = end_index;
+   }
+ 
+@@ -397,9 +429,30 @@ Status MemForwardStore::flush_locked() {
+   return Status::OK();
+ }
+ 
++Status MemForwardStore::flush_locked() {
++  if (cache_.empty() && batches_.empty()) {
++    return Status::OK();
++  }
++
++  auto status = append_cache_batch_locked();
++  if (!status.ok()) {
++    return status;
++  }
++
++  const std::size_t first_batch = flushed_batches_;
++  if (first_batch > batches_.size()) {
++    return Status::InternalError("flushed batch count exceeds batch count");
++  }
++  std::vector<RecordBatchPtr> pending(batches_.begin() + first_batch,
++                                      batches_.end());
++  return flush_batch_snapshot(pending, first_batch);
++}
++
+ Status MemForwardStore::close() {
+-  // Exclusive: flush_locked() and the clears below rewrite cache_/batches_.
+-  std::lock_guard lock(cache_mtx_);
++  // Serialize close with snapshot writes, then exclude readers while clearing
++  // the in-memory batches and cache.
++  std::lock_guard flush_lock(flush_mtx_);
++  std::lock_guard cache_lock(cache_mtx_);
+   if (!cache_.empty() || !batches_.empty()) {
+     flush_locked();
+   }
+diff --git a/src/db/index/storage/memory_forward_store.h b/src/db/index/storage/memory_forward_store.h
+index fbb54bc..2132747 100644
+--- a/src/db/index/storage/memory_forward_store.h
++++ b/src/db/index/storage/memory_forward_store.h
+@@ -13,6 +13,7 @@
+ // limitations under the License.
+ #pragma once
+ 
++#include <cstddef>
+ #include <iostream>
+ #include <memory>
+ #include <mutex>
+@@ -171,11 +172,24 @@ class MemForwardStore : public BaseForwardStore {
+   /// \return true if all columns are valid, false otherwise
+   bool validate(const std::vector<std::string> &columns) const;
+ 
+-  /// flush() without locking; callers must hold cache_mtx_ exclusively
++ private:
++  /// Flushes pending batches while the caller holds flush_mtx_ and
++  /// cache_mtx_ exclusively (used by close()).
+   Status flush_locked();
+ 
+- private:
+-  /// Guards cache_, batches_ and num_rows_, which insert(), flush() and close()
++  /// Append the current cache to batches_; caller holds cache_mtx_ exclusively.
++  Status append_cache_batch_locked();
++
++  /// Writes an immutable snapshot of pending batches; caller holds
++  /// flush_mtx_ but not cache_mtx_.
++  Status flush_batch_snapshot(const std::vector<RecordBatchPtr> &pending,
++                              std::size_t first_batch);
++
++  /// Serializes writer access and updates to flushed_batches_. Always acquired
++  /// before cache_mtx_ by flush()/close().
++  std::mutex flush_mtx_;
++
++  /// Guards cache_, batches_ and num_rows_ which insert(), flush() and close()
+   /// rewrite. Read-only accessors take it shared so readers do not serialize.
+   std::shared_mutex cache_mtx_;
+ 
+diff --git a/src/db/sqlengine/planner/fts_recall_node.cc b/src/db/sqlengine/planner/fts_recall_node.cc
+index 6a94ebe..2b2efe8 100644
+--- a/src/db/sqlengine/planner/fts_recall_node.cc
++++ b/src/db/sqlengine/planner/fts_recall_node.cc
+@@ -16,6 +16,7 @@
+ #include <arrow/api.h>
+ #include <zvec/ailego/logger/logger.h>
+ #include <zvec/db/config.h>
++#include "db/common/native_timeline.h"
+ #include "db/sqlengine/common/util.h"
+ 
+ namespace cp = arrow::compute;
+@@ -29,7 +30,10 @@ FtsRecallNode::FtsRecallNode(Segment::Ptr segment, QueryInfo::Ptr query_info,
+       doc_filter_(std::move(doc_filter)),
+       fetched_columns_(query_info_->get_all_fetched_scalar_field_names()),
+       batch_size_(batch_size) {
++  native_timeline::Span schema_fetch_span("fts_recall_stage", "schema_fetch",
++                                          segment_.get(), segment_->id());
+   auto table = segment_->fetch(fetched_columns_, std::vector<int>{});
++  schema_fetch_span.finish();
+   // Append BM25 score column so downstream fill_doc_score() surfaces it to
+   // the Python Doc.score, matching the vector-recall path.
+   schema_ = Util::append_field(*table->schema(), FIELD_SCORE, arrow::float32());
+@@ -75,7 +79,11 @@ arrow::AsyncGenerator<std::optional<cp::ExecBatch>> FtsRecallNode::gen() {
+           std::nullopt);
+     }
+ 
++    native_timeline::Span result_fetch_span("fts_recall_stage", "result_fetch",
++                                            self->segment_.get(),
++                                            self->segment_->id());
+     auto table = self->segment_->fetch(self->fetched_columns_, indices);
++    result_fetch_span.finish();
+     if (!table) {
+       return arrow::Future<std::optional<cp::ExecBatch>>::MakeFinished(
+           arrow::Status::UnknownError("fetch table failed"));
+@@ -108,7 +116,14 @@ arrow::AsyncGenerator<std::optional<cp::ExecBatch>> FtsRecallNode::gen() {
+ }
+ 
+ Result<FtsIndexResults::Ptr> FtsRecallNode::prepare() {
+-  auto filter_status = doc_filter_->compute_filter();
++  native_timeline::Span prepare_span("fts_recall_stage", "prepare",
++                                     segment_.get(), segment_->id());
++  Status filter_status;
++  {
++    native_timeline::Span filter_span("fts_recall_stage", "filter_compute",
++                                      segment_.get(), segment_->id());
++    filter_status = doc_filter_->compute_filter();
++  }
+   if (!filter_status.ok()) {
+     return tl::make_unexpected(filter_status);
+   }
+@@ -131,13 +146,19 @@ Result<FtsIndexResults::Ptr> FtsRecallNode::prepare() {
+   // skipped during scoring and we still return up to topk results.
+   params.filter = doc_filter_->empty() ? nullptr : doc_filter_;
+ 
++  native_timeline::Span fts_search_span("fts_recall_stage", "fts_search",
++                                        segment_.get(), segment_->id());
+   auto results =
+       segment_->fts_search(fts_cond->field_name, *fts_cond->fts_ast, params);
++  fts_search_span.finish();
+   if (!results) {
+     return tl::make_unexpected(results.error());
+   }
+ 
+-  return std::make_shared<FtsIndexResults>(std::move(results.value()));
++  auto fts_results =
++      std::make_shared<FtsIndexResults>(std::move(results.value()));
++  prepare_span.finish();
++  return fts_results;
+ }
+ 
+ }  // namespace zvec::sqlengine
+diff --git a/src/include/zvec/c_api.h b/src/include/zvec/c_api.h
+index 6dc8b0a..2915df6 100644
+--- a/src/include/zvec/c_api.h
++++ b/src/include/zvec/c_api.h
+@@ -2934,6 +2934,15 @@ ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_options_set_read_only(
+ ZVEC_EXPORT bool ZVEC_CALL
+ zvec_collection_options_get_read_only(const zvec_collection_options_t *options);
+ 
++/**
++ * @brief Set whether per-document segment WAL is enabled for newly created segments.
++ * @param options Collection options pointer
++ * @param enable Whether to enable the segment WAL (defaults to true)
++ * @return zvec_error_code_t Error code
++ */
++ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_options_set_enable_wal(
++    zvec_collection_options_t *options, bool enable);
++
+ // =============================================================================
+ // Collection Statistics Management Functions
+ // =============================================================================
+diff --git a/src/include/zvec/core/framework/index_format.h b/src/include/zvec/core/framework/index_format.h
+index c7213d0..1b7a446 100644
+--- a/src/include/zvec/core/framework/index_format.h
++++ b/src/include/zvec/core/framework/index_format.h
+@@ -29,6 +29,9 @@ struct IndexFormat {
+    */
+   enum { FORMAT_VERSION = 0x0002 };
+ 
++  //! W2b capability: all segment CRCs and content_crc are populated at seal.
++  static constexpr uint64_t CHECKSUM_CAPABILITY_V1 = 0x5A564543484B5331ULL;
++
+   /*! Index Format Meta Header
+    */
+   struct MetaHeader {
+diff --git a/src/include/zvec/core/framework/index_mapping.h b/src/include/zvec/core/framework/index_mapping.h
+index be564bc..f4bf90a 100644
+--- a/src/include/zvec/core/framework/index_mapping.h
++++ b/src/include/zvec/core/framework/index_mapping.h
+@@ -162,6 +162,11 @@ class IndexMapping {
+     return index_size_;
+   }
+ 
++  //! Retrieve whether the last seal produced complete checksums.
++  bool checksum_valid() const {
++    return checksum_valid_;
++  }
++
+   //! Retrieve magic number of index
+   uint32_t magic() const {
+     return (header_ ? header_->magic : 0);
+@@ -215,6 +220,7 @@ class IndexMapping {
+   bool full_mode_{false};
+   bool header_dirty_{false};
+   bool huge_page_{false};
++  bool checksum_valid_{true};
+   size_t seg_meta_capacity_{0u};
+   uint64_t current_header_start_offset_{0u};
+ };
+diff --git a/src/include/zvec/core/framework/index_unpacker.h b/src/include/zvec/core/framework/index_unpacker.h
+index 1320892..866f84d 100644
+--- a/src/include/zvec/core/framework/index_unpacker.h
++++ b/src/include/zvec/core/framework/index_unpacker.h
+@@ -286,7 +286,7 @@ class IndexUnpacker {
+     const void *data = nullptr;
+     uint32_t checksum = 0u;
+     size_t total = footer_.content_size;
+-    size_t offset = sizeof(header_);
++    size_t offset = header_.content_offset;
+ 
+     while (total >= block_size) {
+       if (read_data(current_header_start_offset_ + offset, &data, block_size) !=
+diff --git a/src/include/zvec/core/interface/index.h b/src/include/zvec/core/interface/index.h
+index 841cc89..b0f7341 100644
+--- a/src/include/zvec/core/interface/index.h
++++ b/src/include/zvec/core/interface/index.h
+@@ -97,8 +97,16 @@ struct SparseVectorBuffer {
+ 
+ struct VectorDataBuffer {
+   std::variant<DenseVectorBuffer, SparseVectorBuffer> vector_buffer;
++  // Fingerprint of the exact prepared bytes returned by the index streamer,
++  // before any dequantization or reformer revert.
++  std::string canonical_fingerprint;
+ };
+ 
++struct PreparedDenseVector {
++  std::string storage_data;
++  core::IndexQueryMeta storage_meta;
++  std::string canonical_fingerprint;
++};
+ 
+ struct SearchResult {
+   core::IndexDocumentList doc_list_;
+@@ -136,6 +144,13 @@ class ZVEC_CORE_API Index {
+ 
+   virtual int add(const VectorData &vector, uint32_t doc_id);
+ 
++  // Split dense insertion so a caller can persist metadata derived from the
++  // exact prepared payload before appending the document to the WAL/forward row.
++  int prepare_dense_add(const VectorData &vector,
++                        PreparedDenseVector *prepared) const;
++  int add_prepared_dense(const PreparedDenseVector &prepared,
++                         uint32_t doc_id);
++
+   virtual int fetch(const uint32_t doc_id,
+                     VectorDataBuffer *vector_data_buffer);
+   virtual int search(const VectorData &query,
+diff --git a/src/include/zvec/db/options.h b/src/include/zvec/db/options.h
+index 0edfc02..3404b60 100644
+--- a/src/include/zvec/db/options.h
++++ b/src/include/zvec/db/options.h
+@@ -27,11 +27,14 @@ struct CollectionOptions {
+   bool enable_mmap_{true};  // ignored when load collection
+   uint32_t max_buffer_size_{
+       DEFAULT_MAX_BUFFER_SIZE};  // ignored when read_only=true
++  // Fresh unpublished generations may skip per-document recovery logging.
++  bool enable_wal_{true};
+ 
+   bool operator==(const CollectionOptions &other) const {
+     return read_only_ == other.read_only_ &&
+            enable_mmap_ == other.enable_mmap_ &&
+-           max_buffer_size_ == other.max_buffer_size_;
++           max_buffer_size_ == other.max_buffer_size_ &&
++           enable_wal_ == other.enable_wal_;
+   }
+ 
+   bool operator!=(const CollectionOptions &other) const {
+@@ -41,16 +44,19 @@ struct CollectionOptions {
+   CollectionOptions() = default;
+ 
+   CollectionOptions(bool read_only, bool enable_mmap,
+-                    uint32_t max_buffer_size = DEFAULT_MAX_BUFFER_SIZE)
++                    uint32_t max_buffer_size = DEFAULT_MAX_BUFFER_SIZE,
++                    bool enable_wal = true)
+       : read_only_(read_only),
+         enable_mmap_(enable_mmap),
+-        max_buffer_size_(max_buffer_size) {}
++        max_buffer_size_(max_buffer_size),
++        enable_wal_(enable_wal) {}
+ };
+ 
+ struct SegmentOptions {
+   bool read_only_;
+   bool enable_mmap_;
+   uint32_t max_buffer_size_{DEFAULT_MAX_BUFFER_SIZE};
++  bool enable_wal_{true};
+ };
+ 
+ struct CreateIndexOptions {
