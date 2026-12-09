@@ -1012,16 +1012,15 @@ async fn index_candidates_inner<'context>(
             )));
         }
         if budget.window_needs_drain(candidate_source_bytes) {
-            if !current_batch.is_empty() {
-                ensure_model_prepared(context, model_prepared).await?;
-                push_embedding(
-                    running,
-                    std::mem::take(&mut current_batch),
-                    context,
-                    Arc::clone(&scheduler),
-                );
-                current_fragments = 0;
-            }
+            flush_current_batch(
+                running,
+                &mut current_batch,
+                &mut current_fragments,
+                context,
+                &scheduler,
+                model_prepared,
+            )
+            .await?;
             while let Some(outcome) = running.next().await {
                 apply_embedding_outcome(
                     context,
@@ -1141,40 +1140,41 @@ async fn index_candidates_inner<'context>(
         }
 
         if pending_embeddings > max_batch_size {
-            if !current_batch.is_empty() {
-                ensure_model_prepared(context, model_prepared).await?;
-                push_embedding(
-                    running,
-                    std::mem::take(&mut current_batch),
-                    context,
-                    Arc::clone(&scheduler),
-                );
-                current_fragments = 0;
-            }
+            flush_current_batch(
+                running,
+                &mut current_batch,
+                &mut current_fragments,
+                context,
+                &scheduler,
+                model_prepared,
+            )
+            .await?;
             ensure_model_prepared(context, model_prepared).await?;
             push_embedding(running, vec![prepared], context, Arc::clone(&scheduler));
         } else {
             if current_fragments > 0 && current_fragments + pending_embeddings > max_batch_size {
-                ensure_model_prepared(context, model_prepared).await?;
-                push_embedding(
+                flush_current_batch(
                     running,
-                    std::mem::take(&mut current_batch),
+                    &mut current_batch,
+                    &mut current_fragments,
                     context,
-                    Arc::clone(&scheduler),
-                );
-                current_fragments = 0;
+                    &scheduler,
+                    model_prepared,
+                )
+                .await?;
             }
             current_fragments += pending_embeddings;
             current_batch.push(prepared);
             if current_fragments == max_batch_size {
-                ensure_model_prepared(context, model_prepared).await?;
-                push_embedding(
+                flush_current_batch(
                     running,
-                    std::mem::take(&mut current_batch),
+                    &mut current_batch,
+                    &mut current_fragments,
                     context,
-                    Arc::clone(&scheduler),
-                );
-                current_fragments = 0;
+                    &scheduler,
+                    model_prepared,
+                )
+                .await?;
             }
         }
 
@@ -1194,10 +1194,15 @@ async fn index_candidates_inner<'context>(
         }
     }
 
-    if !current_batch.is_empty() {
-        ensure_model_prepared(context, model_prepared).await?;
-        push_embedding(running, current_batch, context, Arc::clone(&scheduler));
-    }
+    flush_current_batch(
+        running,
+        &mut current_batch,
+        &mut current_fragments,
+        context,
+        &scheduler,
+        model_prepared,
+    )
+    .await?;
     while let Some(outcome) = running.next().await {
         apply_embedding_outcome(
             context,
@@ -1255,6 +1260,33 @@ async fn ensure_model_prepared(
     throw_if_cancelled(context.signal.as_ref())?;
     resource_profile::snapshot("model_prepare_end", json!({}));
     *prepared = true;
+    Ok(())
+}
+
+/// Pushes the batch that is currently filling, if it has anything in it.
+///
+/// Five decision points in the loop need exactly this, and each one previously
+/// spelled it out: prepare the model on first use, hand the batch over, reset the
+/// fragment count.
+async fn flush_current_batch<'context>(
+    running: &mut FuturesUnordered<EmbeddingFuture<'context>>,
+    current_batch: &mut Vec<PreparedFile>,
+    current_fragments: &mut usize,
+    context: &'context IndexingContext<'context>,
+    scheduler: &Arc<EmbeddingScheduler>,
+    model_prepared: &mut bool,
+) -> Result<(), EngineError> {
+    if current_batch.is_empty() {
+        return Ok(());
+    }
+    ensure_model_prepared(context, model_prepared).await?;
+    push_embedding(
+        running,
+        std::mem::take(current_batch),
+        context,
+        Arc::clone(scheduler),
+    );
+    *current_fragments = 0;
     Ok(())
 }
 
