@@ -169,11 +169,15 @@ impl WorkspaceIndexService {
             }
         }
         let clean_scan_state = if stored_unusable {
-            Some((false, None, false))
+            Some(CleanScanPlan::unusable_storage())
         } else {
             verify_clean_scan_before_index(&requested_root, &layout, existing.as_ref(), &options)?
         };
-        let Some((clean_scan_eligible, source_before_index, source_checked)) = clean_scan_state
+        let Some(CleanScanPlan {
+            eligible: clean_scan_eligible,
+            source_before_index,
+            source_checked,
+        }) = clean_scan_state
         else {
             return Ok(IndexResult::default());
         };
@@ -882,12 +886,37 @@ fn stored_index_probe(layout: &WorkspaceLayout) -> StoredIndexProbe {
     }
 }
 
+/// What the clean-scan check contributes to one indexing run.
+///
+/// The three values were an anonymous tuple before, which made the call sites
+/// read as `let Some((a, b, c)) = ...` with no way to tell which flag was which.
+#[derive(Debug, Default, Eq, PartialEq)]
+struct CleanScanPlan {
+    /// Whether the clean-scan fast path may be trusted for this run.
+    eligible: bool,
+    /// Source fingerprint taken before the pass, when one could be taken.
+    source_before_index: Option<String>,
+    /// Whether a pre-pass fingerprint was attempted at all.
+    source_checked: bool,
+}
+
+impl CleanScanPlan {
+    /// The state used when stored storage was unusable: no clean-scan trust.
+    const fn unusable_storage() -> Self {
+        Self {
+            eligible: false,
+            source_before_index: None,
+            source_checked: false,
+        }
+    }
+}
+
 fn verify_clean_scan_before_index(
     source_root: &Path,
     layout: &WorkspaceLayout,
     existing: Option<&Workspace>,
     options: &IndexOptions,
-) -> Result<Option<(bool, Option<String>, bool)>, EngineError> {
+) -> Result<Option<CleanScanPlan>, EngineError> {
     let result = begin_clean_scan(source_root, layout, existing, options)?;
     let Some(result) = result else {
         if options
@@ -943,7 +972,7 @@ fn begin_clean_scan(
     layout: &WorkspaceLayout,
     existing: Option<&Workspace>,
     options: &IndexOptions,
-) -> Result<Option<(bool, Option<String>, bool)>, EngineError> {
+) -> Result<Option<CleanScanPlan>, EngineError> {
     let home = layout.storage_dir();
     if options
         .signal
@@ -986,7 +1015,11 @@ fn begin_clean_scan(
     }
     // Invalidate before recovery or any possible in-place write.
     clean_scan::invalidate(home);
-    Ok(Some((eligible, source_before, source_checked)))
+    Ok(Some(CleanScanPlan {
+        eligible,
+        source_before_index: source_before,
+        source_checked,
+    }))
 }
 
 fn load_index_workspace(
