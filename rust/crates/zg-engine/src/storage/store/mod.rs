@@ -244,31 +244,45 @@ fn validate_models(embeddings: &[EmbeddingModelInfo]) -> EngineResult<()> {
     Ok(())
 }
 
+/// How a write session drives the native store.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum StoreMode {
+    /// Replace one file at a time through the incremental writer.
+    Incremental,
+    /// A fresh build, where rows stream through the micro-batch writer.
+    BulkIngestion,
+}
+
 impl IndexStore {
+    /// Opens the common case: incremental writes, no maintenance configuration.
     pub(crate) fn open(options: WorkspaceIndexStorageOptions) -> EngineResult<Self> {
-        Self::open_with_maintenance(options, None)
+        Self::open_with(options, StoreMode::Incremental, None)
     }
 
-    pub(crate) fn open_with_maintenance(
+    /// The only other entry point: the caller states the write mode and, if it
+    /// has one, the maintenance configuration.
+    pub(crate) fn open_with(
         options: WorkspaceIndexStorageOptions,
+        mode: StoreMode,
         maintenance_config: Option<MaintenanceConfig>,
     ) -> EngineResult<Self> {
         // Graph extraction and resolution are not enabled in this release.
         // Re-enabling graph indexing requires rebuilding any unmaintained graph.
-        Self::open_with_graph(options, false, maintenance_config)
-    }
-
-    pub(crate) fn open_for_bulk_ingestion(
-        options: WorkspaceIndexStorageOptions,
-        maintenance_config: Option<MaintenanceConfig>,
-    ) -> EngineResult<Self> {
-        Self::open_with_mode(options, false, maintenance_config, true)
+        Self::open_with_mode(
+            options,
+            false,
+            maintenance_config,
+            mode == StoreMode::BulkIngestion,
+        )
     }
 
     pub(crate) const fn is_bulk_ingestion(&self) -> bool {
         self.bulk_ingestion
     }
 
+    /// Graph storage is not enabled in this release, so this exists only for the
+    /// graph tests that assert the schema and write paths stay intact.
+    #[cfg(test)]
     fn open_with_graph(
         options: WorkspaceIndexStorageOptions,
         graph_enabled: bool,

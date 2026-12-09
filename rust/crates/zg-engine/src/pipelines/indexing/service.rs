@@ -34,7 +34,7 @@ use crate::{
         ModelError, ModelRuntimeLease, ModelRuntimeManager, ModelRuntimeRequest,
         ResolveEmbeddingReferenceOptions, resolve_embedding_reference, resolve_index_concurrency,
     },
-    storage::{IndexStore, types::WorkspaceIndexStorageOptions},
+    storage::{IndexStore, StoreMode, types::WorkspaceIndexStorageOptions},
     utils::{directory_exists, resolve_directory},
     workspace::{
         CURRENT_INDEX_VERSION,
@@ -300,11 +300,12 @@ impl WorkspaceIndexService {
         )?;
         let maintenance_config = read_workspace_manifest(&requested_root, &layout)?
             .and_then(|workspace| workspace.maintenance_config().cloned());
-        let storage = IndexStore::open_with_maintenance(
+        let storage = IndexStore::open_with(
             WorkspaceIndexStorageOptions::ReadWrite {
                 storage_path,
                 embeddings,
             },
+            StoreMode::Incremental,
             maintenance_config,
         )?;
         let result = storage.finalize_writes();
@@ -447,17 +448,19 @@ impl WorkspaceIndexService {
             storage_path: storage_path.to_path_buf(),
             embeddings: models.iter().map(|model| model.info().clone()).collect(),
         };
-        let storage = if fresh_generation {
-            IndexStore::open_for_bulk_ingestion(
-                storage_options,
-                workspace.maintenance_config().cloned(),
-            )?
+        // A fresh generation streams through the micro-batch writer; an existing
+        // one replaces files individually. This is the only place the mode is
+        // chosen for a run.
+        let mode = if fresh_generation {
+            StoreMode::BulkIngestion
         } else {
-            IndexStore::open_with_maintenance(
-                storage_options,
-                workspace.maintenance_config().cloned(),
-            )?
+            StoreMode::Incremental
         };
+        let storage = IndexStore::open_with(
+            storage_options,
+            mode,
+            workspace.maintenance_config().cloned(),
+        )?;
         if rebuilding || fresh_storage {
             storage.force_maintenance()?;
         }

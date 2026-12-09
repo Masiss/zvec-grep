@@ -14,4 +14,4 @@ pub(crate) use self::store::load_schema;
 pub(crate) mod types;
 pub(crate) mod zvec;
 
-pub(crate) use store::IndexStore;
+pub(crate) use store::{IndexStore, StoreMode};

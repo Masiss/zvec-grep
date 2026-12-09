@@ -3166,11 +3166,12 @@ fn configured_segment_cap_is_applied_to_every_new_native_collection() {
     let cap = 16_384;
     let config = crate::domain::MaintenanceConfig::new(cap, 0.4, 0.5, 8_192)
         .expect("valid maintenance config");
-    let store = IndexStore::open_with_maintenance(
+    let store = IndexStore::open_with(
         WorkspaceIndexStorageOptions::ReadWrite {
             storage_path: directory.path().to_owned(),
             embeddings: vec![schema()],
         },
+        StoreMode::Incremental,
         Some(config),
     )
     .expect("create configured index");
@@ -3207,7 +3208,7 @@ fn legacy_native_segment_caps_survive_open_without_manifest_config() {
     };
     let config = crate::domain::MaintenanceConfig::new(cap, 0.4, 0.5, cap)
         .expect("legacy native cap config");
-    let store = IndexStore::open_with_maintenance(options(), Some(config))
+    let store = IndexStore::open_with(options(), StoreMode::Incremental, Some(config))
         .expect("create legacy-cap collections");
     store.close().expect("close initial store");
 

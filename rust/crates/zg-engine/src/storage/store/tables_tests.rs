@@ -230,11 +230,12 @@ fn probe_bulk_writer_batch_sizes() {
     for (file_limit, document_limit) in cases {
         let memory_before = process_memory_snapshot();
         let temporary = tempfile::tempdir().expect("probe storage root");
-        let store = IndexStore::open_for_bulk_ingestion(
+        let store = IndexStore::open_with(
             WorkspaceIndexStorageOptions::ReadWrite {
                 storage_path: temporary.path().to_path_buf(),
                 embeddings: vec![model()],
             },
+            StoreMode::BulkIngestion,
             None,
         )
         .expect("probe store");
@@ -381,11 +382,12 @@ fn probe_bulk_writer_batch_sizes() {
 #[test]
 fn fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_limit() {
     let temporary = tempfile::tempdir().expect("temporary storage");
-    let store = IndexStore::open_for_bulk_ingestion(
+    let store = IndexStore::open_with(
         WorkspaceIndexStorageOptions::ReadWrite {
             storage_path: temporary.path().to_path_buf(),
             embeddings: vec![model()],
         },
+        StoreMode::BulkIngestion,
         None,
     )
     .expect("fresh-build store");
@@ -458,11 +460,12 @@ fn fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_l
 #[test]
 fn fresh_build_bulk_ingestion_writes_multiple_files_without_replacement() {
     let temporary = tempfile::tempdir().expect("temporary storage");
-    let store = IndexStore::open_for_bulk_ingestion(
+    let store = IndexStore::open_with(
         WorkspaceIndexStorageOptions::ReadWrite {
             storage_path: temporary.path().to_path_buf(),
             embeddings: vec![model()],
         },
+        StoreMode::BulkIngestion,
         None,
     )
     .expect("fresh-build store");
