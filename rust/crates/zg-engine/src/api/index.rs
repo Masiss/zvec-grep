@@ -745,6 +745,9 @@ pub mod result {
         pub entities_created: usize,
         pub duration_micros: u64,
         pub timings: Vec<TimingEntry>,
+        /// Value gauges from the same run; see [`CounterEntry`].
+        #[serde(default)]
+        pub counters: Vec<CounterEntry>,
         pub skipped: Vec<SkippedFile>,
         /// Full skip counts, independent of the bounded diagnostic samples.
         #[serde(default)]
@@ -772,8 +775,17 @@ pub mod result {
     pub struct TimingEntry {
         pub name: String,
         pub duration_micros: u64,
-        /// Aggregated sample/item count; byte-valued counters use a `_bytes` name.
+        /// Aggregated sample/item count for the timed stage.
         pub count: Option<u64>,
+    }
+
+    /// A measured value rather than a duration: bytes, entities, capacities,
+    /// or an outcome encoded as a number. Kept in its own array so consumers do
+    /// not have to infer the unit from the entry name.
+    #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    pub struct CounterEntry {
+        pub name: String,
+        pub value: u64,
     }
 }
 

@@ -35,7 +35,7 @@ use crate::{
                 DETAIL_FINALIZING_INDEX, DETAIL_INDEXING_COMPLETE, IndexEmbeddingProgress,
                 IndexProgress, IndexProgressPhase, IndexProgressReporter,
             },
-            result::{IndexResult, SkippedFile, SkippedFileReason, TimingEntry},
+            result::{CounterEntry, IndexResult, SkippedFile, SkippedFileReason, TimingEntry},
         },
         info::result::IndexStats,
     },
@@ -166,10 +166,10 @@ pub(crate) async fn index_workspace(
         "index_pipeline_start",
         json!({"source_root": context.workspace.source_root().display().to_string()}),
     );
-    let mut timings = TimingCollector::default();
+    let mut metrics = Metrics::default();
     let mut model_prepared = false;
 
-    let first = run_index_pass(context, &mut timings, None, &[], &mut model_prepared).await?;
+    let first = run_index_pass(context, &mut metrics, None, &[], &mut model_prepared).await?;
     let mut passes = vec![first];
     if passes[0].stats.files_failed > 0 {
         let succeeded = passes[0].stats.files_indexed;
@@ -191,7 +191,7 @@ pub(crate) async fn index_workspace(
         passes.push(
             run_index_pass(
                 context,
-                &mut timings,
+                &mut metrics,
                 Some(ProgressBase {
                     files_succeeded: succeeded,
                     files_total,
@@ -228,7 +228,7 @@ pub(crate) async fn index_workspace(
                 EngineError::storage_failure(format!("failed to finalize index storage: {error}"))
             }
         })?;
-    timings.record("index_optimize", finalize_started.elapsed(), 1);
+    metrics.record("index_optimize", finalize_started.elapsed(), 1);
     resource_profile::snapshot(
         "finalize_end",
         json!({"elapsed_us": finalize_started.elapsed().as_micros()}),
@@ -237,10 +237,10 @@ pub(crate) async fn index_workspace(
     // state lock; scalar maintenance holds it. Durations are wall durations,
     // not additive shares of `index_optimize`.
     for (name, duration) in optimize_stages {
-        timings.record(&name, duration, 1);
+        metrics.record(&name, duration, 1);
     }
 
-    let result = build_index_result(&passes, started.elapsed(), timings);
+    let result = build_index_result(&passes, started.elapsed(), metrics);
     resource_profile::snapshot(
         "index_pipeline_result_ready",
         json!({
@@ -545,7 +545,7 @@ pub(crate) async fn plan_pass(
 
 async fn run_index_pass(
     context: &IndexingContext<'_>,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
     progress_base: Option<ProgressBase>,
     retry_paths: &[PathBuf],
     model_prepared: &mut bool,
@@ -582,9 +582,9 @@ async fn run_index_pass(
         },
     )
     .await?;
-    timings.record("index_scan", planned.scan_elapsed, planned.scanned_len);
+    metrics.record("index_scan", planned.scan_elapsed, planned.scanned_len);
     let mut diff = planned.diff;
-    timings.record("index_diff", planned.diff_elapsed, diff.files_scanned);
+    metrics.record("index_diff", planned.diff_elapsed, diff.files_scanned);
     let mut skipped = planned.skipped;
     let mut skipped_counts = planned.skipped_counts;
     report(
@@ -616,7 +616,7 @@ async fn run_index_pass(
     let control = task_control(context.signal.clone());
     let delete_started = Instant::now();
     delete_stale_files(context, &diff.deleted)?;
-    timings.record(
+    metrics.record(
         "index_delete_stale",
         delete_started.elapsed(),
         diff.deleted.len(),
@@ -630,7 +630,7 @@ async fn run_index_pass(
         context,
         &control,
         &mut diff,
-        timings,
+        metrics,
         progress_base,
         model_prepared,
     )
@@ -976,7 +976,7 @@ async fn index_candidates(
     context: &IndexingContext<'_>,
     control: &TaskControl,
     diff: &mut DiffPlan,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
 ) -> Result<IndexWriteStats, EngineError> {
@@ -985,7 +985,7 @@ async fn index_candidates(
         context,
         control,
         diff,
-        timings,
+        metrics,
         progress_base,
         model_prepared,
         &mut running,
@@ -1005,7 +1005,7 @@ async fn index_candidates_inner<'context>(
     context: &'context IndexingContext<'context>,
     control: &TaskControl,
     diff: &mut DiffPlan,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
     running: &mut FuturesUnordered<EmbeddingFuture<'context>>,
@@ -1064,7 +1064,7 @@ async fn index_candidates_inner<'context>(
                     context,
                     diff,
                     progress_base,
-                    timings,
+                    metrics,
                     &mut stats,
                     &mut bulk_commits,
                     &mut bulk_documents,
@@ -1075,7 +1075,7 @@ async fn index_candidates_inner<'context>(
                 context,
                 diff,
                 progress_base,
-                timings,
+                metrics,
                 &mut stats,
                 &mut bulk_commits,
                 &mut bulk_documents,
@@ -1100,9 +1100,9 @@ async fn index_candidates_inner<'context>(
         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
             Err(error)
         } else {
-            prepare_candidate(context, control, &candidate, timings).await
+            prepare_candidate(context, control, &candidate, metrics).await
         };
-        timings.record("index_prepare", prepare_started.elapsed(), 1);
+        metrics.record("index_prepare", prepare_started.elapsed(), 1);
         throw_if_cancelled(context.signal.as_ref())?;
         let prepared = match prepared {
             Ok(PreparedCandidate::Unchanged(file)) => {
@@ -1172,7 +1172,7 @@ async fn index_candidates_inner<'context>(
                     context,
                     diff,
                     progress_base,
-                    timings,
+                    metrics,
                     &mut stats,
                     &mut bulk_commits,
                     &mut bulk_documents,
@@ -1181,7 +1181,7 @@ async fn index_candidates_inner<'context>(
             } else {
                 let commit_started = Instant::now();
                 let detail = commit_file(context.storage, prepared, Vec::new(), &mut stats)?;
-                timings.record("index_commit", commit_started.elapsed(), 1);
+                metrics.record("index_commit", commit_started.elapsed(), 1);
                 report_indexing(context, &stats, diff, progress_base, Some(detail), None);
             }
             continue;
@@ -1232,7 +1232,7 @@ async fn index_candidates_inner<'context>(
                 context,
                 diff,
                 progress_base,
-                timings,
+                metrics,
                 &mut stats,
                 &mut bulk_commits,
                 &mut bulk_documents,
@@ -1250,7 +1250,7 @@ async fn index_candidates_inner<'context>(
             context,
             diff,
             progress_base,
-            timings,
+            metrics,
             &mut stats,
             &mut bulk_commits,
             &mut bulk_documents,
@@ -1261,7 +1261,7 @@ async fn index_candidates_inner<'context>(
         context,
         diff,
         progress_base,
-        timings,
+        metrics,
         &mut stats,
         &mut bulk_commits,
         &mut bulk_documents,
@@ -1353,7 +1353,7 @@ fn queue_bulk_commit(
     context: &IndexingContext<'_>,
     diff: &DiffPlan,
     progress_base: Option<ProgressBase>,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
     bulk_documents: &mut usize,
@@ -1369,7 +1369,7 @@ fn queue_bulk_commit(
             context,
             diff,
             progress_base,
-            timings,
+            metrics,
             stats,
             bulk_commits,
             bulk_documents,
@@ -1384,7 +1384,7 @@ fn queue_bulk_commit(
             context,
             diff,
             progress_base,
-            timings,
+            metrics,
             stats,
             bulk_commits,
             bulk_documents,
@@ -1397,7 +1397,7 @@ fn flush_bulk_commits(
     context: &IndexingContext<'_>,
     diff: &DiffPlan,
     progress_base: Option<ProgressBase>,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
     bulk_documents: &mut usize,
@@ -1432,7 +1432,7 @@ fn flush_bulk_commits(
         }),
     );
     let details = result?;
-    timings.record("index_commit", commit_started.elapsed(), count);
+    metrics.record("index_commit", commit_started.elapsed(), count);
     for detail in details {
         report_indexing(context, stats, diff, progress_base, Some(detail), None);
     }
@@ -1447,14 +1447,14 @@ fn apply_embedding_outcome(
     context: &IndexingContext<'_>,
     diff: &DiffPlan,
     progress_base: Option<ProgressBase>,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
     bulk_documents: &mut usize,
     outcome: Result<EmbeddingBatchOutcome, ModelError>,
 ) -> Result<(), EngineError> {
     let outcome = outcome.map_err(ModelError::into_engine_error)?;
-    timings.record("index_embedding", outcome.duration, outcome.outcomes.len());
+    metrics.record("index_embedding", outcome.duration, outcome.outcomes.len());
     stats.embedding_requests += outcome.requests;
     stats.embedding_unique_inputs += outcome.unique_inputs;
     stats.embedding_cross_file_duplicates += outcome.cross_file_duplicates;
@@ -1462,7 +1462,7 @@ fn apply_embedding_outcome(
         context,
         diff,
         progress_base,
-        timings,
+        metrics,
         stats,
         bulk_commits,
         bulk_documents,
@@ -1478,7 +1478,7 @@ fn apply_embedding_files(
     context: &IndexingContext<'_>,
     diff: &DiffPlan,
     progress_base: Option<ProgressBase>,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
     stats: &mut IndexWriteStats,
     bulk_commits: &mut Vec<PendingFileCommit>,
     bulk_documents: &mut usize,
@@ -1494,7 +1494,7 @@ fn apply_embedding_files(
                         context,
                         diff,
                         progress_base,
-                        timings,
+                        metrics,
                         stats,
                         bulk_commits,
                         bulk_documents,
@@ -1529,7 +1529,7 @@ fn apply_embedding_files(
             EmbeddedFileOutcome::Success { file, vectors } => {
                 let commit_started = Instant::now();
                 let detail = commit_file(context.storage, file, vectors, stats)?;
-                timings.record("index_commit", commit_started.elapsed(), 1);
+                metrics.record("index_commit", commit_started.elapsed(), 1);
                 report_indexing(context, stats, diff, progress_base, Some(detail), None);
             }
             EmbeddedFileOutcome::Failed { file, reason } => {
@@ -1765,11 +1765,11 @@ async fn prepare_candidate(
     context: &IndexingContext<'_>,
     control: &TaskControl,
     candidate: &IndexCandidate,
-    timings: &mut TimingCollector,
+    metrics: &mut Metrics,
 ) -> Result<PreparedCandidate, EngineError> {
     let read_started = Instant::now();
     let source = read_source(context.scanner, control, &candidate.scanned.discovered).await?;
-    timings.record("index_prepare_read_source", read_started.elapsed(), 1);
+    metrics.record("index_prepare_read_source", read_started.elapsed(), 1);
     let file = match prepare_candidate_file(candidate, &source.bytes)? {
         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
         CandidateFileState::Changed(file) => file,
@@ -1790,39 +1790,36 @@ async fn prepare_candidate(
     let source_text = match decode_index_text(formats, &source.bytes) {
         Ok(text) => text,
         Err(DecodeFailure::Binary) => {
-            timings.record("index_prepare_decode", decode_started.elapsed(), 1);
+            metrics.record("index_prepare_decode", decode_started.elapsed(), 1);
             return Ok(PreparedCandidate::Skipped(file));
         }
         Err(DecodeFailure::MalformedBom) => {
-            timings.record("index_prepare_decode", decode_started.elapsed(), 1);
+            metrics.record("index_prepare_decode", decode_started.elapsed(), 1);
             return Err(EngineError::invalid_argument(format!(
                 "cannot extract text from {}: malformed BOM-marked text",
                 file.relative_path().display()
             )));
         }
     };
-    timings.record("index_prepare_decode", decode_started.elapsed(), 1);
-    timings.record(
+    metrics.record("index_prepare_decode", decode_started.elapsed(), 1);
+    metrics.measure(
         "index_prepare_source_buffer_capacity_bytes",
-        Duration::ZERO,
-        source.bytes.capacity(),
+        (source.bytes.capacity()) as u64,
     );
     let decoded_capacity = match &source_text {
         Cow::Borrowed(_) => 0,
         Cow::Owned(text) => text.capacity(),
     };
-    timings.record(
+    metrics.measure(
         "index_prepare_decode_owned_capacity_bytes",
-        Duration::ZERO,
-        decoded_capacity,
+        (decoded_capacity) as u64,
     );
     let model = model_for_content(context, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
     let text = source_text.into_owned();
-    timings.record(
+    metrics.measure(
         "index_prepare_text_source_capacity_bytes",
-        Duration::ZERO,
-        text.capacity(),
+        (text.capacity()) as u64,
     );
     let text = TextSource {
         relative_path: file.relative_path().clone(),
@@ -1831,75 +1828,71 @@ async fn prepare_candidate(
     };
     let extract_started = Instant::now();
     let (extracted, extraction_profile) = extract_for_indexing_profiled(&text, chunk_options)?;
-    timings.record("index_prepare_extract", extract_started.elapsed(), 1);
-    timings.record(
+    metrics.record("index_prepare_extract", extract_started.elapsed(), 1);
+    metrics.record(
         "index_prepare_code_parse",
         extraction_profile.parser,
         extraction_profile.parser_calls,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_code_ast_walk",
         extraction_profile.code_ast_walk,
         extraction_profile.code_ast_walk_calls,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_code_script_scan",
         extraction_profile.code_script_scan,
         extraction_profile.code_script_scan_calls,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_code_entity_emission",
         extraction_profile.code_entity_emission,
         1,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_markdown_structure",
         extraction_profile.markdown_structure,
         extraction_profile.markdown_structure_calls,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_markdown_entity_emission",
         extraction_profile.markdown_entity_emission,
         1,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_text_entity_emission",
         extraction_profile.text_entity_emission,
         extraction_profile.entities,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_chunking",
         extraction_profile.chunking,
         extraction_profile.chunking_calls,
     );
-    timings.record(
+    metrics.record(
         "index_prepare_range_validation",
         extraction_profile.range_validation,
         extraction_profile.entities,
     );
-    timings.record(
+    metrics.measure(
         "index_prepare_extraction_entities",
-        Duration::ZERO,
-        extraction_profile.entities,
+        (extraction_profile.entities) as u64,
     );
-    timings.record(
+    metrics.measure(
         "index_prepare_extraction_fragments",
-        Duration::ZERO,
-        extraction_profile.fragments,
+        (extraction_profile.fragments) as u64,
     );
-    timings.record(
+    metrics.measure(
         "index_prepare_retained_capacity_bytes",
-        Duration::ZERO,
-        extraction_profile.retained_capacity_bytes,
+        (extraction_profile.retained_capacity_bytes) as u64,
     );
-    timings.record(
+    metrics.measure(
         "index_prepare_temporary_capacity_bytes",
-        Duration::ZERO,
-        extraction_profile.temporary_capacity_bytes,
+        (extraction_profile.temporary_capacity_bytes) as u64,
     );
     let bind_started = Instant::now();
     let entities = bind_entities(file.id(), extracted.fragments)?;
-    timings.record(
+    metrics.record(
         "index_prepare_bind_entities",
         bind_started.elapsed(),
         entities.len(),
@@ -1918,7 +1911,7 @@ async fn prepare_candidate(
         .collect::<Result<HashMap<_, _>, EngineError>>()?;
     let fragment_prepare_started = Instant::now();
     let mut fragments = prepare_fragments(&entities, chunk_options.max_chunk_chars)?;
-    timings.record(
+    metrics.record(
         "index_prepare_fragment_materialization",
         fragment_prepare_started.elapsed(),
         fragments.len(),
@@ -1945,7 +1938,7 @@ async fn prepare_candidate(
         };
         fragment.model = model;
     }
-    timings.record(
+    metrics.record(
         "index_prepare_fingerprint",
         fingerprint_started.elapsed(),
         fragments.len(),
@@ -1959,7 +1952,7 @@ async fn prepare_candidate(
     } else {
         ReconcileStats::default()
     };
-    timings.record(
+    metrics.record(
         "index_prepare_reconcile_existing",
         reconcile_started.elapsed(),
         reconcile.vectors_reused,
@@ -3510,11 +3503,11 @@ fn host_engine_error(code: &'static str, message: String, origin: HostErrorSite)
 fn build_index_result(
     passes: &[IndexPassResult],
     duration: Duration,
-    mut timings: TimingCollector,
+    mut metrics: Metrics,
 ) -> IndexResult {
     let first = &passes[0];
     let final_pass = passes.last().expect("an index pass is always present");
-    record_reconcile_timings(&mut timings, passes);
+    record_reconcile_timings(&mut metrics, passes);
     IndexResult {
         files_scanned: first.files_scanned,
         files_added: passes.iter().map(|pass| pass.diff.added).sum(),
@@ -3535,13 +3528,14 @@ fn build_index_result(
             .collect(),
         entities_created: passes.iter().map(|pass| pass.stats.entities_created).sum(),
         duration_micros: duration.as_micros().try_into().unwrap_or(u64::MAX),
-        timings: timings.entries,
+        timings: metrics.timings,
+        counters: metrics.counters,
         skipped: first.skipped.clone(),
         skipped_counts: first.skipped_counts.clone(),
     }
 }
 
-fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassResult]) {
+fn record_reconcile_timings(metrics: &mut Metrics, passes: &[IndexPassResult]) {
     let mut reads = 0;
     let mut hit_files = 0;
     let mut miss_files = 0;
@@ -3567,61 +3561,77 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
         read_micros = read_micros.saturating_add(stats.reconcile_row_read_micros);
         fetch_micros = fetch_micros.saturating_add(stats.reconcile_vector_fetch_micros);
     }
-    timings.record(
+    metrics.record(
         "index_reconcile_row_read",
         Duration::from_micros(read_micros),
         reads,
     );
-    timings.record("index_reconcile_row_hit", Duration::ZERO, hit_files);
-    timings.record("index_reconcile_row_miss", Duration::ZERO, miss_files);
-    timings.record(
+    metrics.measure("index_reconcile_row_hit", (hit_files) as u64);
+    metrics.measure("index_reconcile_row_miss", (miss_files) as u64);
+    metrics.record(
         "index_reconcile_vector_fetch",
         Duration::from_micros(fetch_micros),
         reused,
     );
-    timings.record(
+    metrics.measure(
         "index_reconcile_embeddings_computed",
-        Duration::ZERO,
-        embeddings,
+        (embeddings) as u64,
     );
-    timings.record(
+    metrics.measure(
         "index_reconcile_content_addressed_reused",
-        Duration::ZERO,
-        content_addressed,
+        (content_addressed) as u64,
     );
-    timings.record(
+    metrics.measure(
         "index_embedding_requests",
-        Duration::ZERO,
-        embedding_requests,
+        (embedding_requests) as u64,
     );
-    timings.record(
+    metrics.measure(
         "index_embedding_unique_inputs",
-        Duration::ZERO,
-        embedding_unique,
+        (embedding_unique) as u64,
     );
-    timings.record(
+    metrics.measure(
         "index_embedding_cross_file_duplicates",
-        Duration::ZERO,
-        cross_file_duplicates,
+        (cross_file_duplicates) as u64,
     );
 }
 
+/// Two metric channels with different semantics, kept apart so a consumer never
+/// has to know per-name conventions.
+///
+/// `timings` are durations (microseconds) with an optional event count; they are
+/// always summed across passes. `counters` are values (bytes, entities, outcomes)
+/// reported as they are; a zero-duration timing used to stand in for them, which
+/// made a byte count indistinguishable from a fast stage.
 #[derive(Default)]
-struct TimingCollector {
-    entries: Vec<TimingEntry>,
+struct Metrics {
+    timings: Vec<TimingEntry>,
+    counters: Vec<CounterEntry>,
 }
 
-impl TimingCollector {
+impl Metrics {
     fn record(&mut self, name: &str, duration: Duration, count: usize) {
         let duration_micros = duration.as_micros().try_into().unwrap_or(u64::MAX);
-        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.name == name) {
+        if let Some(entry) = self.timings.iter_mut().find(|entry| entry.name == name) {
             entry.duration_micros = entry.duration_micros.saturating_add(duration_micros);
             entry.count = Some(entry.count.unwrap_or(0).saturating_add(count as u64));
         } else {
-            self.entries.push(TimingEntry {
+            self.timings.push(TimingEntry {
                 name: name.to_owned(),
                 duration_micros,
                 count: Some(count.try_into().unwrap_or(u64::MAX)),
+            });
+        }
+    }
+
+    /// Records a value, not a duration. Later reports for the same name replace
+    /// the earlier one so the result carries the last observed value.
+    fn measure(&mut self, name: &str, value: u64) {
+        if let Some(entry) = self.counters.iter_mut().find(|entry| entry.name == name) {
+            entry.value = value;
+        } else {
+            self.counters.push(CounterEntry {
+                name: name.to_owned(),
+                value,
             });
         }
     }
