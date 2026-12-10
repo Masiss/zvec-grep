@@ -244,14 +244,13 @@ Measured split of FTS insert (subset, 60,668 docs): tokenize 1,527 ms
 Measured on the same subset (one segment, ~60k docs, total 1.82 s):
 k-way merge + BitPacked encode 268 ms (15%), RocksDB batch writes
 346 ms (19%), final `ctx_->flush()` **1,205 ms (66%)**. The flush writes
-postings+positions+stat memtables to SST; with WAL still enabled on the
-bulk DB the bytes are written ~3x (WAL during writes, SST at flush,
-further compaction later). Extrapolated to Ricons scale (8 segments x
+postings+positions+stat memtables to SST; with WAL already disabled
+at the RocksDB context level (see section 10 correction) the bytes are
+written to memtable then SST at flush, further compaction later. Extrapolated to Ricons scale (8 segments x
 ~160k docs), finish flushes alone are ~26 s of the 59.9 s forced-seal
-step. A bulk DB is staged and discardable on crash, so its WAL buys
-nothing during the build — but reopening an unsealed bulk segment after
-a crash is exactly what the marker adoption path handles, and disabling
-WAL there would need that interplay rechecked.
+step. (Correction, section 10: RocksdbContext already writes with
+disableWAL=true everywhere, so there is no WAL to remove; the flush
+share is SST data volume.)
 
 Builder memory note: the 64 MiB spill budget estimates
 `term + entry + positions` bytes; actual heap (unordered_map nodes,
@@ -277,7 +276,7 @@ relative_path (reversed-term index). Storage per term is a serialized
 Roaring bitmap; updates go through `InvertedRocksdbValueMerger`
 (PartialMerge/FullMerge deserialize + OR + serialize). Insert calls per
 doc: one RocksDB `Merge` per scalar field (two for wildcard/reversed),
-each a separate memtable insert + WAL append; array fields use one
+each a separate memtable insert (no WAL: contexts set disableWAL=true); array fields use one
 WriteBatch plus a separate length-index write. An `insert_batch` API
 (one WriteBatch for many docs) exists but the segment insert path does
 not use it.
@@ -297,8 +296,7 @@ deferred into background compaction.
 
 - FTS: evaluate cut mode `mix` (fewer tokens, no sub-word expansion) and
   the `standard` tokenizer against jieba on code text, measuring token
-  counts and recall on the existing query suites; consider disabling WAL
-  for bulk FTS DBs (with the reopen-marker interplay rechecked);
+  counts and recall on the existing query suites; bulk DB WAL is already disabled at the RocksDB context level (section 10);
   consider larger RocksDB memtables for bulk DBs to cut flush count.
 - Scalar: bulk accumulator per field flushing serialized bitmaps once
   per block rotation (or per segment), reusing `insert_batch` shape but
@@ -403,8 +401,37 @@ Field-shape checks against these rules:
 - **Reopen**: rule 2 reloads bitmaps from the DB (correct, one-time
   cost); rule 1 needs spill-run adoption like FTS (scalar postings are
   small enough that rule 2's load-back is simpler); level 1 needs
-  nothing (RocksDB WAL/memtable is the state).
+  nothing (the memtable is the state; DBs are WAL-free).
 
 Conclusion: level 2 is viable only as rule 1 or 2 with byte budgeting —
 the naive per-block Put is a data-loss bug. Level 1 remains the safe
 incremental step.
+
+## 10. Native follow-ups measured (scalar batching, tokenizer, WAL)
+
+**Scalar level-1 batching implemented (patch 0012).** Per-column buffers
+accumulate (id, encoded value) for scalar inserts in WAL-free (bulk)
+segments and land as one WriteBatch of the same Merge operands at 1024
+entries, at manager flush, and at seal (hook in `flush_special_values`,
+before max_id persists). Array inserts unchanged. Subset measurement
+(Esign_NET8, 117,455 docs, native timeline spans): `insert_scalar` wall
+1.33 s -> 1.02 s (-24%); total subset index 18 s -> 16 s (includes host
+variance). The remaining cost is encode + memtable Merge inserts
+themselves; level-2 cumulative builder would additionally remove merge
+materialization at flush/compaction (background), not insert wall.
+
+**Tokenizer A/B (subset, insert_fts wall):** jieba `search` 2.24 s,
+jieba `mix` 2.12 s, `standard` (UAX#29) 2.12 s — all within host
+variance. Tokenizer choice is not the insert bottleneck at this
+granularity despite the earlier tokenize/accumulate split (both
+tokenizers allocate per-token strings and the builder dominate the
+remainder). Recall diverges: with `standard`, `--fts DotNetCompatibility`
+returns no matches on the subset where whole-identifier queries for
+other symbols work (jieba search-mode subword postings behave differently). Decision: keep jieba/search; no schema churn.
+
+**WAL correction:** every `RocksdbContext` already writes with
+`disableWAL=true` (rocksdb_context.cc create/open paths) — FTS and scalar
+DBs never had WAL write amplification. The 66% `bulk_finish` flush share
+is memtable->SST data volume (postings + positions), inherent to the
+final layout, not duplication. No WAL patch needed; crash safety of
+bulk segments rests on the staged-generation discard, as before.
