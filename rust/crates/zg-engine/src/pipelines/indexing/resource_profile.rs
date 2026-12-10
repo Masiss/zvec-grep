@@ -107,6 +107,11 @@ fn record(event: &str, details: Value, include_smaps: bool) {
             "smaps_rollup".to_owned(),
             read_proc_fields("/proc/self/smaps_rollup", SMAPS_FIELDS),
         );
+        // Which side of the process holds the bytes: the native store's own
+        // mappings, the model weights, anonymous Rust allocations, or code. Only
+        // stages pay for this, because reading every VMA's smaps entry is the
+        // expensive part of a profile record.
+        process.insert("mappings".to_owned(), mapping_categories());
     }
 
     let record = json!({
@@ -145,6 +150,71 @@ fn open_profile_file() -> Option<Mutex<File>> {
             None
         }
     }
+}
+
+/// Resident bytes per mapping category, from `/proc/self/smaps`.
+///
+/// `smaps_rollup` answers "how much is resident"; this answers "resident where",
+/// which is the question a native store's own residency cannot be asked any
+/// other way: the C library exposes rows and physical sizes, not pages.
+fn mapping_categories() -> Value {
+    let Ok(contents) = std::fs::read_to_string("/proc/self/smaps") else {
+        return Value::Null;
+    };
+    let mut totals: std::collections::BTreeMap<&'static str, u64> =
+        std::collections::BTreeMap::new();
+    let mut category: Option<&'static str> = None;
+    for line in contents.lines() {
+        if !line.starts_with(|c: char| c.is_ascii_hexdigit()) || !line.contains('-') {
+            // Inside a VMA block: take its Rss, then stop caring about the rest.
+            if let Some(value) = line.strip_prefix("Rss:")
+                && let Some(rest) = category
+                && let Some(kib) = value
+                    .split_whitespace()
+                    .next()
+                    .and_then(|raw| raw.parse::<u64>().ok())
+            {
+                *totals.entry(rest).or_default() += kib;
+            }
+            continue;
+        }
+        category = Some(classify_mapping(line));
+    }
+    let mut out = Map::new();
+    for (name, kib) in totals {
+        out.insert(name.to_owned(), Value::from(kib * 1024));
+    }
+    Value::Object(out)
+}
+
+/// Names the owner of one `/proc/self/maps` header line.
+fn classify_mapping(line: &str) -> &'static str {
+    let path = line.split_whitespace().nth(5).unwrap_or_default();
+    if path.starts_with('[') {
+        return if path.starts_with("[heap]") || path.starts_with("[stack]") {
+            "anonymous"
+        } else {
+            "kernel"
+        };
+    }
+    if path.is_empty() {
+        return "anonymous";
+    }
+    if path.contains("/.zvec-grep/") || path.starts_with(".zvec-grep/") {
+        return "native_index";
+    }
+    if path.contains("/model-cache/") || path.ends_with(".gguf") || path.ends_with(".safetensors") {
+        return "model";
+    }
+    if path.ends_with(".so")
+        || path.contains(".so.")
+        || path.contains("/deps/")
+        || path.contains("/release/")
+        || path.contains("/debug/")
+    {
+        return "code";
+    }
+    "file"
 }
 
 fn read_proc_fields(path: &str, fields: &[&str]) -> Value {
@@ -193,5 +263,51 @@ mod tests {
     fn missing_proc_file_is_reported_as_null_not_a_failure() {
         let value = read_proc_fields("/no/such/proc-file", &["VmRSS"]);
         assert!(value.is_null());
+    }
+}
+
+#[cfg(test)]
+mod mapping_tests {
+    use super::{classify_mapping, mapping_categories};
+
+    #[test]
+    fn a_native_segment_mapping_belongs_to_the_store() {
+        assert_eq!(
+            classify_mapping(
+                "7f00-7f01 rw-s 00000000 08:01 1234 /home/masis/itc/Ricons/.zvec-grep/index/seg-1"
+            ),
+            "native_index"
+        );
+    }
+
+    #[test]
+    fn model_weights_are_not_counted_as_store_or_code() {
+        assert_eq!(
+            classify_mapping(
+                "7f00-7f01 r--p 00000000 08:01 99 /home/masis/.cache/zvec-grep/x/model-cache/model2vec/m.gguf"
+            ),
+            "model"
+        );
+    }
+
+    #[test]
+    fn anonymous_and_kernel_mappings_are_kept_apart() {
+        assert_eq!(classify_mapping("7f00-7f01 rw-p 00000000 00:00 0 [heap]"), "anonymous");
+        assert_eq!(classify_mapping("7f00-7f01 rw-p 00000000 00:00 0 "), "anonymous");
+        assert_eq!(classify_mapping("7f00-7f01 r--p 00000000 00:00 0 [vvar]"), "kernel");
+    }
+
+    #[test]
+    fn the_live_process_reports_some_residency() {
+        let categories = mapping_categories();
+        let total: u64 = categories
+            .as_object()
+            .map(|map| {
+                map.values()
+                    .filter_map(serde_json::Value::as_u64)
+                    .sum()
+            })
+            .unwrap_or_default();
+        assert!(total > 0, "a running process maps something: {categories}");
     }
 }
