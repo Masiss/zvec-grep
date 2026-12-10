@@ -121,6 +121,7 @@ use super::{
 use crate::domain::FileGraphResult;
 use crate::domain::model::EmbeddingModelInfo;
 
+mod maintenance;
 mod resolution;
 
 type StoreRegistry = Mutex<HashMap<PathBuf, Weak<SharedStore>>>;
@@ -999,23 +1000,19 @@ impl IndexStore {
         };
         self.write(|state| {
             state.optimizing = false;
-            // A generation change means a concurrent writer/force request may
-            // have reused a dirty bit from this snapshot. Preserve all bits and
-            // the forced flag rather than clearing work that arrived in flight.
-            if state.write_generation == generation {
-                state.dirty &= !acted;
-                if deferred.is_none() {
-                    state.forced_maintenance = false;
-                }
-            }
-            if let Some(retained) = deferred {
-                state.dirty |= retained;
-            }
-            let settled = state.write_generation == generation
-                && state.dirty == 0
-                && !state.forced_maintenance
-                && deferred.is_none();
-            if settled {
+            // The rules live in `maintenance::settle`, where the transition table
+            // asserts them: a generation change preserves everything, a deferred
+            // bit is re-ORed, and only a run with nothing left clears the marker.
+            let settled = maintenance::settle(
+                state.dirty,
+                state.forced_maintenance,
+                generation,
+                state.write_generation,
+                maintenance::RunOutcome { acted, deferred },
+            );
+            state.dirty = settled.dirty;
+            state.forced_maintenance = settled.forced;
+            if !settled.owes_work {
                 fs::remove_file(&state.optimize_marker).map_err(|error| {
                     io_error("clear pending optimization", &state.optimize_marker, &error)
                 })?;
