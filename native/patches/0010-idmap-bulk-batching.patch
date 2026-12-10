@@ -1,0 +1,168 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index 26f937d..9b046a7 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -2592,6 +2592,9 @@ Status CollectionImpl::recover_idmap_and_delete_store() {
+       FileHelper::MakeFilePath(path_, FileID::ID_FILE, v.id_map_path_suffix());
+   id_map_ = IDMap::CreateAndOpen(schema_->name(), idmap_path, false,
+                                  options_.read_only_);
++  if (id_map_) {
++    id_map_->set_bulk_mode(!options_.enable_wal_ && !options_.read_only_);
++  }
+   if (!id_map_) {
+     return Status::InternalError("recovery idmap failed, path: ", idmap_path);
+   }
+@@ -2763,6 +2766,9 @@ Status CollectionImpl::create_idmap_and_delete_store() {
+   std::string idmap_path = FileHelper::MakeFilePath(path_, FileID::ID_FILE, 0);
+   id_map_ = IDMap::CreateAndOpen(schema_->name(), idmap_path, true,
+                                  options_.read_only_);
++  if (id_map_) {
++    id_map_->set_bulk_mode(!options_.enable_wal_ && !options_.read_only_);
++  }
+   if (!id_map_) {
+     return Status::InternalError("create id map failed, path: ", idmap_path);
+   }
+diff --git a/src/db/index/common/id_map.cc b/src/db/index/common/id_map.cc
+index e1e03cf..ea8bad4 100644
+--- a/src/db/index/common/id_map.cc
++++ b/src/db/index/common/id_map.cc
+@@ -84,6 +84,13 @@ Status IDMap::flush() {
+     return Status::InternalError();
+   }
+ 
++  if (bulk_mode_) {
++    auto pending_status = commit_pending();
++    if (!pending_status.ok()) {
++      return pending_status;
++    }
++  }
++
+   auto s = rocksdb_context_.flush();
+   if (s.ok()) {
+     LOG_INFO("Flushed IDMap[%s]", working_dir_.c_str());
+@@ -94,11 +101,40 @@ Status IDMap::flush() {
+ }
+ 
+ 
++Status IDMap::commit_pending() {
++  std::lock_guard lock(pending_mtx_);
++  if (pending_.empty()) {
++    return Status::OK();
++  }
++  rocksdb::WriteBatch batch;
++  for (const auto &[key, doc_id] : pending_) {
++    batch.Put(key, rocksdb::Slice((const char *)&doc_id, sizeof(uint64_t)));
++  }
++  auto s = rocksdb_context_.db_->Write(rocksdb_context_.write_opts_, &batch);
++  if (!s.ok()) {
++    LOG_ERROR("Failed to commit bulk IDMap batch[%s]: %s",
++              working_dir_.c_str(), s.ToString().c_str());
++    return Status::InternalError();
++  }
++  pending_.clear();
++  return Status::OK();
++}
++
+ Status IDMap::upsert(const std::string &key, uint64_t doc_id) {
+   if (!opened_) {
+     return Status::InternalError();
+   }
+ 
++  if (bulk_mode_) {
++    bool should_commit = false;
++    {
++      std::lock_guard lock(pending_mtx_);
++      pending_[key] = doc_id;
++      should_commit = pending_.size() >= kBulkPendingLimit;
++    }
++    return should_commit ? commit_pending() : Status::OK();
++  }
++
+   rocksdb::Slice value((const char *)&doc_id, sizeof(uint64_t));
+   auto s = rocksdb_context_.db_->Put(rocksdb_context_.write_opts_, key, value);
+   if (s.ok()) {
+@@ -113,11 +149,25 @@ Status IDMap::upsert(const std::string &key, uint64_t doc_id) {
+ 
+ 
+ void IDMap::remove(const std::string &key) {
++  if (bulk_mode_) {
++    std::lock_guard lock(pending_mtx_);
++    pending_.erase(key);
++  }
+   rocksdb_context_.db_->Delete(rocksdb_context_.write_opts_, key);
+ }
+ 
+ 
+ bool IDMap::has(const std::string &key, uint64_t *doc_id) const {
++  if (bulk_mode_) {
++    std::lock_guard lock(pending_mtx_);
++    auto it = pending_.find(key);
++    if (it != pending_.end()) {
++      if (doc_id) {
++        *doc_id = it->second;
++      }
++      return true;
++    }
++  }
+   std::string value;
+   auto s = rocksdb_context_.db_->Get(rocksdb_context_.read_opts_, key, &value);
+   if (s.ok()) {
+@@ -167,6 +217,16 @@ Status IDMap::multi_get(const std::vector<std::string> &keys,
+     }
+   }
+ 
++  if (bulk_mode_) {
++    std::lock_guard lock(pending_mtx_);
++    for (size_t i = 0; i < keys.size(); i++) {
++      auto it = pending_.find(keys[i]);
++      if (it != pending_.end()) {
++        (*doc_ids)[i] = it->second;
++      }
++    }
++  }
++
+   return Status::OK();
+ }
+ 
+diff --git a/src/db/index/common/id_map.h b/src/db/index/common/id_map.h
+index d2c43f9..679490e 100644
+--- a/src/db/index/common/id_map.h
++++ b/src/db/index/common/id_map.h
+@@ -15,7 +15,9 @@
+ #pragma once
+ 
+ #include <memory>
++#include <mutex>
+ #include <string>
++#include <unordered_map>
+ #include <vector>
+ #include <zvec/ailego/io/file.h>
+ #include <zvec/db/status.h>
+@@ -60,6 +62,14 @@ class IDMap {
+ 
+   Status upsert(const std::string &key, uint64_t doc_id);
+ 
++  /// Bulk mode (fresh builds, keyed on WAL-free collection options like the
++  /// forward store): upserts accumulate in memory and commit as one
++  /// RocksDB WriteBatch when the buffer fills or flush() is called.
++  /// Reads consult the buffer first, so results are identical.
++  void set_bulk_mode(bool bulk) {
++    bulk_mode_ = bulk;
++  }
++
+   void remove(const std::string &key);
+ 
+   bool has(const std::string &key, uint64_t *doc_id = nullptr) const;
+@@ -90,6 +100,12 @@ class IDMap {
+ 
+   RocksdbContext rocksdb_context_{};
+   bool opened_{false};
++
++  bool bulk_mode_{false};
++  static constexpr size_t kBulkPendingLimit = 262144;
++  Status commit_pending();
++  mutable std::mutex pending_mtx_;
++  std::unordered_map<std::string, uint64_t> pending_;
+ };
+ 
+ 
