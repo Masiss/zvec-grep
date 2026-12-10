@@ -334,3 +334,77 @@ parallel accumulation; array-length records can be Put directly too.
 Expected effect from subset measurements: scalar insert is 29% of insert
 CPU, 98% of it Merge writes. Level 1 plausibly cuts that 2-3x; level 2
 4-6x, at the price of the reopen-adoption complexity.
+
+## 9. Scalar builder key ownership (correction to section 8, level 2)
+
+Section 8's level 2 as stated ("Put serialized bitmaps at block rotation")
+is **wrong** without an ownership discipline, for a structural reason
+verified in code and on disk:
+
+- A segment has **one** scalar RocksDB (`scalar.index.<id>.rocksdb`,
+  one `SCALAR_INDEX` persisted block per segment,
+  `SegmentImpl::load_scalar_index_blocks`, segment.cc:4219), shared by
+  all forward blocks of the segment (Ricons segment 3: `scalar.0.ipc` +
+  `scalar.4.ipc` forward blocks, single `scalar.index.1.rocksdb`).
+- The read path is a point lookup per term (`db_->Get(cf_terms_, term)`,
+  inverted_column_indexer_search.cc:29) expecting one bitmap per term
+  for the whole segment.
+
+So if a builder flushes per-block bitmaps with Put, block 2 overwrites
+block 1's bitmap for every shared term — silent data loss for earlier
+docs. Direct Put is only sound under one of these ownership rules:
+
+1. **Segment-lifetime builder.** The builder accumulates for the whole
+   segment life and Puts once at seal, owning the complete final value
+   of every key (exactly how the FTS bulk builder is safe today: one
+   indexer per segment, CFs written only by `bulk_finish`). Periodic
+   flushes, if any, must be cumulative supersets (rule 2), never
+   block-local bitmaps.
+2. **Cumulative builder.** State is retained across block rotations;
+   each rotation re-Puts the cumulative bitmap per term. Every Put is a
+   superset of the previous Put for that key, so overwrite is safe.
+   Cost: hot terms are re-serialized per rotation (write amplification
+   bounded by ~blocks/2 on those keys). Reopen of an unsealed segment
+   must load existing bitmaps back into the builder to re-own the keys
+   (one-time O(segment) cost; the trailing-empty-segment case is
+   trivially empty).
+3. **Per-block keyspace.** Key = term || block_id in the same CF.
+   Requires read-path changes (merge N bitmaps per term lookup) and a
+   format/compat story for existing single-key segments. Largest
+   blast radius; not recommended.
+4. **Merge batching (level 1).** `insert_batch` keeps RocksDB as the
+   owner of accumulation; no ownership question at all.
+
+Field-shape checks against these rules:
+
+- **Multi-valued** (`ancestor_directory_ids`): entries are (value, doc)
+  pairs like any other field; rules 1/2 apply unchanged. The
+  array-length index is keyed by doc id — unique keys, builder-owned
+  trivially.
+- **Wildcard reversed** (`relative_path`): reversed terms live in a
+  separate CF with the same one-bitmap-per-term layout; same rules per
+  CF. Cardinality is per-file distinct paths, so bitmaps are short.
+- **High-cardinality** (`symbol_name`, `file_name`, `path_key`): distinct
+  terms approach doc count. Builder RAM is bounded by
+  `sum(distinct key bytes) + postings * entry overhead`, **not** by doc
+  count: a hashmap-of-vectors representation pays ~100 B/term node
+  overhead (160k distinct symbol_names ≈ 16 MB+ for that field alone,
+  before key bytes). A flat sorted-pairs representation (arena strings +
+  (offset, len, doc_id) entries, sorted at flush) cuts that several-fold
+  and makes the bound predictable — but it must still be byte-budgeted
+  with spill, because:
+- **The 65,536 doc cap does not bound observed segments.** It is the
+  configured default (`DEFAULT_SEGMENT_MAX_DOCS`, enforced in
+  `CollectionImpl::need_switch_to_new_segment`), yet Ricons fragments
+  segments hold ~158k docs each (1.27M fragments / 8 segments) — the cap
+  demonstrably does not bound per-segment builder state in practice.
+  Any builder must budget by bytes/postings (like the FTS builder's
+  64 MiB estimate), not by docs.
+- **Reopen**: rule 2 reloads bitmaps from the DB (correct, one-time
+  cost); rule 1 needs spill-run adoption like FTS (scalar postings are
+  small enough that rule 2's load-back is simpler); level 1 needs
+  nothing (RocksDB WAL/memtable is the state).
+
+Conclusion: level 2 is viable only as rule 1 or 2 with byte budgeting —
+the naive per-block Put is a data-loss bug. Level 1 remains the safe
+incremental step.
