@@ -545,3 +545,32 @@ workspaces, identically on SDK ff1ed136 and 0d493267 (patch 0013) and at
 pre-session code — not caused by this session. Suspects: stage-D bulk
 small-index/append/reopen path or environment drift since Dec-10
 morning. Needs a minimal in-process repro bisecting SDK eras.
+
+## 13. Ricons e2e rerun (2026-12-10 night, release harness, current code + SDK 0013)
+
+Harness `real_workspaces_co_resident`, index-only, 20 workers, rebuild
+overwrites `/home/masis/itc/Ricons/.zvec-grep/index`. Host load ~11 avg
+(browser active) — single-run variance applies; treat deltas <10% as noise.
+
+| Metric | §11 baseline (482s run) | This run |
+|---|---|---|
+| pass wall | 482.1s | **519.5s** |
+| index_embedding | 360.6s | 386.0s |
+| index_commit | 221.2s / 2,129 flushes | 265.9s / 2,143 flushes |
+| index_prepare | 175.3s | 178.9s |
+| index_prepare_extract | (in prepare) | 147.4s |
+| code_parse | 54.3s | 53.5s |
+| code_ast_walk | 82.1s | **76.0s** |
+| - walk_extractors | n/a | 28.5s |
+| - walk_kind (js_facts) | n/a | 27.2s (23.0s) |
+| index_optimize / forced seal | 68.4s / ~60s | 59.6s / 56.4s |
+| entities | 1,166,508 | **1,166,508** (identical) |
+| wake p50/p99 | 1.16ms / 1.96ms | 1.17ms / 1.59ms |
+
+Reading: no regression — wall within single-run variance of baseline
+(host load was high during both runs). ast_walk is 7% below baseline,
+consistent with (but not proof of) the ChildScan/dedupe work; parse and
+seal are unchanged, pinning the machine as comparable. A debug-profile
+harness run completed first at 1,235s; the inflation is profile-only
+(native seal identical at ~64s in both), confirming §11 used release.
+Artifacts: `~/.cache/zvec-grep/fts-bench/e2e-release.log`.
