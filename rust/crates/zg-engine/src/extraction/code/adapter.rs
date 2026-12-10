@@ -206,8 +206,27 @@ impl LanguageAdapter {
         self.entity_types.contains(&node.kind()) || self.scope_types.contains(&node.kind())
     }
 
-    pub(super) fn is_entity(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
-        self.entity_types.contains(&node.kind()) && self.should_index_entity(node, scan)
+    pub(super) fn is_entity(
+        self,
+        node: Node<'_>,
+        scan: &ChildScan<'_>,
+        has_function: bool,
+        exported_nonempty: bool,
+    ) -> bool {
+        self.entity_types.contains(&node.kind())
+            && self.should_index_entity(node, scan, has_function, exported_nonempty)
+    }
+
+    pub(super) fn has_function_value(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
+        has_function_value(node, scan)
+    }
+
+    pub(super) fn exported_object_entities<'tree>(
+        self,
+        node: Node<'tree>,
+        source: &[u8],
+    ) -> Vec<Node<'tree>> {
+        exported_object_function_entities(node, source)
     }
 
     pub(super) fn is_scope(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
@@ -219,14 +238,13 @@ impl LanguageAdapter {
         node: Node<'tree>,
         source: &[u8],
         scan: &ChildScan<'tree>,
+        exported: &[Node<'tree>],
     ) -> Vec<Node<'tree>> {
         if matches!(self.kind, Language::JavaScript | Language::TypeScript)
             && node.kind() == "variable_declarator"
+            && !exported.is_empty()
         {
-            let entities = exported_object_function_entities(node, source);
-            if !entities.is_empty() {
-                return entities;
-            }
+            return exported.to_vec();
         }
         if self.kind == Language::CSharp {
             if matches!(
@@ -367,6 +385,7 @@ impl LanguageAdapter {
         self,
         node: Node<'_>,
         scan: &ChildScan<'_>,
+        has_function: bool,
     ) -> Option<SymbolType> {
         match self.kind {
             Language::C | Language::Cpp => classify_c_family(node, scan),
@@ -374,7 +393,7 @@ impl LanguageAdapter {
             Language::Go => classify_go(node, scan),
             Language::Java if node.kind() == "field_declaration" => Some(SymbolType::Value),
             Language::JavaScript | Language::TypeScript => {
-                classify_javascript_typescript(node, scan)
+                classify_javascript_typescript(node, scan, has_function)
             }
             _ => classify_code_node(node, scan),
         }
@@ -446,7 +465,13 @@ impl LanguageAdapter {
         documentation
     }
 
-    fn should_index_entity(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
+    fn should_index_entity(
+        self,
+        node: Node<'_>,
+        scan: &ChildScan<'_>,
+        has_function: bool,
+        exported_nonempty: bool,
+    ) -> bool {
         match self.kind {
             Language::C | Language::Cpp => {
                 if matches!(node.kind(), "declaration" | "field_declaration") {
@@ -460,7 +485,7 @@ impl LanguageAdapter {
                 }
             }
             Language::JavaScript | Language::TypeScript => {
-                should_index_javascript_typescript_entity(node, scan)
+                should_index_javascript_typescript_entity(node, scan, has_function, exported_nonempty)
             }
             Language::Java
                 if matches!(node.kind(), "field_declaration" | "constant_declaration") =>
@@ -824,7 +849,12 @@ fn extract_csharp_field_signature(node: Node<'_>, source: &[u8]) -> Option<Strin
     Some(signature)
 }
 
-fn should_index_javascript_typescript_entity(node: Node<'_>, scan: &ChildScan<'_>) -> bool {
+fn should_index_javascript_typescript_entity(
+    node: Node<'_>,
+    scan: &ChildScan<'_>,
+    has_function: bool,
+    exported_nonempty: bool,
+) -> bool {
     if node.kind() == "method_definition"
         && node
             .parent()
@@ -833,7 +863,7 @@ fn should_index_javascript_typescript_entity(node: Node<'_>, scan: &ChildScan<'_
         return false;
     }
     if node.kind() == "pair" {
-        return has_function_value(node, scan) && exported_object_variable(node).is_some();
+        return has_function && exported_object_variable(node).is_some();
     }
     if !matches!(
         node.kind(),
@@ -841,12 +871,10 @@ fn should_index_javascript_typescript_entity(node: Node<'_>, scan: &ChildScan<'_
     ) {
         return true;
     }
-    if node.kind() == "variable_declarator"
-        && !exported_object_function_entities(node, &[]).is_empty()
-    {
+    if node.kind() == "variable_declarator" && exported_nonempty {
         return true;
     }
-    if !has_function_value(node, scan) && find_descendant_by_kind(node, "class_body").is_some() {
+    if !has_function && find_descendant_by_kind(node, "class_body").is_some() {
         return false;
     }
     if node.kind() == "variable_declarator" {
@@ -930,14 +958,18 @@ fn extract_javascript_typescript_name(
     name_field(node, source, scan)
 }
 
-fn classify_javascript_typescript(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
+fn classify_javascript_typescript(
+    node: Node<'_>,
+    scan: &ChildScan<'_>,
+    has_function: bool,
+) -> Option<SymbolType> {
     if node.kind() == "pair"
         || matches!(
             node.kind(),
             "field_definition" | "public_field_definition" | "variable_declarator"
         )
     {
-        return Some(if has_function_value(node, scan) {
+        return Some(if has_function {
             SymbolType::Function
         } else {
             SymbolType::Value

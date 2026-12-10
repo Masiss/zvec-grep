@@ -188,7 +188,11 @@ fn find_entity<'a>(
     name: Option<&str>,
 ) -> Option<Node<'a>> {
     let scan = ChildScan::scan(node);
-    if adapter.is_entity(node, &scan) && adapter.extract_name(node, source, &scan).as_deref() == name {
+    let has_function = adapter.has_function_value(node, &scan);
+    let exported = adapter.exported_object_entities(node, source);
+    if adapter.is_entity(node, &scan, has_function, !exported.is_empty())
+        && adapter.extract_name(node, source, &scan).as_deref() == name
+    {
         return Some(node);
     }
     named_children(node)
@@ -208,14 +212,20 @@ fn collect_members(
         return;
     }
     let scan = ChildScan::scan(node);
-    if node != root && adapter.is_entity(node, &scan) {
-        for entity in adapter.resolve_entities(node, source, &scan) {
+    let has_function = adapter.has_function_value(node, &scan);
+    let exported = adapter.exported_object_entities(node, source);
+    if node != root && adapter.is_entity(node, &scan, has_function, !exported.is_empty()) {
+        for entity in adapter.resolve_entities(node, source, &scan, &exported) {
             if members.len() >= MAX_MEMBERS {
                 break;
             }
             let entity_scan = ChildScan::scan(entity);
             let kind = adapter
-                .classify(entity, &entity_scan)
+                .classify(
+                    entity,
+                    &entity_scan,
+                    adapter.has_function_value(entity, &entity_scan),
+                )
                 .map_or("code", SymbolType::as_str);
             let name = adapter
                 .extract_name(entity, source, &entity_scan)

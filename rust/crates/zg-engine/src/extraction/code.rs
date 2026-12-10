@@ -322,14 +322,38 @@ fn walk_code_node<'tree>(
             .code_walk_scan
             .saturating_add(scan_started.elapsed());
         let kind_started = Instant::now();
+        // JS facts are computed once here and shared by should-index,
+        // classify and resolve instead of each re-scanning the subtree.
+        let (has_function, exported) = if matches!(
+            adapter.language(),
+            crate::domain::Language::JavaScript | crate::domain::Language::TypeScript
+        ) && child_scan.is_some()
+        {
+            let scan = child_scan.expect("scan");
+            let exported = if child.kind() == "variable_declarator" {
+                adapter.exported_object_entities(child, source)
+            } else {
+                Vec::new()
+            };
+            let has_function = matches!(
+                child.kind(),
+                "pair" | "field_definition" | "public_field_definition" | "variable_declarator"
+            ) && adapter.has_function_value(child, scan);
+            (has_function, exported)
+        } else {
+            (false, Vec::new())
+        };
         let is_scope = child_scan.is_some_and(|scan| adapter.is_scope(child, scan));
-        let is_entity = child_scan.is_some_and(|scan| adapter.is_entity(child, scan));
+        let is_entity = child_scan.is_some_and(|scan| {
+            adapter.is_entity(child, scan, has_function, !exported.is_empty())
+        });
         profile.code_walk_kind = profile
             .code_walk_kind
             .saturating_add(kind_started.elapsed());
         let resolve_started = Instant::now();
-        let resolved_entities =
-            is_entity.then(|| adapter.resolve_entities(child, source, child_scan.expect("entity scan")));
+        let resolved_entities = is_entity.then(|| {
+            adapter.resolve_entities(child, source, child_scan.expect("entity scan"), &exported)
+        });
         profile.code_walk_resolve = profile
             .code_walk_resolve
             .saturating_add(resolve_started.elapsed());
@@ -348,7 +372,12 @@ fn walk_code_node<'tree>(
                     &entity_scan_storage
                 };
                 let entity_started = Instant::now();
-                let symbol_type = adapter.classify(entity, entity_scan);
+                let entity_has_function = if entity.id() == child.id() {
+                    has_function
+                } else {
+                    adapter.has_function_value(entity, entity_scan)
+                };
+                let symbol_type = adapter.classify(entity, entity_scan, entity_has_function);
                 profile.code_walk_classify = profile
                     .code_walk_classify
                     .saturating_add(entity_started.elapsed());
