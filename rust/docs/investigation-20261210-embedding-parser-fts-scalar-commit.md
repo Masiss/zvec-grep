@@ -425,9 +425,11 @@ jieba `mix` 2.12 s, `standard` (UAX#29) 2.12 s — all within host
 variance. Tokenizer choice is not the insert bottleneck at this
 granularity despite the earlier tokenize/accumulate split (both
 tokenizers allocate per-token strings and the builder dominate the
-remainder). Recall diverges: with `standard`, `--fts DotNetCompatibility`
-returns no matches on the subset where whole-identifier queries for
-other symbols work (jieba search-mode subword postings behave differently). Decision: keep jieba/search; no schema churn.
+remainder). Recall spot-checks show no difference on the tested queries: the one
+miss observed under `standard` (`DotNetCompatibility`) also misses under
+jieba/search — that class name is simply not an indexed FTS token in the
+fragment text — while whole-identifier and multi-word queries match
+under both. Decision: keep jieba/search; no schema churn.
 
 **WAL correction:** every `RocksdbContext` already writes with
 `disableWAL=true` (rocksdb_context.cc create/open paths) — FTS and scalar
