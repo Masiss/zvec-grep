@@ -1622,9 +1622,6 @@ mod tests {
         domain::{IndexState, Workspace, WorkspaceLayout, model::Device},
     };
 
-    use super::super::freshness::{
-        Action, Freshness, ManifestEvidence, PendingWork, Request, SourceEvidence, StorageEvidence,
-    };
     use super::{ModelRuntimeManager, WorkspaceIndexService, inspect_storage_freshness};
 
     #[test]

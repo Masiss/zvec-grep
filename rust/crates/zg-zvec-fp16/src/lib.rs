@@ -380,3 +380,69 @@ mod tests {
         assert!(keys.contains(&"mid".to_owned()));
     }
 }
+
+/// What the process allocator is holding, as reported by glibc.
+///
+/// `RssAnon` in `/proc` cannot distinguish memory a program still needs from
+/// memory it freed and the allocator kept, and that difference is the whole
+/// question when an indexing run's anonymous RSS stops falling after the run
+/// ends. `mallinfo2` answers it directly.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AllocatorStats {
+    /// Bytes handed out by the allocator and not yet freed.
+    pub in_use_bytes: usize,
+    /// Bytes the allocator holds free, including `keep_cost`.
+    pub free_retained_bytes: usize,
+    /// Bytes in mmap'd chunks, which leave the heap when freed.
+    pub mmap_bytes: usize,
+    /// The allocator's own trimming margin.
+    pub keep_cost_bytes: usize,
+    /// Total heap bytes the allocator manages.
+    pub arena_bytes: usize,
+}
+
+#[repr(C)]
+struct MallInfo2 {
+    arena: usize,
+    ordblks: usize,
+    smblks: usize,
+    hblkhd: usize,
+    usmblks: usize,
+    fsmblks: usize,
+    uordblks: usize,
+    fordblks: usize,
+    keepcost: usize,
+}
+
+type MallInfo2Fn = unsafe extern "C" fn() -> MallInfo2;
+
+unsafe extern "C" {
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+}
+
+/// Reads glibc's allocator counters.
+///
+/// `mallinfo2` arrived in glibc 2.33 while this project's release target is
+/// 2.31, so the symbol is resolved at runtime: where it is absent this returns
+/// `None` and the caller records nothing. `mallinfo` cannot substitute — its
+/// fields are 32-bit and wrap past 2 GiB, which is the range being measured.
+#[must_use]
+pub fn allocator_stats() -> Option<AllocatorStats> {
+    // glibc defines RTLD_DEFAULT as the null handle.
+    let symbol = unsafe { dlsym(std::ptr::null_mut(), c"mallinfo2".as_ptr()) };
+    if symbol.is_null() {
+        return None;
+    }
+    // `dlsym` returns a symbol address; the cast to the exact signature is the
+    // caller's responsibility, and this is the documented signature of
+    // `struct mallinfo2 mallinfo2(void)`.
+    let mallinfo2: MallInfo2Fn = unsafe { std::mem::transmute(symbol) };
+    let info = unsafe { mallinfo2() };
+    Some(AllocatorStats {
+        in_use_bytes: info.uordblks,
+        free_retained_bytes: info.fordblks,
+        mmap_bytes: info.hblkhd,
+        keep_cost_bytes: info.keepcost,
+        arena_bytes: info.arena,
+    })
+}

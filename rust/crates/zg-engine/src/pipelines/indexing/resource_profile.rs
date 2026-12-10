@@ -88,6 +88,20 @@ fn record(event: &str, details: Value, include_smaps: bool) {
         "io".to_owned(),
         read_proc_fields("/proc/self/io", IO_FIELDS),
     );
+    // The allocator's own view: `RssAnon` cannot separate memory the run still
+    // needs from memory it freed and the allocator kept.
+    if let Some(stats) = zg_zvec_fp16::allocator_stats() {
+        process.insert(
+            "allocator".to_owned(),
+            json!({
+                "in_use_bytes": stats.in_use_bytes,
+                "free_retained_bytes": stats.free_retained_bytes,
+                "mmap_bytes": stats.mmap_bytes,
+                "keep_cost_bytes": stats.keep_cost_bytes,
+                "arena_bytes": stats.arena_bytes,
+            }),
+        );
+    }
     if include_smaps {
         process.insert(
             "smaps_rollup".to_owned(),
