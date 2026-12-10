@@ -220,3 +220,127 @@ the clear second front, and the single forced-seal/optimize step
 (60 s) is visible now that the other stages shrank. FTS and hybrid
 queries verified against the freshly built Ricons index.
 Receipts: `~/.cache/zvec-grep/co-resident-20261210/ricons-bulk-{stdout.log,profile.jsonl}`.
+
+## 9. Handoff 2026-12-10 (session switch) — read this first
+
+State: **paused by owner decision. Nothing in flight.** Items 1-4 of the
+post-investigation plan are implemented and committed; the structural
+items are diagnosed but NOT implemented. Next action requires owner
+choice (see "Open decisions").
+
+### HEAD and commits (local only, NOT pushed)
+
+`main` @ `bf980de9`, ahead of origin by 14 commits (8 from before this
+round + 6 new). Tree clean. New commits this round:
+
+- `03119b81` fix(indexing): drain commit budget after flush (+ count flushes/texts, `documents`->`native_rows`)
+- `7300d003` perf(indexing): dedup without whole-batch clone/serde key; O(F+R) vector reuse
+- `1563d492` fix(extraction): walk entity bodies for nested functions (restricted descent)
+- `704c15f5` fix(extraction): fall back on ERROR-node trees (+ `code_parse_error_fallbacks` counter)
+- `3e3aad86` feat(native): scalar bulk batching level 1 (patch 0012)
+- `6d038218` + `598c3d11` docs: investigation updates (measurements, WAL correction, recall correction)
+- `93f52d0a` docs(native): scalar level-2 cumulative rotation builder DESIGN (not implemented)
+- `bf980de9` docs(perf): Ricons e2e after fixes
+
+Investigation record: `rust/docs/investigation-20261210-embedding-parser-fts-scalar-commit.md` (§1-11).
+Scalar L2 design: `rust/docs/scalar-bulk-builder-design-20261210.md`.
+
+### Verification state (all with dist SDK sha ff1ed13628977c04)
+
+- extraction tests: 75 passed. pipelines::indexing: 112 passed (serial).
+- engine_storage: 17 passed. noop_fast_path: 11 passed.
+- Subset (Esign_NET8, 117k docs): insert_scalar 1.33s -> 1.02s (patch 0012);
+  fresh index 14s wall; FTS/hybrid/status queries verified.
+- Ricons e2e (fresh build, index-only, 20 workers, single run):
+  pass 482.1s (was 483.0s — within noise); commit 221.2s/2129 flushes
+  (was 254.8s); embedding 360.6s aggregate; prepare 175.3s (ast_walk
+  82.1s, up because parser now walks entity bodies; entities +2.3%);
+  seal 68.4s; wake p50/p99 1.16ms/1.96ms. Numbers in investigation §11.
+  **Caveat: single run, host had browser load — deltas <10% are noise.**
+  Owner's assessment stands: no measured change so far has clear impact
+  on total wall; the drain fix is a real logic bug but its time effect
+  is within noise at total level.
+
+### Why wall is high — attribution (subset thread-CPU sampling)
+
+`/usr/bin/time`: 45.8s user + 0.7s sys over 16.3s wall (~2.85 cores on a
+20-core box). Per-thread sampler (`/tmp/thread_sampler.py`, ephemeral):
+- One unnamed thread (driver) = 11.85s CPU = 36% of all CPU. All native
+  commit work runs synchronously on it (flush on driver under write lock).
+- 20 prepare workers ~0.9s each (~18s total, ~40% utilized — admission
+  trickles through the driver loop).
+- Embedding compute pool (`zg-model-comput`, 12 threads): **1.34s total**.
+  `index_embedding` aggregate is wait accounting (scheduler concurrency
+  gate = 2, batch trickle, driver-side split/apply), not compute.
+- rocksdb:high 1.47s.
+gdb stack sampling FAILED (attach produced 138-byte logs — ptrace
+restricted); thread-CPU evidence is sufficient for the conclusion:
+**wall is bounded by serialization through the single RunState driver
+loop + synchronous commit flush on the driver**, not by any single
+algorithm. Remaining perf items (AST walk allocations, FTS finish
+flush volume, scalar background merge materialization) are off the
+critical path until decoupling lands.
+
+### Key decisions/corrections on record
+
+- Parser descent restricted to Function-classified nested entities
+  (JS local-var non-expansion preserved by design test).
+- ERROR-tree fallback triggers on ERROR-kind node, not `has_error()`
+  (MISSING-only trees extract normally).
+- Scalar level 2 = cumulative rotation builder (Get-OR-Put supersets at
+  rotation, window-bounded RAM, reader/format unchanged). Per-block
+  direct Put would overwrite earlier blocks (one scalar DB per segment).
+- Tokenizers: jieba search/mix/standard within noise on insert; recall
+  spot-checks identical. Keep jieba/search. No schema change.
+- RocksdbContext already sets `disableWAL=true` everywhere — no WAL
+  amplification exists; earlier doc claims corrected inline.
+
+### Artifacts and environment
+
+- Dist SDK: `dist/native/linux-x86_64/libzvec_c_api.so` sha `ff1ed136...`,
+  stamp `bd905e91...` (build.sh --check OK). Stale .so copy in shared
+  target dir was deleted — keep exactly one SDK copy (dist).
+- Native profile tree: `.local/native/zvec-native-profile` @ stage E
+  `a0c2d0e` (scalar patch committed there; temp spans reverted).
+- Build clone `.cache/zvec-8f6d600...` is DIRTY with patches 0001-0012
+  applied. Before any rebuild: `git checkout -f <pin>` +
+  `git clean -fdx -e build-native`, then docker recipe (must include
+  `ccache` in apt list; static OpenSSL flags; see daily memory).
+- Ricons index at `/home/masis/itc/Ricons/.zvec-grep/index` was freshly
+  rebuilt this round and verified queryable. Pre-0012 backup deleted.
+- Ephemeral analysis scripts in /tmp: `agg.py`, `thread_sampler.py`,
+  `attr_driver.py` (may not survive; recreate from git history if needed).
+- Worktrees: main + `zvec-grep-batched-readback-20261206` (DIRTY,
+  someone else's WIP — do not touch/remove).
+- Disk 95% full (~26G free) — watch before large builds/indexes.
+
+### Test invocation that works
+
+```
+env -u ZVEC_PI_OBSERVABILITY -u ZVEC_GREP_OBSERVABILITY_HOME \
+  -u ZVEC_GREP_OBSERVABILITY_MODE -u ZVEC_GREP_OBSERVABILITY_CAPTURE \
+  ZVEC_JIEBA_DICT_DIR=$PWD/native/prebuilt/jieba-dict \
+  ZVEC_LIB_DIR=$PWD/dist/native/linux-x86_64 \
+  CARGO_TARGET_DIR=/home/masis/.cache/zvec-grep/rust-target-recovered-20261105 \
+  cargo test -p zg-engine --lib <filter> -- --test-threads=1
+```
+(native-touching suites serial; shared target dir may serialize with
+other lanes' cargo builds.)
+
+### Open decisions (owner)
+
+1. Push the 14 local commits? (not pushed yet)
+2. Start driver decoupling (item 6: commit flush off the driver thread
+   behind the Budget-bounded queue; feed embedding futures continuously)?
+   Paul's proposed order: (1) decouple driver [Rust], (2) lift embedding
+   concurrency-2 gate for local model, (3) native parallel commit
+   (redesign — only if 1-2 leave commit thread as the ceiling).
+3. Scalar level-2: implement cumulative rotation builder, or first
+   measure background compaction CPU at Ricons scale to justify it?
+4. Ricons e2e rerun to confirm deltas (current numbers are single-run)?
+
+### Exact next authorized action
+
+None until owner picks from Open decisions. When picked: implement in
+logical commits, focused tests only during work, rebuild+benchmark
+after native changes, per standing instructions.
