@@ -300,6 +300,9 @@ struct Model2VecResolvedArtifacts {
 
 trait TokenizerRuntime: Send + Sync {
     fn encode(&self, text: &str) -> Result<Vec<u32>, ModelError>;
+    // Kept for the tokenizer parity tests; production embeds tok­enize per text
+    // inside the fused pooling pass.
+    #[allow(dead_code)]
     fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
         texts.par_iter().map(|text| self.encode(text)).collect()
     }
@@ -479,19 +482,25 @@ fn embed_model2vec_texts(
 ) -> Result<EmbeddingResult, ModelError> {
     check_cancelled(signal)?;
     let unknown_token_id = tokenizer.unknown_token_id();
-    let encodings = tokenizer.encode_batch(texts)?;
-    let per_text = encodings
-        .into_par_iter()
+    // One parallel pass per text: encode, pool and normalize fused. The
+    // previous two-phase shape materialized every text's token ids for the
+    // whole batch before pooling started, idling the pool at the phase
+    // barrier and paying a second allocation per text for the filtered id
+    // list. Fusing keeps the arithmetic identical — same ids, same order,
+    // same f64 accumulation — so results are unchanged bit for bit.
+    let per_text = texts
+        .par_iter()
         .enumerate()
-        .map(|(index, encoded)| {
+        .map(|(index, text)| {
             check_cancelled(signal)?;
+            let encoded = tokenizer.encode(text)?;
             let was_truncated = encoded.len() > max_input_tokens;
-            let token_ids = encoded
-                .into_iter()
-                .take(max_input_tokens)
-                .filter(|token_id| Some(*token_id) != unknown_token_id)
-                .collect::<Vec<_>>();
-            let vector = embed_static_token_list(&token_ids, table, normalize)?;
+            let vector = pool_token_ids(
+                encoded.iter().take(max_input_tokens),
+                unknown_token_id,
+                table,
+                normalize,
+            )?;
             Ok((index, vector, was_truncated))
         })
         .collect::<Vec<Result<_, ModelError>>>();
@@ -500,25 +509,34 @@ fn embed_model2vec_texts(
     let mut truncated = Vec::new();
     for result in per_text {
         let (index, vector, was_truncated) = result?;
-        vectors.push(vector);
         if was_truncated {
             truncated.push(index);
         }
+        vectors.push(vector);
     }
     check_cancelled(signal)?;
     Ok(EmbeddingResult { vectors, truncated })
 }
 
-fn embed_static_token_list(
-    token_ids: &[u32],
+/// Mean-pools the embedding rows of `token_ids` into one normalized vector.
+///
+/// Accumulation stays f64: the narrowing to f32 happens once at the end, which
+/// is the parity contract with the reference implementation (see
+/// `js_number_to_float32`). Unknown tokens are skipped by the caller-visible
+/// `take`/`filter` order of the previous implementation: truncation applies
+/// first, then unknown ids drop out and do not count toward the mean.
+fn pool_token_ids<'a>(
+    token_ids: impl Iterator<Item = &'a u32>,
+    unknown_token_id: Option<u32>,
     table: &StaticEmbeddingTable,
     normalize: bool,
 ) -> Result<Vec<f32>, ModelError> {
     let mut vector = vec![0.0_f64; table.dimension];
-    if token_ids.is_empty() {
-        return Ok(vec![0.0; table.dimension]);
-    }
+    let mut count = 0_usize;
     for &token_id in token_ids {
+        if Some(token_id) == unknown_token_id {
+            continue;
+        }
         let row = usize::try_from(token_id)
             .map_err(|_| out_of_range_token_error(token_id, table.rows))?;
         if row >= table.rows {
@@ -530,9 +548,13 @@ fn embed_static_token_list(
         for (column, value) in vector.iter_mut().enumerate() {
             *value += f64::from(table.values[start + column]);
         }
+        count += 1;
+    }
+    if count == 0 {
+        return Ok(vec![0.0; table.dimension]);
     }
     let divisor = f64::from(
-        u32::try_from(token_ids.len())
+        u32::try_from(count)
             .map_err(|_| ModelError::internal("Model2Vec token count exceeds u32"))?,
     );
     let mut squared_norm = 0.0_f64;
