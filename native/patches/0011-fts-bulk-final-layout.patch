@@ -1,0 +1,695 @@
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 4c2d2b8..e4d1674 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -13,8 +13,12 @@
+ // limitations under the License.
+ 
+ #include "fts_column_indexer.h"
++#include <algorithm>
++#include <charconv>
+ #include <chrono>
++#include <cstdio>
+ #include <cstring>
++#include <filesystem>
+ #include <queue>
+ #include <thread>
+ #include <unordered_map>
+@@ -81,7 +85,7 @@ Result<void> FtsColumnIndexer::open_reader(
+   // legitimately has no stats yet and falls back to zero below.
+   auto load_stats_ret = scorer_->load_segment_stats(field_name, ctx, stat_cf);
+   if (load_stats_ret != 0) {
+-    if (doc_len_cf == nullptr) {
++    if (doc_len_cf == nullptr && !bulk_mode_) {
+       return tl::make_unexpected(Status::InternalError(
+           "FtsColumnIndexer failed to load segment stats. field=", field_name));
+     }
+@@ -107,7 +111,8 @@ Result<void> FtsColumnIndexer::open(FieldSchema::Ptr field_meta,
+                                     rocksdb::ColumnFamilyHandle *term_freq_cf,
+                                     rocksdb::ColumnFamilyHandle *max_tf_cf,
+                                     rocksdb::ColumnFamilyHandle *doc_len_cf,
+-                                    rocksdb::ColumnFamilyHandle *stat_cf) {
++                                    rocksdb::ColumnFamilyHandle *stat_cf,
++                                    bool bulk_mode) {
+   if (!field_meta || !ctx) {
+     return tl::make_unexpected(
+         Status::InvalidArgument("FtsColumnIndexer: null field_meta or ctx"));
+@@ -130,6 +135,7 @@ Result<void> FtsColumnIndexer::open(FieldSchema::Ptr field_meta,
+         field_meta->name(), " err=", pipeline_result.error().message()));
+   }
+ 
++  bulk_mode_ = bulk_mode;
+   field_meta_ = std::move(field_meta);
+   tokenizer_pipeline_ = std::move(pipeline_result.value());
+   fts_params_ = fts_param;
+@@ -147,6 +153,14 @@ Result<void> FtsColumnIndexer::open(FieldSchema::Ptr field_meta,
+ // ============================================================
+ 
+ Result<void> FtsColumnIndexer::close() {
++  if (bulk_mode_ && !bulk_finished_) {
++    for (const auto &run : bulk_runs_) {
++      std::remove(run.c_str());
++    }
++    bulk_runs_.clear();
++    bulk_terms_.clear();
++    bulk_positions_.clear();
++  }
+   if (!opened_.load()) {
+     return tl::make_unexpected(Status::InternalError(
+         "FtsColumnIndexer::close: not opened. field=", field_name_));
+@@ -617,6 +631,10 @@ Result<void> FtsColumnIndexer::insert(uint64_t seg_doc_id,
+         "FtsColumnIndexer::insert: field is sealed. field=", field_name_));
+   }
+ 
++  if (bulk_mode_) {
++    return insert_bulk(seg_doc_id, text);
++  }
++
+   // Tokenize
+   std::vector<Token> tokens = tokenizer_pipeline_->process(text);
+   const uint32_t doc_len = static_cast<uint32_t>(tokens.size());
+@@ -699,7 +717,15 @@ Result<void> FtsColumnIndexer::insert(uint64_t seg_doc_id,
+ }
+ 
+ Result<void> FtsColumnIndexer::flush() {
+-  // safe access check
++  if (bulk_mode_) {
++    // Segment flush cycles must not finalize the builder (more documents
++    // follow for this segment); they only bound memory by spilling.
++    // Statistics are written by bulk_finish() at seal.
++    if (bulk_est_bytes_ > kBulkBudgetBytes) {
++      return bulk_spill();
++    }
++    return {};
++  }
+ 
+   if (!stat_cf_) {
+     return {};
+@@ -736,7 +762,370 @@ Result<void> FtsColumnIndexer::flush() {
+ // BitPacked conversion (called by MutableSegment::dump_fts_column_indexers)
+ // ============================================================
+ 
++
++// ============================================================
++// Bulk write path (fresh builds): accumulate, spill, write final layout
++// ============================================================
++
++namespace {
++
++bool write_u32(std::FILE *out, uint32_t value) {
++  return std::fwrite(&value, sizeof(value), 1, out) == 1;
++}
++
++bool read_u32(std::FILE *in, uint32_t *value) {
++  return std::fread(value, sizeof(*value), 1, in) == 1;
++}
++
++}  // namespace
++
++std::string FtsColumnIndexer::bulk_marker_key(const std::string &field_name) {
++  return field_name + "$bulk";
++}
++
++// Adopt run files written by an earlier bulk session of this segment
++// (close/reopen without an intervening seal). Runs are adopted in sequence
++// order; the k-way merge at finish is order-independent across runs.
++void FtsColumnIndexer::adopt_bulk_runs(const std::string &dir) {
++  bulk_spill_dir_ = dir;
++  std::error_code ec;
++  if (!std::filesystem::is_directory(dir, ec)) {
++    return;
++  }
++  std::vector<std::pair<uint32_t, std::string>> runs;
++  for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
++    const std::string name = entry.path().filename().string();
++    if (name.compare(0, 4, "run_") != 0 ||
++        name.compare(name.size() - 4, 4, ".bin") != 0) {
++      continue;
++    }
++    const auto seq = std::from_chars(name.data() + 4, name.data() + name.size() - 4,
++                                     bulk_run_seq_);
++    if (seq.ec == std::errc()) {
++      runs.emplace_back(bulk_run_seq_, entry.path().string());
++    }
++  }
++  std::sort(runs.begin(), runs.end());
++  for (auto &[seq, path] : runs) {
++    bulk_runs_.push_back(std::move(path));
++    bulk_run_seq_ = seq + 1;
++  }
++}
++
++Result<void> FtsColumnIndexer::insert_bulk(uint64_t seg_doc_id,
++                                           const std::string &text) {
++  std::vector<Token> tokens = tokenizer_pipeline_->process(text);
++  const uint32_t doc_len = static_cast<uint32_t>(tokens.size());
++
++  std::unordered_map<std::string, std::vector<uint32_t>> term_positions;
++  term_positions.reserve(tokens.size() * 2 + 1);
++  for (const auto &token : tokens) {
++    term_positions[token.text].push_back(token.position);
++  }
++
++  const uint32_t doc_id_32 = static_cast<uint32_t>(seg_doc_id);
++  for (auto &[term, positions] : term_positions) {
++    auto &entries = bulk_terms_[term];
++    BulkEntry entry;
++    entry.doc_id = doc_id_32;
++    entry.tf = static_cast<uint32_t>(positions.size());
++    entry.doc_len = doc_len;
++    entry.pos_off = static_cast<uint32_t>(bulk_positions_.size());
++    entry.pos_cnt = static_cast<uint32_t>(positions.size());
++    bulk_positions_.insert(bulk_positions_.end(), positions.begin(),
++                           positions.end());
++    entries.push_back(entry);
++    bulk_est_bytes_ += term.size() + sizeof(BulkEntry) +
++                       positions.size() * sizeof(uint32_t) +
++                       (entries.size() == 1 ? 64 : 0);
++  }
++
++  const uint64_t new_total_docs =
++      total_docs_.fetch_add(1, std::memory_order_relaxed) + 1;
++  const uint64_t new_total_tokens =
++      total_tokens_.fetch_add(doc_len, std::memory_order_relaxed) + doc_len;
++  if (scorer_) {
++    scorer_->update_stats(new_total_docs, new_total_tokens);
++  }
++  if (doc_len > 0) {
++    uint32_t cur = min_doc_len_.load(std::memory_order_relaxed);
++    while (doc_len < cur &&
++           !min_doc_len_.compare_exchange_weak(cur, doc_len,
++                                               std::memory_order_relaxed)) {
++    }
++  }
++
++  if (bulk_est_bytes_ > kBulkBudgetBytes) {
++    return bulk_spill();
++  }
++  return {};
++}
++
++Result<void> FtsColumnIndexer::bulk_spill() {
++  if (bulk_terms_.empty()) {
++    return {};
++  }
++  std::error_code ec;
++  std::filesystem::create_directories(bulk_spill_dir_, ec);
++  if (ec) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk spill: cannot create run dir. field=",
++        field_name_, " err=", ec.message()));
++  }
++  const std::string run_path = bulk_spill_dir_ + "/run_" +
++                               std::to_string(bulk_run_seq_++) + ".bin";
++  std::FILE *out = std::fopen(run_path.c_str(), "wb");
++  if (!out) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk spill: cannot open run file. field=",
++        field_name_, " path=", run_path));
++  }
++  std::setvbuf(out, nullptr, _IOFBF, 1 << 20);
++
++  std::vector<const std::string *> terms;
++  terms.reserve(bulk_terms_.size());
++  for (const auto &[term, entries] : bulk_terms_) {
++    (void)entries;
++    terms.push_back(&term);
++  }
++  std::sort(terms.begin(), terms.end(),
++            [](const std::string *left, const std::string *right) {
++              return *left < *right;
++            });
++
++  bool ok = true;
++  for (const std::string *term_ptr : terms) {
++    auto &entries = bulk_terms_[*term_ptr];
++    std::sort(entries.begin(), entries.end(),
++              [](const BulkEntry &left, const BulkEntry &right) {
++                return left.doc_id < right.doc_id;
++              });
++    const uint32_t term_len = static_cast<uint32_t>(term_ptr->size());
++    for (const auto &entry : entries) {
++      ok = write_u32(out, term_len) &&
++           std::fwrite(term_ptr->data(), 1, term_len, out) == term_len &&
++           write_u32(out, entry.doc_id) && write_u32(out, entry.tf) &&
++           write_u32(out, entry.doc_len) && write_u32(out, entry.pos_cnt) &&
++           std::fwrite(bulk_positions_.data() + entry.pos_off,
++                       sizeof(uint32_t), entry.pos_cnt, out) ==
++               entry.pos_cnt;
++      if (!ok) {
++        break;
++      }
++    }
++    if (!ok) {
++      break;
++    }
++  }
++  if (std::fclose(out) != 0) {
++    ok = false;
++  }
++  if (!ok) {
++    std::remove(run_path.c_str());
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk spill: write failed. field=", field_name_,
++        " path=", run_path));
++  }
++  bulk_runs_.push_back(run_path);
++  bulk_terms_.clear();
++  bulk_positions_.clear();
++  bulk_est_bytes_ = 0;
++  return {};
++}
++
++Result<void> FtsColumnIndexer::bulk_finish() {
++  if (bulk_finished_) {
++    return {};
++  }
++  if (!ctx_ || !postings_cf_ || !positions_cf_ || !stat_cf_ || !scorer_) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk_finish: not opened. field=", field_name_));
++  }
++  if (!bulk_terms_.empty()) {
++    auto spill_ret = bulk_spill();
++    if (!spill_ret.has_value()) {
++      return spill_ret;
++    }
++  }
++
++  const uint64_t total_docs = total_docs_.load(std::memory_order_relaxed);
++  const uint64_t total_tokens = total_tokens_.load(std::memory_order_relaxed);
++  scorer_->update_stats(total_docs, total_tokens);
++
++  struct RunReader {
++    std::FILE *file{nullptr};
++    std::string term;
++    BulkEntry entry{};
++    std::vector<uint32_t> positions;
++    bool valid{false};
++
++    bool advance() {
++      uint32_t term_len = 0;
++      if (!read_u32(file, &term_len)) {
++        valid = false;
++        return false;
++      }
++      term.assign(term_len, '\0');
++      if (term_len > 0 &&
++          std::fread(term.data(), 1, term_len, file) != term_len) {
++        valid = false;
++        return false;
++      }
++      uint32_t pos_cnt = 0;
++      const bool head_ok = read_u32(file, &entry.doc_id) &&
++                           read_u32(file, &entry.tf) &&
++                           read_u32(file, &entry.doc_len) &&
++                           read_u32(file, &pos_cnt);
++      if (!head_ok) {
++        valid = false;
++        return false;
++      }
++      positions.assign(pos_cnt, 0);
++      if (pos_cnt > 0 &&
++          std::fread(positions.data(), sizeof(uint32_t), pos_cnt, file) !=
++              pos_cnt) {
++        valid = false;
++        return false;
++      }
++      entry.pos_cnt = pos_cnt;
++      valid = true;
++      return true;
++    }
++  };
++
++  std::vector<RunReader> readers;
++  readers.reserve(bulk_runs_.size());
++  bool merge_ok = true;
++  for (const auto &run_path : bulk_runs_) {
++    RunReader reader;
++    reader.file = std::fopen(run_path.c_str(), "rb");
++    if (!reader.file) {
++      merge_ok = false;
++      break;
++    }
++    std::setvbuf(reader.file, nullptr, _IOFBF, 1 << 20);
++    reader.advance();
++    readers.push_back(std::move(reader));
++  }
++
++  rocksdb::WriteBatch batch;
++  size_t batch_bytes = 0;
++  auto flush_batch = [&]() -> bool {
++    if (batch.Count() == 0) {
++      return true;
++    }
++    const bool ok =
++        ctx_->db_->Write(ctx_->write_opts_, &batch).ok();
++    batch.Clear();
++    batch_bytes = 0;
++    return ok;
++  };
++
++  struct CursorCmp {
++    const std::vector<RunReader> *readers;
++    bool operator()(size_t left, size_t right) const {
++      const RunReader &a = (*readers)[left];
++      const RunReader &b = (*readers)[right];
++      if (a.term != b.term) {
++        return a.term > b.term;
++      }
++      return a.entry.doc_id > b.entry.doc_id;
++    }
++  };
++  std::priority_queue<size_t, std::vector<size_t>, CursorCmp> heap{
++      CursorCmp{&readers}};
++  for (size_t i = 0; i < readers.size(); ++i) {
++    if (readers[i].valid) {
++      heap.push(i);
++    }
++  }
++
++  std::vector<uint32_t> doc_ids;
++  std::vector<uint32_t> tfs;
++  std::vector<uint32_t> doc_lens;
++  while (merge_ok && !heap.empty()) {
++    const std::string term = readers[heap.top()].term;
++    doc_ids.clear();
++    tfs.clear();
++    doc_lens.clear();
++    while (!heap.empty() && readers[heap.top()].term == term) {
++      const size_t src = heap.top();
++      heap.pop();
++      RunReader &reader = readers[src];
++      doc_ids.push_back(reader.entry.doc_id);
++      tfs.push_back(reader.entry.tf);
++      doc_lens.push_back(reader.entry.doc_len);
++      batch.Put(positions_cf_, make_doc_term_key(term, reader.entry.doc_id),
++                encode_positions(reader.positions));
++      batch_bytes += term.size() +
++                     reader.positions.size() * sizeof(uint32_t) + 64;
++      reader.advance();
++      if (reader.valid) {
++        heap.push(src);
++      }
++    }
++    std::string packed = BitPackedPostingList::encode(
++        doc_ids.data(), tfs.data(), doc_lens.data(), doc_ids.size(),
++        doc_ids.size(), *scorer_);
++    batch.Put(postings_cf_, term, packed);
++    batch_bytes += packed.size() + term.size();
++    if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
++      merge_ok = false;
++      break;
++    }
++  }
++  if (merge_ok && !flush_batch()) {
++    merge_ok = false;
++  }
++
++  for (auto &reader : readers) {
++    if (reader.file) {
++      std::fclose(reader.file);
++      reader.file = nullptr;
++    }
++  }
++  for (const auto &run_path : bulk_runs_) {
++    std::remove(run_path.c_str());
++  }
++  bulk_runs_.clear();
++
++  if (!merge_ok) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk_finish: merge/write failed. field=",
++        field_name_));
++  }
++
++  auto stat_status = ctx_->db_->Put(ctx_->write_opts_, stat_cf_,
++                                    make_total_docs_key(field_name_),
++                                    encode_uint64_value(total_docs));
++  if (!stat_status.ok()) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk_finish: total_docs put failed. field=",
++        field_name_, " status=", stat_status.ToString()));
++  }
++  stat_status = ctx_->db_->Put(ctx_->write_opts_, stat_cf_,
++                               make_total_tokens_key(field_name_),
++                               encode_uint64_value(total_tokens));
++  if (!stat_status.ok()) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk_finish: total_tokens put failed. field=",
++        field_name_, " status=", stat_status.ToString()));
++  }
++  auto flush_status = ctx_->flush();
++  if (!flush_status.ok()) {
++    return tl::make_unexpected(
++        Status::InternalError("FtsColumnIndexer bulk_finish: flush failed. field=",
++                              field_name_, " status=", flush_status.message()));
++  }
++
++  bulk_finished_ = true;
++  return {};
++}
++
+ Result<void> FtsColumnIndexer::convert_postings_to_bitpacked() {
++  if (bulk_mode_) {
++    return bulk_finish();
++  }
+   if (!ctx_) {
+     return tl::make_unexpected(Status::InternalError(
+         "FtsColumnIndexer: not opened. field=", field_name_));
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.h b/src/db/index/column/fts_column/fts_column_indexer.h
+index 71b437c..7bd3fbd 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -19,6 +19,7 @@
+ #include <limits>
+ #include <memory>
+ #include <string>
++#include <unordered_map>
+ #include <vector>
+ #include <zvec/db/schema.h>
+ #include <zvec/db/status.h>
+@@ -78,7 +79,8 @@ class FtsColumnIndexer {
+                     rocksdb::ColumnFamilyHandle *term_freq_cf,
+                     rocksdb::ColumnFamilyHandle *max_tf_cf,
+                     rocksdb::ColumnFamilyHandle *doc_len_cf,
+-                    rocksdb::ColumnFamilyHandle *stat_cf);
++                    rocksdb::ColumnFamilyHandle *stat_cf,
++                    bool bulk_mode = false);
+ 
+   /*! Initialize for read-only (immutable / standalone reader path).
+    *  No tokenizer is acquired; insert() will fail if called.
+@@ -130,6 +132,19 @@ class FtsColumnIndexer {
+    */
+   void reset_side_cfs();
+ 
++  bool bulk_mode() const {
++    return bulk_mode_;
++  }
++
++  void set_bulk_spill_dir(std::string dir) {
++    bulk_spill_dir_ = std::move(dir);
++  }
++
++  // Adopt spill runs left by a previous (unsealed) bulk session in dir.
++  void adopt_bulk_runs(const std::string &dir);
++
++  static std::string bulk_marker_key(const std::string &field_name);
++
+   // -----------------------------------------------------------------
+   // Write
+   // -----------------------------------------------------------------
+@@ -201,6 +216,19 @@ class FtsColumnIndexer {
+   std::vector<rocksdb::PinnableSlice> batch_get_postings(
+       const std::vector<rocksdb::Slice> &terms) const;
+ 
++  // --- Bulk write path (fresh builds) ---
++  Result<void> insert_bulk(uint64_t seg_doc_id, const std::string &text);
++  Result<void> bulk_spill();
++  Result<void> bulk_finish();
++
++  struct BulkEntry {
++    uint32_t doc_id;
++    uint32_t tf;
++    uint32_t doc_len;
++    uint32_t pos_off;
++    uint32_t pos_cnt;
++  };
++
+   // --- Write helpers ---
+   static void encode_varint(uint32_t value, std::string *output);
+   static std::string encode_positions(const std::vector<uint32_t> &positions);
+@@ -228,6 +256,20 @@ class FtsColumnIndexer {
+   // doc_len when computing the WAND max_score for Roaring-format postings.
+   std::atomic<uint32_t> min_doc_len_{std::numeric_limits<uint32_t>::max()};
+ 
++  // Bulk mode: postings accumulate in memory (bounded, spilling sorted runs
++  // to disk) and are written once, in final BitPacked layout, at seal.
++  // The mutable side CFs ($TF/$MAX_TF/$DOC_LEN) are never created or read.
++  bool bulk_mode_{false};
++  bool bulk_finished_{false};
++  std::unordered_map<std::string, std::vector<BulkEntry>> bulk_terms_;
++  std::vector<uint32_t> bulk_positions_;
++  size_t bulk_est_bytes_{0};
++  std::string bulk_spill_dir_;
++  std::vector<std::string> bulk_runs_;
++  uint32_t bulk_run_seq_{0};
++  static constexpr size_t kBulkBudgetBytes = 64u << 20;
++  static constexpr size_t kBulkBatchBytes = 16u << 20;
++
+   std::atomic<bool> opened_{false};
+ 
+   // --- Write-path statistics ---
+diff --git a/src/db/index/column/fts_column/fts_indexer.cc b/src/db/index/column/fts_column/fts_indexer.cc
+index 1b2cfe8..b013a03 100644
+--- a/src/db/index/column/fts_column/fts_indexer.cc
++++ b/src/db/index/column/fts_column/fts_indexer.cc
+@@ -27,9 +27,10 @@ FtsIndexer::~FtsIndexer() {
+ 
+ FtsIndexer::Ptr FtsIndexer::CreateAndOpen(const std::string &working_dir,
+                                           const FieldSchemaPtrList &fts_fields,
+-                                          bool create, bool read_only) {
++                                          bool create, bool read_only,
++                                          bool bulk_mode) {
+   auto indexer = std::make_shared<FtsIndexer>(working_dir);
+-  auto s = indexer->open(fts_fields, create, read_only);
++  auto s = indexer->open(fts_fields, create, read_only, bulk_mode);
+   if (!s.ok()) {
+     return nullptr;
+   }
+@@ -37,7 +38,7 @@ FtsIndexer::Ptr FtsIndexer::CreateAndOpen(const std::string &working_dir,
+ }
+ 
+ Status FtsIndexer::open(const FieldSchemaPtrList &fts_fields, bool create,
+-                        bool read_only) {
++                        bool read_only, bool bulk_mode) {
+   if (fts_fields.empty()) {
+     return Status::OK();
+   }
+@@ -56,7 +57,9 @@ Status FtsIndexer::open(const FieldSchemaPtrList &fts_fields, bool create,
+     per_cf_merge_ops[name + kFtsMaxTfSuffix] =
+         std::make_shared<fts::FtsMaxTfMerge>();
+ 
+-    if (create) {
++    // Bulk mode writes the final layout directly: the mutable side CFs are
++    // never created, exactly like a segment that has already been sealed.
++    if (create && !bulk_mode) {
+       cf_names.push_back(name + kFtsTfSuffix);
+       cf_names.push_back(name + kFtsMaxTfSuffix);
+       cf_names.push_back(name + kFtsDocLenSuffix);
+@@ -95,8 +98,58 @@ Status FtsIndexer::open(const FieldSchemaPtrList &fts_fields, bool create,
+     auto *doc_len_cf = fts_ctx_->get_cf(name + kFtsDocLenSuffix);
+ 
+     auto indexer = std::make_shared<fts::FtsColumnIndexer>();
++    // Bulk-layout detection for reopen: a bulk-created DB has no side CFs.
++    // Sealed bulk segments carry stats and reopen as readers; unsealed ones
++    // (e.g. a trailing empty segment created by optimize rotation after the
++    // seal-all step) have neither stats nor postings. Segments from before
++    // the marker existed are recognized by the empty-postings shape.
++    bool bulk_reopen = false;
++    if (!create && bulk_mode == false && !term_freq_cf && postings_cf && stat_cf) {
++      std::string probe;
++      const bool has_marker =
++          fts_ctx_->db_
++              ->Get(fts_ctx_->read_opts_, stat_cf,
++                    fts::FtsColumnIndexer::bulk_marker_key(name), &probe)
++              .ok();
++      const bool has_stats =
++          fts_ctx_->db_
++              ->Get(fts_ctx_->read_opts_, stat_cf, fts::make_total_docs_key(name),
++                    &probe)
++              .ok();
++      if (!has_stats) {
++        if (has_marker) {
++          bulk_reopen = true;
++        } else {
++          std::unique_ptr<rocksdb::Iterator> iter(
++              fts_ctx_->db_->NewIterator(fts_ctx_->read_opts_, postings_cf));
++          iter->SeekToFirst();
++          bulk_reopen = !iter->Valid();
++        }
++      }
++    }
++    const bool use_bulk = (create && bulk_mode) || bulk_reopen;
++    if (use_bulk) {
++      indexer->set_bulk_spill_dir(working_dir_ + "/bulk_runs");
++    }
+     auto ret = indexer->open(field, fts_ctx_.get(), postings_cf, positions_cf,
+-                             term_freq_cf, max_tf_cf, doc_len_cf, stat_cf);
++                             term_freq_cf, max_tf_cf, doc_len_cf, stat_cf,
++                             use_bulk);
++    if (ret.has_value() && use_bulk) {
++      if (create && bulk_mode) {
++        // Mark the layout before any payload: presence of side CFs is the
++        // mutable path's "unsealed" signal, and bulk DBs never have them.
++        auto marker_status = fts_ctx_->db_->Put(
++            fts_ctx_->write_opts_, stat_cf,
++            fts::FtsColumnIndexer::bulk_marker_key(name), "1");
++        if (!marker_status.ok()) {
++          return Status::InternalError(
++              "FtsIndexer: failed to write bulk marker. field=", name);
++        }
++      }
++      if (bulk_reopen) {
++        indexer->adopt_bulk_runs(working_dir_ + "/bulk_runs");
++      }
++    }
+     if (!ret.has_value()) {
+       LOG_ERROR("FtsIndexer: FtsColumnIndexer::open failed for field[%s]: %s",
+                 name.c_str(), ret.error().message().c_str());
+@@ -104,8 +157,9 @@ Status FtsIndexer::open(const FieldSchemaPtrList &fts_fields, bool create,
+                                    ret.error().message());
+     }
+ 
+-    if (!term_freq_cf) {
++    if (!term_freq_cf && !indexer->bulk_mode()) {
+       // $TF is removed first when sealing; this field cannot accept writes.
++      // Bulk mode has no $TF by construction and accepts writes until seal.
+       indexer->reset_side_cfs();
+     }
+     indexers_[name] = indexer;
+@@ -292,6 +346,11 @@ Status FtsIndexer::seal(const std::string &field_name) {
+                                  field_name, " ", ret.error().message());
+   }
+ 
++  if (indexer->bulk_mode()) {
++    // Final layout was written directly; there are no side CFs to drop.
++    return Status::OK();
++  }
++
+   // Drop $TF first: its absence identifies completed conversion on recovery.
+   indexer->reset_side_cfs();
+   for (const auto &suffix : {kFtsTfSuffix, kFtsMaxTfSuffix, kFtsDocLenSuffix}) {
+@@ -327,7 +386,10 @@ Status FtsIndexer::seal_all() {
+   for (const auto &[name, indexer] : indexers_) {
+     indexer->reset_side_cfs();
+   }
+-  for (const auto &[name, _] : indexers_) {
++  for (const auto &[name, indexer] : indexers_) {
++    if (indexer->bulk_mode()) {
++      continue;
++    }
+     for (const auto &suffix :
+          {kFtsTfSuffix, kFtsMaxTfSuffix, kFtsDocLenSuffix}) {
+       if (auto status = fts_ctx_->drop_cf(name + suffix); !status.ok()) {
+diff --git a/src/db/index/column/fts_column/fts_indexer.h b/src/db/index/column/fts_column/fts_indexer.h
+index 3fd6f1f..fd74ab1 100644
+--- a/src/db/index/column/fts_column/fts_indexer.h
++++ b/src/db/index/column/fts_column/fts_indexer.h
+@@ -39,7 +39,7 @@ class FtsIndexer {
+   // failure.
+   static Ptr CreateAndOpen(const std::string &working_dir,
+                            const FieldSchemaPtrList &fts_fields, bool create,
+-                           bool read_only = false);
++                           bool read_only = false, bool bulk_mode = false);
+ 
+   // Get FtsColumnIndexer by field name.
+   fts::FtsColumnIndexerPtr get(const std::string &field_name) const;
+@@ -85,7 +85,7 @@ class FtsIndexer {
+   friend class FtsSealRetryTest;
+ 
+   Status open(const FieldSchemaPtrList &fts_fields, bool create,
+-              bool read_only);
++              bool read_only, bool bulk_mode = false);
+ 
+   std::string working_dir_;
+   std::shared_ptr<RocksdbContext> fts_ctx_;
