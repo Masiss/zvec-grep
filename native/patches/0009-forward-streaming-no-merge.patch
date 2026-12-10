@@ -1,0 +1,299 @@
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index 1b17591..d85ad57 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -4404,10 +4404,14 @@ Status SegmentImpl::init_memory_components() {
+         mem_path.c_str());
+     FileHelper::RemoveFile(mem_path);
+   }
++  // WAL-free writable collections are fresh bulk builds (the Rust port
++  // equates the two); their forward store streams and evicts instead of
++  // retaining every batch until block close.
+   memory_store_ = std::make_shared<MemForwardStore>(
+       collection_schema_, mem_path,
+       options_.enable_mmap_ ? FileFormat::IPC : FileFormat::PARQUET,
+-      options_.max_buffer_size_);
++      options_.max_buffer_size_,
++      !options_.enable_wal_ && !options_.read_only_);
+   auto s = memory_store_->open();
+   CHECK_RETURN_STATUS(s);
+ 
+@@ -4844,8 +4848,11 @@ Status SegmentImpl::open_fts_indexers(bool create) {
+   if (create) {
+     auto block_id = allocate_block_id();
+     auto fts_path = FileHelper::MakeFtsIndexPath(seg_path_, block_id);
++    // WAL-free writable segments are fresh bulk builds: their FTS indexers
++    // accumulate postings and write the final BitPacked layout at seal.
+     fts_indexer_ = FtsIndexer::CreateAndOpen(
+-        fts_path, collection_schema_->fts_fields(), true);
++        fts_path, collection_schema_->fts_fields(), true, false,
++        !options_.enable_wal_);
+     if (!fts_indexer_) {
+       return Status::InternalError("open_fts_indexers: create failed at [",
+                                    fts_path, "]");
+diff --git a/src/db/index/storage/memory_forward_store.cc b/src/db/index/storage/memory_forward_store.cc
+index 0220a88..41dda76 100644
+--- a/src/db/index/storage/memory_forward_store.cc
++++ b/src/db/index/storage/memory_forward_store.cc
+@@ -35,12 +35,13 @@ namespace zvec {
+ MemForwardStore::MemForwardStore(
+     const std::shared_ptr<CollectionSchema> &collection_schema,
+     const std::string &path, const FileFormat format,
+-    const uint32_t max_buffer_size)
++    const uint32_t max_buffer_size, bool bulk_mode)
+     : schema_(collection_schema),
+       path_(path),
+       format_(format),
+       max_cache_size_(max_buffer_size / 100),
+-      max_buffer_size_(max_buffer_size) {
++      max_buffer_size_(max_buffer_size),
++      bulk_mode_(bulk_mode) {
+   cache_.reserve(128);
+ }
+ 
+@@ -144,10 +145,19 @@ Status MemForwardStore::insert(const Doc &doc) {
+     return Status::InternalError("flush error: ", result.status().ToString());
+   }
+   auto batch = result.ValueOrDie();
+-  int64_t rb_size = MemorySize(*batch);
+-  batches_.push_back(batch);
+-
+-  total_rb_bytes_ = total_rb_bytes_ + (uint32_t)rb_size;
++  if (bulk_mode_) {
++    // Streamed straight to the block file and evicted: in a fresh build the
++    // in-memory copy has no reader before the persist store opens the file.
++    auto write_status = write_and_evict_batch(batch);
++    if (!write_status.ok()) {
++      return Status::InternalError(
++          "bulk forward write failed: ", write_status.message());
++    }
++  } else {
++    int64_t rb_size = MemorySize(*batch);
++    batches_.push_back(batch);
++    total_rb_bytes_ = total_rb_bytes_ + (uint32_t)rb_size;
++  }
+   cache_.clear();
+   total_cache_bytes_ = 0;
+ 
+@@ -174,8 +184,10 @@ bool MemForwardStore::locate_single_source(const std::vector<int> &indices,
+   }
+ 
+   // Row ids run over batches_ in order and then over the not-yet-batched
+-  // cache_, matching the order the full-store path below builds.
+-  int64_t base = 0;
++  // cache_, matching the order the full-store path below builds. In bulk
++  // mode the evicted prefix has already been written to the block file, so
++  // ids start after it; ids inside the evicted prefix simply do not locate.
++  int64_t base = bulk_mode_ ? evicted_rows_ : 0;
+   for (const auto &batch : batches_) {
+     if (indices[0] < base + batch->num_rows()) {
+       for (int idx : indices) {
+@@ -277,6 +289,15 @@ arrow::Result<TablePtr> MemForwardStore::convert_to_table(
+     return apply_row_and_column_selection(single_table, single_rows, columns);
+   }
+ 
++  if (bulk_mode_ && evicted_rows_ > 0) {
++    // The full-store path below would silently return only the resident
++    // suffix. Bulk stores are read through the persist store after finish;
++    // fail loudly instead of fabricating a partial table.
++    return arrow::Status::Invalid(
++        "MemForwardStore bulk mode: rows [0, ", evicted_rows_,
++        ") already streamed to the block file");
++  }
++
+   std::shared_ptr<arrow::RecordBatch> batch;
+   ARROW_ASSIGN_OR_RAISE(batch, convert_to_record_batch());
+   std::vector<std::shared_ptr<arrow::RecordBatch>> all_batches = batches_;
+@@ -312,6 +333,12 @@ Status MemForwardStore::flush() {
+       return status;
+     }
+ 
++    if (bulk_mode_) {
++      // append_cache_batch_locked already streamed the cache batch; there
++      // is no resident pending window (flushed_batches_ counts evicted
++      // batches that batches_ never contains).
++      return Status::OK();
++    }
+     first_batch = flushed_batches_;
+     if (first_batch > batches_.size()) {
+       return Status::InternalError("flushed batch count exceeds batch count");
+@@ -341,12 +368,36 @@ Status MemForwardStore::append_cache_batch_locked() {
+ 
+   auto cache_batch = result.ValueOrDie();
+   if (cache_batch->num_rows() > 0) {
+-    batches_.push_back(cache_batch);
++    if (bulk_mode_) {
++      auto write_status = write_and_evict_batch(cache_batch);
++      if (!write_status.ok()) {
++        return write_status;
++      }
++      total_cache_bytes_ = 0;
++    } else {
++      batches_.push_back(cache_batch);
++    }
+     cache_.clear();
+   }
+   return Status::OK();
+ }
+ 
++Status MemForwardStore::write_and_evict_batch(const RecordBatchPtr &batch) {
++  if (!writer_) {
++    return Status::InternalError(
++        "forward store writer not open, cannot stream bulk batch");
++  }
++  auto status = writer_->write(*batch);
++  if (!status.ok()) {
++    return Status::InternalError("failed to write bulk RecordBatch to file: ",
++                                  status.ToString());
++  }
++  flushed_batches_++;
++  evicted_rows_ += batch->num_rows();
++  total_rb_bytes_ = total_rb_bytes_ + (uint32_t)MemorySize(*batch);
++  return Status::OK();
++}
++
+ Status MemForwardStore::flush_batch_snapshot(
+     const std::vector<RecordBatchPtr> &pending, std::size_t first_batch) {
+   if (pending.empty()) {
+@@ -357,69 +408,20 @@ Status MemForwardStore::flush_batch_snapshot(
+         "forward store writer not open, cannot flush [", path_, "]");
+   }
+ 
++  // Write each batch as-is. The previous implementation merged batches up to
++  // kMaxRecordBatchNumRows through Table::CombineChunksToBatch before
++  // writing — a full extra copy of every byte — even though the IPC writer
++  // accepts successive batches in one file and no reader assumes a batch
++  // size (doc_iterator slices windows itself).
+   bool has_incr = false;
+-  std::size_t start_index = 0;
+-
+-  while (start_index < pending.size()) {
+-    std::vector<RecordBatchPtr> batches_to_merge;
+-    int64_t total_rows = 0;
+-    std::size_t end_index = start_index;
+-
+-    while (end_index < pending.size()) {
+-      const auto &current_batch = pending[end_index];
+-      int64_t current_rows = current_batch->num_rows();
+-
+-      if (current_rows >= kMaxRecordBatchNumRows) {
+-        if (batches_to_merge.empty()) {
+-          batches_to_merge.push_back(current_batch);
+-          end_index++;
+-        }
+-        break;
+-      }
+-
+-      if (!batches_to_merge.empty() &&
+-          total_rows + current_rows > kMaxRecordBatchNumRows) {
+-        break;
+-      }
+-
+-      batches_to_merge.push_back(current_batch);
+-      total_rows += current_rows;
+-      end_index++;
+-    }
+-
+-    if (batches_to_merge.empty()) {
+-      break;
+-    }
+-
+-    std::shared_ptr<arrow::RecordBatch> batch_to_write;
+-    if (batches_to_merge.size() == 1) {
+-      batch_to_write = batches_to_merge[0];
+-    } else {
+-      std::shared_ptr<arrow::Table> table;
+-      auto status =
+-          arrow::Table::FromRecordBatches(batches_to_merge).Value(&table);
+-      if (!status.ok()) {
+-        return Status::InternalError("failed to merge batches: ",
+-                                     status.ToString());
+-      }
+-
+-      auto result = table->CombineChunksToBatch();
+-      if (!result.ok()) {
+-        return Status::InternalError("failed to combine chunks: ",
+-                                     result.status().ToString());
+-      }
+-      batch_to_write = result.ValueOrDie();
+-    }
+-
+-    auto status = writer_->write(*batch_to_write);
++  for (std::size_t i = 0; i < pending.size(); ++i) {
++    auto status = writer_->write(*pending[i]);
+     if (!status.ok()) {
+       return Status::InternalError("failed to write RecordBatch to file: ",
+-                                   status.ToString());
++                                    status.ToString());
+     }
+-
+-    flushed_batches_ = first_batch + end_index;
++    flushed_batches_ = first_batch + static_cast<uint32_t>(i + 1);
+     has_incr = true;
+-    start_index = end_index;
+   }
+ 
+   if (has_incr) {
+@@ -439,6 +441,9 @@ Status MemForwardStore::flush_locked() {
+     return status;
+   }
+ 
++  if (bulk_mode_) {
++    return Status::OK();
++  }
+   const std::size_t first_batch = flushed_batches_;
+   if (first_batch > batches_.size()) {
+     return Status::InternalError("flushed batch count exceeds batch count");
+@@ -470,6 +475,11 @@ Status MemForwardStore::close() {
+ 
+ TablePtr MemForwardStore::get_table() {
+   std::shared_lock<std::shared_mutex> lock(cache_mtx_);
++  if (bulk_mode_ && evicted_rows_ > 0) {
++    LOG_ERROR(
++        "MemForwardStore bulk mode: get_table cannot serve streamed rows");
++    return nullptr;
++  }
+   std::shared_ptr<arrow::RecordBatch> batch =
+       convert_to_record_batch().ValueOrDie();
+   std::vector<std::shared_ptr<arrow::RecordBatch>> all_batches = batches_;
+diff --git a/src/db/index/storage/memory_forward_store.h b/src/db/index/storage/memory_forward_store.h
+index 2132747..bff3db0 100644
+--- a/src/db/index/storage/memory_forward_store.h
++++ b/src/db/index/storage/memory_forward_store.h
+@@ -46,7 +46,8 @@ class MemForwardStore : public BaseForwardStore {
+   /// \param max_rows Maximum number of rows allowed in the store
+   MemForwardStore(const std::shared_ptr<CollectionSchema> &collection_schema,
+                   const std::string &path, const FileFormat format,
+-                  const uint32_t max_buffer_size = 100 * 1024 * 1024);
++                  const uint32_t max_buffer_size = 100 * 1024 * 1024,
++                  bool bulk_mode = false);
+ 
+   virtual ~MemForwardStore() {
+     close();
+@@ -185,6 +186,11 @@ class MemForwardStore : public BaseForwardStore {
+   Status flush_batch_snapshot(const std::vector<RecordBatchPtr> &pending,
+                               std::size_t first_batch);
+ 
++  /// Bulk mode only: writes one batch straight to the file writer and drops
++  /// it from memory. Caller holds cache_mtx_ exclusively. The caller keeps
++  /// `total_cache_bytes_` accounting for the cache it just drained.
++  Status write_and_evict_batch(const RecordBatchPtr &batch);
++
+   /// Serializes writer access and updates to flushed_batches_. Always acquired
+   /// before cache_mtx_ by flush()/close().
+   std::mutex flush_mtx_;
+@@ -223,6 +229,14 @@ class MemForwardStore : public BaseForwardStore {
+   /// Number of batches that have been flushed
+   uint32_t flushed_batches_{0};
+ 
++  /// Bulk (fresh-build) mode: batches are written to the file as they form
++  /// and evicted instead of being retained in `batches_` until block close.
++  /// Readers of a bulk store must go through the persist store after
++  /// finish_memory_components(); fetch/scan of evicted rows is an error,
++  /// never a silent partial result.
++  bool bulk_mode_{false};
++  int64_t evicted_rows_{0};
++
+   /// Writer for chunked files
+   ChunkedFileWriter::Ptr writer_;
+ 
