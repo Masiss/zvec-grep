@@ -67,7 +67,7 @@
       "row": 0,
       "tag": "AST · vấn đề",
       "emphasis": true,
-      "explanation": "ĐÃ FIX PHẦN ALLOC, CHƯA ĐO LẠI: parse 54.3s + AST walk 58.8s (trước) → 82.1s sau khi thêm nested-function descent (entities +2.3%, +26k). Bản cũ cấp phát Vec<Node> mỗi node và clone breadcrumb Vec<String> mỗi scope/entity; đã đổi sang cursor + push/pop stack + join scope lúc emit, và pre-scan ERROR bằng TreeCursor. Còn lại: extract_name/signature/doc re-traverse subtree per entity (1.16M entities).",
+      "explanation": "Release subset (677 files): parse 1.9-2.2s, AST walk 3.5s = kind/should 1.39s (trong đó JS facts 1.21s: exported-object scan + has_function_value duyệt subtree cho từng JS candidate), extractors 1.37s (suffix 0.80s chủ yếu là leo ancestor cho JS exported object, doc 0.32s, signature 0.24s, name ~0 nhờ ChildScan), scan 0.17s, resolve 0.04s sau khi dedupe JS facts (trước là 1.2-1.8s). Flat-array đo đúng cách cho kết quả ngang recursive nên đã revert; hướng còn lại là flat + DP predicate ngược để xoá hẳn các subtree search này.",
       "sources": [
         {
           "path": "rust/crates/zg-engine/src/extraction/code.rs",
@@ -140,7 +140,7 @@
       "row": 0,
       "tag": "FTS · vấn đề",
       "emphasis": true,
-      "explanation": "Insert: tokenize chiếm 66% CPU (cppjieba HMM chạy trên mọi identifier, mỗi token copy chuỗi), accumulate 24% (vừa fix: sort token spans thay per-doc unordered_map, patch 0013), spill 10%. Seal: bulk_finish gồm merge 15% + ghi RocksDB 19% + flush 66% — flush là dung lượng SST thật, không phải WAL. Spill budget vừa nâng 64→128MiB. Tokenizer A/B (search/mix/standard) đều trong noise nên nút thắt là cơ chế tokenize, không phải lựa chọn tokenizer.",
+      "explanation": "Insert: tokenize chiếm 66% CPU (cppjieba HMM chạy trên mọi identifier, mỗi token copy chuỗi), accumulate đã fix bằng sort token spans thay per-doc unordered_map (patch 0013) và spill budget nâng 64->128MiB. Seal: bulk_finish gồm merge 15% + ghi RocksDB 19% + flush 66% — flush là dung lượng SST thật, không phải WAL. Tokenizer A/B (search/mix/standard) đều trong noise nên nút thắt là cơ chế tokenize, không phải lựa chọn tokenizer.",
       "sources": [
         {
           "path": "native/patches/0011-fts-bulk-final-layout.patch",
@@ -319,8 +319,8 @@
       "dot": "emerald",
       "title": "Trần thật sự: driver đơn luồng",
       "items": [
-        "Embedding '360s' là thời gian chờ (compute thật ~1.3s CPU); một thread driver chiếm ~36% CPU toàn tiến trình và giữ nhịp cho mọi stage.",
-        "Wall 482s bị chặn bởi serialization qua RunState + sync commit trên driver. AST/FTS/scalar đều off critical path cho tới khi decoupling xảy ra — tối ưu từng stage chỉ làm các số aggregate đẹp hơn, wall đứng yên."
+        "Đo lại bằng sampler /proc trên release binary đúng: một thread driver đốt 16.7s CPU trong wall 20.9s (bận 80%), embedding pool thật chỉ 1.37s CPU — số '360s' là thời gian chờ gate + trickle.",
+        "Wall bị chặn bởi serialization qua RunState + sync commit trên driver. Song song hoá extraction (cap bảo thủ cores/4, có env flag) là bước rẻ tiếp theo; AST/FTS tối ưu cục bộ chỉ làm đẹp số aggregate từng stage."
       ]
     }
   ]

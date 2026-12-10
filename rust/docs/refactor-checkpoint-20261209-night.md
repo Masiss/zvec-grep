@@ -344,3 +344,237 @@ other lanes' cargo builds.)
 None until owner picks from Open decisions. When picked: implement in
 logical commits, focused tests only during work, rebuild+benchmark
 after native changes, per standing instructions.
+
+---
+
+## 10. Session 2026-12-10 evening (after section 9): FTS patch 0013, AST allocation/traversal campaign, parallel-extraction design
+
+Supersedes section 9 where they conflict. Section 9's state (bulk lane,
+scalar L1, parser fixes, Ricons harness numbers) stands; this section adds
+the evening's work and — critically — a measurement-validity audit.
+
+### 10.1 State at handoff
+
+- `main @ 18494e14`, **24 commits ahead** of `origin/main` (`9a071282`),
+  working tree clean. Evening commits (10):
+  `e62f34ec` walk without per-node Vec/breadcrumb clones ·
+  `753f19f3` ERROR scan via tree cursor ·
+  `43a166d2` native patch 0013 (FTS) ·
+  `e872af10` Archify pipeline diagram (docs) ·
+  `8193f3d8` cursor-iterate adapter child scans ·
+  `5ee1967f` ChildScan single-scan entity metadata ·
+  `0bf6d4ce` ast_walk split into classify/extractors timers ·
+  `8cf75a91` split into scan/kind/resolve sub-buckets ·
+  `082dff08` JS facts computed once (dedupe) ·
+  `18494e14` finer sub-timers (js_facts, name/suffix/signature/doc).
+- Dist SDK: sha256 `0d49326785a636994f5783d501442ef884ad5dedf2f2e38aa5a068b0c1f77115`,
+  stamp `linux-x86_64-24bb56b7...`, static OpenSSL, `verify.sh` OK,
+  GLIBC <= 2.31. Patches `native/patches/0001..0013` present.
+  Native profile tree `.local/native/zvec-native-profile` @ stage F
+  `e75781d` (FTS sort-accumulate + 128MiB spill budget), clean.
+- Build clone `.cache/zvec-8f6d600db769dcabf92f7af11a8242453b7ae5bf`:
+  dirty with patches 0001-0013 applied (normal post-build state);
+  `build-native/` incremental objects preserved. Before any rebuild:
+  `git checkout -f <pin>` + `git clean -fdx -e build-native`, then the
+  Docker recipe (ccache required, static OpenSSL flags, `--network host`,
+  uid 1000 via inner `su builder` script — see section 9 + daily memory).
+- Disk: 42G free (91%). Cleanup done this session: 228 old experiment
+  dirs under `~/.cache/zvec-grep/` deleted (~21G; kept the cargo target,
+  `co-resident-20261210` receipts, top-level logs/plans), repo `.tmp/`
+  cleared, stale SDK copies in the shared target dir deleted
+  (`debug/libzvec_c_api.so` e324-era + `zvec-prebuilt` f9d83-era).
+  One leftover needs owner sudo: `~/.cache/zvec-grep/rc4-native-sdk-20261207`
+  (924M, root-owned from a Docker build):
+  `sudo rm -rf ~/.cache/zvec-grep/rc4-native-sdk-20261207`.
+- Worktrees: main + `zvec-grep-batched-readback-20261206` (30 dirty lines,
+  someone else's WIP — do not touch, unchanged this session).
+- Bench artifacts (kept, overwrite-only paths): subset workspace copy at
+  `/tmp/ricons-sample` (Esign_NET8, 677 files — note: the original lived in
+  the deleted cache; this copy is at /tmp and may not survive reboot) and
+  `~/.cache/zvec-grep/fts-bench/ws` (copy of `Ricons/Ricons`, 765 .cs files,
+  index deleted; logs + baseline query captures in the same dir).
+  Measurement helper: `/tmp/measure_run.py` (thread-CPU sampler + spawn zg).
+
+### 10.2 Measurement validity audit — read this before quoting any number
+
+**Trap found:** `cargo build -p zg-cli` does **not** relink the `zg`
+binary (`zg-cli` is library-only; the binary crate is `zg` in
+`rust/crates/zg/`). Several of this session's early builds used `-p zg-cli`,
+so `debug/zg`/`release/zg` silently stayed at Dec-10 morning builds
+(09:20 / 10:36). Correct commands: `cargo build --bin zg [--release] --jobs 8`.
+
+Consequences, by measurement:
+
+- **INVALID (same stale binary, deltas were load noise):** this session's
+  debug A/B series attributing ast_walk changes to AST commits
+  (10.45s -> 8.75s after cursor fixes; flat-array 10.40s; ChildScan 8.72s).
+  The flat-array experiment in particular was **never actually measured**;
+  its revert was based on invalid data (decision stands on "no evidence of
+  benefit", not "evidence of loss"). All such percentages in commit
+  messages of `8193f3d8`/`5ee1967f` should be read as unmeasured.
+- **INVALID for release conclusions:** debug-build thread sampler
+  (embedding pool 37s CPU is a debug-build artifact).
+- **VALID:** FTS A/B old-vs-new SDK this session (binary constant, native
+  lib swapped via `LD_LIBRARY_PATH`; wall inconclusive, query results
+  identical). All cargo-test-based results (extraction 75, indexing 112,
+  csharp_symbols 4 — cargo test builds current code).
+- **VALID (previous session):** Ricons harness e2e numbers (§9/§11 of the
+  investigation doc: 482-483s wall, ast_walk 58.8->82.1s, commit -13%) —
+  produced by the `real_workspaces_co_resident` cargo-test harness built
+  from then-current sources. Tokenizer A/B and scalar-L1 subset insert
+  timings (harness timeline, native-dominated) likewise.
+- **STALE-BINARY (previous session):** CLI subset runs using
+  `release/zg` built 10:36 (thread attribution ~36% driver, subset entity
+  counts 55,920 pre-dating the parser-descent fix). The driver conclusion
+  was re-measured this session with a correct binary and **stands**
+  (below); the specific stale numbers should not be quoted.
+
+### 10.3 Fresh release measurements (correct binary, subset 677 files)
+
+Release subset (`/tmp/ricons-sample`, --debug timings, entities 57,921):
+
+| Stage/metric | Run-to-run |
+|---|---|
+| parse | 1.85-2.23s |
+| ast_walk | 3.50-5.14s |
+| - walk_classify (call only) | 0.004s |
+| - walk_kind (is_scope/is_entity + should_*) | 1.37-2.00s, of which **js_facts 1.20-1.21s** |
+| - walk_resolve | 1.20-1.80s **before dedupe -> 0.04-0.06s after** |
+| - walk_scan (needs_scan + ChildScan) | 0.16-0.25s |
+| - walk_extractors | 1.35-2.02s = suffix 0.79s + doc 0.32s + signature 0.24s + name 0.004s |
+| prepare / commit / optimize | 8.8s / 6.7s / 8.1s (aggregates overlap) |
+| wall | 17-24s (host-load dependent) |
+
+Thread sampler (release, /proc utime+stime deltas): one driver thread
+**16.7s CPU in 20.9s wall (busy 80%)**, embedding pool **1.37s CPU total**
+(potion fast path is genuinely cheap; the 17.3s aggregate is wait
+accounting), total CPU 61s ≈ 2.9 cores on a 20-core host. The driver
+thread (inline prepare + sync commit + seal) is the critical path; see
+the investigation doc §12. Note the subset is JS-bundle-heavy
+(227 JS files incl. pdf.worker.js 1.4MB, amcharts 950KB) — do not
+extrapolate its JS-fact costs directly to Ricons (C#-dominant), where the
+harness ast_walk of 82.1s/482s wall remains the reference.
+
+### 10.4 What was implemented and verified this session
+
+- **FTS (patch 0013, `43a166d2`):** `insert_bulk` groups token positions by
+  sorting token indices by (term, position) instead of a per-doc
+  `unordered_map` + per-term vectors; spill budget 64MiB -> 128MiB.
+  Tokenizer deliberately unchanged (A/B was within noise; the cost is the
+  HMM mechanism, not the tokenizer choice). Verified: SDK stamp/symbols/
+  GLIBC OK, FTS CLI queries identical old-vs-new on a 765-file slice,
+  `fts_query` 1 passed. Wall A/B inconclusive (host load).
+- **AST allocations:** cursor iteration in walk (`e62f34ec`), ERROR scan
+  via TreeCursor (`753f19f3`), cursor iteration in adapter helpers
+  (`8193f3d8`), ChildScan single-pass entity metadata (`5ee1967f`),
+  JS-facts dedupe (`082dff08`: resolve bucket 1.20-1.80s -> 0.05s).
+  Semantics gated by extraction 75 + indexing 112 + csharp_symbols 4.
+  NOTE: the *performance* claims in `8193f3d8`/`5ee1967f` commit messages
+  rest on the invalid A/B series (§10.2) — code correct, deltas unmeasured
+  until the release re-measurements in §10.3 (which show ast_walk now
+  3.5s on the subset with all fixes in).
+- **Traversal experiments (both reverted, not in tree):**
+  flat-array preorder + frame processing measured properly this time:
+  ast_walk 4.73/4.82s vs recursive 5.14/4.60s — neutral, reverted for
+  complexity. Iterative DFS with per-frame TreeCursor: 6.49/5.42s —
+  slower, reverted. Draft code may survive in `/tmp/flat_walk2.rs` and
+  `/tmp/iter_walk.rs` (not committed; treat as scratch).
+- **Archify diagram:** `rust/docs/pipeline-20261210.html` (+ `.dataflow.json`
+  source), commit `e872af10`, regenerated this session for the new bucket
+  numbers (see its cards). All finalize gates pass.
+
+### 10.5 Open issue found: engine_storage 4 failures (pre-existing)
+
+4 tests fail (`case_distinct_stored_paths...`, `missing_ignore_files...`,
+`initial_build_publishes...`, `rebuild_publishes...`) — all FTS-search-
+returns-empty on small/tempdir workspaces. Reproduced identically with
+old SDK (ff1ed136) and new (0d493267), all invocation modes, code at
+`c160f381` too — **not** caused by this session's changes. May be a
+stage-D-era small-index/append-path regression or environment drift since
+Dec-10 morning (when 17 passed was recorded, possibly on the pre-stage-D
+SDK). Needs its own investigation: start from a minimal in-process
+repro (index one temp .txt, close, reopen, FTS query) against
+patch-0011-era vs current SDK. Do not quote "engine_storage green" until
+resolved. (`fts_query` 1 passed; the other 13 engine_storage tests pass.)
+
+### 10.6 Designs ready, NOT implemented
+
+**(a) Parallel extraction (Axis A).** Split `prepare_candidate` into
+head (driver: read/decode/hash) -> `spawn_blocking` task (extract + bind +
+fragment materialization + fingerprint hashing; pure CPU on owned data,
+model hints precomputed on driver) -> tail on driver (reconcile storage
+reads, payload calc, metrics merge, existing batch/embed/commit).
+Admission stays driver-side via `Budget`; in-flight extraction futures
+capped and collected with the same pattern as embedding futures
+(`FuturesUnordered` + drain-one-if-full; window drain collects all first).
+Semantics preserved except completion-order commit/doc-id assignment
+(already nondeterministic via embedding futures today); per-file failures
+keep today's path; `JoinError` stays fatal.
+**Cap decision (owner direction):** conservative default
+`clamp(available_parallelism()/4, 1, 8)` (8 cores -> 2, 20 cores -> 5),
+plus env override `ZVEC_PREPARE_CONCURRENCY` for the sweep
+(1/2/4/8/16 on release subset: wall + sampler + ctx switches) before
+finalizing the formula. Rationale: reserve cores for embedding pool,
+RocksDB threads, driver, and co-resident query latency (F17).
+
+**(b) CSR arena + reverse DP predicates (Axis B).** Convert the parsed
+tree once into a flat arena (`kind_id`, `field_id`, byte range,
+first_child/next_sibling/parent indices), then: (1) stackless preorder
+processing over index hops (no recursion, no per-node cursor);
+(2) one reverse pass computing subtree predicates bottom-up
+(`contains_function_declarator`, `contains_class_body`,
+`contains_function_value` with the exact call/arguments-only semantics)
+in O(1) amortized per node — this deletes the per-candidate subtree
+searches behind the js_facts bucket from the *actual* traversal instead
+of from the decision point; (3) JS suffix/exported-object answers from
+frame context instead of ancestor climbs. Expected (subset release,
+extrapolated from buckets, **unmeasured**): js_facts 1.21s and most of
+suffix 0.80s largely disappear; signature/doc string-building remains.
+Risks: exact predicate semantics, C# file-scoped swap in frame logic,
+Python decorated descent targets, remapped-entity handling. Gates:
+extraction 75 + indexing 112 + csharp_symbols 4 + subset entities
+57,921 + metadata snapshot equivalence.
+
+**(c) Scalar level-2 (from §9, unchanged):** cumulative rotation builder
+in C++ (stage G, patch 0014), no new public cAPI needed (internal
+bulk_mode mirror of FTS; Rust-side is impossible without replicating
+`InvertedIndexCodec`). Still gated on measuring background compaction
+CPU at Ricons scale to justify it.
+
+### 10.7 Test invocation that works (corrected)
+
+```
+# ALWAYS build the real binary with --bin zg; -p zg-cli does NOT relink it.
+cd rust
+cargo build --release --bin zg --jobs 8        # or debug: cargo build --bin zg
+env -u ZVEC_PI_OBSERVABILITY -u ZVEC_GREP_OBSERVABILITY_HOME \
+    -u ZVEC_GREP_OBSERVABILITY_MODE -u ZVEC_GREP_OBSERVABILITY_CAPTURE \
+    ZVEC_JIEBA_DICT_DIR=/home/masis/src/zvec-grep/native/prebuilt/jieba-dict \
+    ZVEC_LIB_DIR=/home/masis/src/zvec-grep/dist/native/linux-x86_64 \
+    cargo test -p zg-engine --lib <filter> -- --test-threads=1
+# Integration binaries (engine_storage, csharp_symbols): run directly with
+# LD_LIBRARY_PATH=$PWD/dist/native/linux-x86_64 from rust/crates/zg-engine,
+# because .cargo/config forces the Oct-31 rollback lib for cargo children.
+# Subset timings: zg --index <root> --rebuild --mode direct \
+#   --embedding local/potion-code-16m-v2 --device cpu \
+#   --embedding-concurrency 2 --debug   (stage timings JSON on stderr)
+```
+
+### 10.8 Open decisions for the owner
+
+1. Push the 24 local commits?
+2. Implement parallel extraction (design §10.6a) and sweep the cap, or
+   first do the arena+DP experiment (§10.6b), or both in that order?
+3. Investigate the engine_storage 4 failures (§10.5) — suspected
+   stage-D small-index/append regression; fix before further FTS work?
+4. Scalar level-2: measure compaction CPU first, or build stage G?
+5. Driver decoupling (the 80%-busy thread) — still the wall-clock prize
+   at Ricons scale; parallel extraction is the cheaper partial step.
+6. Rerun full Ricons e2e (harness) on current code + SDK 0013 to replace
+   §9 numbers (single-run, pre-dates this session's fixes)?
+
+### Exact next authorized action
+
+None until the owner picks from §10.8. When picked: implement in logical
+commits, focused tests during work, **build binaries with `--bin zg`**,
+rebuild+benchmark after native changes, per standing instructions.

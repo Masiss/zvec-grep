@@ -463,3 +463,85 @@ unchanged: embedding > commit > prepare > seal. The commit count change
 (26,150 files -> 2,129 flushes) is direct evidence the drain fix
 restored real batching at scale. New index verified queryable (FTS +
 hybrid + status).
+
+## 12. Evening session: traversal campaign, release re-measurements, validity audit
+
+Follow-up to sections 1-11. Full state and decisions live in
+`refactor-checkpoint-20261209-night.md` section 10; this section records
+the measurements.
+
+### 12.1 Measurement validity: the stale-binary trap
+
+`cargo build -p zg-cli` does not relink the `zg` binary (zg-cli is
+library-only; binary crate is `zg`). Debug/release A/B timings taken
+with `-p zg-cli` builds earlier this session are invalid (same Dec-10
+morning binary throughout): the reported cursor-fix delta, flat-array
+delta and ChildScan delta were load noise. Cargo-test-based results
+(extraction/indexing/csharp_symbols) were always valid. Ricons harness
+e2e numbers in section 11 remain valid (cargo-test harness builds
+current sources). Re-measured below with `cargo build --release --bin zg`.
+
+### 12.2 Release subset bucket decomposition (677 files, entities 57,921)
+
+Per-stage timers now split ast_walk into scan/kind/resolve/classify-call/
+extractors (and extractors into js_facts-adjacent kind bucket +
+name/suffix/signature/doc). Two consistent runs:
+
+| Metric | Run 1 | Run 2 |
+|---|---|---|
+| parse | 1.88s | 2.66s |
+| ast_walk | 3.57s | 3.50s |
+| - kind (is_scope/is_entity + should_*) | 1.39s | 1.37s |
+| - - js_facts subset | 1.21s | 1.20s |
+| - scan (needs_scan + ChildScan) | 0.17s | 0.16s |
+| - resolve | 0.04s | 0.04s |
+| - classify call | 0.004s | 0.003s |
+| - extractors | 1.37s | 1.35s |
+| - - suffix (+ scope join) | 0.80s | 0.79s |
+| - - doc | 0.32s | 0.32s |
+| - - signature | 0.24s | 0.24s |
+| - - name | 0.004s | 0.003s |
+
+Findings:
+
+- `classify()` itself is negligible; kind-id dispatch (hashmap or flat
+  bool table) would save <0.1s — not worth it, since the kind bucket is
+  dominated by JS should-index subtree work (exported-object scan +
+  `has_function_value` walks), now computed once per candidate and
+  shared with classify/resolve (dedupe commit `082dff08`: resolve bucket
+  1.20-1.80s -> 0.04-0.06s).
+- Suffix cost is mostly JS `exported_object_variable_name` ancestor
+  climbs (twice per JS entity) over deep bundle trees; signature/doc are
+  genuine output-building costs.
+- The subset is JS-bundle-heavy (227 JS files incl. 1.4MB pdf.worker.js);
+  do not extrapolate JS-fact costs to Ricons directly.
+
+### 12.3 Traversal structure experiments (release, correct binary)
+
+- Flat-array preorder + frame stack (single cursor collection):
+  ast_walk 4.73/4.82s vs recursive 5.14/4.60s — neutral, reverted.
+  The collection pass costs what per-parent cursors saved; extractors
+  unchanged. Flat + reverse-DP predicates (not yet tried) is the variant
+  that could actually win by deleting per-candidate subtree searches.
+- Iterative DFS with per-frame TreeCursor: 6.49/5.42s — slower, reverted
+  (frame copies/moves of cursors cost more than call-stack locals).
+- ChildScan (one direct-children scan per entity feeding should/resolve/
+  classify/name/signature/scope) and JS-facts dedupe: semantics preserved
+  (all gates pass, entities unchanged); perf effect of ChildScan alone
+  is within noise, dedupe effect on the resolve bucket is unambiguous.
+
+### 12.4 Thread attribution, re-measured (release, /proc sampler)
+
+Wall 20.9s, total CPU 61.4s (~2.9 cores on 20). Driver thread 16.69s CPU
+(busy 80% of wall); embedding compute pool 1.37s total. The driver
+(inline prepare + synchronous commit flush + seal) is the critical path
+on potion/direct mode; decoupling/parallel extraction bounds below are
+in checkpoint section 10.6.
+
+### 12.5 Open issue: engine_storage FTS failures
+
+Four engine_storage tests fail on FTS-search-empty for small tempdir
+workspaces, identically on SDK ff1ed136 and 0d493267 (patch 0013) and at
+pre-session code — not caused by this session. Suspects: stage-D bulk
+small-index/append/reopen path or environment drift since Dec-10
+morning. Needs a minimal in-process repro bisecting SDK eras.
