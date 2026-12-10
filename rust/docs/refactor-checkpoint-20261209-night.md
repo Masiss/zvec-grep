@@ -200,3 +200,23 @@ Closing HIS_EMR solo (same harness, one run, host under background load):
 pass 248.7 -> 223.8 s, index_embedding 159.7 -> 116.1 s, index_commit
 146.0 -> 137.0 s. Receipts:
 `~/.cache/zvec-grep/co-resident-20261210/embedopt-{stdout.log,profile.jsonl}`.
+
+## 8. Ricons end-to-end after native + embedding work (2026-12-10)
+
+Same harness, solo (`ZG_MEASURE_SKIP_QUERY=1`, 20 workers), one run:
+pass 483.0 s (26,170 files, 1,140,020 entities, 1,265,889 fragments).
+Stage aggregates (stages overlap in the pipeline, so these sum to more
+than the wall time): index_embedding 385.1 s, index_commit 254.8 s,
+index_prepare 149.8 s (extract 122.2 = code_parse 54.3 + code_ast_walk
+58.8 + read_source 14.4), index_optimize 60.6 s (forced seal fragments
+59.9 s). Wake lateness during the pass: p50 1.16 ms, p99 1.73 ms,
+max 16.6 ms (153k samples) — no starvation signature.
+
+Against the pre-bulk-lane baseline in `ricons-measurement-20261210.md`
+(~600 s pass, aggregate commit 379-489 s, ceiling = embedding):
+pass -20%, aggregate commit -33..48%. Embedding is still the largest
+aggregate stage; extract (parse + AST walk, near-equal halves) is now
+the clear second front, and the single forced-seal/optimize step
+(60 s) is visible now that the other stages shrank. FTS and hybrid
+queries verified against the freshly built Ricons index.
+Receipts: `~/.cache/zvec-grep/co-resident-20261210/ricons-bulk-{stdout.log,profile.jsonl}`.
