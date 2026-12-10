@@ -260,6 +260,18 @@ impl LanguageAdapter {
         }
     }
 
+    /// Node whose children are walked to find entities nested inside `node`.
+    /// A decorated Python definition wraps its function/class definition, so
+    /// walking the inner definition avoids re-emitting it as a nested entity.
+    pub(super) fn entity_descent_node(self, node: Node<'_>) -> Node<'_> {
+        match self.kind {
+            Language::Python if node.kind() == "decorated_definition" => {
+                inner_python_definition(node).unwrap_or(node)
+            }
+            _ => node,
+        }
+    }
+
     pub(super) fn extract_name(self, node: Node<'_>, source: &[u8]) -> Option<String> {
         match self.kind {
             Language::C | Language::Cpp => extract_c_family_name(node, source),

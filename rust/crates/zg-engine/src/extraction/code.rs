@@ -115,7 +115,7 @@ fn extract_code(
     let bytes = source.text.as_bytes();
     let mut entities = Vec::new();
     let walk_started = Instant::now();
-    walk_code_node(tree.root_node(), adapter, bytes, &[], &mut entities);
+    walk_code_node(tree.root_node(), adapter, bytes, &[], false, &mut entities);
     profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
     profile.code_ast_walk_calls = profile.code_ast_walk_calls.saturating_add(1);
     profile.record_temporary_capacity(code_entity_capacity_bytes(&entities, entities.capacity()));
@@ -243,6 +243,7 @@ fn walk_code_node<'tree>(
     adapter: &LanguageAdapter,
     source: &[u8],
     breadcrumb: &[String],
+    functions_only: bool,
     out: &mut Vec<CodeEntity<'tree>>,
 ) {
     // A file-scoped namespace applies to its following siblings in the compilation
@@ -269,15 +270,24 @@ fn walk_code_node<'tree>(
         };
         let is_scope = adapter.is_scope(child);
         let is_entity = adapter.is_entity(child);
-        if is_entity {
-            for entity in adapter.resolve_entities(child, source) {
+        let resolved_entities = is_entity.then(|| adapter.resolve_entities(child, source));
+        if let Some(resolved) = &resolved_entities {
+            for entity in resolved {
+                let entity = *entity;
+                let symbol_type = adapter.classify(entity);
+                // Inside a non-scope entity's body only nested functions are
+                // emitted; locals (values, types) stay unexpanded. Entering
+                // a scope resets this restriction for its interior.
+                if functions_only && symbol_type != Some(SymbolType::Function) {
+                    continue;
+                }
                 let name = adapter.extract_name(entity, source);
                 let entity_breadcrumb = adapter.scope_breadcrumb(entity, source, active_breadcrumb);
                 out.push(CodeEntity {
                     node: entity,
                     language: adapter.language(),
                     name,
-                    symbol_type: adapter.classify(entity),
+                    symbol_type,
                     breadcrumb: entity_breadcrumb,
                     signature: adapter.extract_signature(entity, source),
                     documentation: adapter.extract_doc(entity, source),
@@ -296,10 +306,43 @@ fn walk_code_node<'tree>(
                 adapter,
                 source,
                 &child_breadcrumb,
+                false,
                 out,
             );
-        } else if !is_entity {
-            walk_code_node(child, adapter, source, active_breadcrumb, out);
+        } else if is_entity {
+            // Entities that are not scopes (methods, functions) can still
+            // contain nested entities (C# local functions, nested defs).
+            // Descend with the breadcrumb extended by this entity's name,
+            // unless resolve_entities remapped this node to descendant
+            // entities (C# field declarators, JS exported-object members):
+            // those are already emitted above and descending would
+            // re-emit them.
+            let remapped = resolved_entities
+                .as_deref()
+                .is_some_and(|resolved| resolved.len() != 1 || resolved[0].id() != child.id());
+            if !remapped {
+                let mut child_breadcrumb = active_breadcrumb.to_vec();
+                if let Some(name) = adapter.extract_name(child, source) {
+                    child_breadcrumb.push(name);
+                }
+                walk_code_node(
+                    adapter.entity_descent_node(child),
+                    adapter,
+                    source,
+                    &child_breadcrumb,
+                    true,
+                    out,
+                );
+            }
+        } else {
+            walk_code_node(
+                child,
+                adapter,
+                source,
+                active_breadcrumb,
+                functions_only,
+                out,
+            );
         }
     }
 }
@@ -1077,8 +1120,8 @@ mod tests {
         assert_eq!(count("Local"), 1, "member methods are declarations");
         assert_eq!(
             count("Nested"),
-            0,
-            "method bodies are not walked for locals"
+            1,
+            "local functions are nested function entities"
         );
         assert_eq!(count("Helper"), 0);
         for name in ["A", "B", "Run"] {
@@ -2347,6 +2390,112 @@ public class Service {
             )
             .expect("function coordinates")
         );
+    }
+
+    #[test]
+    fn csharp_local_function_is_nested_entity_with_enclosing_breadcrumb() {
+        let source = test_source(
+            FileFormat::CSharp,
+            "Service.cs",
+            &[
+                "namespace Acme {",
+                "    class Service {",
+                "        void Run() {",
+                "            int Helper(int value) { return value + 1; }",
+                "            _ = Helper(1);",
+                "        }",
+                "    }",
+                "}",
+            ]
+            .join("\n"),
+        );
+        let fragments = extract(&source, ChunkOptions::default()).expect("csharp extraction");
+        let helper = named(&fragments, "Helper");
+        assert_eq!(
+            fragments
+                .iter()
+                .filter(|fragment| matches!(
+                    &test_metadata(fragment),
+                    Some(EntityMetadata::Code(CodeMetadata { symbol_name: Some(name), .. })) if name == "Helper"
+                ))
+                .count(),
+            1,
+            "local function emitted exactly once"
+        );
+        assert!(matches!(
+            test_metadata(helper).cloned(),
+            Some(EntityMetadata::Code(CodeMetadata {
+                symbol_type: Some(SymbolType::Function),
+                scope: Some(scope),
+                ..
+            })) if scope == "Acme::Service::Run"
+        ));
+    }
+
+    #[test]
+    fn python_nested_def_is_entity_with_enclosing_breadcrumb() {
+        let source = test_source(
+            FileFormat::Python,
+            "nested.py",
+            "def outer():\n    def inner():\n        return 1\n    return inner()",
+        );
+        let fragments = extract(&source, ChunkOptions::default()).expect("python extraction");
+        let inner = named(&fragments, "inner");
+        assert!(matches!(
+            test_metadata(inner).cloned(),
+            Some(EntityMetadata::Code(CodeMetadata {
+                symbol_type: Some(SymbolType::Function),
+                scope: Some(scope),
+                ..
+            })) if scope == "outer"
+        ));
+    }
+
+    #[test]
+    fn python_decorated_function_nested_def_is_not_duplicated() {
+        let source = test_source(
+            FileFormat::Python,
+            "decorated.py",
+            "def register(function):\n    return function\n\n@register\ndef outer():\n    def inner():\n        return 1\n    return inner",
+        );
+        let fragments = extract(&source, ChunkOptions::default()).expect("python extraction");
+        for name in ["outer", "inner"] {
+            assert_eq!(
+                fragments
+                    .iter()
+                    .filter(|fragment| matches!(
+                        &test_metadata(fragment),
+                        Some(EntityMetadata::Code(CodeMetadata { symbol_name: Some(symbol), .. })) if symbol == name
+                    ))
+                    .count(),
+                1,
+                "{name} emitted exactly once"
+            );
+        }
+        let inner = named(&fragments, "inner");
+        assert!(matches!(
+            test_metadata(inner).cloned(),
+            Some(EntityMetadata::Code(CodeMetadata { scope: Some(scope), .. })) if scope == "outer"
+        ));
+    }
+
+    #[test]
+    fn javascript_nested_function_declaration_is_entity() {
+        let source = test_source(
+            FileFormat::JavaScript,
+            "nested.js",
+            "function outer() {\n  function inner() { return 1; }\n  return inner();\n}",
+        );
+        let fragments = extract(&source, ChunkOptions::default()).expect("javascript extraction");
+        let inner = named(&fragments, "inner");
+        assert!(matches!(
+            test_metadata(inner).cloned(),
+            Some(EntityMetadata::Code(CodeMetadata {
+                symbol_type: Some(SymbolType::Function),
+                scope: Some(scope),
+                ..
+            })) if scope == "outer"
+        ));
     }
 
     #[test]
