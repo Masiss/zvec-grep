@@ -218,3 +218,88 @@ Ordered by value/risk; none of this was changed by the investigation.
    persistent chain/interned names.
 
 Deferred by owner: forced-seal cost (item 6 partially covers it).
+
+## 7. Deep dive: FTS and scalar internals
+
+### FTS tokenizer (native pipeline)
+
+Schema: `text` field, tokenizer `jieba`, filters `["lowercase"]`
+(`domain/index.rs:262`; dictionary dir passed as extra param). The C++
+pipeline's default cut mode is **search** (cppjieba QuerySegment):
+dictionary-trie matching plus HMM segmentation of unknown runs, emitting
+long words *and* overlapping sub-words. For code text this means:
+
+- many small unknown runs (identifiers with underscores/digits) each pay
+  an HMM Viterbi pass;
+- token counts inflate vs mix mode (sub-word expansion), inflating both
+  builder entries and final posting sizes;
+- allocations: cppjieba `Word` strings are copied into `Token.text`
+  (`jieba_tokenizer.cc:130-171`), then copied again by filter stages.
+
+Measured split of FTS insert (subset, 60,668 docs): tokenize 1,527 ms
+(66%), builder accumulate 553 ms (24%), spill writes 238 ms (10%).
+
+### FTS seal (`bulk_finish`) phase split
+
+Measured on the same subset (one segment, ~60k docs, total 1.82 s):
+k-way merge + BitPacked encode 268 ms (15%), RocksDB batch writes
+346 ms (19%), final `ctx_->flush()` **1,205 ms (66%)**. The flush writes
+postings+positions+stat memtables to SST; with WAL still enabled on the
+bulk DB the bytes are written ~3x (WAL during writes, SST at flush,
+further compaction later). Extrapolated to Ricons scale (8 segments x
+~160k docs), finish flushes alone are ~26 s of the 59.9 s forced-seal
+step. A bulk DB is staged and discardable on crash, so its WAL buys
+nothing during the build — but reopening an unsealed bulk segment after
+a crash is exactly what the marker adoption path handles, and disabling
+WAL there would need that interplay rechecked.
+
+Builder memory note: the 64 MiB spill budget estimates
+`term + entry + positions` bytes; actual heap (unordered_map nodes,
+per-term vectors) is materially higher, so spill timing is approximate.
+
+### FTS query path
+
+`search()` builds an iterator tree (term/and/or/phrase), walks candidates
+with BM25 scoring and min-competitive-score pruning once top-k fills,
+per segment; the collection merges segment results and fetches forward
+rows for hits. Measured warm CLI latency on Ricons: open ~3.4 s (status
+command), FTS execution ~1.2 s on top. Per-invocation CLI latency is
+therefore dominated by collection open (8 segments x 3 collections,
+scorer stats, mmap setup), not by the FTS walk itself; server mode
+amortizes the open.
+
+### Scalar (inverted) internals
+
+Per collection, indexed scalar fields include entity_id/file_id (all
+collections), fragments add symbol_name, symbol_type, file_name,
+ancestor_directory_ids (array), files adds path_key and wildcard
+relative_path (reversed-term index). Storage per term is a serialized
+Roaring bitmap; updates go through `InvertedRocksdbValueMerger`
+(PartialMerge/FullMerge deserialize + OR + serialize). Insert calls per
+doc: one RocksDB `Merge` per scalar field (two for wildcard/reversed),
+each a separate memtable insert + WAL append; array fields use one
+WriteBatch plus a separate length-index write. An `insert_batch` API
+(one WriteBatch for many docs) exists but the segment insert path does
+not use it.
+
+Measured (subset, string path): encode 12 ms vs Merge writes 682 ms —
+98% of scalar insert cost is RocksDB write calls, not encoding. The
+deeper cost driver is merge materialization for hot terms (e.g.
+symbol_type="function" accumulates hundreds of thousands of operands;
+every memtable flush/compaction deserializes, ORs and re-serializes
+that bitmap). A bulk-mode scalar builder (accumulate value->id lists,
+serialize once per term at rotation, like the FTS builder) avoids both
+the per-doc Merge calls and repeated merge materialization; flush-side
+cost today is negligible on the subset (0.06 s) because that work is
+deferred into background compaction.
+
+### Candidate directions added by this deep dive
+
+- FTS: evaluate cut mode `mix` (fewer tokens, no sub-word expansion) and
+  the `standard` tokenizer against jieba on code text, measuring token
+  counts and recall on the existing query suites; consider disabling WAL
+  for bulk FTS DBs (with the reopen-marker interplay rechecked);
+  consider larger RocksDB memtables for bulk DBs to cut flush count.
+- Scalar: bulk accumulator per field flushing serialized bitmaps once
+  per block rotation (or per segment), reusing `insert_batch` shape but
+  with direct Puts instead of Merge operands for builder-owned terms.
