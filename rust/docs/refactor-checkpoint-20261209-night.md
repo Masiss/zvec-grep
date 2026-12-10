@@ -59,6 +59,10 @@ Build path: `ubuntu:20.04` container, host UID/GID, no sudo, no root-owned files
 | `ffe3483b` | Profiling S1 fix — glibc 2.44 added `hblks`, so fields are read positionally and mapped by version |
 | `669229b0` | `malloc_trim(0)` at pass end returns 2.6 GiB; `flush` records why each batch flushed |
 | `5c1e7794` | Ricons post-refactor measurement (`ricons-measurement-20261210.md`) |
+| `9a625a24` | Profiling S3 — resident bytes per mapping category (native store / model / anon / code) |
+| `2374219b` | Phase 6a — daemon job state: transition table, then `JobView` publishing state+result together |
+| `ea367c32` | Phase 6b — store maintenance: transition table, then `maintenance::settle` |
+| `a6959337` | Phase 8 — execution model measured and decided (`execution-model-20261210.md`) |
 
 ## 3. What F16 changed, precisely
 
@@ -75,22 +79,21 @@ queued. Two counters (`index_budget_resident_bytes`,
 
 ## 4. Remaining
 
-1. **Phase 6** — daemon job state (`ScheduledJob`, F8) and store maintenance
-   state (F9). The plan's first deliverable is a written transition table plus a
-   table-driven test, *then* a representation; the provable defect to encode is
-   `snapshot.state == Succeeded` with `result == None`, reachable today because
-   `finish_job` and the `result` write are separate critical sections. No code
-   written yet — this is the next slice and it starts with the table.
-2. **Phase 8** — execution model. Its measurement input now exists
-   (`ricons-measurement-20261210.md`): the pass is CPU-bound at ~275% of one core
-   with two embedding workers, ingest is 600–750 s of which 380–490 s of commit
-   time overlaps embedding work, and peak live payload is 1.6 GiB against a 1 GiB
-   budget ceiling. Decide from the shape evidence, not from wall clock, which
-   the same binary moves by 20% between hosts and days.
-3. **Profiling S3** — a native residency accessor (rows and bytes held by the
-   forward store and indexes). Needs a C API addition and an SDK rebuild; S1 now
-   discriminates live from retained, which was the blocking question, and S5 is
-   covered by the `IndexResult` counters already recorded.
+Phase 6 and Phase 8 are done as far as measurement can carry them. What is left
+is one experiment each, stated precisely:
+
+1. **Phase 8 / F17 — the daemon starvation test** (`execution-model-20261210.md`).
+   Two index jobs on two workspaces while MCP queries hit a third; p99 latency
+   with and without the jobs running. Flat p99 closes F17; a jump means
+   `spawn_blocking` around the seal and finalize calls first, `prepare_candidate`
+   second. Not run: it needs a daemon lifecycle and three indexed workspaces.
+2. **Phase 6 row 6** — a failed maintenance run (marker kept, debt unchanged) is
+   covered only by the store's corruption tests, not by the new table. Adding it
+   means injecting a native failure inside `run_maintenance`.
+3. **F16's stated invariant** — `resident ≤ WINDOW + one_file + queued_cap +
+   embed_transients` is now expressible: every term is a named constant in
+   `budget.rs`. It still lacks the single test that asserts the arithmetic, which
+   is the one concrete item left from the audit's own target list.
 
 ## 5. Measurement notes for the next session
 
