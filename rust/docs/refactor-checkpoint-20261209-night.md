@@ -51,6 +51,7 @@ Build path: `ubuntu:20.04` container, host UID/GID, no sudo, no root-owned files
 | `595f4d32` | Phase 4 — `StoreMode` + one constructor per mode |
 | `072b9624` | Phase 3 (F6) — one `flush_current_batch` for five decision points |
 | `1d035477` | Phase 5 (F2, part) — `CleanScanPlan` replaces the anonymous tuple |
+| `47d2f22e` | Phase 3 done (F6/F7/F19 + RunState) — one owner for the pass; `apply_embedding_outcome` and `flush_current_batch` deleted |
 
 ## 3. What F16 changed, precisely
 
@@ -67,19 +68,19 @@ queued. Two counters (`index_budget_resident_bytes`,
 
 ## 4. Remaining
 
-1. **Phase 3 rest** — `RunState` bundling the seven threaded locals
-   (`stats`, `current_batch`, `current_fragments`, `sink`, `budget`, `running`,
-   plus the per-iteration `metrics`/`budget` aliasing). Attempted as a
-   `CommitTarget` bundle and abandoned: holding a struct of `&mut` across the
-   loop conflicts with the loop's own uses, so it would have to become a full
-   `RunState` whose methods own every access. That is the next step and it is a
-   real restructure, not a rename.
-2. **Phase 5 rest (F2)** — the `Freshness` struct over four observations plus a
-   pure `next_action()`. The four observers live in one ~160-line async function
-   interleaved with side effects (health write, `recover_build`,
-   `prepare_workspace_index`, noop pass), so separating observation from action
-   is a deliberate design step, not a mechanical one. `CleanScanPlan` is the
-   first named piece of it.
+1. **Phase 5 rest (F2)** — designed, not started. The shape is:
+   `Freshness { manifest: ManifestEvidence, source: SourceEvidence, storage:
+   StorageEvidence, pending: PendingWork }` with
+   `fn next_action(&self, request: &IndexRequest) -> Action` where
+   `Action = Skip { reason } | VerifyStorageThenPass | Pass`. Each of the four
+   observers keeps its own fail-closed call and its own documented question;
+   only the decision centralises, and because it is pure it can be table-tested
+   without native storage. Also in scope: replace `clean_scan::eligible`'s
+   20-term negative conjunction with a named predicate on `IndexOptions`, and
+   keep `CleanScanPlan` (already landed) as the source evidence it feeds.
+   Blast radius: the ~160-line prologue of `run_index` in
+   `pipelines/indexing/service.rs`, which decides whether an index runs at all —
+   so it needs its own session, not the tail of this one.
 3. **Phase 6** — daemon job state transitions (table first, representation
    second, as the plan requires).
 4. **Phase 7** — `zg/src/main.rs` split (2,085 lines) and the `cli/install.rs`
