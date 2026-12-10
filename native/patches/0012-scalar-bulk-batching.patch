@@ -1,0 +1,198 @@
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer.h b/src/db/index/column/inverted_column/inverted_column_indexer.h
+index fcba6fc..be066ab 100644
+--- a/src/db/index/column/inverted_column/inverted_column_indexer.h
++++ b/src/db/index/column/inverted_column/inverted_column_indexer.h
+@@ -195,6 +195,20 @@ class InvertedColumnIndexer {
+    */
+   Status flush_special_values();
+ 
++  // Bulk scalar buffering (level-1 batching): when enabled, scalar inserts
++  // accumulate (doc id, encoded value) pairs and are written as one
++  // RocksDB WriteBatch of the same Merge operands. Semantics are unchanged
++  // (RocksDB still owns accumulation); only the per-op call/WAL overhead is
++  // removed. Array inserts keep their per-doc WriteBatch path.
++  void set_bulk_buffering(bool enabled) { bulk_buffering_ = enabled; }
++  bool bulk_buffering() const { return bulk_buffering_; }
++
++  // Writes buffered inserts in one WriteBatch. Called from
++  // flush_special_values (the choke point for manager flush and seal, so
++  // max_id is persisted after the buffered postings land) and whenever the
++  // buffer fills. On failure the buffers are retained.
++  Status flush_bulk_buffer();
++
+ 
+   /*!
+    * \brief Seal the index and generate statistical indexes
+@@ -427,6 +441,9 @@ class InvertedColumnIndexer {
+ 
+ 
+   bool read_only_{false};
++  bool bulk_buffering_{false};
++  std::vector<std::pair<uint32_t, std::string>> bulk_terms_;
++  std::vector<std::pair<uint32_t, std::string>> bulk_reversed_;
+   bool sealed_{false};
+   bool enable_range_optimization_{false};
+   bool enable_extended_wildcard_{false};
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+index cba2422..b9de593 100644
+--- a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
++++ b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+@@ -21,6 +21,11 @@
+ 
+ namespace zvec {
+ 
++namespace {
++constexpr size_t kBulkBufferEntries = 1024;
++}  // namespace
++
++
+ 
+ Status InvertedColumnIndexer::insert(uint32_t id, const std::string &value) {
+   if (read_only_) {
+@@ -54,6 +59,15 @@ Status InvertedColumnIndexer::insert(uint32_t id, const std::string &value) {
+     if (s = index_array_len(id, encoded_values.size()); !s.ok()) {
+       return Status::InternalError();
+     }
++  } else if (bulk_buffering_) {
++    bulk_terms_.emplace_back(id, encode(value));
++    if (cf_reversed_terms_) {
++      bulk_reversed_.emplace_back(id, value);
++    }
++    if (bulk_terms_.size() >= kBulkBufferEntries) {
++      return flush_bulk_buffer();
++    }
++    return Status::OK();
+   } else {
+     std::string encoded_value = encode(value);
+     s = ctx_.db_->Merge(ctx_.write_opts_, cf_terms_, encoded_value, encoded_id);
+@@ -166,6 +180,14 @@ Status InvertedColumnIndexer::insert(uint32_t id, bool value) {
+     return Status::PermissionDenied();
+   }
+ 
++  if (bulk_buffering_) {
++    bulk_terms_.emplace_back(id, encode(value));
++    if (bulk_terms_.size() >= kBulkBufferEntries) {
++      return flush_bulk_buffer();
++    }
++    return Status::OK();
++  }
++
+   std::string encoded_id = std::string{1}.append(
+       reinterpret_cast<const char *>(&id), sizeof(uint32_t));
+   std::string encoded_value = encode(value);
+@@ -237,11 +259,53 @@ Status InvertedColumnIndexer::insert_null(uint32_t id) {
+ }
+ 
+ 
++Status InvertedColumnIndexer::flush_bulk_buffer() {
++  if (bulk_terms_.empty() && bulk_reversed_.empty()) {
++    return Status::OK();
++  }
++  rocksdb::WriteBatch batch;
++  uint32_t batch_max_id = 0;
++  const auto put_merges = [&](const std::vector<std::pair<uint32_t, std::string>> &entries,
++                              rocksdb::ColumnFamilyHandle *cf, bool reversed) {
++    for (const auto &[entry_id, entry_value] : entries) {
++      std::string encoded_id = std::string{1}.append(
++          reinterpret_cast<const char *>(&entry_id), sizeof(uint32_t));
++      batch.Merge(cf, reversed ? encode_reversed(entry_value) : entry_value,
++                  encoded_id);
++      if (entry_id > batch_max_id) {
++        batch_max_id = entry_id;
++      }
++    }
++  };
++  put_merges(bulk_terms_, cf_terms_, false);
++  if (cf_reversed_terms_) {
++    put_merges(bulk_reversed_, cf_reversed_terms_, true);
++  }
++  auto write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++  if (!write_status.ok()) {
++    LOG_ERROR("Failed to flush bulk scalar buffer for %s, code[%d], reason[%s]",
++              id().c_str(), static_cast<int>(write_status.code()),
++              write_status.ToString().c_str());
++    return Status::InternalError();
++  }
++  bulk_terms_.clear();
++  bulk_reversed_.clear();
++  update_max_id(batch_max_id);
++  return Status::OK();
++}
++
+ Status InvertedColumnIndexer::flush_special_values() {
+   if (read_only_) {
+     return Status::PermissionDenied();
+   }
+ 
++  // Buffered postings must land (and max_id_ advance) before the special
++  // values below persist null bitmap and max_id.
++  auto bulk_status = flush_bulk_buffer();
++  if (!bulk_status.ok()) {
++    return bulk_status;
++  }
++
+   std::string value;
+   if (null_bitmap_.cardinality() != 0) {
+     if (!null_bitmap_.serialize(&value).ok()) {
+diff --git a/src/db/index/column/inverted_column/inverted_indexer.cc b/src/db/index/column/inverted_column/inverted_indexer.cc
+index 1ee86ba..34a6852 100644
+--- a/src/db/index/column/inverted_column/inverted_indexer.cc
++++ b/src/db/index/column/inverted_column/inverted_indexer.cc
+@@ -76,6 +76,7 @@ Status InvertedIndexer::open(bool create_dir_if_missing, bool read_only) {
+                 field.name().c_str());
+       return Status::InternalError();
+     }
++    column_indexer->set_bulk_buffering(bulk_mode_);
+     indexers_.emplace(field.name(), std::move(column_indexer));
+   }
+ 
+@@ -226,6 +227,7 @@ Status InvertedIndexer::create_column_indexer(const FieldSchema &field) {
+   auto column_indexer = InvertedColumnIndexer::CreateAndOpen(
+       collection_name_, field, rocksdb_context_);
+   if (column_indexer) {
++    column_indexer->set_bulk_buffering(bulk_mode_);
+     fields_.emplace_back(field);
+     indexers_.emplace(field.name(), std::move(column_indexer));
+     s = Status::OK();
+diff --git a/src/db/index/column/inverted_column/inverted_indexer.h b/src/db/index/column/inverted_column/inverted_indexer.h
+index c89b110..d13ccb9 100644
+--- a/src/db/index/column/inverted_column/inverted_indexer.h
++++ b/src/db/index/column/inverted_column/inverted_indexer.h
+@@ -46,9 +46,10 @@ class InvertedIndexer {
+                            const std::string &working_dir,
+                            const bool create_dir_if_missing,
+                            const std::vector<FieldSchema> &fields,
+-                           bool read_only) {
++                           bool read_only, bool bulk_mode = false) {
+     Ptr indexer =
+         std::make_shared<InvertedIndexer>(collection_name, working_dir, fields);
++    indexer->bulk_mode_ = bulk_mode && !read_only;
+     if (indexer->open(create_dir_if_missing, read_only).ok()) {
+       return indexer;
+     } else {
+@@ -111,6 +112,7 @@ class InvertedIndexer {
+   const std::string working_dir_;
+   std::vector<FieldSchema> fields_;
+ 
++  bool bulk_mode_{false};
+   std::unordered_map<std::string, InvertedColumnIndexer::Ptr> indexers_;
+   RocksdbContext rocksdb_context_{};
+ };
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index d85ad57..6d128f6 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -4235,8 +4235,12 @@ Status SegmentImpl::load_scalar_index_blocks(bool create) {
+     auto block_id = allocate_block_id();
+     auto invert_path = FileHelper::MakeInvertIndexPath(path_, id(), block_id);
+     auto collection_name = collection_schema_->name();
++    // WAL-free writable segments are fresh bulk builds (same signal as the
++    // FTS bulk lane): scalar inserts accumulate in per-column buffers and
++    // land as batched Merge writes at flush/seal.
+     invert_indexers_ = InvertedIndexer::CreateAndOpen(
+-        collection_name, invert_path, true, fields, options_.read_only_);
++        collection_name, invert_path, true, fields, options_.read_only_,
++        !options_.enable_wal_ && !options_.read_only_);
+     if (!invert_indexers_) {
+       LOG_ERROR("Failed to open scalar indexer");
+       return Status::InternalError("Failed to open scalar indexer");
