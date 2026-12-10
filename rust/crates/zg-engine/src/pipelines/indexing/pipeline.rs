@@ -1502,7 +1502,9 @@ impl CommitSink {
         );
         let details = result?;
         // One timed entry per flush: the count is flushes, not files, so the
-        // average is a per-batch cost.
+        // average is a per-batch cost. The resident measures below read the
+        // pre-drain accounting (the peak this flush empties); the budget is
+        // drained right after them.
         metrics.record("index_commit", commit_started.elapsed(), 1);
         // The accounted resident payload and its stated ceiling, so a reader can
         // see how much of the budget a run actually used without re-deriving it.
@@ -1514,11 +1516,6 @@ impl CommitSink {
             "index_budget_ceiling_bytes",
             Budget::resident_upper_bound_bytes() as u64,
         );
-        // The resident measure above reads the pre-drain accounting (the
-        // peak this flush empties); the queue was taken and written, so its
-        // accounted payload leaves the budget now. Without this drain the
-        // counters only grow and every later submit degenerates into a
-        // per-file flush.
         budget.drain_commits();
         for detail in details {
             report_indexing(context, stats, diff, progress_base, Some(detail), None);
@@ -1974,8 +1971,32 @@ fn reuse_existing_vectors(
         if rows.is_empty() {
             continue;
         }
+        // Preference order per fragment: the row with the fragment's own id
+        // first, then the smallest other row id — both filtered to rows a
+        // fragment may reuse (fingerprint version 1, 32-byte canonical
+        // fingerprint). Indexing valid rows by input fingerprint once makes
+        // selection O(1) per fragment instead of a scan of all rows.
+        let valid = |row: &crate::storage::types::ReusableVector| {
+            row.fingerprint_version == 1 && row.canonical_fingerprint.len() == 32
+        };
         let mut row_ids = rows.keys().collect::<Vec<_>>();
         row_ids.sort_unstable();
+        let mut by_fingerprint: HashMap<[u8; 32], (&str, &crate::storage::types::ReusableVector)> =
+            HashMap::new();
+        for id in &row_ids {
+            let row = &rows[*id];
+            if !valid(row) {
+                continue;
+            }
+            let Ok(fingerprint) = <[u8; 32]>::try_from(row.input_fingerprint.as_slice()) else {
+                continue;
+            };
+            // row_ids is sorted, so the first row kept per fingerprint is
+            // the smallest-id match the old linear scan would select.
+            by_fingerprint
+                .entry(fingerprint)
+                .or_insert((id.as_str(), row));
+        }
         for fragment in fragments.iter_mut().filter(|fragment| {
             fragment.reusable_vector.is_none()
                 && fragment.model == model
@@ -1984,24 +2005,15 @@ fn reuse_existing_vectors(
             let Ok(expected_input) = hex::decode(&fragment.embedding_fingerprint) else {
                 continue;
             };
-            if expected_input.len() != 32 {
+            let Ok(expected_input) = <[u8; 32]>::try_from(expected_input.as_slice()) else {
                 continue;
-            }
+            };
             let same_identity = fragment.fragment_id.as_str();
-            let selected = std::iter::once(same_identity)
-                .chain(
-                    row_ids
-                        .iter()
-                        .map(|id| id.as_str())
-                        .filter(|id| *id != same_identity),
-                )
-                .find_map(|id| {
-                    let row = rows.get(id)?;
-                    (row.fingerprint_version == 1
-                        && row.input_fingerprint == expected_input
-                        && row.canonical_fingerprint.len() == 32)
-                        .then_some((id, row))
-                });
+            let selected = rows
+                .get(same_identity)
+                .filter(|row| valid(row) && row.input_fingerprint == expected_input)
+                .map(|row| (same_identity, row))
+                .or_else(|| by_fingerprint.get(&expected_input).copied());
             let Some((id, row)) = selected else {
                 continue;
             };
@@ -2294,8 +2306,8 @@ fn plan_embedding_dedup<'a>(
     items: impl Iterator<Item = (usize, &'a PreparedFragment)>,
 ) -> EmbeddingDedup {
     let mut plan = EmbeddingDedup::default();
-    let mut indices = HashMap::new();
-    let mut first_file = HashMap::new();
+    // key -> (unique-content index, first file that requested it)
+    let mut indices: HashMap<EmbeddingInputKey, (usize, usize)> = HashMap::new();
     let mut unverified = 0_usize;
     let dedup_enabled = embedding_dedup_enabled();
     for (file_index, fragment) in items {
@@ -2311,29 +2323,37 @@ fn plan_embedding_dedup<'a>(
             // Same-pass dedup does not authorize persisted reuse. It is safe
             // for backends whose cross-run identity is unavailable, while
             // E2-B remains disabled because the sidecar fingerprint is empty.
-            if let Ok(encoded) =
-                serde_json::to_vec(&(EMBEDDING_FINGERPRINT_VERSION, &fragment.embedding_content))
-            {
-                EmbeddingInputKey::SamePass(
-                    fragment.model.clone(),
-                    crate::utils::sha256_hex(&encoded),
-                )
-            } else {
-                unverified += 1;
-                EmbeddingInputKey::Unverified(unverified)
-            }
+            // The key only needs equality within this pass, so hashing each
+            // part's own SHA-256 fingerprint (kind + value) is enough — no
+            // serialization of the content. Part fingerprints are fixed
+            // 32-byte values and the count is prefixed, so the encoding is
+            // unambiguous.
+            let fingerprints: Vec<[u8; 32]> = fragment
+                .embedding_content
+                .iter()
+                .map(|part| part.fingerprint())
+                .collect();
+            let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
+            let count = (fingerprints.len() as u64).to_le_bytes();
+            let mut parts: Vec<&[u8]> = Vec::with_capacity(2 + fingerprints.len());
+            parts.push(&version);
+            parts.push(&count);
+            parts.extend(fingerprints.iter().map(|f| f.as_slice()));
+            EmbeddingInputKey::SamePass(
+                fragment.model.clone(),
+                hex::encode(crate::utils::sha256_parts(parts)),
+            )
         };
         plan.requested += 1;
-        let index = if let Some(index) = indices.get(&key) {
-            if first_file.get(&key).copied() != Some(file_index) {
+        let index = if let Some(&(index, first_file)) = indices.get(&key) {
+            if first_file != file_index {
                 plan.cross_file_duplicates += 1;
             }
-            *index
+            index
         } else {
             let index = plan.contents.len();
             plan.contents.push(fragment.embedding_content.clone());
-            first_file.insert(key.clone(), file_index);
-            indices.insert(key, index);
+            indices.insert(key, (index, file_index));
             index
         };
         plan.positions.push(index);
@@ -2412,13 +2432,18 @@ async fn embed_prepared_files(
         let file = files.into_iter().next().expect("one prepared file");
         return embed_single_prepared_file(file, context, &scheduler, started).await;
     }
-    let dedup = plan_embedding_dedup(files.iter().enumerate().flat_map(|(file_index, file)| {
+    let EmbeddingDedup {
+        contents,
+        positions,
+        requested,
+        cross_file_duplicates,
+    } = plan_embedding_dedup(files.iter().enumerate().flat_map(|(file_index, file)| {
         file.fragments
             .iter()
             .filter(|fragment| fragment.reusable_vector.is_none())
             .map(move |fragment| (file_index, fragment))
     }));
-    let contents = dedup.contents.clone();
+    let unique_inputs = contents.len();
     report_embedding_progress(progress.as_ref(), &scheduler, describe_files(&files));
     let result = embed_with_retry(
         model,
@@ -2429,7 +2454,7 @@ async fn embed_prepared_files(
     )
     .await;
     let outcomes = match result {
-        Ok(embedding) => split_embedding(files, &dedup, &embedding),
+        Ok(embedding) => split_embedding(files, &positions, unique_inputs, requested, &embedding),
         Err(error) if error.should_fail_fast() => return Err(error),
         Err(_) => {
             let mut outcomes = Vec::with_capacity(files.len());
@@ -2472,23 +2497,25 @@ async fn embed_prepared_files(
     Ok(EmbeddingBatchOutcome {
         outcomes,
         duration: started.elapsed(),
-        requests: dedup.requested,
-        unique_inputs: dedup.contents.len(),
-        cross_file_duplicates: dedup.cross_file_duplicates,
+        requests: requested,
+        unique_inputs,
+        cross_file_duplicates,
     })
 }
 
 fn split_embedding(
     files: Vec<PreparedFile>,
-    dedup: &EmbeddingDedup,
+    positions: &[usize],
+    unique_inputs: usize,
+    requested: usize,
     embedding: &EmbeddingResult,
 ) -> Vec<EmbeddedFileOutcome> {
-    if embedding.vectors.len() != dedup.contents.len() {
+    if embedding.vectors.len() != unique_inputs {
         let reason = format!(
             "embedding returned {} vectors for {} unique inputs ({} pending fragments)",
             embedding.vectors.len(),
-            dedup.contents.len(),
-            dedup.requested,
+            unique_inputs,
+            requested,
         );
         return files
             .into_iter()
@@ -2499,7 +2526,7 @@ fn split_embedding(
             .collect();
     }
 
-    let mut positions = dedup.positions.iter();
+    let mut positions = positions.iter();
     files
         .into_iter()
         .map(|file| {
