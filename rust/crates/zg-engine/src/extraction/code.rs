@@ -313,18 +313,26 @@ fn walk_code_node<'tree>(
         // One scan of this child's direct children feeds every metadata
         // helper below (should-index/enter, resolve, classify, name,
         // signature, scope suffix) instead of each re-scanning.
+        let scan_started = Instant::now();
         let scan = adapter
             .needs_scan(child)
             .then(|| ChildScan::scan(child));
         let child_scan: Option<&ChildScan<'_>> = scan.as_ref();
-        let classify_started = Instant::now();
+        profile.code_walk_scan = profile
+            .code_walk_scan
+            .saturating_add(scan_started.elapsed());
+        let kind_started = Instant::now();
         let is_scope = child_scan.is_some_and(|scan| adapter.is_scope(child, scan));
         let is_entity = child_scan.is_some_and(|scan| adapter.is_entity(child, scan));
+        profile.code_walk_kind = profile
+            .code_walk_kind
+            .saturating_add(kind_started.elapsed());
+        let resolve_started = Instant::now();
         let resolved_entities =
             is_entity.then(|| adapter.resolve_entities(child, source, child_scan.expect("entity scan")));
-        profile.code_walk_classify = profile
-            .code_walk_classify
-            .saturating_add(classify_started.elapsed());
+        profile.code_walk_resolve = profile
+            .code_walk_resolve
+            .saturating_add(resolve_started.elapsed());
         let mut child_name: Option<String> = None;
         let mut child_name_captured = false;
         if let Some(resolved) = &resolved_entities {
