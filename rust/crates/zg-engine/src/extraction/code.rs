@@ -127,7 +127,7 @@ fn extract_code(
     let mut entities = Vec::new();
     let walk_started = Instant::now();
     let mut root_breadcrumb: Vec<String> = Vec::new();
-    walk_code_node(tree.root_node(), adapter, bytes, &mut root_breadcrumb, false, &mut entities);
+    walk_code_node(tree.root_node(), adapter, bytes, &mut root_breadcrumb, false, &mut entities, profile);
     profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
     profile.code_ast_walk_calls = profile.code_ast_walk_calls.saturating_add(1);
     profile.record_temporary_capacity(code_entity_capacity_bytes(&entities, entities.capacity()));
@@ -272,6 +272,7 @@ fn walk_code_node<'tree>(
     breadcrumb: &mut Vec<String>,
     functions_only: bool,
     out: &mut Vec<CodeEntity<'tree>>,
+    profile: &mut ExtractionProfile,
 ) {
     // A file-scoped namespace applies to its following siblings in the compilation
     // unit, not to its own children (the grammar keeps the declaration standalone).
@@ -316,10 +317,14 @@ fn walk_code_node<'tree>(
             .needs_scan(child)
             .then(|| ChildScan::scan(child));
         let child_scan: Option<&ChildScan<'_>> = scan.as_ref();
+        let classify_started = Instant::now();
         let is_scope = child_scan.is_some_and(|scan| adapter.is_scope(child, scan));
         let is_entity = child_scan.is_some_and(|scan| adapter.is_entity(child, scan));
         let resolved_entities =
             is_entity.then(|| adapter.resolve_entities(child, source, child_scan.expect("entity scan")));
+        profile.code_walk_classify = profile
+            .code_walk_classify
+            .saturating_add(classify_started.elapsed());
         let mut child_name: Option<String> = None;
         let mut child_name_captured = false;
         if let Some(resolved) = &resolved_entities {
@@ -334,13 +339,18 @@ fn walk_code_node<'tree>(
                     entity_scan_storage = ChildScan::scan(entity);
                     &entity_scan_storage
                 };
+                let entity_started = Instant::now();
                 let symbol_type = adapter.classify(entity, entity_scan);
+                profile.code_walk_classify = profile
+                    .code_walk_classify
+                    .saturating_add(entity_started.elapsed());
                 // Inside a non-scope entity's body only nested functions are
                 // emitted; locals (values, types) stay unexpanded. Entering
                 // a scope resets this restriction for its interior.
                 if functions_only && symbol_type != Some(SymbolType::Function) {
                     continue;
                 }
+                let extractor_started = Instant::now();
                 let name = adapter.extract_name(entity, source, entity_scan);
                 if entity.id() == child.id() {
                     child_name = name.clone();
@@ -377,6 +387,9 @@ fn walk_code_node<'tree>(
                     signature: adapter.extract_signature(entity, source, entity_scan),
                     documentation: adapter.extract_doc(entity, source),
                 });
+                profile.code_walk_extractors = profile
+                    .code_walk_extractors
+                    .saturating_add(extractor_started.elapsed());
             }
         }
 
@@ -395,6 +408,7 @@ fn walk_code_node<'tree>(
                 breadcrumb,
                 false,
                 out,
+                profile,
             );
             if pushed {
                 breadcrumb.pop();
@@ -425,13 +439,14 @@ fn walk_code_node<'tree>(
                     breadcrumb,
                     true,
                     out,
+                    profile,
                 );
                 if pushed {
                     breadcrumb.pop();
                 }
             }
         } else {
-            walk_code_node(child, adapter, source, breadcrumb, functions_only, out);
+            walk_code_node(child, adapter, source, breadcrumb, functions_only, out, profile);
         }
 
         if let Some(file_stack) = swapped_stack {

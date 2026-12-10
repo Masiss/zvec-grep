@@ -74,6 +74,8 @@ pub(crate) struct ExtractedEntityFragment {
 pub(crate) struct ExtractionProfile {
     pub parser: Duration,
     pub code_ast_walk: Duration,
+    pub code_walk_classify: Duration,
+    pub code_walk_extractors: Duration,
     pub code_script_scan: Duration,
     pub code_entity_emission: Duration,
     pub markdown_structure: Duration,

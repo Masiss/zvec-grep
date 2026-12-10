@@ -1797,6 +1797,16 @@ async fn prepare_candidate(
         extraction_profile.code_ast_walk_calls,
     );
     metrics.record(
+        "index_prepare_code_walk_classify",
+        extraction_profile.code_walk_classify,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
+        "index_prepare_code_walk_extractors",
+        extraction_profile.code_walk_extractors,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
         "index_prepare_code_script_scan",
         extraction_profile.code_script_scan,
         extraction_profile.code_script_scan_calls,
