@@ -76,7 +76,12 @@ impl Default for ModelComputeRuntime {
     }
 }
 
-const DEFAULT_MAX_CAPACITY: usize = 8;
+// 12, not 8: measured on the model2vec fused pass (tokenize + pool +
+// normalize over 12k real fragments), throughput still climbs 8 -> 12
+// threads (12.1 -> 10.0 us/text) while pooling alone saturates memory
+// bandwidth around 12. Isolated microbenchmarks overstate the benefit
+// under pipeline contention, so 16+ was not adopted.
+const DEFAULT_MAX_CAPACITY: usize = 12;
 
 fn resolve_capacity(override_value: Option<&str>, available: usize) -> usize {
     override_value
