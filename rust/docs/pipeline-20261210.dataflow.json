@@ -1,0 +1,327 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "zvec-grep Indexing Pipeline — time actually goes where",
+    "subtitle": "Số đo Ricons e2e 2026-12-10 (482s, single run) + subset insert timings. Các stage chạy chồng nhau (pipelined) nên aggregate không cộng trực tiếp thành wall.",
+    "output": "pipeline-20261210.html",
+    "animation": "trace",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Masiss/zvec-grep",
+      "provider": "github",
+      "revision": "43a166d27bfbe49398045f30a9fc01b0ac621749"
+    }
+  },
+  "stages": [
+    {
+      "label": "Scan + classify"
+    },
+    {
+      "label": "Prepare: extract + embed"
+    },
+    {
+      "label": "Driver commit (đồng bộ)"
+    },
+    {
+      "label": "Native bulk builders"
+    },
+    {
+      "label": "Seal + publish"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workspace",
+      "type": "external",
+      "label": "Workspace",
+      "sublabel": "26,170 files (Ricons)",
+      "stage": 0,
+      "row": 0,
+      "tag": "nguồn dữ liệu"
+    },
+    {
+      "id": "scan",
+      "type": "backend",
+      "label": "Scan + classify",
+      "sublabel": "ignore rules · fingerprint",
+      "stage": 0,
+      "row": 2,
+      "tag": "I/O + lọc file",
+      "explanation": "Liệt kê file theo ignore rules, đọc source và fingerprint SHA-256 để phát hiện thay đổi giữa các pass. Nhỏ so với các stage sau (fingerprint ~5.6s aggregate ở Ricons).",
+      "sources": [
+        {
+          "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+          "line": 1728,
+          "label": "prepare read source"
+        }
+      ]
+    },
+    {
+      "id": "extract",
+      "type": "backend",
+      "label": "Extraction",
+      "sublabel": "tree-sitter · parse + AST walk",
+      "stage": 1,
+      "row": 0,
+      "tag": "AST · vấn đề",
+      "emphasis": true,
+      "explanation": "ĐÃ FIX PHẦN ALLOC, CHƯA ĐO LẠI: parse 54.3s + AST walk 58.8s (trước) → 82.1s sau khi thêm nested-function descent (entities +2.3%, +26k). Bản cũ cấp phát Vec<Node> mỗi node và clone breadcrumb Vec<String> mỗi scope/entity; đã đổi sang cursor + push/pop stack + join scope lúc emit, và pre-scan ERROR bằng TreeCursor. Còn lại: extract_name/signature/doc re-traverse subtree per entity (1.16M entities).",
+      "sources": [
+        {
+          "path": "rust/crates/zg-engine/src/extraction/code.rs",
+          "line": 268,
+          "label": "walk_code_node"
+        },
+        {
+          "path": "rust/crates/zg-engine/src/extraction/spi.rs",
+          "line": 76,
+          "label": "profile counters"
+        },
+        {
+          "path": "rust/docs/investigation-20261210-embedding-parser-fts-scalar-commit.md",
+          "line": 441,
+          "label": "Ricons stage timings"
+        }
+      ]
+    },
+    {
+      "id": "embed",
+      "type": "backend",
+      "label": "Embedding pool",
+      "sublabel": "gate=2 · 12 compute threads",
+      "stage": 1,
+      "row": 2,
+      "tag": "1,005,747 texts",
+      "explanation": "Số 360.6s aggregate gây hiểu lầm: đo thread-CPU cho thấy compute pool chỉ tốn ~1.34s CPU. Phần còn lại là thời gian chờ — scheduler gate=2 và batch được driver thả nhỏ giọt (trickle) vào pool. Đây là stage 'đắt' trên giấy nhưng rỗng về tính toán.",
+      "sources": [
+        {
+          "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+          "line": 1063,
+          "label": "index_embedding record"
+        },
+        {
+          "path": "rust/docs/refactor-checkpoint-20261209-night.md",
+          "line": 270,
+          "label": "thread-CPU attribution"
+        }
+      ]
+    },
+    {
+      "id": "driver",
+      "type": "backend",
+      "label": "RunState driver",
+      "sublabel": "CommitSink · sync native flush",
+      "stage": 2,
+      "row": 1,
+      "tag": "trần wall-clock",
+      "emphasis": true,
+      "explanation": "Một thread driver duy nhất chạy vòng lặp RunState và gọi commit đồng bộ xuống native (commit_bulk_files ~2,129 flushes, ~12 files/flush sau khi fix drain). Thread này chiếm ~36% toàn bộ CPU của tiến trình. Mọi stage khác phải xếp hàng theo nhịp của nó — đây là trần serialization khiến wall giữ ở 482s dù từng thuật toán riêng lẻ đều đã được tối ưu.",
+      "sources": [
+        {
+          "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+          "line": 981,
+          "label": "RunState"
+        },
+        {
+          "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+          "line": 1591,
+          "label": "commit_bulk_files"
+        }
+      ]
+    },
+    {
+      "id": "fts",
+      "type": "database",
+      "label": "FTS bulk builder (native)",
+      "sublabel": "spill runs → bulk_finish final layout",
+      "stage": 3,
+      "row": 0,
+      "tag": "FTS · vấn đề",
+      "emphasis": true,
+      "explanation": "Insert: tokenize chiếm 66% CPU (cppjieba HMM chạy trên mọi identifier, mỗi token copy chuỗi), accumulate 24% (vừa fix: sort token spans thay per-doc unordered_map, patch 0013), spill 10%. Seal: bulk_finish gồm merge 15% + ghi RocksDB 19% + flush 66% — flush là dung lượng SST thật, không phải WAL. Spill budget vừa nâng 64→128MiB. Tokenizer A/B (search/mix/standard) đều trong noise nên nút thắt là cơ chế tokenize, không phải lựa chọn tokenizer.",
+      "sources": [
+        {
+          "path": "native/patches/0011-fts-bulk-final-layout.patch",
+          "line": 1,
+          "label": "bulk builder patch"
+        },
+        {
+          "path": "native/patches/0013-fts-bulk-sort-accumulate.patch",
+          "line": 1,
+          "label": "sort-span patch"
+        },
+        {
+          "path": "rust/docs/investigation-20261210-embedding-parser-fts-scalar-commit.md",
+          "line": 222,
+          "label": "FTS internals deep dive"
+        }
+      ]
+    },
+    {
+      "id": "scalar",
+      "type": "database",
+      "label": "Scalar indexer",
+      "sublabel": "L1: batch Merge operands",
+      "stage": 3,
+      "row": 2,
+      "tag": "L2 đã thiết kế, chưa build",
+      "explanation": "Cost nằm ở số lượng RocksDB Merge operands (mỗi doc × mỗi field, gồm cả array fields). Level-1 (patch 0012, đã có) gom operands vào WriteBatch 1024 entries/lần flush. Level-2 cumulative rotation builder đã thiết kế xong trong docs (Get-OR-Put superset mỗi rotation, spill+adopt như FTS) nhưng chưa build — chờ đo compaction CPU nền để biết write-amp đáng bao nhiêu.",
+      "sources": [
+        {
+          "path": "rust/docs/scalar-bulk-builder-design-20261210.md",
+          "label": "level-2 design"
+        },
+        {
+          "path": "rust/docs/investigation-20261210-embedding-parser-fts-scalar-commit.md",
+          "line": 305,
+          "label": "two viable levels"
+        }
+      ]
+    },
+    {
+      "id": "otherlane",
+      "type": "database",
+      "label": "Vector · IDMap",
+      "sublabel": "forward lane · bulk xong",
+      "stage": 3,
+      "row": 4,
+      "tag": "stage C/E",
+      "explanation": "Các lane còn lại đã có bulk path ở native (IDMap batching stage C, forward streaming không merge stage B, scalar L1 stage E). Chúng không còn là nút thắt riêng lẻ nào được ghi nhận ở Ricons scale."
+    },
+    {
+      "id": "seal",
+      "type": "backend",
+      "label": "Seal + optimize",
+      "sublabel": "bulk_finish · build_indexes · rotation",
+      "stage": 4,
+      "row": 0,
+      "tag": "~60–68s, chặn worker",
+      "explanation": "Đóng dấu segment: FTS bulk_finish viết final layout, các index còn lại build xong, rotation dọn segment cũ. Forced seal ~60s chạy đơn luồng ngay trên worker đang giữ pipeline — phần này cộng thẳng vào wall khi nó xảy ra ở cuối pass.",
+      "sources": [
+        {
+          "path": "rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs",
+          "line": 221,
+          "label": "index_optimize record"
+        }
+      ]
+    },
+    {
+      "id": "published",
+      "type": "database",
+      "label": "Queryable index",
+      "sublabel": "FTS · hybrid · vector search",
+      "stage": 4,
+      "row": 2,
+      "tag": "manifest publish",
+      "explanation": "Sau khi manifest được publish, index trả lời được cả FTS thuần, vector và hybrid search. Query path có chi phí riêng (mở index ~3.4s cho 8 segments × 3 collections ở CLI) nhưng không nằm trong bài toán wall của index pass."
+    }
+  ],
+  "flows": [
+    {
+      "from": "workspace",
+      "to": "scan",
+      "label": "files",
+      "route": "straight"
+    },
+    {
+      "from": "scan",
+      "to": "extract",
+      "label": "source bytes",
+      "route": "straight",
+      "variant": "emphasis"
+    },
+    {
+      "from": "extract",
+      "to": "embed",
+      "label": "1,005,747 texts",
+      "route": "vertical-channel"
+    },
+    {
+      "from": "extract",
+      "to": "driver",
+      "label": "entities + metadata",
+      "route": "straight",
+      "variant": "emphasis"
+    },
+    {
+      "from": "embed",
+      "to": "driver",
+      "label": "vectors (trickle)",
+      "route": "straight",
+      "variant": "dashed"
+    },
+    {
+      "from": "driver",
+      "to": "fts",
+      "label": "fragments · FTS text",
+      "route": "straight",
+      "variant": "emphasis"
+    },
+    {
+      "from": "driver",
+      "to": "scalar",
+      "label": "scalar fields",
+      "route": "straight"
+    },
+    {
+      "from": "driver",
+      "to": "otherlane",
+      "label": "vectors · ids · forward",
+      "route": "straight"
+    },
+    {
+      "from": "fts",
+      "to": "seal",
+      "label": "postings + positions",
+      "route": "straight",
+      "variant": "emphasis"
+    },
+    {
+      "from": "scalar",
+      "to": "seal",
+      "label": "postings",
+      "route": "straight"
+    },
+    {
+      "from": "otherlane",
+      "to": "seal",
+      "label": "segments",
+      "route": "straight"
+    },
+    {
+      "from": "seal",
+      "to": "published",
+      "label": "publish manifest",
+      "route": "vertical-channel",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Vì sao AST là vấn đề",
+      "items": [
+        "Extract là nửa của prepare (175s): parse 54s + AST walk 59s, và walk tăng +40% thành 82s ngay sau khi thêm nested-function descent — làm nhiều việc hơn một cách đúng đắn nhưng đắt.",
+        "Chi phí ẩn trong từng node/entity: Vec<Node> mỗi node + clone breadcrumb mỗi scope (đã fix), cộng extract name/signature/doc duyệt lại subtree cho từng entity trong 1.16M entities (chưa fix, chưa đo lại sau fix allocations)."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Vì sao FTS là vấn đề",
+      "items": [
+        "Trên đường insert, tokenize ăn 66% CPU vì cppjieba chạy HMM trên mọi identifier kiểu code và copy chuỗi mỗi token; đổi tokenizer (search/mix/standard) đều trong noise.",
+        "Trên đường seal, bulk_finish phải đọc lại toàn bộ spill bytes để merge rồi flush SST (66% thời gian finish) — forced seal ~60s chặn thẳng worker. Patch 0013 vừa giảm accumulate + nâng spill budget, tokenize vẫn là phần lớn chưa đụng."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Trần thật sự: driver đơn luồng",
+      "items": [
+        "Embedding '360s' là thời gian chờ (compute thật ~1.3s CPU); một thread driver chiếm ~36% CPU toàn tiến trình và giữ nhịp cho mọi stage.",
+        "Wall 482s bị chặn bởi serialization qua RunState + sync commit trên driver. AST/FTS/scalar đều off critical path cho tới khi decoupling xảy ra — tối ưu từng stage chỉ làm các số aggregate đẹp hơn, wall đứng yên."
+      ]
+    }
+  ]
+}
