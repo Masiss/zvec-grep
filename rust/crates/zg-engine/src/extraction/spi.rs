@@ -82,6 +82,7 @@ pub(crate) struct ExtractionProfile {
     pub chunking: Duration,
     pub range_validation: Duration,
     pub parser_calls: usize,
+    pub code_parse_error_fallbacks: usize,
     pub code_ast_walk_calls: usize,
     pub code_script_scan_calls: usize,
     pub markdown_structure_calls: usize,

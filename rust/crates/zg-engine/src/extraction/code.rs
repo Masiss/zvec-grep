@@ -112,6 +112,17 @@ fn extract_code(
             graph: None,
         });
     };
+    // A tree containing ERROR nodes (syntax errors or grammar mismatch)
+    // yields fabricated or partial entities; fall back to text chunking like
+    // the other failures. MISSING-only trees (e.g. a semicolon inserted at
+    // EOF) carry no fabricated entities and are still extracted.
+    if contains_error_node(tree.root_node()) {
+        profile.code_parse_error_fallbacks = profile.code_parse_error_fallbacks.saturating_add(1);
+        return Ok(ExtractionOutput {
+            fragments: fallback(source, max_chars, overlap_chars, profile),
+            graph: None,
+        });
+    }
     let bytes = source.text.as_bytes();
     let mut entities = Vec::new();
     let walk_started = Instant::now();
@@ -158,6 +169,18 @@ fn extract_code(
             graph: None,
         })
     }
+}
+
+fn contains_error_node(node: Node<'_>) -> bool {
+    let mut stack = vec![node];
+    while let Some(current) = stack.pop() {
+        if current.kind() == "ERROR" {
+            return true;
+        }
+        let mut cursor = current.walk();
+        stack.extend(current.children(&mut cursor));
+    }
+    false
 }
 
 fn grammar(format: FileFormat, jsx: bool) -> Option<Language> {
@@ -1516,7 +1539,7 @@ pub fn undocumented() {}"###,
             ),
             ("#[doc = \"first\\\n    second\"]", Some("firstsecond")),
             ("#[doc = \"first\\\r\n    second\"]", Some("firstsecond")),
-            (r#"#[doc = "\u{1F_600}"]"#, Some("😀")),
+            (r#"#[doc = "\u{1F600}"]"#, Some("😀")),
             (r#"#[doc = "\xFF"]"#, None),
             (r#"#[doc = "\u{D800}"]"#, None),
             (r#"#[doc = "\q"]"#, None),
@@ -2496,6 +2519,40 @@ public class Service {
                 ..
             })) if scope == "outer"
         ));
+    }
+
+    #[test]
+    fn syntax_error_falls_back_to_plain_text_without_bogus_symbols() {
+        let source = test_source(
+            FileFormat::Python,
+            "broken.py",
+            "def broken():\n    return ) BROKEN_TOKEN_XYZZY",
+        );
+        let mut profile = ExtractionProfile::default();
+        let output = extract_for_indexing(&source, ChunkOptions::default(), &mut profile)
+            .expect("fallback extraction");
+        assert_eq!(profile.code_parse_error_fallbacks, 1);
+        assert!(!output.fragments.is_empty());
+        assert!(
+            output
+                .fragments
+                .iter()
+                .all(|fragment| test_metadata(fragment).is_none()),
+            "no entities are fabricated from the ERROR tree"
+        );
+        let text = output
+            .fragments
+            .iter()
+            .map(|fragment| match test_content(fragment) {
+                Content::Code(text) => text.clone(),
+                _ => panic!("code fallback expected"),
+            })
+            .collect::<String>();
+        assert!(
+            text.contains("def broken"),
+            "fallback keeps source searchable"
+        );
+        assert!(text.contains("BROKEN_TOKEN_XYZZY"));
     }
 
     #[test]
