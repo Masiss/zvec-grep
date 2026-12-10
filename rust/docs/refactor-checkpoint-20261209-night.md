@@ -52,6 +52,10 @@ Build path: `ubuntu:20.04` container, host UID/GID, no sudo, no root-owned files
 | `072b9624` | Phase 3 (F6) — one `flush_current_batch` for five decision points |
 | `1d035477` | Phase 5 (F2, part) — `CleanScanPlan` replaces the anonymous tuple |
 | `47d2f22e` | Phase 3 done (F6/F7/F19 + RunState) — one owner for the pass; `apply_embedding_outcome` and `flush_current_batch` deleted |
+| `25fa8762` | Phase 7a — one `ServerShape` for six agents; selection UI split out of the installer |
+| `622bf2b5` | Phase 7b — `zg/src/main.rs` 2,085 → 597 lines over `exec::{report,context,server,index,install,files,config}` |
+| `06d56837` | Phase 5 — `Freshness` + pure `next_action` replace the inline freshness conjunction |
+| `0b149543` | Profiling S1 — `mallinfo2` through `zg-zvec-fp16`, recorded in every profile event |
 
 ## 3. What F16 changed, precisely
 
@@ -68,19 +72,13 @@ queued. Two counters (`index_budget_resident_bytes`,
 
 ## 4. Remaining
 
-1. **Phase 5 rest (F2)** — designed, not started. The shape is:
-   `Freshness { manifest: ManifestEvidence, source: SourceEvidence, storage:
-   StorageEvidence, pending: PendingWork }` with
-   `fn next_action(&self, request: &IndexRequest) -> Action` where
-   `Action = Skip { reason } | VerifyStorageThenPass | Pass`. Each of the four
-   observers keeps its own fail-closed call and its own documented question;
-   only the decision centralises, and because it is pure it can be table-tested
-   without native storage. Also in scope: replace `clean_scan::eligible`'s
-   20-term negative conjunction with a named predicate on `IndexOptions`, and
-   keep `CleanScanPlan` (already landed) as the source evidence it feeds.
-   Blast radius: the ~160-line prologue of `run_index` in
-   `pipelines/indexing/service.rs`, which decides whether an index runs at all —
-   so it needs its own session, not the tail of this one.
+1. **Phase 6** — daemon job state: transition table first, representation
+   second, as the plan requires.
+2. **Phase 8** — execution model; the Ricons receipt in
+   `ricons-measurement-20261210` is its measurement input.
+3. **Profiling S3** — a native residency accessor (rows and bytes held by the
+   forward store and indexes). Needs a C API addition and an SDK rebuild; S1 now
+   discriminates live from retained, which was the blocking question.
 3. **Phase 6** — daemon job state transitions (table first, representation
    second, as the plan requires).
 4. **Phase 7** — `zg/src/main.rs` split (2,085 lines) and the `cli/install.rs`
