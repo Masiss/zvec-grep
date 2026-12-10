@@ -166,8 +166,14 @@ both runs; receipts in `~/.cache/zvec-grep/co-resident-20261210/bulk-lane-{stdou
 | index_optimize | 28.4 s | 35.0 s (still runs one maintenance action; not eliminated) |
 
 The benchmark caught two bulk-mode defects the small suites missed
-(FTS field sealed at open; bulk flush pending-window check) — both fixed
-in patches 0009/0011 with tests green on the rebuilt SDK
+(FTS field sealed at open; bulk flush pending-window check), and a
+follow-up query check caught a third: a trailing unsealed bulk segment
+(created by optimize rotation after seal-all) could not reopen because
+bulk DBs have no side CFs to signal "unsealed" and no stats were ever
+written. Fixed in patch 0011 with a bulk-layout marker key plus
+empty-postings detection for pre-marker segments; unsealed bulk
+segments reopen in bulk mode and adopt their spill runs. FTS and
+hybrid queries succeed on the bulk-built HIS_EMR index.
 (`engine_storage` 17, `fts_query` 1, `noop_fast_path` 11,
 `freshness_probe` 2). SDK sha256 `ce2b4006306799bf…`, GLIBC max 2.30,
 static OpenSSL, `verify.sh` passes.
