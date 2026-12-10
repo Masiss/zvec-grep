@@ -231,15 +231,19 @@ impl LanguageAdapter {
                     .map_or_else(|| vec![node], |name| vec![name]);
             }
             if matches!(node.kind(), "field_declaration" | "event_field_declaration") {
-                let declarators = named_children(node)
-                    .into_iter()
+                let mut declarators = Vec::new();
+                let mut declaration_cursor = node.walk();
+                for declaration in node
+                    .named_children(&mut declaration_cursor)
                     .filter(|child| child.kind() == "variable_declaration")
-                    .flat_map(|declaration| {
-                        named_children(declaration)
-                            .into_iter()
-                            .filter(|child| child.kind() == "variable_declarator")
-                    })
-                    .collect::<Vec<_>>();
+                {
+                    let mut declarator_cursor = declaration.walk();
+                    declarators.extend(
+                        declaration
+                            .named_children(&mut declarator_cursor)
+                            .filter(|child| child.kind() == "variable_declarator"),
+                    );
+                }
                 if !declarators.is_empty() {
                     return declarators;
                 }
@@ -438,8 +442,8 @@ impl LanguageAdapter {
             Language::Java
                 if matches!(node.kind(), "field_declaration" | "constant_declaration") =>
             {
-                named_children(node)
-                    .into_iter()
+                let mut cursor = node.walk();
+                node.named_children(&mut cursor)
                     .filter(|child| child.kind() == "variable_declarator")
                     .count()
                     == 1
@@ -479,14 +483,15 @@ fn field_text(node: Node<'_>, field: &str, source: &[u8]) -> Option<String> {
 
 fn name_field(node: Node<'_>, source: &[u8]) -> Option<String> {
     field_text(node, "name", source).or_else(|| {
-        named_children(node)
-            .into_iter()
-            .find(|child| {
+        {
+            let mut cursor = node.walk();
+            node.named_children(&mut cursor).find(|child| {
                 matches!(
                     child.kind(),
                     "identifier" | "property_identifier" | "type_identifier"
                 )
             })
+        }
             .map(|child| text(child, source).to_owned())
     })
 }
@@ -713,7 +718,8 @@ fn extract_csharp_field_signature(node: Node<'_>, source: &[u8]) -> Option<Strin
         holder.kind(),
         "field_declaration" | "event_field_declaration"
     ) {
-        for child in named_children(holder) {
+        let mut holder_cursor = holder.walk();
+        for child in holder.named_children(&mut holder_cursor) {
             if child.kind() == "modifier" {
                 signature.push_str(text(child, source).trim());
                 signature.push(' ');
@@ -764,9 +770,11 @@ fn should_index_javascript_typescript_entity(node: Node<'_>) -> bool {
 
 fn has_function_value(node: Node<'_>) -> bool {
     let value = node.child_by_field_name("value").or_else(|| {
-        named_children(node)
-            .into_iter()
-            .find(|child| matches!(child.kind(), "arrow_function" | "function_expression"))
+        {
+            let mut cursor = node.walk();
+            node.named_children(&mut cursor)
+                .find(|child| matches!(child.kind(), "arrow_function" | "function_expression"))
+        }
     });
     value.is_some_and(contains_function_value)
 }
@@ -778,9 +786,10 @@ fn contains_function_value(node: Node<'_>) -> bool {
     if !matches!(node.kind(), "call_expression" | "arguments") {
         return false;
     }
-    named_children(node)
-        .into_iter()
-        .any(contains_function_value)
+    {
+        let mut cursor = node.walk();
+        node.named_children(&mut cursor).any(contains_function_value)
+    }
 }
 
 fn exported_object_function_entities<'tree>(node: Node<'tree>, _source: &[u8]) -> Vec<Node<'tree>> {
@@ -794,13 +803,16 @@ fn exported_object_function_entities<'tree>(node: Node<'tree>, _source: &[u8]) -
     if !matches!(value.kind(), "object" | "object_expression") {
         return Vec::new();
     }
-    named_children(value)
-        .into_iter()
-        .filter(|child| {
-            (child.kind() == "pair" && has_function_value(*child))
-                || child.kind() == "method_definition"
-        })
-        .collect()
+    {
+        let mut cursor = value.walk();
+        value
+            .named_children(&mut cursor)
+            .filter(|child| {
+                (child.kind() == "pair" && has_function_value(*child))
+                    || child.kind() == "method_definition"
+            })
+            .collect()
+    }
 }
 
 fn exported_object_variable(node: Node<'_>) -> Option<Node<'_>> {
@@ -845,9 +857,11 @@ fn inner_python_definition(node: Node<'_>) -> Option<Node<'_>> {
     if node.kind() != "decorated_definition" {
         return None;
     }
-    named_children(node)
-        .into_iter()
-        .find(|child| matches!(child.kind(), "function_definition" | "class_definition"))
+    {
+        let mut cursor = node.walk();
+        node.named_children(&mut cursor)
+            .find(|child| matches!(child.kind(), "function_definition" | "class_definition"))
+    }
 }
 
 fn extract_javascript_signature(node: Node<'_>, source: &[u8]) -> Option<String> {
@@ -934,7 +948,9 @@ fn append_signature(
         return;
     }
     let body = node.child_by_field_name("body").or_else(|| {
-        named_children(node).into_iter().find(|child| {
+        {
+            let mut cursor = node.walk();
+            node.named_children(&mut cursor).find(|child| {
             matches!(
                 child.kind(),
                 "statement_block"
@@ -945,7 +961,8 @@ fn append_signature(
                     | "field_declaration_list"
                     | "accessor_list"
             )
-        })
+            })
+        }
     });
     let body = body.or_else(|| {
         matches!(node.kind(), "property_declaration" | "indexer_declaration")
@@ -953,7 +970,8 @@ fn append_signature(
             .flatten()
     });
     let mut offset = node.start_byte();
-    for child in named_children(node) {
+    let mut cursor = node.walk();
+    for child in node.named_children(&mut cursor) {
         if child.start_byte() >= end_byte {
             break;
         }
@@ -1036,7 +1054,8 @@ fn is_comment(node: Node<'_>) -> bool {
 fn extract_rust_inner_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
     let body = node.child_by_field_name("body")?;
     let mut comments = Vec::new();
-    for child in named_children(body) {
+    let mut body_cursor = body.walk();
+    for child in body.named_children(&mut body_cursor) {
         if child.kind() == "inner_attribute_item" {
             if let Some(doc) = extract_rust_doc_attribute(child, source) {
                 comments.push(doc);
@@ -1054,12 +1073,17 @@ fn extract_rust_inner_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
 }
 
 fn extract_rust_doc_attribute(node: Node<'_>, source: &[u8]) -> Option<String> {
-    let attribute = named_children(node)
-        .into_iter()
-        .find(|child| child.kind() == "attribute")?;
-    let name = named_children(attribute)
-        .into_iter()
-        .find(|child| !is_comment(*child))?;
+    let attribute = {
+        let mut cursor = node.walk();
+        node.named_children(&mut cursor)
+            .find(|child| child.kind() == "attribute")?
+    };
+    let name = {
+        let mut cursor = attribute.walk();
+        attribute
+            .named_children(&mut cursor)
+            .find(|child| !is_comment(*child))?
+    };
     if name.kind() != "identifier" || text(name, source) != "doc" {
         return None;
     }
@@ -1192,8 +1216,8 @@ fn find_descendant_by_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<
     if node.kind() == kind {
         return Some(node);
     }
-    named_children(node)
-        .into_iter()
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
         .find_map(|child| find_descendant_by_kind(child, kind))
 }
 
