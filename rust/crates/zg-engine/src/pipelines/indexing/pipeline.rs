@@ -1060,7 +1060,7 @@ impl<'a, 'context> RunState<'a, 'context> {
     ) -> Result<(), EngineError> {
         let outcome = outcome.map_err(ModelError::into_engine_error)?;
         self.metrics
-            .record("index_embedding", outcome.duration, outcome.outcomes.len());
+            .record("index_embedding", outcome.duration, outcome.unique_inputs);
         self.stats.embedding_requests += outcome.requests;
         self.stats.embedding_unique_inputs += outcome.unique_inputs;
         self.stats.embedding_cross_file_duplicates += outcome.cross_file_duplicates;
@@ -1475,7 +1475,7 @@ impl CommitSink {
         }
         let commits = std::mem::take(&mut self.queue);
         let count = commits.len();
-        let documents: usize = commits.iter().map(pending_commit_row_count).sum();
+        let native_rows: usize = commits.iter().map(pending_commit_row_count).sum();
 
         let operation_id = resource_profile::next_operation_id();
         let commit_started = Instant::now();
@@ -1483,9 +1483,9 @@ impl CommitSink {
             "operation_id": operation_id,
             "reason": reason,
             "files": count,
-            "documents": documents,
+            "native_rows": native_rows,
             "native_row_limit": BULK_INGEST_NATIVE_ROW_LIMIT,
-            "oversized_single_file": count == 1 && documents > BULK_INGEST_NATIVE_ROW_LIMIT,
+            "oversized_single_file": count == 1 && native_rows > BULK_INGEST_NATIVE_ROW_LIMIT,
         });
         resource_profile::io_checkpoint("bulk_commit_start", details.clone());
         let result = commit_bulk_files(context.storage, commits, stats);
@@ -1495,13 +1495,15 @@ impl CommitSink {
                 "operation_id": operation_id,
             "reason": reason,
                 "files": count,
-                "documents": documents,
+                "native_rows": native_rows,
                 "elapsed_us": commit_started.elapsed().as_micros(),
                 "success": result.is_ok(),
             }),
         );
         let details = result?;
-        metrics.record("index_commit", commit_started.elapsed(), count);
+        // One timed entry per flush: the count is flushes, not files, so the
+        // average is a per-batch cost.
+        metrics.record("index_commit", commit_started.elapsed(), 1);
         // The accounted resident payload and its stated ceiling, so a reader can
         // see how much of the budget a run actually used without re-deriving it.
         metrics.measure(
@@ -1512,6 +1514,12 @@ impl CommitSink {
             "index_budget_ceiling_bytes",
             Budget::resident_upper_bound_bytes() as u64,
         );
+        // The resident measure above reads the pre-drain accounting (the
+        // peak this flush empties); the queue was taken and written, so its
+        // accounted payload leaves the budget now. Without this drain the
+        // counters only grow and every later submit degenerates into a
+        // per-file flush.
+        budget.drain_commits();
         for detail in details {
             report_indexing(context, stats, diff, progress_base, Some(detail), None);
         }
