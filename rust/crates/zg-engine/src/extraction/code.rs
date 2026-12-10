@@ -13,7 +13,7 @@ use crate::{
     utils::{line_byte_offsets, text_range_from_offsets},
 };
 
-use self::adapter::{LanguageAdapter, named_children, resolve_adapter};
+use self::adapter::{ChildScan, LanguageAdapter, resolve_adapter};
 use super::{
     ChunkOptions, ExtractedEntity, ExtractionOutput, ExtractionProfile, TextRange, TextSource,
     chunk_options_for_metadata, chunking::text_fragments, text::extract_plain_text_entities,
@@ -309,29 +309,46 @@ fn walk_code_node<'tree>(
             None
         };
 
-        let is_scope = adapter.is_scope(child);
-        let is_entity = adapter.is_entity(child);
-        let resolved_entities = is_entity.then(|| adapter.resolve_entities(child, source));
+        // One scan of this child's direct children feeds every metadata
+        // helper below (should-index/enter, resolve, classify, name,
+        // signature, scope suffix) instead of each re-scanning.
+        let scan = adapter
+            .needs_scan(child)
+            .then(|| ChildScan::scan(child));
+        let child_scan: Option<&ChildScan<'_>> = scan.as_ref();
+        let is_scope = child_scan.is_some_and(|scan| adapter.is_scope(child, scan));
+        let is_entity = child_scan.is_some_and(|scan| adapter.is_entity(child, scan));
+        let resolved_entities =
+            is_entity.then(|| adapter.resolve_entities(child, source, child_scan.expect("entity scan")));
         let mut child_name: Option<String> = None;
         let mut child_name_captured = false;
         if let Some(resolved) = &resolved_entities {
+            let mut entity_scan_storage;
             for entity in resolved {
                 let entity = *entity;
-                let symbol_type = adapter.classify(entity);
+                // Remapped entities are descendants of `child`, not the child
+                // itself; they get their own single scan.
+                let entity_scan: &ChildScan<'_> = if entity.id() == child.id() {
+                    child_scan.expect("entity scan")
+                } else {
+                    entity_scan_storage = ChildScan::scan(entity);
+                    &entity_scan_storage
+                };
+                let symbol_type = adapter.classify(entity, entity_scan);
                 // Inside a non-scope entity's body only nested functions are
                 // emitted; locals (values, types) stay unexpanded. Entering
                 // a scope resets this restriction for its interior.
                 if functions_only && symbol_type != Some(SymbolType::Function) {
                     continue;
                 }
-                let name = adapter.extract_name(entity, source);
+                let name = adapter.extract_name(entity, source, entity_scan);
                 if entity.id() == child.id() {
                     child_name = name.clone();
                     child_name_captured = true;
                 }
                 // Join the scope string at emission instead of cloning the
                 // whole breadcrumb Vec<String> per entity.
-                let suffix = adapter.scope_suffix(entity, source, breadcrumb);
+                let suffix = adapter.scope_suffix(entity, source, breadcrumb, entity_scan);
                 let scope = if breadcrumb.is_empty() && suffix.is_empty() {
                     None
                 } else {
@@ -357,7 +374,7 @@ fn walk_code_node<'tree>(
                     name,
                     symbol_type,
                     scope,
-                    signature: adapter.extract_signature(entity, source),
+                    signature: adapter.extract_signature(entity, source, entity_scan),
                     documentation: adapter.extract_doc(entity, source),
                 });
             }
@@ -365,14 +382,14 @@ fn walk_code_node<'tree>(
 
         if is_scope {
             if !child_name_captured {
-                child_name = adapter.extract_name(child, source);
+                child_name = adapter.extract_name(child, source, child_scan.expect("scan"));
             }
             let pushed = child_name.is_some();
             if let Some(name) = child_name {
                 breadcrumb.push(name);
             }
             walk_code_node(
-                adapter.enter_scope_node(child),
+                adapter.enter_scope_node(child, child_scan.expect("scan")),
                 adapter,
                 source,
                 breadcrumb,
@@ -395,14 +412,14 @@ fn walk_code_node<'tree>(
                 .is_some_and(|resolved| resolved.len() != 1 || resolved[0].id() != child.id());
             if !remapped {
                 if !child_name_captured {
-                    child_name = adapter.extract_name(child, source);
+                    child_name = adapter.extract_name(child, source, child_scan.expect("scan"));
                 }
                 let pushed = child_name.is_some();
                 if let Some(name) = child_name {
                     breadcrumb.push(name);
                 }
                 walk_code_node(
-                    adapter.entity_descent_node(child),
+                    adapter.entity_descent_node(child, child_scan.expect("scan")),
                     adapter,
                     source,
                     breadcrumb,

@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use super::{
-    adapter::{LanguageAdapter, named_children, resolve_adapter},
+    adapter::{ChildScan, LanguageAdapter, named_children, resolve_adapter},
     grammar,
 };
 use crate::domain::{Content, EntityMetadata, FileFormat, Language, SymbolType};
@@ -187,7 +187,8 @@ fn find_entity<'a>(
     source: &[u8],
     name: Option<&str>,
 ) -> Option<Node<'a>> {
-    if adapter.is_entity(node) && adapter.extract_name(node, source).as_deref() == name {
+    let scan = ChildScan::scan(node);
+    if adapter.is_entity(node, &scan) && adapter.extract_name(node, source, &scan).as_deref() == name {
         return Some(node);
     }
     named_children(node)
@@ -206,15 +207,21 @@ fn collect_members(
     if members.len() >= MAX_MEMBERS || depth > 12 {
         return;
     }
-    if node != root && adapter.is_entity(node) {
-        for entity in adapter.resolve_entities(node, source) {
+    let scan = ChildScan::scan(node);
+    if node != root && adapter.is_entity(node, &scan) {
+        for entity in adapter.resolve_entities(node, source, &scan) {
             if members.len() >= MAX_MEMBERS {
                 break;
             }
-            let kind = adapter.classify(entity).map_or("code", SymbolType::as_str);
-            let name = adapter.extract_name(entity, source).unwrap_or_default();
+            let entity_scan = ChildScan::scan(entity);
+            let kind = adapter
+                .classify(entity, &entity_scan)
+                .map_or("code", SymbolType::as_str);
+            let name = adapter
+                .extract_name(entity, source, &entity_scan)
+                .unwrap_or_default();
             let signature = adapter
-                .extract_signature(entity, source)
+                .extract_signature(entity, source, &entity_scan)
                 .map(|value| clip(&one_line(&value), MAX_LINE_CHARS))
                 .unwrap_or_default();
             let member = if signature.is_empty() {

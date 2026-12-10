@@ -200,18 +200,25 @@ impl LanguageAdapter {
         self.kind
     }
 
-    pub(super) fn is_entity(self, node: Node<'_>) -> bool {
-        self.entity_types.contains(&node.kind()) && self.should_index_entity(node)
+    /// Whether this node's kind can be an entity or a scope, i.e. whether a
+    /// ChildScan is worth taking before the should-index/enter checks.
+    pub(super) fn needs_scan(self, node: Node<'_>) -> bool {
+        self.entity_types.contains(&node.kind()) || self.scope_types.contains(&node.kind())
     }
 
-    pub(super) fn is_scope(self, node: Node<'_>) -> bool {
-        self.scope_types.contains(&node.kind()) && self.should_enter_scope(node)
+    pub(super) fn is_entity(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
+        self.entity_types.contains(&node.kind()) && self.should_index_entity(node, scan)
+    }
+
+    pub(super) fn is_scope(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
+        self.scope_types.contains(&node.kind()) && self.should_enter_scope(node, scan)
     }
 
     pub(super) fn resolve_entities<'tree>(
         self,
         node: Node<'tree>,
         source: &[u8],
+        scan: &ChildScan<'tree>,
     ) -> Vec<Node<'tree>> {
         if matches!(self.kind, Language::JavaScript | Language::TypeScript)
             && node.kind() == "variable_declarator"
@@ -226,37 +233,28 @@ impl LanguageAdapter {
                 node.kind(),
                 "namespace_declaration" | "file_scoped_namespace_declaration"
             ) {
-                return node
-                    .child_by_field_name("name")
+                return scan
+                    .by_field("name")
                     .map_or_else(|| vec![node], |name| vec![name]);
             }
             if matches!(node.kind(), "field_declaration" | "event_field_declaration") {
-                let mut declarators = Vec::new();
-                let mut declaration_cursor = node.walk();
-                for declaration in node
-                    .named_children(&mut declaration_cursor)
-                    .filter(|child| child.kind() == "variable_declaration")
-                {
-                    let mut declarator_cursor = declaration.walk();
-                    declarators.extend(
-                        declaration
-                            .named_children(&mut declarator_cursor)
-                            .filter(|child| child.kind() == "variable_declarator"),
-                    );
-                }
-                if !declarators.is_empty() {
-                    return declarators;
+                if !scan.field_declarators().is_empty() {
+                    return scan.field_declarators().to_vec();
                 }
             }
         }
         vec![node]
     }
 
-    pub(super) fn enter_scope_node(self, node: Node<'_>) -> Node<'_> {
+    pub(super) fn enter_scope_node<'tree>(
+        self,
+        node: Node<'tree>,
+        scan: &ChildScan<'tree>,
+    ) -> Node<'tree> {
         match self.kind {
-            Language::Go => node.child_by_field_name("type").unwrap_or(node),
+            Language::Go => scan.by_field("type").unwrap_or(node),
             Language::Python if node.kind() == "decorated_definition" => {
-                inner_python_definition(node)
+                inner_python_definition(node, scan)
                     .filter(|inner| inner.kind() == "class_definition")
                     .unwrap_or(node)
             }
@@ -267,43 +265,52 @@ impl LanguageAdapter {
     /// Node whose children are walked to find entities nested inside `node`.
     /// A decorated Python definition wraps its function/class definition, so
     /// walking the inner definition avoids re-emitting it as a nested entity.
-    pub(super) fn entity_descent_node(self, node: Node<'_>) -> Node<'_> {
+    pub(super) fn entity_descent_node<'tree>(
+        self,
+        node: Node<'tree>,
+        scan: &ChildScan<'tree>,
+    ) -> Node<'tree> {
         match self.kind {
             Language::Python if node.kind() == "decorated_definition" => {
-                inner_python_definition(node).unwrap_or(node)
+                inner_python_definition(node, scan).unwrap_or(node)
             }
             _ => node,
         }
     }
 
-    pub(super) fn extract_name(self, node: Node<'_>, source: &[u8]) -> Option<String> {
+    pub(super) fn extract_name(
+        self,
+        node: Node<'_>,
+        source: &[u8],
+        scan: &ChildScan<'_>,
+    ) -> Option<String> {
         match self.kind {
-            Language::C | Language::Cpp => extract_c_family_name(node, source),
-            Language::CSharp => extract_csharp_name(node, source),
-            Language::Go => field_text(node, "name", source),
+            Language::C | Language::Cpp => extract_c_family_name(node, source, scan),
+            Language::CSharp => extract_csharp_name(node, source, scan),
+            Language::Go => scan.by_field("name").map(|child| text(child, source).to_owned()),
             Language::Java
                 if matches!(node.kind(), "field_declaration" | "constant_declaration") =>
             {
-                node.child_by_field_name("declarator")
+                scan.by_field("declarator")
                     .and_then(|declarator| field_text(declarator, "name", source))
             }
-            Language::Java => name_field(node, source),
+            Language::Java => name_field(node, source, scan),
             Language::JavaScript | Language::TypeScript => {
-                extract_javascript_typescript_name(node, source)
+                extract_javascript_typescript_name(node, source, scan)
             }
             Language::Python => {
                 if node.kind() == "decorated_definition" {
-                    inner_python_definition(node)
+                    inner_python_definition(node, scan)
                         .and_then(|inner| field_text(inner, "name", source))
                 } else {
-                    field_text(node, "name", source)
+                    scan.by_field("name").map(|child| text(child, source).to_owned())
                 }
             }
             Language::Rust => {
                 if node.kind() == "impl_item" {
-                    field_text(node, "type", source)
+                    scan.by_field("type").map(|child| text(child, source).to_owned())
                 } else {
-                    field_text(node, "name", source)
+                    scan.by_field("name").map(|child| text(child, source).to_owned())
                 }
             }
         }
@@ -316,10 +323,11 @@ impl LanguageAdapter {
         node: Node<'_>,
         source: &[u8],
         breadcrumb: &[String],
+        scan: &ChildScan<'_>,
     ) -> Vec<String> {
         match self.kind {
             Language::C | Language::Cpp if is_c_function_type(node.kind()) => {
-                let Some(name) = extract_raw_c_function_name(node, source) else {
+                let Some(name) = extract_raw_c_function_name(node, source, scan) else {
                     return Vec::new();
                 };
                 let mut qualifier = name
@@ -337,7 +345,7 @@ impl LanguageAdapter {
                 qualifier
             }
             Language::Go if node.kind() == "method_declaration" => {
-                let Some(receiver) = node.child_by_field_name("receiver") else {
+                let Some(receiver) = scan.by_field("receiver") else {
                     return Vec::new();
                 };
                 let Some(receiver_type) = text(receiver, source)
@@ -355,28 +363,43 @@ impl LanguageAdapter {
         }
     }
 
-    pub(super) fn classify(self, node: Node<'_>) -> Option<SymbolType> {
+    pub(super) fn classify(
+        self,
+        node: Node<'_>,
+        scan: &ChildScan<'_>,
+    ) -> Option<SymbolType> {
         match self.kind {
-            Language::C | Language::Cpp => classify_c_family(node),
-            Language::CSharp => classify_csharp(node),
-            Language::Go => classify_go(node),
+            Language::C | Language::Cpp => classify_c_family(node, scan),
+            Language::CSharp => classify_csharp(node, scan),
+            Language::Go => classify_go(node, scan),
             Language::Java if node.kind() == "field_declaration" => Some(SymbolType::Value),
-            Language::JavaScript | Language::TypeScript => classify_javascript_typescript(node),
-            _ => classify_code_node(node),
+            Language::JavaScript | Language::TypeScript => {
+                classify_javascript_typescript(node, scan)
+            }
+            _ => classify_code_node(node, scan),
         }
     }
 
-    pub(super) fn extract_signature(self, node: Node<'_>, source: &[u8]) -> Option<String> {
+    pub(super) fn extract_signature(
+        self,
+        node: Node<'_>,
+        source: &[u8],
+        scan: &ChildScan<'_>,
+    ) -> Option<String> {
         match self.kind {
-            Language::CSharp => extract_csharp_signature(node, source),
+            Language::CSharp => extract_csharp_signature(node, source, scan),
             Language::JavaScript | Language::TypeScript => {
-                extract_javascript_signature(node, source)
+                extract_javascript_signature(node, source, scan)
             }
             Language::Python => {
-                let definition = inner_python_definition(node).unwrap_or(node);
-                extract_generic_signature(definition, source)
+                let definition = inner_python_definition(node, scan).unwrap_or(node);
+                if definition.id() == node.id() {
+                    extract_generic_signature(node, source, Some(scan))
+                } else {
+                    extract_generic_signature(definition, source, None)
+                }
             }
-            _ => extract_generic_signature(node, source),
+            _ => extract_generic_signature(node, source, Some(scan)),
         }
     }
 
@@ -423,7 +446,7 @@ impl LanguageAdapter {
         documentation
     }
 
-    fn should_index_entity(self, node: Node<'_>) -> bool {
+    fn should_index_entity(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
         match self.kind {
             Language::C | Language::Cpp => {
                 if matches!(node.kind(), "declaration" | "field_declaration") {
@@ -437,33 +460,96 @@ impl LanguageAdapter {
                 }
             }
             Language::JavaScript | Language::TypeScript => {
-                should_index_javascript_typescript_entity(node)
+                should_index_javascript_typescript_entity(node, scan)
             }
             Language::Java
                 if matches!(node.kind(), "field_declaration" | "constant_declaration") =>
             {
-                let mut cursor = node.walk();
-                node.named_children(&mut cursor)
-                    .filter(|child| child.kind() == "variable_declarator")
-                    .count()
-                    == 1
+                scan.count_kind("variable_declarator") == 1
                     && find_descendant_by_kind(node, "class_body").is_none()
             }
             _ => true,
         }
     }
 
-    fn should_enter_scope(self, node: Node<'_>) -> bool {
+    fn should_enter_scope(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
         match self.kind {
-            Language::Go if node.kind() == "type_spec" => node
-                .child_by_field_name("type")
+            Language::Go if node.kind() == "type_spec" => scan
+                .by_field("type")
                 .is_some_and(|kind| matches!(kind.kind(), "interface_type" | "struct_type")),
             Language::Python if node.kind() == "decorated_definition" => {
-                inner_python_definition(node)
+                inner_python_definition(node, scan)
                     .is_some_and(|inner| inner.kind() == "class_definition")
             }
             _ => true,
         }
+    }
+}
+
+/// One-pass scan of a node's direct named children: the grammar field each
+/// child fills (when assigned) plus the child node. Every entity-metadata
+/// helper (should-index, resolve, classify, name, signature body, scope
+/// suffix) reads from this single scan instead of re-scanning the same
+/// children through tree-sitter field lookups.
+pub(super) struct ChildScan<'tree> {
+    children: Vec<(Option<&'tree str>, Node<'tree>)>,
+    field_declarators: Vec<Node<'tree>>,
+}
+
+impl<'tree> ChildScan<'tree> {
+    pub(super) fn scan(node: Node<'tree>) -> Self {
+        let mut children = Vec::new();
+        let mut field_declarators = Vec::new();
+        let mut cursor = node.walk();
+        if cursor.goto_first_child() {
+            loop {
+                let child = cursor.node();
+                // Keep unnamed children too: some grammar fields (e.g. a C#
+                // operator token) point at anonymous nodes that
+                // child_by_field_name would have found.
+                children.push((cursor.field_name(), child));
+                if child.kind() == "variable_declaration" {
+                    let mut inner = child.walk();
+                    field_declarators.extend(
+                        child
+                            .named_children(&mut inner)
+                            .filter(|declarator| declarator.kind() == "variable_declarator"),
+                    );
+                }
+                if !cursor.goto_next_sibling() {
+                    break;
+                }
+            }
+        }
+        Self {
+            children,
+            field_declarators,
+        }
+    }
+
+    pub(super) fn by_field(&self, field: &str) -> Option<Node<'tree>> {
+        self.children
+            .iter()
+            .find(|(child_field, _)| *child_field == Some(field))
+            .map(|(_, child)| *child)
+    }
+
+    pub(super) fn first_by_kinds(&self, kinds: &[&str]) -> Option<Node<'tree>> {
+        self.children
+            .iter()
+            .find(|(_, child)| kinds.contains(&child.kind()))
+            .map(|(_, child)| *child)
+    }
+
+    pub(super) fn count_kind(&self, kind: &str) -> usize {
+        self.children
+            .iter()
+            .filter(|(_, child)| child.kind() == kind)
+            .count()
+    }
+
+    pub(super) fn field_declarators(&self) -> &[Node<'tree>] {
+        &self.field_declarators
     }
 }
 
@@ -481,19 +567,14 @@ fn field_text(node: Node<'_>, field: &str, source: &[u8]) -> Option<String> {
         .map(|child| text(child, source).to_owned())
 }
 
-fn name_field(node: Node<'_>, source: &[u8]) -> Option<String> {
-    field_text(node, "name", source).or_else(|| {
-        {
-            let mut cursor = node.walk();
-            node.named_children(&mut cursor).find(|child| {
-                matches!(
-                    child.kind(),
-                    "identifier" | "property_identifier" | "type_identifier"
-                )
-            })
-        }
-            .map(|child| text(child, source).to_owned())
-    })
+fn name_field(_node: Node<'_>, source: &[u8], scan: &ChildScan<'_>) -> Option<String> {
+    scan.by_field("name")
+        .map(|child| text(child, source).to_owned())
+        .or_else(|| {
+            scan.first_by_kinds(&["identifier", "property_identifier", "type_identifier"])
+                .map(|child| text(child, source).to_owned())
+        })
+
 }
 
 fn is_c_function_type(kind: &str) -> bool {
@@ -503,26 +584,34 @@ fn is_c_function_type(kind: &str) -> bool {
     )
 }
 
-fn extract_c_family_name(node: Node<'_>, source: &[u8]) -> Option<String> {
+fn extract_c_family_name(
+    node: Node<'_>,
+    source: &[u8],
+    scan: &ChildScan<'_>,
+) -> Option<String> {
     if is_c_function_type(node.kind()) {
-        return extract_raw_c_function_name(node, source)
+        return extract_raw_c_function_name(node, source, scan)
             .map(|name| name.rsplit("::").next().unwrap_or(&name).to_owned());
     }
-    if let Some(name) = node.child_by_field_name("name") {
+    if let Some(name) = scan.by_field("name") {
         return Some(text(find_identifier_leaf(name).unwrap_or(name), source).to_owned());
     }
     if node.kind() == "type_definition" {
-        return node
-            .child_by_field_name("declarator")
+        return scan
+            .by_field("declarator")
             .and_then(find_identifier_leaf)
             .map(|name| text(name, source).to_owned());
     }
     None
 }
 
-fn extract_raw_c_function_name(node: Node<'_>, source: &[u8]) -> Option<String> {
-    let declarator = node
-        .child_by_field_name("declarator")
+fn extract_raw_c_function_name(
+    node: Node<'_>,
+    source: &[u8],
+    scan: &ChildScan<'_>,
+) -> Option<String> {
+    let declarator = scan
+        .by_field("declarator")
         .or_else(|| find_descendant_by_kind(node, "function_declarator"));
     if let Some(name) = declarator.and_then(find_identifier_leaf) {
         let name = text(name, source);
@@ -592,11 +681,11 @@ fn is_simple_c_identifier(value: &str) -> bool {
         })
 }
 
-fn classify_c_family(node: Node<'_>) -> Option<SymbolType> {
+fn classify_c_family(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
     match node.kind() {
         "type_definition" => {
-            let definition = node
-                .child_by_field_name("type")
+            let definition = scan
+                .by_field("type")
                 .filter(|item| item.child_by_field_name("body").is_some());
             match definition.map(|item| item.kind()) {
                 Some("struct_specifier") => Some(SymbolType::Class),
@@ -611,24 +700,24 @@ fn classify_c_family(node: Node<'_>) -> Option<SymbolType> {
         {
             Some(SymbolType::Function)
         }
-        _ => classify_code_node(node),
+        _ => classify_code_node(node, scan),
     }
 }
 
-fn classify_go(node: Node<'_>) -> Option<SymbolType> {
+fn classify_go(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
     match node.kind() {
         "type_alias" => Some(SymbolType::Alias),
-        "type_spec" => match node.child_by_field_name("type").map(|item| item.kind()) {
+        "type_spec" => match scan.by_field("type").map(|item| item.kind()) {
             Some("interface_type") => Some(SymbolType::Interface),
             Some("struct_type") => Some(SymbolType::Class),
             _ => None,
         },
         "method_elem" | "method_spec" => Some(SymbolType::Function),
-        _ => classify_code_node(node),
+        _ => classify_code_node(node, scan),
     }
 }
 
-fn extract_csharp_name(node: Node<'_>, source: &[u8]) -> Option<String> {
+fn extract_csharp_name(node: Node<'_>, source: &[u8], scan: &ChildScan<'_>) -> Option<String> {
     match node.kind() {
         "identifier" | "qualified_name"
             if node.parent().is_some_and(|parent| {
@@ -640,18 +729,18 @@ fn extract_csharp_name(node: Node<'_>, source: &[u8]) -> Option<String> {
         {
             Some(text(node, source).trim().to_owned())
         }
-        "operator_declaration" => node
-            .child_by_field_name("operator")
+        "operator_declaration" => scan
+            .by_field("operator")
             .map(|operator| format!("operator{}", text(operator, source))),
-        "conversion_operator_declaration" => node
-            .child_by_field_name("type")
+        "conversion_operator_declaration" => scan
+            .by_field("type")
             .map(|target| format!("operator {}", text(target, source).trim())),
         "indexer_declaration" => Some("this".to_owned()),
-        _ => field_text(node, "name", source),
+        _ => scan.by_field("name").map(|child| text(child, source).to_owned()),
     }
 }
 
-fn classify_csharp(node: Node<'_>) -> Option<SymbolType> {
+fn classify_csharp(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
     if matches!(node.kind(), "identifier" | "qualified_name")
         && node.parent().is_some_and(|parent| {
             matches!(
@@ -683,11 +772,11 @@ fn classify_csharp(node: Node<'_>) -> Option<SymbolType> {
         | "indexer_declaration"
         | "property_declaration"
         | "variable_declarator" => SymbolType::Value,
-        _ => return classify_code_node(node),
+        _ => return classify_code_node(node, scan),
     })
 }
 
-fn extract_csharp_signature(node: Node<'_>, source: &[u8]) -> Option<String> {
+fn extract_csharp_signature(node: Node<'_>, source: &[u8], scan: &ChildScan<'_>) -> Option<String> {
     if matches!(node.kind(), "identifier" | "qualified_name")
         && node.parent().is_some_and(|parent| {
             matches!(
@@ -700,8 +789,8 @@ fn extract_csharp_signature(node: Node<'_>, source: &[u8]) -> Option<String> {
     }
     match node.kind() {
         "variable_declarator" => extract_csharp_field_signature(node, source),
-        "enum_member_declaration" => field_text(node, "name", source),
-        _ => extract_generic_signature(node, source),
+        "enum_member_declaration" => scan.by_field("name").map(|child| text(child, source).to_owned()),
+        _ => extract_generic_signature(node, source, Some(scan)),
     }
 }
 
@@ -735,7 +824,7 @@ fn extract_csharp_field_signature(node: Node<'_>, source: &[u8]) -> Option<Strin
     Some(signature)
 }
 
-fn should_index_javascript_typescript_entity(node: Node<'_>) -> bool {
+fn should_index_javascript_typescript_entity(node: Node<'_>, scan: &ChildScan<'_>) -> bool {
     if node.kind() == "method_definition"
         && node
             .parent()
@@ -744,7 +833,7 @@ fn should_index_javascript_typescript_entity(node: Node<'_>) -> bool {
         return false;
     }
     if node.kind() == "pair" {
-        return has_function_value(node) && exported_object_variable(node).is_some();
+        return has_function_value(node, scan) && exported_object_variable(node).is_some();
     }
     if !matches!(
         node.kind(),
@@ -757,25 +846,22 @@ fn should_index_javascript_typescript_entity(node: Node<'_>) -> bool {
     {
         return true;
     }
-    if !has_function_value(node) && find_descendant_by_kind(node, "class_body").is_some() {
+    if !has_function_value(node, scan) && find_descendant_by_kind(node, "class_body").is_some() {
         return false;
     }
     if node.kind() == "variable_declarator" {
-        return node
-            .child_by_field_name("name")
+        return scan
+            .by_field("name")
             .is_some_and(|name| name.kind() == "identifier");
     }
     true
 }
 
-fn has_function_value(node: Node<'_>) -> bool {
-    let value = node.child_by_field_name("value").or_else(|| {
-        {
-            let mut cursor = node.walk();
-            node.named_children(&mut cursor)
-                .find(|child| matches!(child.kind(), "arrow_function" | "function_expression"))
-        }
+fn has_function_value(node: Node<'_>, scan: &ChildScan<'_>) -> bool {
+    let value = scan.by_field("value").or_else(|| {
+        scan.first_by_kinds(&["arrow_function", "function_expression"])
     });
+    let _ = node;
     value.is_some_and(contains_function_value)
 }
 
@@ -808,7 +894,7 @@ fn exported_object_function_entities<'tree>(node: Node<'tree>, _source: &[u8]) -
         value
             .named_children(&mut cursor)
             .filter(|child| {
-                (child.kind() == "pair" && has_function_value(*child))
+                (child.kind() == "pair" && has_function_value(*child, &ChildScan::scan(*child)))
                     || child.kind() == "method_definition"
             })
             .collect()
@@ -825,47 +911,57 @@ fn exported_object_variable(node: Node<'_>) -> Option<Node<'_>> {
 }
 
 fn exported_object_variable_name(node: Node<'_>, source: &[u8]) -> Option<String> {
-    exported_object_variable(node)
-        .and_then(|variable| extract_javascript_typescript_name(variable, source))
+    exported_object_variable(node).and_then(|variable| {
+        let scan = ChildScan::scan(variable);
+        extract_javascript_typescript_name(variable, source, &scan)
+    })
 }
 
-fn extract_javascript_typescript_name(node: Node<'_>, source: &[u8]) -> Option<String> {
+fn extract_javascript_typescript_name(
+    node: Node<'_>,
+    source: &[u8],
+    scan: &ChildScan<'_>,
+) -> Option<String> {
     if node.kind() == "pair" {
-        return field_text(node, "key", source)
-            .map(|value| value.trim_matches(['\'', '"', '`']).to_owned());
+        return scan
+            .by_field("key")
+            .map(|child| text(child, source).trim_matches(['\'', '"', '`']).to_owned());
     }
-    name_field(node, source)
+    name_field(node, source, scan)
 }
 
-fn classify_javascript_typescript(node: Node<'_>) -> Option<SymbolType> {
+fn classify_javascript_typescript(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
     if node.kind() == "pair"
         || matches!(
             node.kind(),
             "field_definition" | "public_field_definition" | "variable_declarator"
         )
     {
-        return Some(if has_function_value(node) {
+        return Some(if has_function_value(node, scan) {
             SymbolType::Function
         } else {
             SymbolType::Value
         });
     }
-    classify_code_node(node)
+    classify_code_node(node, scan)
 }
 
-fn inner_python_definition(node: Node<'_>) -> Option<Node<'_>> {
+fn inner_python_definition<'tree>(
+    node: Node<'tree>,
+    scan: &ChildScan<'tree>,
+) -> Option<Node<'tree>> {
     if node.kind() != "decorated_definition" {
         return None;
     }
-    {
-        let mut cursor = node.walk();
-        node.named_children(&mut cursor)
-            .find(|child| matches!(child.kind(), "function_definition" | "class_definition"))
-    }
+    scan.first_by_kinds(&["function_definition", "class_definition"])
 }
 
-fn extract_javascript_signature(node: Node<'_>, source: &[u8]) -> Option<String> {
-    let mut signature = if let Some(value) = node.child_by_field_name("value").filter(|value| {
+fn extract_javascript_signature(
+    node: Node<'_>,
+    source: &[u8],
+    scan: &ChildScan<'_>,
+) -> Option<String> {
+    let mut signature = if let Some(value) = scan.by_field("value").filter(|value| {
         matches!(
             value.kind(),
             "arrow_function" | "function_expression" | "generator_function"
@@ -875,10 +971,10 @@ fn extract_javascript_signature(node: Node<'_>, source: &[u8]) -> Option<String>
         format!(
             "{} {}",
             prefix.trim(),
-            extract_generic_signature(value, source)?
+            extract_generic_signature(value, source, None)?
         )
     } else {
-        extract_generic_signature(node, source)?
+        extract_generic_signature(node, source, Some(scan))?
     };
     let mut declaration = node;
     if let Some(parent) = node.parent().filter(|parent| {
@@ -905,16 +1001,34 @@ fn extract_javascript_signature(node: Node<'_>, source: &[u8]) -> Option<String>
     Some(signature)
 }
 
-fn extract_generic_signature(node: Node<'_>, source: &[u8]) -> Option<String> {
+const SIGNATURE_BODY_KINDS: &[&str] = &[
+    "statement_block",
+    "compound_statement",
+    "block",
+    "class_body",
+    "declaration_list",
+    "field_declaration_list",
+    "accessor_list",
+];
+
+fn extract_generic_signature(
+    node: Node<'_>,
+    source: &[u8],
+    scan: Option<&ChildScan<'_>>,
+) -> Option<String> {
+    let known_body = scan.and_then(|scan| {
+        scan.by_field("body")
+            .or_else(|| scan.first_by_kinds(SIGNATURE_BODY_KINDS))
+    });
     let mut raw = String::new();
-    append_signature(node, source, node.end_byte(), false, &mut raw);
+    append_signature(node, source, node.end_byte(), false, &mut raw, known_body);
     let signature = raw.trim().trim_end_matches(['{', ';']).trim();
     (!signature.is_empty()).then(|| signature.to_owned())
 }
 
 fn extract_signature_prefix(node: Node<'_>, source: &[u8], end_byte: usize) -> String {
     let mut prefix = String::new();
-    append_signature(node, source, end_byte, false, &mut prefix);
+    append_signature(node, source, end_byte, false, &mut prefix, None);
     prefix
 }
 
@@ -925,6 +1039,7 @@ fn append_signature(
     end_byte: usize,
     nested: bool,
     out: &mut String,
+    known_body: Option<Node<'_>>,
 ) {
     // Exclude prose-bearing syntax by node kind, preserving literal types and defaults.
     if matches!(
@@ -947,22 +1062,13 @@ fn append_signature(
         out.push(' ');
         return;
     }
-    let body = node.child_by_field_name("body").or_else(|| {
-        {
+    let body = known_body.or_else(|| {
+        node.child_by_field_name("body").or_else(|| {
             let mut cursor = node.walk();
             node.named_children(&mut cursor).find(|child| {
-            matches!(
-                child.kind(),
-                "statement_block"
-                    | "compound_statement"
-                    | "block"
-                    | "class_body"
-                    | "declaration_list"
-                    | "field_declaration_list"
-                    | "accessor_list"
-            )
+                SIGNATURE_BODY_KINDS.contains(&child.kind())
             })
-        }
+        })
     });
     let body = body.or_else(|| {
         matches!(node.kind(), "property_declaration" | "indexer_declaration")
@@ -990,7 +1096,7 @@ fn append_signature(
         {
             out.push_str("{}");
         } else {
-            append_signature(child, source, child.end_byte(), true, out);
+            append_signature(child, source, child.end_byte(), true, out, None);
         }
         offset = child.end_byte();
     }
@@ -1222,10 +1328,10 @@ fn find_descendant_by_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<
 }
 
 // Nodes without a matching symbol category remain unclassified.
-fn classify_code_node(node: Node<'_>) -> Option<SymbolType> {
+fn classify_code_node(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
     Some(match node.kind() {
         "decorated_definition" => {
-            return inner_python_definition(node).and_then(classify_code_node);
+            return inner_python_definition(node, scan).and_then(|inner| classify_code_node(inner, &ChildScan::scan(inner)));
         }
         "alias_declaration" | "type_alias" | "type_alias_declaration" | "type_item" => {
             SymbolType::Alias
