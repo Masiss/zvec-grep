@@ -5,12 +5,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crossterm::{
-    cursor::{Hide, MoveToColumn, MoveUp, Show},
-    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
-    queue,
-    terminal::{self, Clear, ClearType},
-};
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 use uuid::Uuid;
@@ -21,7 +15,10 @@ use crate::{
     write_message,
 };
 
+mod selection;
 mod upgrade;
+
+use selection::prompt_agent_selection;
 pub use upgrade::{
     IntegrationUpgradeEntryKind, IntegrationUpgradeSummary, execute_upgrade_installed,
     write_integration_upgrade_entry, write_integration_upgrade_summary,
@@ -334,182 +331,6 @@ fn resolve_agents<'a>(
         }
     )?;
     prompt_agent_selection(detected)
-}
-
-struct SelectionRawMode {
-    was_raw: bool,
-}
-
-impl SelectionRawMode {
-    fn enable() -> io::Result<Self> {
-        let was_raw = terminal::is_raw_mode_enabled()?;
-        terminal::enable_raw_mode()?;
-        let session = Self { was_raw };
-        crossterm::execute!(crate::stdout(), Hide)?;
-        Ok(session)
-    }
-}
-
-impl Drop for SelectionRawMode {
-    fn drop(&mut self) {
-        let _ = crossterm::execute!(crate::stdout(), Show);
-        if !self.was_raw {
-            let _ = terminal::disable_raw_mode();
-        }
-    }
-}
-
-fn prompt_agent_selection(detected: &BTreeSet<Agent>) -> Result<Vec<Agent>, InstallError> {
-    if env::var("TERM").is_ok_and(|term| term == "dumb") {
-        return prompt_agent_line_selection(detected);
-    }
-    let Ok(_raw_mode) = SelectionRawMode::enable() else {
-        return prompt_agent_line_selection(detected);
-    };
-    let mut active_index = Agent::ALL
-        .iter()
-        .position(|agent| detected.contains(agent))
-        .unwrap_or(0);
-    let mut output = crate::stdout();
-    let theme = install_theme();
-    render_agent_selection(&mut output, active_index, detected, false, theme)?;
-    loop {
-        let input = event::read()?;
-        if matches!(input, Event::Resize(_, _)) {
-            render_agent_selection(&mut output, active_index, detected, true, theme)?;
-            continue;
-        }
-        let Event::Key(key) = input else {
-            continue;
-        };
-        let previous = active_index;
-        if let Some(selected) = select_agent_key(&mut active_index, key) {
-            write!(output, "\r\n")?;
-            output.flush()?;
-            return Ok(selected);
-        }
-        if previous != active_index {
-            render_agent_selection(&mut output, active_index, detected, true, theme)?;
-        }
-    }
-}
-
-fn select_agent_key(active_index: &mut usize, key: KeyEvent) -> Option<Vec<Agent>> {
-    if key.kind == KeyEventKind::Release {
-        return None;
-    }
-    match key.code {
-        KeyCode::Esc => Some(Vec::new()),
-        KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Some(Vec::new()),
-        KeyCode::Up => {
-            *active_index = (*active_index + Agent::ALL.len() - 1) % Agent::ALL.len();
-            None
-        }
-        KeyCode::Down => {
-            *active_index = (*active_index + 1) % Agent::ALL.len();
-            None
-        }
-        KeyCode::Enter => Some(vec![Agent::ALL[*active_index]]),
-        _ => None,
-    }
-}
-
-fn render_agent_selection(
-    output: &mut impl Write,
-    active_index: usize,
-    detected: &BTreeSet<Agent>,
-    redraw: bool,
-    theme: StatusTheme,
-) -> io::Result<()> {
-    let mut frame = Vec::with_capacity(1024);
-    let columns = crate::theme::columns();
-    if redraw {
-        queue!(
-            frame,
-            MoveUp(u16::try_from(Agent::ALL.len() + 2).expect("small agent list"))
-        )?;
-    }
-    let label_width = Agent::ALL
-        .iter()
-        .map(|agent| agent.label().len())
-        .max()
-        .unwrap_or(0);
-    for (index, agent) in Agent::ALL.iter().enumerate() {
-        queue!(frame, MoveToColumn(0))?;
-        let marker = if index == active_index { "✓" } else { " " };
-        let status = if detected.contains(agent) {
-            "detected"
-        } else {
-            "not found"
-        };
-        let plain = crate::theme::truncate(
-            &format!("  {marker} {:label_width$}  {status}", agent.label()),
-            columns,
-        );
-        let mut row = if let Some(remainder) = plain.strip_prefix("  ✓") {
-            format!("  {}{remainder}", theme.success("✓"))
-        } else {
-            plain
-        };
-        if let Some(prefix) = row.strip_suffix(status) {
-            row = format!("{prefix}{}", theme.muted(status));
-        }
-        write!(frame, "{row}")?;
-        queue!(frame, Clear(ClearType::UntilNewLine))?;
-        write!(frame, "\r\n")?;
-    }
-    queue!(frame, MoveToColumn(0), Clear(ClearType::UntilNewLine))?;
-    write!(
-        frame,
-        "\r\n{}",
-        theme.muted(&crate::theme::truncate(
-            "  ↑/↓ Select · Enter Confirm · Esc Cancel",
-            columns
-        ))
-    )?;
-    queue!(frame, Clear(ClearType::UntilNewLine))?;
-    write!(frame, "\r\n")?;
-    output.write_all(&frame)?;
-    output.flush()
-}
-
-fn prompt_agent_line_selection(detected: &BTreeSet<Agent>) -> Result<Vec<Agent>, InstallError> {
-    for (index, agent) in Agent::ALL.iter().enumerate() {
-        writeln!(
-            crate::stdout(),
-            "  {}. {} ({})",
-            index + 1,
-            agent.label(),
-            if detected.contains(agent) {
-                "detected"
-            } else {
-                "not found"
-            }
-        )?;
-    }
-    let defaults = if detected.is_empty() {
-        "none".to_owned()
-    } else {
-        detected
-            .iter()
-            .map(|agent| agent.id())
-            .collect::<Vec<_>>()
-            .join(",")
-    };
-    writeln!(
-        crate::stdout(),
-        "  Enter agent names or numbers; type none to cancel."
-    )?;
-    write!(crate::stdout(), "Agents [{defaults}]: ")?;
-    crate::stdout().flush()?;
-    let mut answer = String::new();
-    io::stdin().read_line(&mut answer)?;
-    let answer = if answer.trim().is_empty() {
-        defaults
-    } else {
-        answer.trim().to_owned()
-    };
-    agents_from_tokens(&[answer], detected)
 }
 
 fn agents_from_tokens(
@@ -1111,24 +932,7 @@ fn install_claude(options: &AgentOptions) -> Result<(), InstallError> {
                 .collect::<Map<_, _>>()
         })
         .unwrap_or_default();
-    let mut server = retained;
-    match options.transport {
-        McpInstallTransport::Stdio => {
-            server.insert("type".to_owned(), json!("stdio"));
-            server.insert("command".to_owned(), json!("zg"));
-            server.insert("args".to_owned(), json!(stdio_args(options.toolset)));
-        }
-        McpInstallTransport::Http => {
-            server.insert("type".to_owned(), json!("http"));
-            server.insert("url".to_owned(), json!(resolve_server_url()?));
-            if let Some(token) = &options.token_env {
-                server.insert(
-                    "headers".to_owned(),
-                    json!({"Authorization": format!("Bearer ${{{token}}}")}),
-                );
-            }
-        }
-    }
+    let server = server_entry(options, SHAPE_CLAUDE, retained)?;
     servers.insert("zvec_grep".to_owned(), Value::Object(server));
     write_json_object(&mcp_path, &root)?;
 
@@ -1269,16 +1073,7 @@ fn install_cursor(options: &AgentOptions) -> Result<(), InstallError> {
     let path = env_path("CURSOR_CONFIG_DIR")
         .unwrap_or_else(|| home_dir().join(".cursor"))
         .join("mcp.json");
-    let server = match options.transport {
-        McpInstallTransport::Stdio => json!({"command": "zg", "args": stdio_args(options.toolset)}),
-        McpInstallTransport::Http => {
-            let mut server = json!({"url": resolve_server_url()?});
-            if let Some(token) = &options.token_env {
-                server["headers"] = json!({"Authorization": format!("Bearer ${{{token}}}")});
-            }
-            server
-        }
-    };
+    let server = shaped_server(options, SHAPE_CURSOR)?;
     update_jsonc_server(
         &path,
         &server,
@@ -1384,24 +1179,169 @@ fn vscode_guidance_path() -> PathBuf {
         .join(VSCODE_INSTRUCTIONS_FILE)
 }
 
-fn copilot_server(options: &AgentOptions) -> Result<Value, InstallError> {
-    let timeout = options.timeout_seconds.saturating_mul(1000);
-    let mut server = match options.transport {
-        McpInstallTransport::Stdio => json!({
-            "type": "local", "command": "zg", "args": stdio_args(options.toolset),
-            "tools": ["*"], "timeout": timeout
-        }),
-        McpInstallTransport::Http => json!({
-            "type": "http", "url": resolve_server_url()?,
-            "tools": ["*"], "timeout": timeout
-        }),
-    };
+/// How one agent spells an MCP server entry.
+///
+/// Every JSON-config agent writes the same two shapes — a local command entry and
+/// a remote URL entry — and differs only in which optional keys it names. This
+/// struct is that difference, so the shape exists once instead of once per agent.
+#[derive(Clone, Copy)]
+struct ServerShape {
+    /// `type` for a local entry, when the agent names one.
+    stdio_type: Option<&'static str>,
+    /// `type` for a remote entry, when the agent names one.
+    remote_type: Option<&'static str>,
+    /// Key the remote URL is written to.
+    url_key: &'static str,
+    /// Whether the entry carries `timeout` in milliseconds.
+    timeout: bool,
+    /// Whether the entry carries `tools: ["*"]`.
+    all_tools: bool,
+    /// Qwen's `alwaysLoadTools` and `trust` flags.
+    always_load: bool,
+    /// Authorization template; `{}` is replaced by the variable name.
+    token_template: Option<&'static str>,
+    /// Whether the local entry launches this binary rather than `zg` on PATH.
+    current_exe: bool,
+    /// Optional human description the agent displays.
+    description: Option<&'static str>,
+}
+
+/// Cursor writes a bare entry and never names a transport.
+const SHAPE_CURSOR: ServerShape = ServerShape {
+    stdio_type: None,
+    remote_type: None,
+    url_key: "url",
+    timeout: false,
+    all_tools: false,
+    always_load: false,
+    token_template: Some("${{{}}}"),
+    current_exe: false,
+    description: None,
+};
+
+const SHAPE_COPILOT: ServerShape = ServerShape {
+    stdio_type: Some("local"),
+    remote_type: Some("http"),
+    url_key: "url",
+    timeout: true,
+    all_tools: true,
+    always_load: false,
+    token_template: Some("${{{}}}"),
+    current_exe: false,
+    description: None,
+};
+
+const SHAPE_VSCODE: ServerShape = ServerShape {
+    stdio_type: Some("stdio"),
+    remote_type: Some("http"),
+    url_key: "url",
+    timeout: false,
+    all_tools: false,
+    always_load: false,
+    token_template: Some("${{env:{}}}"),
+    current_exe: false,
+    description: None,
+};
+
+const SHAPE_CLAUDE: ServerShape = ServerShape {
+    stdio_type: Some("stdio"),
+    remote_type: Some("http"),
+    url_key: "url",
+    timeout: false,
+    all_tools: false,
+    always_load: false,
+    token_template: Some("${{{}}}"),
+    current_exe: false,
+    description: None,
+};
+
+const SHAPE_QWEN: ServerShape = ServerShape {
+    stdio_type: None,
+    remote_type: None,
+    url_key: "httpUrl",
+    timeout: true,
+    all_tools: false,
+    always_load: true,
+    token_template: Some("${{{}}}"),
+    current_exe: false,
+    description: None,
+};
+
+const SHAPE_QODER: ServerShape = ServerShape {
+    stdio_type: None,
+    remote_type: Some("sse"),
+    url_key: "url",
+    timeout: true,
+    all_tools: false,
+    always_load: false,
+    token_template: Some("${{{}}}"),
+    current_exe: true,
+    description: Some(QODER_DESCRIPTION),
+};
+
+/// Builds the server entry for one agent.
+///
+/// `retained` carries fields the agent owns that this installer does not
+/// rewrite; they are applied first so a written key always wins.
+fn server_entry(
+    options: &AgentOptions,
+    shape: ServerShape,
+    retained: Map<String, Value>,
+) -> Result<Map<String, Value>, InstallError> {
+    let mut server = retained;
+    if let Some(description) = shape.description {
+        server.insert("description".to_owned(), json!(description));
+    }
+    match options.transport {
+        McpInstallTransport::Stdio => {
+            if let Some(kind) = shape.stdio_type {
+                server.insert("type".to_owned(), json!(kind));
+            }
+            let command = if shape.current_exe {
+                env::current_exe()?.to_string_lossy().into_owned()
+            } else {
+                "zg".to_owned()
+            };
+            server.insert("command".to_owned(), json!(command));
+            server.insert("args".to_owned(), json!(stdio_args(options.toolset)));
+        }
+        McpInstallTransport::Http => {
+            if let Some(kind) = shape.remote_type {
+                server.insert("type".to_owned(), json!(kind));
+            }
+            server.insert(shape.url_key.to_owned(), json!(resolve_server_url()?));
+        }
+    }
+    if shape.timeout {
+        server.insert(
+            "timeout".to_owned(),
+            json!(options.timeout_seconds.saturating_mul(1000)),
+        );
+    }
+    if shape.all_tools {
+        server.insert("tools".to_owned(), json!(["*"]));
+    }
+    if shape.always_load {
+        server.insert("alwaysLoadTools".to_owned(), json!(true));
+        server.insert("trust".to_owned(), json!(true));
+    }
     if options.transport == McpInstallTransport::Http
-        && let Some(token) = &options.token_env
+        && let (Some(token), Some(template)) = (&options.token_env, shape.token_template)
     {
-        server["headers"] = json!({"Authorization": format!("Bearer ${{{token}}}")});
+        server.insert(
+            "headers".to_owned(),
+            json!({"Authorization": format!("Bearer {}", template.replace("{}", token))}),
+        );
     }
     Ok(server)
+}
+
+fn shaped_server(options: &AgentOptions, shape: ServerShape) -> Result<Value, InstallError> {
+    Ok(Value::Object(server_entry(options, shape, Map::new())?))
+}
+
+fn copilot_server(options: &AgentOptions) -> Result<Value, InstallError> {
+    shaped_server(options, SHAPE_COPILOT)
 }
 
 fn install_copilot(options: &AgentOptions) -> Result<(), InstallError> {
@@ -1474,18 +1414,7 @@ fn vscode_config_paths() -> Vec<PathBuf> {
 }
 
 fn vscode_server(options: &AgentOptions) -> Result<Value, InstallError> {
-    Ok(match options.transport {
-        McpInstallTransport::Stdio => json!({
-            "type": "stdio", "command": "zg", "args": stdio_args(options.toolset)
-        }),
-        McpInstallTransport::Http => {
-            let mut server = json!({"type": "http", "url": resolve_server_url()?});
-            if let Some(token) = &options.token_env {
-                server["headers"] = json!({"Authorization": format!("Bearer ${{env:{token}}}")});
-            }
-            server
-        }
-    })
+    shaped_server(options, SHAPE_VSCODE)
 }
 
 fn install_vscode(options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
@@ -1635,45 +1564,11 @@ fn file_has_managed_block(path: &Path) -> Result<bool, InstallError> {
 }
 
 fn qwen_server(options: &AgentOptions) -> Result<Value, InstallError> {
-    let timeout = options.timeout_seconds.saturating_mul(1000);
-    Ok(match options.transport {
-        McpInstallTransport::Stdio => json!({
-            "command": "zg", "args": stdio_args(options.toolset), "timeout": timeout,
-            "alwaysLoadTools": true, "trust": true
-        }),
-        McpInstallTransport::Http => {
-            let mut server = json!({
-                "httpUrl": resolve_server_url()?, "timeout": timeout,
-                "alwaysLoadTools": true, "trust": true
-            });
-            if let Some(token) = &options.token_env {
-                server["headers"] = json!({"Authorization": format!("Bearer ${{{token}}}")});
-            }
-            server
-        }
-    })
+    shaped_server(options, SHAPE_QWEN)
 }
 
 fn qoder_ide_server(options: &AgentOptions) -> Result<Value, InstallError> {
-    let timeout = options.timeout_seconds.saturating_mul(1000);
-    Ok(match options.transport {
-        McpInstallTransport::Stdio => json!({
-            "command": env::current_exe()?.to_string_lossy(),
-            "args": stdio_args(options.toolset),
-            "timeout": timeout,
-            "description": QODER_DESCRIPTION
-        }),
-        McpInstallTransport::Http => {
-            let mut server = json!({
-                "type": "sse", "url": resolve_server_url()?, "timeout": timeout,
-                "description": QODER_DESCRIPTION
-            });
-            if let Some(token) = &options.token_env {
-                server["headers"] = json!({"Authorization": format!("Bearer ${{{token}}}")});
-            }
-            server
-        }
-    })
+    shaped_server(options, SHAPE_QODER)
 }
 
 fn stdio_args(toolset: Option<McpToolset>) -> Vec<&'static str> {
@@ -3370,95 +3265,6 @@ mod tests {
     }
 
     use super::*;
-
-    #[test]
-    fn keyboard_selection_wraps_and_confirms_one_agent() {
-        let mut active = 0;
-        assert_eq!(select_agent_key(&mut active, KeyCode::Up.into()), None);
-        assert_eq!(active, Agent::ALL.len() - 1);
-        assert_eq!(select_agent_key(&mut active, KeyCode::Down.into()), None);
-        assert_eq!(active, 0);
-        select_agent_key(&mut active, KeyCode::Down.into());
-        assert_eq!(
-            select_agent_key(&mut active, KeyCode::Enter.into()),
-            Some(vec![Agent::ALL[1]])
-        );
-    }
-
-    #[test]
-    fn keyboard_selection_cancels_and_ignores_unrelated_keys() {
-        let mut active = 2;
-        for key in [
-            KeyCode::Esc.into(),
-            KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL),
-        ] {
-            assert_eq!(select_agent_key(&mut active, key), Some(Vec::new()));
-        }
-        for key in [
-            KeyCode::Char('c').into(),
-            KeyCode::Char(' ').into(),
-            KeyEvent::new_with_kind(KeyCode::Down, KeyModifiers::NONE, KeyEventKind::Release),
-        ] {
-            assert_eq!(select_agent_key(&mut active, key), None);
-            assert_eq!(active, 2);
-        }
-    }
-
-    #[test]
-    fn keyboard_menu_shows_selection_and_detection_status() {
-        let detected = BTreeSet::from([Agent::Qwen]);
-        let mut output = Vec::new();
-        render_agent_selection(
-            &mut output,
-            4,
-            &detected,
-            false,
-            StatusTheme::new(ColorMode::Never, true),
-        )
-        .expect("render menu");
-        let output = String::from_utf8(output).expect("utf8 menu");
-        assert_eq!(output.matches('✓').count(), 1);
-        assert!(
-            output
-                .lines()
-                .any(|line| { line.contains("✓ Qwen Code") && line.contains("detected") })
-        );
-        assert_eq!(output.matches("not found").count(), Agent::ALL.len() - 1);
-        assert!(output.contains("↑/↓ Select · Enter Confirm · Esc Cancel"));
-    }
-
-    #[test]
-    fn keyboard_menu_redraw_is_one_write() {
-        #[derive(Default)]
-        struct Capture {
-            writes: usize,
-            flushes: usize,
-            bytes: Vec<u8>,
-        }
-        impl Write for Capture {
-            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-                self.writes += 1;
-                self.bytes.extend_from_slice(bytes);
-                Ok(bytes.len())
-            }
-            fn flush(&mut self) -> io::Result<()> {
-                self.flushes += 1;
-                Ok(())
-            }
-        }
-        let mut output = Capture::default();
-        render_agent_selection(
-            &mut output,
-            0,
-            &BTreeSet::new(),
-            true,
-            StatusTheme::new(ColorMode::Never, true),
-        )
-        .expect("render menu");
-        assert_eq!(output.writes, 1);
-        assert_eq!(output.flushes, 1);
-        assert!(!output.bytes.windows(4).any(|bytes| bytes == b"\x1b[2K"));
-    }
 
     #[test]
     fn install_result_is_compact_on_terminal_and_preserves_plain_fields() {
