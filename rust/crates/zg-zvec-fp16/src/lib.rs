@@ -391,33 +391,61 @@ mod tests {
 pub struct AllocatorStats {
     /// Bytes handed out by the allocator and not yet freed.
     pub in_use_bytes: usize,
-    /// Bytes the allocator holds free, including `keep_cost`.
+    /// Bytes the allocator holds free, not counting the trim margin.
     pub free_retained_bytes: usize,
     /// Bytes in mmap'd chunks, which leave the heap when freed.
     pub mmap_bytes: usize,
-    /// The allocator's own trimming margin.
+    /// Bytes in the top chunk, releasable with `malloc_trim`.
     pub keep_cost_bytes: usize,
     /// Total heap bytes the allocator manages.
     pub arena_bytes: usize,
 }
 
+/// The nine or ten `size_t` fields glibc writes, in library order.
+///
+/// glibc 2.44 inserted `hblks` (the number of mmap'd regions) before `hblkhd`,
+/// so the same symbol returns a different layout depending on the runtime. The
+/// fields are read positionally and mapped per version below; assuming one
+/// layout silently mislabels every statistic.
 #[repr(C)]
+#[derive(Default)]
 struct MallInfo2 {
-    arena: usize,
-    ordblks: usize,
-    smblks: usize,
-    hblkhd: usize,
-    usmblks: usize,
-    fsmblks: usize,
-    uordblks: usize,
-    fordblks: usize,
-    keepcost: usize,
+    field: [usize; 10],
 }
 
 type MallInfo2Fn = unsafe extern "C" fn() -> MallInfo2;
+type LibcVersionFn = unsafe extern "C" fn() -> *const c_char;
 
 unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+}
+
+/// The `hblks` field arrived in glibc 2.44, shifting every later field by one.
+const HB1KS_MIN_GLIBC: (u64, u64) = (2, 44);
+
+fn resolve<T>(name: &std::ffi::CStr) -> Option<T> {
+    // glibc defines RTLD_DEFAULT as the null handle.
+    let symbol = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
+    if symbol.is_null() {
+        None
+    } else {
+        // `dlsym` returns a symbol address; the cast to the exact signature is
+        // the caller's responsibility.
+        Some(unsafe { std::mem::transmute_copy(&symbol) })
+    }
+}
+
+fn libc_version() -> Option<(u64, u64)> {
+    let version: LibcVersionFn = resolve(c"gnu_get_libc_version")?;
+    let raw = unsafe { version() };
+    if raw.is_null() {
+        return None;
+    }
+    let text = unsafe { CStr::from_ptr(raw) }.to_str().ok()?;
+    let mut parts = text.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    Some((major, minor))
 }
 
 /// Reads glibc's allocator counters.
@@ -428,21 +456,19 @@ unsafe extern "C" {
 /// fields are 32-bit and wrap past 2 GiB, which is the range being measured.
 #[must_use]
 pub fn allocator_stats() -> Option<AllocatorStats> {
-    // glibc defines RTLD_DEFAULT as the null handle.
-    let symbol = unsafe { dlsym(std::ptr::null_mut(), c"mallinfo2".as_ptr()) };
-    if symbol.is_null() {
-        return None;
-    }
-    // `dlsym` returns a symbol address; the cast to the exact signature is the
-    // caller's responsibility, and this is the documented signature of
-    // `struct mallinfo2 mallinfo2(void)`.
-    let mallinfo2: MallInfo2Fn = unsafe { std::mem::transmute(symbol) };
+    let mallinfo2: MallInfo2Fn = resolve(c"mallinfo2")?;
+    let version = libc_version()?;
     let info = unsafe { mallinfo2() };
+    let f = &info.field;
+    let has_hblks = version >= HB1KS_MIN_GLIBC;
+    // arena, ordblks, smblks, [hblks], hblkhd, usmblks, fsmblks, uordblks,
+    // fordblks, keepcost.
+    let shift = usize::from(has_hblks);
     Some(AllocatorStats {
-        in_use_bytes: info.uordblks,
-        free_retained_bytes: info.fordblks,
-        mmap_bytes: info.hblkhd,
-        keep_cost_bytes: info.keepcost,
-        arena_bytes: info.arena,
+        arena_bytes: f[0],
+        mmap_bytes: f[3 + shift],
+        in_use_bytes: f[6 + shift],
+        free_retained_bytes: f[7 + shift],
+        keep_cost_bytes: f[8 + shift],
     })
 }
