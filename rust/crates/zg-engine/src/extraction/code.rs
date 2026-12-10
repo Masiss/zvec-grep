@@ -343,6 +343,9 @@ fn walk_code_node<'tree>(
         } else {
             (false, Vec::new())
         };
+        profile.code_walk_js_facts = profile
+            .code_walk_js_facts
+            .saturating_add(kind_started.elapsed());
         let is_scope = child_scan.is_some_and(|scan| adapter.is_scope(child, scan));
         let is_entity = child_scan.is_some_and(|scan| {
             adapter.is_entity(child, scan, has_function, !exported.is_empty())
@@ -388,13 +391,18 @@ fn walk_code_node<'tree>(
                     continue;
                 }
                 let extractor_started = Instant::now();
+                let name_started = Instant::now();
                 let name = adapter.extract_name(entity, source, entity_scan);
+                profile.code_walk_name = profile
+                    .code_walk_name
+                    .saturating_add(name_started.elapsed());
                 if entity.id() == child.id() {
                     child_name = name.clone();
                     child_name_captured = true;
                 }
                 // Join the scope string at emission instead of cloning the
                 // whole breadcrumb Vec<String> per entity.
+                let suffix_started = Instant::now();
                 let suffix = adapter.scope_suffix(entity, source, breadcrumb, entity_scan);
                 let scope = if breadcrumb.is_empty() && suffix.is_empty() {
                     None
@@ -415,14 +423,27 @@ fn walk_code_node<'tree>(
                     }
                     Some(joined)
                 };
+                profile.code_walk_suffix = profile
+                    .code_walk_suffix
+                    .saturating_add(suffix_started.elapsed());
+                let signature_started = Instant::now();
+                let signature = adapter.extract_signature(entity, source, entity_scan);
+                profile.code_walk_signature = profile
+                    .code_walk_signature
+                    .saturating_add(signature_started.elapsed());
+                let doc_started = Instant::now();
+                let documentation = adapter.extract_doc(entity, source);
+                profile.code_walk_doc = profile
+                    .code_walk_doc
+                    .saturating_add(doc_started.elapsed());
                 out.push(CodeEntity {
                     node: entity,
                     language: adapter.language(),
                     name,
                     symbol_type,
                     scope,
-                    signature: adapter.extract_signature(entity, source, entity_scan),
-                    documentation: adapter.extract_doc(entity, source),
+                    signature,
+                    documentation,
                 });
                 profile.code_walk_extractors = profile
                     .code_walk_extractors

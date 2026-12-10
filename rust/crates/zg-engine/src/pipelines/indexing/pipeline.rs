@@ -1817,6 +1817,31 @@ async fn prepare_candidate(
         extraction_profile.code_ast_walk_calls,
     );
     metrics.record(
+        "index_prepare_code_walk_js_facts",
+        extraction_profile.code_walk_js_facts,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
+        "index_prepare_code_walk_name",
+        extraction_profile.code_walk_name,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
+        "index_prepare_code_walk_suffix",
+        extraction_profile.code_walk_suffix,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
+        "index_prepare_code_walk_signature",
+        extraction_profile.code_walk_signature,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
+        "index_prepare_code_walk_doc",
+        extraction_profile.code_walk_doc,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
         "index_prepare_code_walk_extractors",
         extraction_profile.code_walk_extractors,
         extraction_profile.code_ast_walk_calls,
