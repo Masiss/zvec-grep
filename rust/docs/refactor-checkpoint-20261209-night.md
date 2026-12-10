@@ -130,3 +130,67 @@ is one experiment each, stated precisely:
 - Serial (`--test-threads=1`) is the green contract; parallel runs are 814/1 with
   a different test each time (native `Can't lock read-write collection`).
   Documented as P-2; not investigated, by owner instruction.
+
+
+## 6. Native bulk lane (2026-12-10)
+
+Owner approved the full design in `native-bulk-lane-redesign-20261210.md`
+(all stages, not only stage A; rebuild SDK once at the end, benchmark
+once). Landed as patches 0009-0011 with separate commits:
+`1f40691d` forward streaming + no-merge, `df6d51b9` IDMap batching,
+`2127ae13` FTS final-layout builder. Vector lifecycle verified complete
+per segment at dump (no patch). Patch chain 0001-0011 verified to apply
+cleanly on a fresh clone at the pin and reproduce the profile `src/`
+tree identically.
+
+Decisions carried from the owner: no 64 MiB -> 256 MiB buffer raise, no
+arena experiments (problem is native-side), formats/reader/incremental
+path/GC/WAL-free semantics preserved. Embedding algorithmic optimization
+is approved to follow after native (standalone microbenchmark, split
+tokenize/pool costs, bit-preserving AVX2 dispatch candidate, f32 only
+after proof) — see `native-fresh-build-allocations-20261210.md` context.
+
+
+### Closing benchmark (HIS_EMR solo, same harness as baseline)
+
+Single run per configuration (`real_workspaces_co_resident`,
+`ZG_MEASURE_SKIP_QUERY=1`, 20 workers, files=13,912, entities=384,433 in
+both runs; receipts in `~/.cache/zvec-grep/co-resident-20261210/bulk-lane-{stdout.log,profile.jsonl}`):
+
+| Stage | Before | After bulk lane |
+|---|---|---|
+| pass | 345.2 s | 248.7 s |
+| index_commit | 252.5 s | 146.0 s (−42%) |
+| index_embedding | 230.5 s | 159.7 s (−31%, knock-on: commit no longer saturates the shared pipeline) |
+| index_prepare | 51.3 s | 53.2 s |
+| index_optimize | 28.4 s | 35.0 s (still runs one maintenance action; not eliminated) |
+
+The benchmark caught two bulk-mode defects the small suites missed
+(FTS field sealed at open; bulk flush pending-window check) — both fixed
+in patches 0009/0011 with tests green on the rebuilt SDK
+(`engine_storage` 17, `fts_query` 1, `noop_fast_path` 11,
+`freshness_probe` 2). SDK sha256 `ce2b4006306799bf…`, GLIBC max 2.30,
+static OpenSSL, `verify.sh` passes.
+
+
+## 7. Embedding optimization (2026-12-10, after native)
+
+Approved proposal executed via a standalone microbenchmark (ignored test
+`embed_microbench_separates_tokenize_and_pool`, 12k real HIS_EMR fragments,
+tokens/text mean 315). Findings: tokenization was ~87% of fused embed cost;
+pooling variants (enumerate/zip/unrolled) are equal within noise and pool
+saturates memory bandwidth ~12 threads, so AVX2 dispatch (blocked by the
+workspace `unsafe_code = "forbid"` lint) and f32 accumulation (breaks the
+bit-parity contract) were both rejected on measured ceilings, not taste.
+The existing ASCII fast path declined 28% of fragments (any non-ASCII byte);
+it now mirrors BertNormalizer/BertPreTokenizer/WordPiece exactly for
+mixed-Unicode texts (strip-accents then per-char lowercase, Unicode
+punctuation isolation, HF-exact CJK/control exclusions) with parity tests
+pinning fast == stock. Default compute pool capacity 8 -> 12 per the
+measured scaling curve.
+
+Measured (microbench, pool=8): fused embed 29.7 -> 12.1 us/text.
+Closing HIS_EMR solo (same harness, one run, host under background load):
+pass 248.7 -> 223.8 s, index_embedding 159.7 -> 116.1 s, index_commit
+146.0 -> 137.0 s. Receipts:
+`~/.cache/zvec-grep/co-resident-20261210/embedopt-{stdout.log,profile.jsonl}`.

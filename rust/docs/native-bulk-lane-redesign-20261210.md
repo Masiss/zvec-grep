@@ -110,3 +110,35 @@ the buffer size trades that against RAM (rejected by owner). Dropping
 double writes. The bulk lane is the smallest change that removes the
 *category* of waste — mutable-first, immutable-later — while keeping every
 on-disk format and the incremental path exactly as they are.
+
+
+## 5. Implementation record (2026-12-10)
+
+Implemented in full as native patches 0009-0011, keyed on the existing
+signal (`enable_wal = false` exactly for Rust bulk-ingestion stores), so
+no new option crosses the C API and the incremental path is untouched:
+
+- **0009 (stages A+B)** — forward store: batches written directly (merge
+  copy gone for all modes); bulk stores stream batches to the block file
+  as they form and evict them instead of retaining until block close.
+  Fetch/scan/get_table over evicted rows is a loud error, never partial.
+- **0010 (stage C)** — IDMap: one RocksDB Put per document replaced by a
+  bounded buffer (262,144 entries) committed as a single WriteBatch;
+  reads consult the buffer first.
+- **0011 (stage D)** — FTS: builder accumulates postings (64 MiB budget,
+  sorted run files spilled to disk), then k-way merges and writes
+  BitPacked postings, positions and stats once at seal. Side CFs are
+  never created. Segment flush cycles only spill; finalization flushes
+  RocksDB before returning, preserving publish durability order.
+- **Vector/scalar lifecycle (stage E, no patch needed)** — verified in
+  `SegmentImpl::dump`: final block flush persists the memory vector
+  indexers per segment, invert seals, FTS finalizes; nothing is rebuilt
+  at Rust finalize. The 64 MiB buffer constant, segment cap, formats,
+  reader, GC and WAL-free semantics are unchanged, as required.
+
+Per-stage measurement gates from §3 were replaced by the owner's
+instruction to batch the rebuild and benchmark once at the end; focused
+correctness suites ran per stage against the incrementally built library
+(`engine_storage`, `fts_query`, `noop_fast_path`, `freshness_probe`).
+The closing HIS_EMR solo benchmark against the 245-252 s commit baseline
+is recorded in the refactor checkpoint.
