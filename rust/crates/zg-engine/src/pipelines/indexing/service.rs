@@ -11,6 +11,9 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use zg_host_native::NativeScanner;
 
+use super::freshness::{
+    Action, Freshness, ManifestEvidence, PendingWork, Request, SourceEvidence, StorageEvidence,
+};
 use super::resource_profile;
 
 use crate::{
@@ -173,14 +176,43 @@ impl WorkspaceIndexService {
         } else {
             verify_clean_scan_before_index(&requested_root, &layout, existing.as_ref(), &options)?
         };
-        let Some(CleanScanPlan {
+        let Some(plan) = clean_scan_state else {
+            return Ok(IndexResult::default());
+        };
+        let CleanScanPlan {
             eligible: clean_scan_eligible,
             source_before_index,
             source_checked,
-        }) = clean_scan_state
-        else {
-            return Ok(IndexResult::default());
+            hit: _,
+        } = plan.clone();
+
+        let manifest = if existing.as_ref().is_some_and(Workspace::index_enabled) {
+            ManifestEvidence::Current
+        } else {
+            ManifestEvidence::Missing
         };
+        let storage = if stored_unusable {
+            StorageEvidence::Unusable("stored index storage is unreadable".to_owned())
+        } else if probe == StoredIndexProbe::Verified {
+            StorageEvidence::Verified
+        } else {
+            StorageEvidence::Even
+        };
+        // `pending` needs recovery to have run, and recovery is chosen below, so
+        // the first decision leaves it unsettled. That cannot change the outcomes
+        // it is used for: `Skip` and `RebuildThenPass` never read `pending`.
+        let freshness = Freshness {
+            manifest,
+            source: plan.source_evidence(),
+            storage,
+            pending: PendingWork::Owed,
+        };
+        let early = freshness.next_action(Request {
+            rebuild: options.rebuild,
+        });
+        if early == Action::Skip {
+            return Ok(IndexResult::default());
+        }
         if options.rebuild {
             recover_build_for_rebuild(&layout)?;
         } else {
@@ -196,8 +228,7 @@ impl WorkspaceIndexService {
                 "indexing was cancelled before model preparation",
             ));
         }
-        let rebuilding = options.rebuild
-            || stored_unusable
+        let rebuilding = early == Action::RebuildThenPass
             || !existing.as_ref().is_some_and(Workspace::index_enabled);
         let (workspace, acquired) = prepare_workspace_index(
             models,
@@ -221,27 +252,36 @@ impl WorkspaceIndexService {
         // active manifest and nothing durable is owed, a pass that would change
         // no file state must not open native storage read-write, flush, optimize
         // or republish. The scan/diff below uses the same helper as the real pass.
-        if !rebuilding && !clean_scan_eligible && !options.rebuild {
-            let debt = workspace
-                .layout()
-                .index_dir()
-                .join("optimize.pending")
-                .exists();
-            if !debt
-                && !crate::workspace::index::needs_recovery(&layout)?
-                && manifest_state_matches(&workspace, existing.as_ref(), &layout)
-                && let Some(result) = self
-                    .read_only_noop_pass(
-                        &workspace,
-                        &options,
-                        Arc::clone(&home_lock),
-                        existing.as_ref().map(Workspace::updated_epoch_ms),
-                    )
-                    .await?
-            {
-                report_index_completion(&options, None);
-                return Ok(result);
-            }
+        let debt = workspace
+            .layout()
+            .index_dir()
+            .join("optimize.pending")
+            .exists();
+        let pending = if debt || crate::workspace::index::needs_recovery(&layout)? {
+            PendingWork::Owed
+        } else {
+            PendingWork::Settled
+        };
+        let action = Freshness {
+            pending,
+            ..freshness
+        }
+        .next_action(Request {
+            rebuild: options.rebuild,
+        });
+        if action == Action::TryNoopPass
+            && manifest_state_matches(&workspace, existing.as_ref(), &layout)
+            && let Some(result) = self
+                .read_only_noop_pass(
+                    &workspace,
+                    &options,
+                    Arc::clone(&home_lock),
+                    existing.as_ref().map(Workspace::updated_epoch_ms),
+                )
+                .await?
+        {
+            report_index_completion(&options, None);
+            return Ok(result);
         }
         if rebuilding {
             options.changes.clear();
@@ -890,7 +930,7 @@ fn stored_index_probe(layout: &WorkspaceLayout) -> StoredIndexProbe {
 ///
 /// The three values were an anonymous tuple before, which made the call sites
 /// read as `let Some((a, b, c)) = ...` with no way to tell which flag was which.
-#[derive(Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct CleanScanPlan {
     /// Whether the clean-scan fast path may be trusted for this run.
     eligible: bool,
@@ -898,6 +938,8 @@ struct CleanScanPlan {
     source_before_index: Option<String>,
     /// Whether a pre-pass fingerprint was attempted at all.
     source_checked: bool,
+    /// The check proved the tree and storage are unchanged.
+    hit: bool,
 }
 
 impl CleanScanPlan {
@@ -907,6 +949,20 @@ impl CleanScanPlan {
             eligible: false,
             source_before_index: None,
             source_checked: false,
+            hit: false,
+        }
+    }
+
+    /// The observation this plan contributes to the freshness decision.
+    fn source_evidence(&self) -> SourceEvidence {
+        if self.hit {
+            SourceEvidence::Unchanged
+        } else if !self.eligible {
+            SourceEvidence::NotArmed
+        } else if self.source_checked {
+            SourceEvidence::Changed
+        } else {
+            SourceEvidence::ArmedNoComparison
         }
     }
 }
@@ -1001,7 +1057,16 @@ fn begin_clean_scan(
             options,
             options.signal.as_ref(),
         ) {
-            Ok(clean_scan::CheckResult::Hit) => return Ok(None),
+            Ok(clean_scan::CheckResult::Hit) => {
+                // A hit leaves the cache in place: the caller skips the pass, and
+                // the next run must be able to hit again.
+                return Ok(Some(CleanScanPlan {
+                    eligible,
+                    source_before_index: None,
+                    source_checked: false,
+                    hit: true,
+                }));
+            }
             Ok(clean_scan::CheckResult::MissBeforeSource) => {}
             Ok(clean_scan::CheckResult::MissAfterSource(source)) => {
                 source_checked = true;
@@ -1019,6 +1084,7 @@ fn begin_clean_scan(
         eligible,
         source_before_index: source_before,
         source_checked,
+        hit: false,
     }))
 }
 
@@ -1556,6 +1622,9 @@ mod tests {
         domain::{IndexState, Workspace, WorkspaceLayout, model::Device},
     };
 
+    use super::super::freshness::{
+        Action, Freshness, ManifestEvidence, PendingWork, Request, SourceEvidence, StorageEvidence,
+    };
     use super::{ModelRuntimeManager, WorkspaceIndexService, inspect_storage_freshness};
 
     #[test]
