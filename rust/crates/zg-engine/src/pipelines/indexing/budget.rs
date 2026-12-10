@@ -171,4 +171,44 @@ mod tests {
         budget.admit_commit(QUEUED_COMMIT_ROWS, QUEUED_COMMIT_BYTES);
         assert!(budget.accounted_resident_bytes() <= Budget::resident_upper_bound_bytes());
     }
+
+    /// The audit's F16 target: one stated invariant whose terms are named
+    /// constants, and a test that asserts the arithmetic rather than trusting it.
+    ///
+    /// `resident <= window + one prepared file + queued commit cap`, where each
+    /// term is a policy this module owns. The window reserve exists because the
+    /// next file's prepared size is unknown when the admit decision is taken, so
+    /// the bound is only sound if room for one more file is held back.
+    #[test]
+    fn the_resident_invariant_holds_by_construction() {
+        assert_eq!(
+            Budget::resident_upper_bound_bytes(),
+            PREPARED_WINDOW_BYTES + PREPARED_FILE_BYTES + QUEUED_COMMIT_BYTES,
+            "the bound must be exactly the sum of its named terms"
+        );
+        assert!(
+            Budget::resident_upper_bound_bytes() <= 1024 * 1024 * 1024,
+            "the pipeline's resident payload stays within 1 GiB"
+        );
+
+        // Fill the window to the last admissible prepared file, then prove the
+        // drain decision fires instead of admitting past the bound.
+        let mut budget = Budget::default();
+        let one_file = u64::try_from(PREPARED_FILE_BYTES).unwrap_or(u64::MAX);
+        while !budget.window_needs_drain(one_file) {
+            budget.admit_prepared(PREPARED_FILE_BYTES);
+            assert!(budget.accounted_resident_bytes() <= PREPARED_WINDOW_BYTES);
+        }
+        let before = budget.accounted_resident_bytes();
+        budget.drain_window();
+        assert_eq!(budget.accounted_resident_bytes(), 0);
+        assert!(before <= PREPARED_WINDOW_BYTES);
+
+        // The queue is bounded on three axes, and the byte axis is the one that
+        // makes the bound above arithmetic rather than nominal.
+        let mut budget = Budget::default();
+        budget.admit_commit(0, QUEUED_COMMIT_BYTES);
+        assert!(budget.commit_needs_flush_before(0, 1));
+        assert!(budget.accounted_resident_bytes() <= Budget::resident_upper_bound_bytes());
+    }
 }
