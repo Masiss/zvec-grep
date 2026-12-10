@@ -14,6 +14,7 @@ use zg_host_native::NativeScanner;
 use super::freshness::{
     Action, Freshness, ManifestEvidence, PendingWork, Request, SourceEvidence, StorageEvidence,
 };
+use super::freshness_probe;
 use super::resource_profile;
 
 use crate::{
@@ -290,6 +291,11 @@ impl WorkspaceIndexService {
             }
             prepare_build(&workspace)?;
         }
+        // Freshness sidecar: bracket the pass with metadata captures. The
+        // sidecar is only renewed when the tree is identical on both sides,
+        // which is what makes a later hit mean the stored snapshots answer.
+        let freshness_before =
+            freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await;
         resource_profile::snapshot("service_run_index_start", json!({"rebuilding": rebuilding}));
         let result = self
             .run_index(
@@ -312,10 +318,21 @@ impl WorkspaceIndexService {
         // manifest rewrite is reserved for the read-only preflight, which has
         // proven that storage and manifest already agree.
         resource_profile::snapshot("workspace_publish_start", json!({"rebuilding": rebuilding}));
+        let published_at = epoch_millis();
+        let freshness_after =
+            freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await;
+        freshness_probe::write_if_settled(
+            workspace.layout(),
+            &workspace,
+            published_at,
+            freshness_before.as_ref(),
+            freshness_after.as_ref(),
+            indexed.files_failed > 0 || indexed.files_pending > 0,
+        );
         publish_index_state(
             workspace,
             rebuilding,
-            epoch_millis(),
+            published_at,
             &requested_root,
             clean_scan_eligible,
             &options,
@@ -621,6 +638,14 @@ impl WorkspaceIndexService {
             return Ok(false);
         };
         if !workspace.index_enabled() {
+            return Ok(false);
+        }
+        // Metadata proof first: a sidecar from the publishing pass can answer
+        // without opening storage or loading every stored file record. Any
+        // doubt falls through to the full status check below.
+        if freshness_probe::proves_unchanged(&self.scanner, &workspace, layout, signal.clone())
+            .await
+        {
             return Ok(false);
         }
         let storage = IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {

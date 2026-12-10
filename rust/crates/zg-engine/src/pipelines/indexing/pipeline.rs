@@ -3076,7 +3076,7 @@ fn validate_context(context: &IndexingContext<'_>) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn host_root(workspace: &Workspace) -> Result<RootSpec, EngineError> {
+pub(crate) fn host_root(workspace: &Workspace) -> Result<RootSpec, EngineError> {
     ScanPolicy::root_spec(workspace.source_root(), workspace.scan())
 }
 
@@ -3400,7 +3400,7 @@ impl ChangeScope {
     }
 }
 
-fn task_control(signal: Option<CancellationToken>) -> TaskControl {
+pub(crate) fn task_control(signal: Option<CancellationToken>) -> TaskControl {
     TaskControl::new(signal.unwrap_or_default())
 }
 
