@@ -173,15 +173,30 @@ fn extract_code(
 }
 
 fn contains_error_node(node: Node<'_>) -> bool {
-    let mut stack = vec![node];
-    while let Some(current) = stack.pop() {
-        if current.kind() == "ERROR" {
+    if node.kind() == "ERROR" {
+        return true;
+    }
+    // Preorder descent with a tree cursor: no per-node Vec allocation.
+    let mut cursor = node.walk();
+    if !cursor.goto_first_child() {
+        return false;
+    }
+    loop {
+        if cursor.node().kind() == "ERROR" {
             return true;
         }
-        let mut cursor = current.walk();
-        stack.extend(current.children(&mut cursor));
+        if cursor.goto_first_child() || cursor.goto_next_sibling() {
+            continue;
+        }
+        loop {
+            if !cursor.goto_parent() {
+                return false;
+            }
+            if cursor.goto_next_sibling() {
+                break;
+            }
+        }
     }
-    false
 }
 
 fn grammar(format: FileFormat, jsx: bool) -> Option<Language> {
