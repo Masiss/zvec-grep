@@ -437,3 +437,29 @@ DBs never had WAL write amplification. The 66% `bulk_finish` flush share
 is memtable->SST data volume (postings + positions), inherent to the
 final layout, not duplication. No WAL patch needed; crash safety of
 bulk segments rests on the staged-generation discard, as before.
+
+## 11. Ricons e2e after fixes (2026-12-10, single run)
+
+Fresh build, dist SDK with patch 0012, harness `real_workspaces_co_resident`
+(index-only, 20 workers). Host: load 1.5 before / 16.4 after, browser
+processes present — treat deltas <10% as noise.
+
+| Metric | Before (bulk lane) | After (this round) | Delta |
+|---|---|---|---|
+| pass wall | 483.0 s | 482.1 s | ~0 (noise) |
+| index_embedding | 385.1 s / 25,971 files | 360.6 s / 1,005,747 texts | -6% time; count unit changed |
+| index_commit | 254.8 s / 26,150 files | 221.2 s / 2,129 flushes | -13%; batches now ~12 files/flush |
+| index_prepare | 149.8 s | 175.3 s | +17% (parser now walks entity bodies) |
+| ast_walk | 58.8 s | 82.1 s | +40% (descent cost; entities +2.3%) |
+| index_optimize (seal) | 60.6 s | 68.4 s | +13% (~+2.3% fragments + variance) |
+| entities | 1,140,020 | 1,166,508 | +26k nested functions now indexed |
+| wake p50/p99 | 1.16 ms / 1.73 ms | 1.16 ms / 1.96 ms | no starvation |
+
+Reading: wall is unchanged because gains (commit batching, embedding
+clone removal, scalar batching) are offset by parser descent doing
+strictly more work and by run variance. Stage aggregates overlap
+(pipelined), so they do not sum to the pass. Bottleneck order is
+unchanged: embedding > commit > prepare > seal. The commit count change
+(26,150 files -> 2,129 flushes) is direct evidence the drain fix
+restored real batching at scale. New index verified queryable (FTS +
+hybrid + status).
