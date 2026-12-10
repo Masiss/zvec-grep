@@ -56,6 +56,9 @@ Build path: `ubuntu:20.04` container, host UID/GID, no sudo, no root-owned files
 | `622bf2b5` | Phase 7b — `zg/src/main.rs` 2,085 → 597 lines over `exec::{report,context,server,index,install,files,config}` |
 | `06d56837` | Phase 5 — `Freshness` + pure `next_action` replace the inline freshness conjunction |
 | `0b149543` | Profiling S1 — `mallinfo2` through `zg-zvec-fp16`, recorded in every profile event |
+| `ffe3483b` | Profiling S1 fix — glibc 2.44 added `hblks`, so fields are read positionally and mapped by version |
+| `669229b0` | `malloc_trim(0)` at pass end returns 2.6 GiB; `flush` records why each batch flushed |
+| `5c1e7794` | Ricons post-refactor measurement (`ricons-measurement-20261210.md`) |
 
 ## 3. What F16 changed, precisely
 
@@ -72,13 +75,35 @@ queued. Two counters (`index_budget_resident_bytes`,
 
 ## 4. Remaining
 
-1. **Phase 6** — daemon job state: transition table first, representation
-   second, as the plan requires.
-2. **Phase 8** — execution model; the Ricons receipt in
-   `ricons-measurement-20261210` is its measurement input.
+1. **Phase 6** — daemon job state (`ScheduledJob`, F8) and store maintenance
+   state (F9). The plan's first deliverable is a written transition table plus a
+   table-driven test, *then* a representation; the provable defect to encode is
+   `snapshot.state == Succeeded` with `result == None`, reachable today because
+   `finish_job` and the `result` write are separate critical sections. No code
+   written yet — this is the next slice and it starts with the table.
+2. **Phase 8** — execution model. Its measurement input now exists
+   (`ricons-measurement-20261210.md`): the pass is CPU-bound at ~275% of one core
+   with two embedding workers, ingest is 600–750 s of which 380–490 s of commit
+   time overlaps embedding work, and peak live payload is 1.6 GiB against a 1 GiB
+   budget ceiling. Decide from the shape evidence, not from wall clock, which
+   the same binary moves by 20% between hosts and days.
 3. **Profiling S3** — a native residency accessor (rows and bytes held by the
    forward store and indexes). Needs a C API addition and an SDK rebuild; S1 now
-   discriminates live from retained, which was the blocking question.
+   discriminates live from retained, which was the blocking question, and S5 is
+   covered by the `IndexResult` counters already recorded.
+
+## 5. Measurement notes for the next session
+
+- Wall clock on this host is not comparable across days: the same pre-refactor
+  binary measured 522.4 s on 2026-12-09 and 622.6 s on 2026-12-10. Any timing
+  claim needs both binaries run back to back on one host.
+- `ZG_INDEX_RESOURCE_PROFILE=<path>` writes the JSONL; every record carries
+  `process.status`, `process.io`, `process.smaps_rollup` (stages only) and
+  `process.allocator` (`mallinfo2`: in_use, free_retained, mmap, keep_cost,
+  arena). `process.allocator` is the only field that separates live from
+  retained; `RssAnon` alone cannot.
+- `bulk_commit_end` records now carry `reason` (`queue_bound`, `queue_full`,
+  `window_drain`, `pass_end`).
 3. **Phase 6** — daemon job state transitions (table first, representation
    second, as the plan requires).
 4. **Phase 7** — `zg/src/main.rs` split (2,085 lines) and the `cli/install.rs`
