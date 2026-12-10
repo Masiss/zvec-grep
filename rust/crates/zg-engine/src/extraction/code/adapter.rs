@@ -305,7 +305,9 @@ impl LanguageAdapter {
         }
     }
 
-    pub(super) fn scope_breadcrumb(
+    /// Extra breadcrumb segments to append for this entity on top of the
+    /// ambient breadcrumb ([] for the common identity case).
+    pub(super) fn scope_suffix(
         self,
         node: Node<'_>,
         source: &[u8],
@@ -314,7 +316,7 @@ impl LanguageAdapter {
         match self.kind {
             Language::C | Language::Cpp if is_c_function_type(node.kind()) => {
                 let Some(name) = extract_raw_c_function_name(node, source) else {
-                    return breadcrumb.to_vec();
+                    return Vec::new();
                 };
                 let mut qualifier = name
                     .split("::")
@@ -323,36 +325,29 @@ impl LanguageAdapter {
                     .collect::<Vec<_>>();
                 qualifier.pop();
                 if qualifier.is_empty() {
-                    return breadcrumb.to_vec();
+                    return Vec::new();
                 }
                 if breadcrumb.last() == qualifier.first() {
                     qualifier.remove(0);
                 }
-                breadcrumb.iter().cloned().chain(qualifier).collect()
+                qualifier
             }
             Language::Go if node.kind() == "method_declaration" => {
                 let Some(receiver) = node.child_by_field_name("receiver") else {
-                    return breadcrumb.to_vec();
+                    return Vec::new();
                 };
                 let Some(receiver_type) = text(receiver, source)
                     .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
                     .rfind(|part| !part.is_empty())
                 else {
-                    return breadcrumb.to_vec();
+                    return Vec::new();
                 };
-                breadcrumb
-                    .iter()
-                    .cloned()
-                    .chain([receiver_type.to_owned()])
-                    .collect()
+                vec![receiver_type.to_owned()]
             }
             Language::JavaScript | Language::TypeScript => {
-                let Some(object_name) = exported_object_variable_name(node, source) else {
-                    return breadcrumb.to_vec();
-                };
-                breadcrumb.iter().cloned().chain([object_name]).collect()
+                exported_object_variable_name(node, source).map_or_else(Vec::new, |name| vec![name])
             }
-            _ => breadcrumb.to_vec(),
+            _ => Vec::new(),
         }
     }
 

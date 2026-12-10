@@ -126,7 +126,8 @@ fn extract_code(
     let bytes = source.text.as_bytes();
     let mut entities = Vec::new();
     let walk_started = Instant::now();
-    walk_code_node(tree.root_node(), adapter, bytes, &[], false, &mut entities);
+    let mut root_breadcrumb: Vec<String> = Vec::new();
+    walk_code_node(tree.root_node(), adapter, bytes, &mut root_breadcrumb, false, &mut entities);
     profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
     profile.code_ast_walk_calls = profile.code_ast_walk_calls.saturating_add(1);
     profile.record_temporary_capacity(code_entity_capacity_bytes(&entities, entities.capacity()));
@@ -232,7 +233,7 @@ struct CodeEntity<'tree> {
     language: crate::domain::Language,
     name: Option<String>,
     symbol_type: Option<SymbolType>,
-    breadcrumb: Vec<String>,
+    scope: Option<String>,
     signature: Option<String>,
     documentation: Option<String>,
 }
@@ -241,19 +242,7 @@ fn code_entity_capacity_bytes(entities: &[CodeEntity<'_>], vector_capacity: usiz
     let mut bytes = vector_capacity.saturating_mul(std::mem::size_of::<CodeEntity<'_>>());
     for entity in entities {
         bytes = bytes
-            .saturating_add(
-                entity
-                    .breadcrumb
-                    .capacity()
-                    .saturating_mul(std::mem::size_of::<String>()),
-            )
-            .saturating_add(
-                entity
-                    .breadcrumb
-                    .iter()
-                    .map(String::capacity)
-                    .sum::<usize>(),
-            )
+            .saturating_add(entity.scope.as_ref().map_or(0, String::capacity))
             .saturating_add(entity.name.as_ref().map_or(0, String::capacity))
             .saturating_add(entity.signature.as_ref().map_or(0, String::capacity))
             .saturating_add(entity.documentation.as_ref().map_or(0, String::capacity));
@@ -265,7 +254,7 @@ fn walk_code_node<'tree>(
     node: Node<'tree>,
     adapter: &LanguageAdapter,
     source: &[u8],
-    breadcrumb: &[String],
+    breadcrumb: &mut Vec<String>,
     functions_only: bool,
     out: &mut Vec<CodeEntity<'tree>>,
 ) {
@@ -274,7 +263,8 @@ fn walk_code_node<'tree>(
     let file_namespace = (adapter.language() == crate::domain::Language::CSharp
         && node.kind() == "compilation_unit")
         .then(|| {
-            named_children(node).into_iter().find_map(|child| {
+            let mut cursor = node.walk();
+            node.named_children(&mut cursor).find_map(|child| {
                 (child.kind() == "file_scoped_namespace_declaration")
                     .then(|| child.child_by_field_name("name"))
                     .flatten()
@@ -283,17 +273,32 @@ fn walk_code_node<'tree>(
         })
         .flatten()
         .filter(|name| !name.is_empty());
-    let file_breadcrumb = file_namespace.as_deref().map(|name| vec![name.to_owned()]);
-    for child in named_children(node) {
-        let in_file_namespace = child.kind() != "file_scoped_namespace_declaration";
-        let active_breadcrumb: &[String] = if in_file_namespace {
-            file_breadcrumb.as_deref().unwrap_or(breadcrumb)
+    let saved_breadcrumb = if let Some(name) = &file_namespace {
+        let saved = std::mem::take(breadcrumb);
+        breadcrumb.push(name.clone());
+        Some(saved)
+    } else {
+        None
+    };
+
+    let mut cursor = node.walk();
+    for child in node.named_children(&mut cursor) {
+        // The file-scoped namespace declaration itself keeps the ambient breadcrumb.
+        let swapped_stack = if child.kind() == "file_scoped_namespace_declaration" {
+            saved_breadcrumb.as_ref().map(|saved| {
+                let file_stack = std::mem::take(breadcrumb);
+                breadcrumb.clone_from(saved);
+                file_stack
+            })
         } else {
-            breadcrumb
+            None
         };
+
         let is_scope = adapter.is_scope(child);
         let is_entity = adapter.is_entity(child);
         let resolved_entities = is_entity.then(|| adapter.resolve_entities(child, source));
+        let mut child_name: Option<String> = None;
+        let mut child_name_captured = false;
         if let Some(resolved) = &resolved_entities {
             for entity in resolved {
                 let entity = *entity;
@@ -305,13 +310,38 @@ fn walk_code_node<'tree>(
                     continue;
                 }
                 let name = adapter.extract_name(entity, source);
-                let entity_breadcrumb = adapter.scope_breadcrumb(entity, source, active_breadcrumb);
+                if entity.id() == child.id() {
+                    child_name = name.clone();
+                    child_name_captured = true;
+                }
+                // Join the scope string at emission instead of cloning the
+                // whole breadcrumb Vec<String> per entity.
+                let suffix = adapter.scope_suffix(entity, source, breadcrumb);
+                let scope = if breadcrumb.is_empty() && suffix.is_empty() {
+                    None
+                } else {
+                    let parts = breadcrumb.len() + suffix.len();
+                    let capacity = breadcrumb
+                        .iter()
+                        .chain(suffix.iter())
+                        .map(String::len)
+                        .sum::<usize>()
+                        + 2 * parts.saturating_sub(1);
+                    let mut joined = String::with_capacity(capacity);
+                    for (index, part) in breadcrumb.iter().chain(suffix.iter()).enumerate() {
+                        if index > 0 {
+                            joined.push_str("::");
+                        }
+                        joined.push_str(part);
+                    }
+                    Some(joined)
+                };
                 out.push(CodeEntity {
                     node: entity,
                     language: adapter.language(),
                     name,
                     symbol_type,
-                    breadcrumb: entity_breadcrumb,
+                    scope,
                     signature: adapter.extract_signature(entity, source),
                     documentation: adapter.extract_doc(entity, source),
                 });
@@ -319,19 +349,24 @@ fn walk_code_node<'tree>(
         }
 
         if is_scope {
-            let name = adapter.extract_name(child, source);
-            let mut child_breadcrumb = active_breadcrumb.to_vec();
-            if let Some(name) = name {
-                child_breadcrumb.push(name);
+            if !child_name_captured {
+                child_name = adapter.extract_name(child, source);
+            }
+            let pushed = child_name.is_some();
+            if let Some(name) = child_name {
+                breadcrumb.push(name);
             }
             walk_code_node(
                 adapter.enter_scope_node(child),
                 adapter,
                 source,
-                &child_breadcrumb,
+                breadcrumb,
                 false,
                 out,
             );
+            if pushed {
+                breadcrumb.pop();
+            }
         } else if is_entity {
             // Entities that are not scopes (methods, functions) can still
             // contain nested entities (C# local functions, nested defs).
@@ -344,29 +379,37 @@ fn walk_code_node<'tree>(
                 .as_deref()
                 .is_some_and(|resolved| resolved.len() != 1 || resolved[0].id() != child.id());
             if !remapped {
-                let mut child_breadcrumb = active_breadcrumb.to_vec();
-                if let Some(name) = adapter.extract_name(child, source) {
-                    child_breadcrumb.push(name);
+                if !child_name_captured {
+                    child_name = adapter.extract_name(child, source);
+                }
+                let pushed = child_name.is_some();
+                if let Some(name) = child_name {
+                    breadcrumb.push(name);
                 }
                 walk_code_node(
                     adapter.entity_descent_node(child),
                     adapter,
                     source,
-                    &child_breadcrumb,
+                    breadcrumb,
                     true,
                     out,
                 );
+                if pushed {
+                    breadcrumb.pop();
+                }
             }
         } else {
-            walk_code_node(
-                child,
-                adapter,
-                source,
-                active_breadcrumb,
-                functions_only,
-                out,
-            );
+            walk_code_node(child, adapter, source, breadcrumb, functions_only, out);
         }
+
+        if let Some(file_stack) = swapped_stack {
+            *breadcrumb = file_stack;
+        }
+    }
+
+    if let Some(saved) = saved_breadcrumb {
+        let _ = std::mem::take(breadcrumb);
+        *breadcrumb = saved;
     }
 }
 
@@ -558,7 +601,7 @@ fn code_entity_metadata(entity: &CodeEntity<'_>) -> EntityMetadata {
     EntityMetadata::Code(CodeMetadata {
         symbol_type: entity.symbol_type,
         symbol_name: entity.name.clone(),
-        scope: (!entity.breadcrumb.is_empty()).then(|| entity.breadcrumb.join("::")),
+        scope: entity.scope.clone(),
         signature: entity.signature.clone(),
         documentation: entity.documentation.clone(),
         visibility: None,
