@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tokenizers::{PaddingParams, Tokenizer};
 
-use super::{AsciiWordPiece, TOKEN_LIMIT};
+use super::{FastWordPiece, TOKEN_LIMIT};
 use crate::models::backends::model2vec::model::{HuggingFaceTokenizer, TokenizerRuntime};
 
 fn fixture() -> Value {
@@ -21,7 +21,8 @@ fn fixture() -> Value {
         "model":{
             "type":"WordPiece", "unk_token":"[UNK]", "continuing_subword_prefix":"##",
             "max_input_chars_per_word":100,
-            "vocab":{"[PAD]":0,"[UNK]":1,"a":2,"b":3,"ab":4,"##bc":5,"##a":6,"_":7,":":8}
+            "vocab":{"[PAD]":0,"[UNK]":1,"a":2,"b":3,"ab":4,"##bc":5,"##a":6,"_":7,":":8,
+            "benh":9,"nhan":10,"##nhan":11,"đen":12,"kham":13,"##ham":14,"ος":15}
         }
     })
 }
@@ -35,7 +36,7 @@ fn load(json: &Value) -> Tokenizer {
 fn compatible_ascii_batch_matches_stock_ids_and_falls_back_for_special_text() {
     let config = fixture();
     let tokenizer = load(&config);
-    let ascii = AsciiWordPiece::for_tokenizer(&tokenizer, &config).expect("supported tokenizer");
+    let ascii = FastWordPiece::for_tokenizer(&tokenizer, &config).expect("supported tokenizer");
     let mut texts = Vec::new();
     for byte in 0..=127_u8 {
         let ch = char::from(byte);
@@ -64,8 +65,32 @@ fn compatible_ascii_batch_matches_stock_ids_and_falls_back_for_special_text() {
             texts.push(text);
         }
     }
-    for text in ["é ø 中", "a\0b", "a\u{7f}b", "a\u{200d}b"] {
-        assert!(ascii.encode(&tokenizer, text).is_none());
+    // Unicode alphabetic text takes the fast path and must match stock;
+    // CJK (normalizer space-padding), controls and format chars fall back.
+    for text in [
+        "é ø",
+        "Bệnh nhân đến khám",
+        "Bệnhnhân",
+        "ΟΣ",
+        "be\u{301}nh",
+        "a\u{2014}b",
+        "a\u{00b7}b",
+        "a\u{20ab}b",
+        "a\u{1F600}b",
+    ] {
+        assert!(ascii.encode(&tokenizer, text).is_some(), "{text}");
+        texts.push(text.to_owned());
+    }
+    for text in [
+        "é ø 中",
+        "a\0b",
+        "a\u{7f}b",
+        "a\u{200d}b",
+        "a\u{4e2d}b",
+        "a\u{85}b",
+        "a\u{E000}b",
+    ] {
+        assert!(ascii.encode(&tokenizer, text).is_none(), "{text}");
         texts.push(text.to_owned());
     }
     texts.push("a[Unk]b".to_owned());
@@ -108,11 +133,11 @@ fn tokenizer_config_gate_rejects_incompatible_semantics() {
         let mut changed = config.clone();
         *changed.pointer_mut(path).expect("fixture field") = value;
         assert!(
-            AsciiWordPiece::for_tokenizer(&load(&changed), &changed).is_none(),
+            FastWordPiece::for_tokenizer(&load(&changed), &changed).is_none(),
             "{path}"
         );
     }
     let mut padded = load(&config);
     padded.with_padding(Some(PaddingParams::default()));
-    assert!(AsciiWordPiece::for_tokenizer(&padded, &config).is_none());
+    assert!(FastWordPiece::for_tokenizer(&padded, &config).is_none());
 }

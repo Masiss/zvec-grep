@@ -33,9 +33,9 @@ use crate::{
 };
 
 use super::safetensors::{StaticEmbeddingTable, load_static_embedding_table};
-use ascii_wordpiece::AsciiWordPiece;
+use fast_wordpiece::FastWordPiece;
 
-mod ascii_wordpiece;
+mod fast_wordpiece;
 
 pub(crate) struct Model2VecEmbeddingModel {
     entry: Model2VecConfig,
@@ -394,7 +394,7 @@ impl Model2VecDependencies for DefaultModel2VecDependencies {
             .and_then(|config| resolve_unknown_token_id(&tokenizer, config));
         let ascii = config
             .as_ref()
-            .and_then(|config| AsciiWordPiece::for_tokenizer(&tokenizer, config));
+            .and_then(|config| FastWordPiece::for_tokenizer(&tokenizer, config));
         Ok(Arc::new(HuggingFaceTokenizer {
             tokenizer,
             unknown_token_id,
@@ -415,7 +415,7 @@ impl Model2VecDependencies for DefaultModel2VecDependencies {
 struct HuggingFaceTokenizer {
     tokenizer: Tokenizer,
     unknown_token_id: Option<u32>,
-    ascii: Option<AsciiWordPiece>,
+    ascii: Option<FastWordPiece>,
 }
 
 impl TokenizerRuntime for HuggingFaceTokenizer {
@@ -545,8 +545,11 @@ fn pool_token_ids<'a>(
         let start = row
             .checked_mul(table.dimension)
             .ok_or_else(|| ModelError::internal("Static embedding table offset overflow"))?;
-        for (column, value) in vector.iter_mut().enumerate() {
-            *value += f64::from(table.values[start + column]);
+        for (dst, src) in vector
+            .iter_mut()
+            .zip(&table.values[start..start + table.dimension])
+        {
+            *dst += f64::from(*src);
         }
         count += 1;
     }
@@ -562,13 +565,17 @@ fn pool_token_ids<'a>(
         *value /= divisor;
         squared_norm += *value * *value;
     }
-    if normalize && squared_norm > 0.0 {
-        let inverse_norm = squared_norm.sqrt().recip();
-        for value in &mut vector {
-            *value *= inverse_norm;
-        }
-    }
-    Ok(vector.into_iter().map(js_number_to_float32).collect())
+    let scale = if normalize && squared_norm > 0.0 {
+        squared_norm.sqrt().recip()
+    } else {
+        1.0
+    };
+    // Multiplying by 1.0 is exact, so the fused pass is bit-identical to
+    // scaling in place and then narrowing.
+    Ok(vector
+        .into_iter()
+        .map(|value| js_number_to_float32(value * scale))
+        .collect())
 }
 
 // The TypeScript worker serializes its double-precision calculation through a

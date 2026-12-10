@@ -55,6 +55,8 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "macros", "process", "rt", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tokenizers = { version = "0.23.1", default-features = false, features = ["fancy-regex"] }
+unicode-normalization = "0.1"
+unicode_categories = "0.1"
 tracing.workspace = true
 tree-sitter.workspace = true
 tree-sitter-c.workspace = true
