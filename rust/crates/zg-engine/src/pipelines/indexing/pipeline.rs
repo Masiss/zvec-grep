@@ -55,7 +55,7 @@ use crate::{
     utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
 };
 
-use super::budget::{self, Budget};
+use super::budget::{Budget, PREPARED_FILE_BYTES, SOURCE_FILE_BYTES};
 use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
 
 const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
@@ -972,6 +972,142 @@ async fn index_candidates(
     clippy::too_many_lines,
     reason = "the bounded prepare/schedule/drain loop is clearest as one linear orchestration"
 )]
+/// Everything one indexing pass mutates while it runs.
+///
+/// The loop used to thread seven locals through free functions, so every helper
+/// took `context, diff, progress_base, metrics, stats, sink, budget, …` and each
+/// call site had to get the order right. Each observation the loop makes now has
+/// one owner, and the helpers are methods.
+struct RunState<'a, 'context> {
+    context: &'context IndexingContext<'context>,
+    diff: &'a mut DiffPlan,
+    progress_base: Option<ProgressBase>,
+    metrics: &'a mut Metrics,
+    stats: IndexWriteStats,
+    budget: Budget,
+    sink: CommitSink,
+    scheduler: Arc<EmbeddingScheduler>,
+    running: &'a mut FuturesUnordered<EmbeddingFuture<'context>>,
+    batch: Vec<PreparedFile>,
+    batch_fragments: usize,
+    model_prepared: &'a mut bool,
+}
+
+impl<'a, 'context> RunState<'a, 'context> {
+    fn report(&mut self, detail: Option<String>) {
+        report_indexing(
+            self.context,
+            &self.stats,
+            &*self.diff,
+            self.progress_base,
+            detail,
+            None,
+        );
+    }
+
+    /// Hands a finished file to the sink and reports it when the sink wrote it
+    /// immediately rather than queuing it.
+    fn submit(&mut self, commit: PendingFileCommit) -> Result<(), EngineError> {
+        let detail = self.sink.submit(
+            self.context,
+            &*self.diff,
+            self.progress_base,
+            self.metrics,
+            &mut self.stats,
+            &mut self.budget,
+            commit,
+        )?;
+        if let Some(detail) = detail {
+            self.report(Some(detail));
+        }
+        Ok(())
+    }
+
+    fn flush_commits(&mut self) -> Result<(), EngineError> {
+        self.sink.flush(
+            self.context,
+            &*self.diff,
+            self.progress_base,
+            self.metrics,
+            &mut self.stats,
+            &mut self.budget,
+        )
+    }
+
+    /// Pushes the batch that is currently filling, if it holds anything.
+    async fn flush_batch(&mut self) -> Result<(), EngineError> {
+        if self.batch.is_empty() {
+            return Ok(());
+        }
+        ensure_model_prepared(self.context, self.model_prepared).await?;
+        push_embedding(
+            self.running,
+            std::mem::take(&mut self.batch),
+            self.context,
+            Arc::clone(&self.scheduler),
+        );
+        self.batch_fragments = 0;
+        Ok(())
+    }
+
+    /// Applies one embedding batch: counters first, then one decision per file.
+    async fn apply_outcome(
+        &mut self,
+        outcome: Result<EmbeddingBatchOutcome, ModelError>,
+    ) -> Result<(), EngineError> {
+        let outcome = outcome.map_err(ModelError::into_engine_error)?;
+        self.metrics
+            .record("index_embedding", outcome.duration, outcome.outcomes.len());
+        self.stats.embedding_requests += outcome.requests;
+        self.stats.embedding_unique_inputs += outcome.unique_inputs;
+        self.stats.embedding_cross_file_duplicates += outcome.cross_file_duplicates;
+        for outcome in outcome.outcomes {
+            throw_if_cancelled(self.context.signal.as_ref())?;
+            match outcome {
+                EmbeddedFileOutcome::Success { file, vectors } => {
+                    let commit = prepare_file_commit(file, vectors)?;
+                    self.submit(commit)?;
+                }
+                EmbeddedFileOutcome::Failed { file, reason } => {
+                    let reason = mark_file_failed(
+                        self.context.storage,
+                        &file.file,
+                        "embed",
+                        &EngineError::internal(format!("embedding failed: {reason}")),
+                    )?;
+                    record_file_failed(&mut self.stats, &file.file, &reason);
+                    let detail = Some(format!("failed {}", file.file.relative_path().display()));
+                    self.report(detail);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Waits for every running embedding batch.
+    async fn drain_all(&mut self) -> Result<(), EngineError> {
+        loop {
+            let next = self.running.next().await;
+            match next {
+                Some(outcome) => self.apply_outcome(outcome).await?,
+                None => return Ok(()),
+            }
+        }
+    }
+
+    /// Takes one finished batch when the concurrency bound requires it.
+    async fn drain_one_if_full(&mut self) -> Result<(), EngineError> {
+        if self.running.len() < self.scheduler.task_concurrency() {
+            return Ok(());
+        }
+        let next = self.running.next().await;
+        if let Some(outcome) = next {
+            self.apply_outcome(outcome).await?;
+        }
+        Ok(())
+    }
+}
+
 async fn index_candidates_inner<'context>(
     context: &'context IndexingContext<'context>,
     control: &TaskControl,
@@ -985,110 +1121,79 @@ async fn index_candidates_inner<'context>(
         resolve_index_batch_policy(context.embedding_concurrency, context.embedding_models[0])?;
     let scheduler = Arc::new(EmbeddingScheduler::new(policy));
     let max_batch_size = context.embedding_models[0].info().model().max_batch_size();
-    let mut stats = IndexWriteStats::default();
-    let mut current_batch = Vec::new();
-    let mut current_fragments = 0;
-    let mut sink = CommitSink::new(CommitMode::of(context.storage));
-    let mut budget = Budget::default();
-
+    let candidates = std::mem::take(&mut diff.candidates);
+    let mut state = RunState {
+        context,
+        diff,
+        progress_base,
+        metrics,
+        stats: IndexWriteStats::default(),
+        budget: Budget::default(),
+        sink: CommitSink::new(CommitMode::of(context.storage)),
+        scheduler: Arc::clone(&scheduler),
+        running,
+        batch: Vec::new(),
+        batch_fragments: 0,
+        model_prepared,
+    };
     report_indexing(
         context,
-        &stats,
-        diff,
+        &state.stats,
+        &*state.diff,
         progress_base,
         None,
         Some(scheduler.snapshot()),
     );
-
-    let candidates = std::mem::take(&mut diff.candidates);
     for mut candidate in candidates {
         throw_if_cancelled(context.signal.as_ref())?;
         let candidate_source_bytes = candidate.scanned.discovered.size_bytes.max(1);
-        if budget.source_file_exceeds(candidate_source_bytes) {
+        if state.budget.source_file_exceeds(candidate_source_bytes) {
             return Err(EngineError::invalid_argument(format!(
                 "source file exceeds the indexing pipeline's {} MiB per-file byte limit: {}",
-                budget::SOURCE_FILE_BYTES / (1024 * 1024),
+                SOURCE_FILE_BYTES / (1024 * 1024),
                 candidate.scanned.relative_path.display(),
             )));
         }
-        if budget.window_needs_drain(candidate_source_bytes) {
-            flush_current_batch(
-                running,
-                &mut current_batch,
-                &mut current_fragments,
-                context,
-                &scheduler,
-                model_prepared,
-            )
-            .await?;
-            while let Some(outcome) = running.next().await {
-                apply_embedding_outcome(
-                    context,
-                    diff,
-                    progress_base,
-                    metrics,
-                    &mut stats,
-                    &mut sink,
-                    &mut budget,
-                    outcome,
-                )?;
-            }
-            sink.flush(
-                context,
-                diff,
-                progress_base,
-                metrics,
-                &mut stats,
-                &mut budget,
-            )?;
-            budget.drain_window();
+        if state.budget.window_needs_drain(candidate_source_bytes) {
+            state.flush_batch().await?;
+            state.drain_all().await?;
+            state.flush_commits()?;
+            state.budget.drain_window();
         }
-        budget.admit_candidate(candidate_source_bytes);
-        report_indexing(
-            context,
-            &stats,
-            diff,
-            progress_base,
-            Some(format!(
-                "reading {}",
-                candidate.scanned.relative_path.display()
-            )),
-            None,
-        );
+        state.budget.admit_candidate(candidate_source_bytes);
+        state.report(Some(format!(
+            "reading {}",
+            candidate.scanned.relative_path.display()
+        )));
         let prepare_started = Instant::now();
         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
             Err(error)
         } else {
-            prepare_candidate(context, control, &candidate, metrics).await
+            prepare_candidate(context, control, &candidate, &mut *state.metrics).await
         };
-        metrics.record("index_prepare", prepare_started.elapsed(), 1);
+        state
+            .metrics
+            .record("index_prepare", prepare_started.elapsed(), 1);
         throw_if_cancelled(context.signal.as_ref())?;
         let prepared = match prepared {
             Ok(PreparedCandidate::Unchanged(file)) => {
                 context.storage.update_file_snapshot(&file)?;
-                diff.resolve_modified_as_unchanged();
+                state.diff.resolve_modified_as_unchanged();
                 continue;
             }
             Ok(PreparedCandidate::File(prepared)) => *prepared,
             Ok(PreparedCandidate::Skipped(file)) => {
                 mark_file_skipped(context.storage, &file, "binary")?;
-                stats.skipped_files.push(SkippedFile {
+                state.stats.skipped_files.push(SkippedFile {
                     path: file.relative_path().to_path_buf(),
                     reason: SkippedFileReason::Binary,
                     size_bytes: Some(file.snapshot().size_bytes),
                     limit_bytes: None,
                 });
-                report_indexing(
-                    context,
-                    &stats,
-                    diff,
-                    progress_base,
-                    Some(format!(
-                        "skipped {}",
-                        candidate.scanned.relative_path.display()
-                    )),
-                    None,
-                );
+                state.report(Some(format!(
+                    "skipped {}",
+                    candidate.scanned.relative_path.display()
+                )));
                 continue;
             }
             Err(error) if error.code() == EngineError::CANCELLED => {
@@ -1097,134 +1202,65 @@ async fn index_candidates_inner<'context>(
             Err(error) => {
                 let file = candidate.scanned.to_record()?;
                 let reason = mark_file_failed(context.storage, &file, "prepare", &error)?;
-                record_file_failed(&mut stats, &file, &reason);
-                report_indexing(
-                    context,
-                    &stats,
-                    diff,
-                    progress_base,
-                    Some(format!(
-                        "failed {}",
-                        candidate.scanned.relative_path.display()
-                    )),
-                    None,
-                );
+                record_file_failed(&mut state.stats, &file, &reason);
+                state.report(Some(format!(
+                    "failed {}",
+                    candidate.scanned.relative_path.display()
+                )));
                 continue;
             }
         };
-        if budget.prepared_file_exceeds(prepared.prepared_payload_bytes) {
+        if state
+            .budget
+            .prepared_file_exceeds(prepared.prepared_payload_bytes)
+        {
             return Err(EngineError::resource_busy(format!(
                 "prepared data for {} exceeds the indexing pipeline's {} MiB per-file byte limit ({} bytes)",
                 prepared.file.relative_path().display(),
-                budget::PREPARED_FILE_BYTES / (1024 * 1024),
+                PREPARED_FILE_BYTES / (1024 * 1024),
                 prepared.prepared_payload_bytes,
             )));
         }
-        budget.admit_prepared(prepared.prepared_payload_bytes);
+        state.budget.admit_prepared(prepared.prepared_payload_bytes);
 
         let pending_embeddings = prepared.pending_embedding_count();
         if prepared.fragments.is_empty() || pending_embeddings == 0 {
             let commit = prepare_file_commit(prepared, Vec::new())?;
-            if let Some(detail) = sink.submit(
-                context,
-                diff,
-                progress_base,
-                metrics,
-                &mut stats,
-                &mut budget,
-                commit,
-            )? {
-                report_indexing(context, &stats, diff, progress_base, Some(detail), None);
-            }
+            state.submit(commit)?;
             continue;
         }
 
         if pending_embeddings > max_batch_size {
-            flush_current_batch(
-                running,
-                &mut current_batch,
-                &mut current_fragments,
+            state.flush_batch().await?;
+            ensure_model_prepared(context, state.model_prepared).await?;
+            push_embedding(
+                state.running,
+                vec![prepared],
                 context,
-                &scheduler,
-                model_prepared,
-            )
-            .await?;
-            ensure_model_prepared(context, model_prepared).await?;
-            push_embedding(running, vec![prepared], context, Arc::clone(&scheduler));
+                Arc::clone(&state.scheduler),
+            );
         } else {
-            if current_fragments > 0 && current_fragments + pending_embeddings > max_batch_size {
-                flush_current_batch(
-                    running,
-                    &mut current_batch,
-                    &mut current_fragments,
-                    context,
-                    &scheduler,
-                    model_prepared,
-                )
-                .await?;
+            if state.batch_fragments > 0
+                && state.batch_fragments + pending_embeddings > max_batch_size
+            {
+                state.flush_batch().await?;
             }
-            current_fragments += pending_embeddings;
-            current_batch.push(prepared);
-            if current_fragments == max_batch_size {
-                flush_current_batch(
-                    running,
-                    &mut current_batch,
-                    &mut current_fragments,
-                    context,
-                    &scheduler,
-                    model_prepared,
-                )
-                .await?;
+            state.batch_fragments += pending_embeddings;
+            state.batch.push(prepared);
+            if state.batch_fragments == max_batch_size {
+                state.flush_batch().await?;
             }
         }
 
-        if running.len() >= scheduler.task_concurrency()
-            && let Some(outcome) = running.next().await
-        {
-            apply_embedding_outcome(
-                context,
-                diff,
-                progress_base,
-                metrics,
-                &mut stats,
-                &mut sink,
-                &mut budget,
-                outcome,
-            )?;
-        }
+        // The concurrency bound is a real limit, so it stays visible here.
+        state.drain_one_if_full().await?;
     }
 
-    flush_current_batch(
-        running,
-        &mut current_batch,
-        &mut current_fragments,
-        context,
-        &scheduler,
-        model_prepared,
-    )
-    .await?;
-    while let Some(outcome) = running.next().await {
-        apply_embedding_outcome(
-            context,
-            diff,
-            progress_base,
-            metrics,
-            &mut stats,
-            &mut sink,
-            &mut budget,
-            outcome,
-        )?;
-    }
-    sink.flush(
-        context,
-        diff,
-        progress_base,
-        metrics,
-        &mut stats,
-        &mut budget,
-    )?;
+    state.flush_batch().await?;
+    state.drain_all().await?;
+    state.flush_commits()?;
     throw_if_cancelled(context.signal.as_ref())?;
-    Ok(stats)
+    Ok(state.stats)
 }
 
 async fn ensure_model_prepared(
@@ -1260,33 +1296,6 @@ async fn ensure_model_prepared(
     throw_if_cancelled(context.signal.as_ref())?;
     resource_profile::snapshot("model_prepare_end", json!({}));
     *prepared = true;
-    Ok(())
-}
-
-/// Pushes the batch that is currently filling, if it has anything in it.
-///
-/// Five decision points in the loop need exactly this, and each one previously
-/// spelled it out: prepare the model on first use, hand the batch over, reset the
-/// fragment count.
-async fn flush_current_batch<'context>(
-    running: &mut FuturesUnordered<EmbeddingFuture<'context>>,
-    current_batch: &mut Vec<PreparedFile>,
-    current_fragments: &mut usize,
-    context: &'context IndexingContext<'context>,
-    scheduler: &Arc<EmbeddingScheduler>,
-    model_prepared: &mut bool,
-) -> Result<(), EngineError> {
-    if current_batch.is_empty() {
-        return Ok(());
-    }
-    ensure_model_prepared(context, model_prepared).await?;
-    push_embedding(
-        running,
-        std::mem::take(current_batch),
-        context,
-        Arc::clone(scheduler),
-    );
-    *current_fragments = 0;
     Ok(())
 }
 
@@ -1483,58 +1492,6 @@ impl CommitSink {
         }
         Ok(())
     }
-}
-
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the ordered outcome handler updates embedding, commit, and progress state together"
-)]
-fn apply_embedding_outcome(
-    context: &IndexingContext<'_>,
-    diff: &DiffPlan,
-    progress_base: Option<ProgressBase>,
-    metrics: &mut Metrics,
-    stats: &mut IndexWriteStats,
-    sink: &mut CommitSink,
-    budget: &mut Budget,
-    outcome: Result<EmbeddingBatchOutcome, ModelError>,
-) -> Result<(), EngineError> {
-    let outcome = outcome.map_err(ModelError::into_engine_error)?;
-    metrics.record("index_embedding", outcome.duration, outcome.outcomes.len());
-    stats.embedding_requests += outcome.requests;
-    stats.embedding_unique_inputs += outcome.unique_inputs;
-    stats.embedding_cross_file_duplicates += outcome.cross_file_duplicates;
-    for outcome in outcome.outcomes {
-        throw_if_cancelled(context.signal.as_ref())?;
-        match outcome {
-            EmbeddedFileOutcome::Success { file, vectors } => {
-                let commit = prepare_file_commit(file, vectors)?;
-                let queued =
-                    sink.submit(context, diff, progress_base, metrics, stats, budget, commit)?;
-                if let Some(detail) = queued {
-                    report_indexing(context, stats, diff, progress_base, Some(detail), None);
-                }
-            }
-            EmbeddedFileOutcome::Failed { file, reason } => {
-                let reason = mark_file_failed(
-                    context.storage,
-                    &file.file,
-                    "embed",
-                    &EngineError::internal(format!("embedding failed: {reason}")),
-                )?;
-                record_file_failed(stats, &file.file, &reason);
-                report_indexing(
-                    context,
-                    stats,
-                    diff,
-                    progress_base,
-                    Some(format!("failed {}", file.file.relative_path().display())),
-                    None,
-                );
-            }
-        }
-    }
-    Ok(())
 }
 
 fn prepare_file_commit(
@@ -3597,6 +3554,7 @@ impl Metrics {
 
 #[cfg(test)]
 mod tests {
+    use super::super::budget;
     use crate::storage::types::ReusableVector;
     use std::collections::HashSet;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -5363,15 +5321,15 @@ mod tests {
     #[test]
     fn pipeline_window_drains_before_adding_another_candidate_past_budget() {
         let mut budget = Budget::default();
-        assert!(!budget.window_needs_drain(budget::SOURCE_FILE_BYTES));
-        budget.admit_candidate(budget::SOURCE_FILE_BYTES - 10);
+        assert!(!budget.window_needs_drain(SOURCE_FILE_BYTES));
+        budget.admit_candidate(SOURCE_FILE_BYTES - 10);
         assert!(!budget.window_needs_drain(10));
         assert!(budget.window_needs_drain(11));
 
-        assert!(budget.source_file_exceeds(budget::SOURCE_FILE_BYTES + 1));
-        assert!(!budget.source_file_exceeds(budget::SOURCE_FILE_BYTES));
-        assert!(!budget.prepared_file_exceeds(budget::PREPARED_FILE_BYTES));
-        assert!(budget.prepared_file_exceeds(budget::PREPARED_FILE_BYTES + 1));
+        assert!(budget.source_file_exceeds(SOURCE_FILE_BYTES + 1));
+        assert!(!budget.source_file_exceeds(SOURCE_FILE_BYTES));
+        assert!(!budget.prepared_file_exceeds(PREPARED_FILE_BYTES));
+        assert!(budget.prepared_file_exceeds(PREPARED_FILE_BYTES + 1));
     }
 
     #[cfg(unix)]
