@@ -292,9 +292,18 @@ mod mapping_tests {
 
     #[test]
     fn anonymous_and_kernel_mappings_are_kept_apart() {
-        assert_eq!(classify_mapping("7f00-7f01 rw-p 00000000 00:00 0 [heap]"), "anonymous");
-        assert_eq!(classify_mapping("7f00-7f01 rw-p 00000000 00:00 0 "), "anonymous");
-        assert_eq!(classify_mapping("7f00-7f01 r--p 00000000 00:00 0 [vvar]"), "kernel");
+        assert_eq!(
+            classify_mapping("7f00-7f01 rw-p 00000000 00:00 0 [heap]"),
+            "anonymous"
+        );
+        assert_eq!(
+            classify_mapping("7f00-7f01 rw-p 00000000 00:00 0 "),
+            "anonymous"
+        );
+        assert_eq!(
+            classify_mapping("7f00-7f01 r--p 00000000 00:00 0 [vvar]"),
+            "kernel"
+        );
     }
 
     #[test]
@@ -302,11 +311,7 @@ mod mapping_tests {
         let categories = mapping_categories();
         let total: u64 = categories
             .as_object()
-            .map(|map| {
-                map.values()
-                    .filter_map(serde_json::Value::as_u64)
-                    .sum()
-            })
+            .map(|map| map.values().filter_map(serde_json::Value::as_u64).sum())
             .unwrap_or_default();
         assert!(total > 0, "a running process maps something: {categories}");
     }

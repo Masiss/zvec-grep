@@ -57,6 +57,28 @@ pub(crate) enum JobState {
     Cancelled,
 }
 
+impl JobState {
+    /// No further transition is possible.
+    pub(crate) const fn is_terminal(self) -> bool {
+        matches!(self, Self::Succeeded | Self::Failed | Self::Cancelled)
+    }
+
+    /// A terminal state that promises [`JobView::result`] is populated.
+    ///
+    /// This is the invariant the two mutexes used to break: `Succeeded` with no
+    /// result was observable between the result write and the state write.
+    pub(crate) const fn promises_result(self) -> bool {
+        matches!(self, Self::Succeeded)
+    }
+}
+
+impl JobView {
+    /// The invariant every observer relies on, checked in one place.
+    fn publication_is_consistent(&self) -> bool {
+        !self.snapshot.state.promises_result() || self.result.is_some()
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct JobError {
     pub report: ErrorReport,
@@ -173,6 +195,21 @@ impl SchedulerState {
     }
 }
 
+/// Everything a job publishes under one lock.
+///
+/// `state` and `result` are read by different callers — a status query wants the
+/// snapshot, a completion waiter wants both — and they used to live under
+/// separate mutexes, so `state == Succeeded` with `result == None` was reachable
+/// for any observer reading between the two writes. Holding them together makes
+/// that pair inseparable: a terminal `state` is published only when the value it
+/// promises is already there.
+struct JobView {
+    snapshot: IndexJobSnapshot,
+    /// Set exactly once, by whichever path moved `snapshot.state` to a terminal
+    /// variant that carries a value.
+    result: Option<IndexResult>,
+}
+
 struct ScheduledJob {
     id: Uuid,
     canonical_root: PathBuf,
@@ -180,12 +217,11 @@ struct ScheduledJob {
     blocked_by: Mutex<Option<Uuid>>,
     submitted_at: Instant,
     started_at: Mutex<Option<Instant>>,
-    snapshot: Mutex<IndexJobSnapshot>,
+    view: Mutex<JobView>,
     options: Mutex<Option<IndexOptions>>,
     pending_changes: Mutex<Vec<WorkspaceChange>>,
     cancellation: CancellationToken,
     shared: AtomicBool,
-    result: Mutex<Option<IndexResult>>,
     finished: AtomicBool,
     completed: Notify,
     coalescing_wakeup: Notify,
@@ -274,7 +310,7 @@ impl IndexJobScheduler {
         }
         let attach_trace = options.trace_id.clone();
         if let Some(active) = state.active_by_root.get(&canonical_root).cloned() {
-            let active_snapshot = lock(&active.snapshot).clone();
+            let active_snapshot = lock(&active.view).snapshot.clone();
             let has_followup = state.followup_by_root.contains_key(&canonical_root);
             let needs_followup = has_followup || needs_followup(reason, &active_snapshot, &options);
             let slot_reserved =
@@ -302,7 +338,7 @@ impl IndexJobScheduler {
                     active.coalescing_wakeup.notify_waiters();
                 }
                 if reason == JobReason::Manual {
-                    lock(&active.snapshot).reason = JobReason::Manual;
+                    lock(&active.view).snapshot.reason = JobReason::Manual;
                     active.coalescing_wakeup.notify_waiters();
                     active.lane_wakeup.notify_waiters();
                 }
@@ -311,7 +347,7 @@ impl IndexJobScheduler {
                     record_job_attach(&active.canonical_root, active.id, attach_trace.as_deref());
                 }
                 return Ok(SubmitIndexJobResult {
-                    job: lock(&active.snapshot).clone(),
+                    job: lock(&active.view).snapshot.clone(),
                     reused: true,
                 });
             }
@@ -326,7 +362,7 @@ impl IndexJobScheduler {
                         followup.coalescing_wakeup.notify_waiters();
                     }
                     if reason == JobReason::Manual {
-                        lock(&followup.snapshot).reason = JobReason::Manual;
+                        lock(&followup.view).snapshot.reason = JobReason::Manual;
                         followup.coalescing_wakeup.notify_waiters();
                         followup.lane_wakeup.notify_waiters();
                     }
@@ -339,7 +375,7 @@ impl IndexJobScheduler {
                         );
                     }
                     return Ok(SubmitIndexJobResult {
-                        job: lock(&followup.snapshot).clone(),
+                        job: lock(&followup.view).snapshot.clone(),
                         reused: true,
                     });
                 }
@@ -347,7 +383,7 @@ impl IndexJobScheduler {
                     self.reserve_slot()?;
                 }
                 let followup = create_job(canonical_root.clone(), options, reason, Some(active.id));
-                let snapshot = lock(&followup.snapshot).clone();
+                let snapshot = lock(&followup.view).snapshot.clone();
                 state.jobs.insert(followup.id, Arc::clone(&followup));
                 state.followup_by_root.insert(canonical_root, followup);
                 return Ok(SubmitIndexJobResult {
@@ -367,7 +403,7 @@ impl IndexJobScheduler {
 
         self.reserve_slot()?;
         let job = create_job(canonical_root.clone(), options, reason, None);
-        let snapshot = lock(&job.snapshot).clone();
+        let snapshot = lock(&job.view).snapshot.clone();
         state.jobs.insert(job.id, Arc::clone(&job));
         state
             .active_by_root
@@ -405,7 +441,7 @@ impl IndexJobScheduler {
         let state = lock(&self.inner.state);
         let mut snapshot = SchedulerSnapshot::default();
         for job in state.jobs.values() {
-            match lock(&job.snapshot).state {
+            match lock(&job.view).snapshot.state {
                 JobState::Queued => snapshot.queued += 1,
                 JobState::Running => snapshot.running += 1,
                 JobState::Succeeded | JobState::Failed | JobState::Cancelled => {}
@@ -421,7 +457,7 @@ impl IndexJobScheduler {
             .jobs
             .values()
             .map(|job| {
-                let snapshot = lock(&job.snapshot).clone();
+                let snapshot = lock(&job.view).snapshot.clone();
                 let blocker = state
                     .active_by_root
                     .get(&job.canonical_root)
@@ -497,7 +533,7 @@ impl IndexJobScheduler {
             return false;
         };
         if !matches!(
-            lock(&job.snapshot).state,
+            lock(&job.view).snapshot.state,
             JobState::Queued | JobState::Running
         ) {
             return false;
@@ -529,7 +565,7 @@ impl IndexJobScheduler {
         lock(&self.inner.state)
             .latest_by_root
             .get(canonical_root)
-            .map(|job| lock(&job.snapshot).clone())
+            .map(|job| lock(&job.view).snapshot.clone())
     }
 
     pub(crate) fn has_active_root(&self, canonical_root: &PathBuf) -> bool {
@@ -681,19 +717,21 @@ fn create_job(
         blocked_by: Mutex::new(blocked_by),
         submitted_at: Instant::now(),
         started_at: Mutex::new(None),
-        snapshot: Mutex::new(IndexJobSnapshot {
-            id,
-            canonical_root,
-            reason,
-            state: JobState::Queued,
-            progress: None,
-            error: None,
+        view: Mutex::new(JobView {
+            snapshot: IndexJobSnapshot {
+                id,
+                canonical_root,
+                reason,
+                state: JobState::Queued,
+                progress: None,
+                error: None,
+            },
+            result: None,
         }),
         options: Mutex::new(Some(options)),
         pending_changes: Mutex::new(pending_changes),
         cancellation: CancellationToken::new(),
         shared: AtomicBool::new(reason == JobReason::Watch),
-        result: Mutex::new(None),
         finished: AtomicBool::new(false),
         completed: Notify::new(),
         coalescing_wakeup: Notify::new(),
@@ -711,7 +749,7 @@ fn spawn_job(inner: Arc<SchedulerInner>, job: Arc<ScheduledJob>) {
             let notified = job.lane_wakeup.notified();
             tokio::pin!(notified);
             notified.as_mut().enable();
-            let reason = lock(&job.snapshot).reason;
+            let reason = lock(&job.view).snapshot.reason;
             let lane = match reason {
                 JobReason::Manual => &inner.manual_permits,
                 JobReason::Watch => &inner.watch_permits,
@@ -769,7 +807,7 @@ fn spawn_job(inner: Arc<SchedulerInner>, job: Arc<ScheduledJob>) {
                 finish_job(&inner, &job);
                 return;
             }
-            if lock(&job.snapshot).reason != reason {
+            if lock(&job.view).snapshot.reason != reason {
                 drop(state);
                 drop(permit);
                 drop(lane_permit);
@@ -779,7 +817,8 @@ fn spawn_job(inner: Arc<SchedulerInner>, job: Arc<ScheduledJob>) {
             // Claiming must be atomic with that decision or a queued grant can be lost.
             *lock(&job.started_at) = Some(Instant::now());
             let running_snapshot = {
-                let mut snapshot = lock(&job.snapshot);
+                let mut view = lock(&job.view);
+                let snapshot = &mut view.snapshot;
                 snapshot.state = JobState::Running;
                 snapshot.clone()
             };
@@ -834,13 +873,13 @@ async fn run_claimed_job(
     mut options: IndexOptions,
 ) {
     // Decide after coalescing so explicit manual jobs retain creation permission.
-    options.require_existing_index = lock(&job.snapshot).reason == JobReason::Watch;
+    options.require_existing_index = lock(&job.view).snapshot.reason == JobReason::Watch;
     options.signal = Some(job.cancellation.clone());
     let weak_job = Arc::downgrade(job);
     options.on_progress = Some(
         zg_engine::api::index::progress::IndexProgressReporter::new(move |progress| {
             if let Some(job) = weak_job.upgrade() {
-                lock(&job.snapshot).progress = Some(progress);
+                lock(&job.view).snapshot.progress = Some(progress);
             }
         })
         .prioritize_model_progress(),
@@ -848,8 +887,9 @@ async fn run_claimed_job(
     let outcome = inner.executor.index(options).await;
     match outcome {
         Ok(result) => {
-            *lock(&job.result) = Some(result);
-            lock(&job.snapshot).state = JobState::Succeeded;
+            let mut view = lock(&job.view);
+            view.result = Some(result);
+            view.snapshot.state = JobState::Succeeded;
         }
         Err(error) => {
             let state = if error.code() == EngineError::CANCELLED {
@@ -857,9 +897,9 @@ async fn run_claimed_job(
             } else {
                 JobState::Failed
             };
-            let mut snapshot = lock(&job.snapshot);
-            snapshot.state = state;
-            snapshot.error = Some(job_error(error));
+            let mut view = lock(&job.view);
+            view.snapshot.state = state;
+            view.snapshot.error = Some(job_error(error));
         }
     }
     finish_job(inner, job);
@@ -913,7 +953,7 @@ fn watch_coalescing_enabled(inner: &SchedulerInner) -> bool {
 }
 
 fn watch_coalescing_delay(inner: &SchedulerInner, job: &ScheduledJob) -> Duration {
-    if !watch_coalescing_enabled(inner) || lock(&job.snapshot).reason != JobReason::Watch {
+    if !watch_coalescing_enabled(inner) || lock(&job.view).snapshot.reason != JobReason::Watch {
         return Duration::ZERO;
     }
     lock(&job.watch_coalescing)
@@ -933,7 +973,7 @@ fn spawn_job_after(inner: Arc<SchedulerInner>, job: Arc<ScheduledJob>, delay: Du
             let notified = job.coalescing_wakeup.notified();
             tokio::pin!(notified);
             notified.as_mut().enable();
-            if lock(&job.snapshot).reason != JobReason::Watch {
+            if lock(&job.view).snapshot.reason != JobReason::Watch {
                 spawn_job(Arc::clone(&inner), Arc::clone(&job));
                 return;
             }
@@ -1226,9 +1266,9 @@ fn change_path(
 
 #[track_caller]
 fn finish_cancelled(job: &ScheduledJob, message: &str) {
-    let mut snapshot = lock(&job.snapshot);
-    snapshot.state = JobState::Cancelled;
-    snapshot.error = Some(job_error(EngineError::cancelled(message)));
+    let mut view = lock(&job.view);
+    view.snapshot.state = JobState::Cancelled;
+    view.snapshot.error = Some(job_error(EngineError::cancelled(message)));
 }
 
 fn job_error(error: EngineError) -> JobError {
@@ -1506,7 +1546,16 @@ async fn wait_for_job(
         // Observe completion before copying the snapshot so a terminal result can
         // never be returned with an earlier queued/running snapshot.
         let finished = job.finished.load(Ordering::Acquire);
-        let snapshot = lock(&job.snapshot).clone();
+        // Both halves come from one lock, and the guard is released before the
+        // wait below: a terminal state is only ever observed with the value it
+        // promises.
+        let (snapshot, completion) = {
+            let view = lock(&job.view);
+            (
+                view.snapshot.clone(),
+                finished.then(|| view.result.clone()).flatten(),
+            )
+        };
         if let Some(reporter) = &reporter
             && snapshot.progress != previous
         {
@@ -1518,7 +1567,7 @@ async fn wait_for_job(
         if finished {
             return IndexJobCompletion {
                 job: snapshot,
-                result: lock(&job.result).clone(),
+                result: completion,
             };
         }
         tokio::select! {
@@ -1606,7 +1655,14 @@ fn mark_finished(
     job: &ScheduledJob,
     blocker: Option<Uuid>,
 ) {
-    let finished_snapshot = lock(&job.snapshot).clone();
+    let finished_snapshot = {
+        let view = lock(&job.view);
+        // Completion is only published for a terminal state, and a terminal
+        // state that promises a result carries it, because both live in one cell.
+        debug_assert!(view.snapshot.state.is_terminal());
+        debug_assert!(view.publication_is_consistent());
+        view.snapshot.clone()
+    };
     record_job_state("runtime.job_finish", job, &finished_snapshot, blocker);
     // Queued cancellations never pass their options to the executor. Release
     // credentials and caller callbacks instead of pinning them in job history.
@@ -1632,6 +1688,134 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// The transition table, as a test.
+    ///
+    /// Every row is a transition the scheduler can perform. The invariant column
+    /// is what a concurrent observer may conclude, and it is asserted on the same
+    /// cell that the writer publishes, so a row cannot pass while the pair it
+    /// describes is torn.
+    #[test]
+    fn the_transition_table_holds_for_every_published_state() {
+        struct Row {
+            event: &'static str,
+            from: JobState,
+            to: JobState,
+            result: Option<&'static str>,
+            observer_may_conclude: &'static str,
+        }
+        let rows = [
+            Row {
+                event: "submit",
+                from: JobState::Queued,
+                to: JobState::Queued,
+                result: None,
+                observer_may_conclude: "no result is promised",
+            },
+            Row {
+                event: "lane admits",
+                from: JobState::Queued,
+                to: JobState::Running,
+                result: None,
+                observer_may_conclude: "still no result",
+            },
+            Row {
+                event: "executor succeeds",
+                from: JobState::Running,
+                to: JobState::Succeeded,
+                result: Some("index result"),
+                observer_may_conclude: "the result is present",
+            },
+            Row {
+                event: "executor fails",
+                from: JobState::Running,
+                to: JobState::Failed,
+                result: None,
+                observer_may_conclude: "the error is present, no result",
+            },
+            Row {
+                event: "cancel queued",
+                from: JobState::Queued,
+                to: JobState::Cancelled,
+                result: None,
+                observer_may_conclude: "no result is promised",
+            },
+            Row {
+                event: "cancel running",
+                from: JobState::Running,
+                to: JobState::Cancelled,
+                result: None,
+                observer_may_conclude: "no result is promised",
+            },
+            Row {
+                event: "supersede watch",
+                from: JobState::Queued,
+                to: JobState::Cancelled,
+                result: None,
+                observer_may_conclude: "no result is promised",
+            },
+        ];
+        for row in rows {
+            // Transitions are reachable only from a non-terminal state.
+            assert!(
+                row.from == row.to || !row.from.is_terminal(),
+                "{}: {:?} is terminal and cannot move to {:?}",
+                row.event,
+                row.from,
+                row.to
+            );
+            let mut view = JobView {
+                snapshot: IndexJobSnapshot {
+                    id: Uuid::nil(),
+                    canonical_root: std::path::PathBuf::from("/w"),
+                    reason: JobReason::Manual,
+                    state: row.from,
+                    progress: None,
+                    error: None,
+                },
+                result: None,
+            };
+            // The writer performs one assignment per row, never two.
+            if let Some(_value) = row.result {
+                view.result = Some(IndexResult::default());
+            }
+            view.snapshot.state = row.to;
+            assert!(
+                view.publication_is_consistent(),
+                "{}: {:?} observed without its result ({})",
+                row.event,
+                row.to,
+                row.observer_may_conclude
+            );
+            assert_eq!(
+                row.to.promises_result(),
+                row.result.is_some(),
+                "{}: {:?} must {} carry a result",
+                row.event,
+                row.to,
+                if row.result.is_some() { "" } else { "not" }
+            );
+        }
+    }
+
+    /// A terminal state published before its value is exactly the torn pair the
+    /// two mutexes allowed; the invariant must reject it.
+    #[test]
+    fn a_torn_publication_is_rejected() {
+        let view = JobView {
+            snapshot: IndexJobSnapshot {
+                id: Uuid::nil(),
+                canonical_root: std::path::PathBuf::from("/w"),
+                reason: JobReason::Manual,
+                state: JobState::Succeeded,
+                progress: None,
+                error: None,
+            },
+            result: None,
+        };
+        assert!(!view.publication_is_consistent());
+    }
     use std::{
         path::PathBuf,
         sync::{Arc, Mutex, atomic::Ordering},
@@ -1799,7 +1983,7 @@ mod tests {
             drop(permits);
             std::thread::sleep(std::time::Duration::from_millis(50));
             assert_eq!(
-                super::lock(&job.snapshot).state,
+                super::lock(&job.view).snapshot.state,
                 JobState::Queued,
                 "a worker must not claim options while submit owns scheduler state"
             );
