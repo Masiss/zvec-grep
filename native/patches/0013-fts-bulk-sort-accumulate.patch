@@ -1,0 +1,76 @@
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index e4d1674..13b4817 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -817,27 +817,46 @@ Result<void> FtsColumnIndexer::insert_bulk(uint64_t seg_doc_id,
+   std::vector<Token> tokens = tokenizer_pipeline_->process(text);
+   const uint32_t doc_len = static_cast<uint32_t>(tokens.size());
+ 
+-  std::unordered_map<std::string, std::vector<uint32_t>> term_positions;
+-  term_positions.reserve(tokens.size() * 2 + 1);
+-  for (const auto &token : tokens) {
+-    term_positions[token.text].push_back(token.position);
+-  }
++  // Group token positions by term via sorting token indices instead of a
++  // per-document unordered_map (one vector allocation per distinct term).
++  // Secondary sort by position keeps positions ascending within each term,
++  // matching the tokenizer order the previous map accumulation produced.
++  std::vector<uint32_t> order(tokens.size());
++  for (uint32_t i = 0; i < tokens.size(); ++i) {
++    order[i] = i;
++  }
++  std::sort(order.begin(), order.end(), [&tokens](uint32_t a, uint32_t b) {
++    const auto &lhs = tokens[a];
++    const auto &rhs = tokens[b];
++    if (lhs.text != rhs.text) {
++      return lhs.text < rhs.text;
++    }
++    return lhs.position < rhs.position;
++  });
+ 
+   const uint32_t doc_id_32 = static_cast<uint32_t>(seg_doc_id);
+-  for (auto &[term, positions] : term_positions) {
++  for (size_t begin = 0; begin < order.size();) {
++    size_t end = begin + 1;
++    while (end < order.size() &&
++           tokens[order[end]].text == tokens[order[begin]].text) {
++      ++end;
++    }
++    const auto &term = tokens[order[begin]].text;
++    const uint32_t tf = static_cast<uint32_t>(end - begin);
+     auto &entries = bulk_terms_[term];
+     BulkEntry entry;
+     entry.doc_id = doc_id_32;
+-    entry.tf = static_cast<uint32_t>(positions.size());
++    entry.tf = tf;
+     entry.doc_len = doc_len;
+     entry.pos_off = static_cast<uint32_t>(bulk_positions_.size());
+-    entry.pos_cnt = static_cast<uint32_t>(positions.size());
+-    bulk_positions_.insert(bulk_positions_.end(), positions.begin(),
+-                           positions.end());
++    entry.pos_cnt = tf;
++    for (size_t k = begin; k < end; ++k) {
++      bulk_positions_.push_back(tokens[order[k]].position);
++    }
+     entries.push_back(entry);
+     bulk_est_bytes_ += term.size() + sizeof(BulkEntry) +
+-                       positions.size() * sizeof(uint32_t) +
+-                       (entries.size() == 1 ? 64 : 0);
++                       tf * sizeof(uint32_t) + (entries.size() == 1 ? 64 : 0);
++    begin = end;
+   }
+ 
+   const uint64_t new_total_docs =
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.h b/src/db/index/column/fts_column/fts_column_indexer.h
+index 7bd3fbd..bc90adf 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -267,7 +267,7 @@ class FtsColumnIndexer {
+   std::string bulk_spill_dir_;
+   std::vector<std::string> bulk_runs_;
+   uint32_t bulk_run_seq_{0};
+-  static constexpr size_t kBulkBudgetBytes = 64u << 20;
++  static constexpr size_t kBulkBudgetBytes = 128u << 20;
+   static constexpr size_t kBulkBatchBytes = 16u << 20;
+ 
+   std::atomic<bool> opened_{false};
