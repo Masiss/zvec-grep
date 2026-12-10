@@ -303,3 +303,34 @@ deferred into background compaction.
 - Scalar: bulk accumulator per field flushing serialized bitmaps once
   per block rotation (or per segment), reusing `insert_batch` shape but
   with direct Puts instead of Merge operands for builder-owned terms.
+
+## 8. Can scalar writes be batched? Yes — two levels
+
+**Level 1: reuse the existing `insert_batch`.** `InvertedColumnIndexer::
+insert_batch(ids, values)` already builds one WriteBatch (Merge per pair)
+and commits it with a single `db_->Write`. The segment insert path does
+not call it today. Accumulating (id, value) pairs per field in the segment
+and flushing every N docs (or at block rotation) removes the per-op
+WAL append and call overhead — measured Merge writes were ~1.7 us/call
+unbatched — while keeping exact Merge semantics, so it is safe for the
+incremental path too. What it does *not* remove: merge operands still
+materialize (deserialize/OR/serialize per hot term) at memtable flush
+and compaction.
+
+**Level 2: bulk builder with direct Puts (like the FTS builder).** In bulk
+mode a segment is append-only with monotonic doc ids, so per field the
+indexer can accumulate value -> Roaring bitmap (or sorted id list) in
+memory and Put each term's serialized bitmap once at block rotation.
+This removes both per-op writes and merge materialization for
+builder-owned terms. Segment size is capped (65,536 docs), so scalar
+accumulation per segment is ~65k x fields entries — no spill machinery
+needed, unlike FTS. Caveats: an unsealed bulk segment reopened in the
+same session would lose unflushed builder state (the FTS builder solves
+this with spill runs + adoption; scalar would need the same adoption
+discipline or accept the loss only across a crash, where the staged
+generation is discarded anyway); reversed (wildcard) terms need a
+parallel accumulation; array-length records can be Put directly too.
+
+Expected effect from subset measurements: scalar insert is 29% of insert
+CPU, 98% of it Merge writes. Level 1 plausibly cuts that 2-3x; level 2
+4-6x, at the price of the reopen-adoption complexity.
