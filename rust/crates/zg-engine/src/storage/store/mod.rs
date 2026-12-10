@@ -775,40 +775,20 @@ impl IndexStore {
             // Directory creation may write native rows before the main bulk docs.
             state.needs_optimize = true;
             state.dirty |= DIRTY_DIRECTORIES;
-            // Prepared docs accumulate across files and are written in full
-            // native-row slices, so one pipeline flush costs O(rows / limit)
-            // native writes instead of O(files) small ones. Preparation stays
-            // chunked per file, so a single oversized file never materializes
-            // more than one chunk of new docs at a time; the accumulator holds
-            // at most limit + one chunk.
-            let mut entity_docs: Vec<zvec_rust::Doc> = Vec::new();
-            let mut fragment_docs: std::collections::BTreeMap<String, Vec<zvec_rust::Doc>> =
-                std::collections::BTreeMap::new();
-            for &(position, input) in valid.iter() {
+            for (position, input) in valid {
                 let directories = state.directories.ensure(input.file.relative_path())?;
 
+                // Do not materialize every native Doc for a large file at once.
+                // The original Entity/IndexedFragment values remain owned by the
+                // pipeline commit, while each encoded native write slice is capped.
                 for entities in input.entities.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
-                    entity_docs.extend(Entities::prepare(entities)?);
-                    while entity_docs.len() >= BULK_INGEST_NATIVE_ROW_LIMIT {
-                        let tail = entity_docs.split_off(BULK_INGEST_NATIVE_ROW_LIMIT);
-                        state.entities.write(&entity_docs)?;
-                        entity_docs = tail;
-                    }
+                    let docs = Entities::prepare(entities)?;
+                    state.entities.write(&docs)?;
                 }
                 for entries in input.entries.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
                     let projections =
                         Fragments::prepare(input.file, input.entities, entries, &directories)?;
-                    for (model, docs) in projections {
-                        let accumulated = fragment_docs.entry(model.clone()).or_default();
-                        accumulated.extend(docs);
-                        while accumulated.len() >= BULK_INGEST_NATIVE_ROW_LIMIT {
-                            let mut tail = accumulated.split_off(BULK_INGEST_NATIVE_ROW_LIMIT);
-                            let mut one = std::collections::BTreeMap::new();
-                            one.insert(model.clone(), std::mem::take(accumulated));
-                            state.fragments.write(&one)?;
-                            std::mem::swap(accumulated, &mut tail);
-                        }
-                    }
+                    state.fragments.write(&projections)?;
                 }
 
                 let mut completed_file = input.file.clone();
@@ -823,12 +803,6 @@ impl IndexStore {
                 file_rows.push((completed_file, directories));
                 graph_writes.push((input.file.id().get(), input.graph));
                 results[position] = Some(Ok(()));
-            }
-            if !entity_docs.is_empty() {
-                state.entities.write(&entity_docs)?;
-            }
-            if !fragment_docs.is_empty() {
-                state.fragments.write(&fragment_docs)?;
             }
 
             if !file_rows.is_empty() {
