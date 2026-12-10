@@ -1023,7 +1023,9 @@ impl<'a, 'context> RunState<'a, 'context> {
         Ok(())
     }
 
-    fn flush_commits(&mut self) -> Result<(), EngineError> {
+    /// `reason` is the condition the caller observed; a direct call from the
+    /// pass is either a window drain's tail or the end of the pass.
+    fn flush_commits(&mut self, reason: &'static str) -> Result<(), EngineError> {
         self.sink.flush(
             self.context,
             &*self.diff,
@@ -1031,6 +1033,7 @@ impl<'a, 'context> RunState<'a, 'context> {
             self.metrics,
             &mut self.stats,
             &mut self.budget,
+            reason,
         )
     }
 
@@ -1157,7 +1160,7 @@ async fn index_candidates_inner<'context>(
         if state.budget.window_needs_drain(candidate_source_bytes) {
             state.flush_batch().await?;
             state.drain_all().await?;
-            state.flush_commits()?;
+            state.flush_commits("window_drain")?;
             state.budget.drain_window();
         }
         state.budget.admit_candidate(candidate_source_bytes);
@@ -1258,7 +1261,7 @@ async fn index_candidates_inner<'context>(
 
     state.flush_batch().await?;
     state.drain_all().await?;
-    state.flush_commits()?;
+    state.flush_commits("pass_end")?;
     throw_if_cancelled(context.signal.as_ref())?;
     Ok(state.stats)
 }
@@ -1424,19 +1427,38 @@ impl CommitSink {
         let rows = pending_commit_row_count(&commit);
         let bytes = pending_commit_payload_bytes(&commit);
         if budget.commit_needs_flush_before(rows, bytes) {
-            self.flush(context, diff, progress_base, metrics, stats, budget)?;
+            self.flush(
+                context,
+                diff,
+                progress_base,
+                metrics,
+                stats,
+                budget,
+                "queue_bound",
+            )?;
         }
         budget.admit_commit(rows, bytes);
         let fills = budget.commit_fills_queue(rows, bytes);
         self.queue.push(commit);
         if fills {
-            self.flush(context, diff, progress_base, metrics, stats, budget)?;
+            self.flush(
+                context,
+                diff,
+                progress_base,
+                metrics,
+                stats,
+                budget,
+                "queue_full",
+            )?;
         }
         Ok(None)
     }
 
     /// Writes every queued commit as one native batch. A no-op for a replacing
     /// sink and for an empty queue.
+    ///
+    /// `reason` names the condition that decided to flush, so the profile can
+    /// separate a full batch from a window drain's tail.
     fn flush(
         &mut self,
         context: &IndexingContext<'_>,
@@ -1445,6 +1467,7 @@ impl CommitSink {
         metrics: &mut Metrics,
         stats: &mut IndexWriteStats,
         budget: &mut Budget,
+        reason: &'static str,
     ) -> Result<(), EngineError> {
         if self.queue.is_empty() {
             budget.drain_commits();
@@ -1458,6 +1481,7 @@ impl CommitSink {
         let commit_started = Instant::now();
         let details = json!({
             "operation_id": operation_id,
+            "reason": reason,
             "files": count,
             "documents": documents,
             "native_row_limit": BULK_INGEST_NATIVE_ROW_LIMIT,
@@ -1469,6 +1493,7 @@ impl CommitSink {
             "bulk_commit_end",
             json!({
                 "operation_id": operation_id,
+            "reason": reason,
                 "files": count,
                 "documents": documents,
                 "elapsed_us": commit_started.elapsed().as_micros(),

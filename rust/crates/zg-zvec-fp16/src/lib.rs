@@ -420,6 +420,8 @@ unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 }
 
+type MallocTrimFn = unsafe extern "C" fn(isize) -> i32;
+
 /// The `hblks` field arrived in glibc 2.44, shifting every later field by one.
 const HB1KS_MIN_GLIBC: (u64, u64) = (2, 44);
 
@@ -471,4 +473,23 @@ pub fn allocator_stats() -> Option<AllocatorStats> {
         free_retained_bytes: f[7 + shift],
         keep_cost_bytes: f[8 + shift],
     })
+}
+
+/// Asks glibc to return free heap pages to the kernel.
+///
+/// A finished indexing pass can leave gigabytes free in the allocator's arenas
+/// while no live object accounts for them: glibc trims the main arena's top
+/// chunk on `free`, but never walks secondary arenas, which is where a
+/// multi-threaded process accumulates them. In a one-shot CLI run the kernel
+/// reclaims the mapping at exit anyway; in the daemon the process stays alive,
+/// so the retention is real.
+///
+/// Returns `true` when glibc reported releasing memory. Absent `malloc_trim`
+/// this returns `false` and does nothing.
+pub fn trim_heap() -> bool {
+    let Some(trim) = resolve::<MallocTrimFn>(c"malloc_trim") else {
+        return false;
+    };
+    // A zero pad releases as much as the allocator can.
+    unsafe { trim(0) != 0 }
 }

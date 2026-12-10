@@ -588,6 +588,11 @@ impl WorkspaceIndexService {
             "storage_close_end",
             json!({"success": close_result.is_ok()}),
         );
+        // The pass is over and storage is closed, so nothing it freed can be
+        // needed again. glibc does not walk secondary arenas on `free`, which
+        // leaves gigabytes resident in a process that stays alive.
+        let released = zg_zvec_fp16::trim_heap();
+        resource_profile::snapshot("heap_trim_end", json!({"released": released}));
         let indexed = result?;
         close_result?;
         if options
