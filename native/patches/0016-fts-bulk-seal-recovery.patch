@@ -1,0 +1,233 @@
+From a639433beacad9298c7b092ce10b39c8cee2859a Mon Sep 17 00:00:00 2001
+From: audit <audit@local>
+Date: Fri, 11 Dec 2026 20:00:22 +0700
+Subject: [PATCH] stage I: FTS bulk seal recovery contract + scalar seal error
+ propagation
+
+---
+ .../column/fts_column/fts_column_indexer.cc   | 88 ++++++++++++++++---
+ .../column/fts_column/fts_column_indexer.h    |  2 +-
+ src/db/index/column/fts_column/fts_utils.h    |  7 ++
+ .../inverted_column/inverted_indexer.cc       |  3 +
+ 4 files changed, 87 insertions(+), 13 deletions(-)
+
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 13b4817..19b1a44 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -96,6 +96,27 @@ Result<void> FtsColumnIndexer::open_reader(
+   total_docs_.store(stats.total_docs, std::memory_order_release);
+   total_tokens_.store(stats.total_tokens, std::memory_order_release);
+ 
++  if (bulk_mode_ && !bulk_finished_.load(std::memory_order_acquire)) {
++    // A bulk segment is only trustworthy once bulk_finish() wrote the
++    // durable completion marker (after merge + statistics + flush). Existing
++    // statistics without the marker mean an interrupted seal: refuse loudly
++    // instead of serving a partial index as complete. A segment with no
++    // statistics yet is a fresh builder and stays openable.
++    if (stats.total_docs > 0 || stats.total_tokens > 0) {
++      std::string marker;
++      auto marker_status =
++          ctx_->db_->Get(ctx_->read_opts_, stat_cf_, make_bulk_sealed_key(field_name_), &marker);
++      if (!marker_status.ok() || marker.empty()) {
++        return tl::make_unexpected(Status::InternalError(
++            "FtsColumnIndexer: bulk segment missing sealed marker (interrupted "
++            "seal); refusing to open partial index. field=",
++            field_name_));
++      }
++      bulk_finished_.store(true, std::memory_order_release);
++    }
++  }
++
++
+   opened_.store(true);
+   return {};
+ }
+@@ -137,6 +158,7 @@ Result<void> FtsColumnIndexer::open(FieldSchema::Ptr field_meta,
+ 
+   bulk_mode_ = bulk_mode;
+   field_meta_ = std::move(field_meta);
++
+   tokenizer_pipeline_ = std::move(pipeline_result.value());
+   fts_params_ = fts_param;
+ 
+@@ -154,10 +176,9 @@ Result<void> FtsColumnIndexer::open(FieldSchema::Ptr field_meta,
+ 
+ Result<void> FtsColumnIndexer::close() {
+   if (bulk_mode_ && !bulk_finished_) {
+-    for (const auto &run : bulk_runs_) {
+-      std::remove(run.c_str());
+-    }
+-    bulk_runs_.clear();
++    // Recovery contract: an unfinished bulk segment keeps its spill runs so
++    // a later open can finish (or be rebuilt) instead of silently accepting
++    // a partial index. Only the in-memory accumulators are dropped.
+     bulk_terms_.clear();
+     bulk_positions_.clear();
+   }
+@@ -978,15 +999,28 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     std::vector<uint32_t> positions;
+     bool valid{false};
+ 
++    bool eof_seen{false};
++    bool truncated{false};
++
+     bool advance() {
+       uint32_t term_len = 0;
+-      if (!read_u32(file, &term_len)) {
++      // A short read of the length prefix is only a clean EOF when zero
++      // bytes remain; a partial prefix means the run file was truncated.
++      const long pos_before = std::ftell(file);
++      const size_t got = std::fread(&term_len, sizeof(term_len), 1, file);
++      if (got != 1) {
++        // Clean EOF consumes 0 bytes at a record boundary; a truncated
++        // length prefix consumes 1-3 bytes. ftell makes that observable.
++        const long pos_after = std::ftell(file);
++        eof_seen = (pos_before >= 0 && pos_after == pos_before);
++        truncated = !eof_seen;
+         valid = false;
+         return false;
+       }
+       term.assign(term_len, '\0');
+       if (term_len > 0 &&
+           std::fread(term.data(), 1, term_len, file) != term_len) {
++        truncated = true;
+         valid = false;
+         return false;
+       }
+@@ -996,6 +1030,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+                            read_u32(file, &entry.doc_len) &&
+                            read_u32(file, &pos_cnt);
+       if (!head_ok) {
++        truncated = true;
+         valid = false;
+         return false;
+       }
+@@ -1003,6 +1038,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       if (pos_cnt > 0 &&
+           std::fread(positions.data(), sizeof(uint32_t), pos_cnt, file) !=
+               pos_cnt) {
++        truncated = true;
+         valid = false;
+         return false;
+       }
+@@ -1035,8 +1071,10 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     }
+     const bool ok =
+         ctx_->db_->Write(ctx_->write_opts_, &batch).ok();
+-    batch.Clear();
+-    batch_bytes = 0;
++    if (ok) {
++      batch.Clear();
++      batch_bytes = 0;
++    }
+     return ok;
+   };
+ 
+@@ -1079,6 +1117,10 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       batch_bytes += term.size() +
+                      reader.positions.size() * sizeof(uint32_t) + 64;
+       reader.advance();
++      if (reader.truncated) {
++        merge_ok = false;
++        break;
++      }
+       if (reader.valid) {
+         heap.push(src);
+       }
+@@ -1103,12 +1145,13 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       reader.file = nullptr;
+     }
+   }
+-  for (const auto &run_path : bulk_runs_) {
+-    std::remove(run_path.c_str());
+-  }
+-  bulk_runs_.clear();
+-
+   if (!merge_ok) {
++    for (auto &reader : readers) {
++      if (reader.file) {
++        std::fclose(reader.file);
++        reader.file = nullptr;
++      }
++    }
+     return tl::make_unexpected(Status::InternalError(
+         "FtsColumnIndexer bulk_finish: merge/write failed. field=",
+         field_name_));
+@@ -1137,6 +1180,27 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+                               field_name_, " status=", flush_status.message()));
+   }
+ 
++  // Recovery contract: spill runs are deleted only after merge, statistics
++  // and flush are all durable. A durable completion marker is written last;
++  // open() treats a bulk segment without it as unfinished (see below).
++  stat_status = ctx_->db_->Put(ctx_->write_opts_, stat_cf_,
++                               make_bulk_sealed_key(field_name_), "1");
++  if (!stat_status.ok()) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk_finish: sealed marker put failed. field=",
++        field_name_, " status=", stat_status.ToString()));
++  }
++  auto marker_flush = ctx_->flush();
++  if (!marker_flush.ok()) {
++    return tl::make_unexpected(
++        Status::InternalError("FtsColumnIndexer bulk_finish: marker flush failed. field=",
++                              field_name_, " status=", marker_flush.message()));
++  }
++  for (const auto &run_path : bulk_runs_) {
++    std::remove(run_path.c_str());
++  }
++  bulk_runs_.clear();
++
+   bulk_finished_ = true;
+   return {};
+ }
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.h b/src/db/index/column/fts_column/fts_column_indexer.h
+index bc90adf..0a20491 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -260,7 +260,7 @@ class FtsColumnIndexer {
+   // to disk) and are written once, in final BitPacked layout, at seal.
+   // The mutable side CFs ($TF/$MAX_TF/$DOC_LEN) are never created or read.
+   bool bulk_mode_{false};
+-  bool bulk_finished_{false};
++  std::atomic<bool> bulk_finished_{false};
+   std::unordered_map<std::string, std::vector<BulkEntry>> bulk_terms_;
+   std::vector<uint32_t> bulk_positions_;
+   size_t bulk_est_bytes_{0};
+diff --git a/src/db/index/column/fts_column/fts_utils.h b/src/db/index/column/fts_column/fts_utils.h
+index 3214bd3..45065f9 100644
+--- a/src/db/index/column/fts_column/fts_utils.h
++++ b/src/db/index/column/fts_column/fts_utils.h
+@@ -63,6 +63,13 @@ bool parse_doc_term_key(const std::string &key, std::string *term_out,
+                         uint32_t *doc_id_out);
+ 
+ // Per-field segment-stat keys (stat_cf) for BM25 scoring.
++// Durable completion marker for bulk-mode segments, written last by
++// bulk_finish() after merge + statistics + flush succeed. Its absence on
++// open() means the segment never finished sealing (see FTS bulk recovery).
++inline std::string make_bulk_sealed_key(const std::string &field_name) {
++  return field_name + "$BULK_SEALED";
++}
++
+ inline std::string make_total_docs_key(const std::string &field_name) {
+   return field_name + "_total_docs";
+ }
+diff --git a/src/db/index/column/inverted_column/inverted_indexer.cc b/src/db/index/column/inverted_column/inverted_indexer.cc
+index 34a6852..9184c6a 100644
+--- a/src/db/index/column/inverted_column/inverted_indexer.cc
++++ b/src/db/index/column/inverted_column/inverted_indexer.cc
+@@ -132,7 +132,10 @@ Status InvertedIndexer::seal() {
+       continue;
+     }
+     if (s = indexer->seal(); !s.ok()) {
++      // A column that failed to seal must fail the whole seal: returning the
++      // later compaction status would report a partial index as sealed.
+       LOG_ERROR("Failed to seal %s", indexer->id().c_str());
++      return s;
+     }
+   }
+ 
+-- 
+2.56.1
+
