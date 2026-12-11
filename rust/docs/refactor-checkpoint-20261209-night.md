@@ -610,3 +610,34 @@ engine_storage 4 failures (§10.5, unchanged); sudo cleanup of
 ### Exact next authorized action
 
 None until the owner picks from the open list above.
+
+---
+
+## 12. Addendum: walk-context threading landed (ast_walk halved, e2e 360s)
+
+Supersedes section 11's open list where noted. Commits since §11:
+`b38ac4c9` (walk context) + this docs commit. `main` is 32 commits
+ahead of `origin/main`, tree clean. SDK unchanged since §11
+(`490520c8...`, stamp `e3f56fe5`, patches 0001-0015, profile stage H).
+
+What landed: `WalkContext` threading in the recursive extractor walk
+(exported-object name/flag + wrapper-doc cache per frame) eliminates
+per-entity ancestor climbs in scope suffix, JS facts gating, pair
+exported checks and wrapper documentation. Measured (interleaved
+subset A/B, parse-normalized): ast_walk -54%; Ricons e2e pass
+**360.4s** (was 483.6s code-tokenizer-only, 482.1s jieba baseline),
+ast_walk 38.0s, entities identical 1,166,508. Details in
+investigation §15. The arena experiment remains reverted; context
+threading captured most of its theoretical gain at a fraction of the
+risk. Remaining walk floor is signature/doc string building.
+
+Still open (owner picks): push 32 commits? parallel extraction
+(design §10.6a) now attacks a prepare stage that is 135s of 360s wall
+(commit 148s and seal 62s are the larger driver segments — driver
+decoupling may now outrank parallel extraction); scalar L2;
+engine_storage 4 failures (§10.5); sudo cleanup of
+`rc4-native-sdk-20261207`.
+
+### Exact next authorized action
+
+None until the owner picks from the open list above.

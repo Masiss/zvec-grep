@@ -670,3 +670,38 @@ embedding aggregate 362.2s, prepare 216.1s (parse 67.2s load-inflated),
 ast_walk 94.6s, optimize 62.6s. Entities identical 1,166,508.
 SDK: sha256 `490520c8...`, stamp `linux-x86_64-e3f56fe5...`, patches
 0001-0015, profile stage H.
+
+## 15. Walk-context threading: ancestor climbs eliminated (ast_walk halved)
+
+Commit `b38ac4c9`. The recursive walk now threads a `WalkContext`
+through descent: `in_export` flag, exported-object variable name for
+the enclosing object frame, and a per-frame wrapper-doc cache.
+`scope_suffix` (JS) and the JS pair exported check consume the context
+instead of `closest_ancestor` climbs per entity; `extract_doc_ctx`
+reads wrapper docs from the frame stack (legacy climb retained for
+outline/remapped entities). No arena, no representation change —
+the walk already traversed these ancestors; the context simply stops
+extractors from re-climbing them. Semantics preserved: extraction 75,
+indexing 112, i18n battery 15/15, subset entities identical (57,921),
+Ricons entities identical (1,166,508).
+
+Interleaved release A/B on the 677-file subset (2 rounds each,
+parse-normalized): ast_walk -54%; `code_walk_suffix` 0.79-0.98s ->
+0.001s; `code_walk_js_facts` 1.20-1.48s -> 0.07-0.09s (gate removes
+ancestor climbs for the majority of declarators outside export
+subtrees; pair scans remain for genuinely exported objects);
+`code_walk_kind` -82% (pair exported-check now O(1));
+`code_walk_doc` -45% (wrapper cache).
+
+Final Ricons e2e (release harness, code tokenizer + walk context,
+host load ~11): pass **360.4s** vs 483.6s (code tokenizer only) and
+482.1s (jieba baseline). ast_walk 38.0s (was 94.6s/76.0s),
+walk_extractors 8.1s (was 35.5s; signature alone now 5.4s),
+prepare 135.4s, commit 148.4s (was 184.2s), embedding aggregate
+265.3s (wait accounting shrinks as the driver speeds up), parse
+52.9s and seal 61.7s unchanged as load gauges. This is the largest
+algorithmic win of the session: -25% wall with no parallelism added.
+Remaining ast_walk at Ricons scale (~38s) is mostly signature/doc
+string building and residual iteration — the floor for further
+traversal work; exported-object pair enumeration is now the largest
+JS-side remainder inside what is left of js_facts.
