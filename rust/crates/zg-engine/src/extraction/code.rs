@@ -1,11 +1,12 @@
 mod adapter;
+mod arena;
 mod outline;
 
 pub(crate) use outline::code_outline;
 
 use std::time::Instant;
 
-use tree_sitter::{Language, Node, Parser};
+use tree_sitter::{Language, Parser};
 
 use crate::{
     EngineError,
@@ -13,7 +14,8 @@ use crate::{
     utils::{line_byte_offsets, text_range_from_offsets},
 };
 
-use self::adapter::{ChildScan, LanguageAdapter, resolve_adapter};
+use self::adapter::{LanguageAdapter, resolve_adapter};
+use self::arena::{Arena, CollectError, MAX_IDX};
 use super::{
     ChunkOptions, ExtractedEntity, ExtractionOutput, ExtractionProfile, TextRange, TextSource,
     chunk_options_for_metadata, chunking::text_fragments, text::extract_plain_text_entities,
@@ -147,28 +149,34 @@ fn extract_code(
             graph: None,
         });
     };
-    // A tree containing ERROR nodes (syntax errors or grammar mismatch)
-    // yields fabricated or partial entities; fall back to text chunking like
-    // the other failures. MISSING-only trees (e.g. a semicolon inserted at
-    // EOF) carry no fabricated entities and are still extracted.
-    if contains_error_node(tree.root_node()) {
-        profile.code_parse_error_fallbacks = profile.code_parse_error_fallbacks.saturating_add(1);
-        return Ok(ExtractionOutput {
-            fragments: fallback(source, max_chars, overlap_chars, profile),
-            graph: None,
-        });
-    }
     let bytes = source.text.as_bytes();
     let mut entities = Vec::new();
     let walk_started = Instant::now();
+    // Arena collect is the single pass that also detects ERROR nodes
+    // (syntax errors or grammar mismatch): a tree containing any yields
+    // fabricated or partial entities, so fall back to text chunking like
+    // the other failures. MISSING-only trees (e.g. a semicolon inserted
+    // at EOF) carry no fabricated entities and are still extracted.
+    // Collect+DP time is charged inside code_ast_walk.
+    let arena = match Arena::collect(tree.root_node(), adapter) {
+        Ok(arena) => arena,
+        Err(CollectError::HasError) => {
+            profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
+            profile.code_parse_error_fallbacks =
+                profile.code_parse_error_fallbacks.saturating_add(1);
+            return Ok(ExtractionOutput {
+                fragments: fallback(source, max_chars, overlap_chars, profile),
+                graph: None,
+            });
+        }
+    };
     let mut root_breadcrumb: Vec<String> = Vec::new();
     let mut walk_ctx = WalkContext::default();
-    walk_code_node(
-        tree.root_node(),
+    walk_arena(
+        &arena,
         adapter,
         bytes,
         &mut root_breadcrumb,
-        false,
         &mut entities,
         profile,
         &mut walk_ctx,
@@ -178,13 +186,14 @@ fn extract_code(
     profile.record_temporary_capacity(code_entity_capacity_bytes(&entities, entities.capacity()));
 
     let coverage = (adapter.language() == crate::domain::Language::CSharp)
-        .then(|| csharp_coverage_ranges(&entities));
+        .then(|| csharp_coverage_ranges(&entities, &arena));
     let mut output = Vec::new();
     let emission_started = Instant::now();
     for entity in &entities {
         append_entity(
             source,
             entity,
+            &arena,
             max_chars,
             overlap_chars,
             &mut output,
@@ -214,33 +223,6 @@ fn extract_code(
             fragments: output,
             graph: None,
         })
-    }
-}
-
-fn contains_error_node(node: Node<'_>) -> bool {
-    if node.kind() == "ERROR" {
-        return true;
-    }
-    // Preorder descent with a tree cursor: no per-node Vec allocation.
-    let mut cursor = node.walk();
-    if !cursor.goto_first_child() {
-        return false;
-    }
-    loop {
-        if cursor.node().kind() == "ERROR" {
-            return true;
-        }
-        if cursor.goto_first_child() || cursor.goto_next_sibling() {
-            continue;
-        }
-        loop {
-            if !cursor.goto_parent() {
-                return false;
-            }
-            if cursor.goto_next_sibling() {
-                break;
-            }
-        }
     }
 }
 
@@ -288,8 +270,8 @@ fn fallback(
 }
 
 #[derive(Debug)]
-struct CodeEntity<'tree> {
-    node: Node<'tree>,
+struct CodeEntity {
+    node_idx: u32,
     language: crate::domain::Language,
     name: Option<String>,
     symbol_type: Option<SymbolType>,
@@ -298,8 +280,8 @@ struct CodeEntity<'tree> {
     documentation: Option<String>,
 }
 
-fn code_entity_capacity_bytes(entities: &[CodeEntity<'_>], vector_capacity: usize) -> usize {
-    let mut bytes = vector_capacity.saturating_mul(std::mem::size_of::<CodeEntity<'_>>());
+fn code_entity_capacity_bytes(entities: &[CodeEntity], vector_capacity: usize) -> usize {
+    let mut bytes = vector_capacity.saturating_mul(std::mem::size_of::<CodeEntity>());
     for entity in entities {
         bytes = bytes
             .saturating_add(entity.scope.as_ref().map_or(0, String::capacity))
@@ -331,26 +313,26 @@ struct SavedWalkCtx {
 fn enter_child_ctx(
     ctx: &mut WalkContext,
     adapter: &LanguageAdapter,
+    arena: &Arena,
     source: &[u8],
-    node: Node<'_>,
-    target: Node<'_>,
+    node: u32,
+    target: u32,
 ) -> SavedWalkCtx {
     let saved_in_export = ctx.in_export;
-    if node.kind() == "export_statement" {
+    if arena.kind_is(node, "export_statement") {
         ctx.in_export = true;
     }
     let mut saved_exported = None;
-    if matches!(target.kind(), "object" | "object_expression") {
-        let new_val = if ctx.in_export && node.kind() == "variable_declarator" {
-            let scan = ChildScan::scan(node);
-            adapter.extract_name(node, source, &scan)
+    if matches!(arena.kind_str(target), "object" | "object_expression") {
+        let new_val = if ctx.in_export && arena.kind_is(node, "variable_declarator") {
+            arena::extract_name(adapter, arena, node, source)
         } else {
             None
         };
         saved_exported = Some(std::mem::replace(&mut ctx.exported_name, new_val));
     }
-    if adapter.is_doc_wrapper(target.kind()) {
-        ctx.doc_stack.push(Some(adapter.preceding_doc(target, source)));
+    if arena::adapter_is_doc_wrapper(adapter, arena, target) {
+        ctx.doc_stack.push(Some(arena::preceding_doc(adapter, arena, target, source)));
     } else {
         ctx.doc_stack.push(None);
     }
@@ -368,60 +350,125 @@ fn exit_child_ctx(ctx: &mut WalkContext, saved: SavedWalkCtx) {
     ctx.doc_stack.pop();
 }
 
-fn walk_code_node<'tree>(
-    node: Node<'tree>,
+/// One explicit stack frame of the arena walk, replacing the former
+/// recursive `walk_code_node` call. `saved_ctx`/`pushed` describe the
+/// descent from the parent frame into this frame's node;
+/// `saved_breadcrumb` is a C# file-scoped-namespace swap taken on entry;
+/// `pending_swapped` is the breadcrumb to restore in the parent frame
+/// once the current child (and its whole subtree) finishes.
+struct WalkFrame {
+    node: u32,
+    next_child: u32,
+    functions_only: bool,
+    pushed: bool,
+    saved_ctx: Option<SavedWalkCtx>,
+    saved_breadcrumb: Option<Vec<String>>,
+    pending_swapped: Option<Vec<String>>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_walk_frame(
+    stack: &mut Vec<WalkFrame>,
+    arena: &Arena,
     adapter: &LanguageAdapter,
     source: &[u8],
-    breadcrumb: &mut Vec<String>,
+    target: u32,
     functions_only: bool,
-    out: &mut Vec<CodeEntity<'tree>>,
-    profile: &mut ExtractionProfile,
-    ctx: &mut WalkContext,
+    pushed: bool,
+    saved_ctx: Option<SavedWalkCtx>,
+    breadcrumb: &mut Vec<String>,
 ) {
-    // A file-scoped namespace applies to its following siblings in the compilation
-    // unit, not to its own children (the grammar keeps the declaration standalone).
+    // A file-scoped namespace applies to its following siblings in the
+    // compilation unit, not to its own children (the grammar keeps the
+    // declaration standalone).
     let file_namespace = (adapter.language() == crate::domain::Language::CSharp
-        && node.kind() == "compilation_unit")
+        && arena.kind_is(target, "compilation_unit"))
         .then(|| {
-            let mut cursor = node.walk();
-            node.named_children(&mut cursor).find_map(|child| {
-                (child.kind() == "file_scoped_namespace_declaration")
-                    .then(|| child.child_by_field_name("name"))
-                    .flatten()
-                    .map(|name| name.utf8_text(source).unwrap_or_default().trim().to_owned())
-            })
+            let mut found = None;
+            let mut child = arena.first_named_child(target);
+            while child != MAX_IDX {
+                if arena.kind_is(child, "file_scoped_namespace_declaration") {
+                    if let Some(name) = arena.by_field(child, "name") {
+                        found = Some(arena.text(name, source).trim().to_owned());
+                        break;
+                    }
+                }
+                child = arena.next_named_sibling(child);
+            }
+            found
         })
         .flatten()
         .filter(|name| !name.is_empty());
-    let saved_breadcrumb = if let Some(name) = &file_namespace {
+    let saved_breadcrumb = file_namespace.map(|name| {
         let saved = std::mem::take(breadcrumb);
-        breadcrumb.push(name.clone());
-        Some(saved)
-    } else {
-        None
-    };
+        breadcrumb.push(name);
+        saved
+    });
+    stack.push(WalkFrame {
+        node: target,
+        next_child: arena.first_named_child(target),
+        functions_only,
+        pushed,
+        saved_ctx,
+        saved_breadcrumb,
+        pending_swapped: None,
+    });
+}
 
-    let mut cursor = node.walk();
-    for child in node.named_children(&mut cursor) {
-        // The file-scoped namespace declaration itself keeps the ambient breadcrumb.
-        let swapped_stack = if child.kind() == "file_scoped_namespace_declaration" {
-            saved_breadcrumb.as_ref().map(|saved| {
+/// Stackless preorder walk over arena indices, reproducing the former
+/// recursive walk's emission and descent decisions exactly.
+fn walk_arena(
+    arena: &Arena,
+    adapter: &LanguageAdapter,
+    source: &[u8],
+    breadcrumb: &mut Vec<String>,
+    out: &mut Vec<CodeEntity>,
+    profile: &mut ExtractionProfile,
+    ctx: &mut WalkContext,
+) {
+    let mut stack: Vec<WalkFrame> = Vec::new();
+    push_walk_frame(&mut stack, arena, adapter, source, 0, false, false, None, breadcrumb);
+    loop {
+        let Some(frame) = stack.last() else { break };
+        let frame_node = frame.node;
+        let frame_functions_only = frame.functions_only;
+        let child = frame.next_child;
+        if child == MAX_IDX {
+            let frame = stack.pop().expect("last frame");
+            if let Some(saved) = frame.saved_breadcrumb {
+                let _ = std::mem::take(breadcrumb);
+                *breadcrumb = saved;
+            }
+            if let Some(saved_ctx) = frame.saved_ctx {
+                exit_child_ctx(ctx, saved_ctx);
+            }
+            if frame.pushed {
+                breadcrumb.pop();
+            }
+            if let Some(parent) = stack.last_mut()
+                && let Some(swapped) = parent.pending_swapped.take()
+            {
+                *breadcrumb = swapped;
+            }
+            continue;
+        }
+        stack.last_mut().expect("last frame").next_child = arena.next_named_sibling(child);
+
+        // The file-scoped namespace declaration itself keeps the ambient
+        // breadcrumb; restore the file stack when this child finishes.
+        if arena.kind_is(child, "file_scoped_namespace_declaration") {
+            let saved_snapshot = stack.last().and_then(|frame| frame.saved_breadcrumb.clone());
+            if let Some(saved) = saved_snapshot {
                 let file_stack = std::mem::take(breadcrumb);
-                breadcrumb.clone_from(saved);
-                file_stack
-            })
-        } else {
-            None
-        };
+                breadcrumb.clone_from(&saved);
+                stack.last_mut().expect("last frame").pending_swapped = Some(file_stack);
+            }
+        }
 
-        // One scan of this child's direct children feeds every metadata
-        // helper below (should-index/enter, resolve, classify, name,
-        // signature, scope suffix) instead of each re-scanning.
+        // The scan timer measures the arena child-range need check; all
+        // field lookups below scan the child's sibling range on demand.
         let scan_started = Instant::now();
-        let scan = adapter
-            .needs_scan(child)
-            .then(|| ChildScan::scan(child));
-        let child_scan: Option<&ChildScan<'_>> = scan.as_ref();
+        let scan_needed = arena.needs_scan(child);
         profile.code_walk_scan = profile
             .code_walk_scan
             .saturating_add(scan_started.elapsed());
@@ -431,18 +478,17 @@ fn walk_code_node<'tree>(
         let (has_function, exported) = if matches!(
             adapter.language(),
             crate::domain::Language::JavaScript | crate::domain::Language::TypeScript
-        ) && child_scan.is_some()
+        ) && scan_needed
         {
-            let scan = child_scan.expect("scan");
-            let exported = if child.kind() == "variable_declarator" && ctx.in_export {
-                adapter.exported_object_entities(child, source)
+            let exported = if arena.kind_is(child, "variable_declarator") && ctx.in_export {
+                arena::exported_object_entities(adapter, arena, child)
             } else {
                 Vec::new()
             };
             let has_function = matches!(
-                child.kind(),
+                arena.kind_str(child),
                 "pair" | "field_definition" | "public_field_definition" | "variable_declarator"
-            ) && adapter.has_function_value(child, scan);
+            ) && arena::has_function_value(arena, child);
             (has_function, exported)
         } else {
             (false, Vec::new())
@@ -450,23 +496,22 @@ fn walk_code_node<'tree>(
         profile.code_walk_js_facts = profile
             .code_walk_js_facts
             .saturating_add(kind_started.elapsed());
-        let is_scope = child_scan.is_some_and(|scan| adapter.is_scope(child, scan));
-        let is_entity = child_scan.is_some_and(|scan| {
-            adapter.is_entity(
+        let is_scope = scan_needed && arena::is_scope(adapter, arena, child);
+        let is_entity = scan_needed
+            && arena::is_entity(
+                adapter,
+                arena,
                 child,
-                scan,
                 has_function,
                 !exported.is_empty(),
                 ctx.exported_name.is_some(),
-            )
-        });
+            );
         profile.code_walk_kind = profile
             .code_walk_kind
             .saturating_add(kind_started.elapsed());
         let resolve_started = Instant::now();
-        let resolved_entities = is_entity.then(|| {
-            adapter.resolve_entities(child, source, child_scan.expect("entity scan"), &exported)
-        });
+        let resolved_entities =
+            is_entity.then(|| arena::resolve_entities(adapter, arena, child, &exported));
         profile.code_walk_resolve = profile
             .code_walk_resolve
             .saturating_add(resolve_started.elapsed());
@@ -478,64 +523,57 @@ fn walk_code_node<'tree>(
         let child_exported_name: Option<String> = if exported.is_empty() {
             None
         } else {
-            let name = adapter.extract_name(child, source, child_scan.expect("entity scan"));
+            let name = arena::extract_name(adapter, arena, child, source);
             child_name.clone_from(&name);
             child_name_captured = true;
             name
         };
         if let Some(resolved) = &resolved_entities {
-            let mut entity_scan_storage;
-            for entity in resolved {
-                let entity = *entity;
-                // Remapped entities are descendants of `child`, not the child
-                // itself; they get their own single scan.
-                let entity_scan: &ChildScan<'_> = if entity.id() == child.id() {
-                    child_scan.expect("entity scan")
-                } else {
-                    entity_scan_storage = ChildScan::scan(entity);
-                    &entity_scan_storage
-                };
+            for &entity in resolved {
+                // `entity` may be a descendant of `child` (remapped); its
+                // facts come from its own arena links/DP flags.
                 let entity_started = Instant::now();
-                let entity_has_function = if entity.id() == child.id() {
+                let entity_has_function = if entity == child {
                     has_function
                 } else {
-                    adapter.has_function_value(entity, entity_scan)
+                    arena::has_function_value(arena, entity)
                 };
-                let symbol_type = adapter.classify(entity, entity_scan, entity_has_function);
+                let symbol_type = arena::classify(adapter, arena, entity, entity_has_function);
                 profile.code_walk_classify = profile
                     .code_walk_classify
                     .saturating_add(entity_started.elapsed());
                 // Inside a non-scope entity's body only nested functions are
                 // emitted; locals (values, types) stay unexpanded. Entering
                 // a scope resets this restriction for its interior.
-                if functions_only && symbol_type != Some(SymbolType::Function) {
+                if frame_functions_only && symbol_type != Some(SymbolType::Function) {
                     continue;
                 }
                 let extractor_started = Instant::now();
                 let name_started = Instant::now();
-                let name = adapter.extract_name(entity, source, entity_scan);
+                let name = arena::extract_name(adapter, arena, entity, source);
                 profile.code_walk_name = profile
                     .code_walk_name
                     .saturating_add(name_started.elapsed());
-                if entity.id() == child.id() {
+                if entity == child {
                     child_name = name.clone();
                     child_name_captured = true;
                 }
                 // Join the scope string at emission instead of cloning the
                 // whole breadcrumb Vec<String> per entity.
                 let suffix_started = Instant::now();
-                let entity_exported_name: Option<&str> = if entity.id() == child.id() {
+                let entity_exported_name: Option<&str> = if entity == child {
                     ctx.exported_name.as_deref()
                 } else {
                     child_exported_name
                         .as_deref()
                         .or(ctx.exported_name.as_deref())
                 };
-                let suffix = adapter.scope_suffix(
+                let suffix = arena::scope_suffix(
+                    adapter,
+                    arena,
                     entity,
                     source,
                     breadcrumb,
-                    entity_scan,
                     entity_exported_name,
                 );
                 let scope = if breadcrumb.is_empty() && suffix.is_empty() {
@@ -561,21 +599,21 @@ fn walk_code_node<'tree>(
                     .code_walk_suffix
                     .saturating_add(suffix_started.elapsed());
                 let signature_started = Instant::now();
-                let signature = adapter.extract_signature(entity, source, entity_scan);
+                let signature = arena::extract_signature(adapter, arena, entity, source);
                 profile.code_walk_signature = profile
                     .code_walk_signature
                     .saturating_add(signature_started.elapsed());
                 let doc_started = Instant::now();
-                let documentation = if entity.id() == child.id() {
-                    adapter.extract_doc_ctx(entity, source, Some(&ctx.doc_stack))
+                let documentation = if entity == child {
+                    arena::extract_doc_ctx(adapter, arena, entity, source, Some(&ctx.doc_stack))
                 } else {
-                    adapter.extract_doc(entity, source)
+                    arena::extract_doc_ctx(adapter, arena, entity, source, None)
                 };
                 profile.code_walk_doc = profile
                     .code_walk_doc
                     .saturating_add(doc_started.elapsed());
                 out.push(CodeEntity {
-                    node: entity,
+                    node_idx: entity,
                     language: adapter.language(),
                     name,
                     symbol_type,
@@ -591,19 +629,15 @@ fn walk_code_node<'tree>(
 
         if is_scope {
             if !child_name_captured {
-                child_name = adapter.extract_name(child, source, child_scan.expect("scan"));
+                child_name = arena::extract_name(adapter, arena, child, source);
             }
             let pushed = child_name.is_some();
             if let Some(name) = child_name {
                 breadcrumb.push(name);
             }
-            let target = adapter.enter_scope_node(child, child_scan.expect("scan"));
-            let saved_ctx = enter_child_ctx(ctx, adapter, source, node, target);
-            walk_code_node(target, adapter, source, breadcrumb, false, out, profile, ctx);
-            exit_child_ctx(ctx, saved_ctx);
-            if pushed {
-                breadcrumb.pop();
-            }
+            let target = arena::enter_scope_node(adapter, arena, child);
+            let saved_ctx = enter_child_ctx(ctx, adapter, arena, source, frame_node, target);
+            push_walk_frame(&mut stack, arena, adapter, source, target, false, pushed, Some(saved_ctx), breadcrumb);
         } else if is_entity {
             // Entities that are not scopes (methods, functions) can still
             // contain nested entities (C# local functions, nested defs).
@@ -614,51 +648,47 @@ fn walk_code_node<'tree>(
             // re-emit them.
             let remapped = resolved_entities
                 .as_deref()
-                .is_some_and(|resolved| resolved.len() != 1 || resolved[0].id() != child.id());
+                .is_some_and(|resolved| resolved.len() != 1 || resolved[0] != child);
             if !remapped {
                 if !child_name_captured {
-                    child_name = adapter.extract_name(child, source, child_scan.expect("scan"));
+                    child_name = arena::extract_name(adapter, arena, child, source);
                 }
                 let pushed = child_name.is_some();
                 if let Some(name) = child_name {
                     breadcrumb.push(name);
                 }
-                let target = adapter.entity_descent_node(child, child_scan.expect("scan"));
-                let saved_ctx = enter_child_ctx(ctx, adapter, source, node, target);
-                walk_code_node(target, adapter, source, breadcrumb, true, out, profile, ctx);
-                exit_child_ctx(ctx, saved_ctx);
-                if pushed {
-                    breadcrumb.pop();
-                }
+                let target = arena::entity_descent_node(adapter, arena, child);
+                let saved_ctx = enter_child_ctx(ctx, adapter, arena, source, frame_node, target);
+                push_walk_frame(&mut stack, arena, adapter, source, target, true, pushed, Some(saved_ctx), breadcrumb);
+            } else if let Some(parent) = stack.last_mut()
+                && let Some(swapped) = parent.pending_swapped.take()
+            {
+                *breadcrumb = swapped;
             }
         } else {
-            let saved_ctx = enter_child_ctx(ctx, adapter, source, node, child);
-            walk_code_node(child, adapter, source, breadcrumb, functions_only, out, profile, ctx);
-            exit_child_ctx(ctx, saved_ctx);
+            let saved_ctx = enter_child_ctx(ctx, adapter, arena, source, frame_node, child);
+            push_walk_frame(&mut stack, arena, adapter, source, child, frame_functions_only, false, Some(saved_ctx), breadcrumb);
         }
-
-        if let Some(file_stack) = swapped_stack {
-            *breadcrumb = file_stack;
-        }
-    }
-
-    if let Some(saved) = saved_breadcrumb {
-        let _ = std::mem::take(breadcrumb);
-        *breadcrumb = saved;
     }
 }
+
 
 /// Whole-declaration spans used to decide which C# source bytes are not covered.
 /// Field declarators and namespace name nodes are resolved entities; their
 /// enclosing declarations carry the actual source text.
-fn csharp_coverage_ranges(entities: &[CodeEntity<'_>]) -> Vec<(usize, usize)> {
+fn csharp_coverage_ranges(entities: &[CodeEntity], arena: &Arena) -> Vec<(usize, usize)> {
     let mut ranges = entities
         .iter()
         .map(|entity| {
-            if matches!(entity.node.kind(), "identifier" | "qualified_name")
-                && entity.node.parent().is_some_and(|parent| {
+            let idx = entity.node_idx;
+            let range_of = |node_idx: u32| {
+                let node = arena.node(node_idx);
+                (node.start_byte as usize, node.end_byte as usize)
+            };
+            if matches!(arena.kind_str(idx), "identifier" | "qualified_name")
+                && arena.parent(idx).is_some_and(|parent| {
                     matches!(
-                        parent.kind(),
+                        arena.kind_str(parent),
                         "namespace_declaration" | "file_scoped_namespace_declaration"
                     )
                 })
@@ -666,37 +696,36 @@ fn csharp_coverage_ranges(entities: &[CodeEntity<'_>]) -> Vec<(usize, usize)> {
                 // A block namespace entity carries only its name; covering its body
                 // would hide comments/usings inside it without indexing them. Cover
                 // the declaration header instead and let gaps cover the rest.
-                return entity.node.parent().map_or(
-                    (entity.node.start_byte(), entity.node.end_byte()),
+                return arena.parent(idx).map_or_else(
+                    || range_of(idx),
                     |parent| {
-                        if parent.kind() == "namespace_declaration" {
-                            let end = parent
-                                .child_by_field_name("body")
-                                .map_or(parent.end_byte(), |body| body.start_byte());
-                            (parent.start_byte(), end)
+                        if arena.kind_is(parent, "namespace_declaration") {
+                            let end = arena
+                                .by_field(parent, "body")
+                                .map_or_else(|| range_of(parent).1, |body| range_of(body).0);
+                            (range_of(parent).0, end)
                         } else {
-                            (parent.start_byte(), parent.end_byte())
+                            range_of(parent)
                         }
                     },
                 );
             }
-            let node = if entity.node.kind() == "variable_declarator" {
-                entity
-                    .node
-                    .parent()
-                    .and_then(|declaration| declaration.parent())
+            let node_idx = if arena.kind_is(idx, "variable_declarator") {
+                arena
+                    .parent(idx)
+                    .and_then(|declaration| arena.parent(declaration))
                     .filter(|holder| {
                         matches!(
-                            holder.kind(),
+                            arena.kind_str(*holder),
                             "field_declaration" | "event_field_declaration"
                         )
                     })
-                    .or_else(|| entity.node.parent())
-                    .unwrap_or(entity.node)
+                    .or_else(|| arena.parent(idx))
+                    .unwrap_or(idx)
             } else {
-                entity.node
+                idx
             };
-            (node.start_byte(), node.end_byte())
+            range_of(node_idx)
         })
         .collect::<Vec<_>>();
     ranges.sort_unstable();
@@ -793,7 +822,8 @@ fn append_gap(
 
 fn append_entity(
     source: &TextSource,
-    entity: &CodeEntity<'_>,
+    entity: &CodeEntity,
+    arena: &Arena,
     max_chars: usize,
     overlap_chars: usize,
     output: &mut Vec<ExtractedEntity>,
@@ -802,13 +832,14 @@ fn append_entity(
     let metadata = code_entity_metadata(entity);
     let (content_max, content_overlap) =
         chunk_options_for_metadata(max_chars, overlap_chars, Some(&metadata));
+    let node = arena.node(entity.node_idx);
     let range = TextRange::from_coordinates(
-        entity.node.start_byte(),
-        entity.node.end_byte(),
-        entity.node.start_position().row + 1,
-        entity.node.end_position().row + 1,
-        entity.node.start_position().column,
-        entity.node.end_position().column,
+        node.start_byte as usize,
+        node.end_byte as usize,
+        node.start_row as usize + 1,
+        node.end_row as usize + 1,
+        node.start_col as usize,
+        node.end_col as usize,
     )
     .expect("parser coordinates refer to source text");
     let content = crate::utils::slice_text(
@@ -832,7 +863,7 @@ fn append_entity(
     });
 }
 
-fn code_entity_metadata(entity: &CodeEntity<'_>) -> EntityMetadata {
+fn code_entity_metadata(entity: &CodeEntity) -> EntityMetadata {
     EntityMetadata::Code(CodeMetadata {
         symbol_type: entity.symbol_type,
         symbol_name: entity.name.clone(),
@@ -2831,6 +2862,85 @@ public class Service {
             "fallback keeps source searchable"
         );
         assert!(text.contains("BROKEN_TOKEN_XYZZY"));
+    }
+
+    /// Equivalence gate for the arena-native experiment: dumps, for every
+    /// extracted entity, one canonical JSONL line (relative path, byte
+    /// range, serialized metadata). Run twice (baseline branch and arena
+    /// branch) over the same root and diff the outputs; they must be
+    /// byte-identical. Env-gated, no-op without the variables.
+    ///
+    /// ZG_SNAPSHOT_ROOT=/path/to/root ZG_SNAPSHOT_OUT=/tmp/snap.jsonl \
+    ///   cargo test -p zg-engine --lib dump_entity_metadata_snapshot
+    #[test]
+    fn dump_entity_metadata_snapshot() {
+        let (Ok(root), Ok(out)) = (
+            std::env::var("ZG_SNAPSHOT_ROOT"),
+            std::env::var("ZG_SNAPSHOT_OUT"),
+        ) else {
+            return;
+        };
+        let root = std::path::PathBuf::from(root);
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if entry.file_name() != ".zvec-grep" && entry.file_name() != ".git" {
+                        stack.push(path);
+                    }
+                } else {
+                    files.push(path);
+                }
+            }
+        }
+        files.sort();
+        let mut lines: Vec<String> = Vec::new();
+        for path in &files {
+            let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let Some(format) = FileFormat::ALL
+                .iter()
+                .copied()
+                .find(|f| f != &FileFormat::Unknown && f.extensions().iter().any(|e| file_name.ends_with(&format!(".{e}"))))
+            else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(path) else { continue };
+            let relative = path
+                .strip_prefix(&root)
+                .unwrap_or(path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let source = super::super::TextSource {
+                relative_path: crate::domain::SourcePath::new(&relative)
+                    .expect("relative path"),
+                formats: vec![format],
+                text,
+            };
+            let mut profile = ExtractionProfile::default();
+            let Ok(extracted) =
+                extract_for_indexing(&source, ChunkOptions::default(), &mut profile)
+            else {
+                lines.push(format!("{{\"path\":{},\"error\":true}}", serde_json::to_string(&relative).unwrap()));
+                continue;
+            };
+            for entity in &extracted.fragments {
+                let metadata = entity
+                    .metadata
+                    .as_ref()
+                    .map(|m| serde_json::to_value(m).expect("metadata json"));
+                lines.push(format!(
+                    "{{\"metadata\":{},\"path\":{},\"range\":{}}}",
+                    serde_json::to_string(&metadata).unwrap(),
+                    serde_json::to_string(&relative).unwrap(),
+                    serde_json::to_string(&entity.source_range).unwrap(),
+                ));
+            }
+        }
+        lines.sort();
+        std::fs::write(&out, lines.join("\n") + "\n").expect("write snapshot");
     }
 
     #[test]

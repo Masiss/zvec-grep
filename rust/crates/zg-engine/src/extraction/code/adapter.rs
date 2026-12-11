@@ -195,9 +195,19 @@ pub(super) fn resolve_adapter(format: FileFormat) -> Option<&'static LanguageAda
     }
 }
 
+#[allow(dead_code)]
 impl LanguageAdapter {
     pub(super) const fn language(self) -> Language {
         self.kind
+    }
+
+    /// Kind strings interned by the arena module for its id tables.
+    pub(super) const fn entity_type_kinds(self) -> &'static [&'static str] {
+        self.entity_types
+    }
+
+    pub(super) const fn scope_type_kinds(self) -> &'static [&'static str] {
+        self.scope_types
     }
 
     /// Whether this node's kind can be an entity or a scope, i.e. whether a
@@ -737,7 +747,7 @@ fn find_identifier_leaf(mut node: Node<'_>) -> Option<Node<'_>> {
     None
 }
 
-fn extract_c_function_name(value: &str) -> Option<String> {
+pub(super) fn extract_c_function_name(value: &str) -> Option<String> {
     let mut last = None;
     for (index, character) in value.char_indices() {
         if character != '(' {
@@ -757,7 +767,7 @@ fn extract_c_function_name(value: &str) -> Option<String> {
     last
 }
 
-fn is_simple_c_identifier(value: &str) -> bool {
+pub(super) fn is_simple_c_identifier(value: &str) -> bool {
     !value.is_empty()
         && value.split("::").all(|part| {
             let part = part.strip_prefix('~').unwrap_or(part);
@@ -1193,6 +1203,7 @@ fn append_signature(
     out.push_str(std::str::from_utf8(&source[offset..end_byte]).unwrap_or_default());
 }
 
+#[allow(dead_code)]
 fn extract_preceding_csharp_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
     let mut comments = Vec::new();
     let mut sibling = node.prev_named_sibling();
@@ -1212,6 +1223,7 @@ fn extract_preceding_csharp_doc(node: Node<'_>, source: &[u8]) -> Option<String>
     (!doc.is_empty()).then_some(doc)
 }
 
+#[allow(dead_code)]
 fn extract_preceding_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
     let mut comments = Vec::new();
     let mut sibling = node.prev_named_sibling();
@@ -1240,6 +1252,7 @@ fn extract_preceding_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
     (!doc.is_empty()).then_some(doc)
 }
 
+#[allow(dead_code)]
 fn is_comment(node: Node<'_>) -> bool {
     matches!(
         node.kind(),
@@ -1247,6 +1260,7 @@ fn is_comment(node: Node<'_>) -> bool {
     )
 }
 
+#[allow(dead_code)]
 fn extract_rust_inner_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
     let body = node.child_by_field_name("body")?;
     let mut comments = Vec::new();
@@ -1268,6 +1282,7 @@ fn extract_rust_inner_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
     (!doc.is_empty()).then_some(doc)
 }
 
+#[allow(dead_code)]
 fn extract_rust_doc_attribute(node: Node<'_>, source: &[u8]) -> Option<String> {
     let attribute = {
         let mut cursor = node.walk();
@@ -1311,7 +1326,7 @@ fn extract_rust_doc_attribute(node: Node<'_>, source: &[u8]) -> Option<String> {
     }
 }
 
-fn decode_rust_string(literal: &str) -> Option<String> {
+pub(super) fn decode_rust_string(literal: &str) -> Option<String> {
     let mut chars = literal
         .strip_prefix('"')?
         .strip_suffix('"')?
@@ -1371,7 +1386,7 @@ fn decode_rust_string(literal: &str) -> Option<String> {
     Some(decoded)
 }
 
-fn clean_comment_text(value: &str) -> String {
+pub(super) fn clean_comment_text(value: &str) -> String {
     let stripped = value
         .strip_prefix("/**")
         .or_else(|| value.strip_prefix("/*!"))
