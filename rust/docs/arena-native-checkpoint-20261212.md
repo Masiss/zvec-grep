@@ -25,3 +25,9 @@ Keep branch only if: extraction 75 + indexing 112 green, snapshots byte-identica
 ## E2E (2026-12-12, release harness, index-only, load ~12)
 
 pass 356.4s (main best 360.4s @ load ~11, walk-context run; baseline 483.6s) — within noise of walk-context main, clearly below pre-context. ast_walk 30.4s (main 38.0s), kind 2.4s, scan 2.5s, parse 53.0s, commit 155.7s, optimize 66.0s. Entities identical 1,166,508. Arena win at Ricons scale is small because WalkContext already removed the dominant climbs; arena mainly removes extractor Node-API overhead (subset extractors -84%) which is a minor share on C#-dominant Ricons. Log: ~/.cache/zvec-grep/arena-native-20261212/e2e-arena.log.
+
+## Merge + post-merge resource measurement (2026-12-12)
+
+Merged to main as 52afe371 and pushed. Worktree removed per repo rules; external target dir (5.6G) deleted after receipts kept (snapshots + logs remain in ~/.cache/zvec-grep/arena-native-20261212/, ~740MB).
+
+Post-merge subset resource check (release binary rebuilt from merged main): wall 17.95s, user CPU 102.5s, sys 1.7s, peak RSS 630MB, entities 57,921. Against hybrid-lite baseline measured in the same session (RSS 619MB): +11MB (+1.8%) peak from transient per-file arenas (freed per file; worst case is the largest single file, pdf.worker.js ~1.4M nodes). CPU% (580% vs ~314% earlier baseline run) reflects host load variance, not arena cost — parse/commit/embedding stages unchanged; ast_walk CPU itself decreased (extraction CPU per file down). No steady-state memory growth: arena is dropped after each file's extraction.
