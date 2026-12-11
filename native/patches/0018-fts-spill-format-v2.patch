@@ -1,0 +1,130 @@
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 4d7a413..b29bffc 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -956,15 +956,31 @@ Result<void> FtsColumnIndexer::bulk_spill() {
+               [](const BulkEntry &left, const BulkEntry &right) {
+                 return left.doc_id < right.doc_id;
+               });
++    // Spill format v2 (stage K): the term is written once per group with an
++    // entry count, and positions are delta-varint encoded (the same encoding
++    // encode_positions produces at finish) instead of raw u32. Run files are
++    // internal to one seal, so the format can change freely here.
+     const uint32_t term_len = static_cast<uint32_t>(term_ptr->size());
++    ok = write_u32(out, term_len) &&
++         std::fwrite(term_ptr->data(), 1, term_len, out) == term_len &&
++         write_u32(out, static_cast<uint32_t>(entries.size()));
++    if (!ok) {
++      break;
++    }
++    std::string packed_positions;
+     for (const auto &entry : entries) {
+-      ok = write_u32(out, term_len) &&
+-           std::fwrite(term_ptr->data(), 1, term_len, out) == term_len &&
+-           write_u32(out, entry.doc_id) && write_u32(out, entry.tf) &&
+-           write_u32(out, entry.doc_len) && write_u32(out, entry.pos_cnt) &&
+-           std::fwrite(bulk_positions_.data() + entry.pos_off,
+-                       sizeof(uint32_t), entry.pos_cnt, out) ==
+-               entry.pos_cnt;
++      packed_positions.clear();
++      uint32_t prev_position = 0;
++      for (uint32_t k = 0; k < entry.pos_cnt; ++k) {
++        const uint32_t position = bulk_positions_[entry.pos_off + k];
++        encode_varint(position - prev_position, &packed_positions);
++        prev_position = position;
++      }
++      ok = write_u32(out, entry.doc_id) && write_u32(out, entry.tf) &&
++           write_u32(out, entry.doc_len) &&
++           write_u32(out, static_cast<uint32_t>(packed_positions.size())) &&
++           std::fwrite(packed_positions.data(), 1, packed_positions.size(), out) ==
++               packed_positions.size();
+       if (!ok) {
+         break;
+       }
+@@ -1018,7 +1034,16 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     bool eof_seen{false};
+     bool truncated{false};
+ 
++    uint32_t remaining_in_group{0};
++
+     bool advance() {
++      if (remaining_in_group == 0) {
++        return advance_group();
++      }
++      return advance_entry();
++    }
++
++    bool advance_group() {
+       uint32_t term_len = 0;
+       // A short read of the length prefix is only a clean EOF when zero
+       // bytes remain; a partial prefix means the run file was truncated.
+@@ -1040,25 +1065,62 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+         valid = false;
+         return false;
+       }
+-      uint32_t pos_cnt = 0;
++      if (!read_u32(file, &remaining_in_group) || remaining_in_group == 0) {
++        truncated = true;
++        valid = false;
++        return false;
++      }
++      return advance_entry();
++    }
++
++    bool advance_entry() {
++      uint32_t pos_byte_len = 0;
+       const bool head_ok = read_u32(file, &entry.doc_id) &&
+                            read_u32(file, &entry.tf) &&
+                            read_u32(file, &entry.doc_len) &&
+-                           read_u32(file, &pos_cnt);
++                           read_u32(file, &pos_byte_len);
+       if (!head_ok) {
+         truncated = true;
+         valid = false;
+         return false;
+       }
+-      positions.assign(pos_cnt, 0);
+-      if (pos_cnt > 0 &&
+-          std::fread(positions.data(), sizeof(uint32_t), pos_cnt, file) !=
+-              pos_cnt) {
++      std::string packed(pos_byte_len, '\0');
++      if (pos_byte_len > 0 &&
++          std::fread(packed.data(), 1, pos_byte_len, file) != pos_byte_len) {
+         truncated = true;
+         valid = false;
+         return false;
+       }
+-      entry.pos_cnt = pos_cnt;
++      positions.clear();
++      uint32_t current = 0;
++      size_t offset = 0;
++      while (offset < packed.size()) {
++        uint32_t delta = 0;
++        int shift = 0;
++        bool complete = false;
++        while (offset < packed.size()) {
++          const uint8_t byte =
++              static_cast<uint8_t>(packed[offset++]);
++          delta |= static_cast<uint32_t>(byte & 0x7Fu) << shift;
++          shift += 7;
++          if ((byte & 0x80u) == 0) {
++            complete = true;
++            break;
++          }
++          if (shift > 28) {
++            break;
++          }
++        }
++        if (!complete) {
++          truncated = true;
++          valid = false;
++          return false;
++        }
++        current += delta;
++        positions.push_back(current);
++      }
++      entry.pos_cnt = static_cast<uint32_t>(positions.size());
++      --remaining_in_group;
+       valid = true;
+       return true;
+     }
