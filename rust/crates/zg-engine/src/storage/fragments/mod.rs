@@ -4,7 +4,7 @@ use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{Arc, OnceLock},
 };
 
 #[cfg(test)]
@@ -64,7 +64,7 @@ pub(super) struct Fragments {
     /// Native collections are opened on first use. A no-op indexing pass must
     /// not pay the vector/FTS index initialization cost (measured at ~330 ms
     /// cold on a 54 MB index, size-independent).
-    indexes: OnceLock<BTreeMap<String, Collection>>,
+    indexes: OnceLock<BTreeMap<String, Arc<Collection>>>,
 }
 
 impl Fragments {
@@ -139,7 +139,7 @@ impl Fragments {
 
     /// Test-only access to the opened native collections.
     #[cfg(test)]
-    pub(super) fn indexes(&self) -> &BTreeMap<String, Collection> {
+    pub(super) fn indexes(&self) -> &BTreeMap<String, Arc<Collection>> {
         self.ensure_indexes().expect("fragment collections")
     }
 
@@ -149,7 +149,7 @@ impl Fragments {
         self.ensure_indexes().map(|_| ())
     }
 
-    fn ensure_indexes(&self) -> EngineResult<&BTreeMap<String, Collection>> {
+    fn ensure_indexes(&self) -> EngineResult<&BTreeMap<String, Arc<Collection>>> {
         if let Some(indexes) = self.indexes.get() {
             return Ok(indexes);
         }
@@ -181,7 +181,7 @@ impl Fragments {
                     self.enable_wal,
                 )?
             };
-            indexes.insert(embedding.model().reference(), collection);
+            indexes.insert(embedding.model().reference(), Arc::new(collection));
         }
         let _ = self.indexes.set(indexes);
         Ok(self.indexes.get().expect("initialized"))
@@ -347,6 +347,16 @@ impl Fragments {
             write_docs(self.index(model)?, docs, "write model fragments")?;
         }
         Ok(())
+    }
+
+    /// Clones the opened collection handles for writes that run outside the
+    /// store state lock (bulk ingest phase 2).
+    pub(super) fn collection_handles(&self) -> EngineResult<BTreeMap<String, Arc<Collection>>> {
+        Ok(self
+            .ensure_indexes()?
+            .iter()
+            .map(|(model, collection)| (model.clone(), Arc::clone(collection)))
+            .collect())
     }
 
     pub(super) fn list_ids_for_file(
@@ -732,9 +742,13 @@ impl Fragments {
     }
 
     fn index(&self, model: &str) -> EngineResult<&Collection> {
-        self.ensure_indexes()?.get(model).ok_or_else(|| {
-            EngineError::invalid_argument(format!("unknown embedding model {model:?}"))
-        })
+        Ok(self
+            .ensure_indexes()?
+            .get(model)
+            .ok_or_else(|| {
+                EngineError::invalid_argument(format!("unknown embedding model {model:?}"))
+            })?
+            .as_ref())
     }
 
     #[cfg(test)]

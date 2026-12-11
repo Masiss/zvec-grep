@@ -146,6 +146,16 @@ impl Entities {
         )
     }
 
+    /// Clones the opened collection handle for a write that runs outside the
+    /// store state lock (bulk ingest phase 2). The collection is `Arc` +
+    /// `OnceLock`, so the handle is safe to use concurrently with readers.
+    pub(super) fn collection_handle(&self) -> EngineResult<Arc<Collection>> {
+        let _ = self.ensure_collection()?;
+        Ok(Arc::clone(
+            self.collection.get().expect("initialized by ensure_collection"),
+        ))
+    }
+
     pub(super) fn fetch(&self, ids: &[EntityId]) -> EngineResult<HashMap<EntityId, Entity>> {
         let keys = ids
             .iter()
