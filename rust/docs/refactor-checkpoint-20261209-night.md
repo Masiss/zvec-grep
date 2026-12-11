@@ -641,3 +641,54 @@ engine_storage 4 failures (§10.5); sudo cleanup of
 ### Exact next authorized action
 
 None until the owner picks from the open list above.
+
+---
+
+## 13. Addendum: driver decoupling + FTS spill v2 (stage K)
+
+Commits since §12: `f16f742c` (stage J contracts + disjoint timers),
+`eb13f810` (spawned embedding tasks), `2f00edd7` (phased bulk ingest),
+`38c233af` (stage K spill v2 + ci-sdk fix). SDK stage K (patch 0018),
+built in ubuntu:20.04 as uid-1000 builder with explicit static OpenSSL.
+
+What landed:
+
+- **Embedding batches are spawned `JoinSet` tasks** owning `Arc<dyn
+  IndexEmbeddingRuntime>` leases (`IndexingContext.embedding_models` is
+  now `Arc<[Arc<dyn …>]>`); driver no longer polls futures to make
+  progress. Drain semantics (in-flight bound, window drain,
+  settle-on-exit, draining-failure tests) unchanged.
+- **`bulk_ingest_files` is phased**: validate + directory resolution
+  under a short write lock; encode + native entity/fragment writes with
+  NO state lock (Arc-cloned collection handles; `Fragments.indexes`
+  became `Arc<Collection>`); graph + file rows + counters under a short
+  write lock. File rows still publish last.
+- **FTS spill format v2**: term written once per group with entry
+  count; positions delta-varint in the run file (was: term repeated per
+  entry + raw u32 positions). Internal to one seal; RunReader keeps the
+  stage-I EOF-vs-truncate hard failure.
+- Walk sub-timers are now disjoint (no double-counting into parents);
+  single-writer contracts on bulk accumulators are debug tripwires.
+
+Measured (Ricons e2e, release harness, index-only): pass **364.3s**
+vs 360.4s walk-context baseline — unchanged within noise; entities
+identical 1,166,508. index_embedding aggregate 9.1s. The decoupling
+wins are structural (driver never blocks to poll embedding; store lock
+no longer held across native ingest, so co-resident queries are not
+stalled behind a bulk write) — co-resident query latency was not
+measured in this pass (queries skipped). Do not read the wall delta as
+a decoupling regression or a spill-v2 regression; both are sub-noise
+at this profile.
+
+Gates: `pipelines::indexing` 112 passed on stage K; full lib suite
+846 passed / 2 failed — the 2 failures
+(`fresh_build_bulk_ingestion_*` in tables_tests, file rows invisible
+after finalize) reproduce identically on the stage-J SDK and on
+pre-1b code: **pre-existing**, same family as the earlier
+engine_storage failures, not caused by 1b or stage K. Owner follow-up
+recommended.
+
+Still open: scalar cumulative builder (needs a memory-bounded design
+and a compaction-cost measurement before touching the Merge path);
+co-resident query-latency measurement of the phased lock; the 2
+pre-existing tables_tests failures; pushing this batch.
