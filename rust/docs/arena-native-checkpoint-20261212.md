@@ -12,3 +12,12 @@
 
 ## Decision rule
 Keep branch only if: extraction 75 + indexing 112 green, snapshots byte-identical, interleaved release A/B shows ast_walk win >=20% parse-normalized on subset, e2e Ricons not worse. Otherwise abandon branch with evidence recorded here.
+
+## Results (2026-12-12)
+
+- Gates: extraction 76 passed (75 + snapshot), indexing 112 passed.
+- Snapshots: subset + Ricons BYTE-IDENTICAL to baseline dumps.
+- Subset interleaved A/B (3 rounds, base = recursive+WalkContext):
+  ast_walk raw base 1.60/2.01/1.96s vs arena 1.48/1.57/1.25s;
+  parse-normalized (ast/parse): base 0.86-0.87 vs arena 0.65-0.68 => -22..-25%. Extractors 0.37-0.47s -> 0.06-0.07s (-84%); kind -33..-44%; suffix already ~0 after WalkContext (both ~1ms). Commit stage equal; RSS 620MB -> 628MB (+1.3%). Entities identical 57,921.
+- Verdict: KEEP candidate. E2E Ricons pending before merge decision (extraction-only change; commit stage unaffected in subset A/B).
