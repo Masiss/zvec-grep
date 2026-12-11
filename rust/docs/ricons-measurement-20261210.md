@@ -8,6 +8,8 @@ source. Command: `zg --index … --mode direct --rebuild --embedding
 local/potion-code-16m-v2 --device cpu --embedding-concurrency 2`, release build,
 SDK `e3240ae4…`.
 
+> **Status update 2026-12-11:** superseded in part by later measurements — FTS tokenizer is now `code` (not jieba) and the extraction walk threads frame context (ancestor climbs eliminated). Current Ricons e2e: pass 360s, ast_walk 38s, commit 148s, entities unchanged. See `investigation-20261210-embedding-parser-fts-scalar-commit.md` sections 13-15 and `refactor-checkpoint-20261209-night.md` sections 11-12. Numbers below are the Dec-10 receipt record.
+
 ## Why there are four runs
 
 The first run of the current binary was 28% slower than the committed 2026-12-09

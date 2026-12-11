@@ -67,7 +67,7 @@
       "row": 0,
       "tag": "AST · vấn đề",
       "emphasis": true,
-      "explanation": "Release subset (677 files): parse 1.9-2.2s, AST walk 3.5s = kind/should 1.39s (trong đó JS facts 1.21s: exported-object scan + has_function_value duyệt subtree cho từng JS candidate), extractors 1.37s (suffix 0.80s chủ yếu là leo ancestor cho JS exported object, doc 0.32s, signature 0.24s, name ~0 nhờ ChildScan), scan 0.17s, resolve 0.04s sau khi dedupe JS facts (trước là 1.2-1.8s). Flat-array đo đúng cách cho kết quả ngang recursive nên đã revert; hướng còn lại là flat + DP predicate ngược để xoá hẳn các subtree search này.",
+      "explanation": "Release subset: parse 1.9-2.7s, AST walk ~2.0-2.4s sau walk-context (trước là 3.5-5.1s). WalkContext thread qua frame giúp suffix JS ≈ 0 (trước 0.80s leo ancestor mỗi entity), js_facts 0.07-0.09s (trước 1.21s: gate bằng cờ export thay vì leo), kind 0.24-0.29s, doc 0.15-0.18s. Phần còn lại của walk chủ yếu là xây chuỗi signature/doc. Flat-array và CSR arena đo đúng cách đều trung tính nên đã revert; recursive + ChildScan + context là kiến trúc giữ lại.",
       "sources": [
         {
           "path": "rust/crates/zg-engine/src/extraction/code.rs",
@@ -140,7 +140,7 @@
       "row": 0,
       "tag": "FTS · vấn đề",
       "emphasis": true,
-      "explanation": "Insert: tokenize chiếm 66% CPU (cppjieba HMM chạy trên mọi identifier, mỗi token copy chuỗi), accumulate đã fix bằng sort token spans thay per-doc unordered_map (patch 0013) và spill budget nâng 64->128MiB. Seal: bulk_finish gồm merge 15% + ghi RocksDB 19% + flush 66% — flush là dung lượng SST thật, không phải WAL. Tokenizer A/B (search/mix/standard) đều trong noise nên nút thắt là cơ chế tokenize, không phải lựa chọn tokenizer.",
+      "explanation": "Tokenizer hiện là `code` (patch 0014/0015): dùng chung hạ tầng UAX#29 của StandardTokenizer nhưng luật ngắt cho code — đường dẫn chấm và :: tách ra, số thập phân giữ nguyên, nháy đơn giữa hai chữ giữ nguyên. Đổi từ jieba vì jieba xé vụn âm tiết tiếng Việt có dấu thành token 1-3 ký tự, index cả dấu câu, và cần dictionary; commit stage subset giảm 12.5s -> ~5.6s. Accumulate đã fix bằng sort token spans (patch 0013), spill 128MiB. Seal: merge/RocksDB/flush theo dung lượng SST thật, không phải WAL.",
       "sources": [
         {
           "path": "native/patches/0011-fts-bulk-final-layout.patch",
@@ -311,7 +311,7 @@
       "dot": "rose",
       "title": "Vì sao FTS là vấn đề",
       "items": [
-        "Trên đường insert, tokenize ăn 66% CPU vì cppjieba chạy HMM trên mọi identifier kiểu code và copy chuỗi mỗi token; đổi tokenizer (search/mix/standard) đều trong noise.",
+        "Tokenize không còn là nút thắt như thời jieba (66% CPU insert): tokenizer `code` cắt giảm một nửa thời gian commit trên subset và xử lý đúng tiếng Việt/đường dẫn code.",
         "Trên đường seal, bulk_finish phải đọc lại toàn bộ spill bytes để merge rồi flush SST (66% thời gian finish) — forced seal ~60s chặn thẳng worker. Patch 0013 vừa giảm accumulate + nâng spill budget, tokenize vẫn là phần lớn chưa đụng."
       ]
     },

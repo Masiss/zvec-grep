@@ -6,6 +6,8 @@
 Two questions, both measured rather than inferred: where an index pass spends its
 time, and what a query costs while one runs.
 
+> **Status update 2026-12-11:** superseded in part by later measurements — FTS tokenizer is now `code` (not jieba) and the extraction walk threads frame context (ancestor climbs eliminated). Current Ricons e2e: pass 360s, ast_walk 38s, commit 148s, entities unchanged. See `investigation-20261210-embedding-parser-fts-scalar-commit.md` sections 13-15 and `refactor-checkpoint-20261209-night.md` sections 11-12. Numbers below are the Dec-10 receipt record.
+
 ## Setup
 
 | | Ricons | HIS_EMR |

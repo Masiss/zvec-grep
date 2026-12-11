@@ -1,5 +1,23 @@
 # Engine bottleneck register — 2026-12-07
 
+# Status update 2026-12-11 (profile/bottleneck shifts since registration)
+
+- **FTS tokenizer changed `jieba` -> `code`** (patches 0014+0015): the
+  `code` tokenizer reuses StandardTokenizer's UAX#29 machinery with code
+  break rules (dotted paths split, numeric decimals kept). Measured on
+  the 677-file subset: commit stage 12.50s (jieba) -> ~5.6s (code);
+  i18n battery 15/15. Details: investigation §14.
+- **Extraction walk now threads frame context** (exported-object name,
+  in-export flag, wrapper-doc cache): subset ast_walk -54%
+  parse-normalized (suffix bucket ~0, js_facts -93%). Ricons e2e
+  (release harness): pass 360.4s, prepare 135.4s (supersedes PRE-01's
+  328.3s decomposition for current code), ast_walk 38.0s, commit
+  148.4s, seal 61.7s, entities unchanged 1,166,508. Details:
+  investigation §15.
+- Parser pooling landed (+~6% parse); parser itself measured healthy
+  (0.4us setup, 3.3-6.5 MB/s GLR). Flat/iterative/arena traversal
+  variants measured neutral-to-slower and reverted.
+
 ## Purpose and authority
 
 This is the canonical **audit snapshot** for the bottleneck IDs supplied in the
