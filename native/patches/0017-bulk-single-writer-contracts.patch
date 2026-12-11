@@ -1,0 +1,102 @@
+From bc52af2ea4636d88324c3bb526bdcf0c1d430351 Mon Sep 17 00:00:00 2001
+From: audit <audit@local>
+Date: Fri, 11 Dec 2026 20:22:44 +0700
+Subject: [PATCH] stage J: single-writer contracts on bulk accumulators (debug
+ tripwires)
+
+---
+ .../column/fts_column/fts_column_indexer.cc      | 16 ++++++++++++++++
+ .../index/column/fts_column/fts_column_indexer.h |  7 +++++++
+ .../inverted_column/inverted_column_indexer.h    |  6 ++++++
+ .../inverted_column_indexer_write.cc             | 13 +++++++++++++
+ 4 files changed, 42 insertions(+)
+
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 19b1a44..4d7a413 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -835,6 +835,22 @@ void FtsColumnIndexer::adopt_bulk_runs(const std::string &dir) {
+ 
+ Result<void> FtsColumnIndexer::insert_bulk(uint64_t seg_doc_id,
+                                            const std::string &text) {
++#ifndef NDEBUG
++  // Single-writer contract (see header): concurrent entry corrupts the
++  // unsynchronized bulk accumulators. Debug-only tripwire.
++  static thread_local bool insert_bulk_active = false;
++  if (insert_bulk_active) {
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer::insert_bulk re-entered concurrently (single-writer "
++        "contract violated). field=",
++        field_name_));
++  }
++  struct BulkGuard {
++    bool &flag;
++    ~BulkGuard() { flag = false; }
++  } bulk_guard{insert_bulk_active};
++  insert_bulk_active = true;
++#endif
+   std::vector<Token> tokens = tokenizer_pipeline_->process(text);
+   const uint32_t doc_len = static_cast<uint32_t>(tokens.size());
+ 
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.h b/src/db/index/column/fts_column/fts_column_indexer.h
+index 0a20491..43ff02e 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -259,6 +259,13 @@ class FtsColumnIndexer {
+   // Bulk mode: postings accumulate in memory (bounded, spilling sorted runs
+   // to disk) and are written once, in final BitPacked layout, at seal.
+   // The mutable side CFs ($TF/$MAX_TF/$DOC_LEN) are never created or read.
++  //
++  // SINGLE-WRITER CONTRACT: bulk_terms_/bulk_positions_/bulk_est_bytes_ are
++  // plain containers mutated by insert_bulk() with NO synchronization.
++  // Concurrent insert into one indexer corrupts memory. Callers must
++  // serialize all inserts (and flush/seal) per indexer instance; parallelism
++  // belongs ACROSS indexers/segments, never within one. A debug assert in
++  // insert_bulk() enforces single-threaded entry in debug builds.
+   bool bulk_mode_{false};
+   std::atomic<bool> bulk_finished_{false};
+   std::unordered_map<std::string, std::vector<BulkEntry>> bulk_terms_;
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer.h b/src/db/index/column/inverted_column/inverted_column_indexer.h
+index be066ab..8096d88 100644
+--- a/src/db/index/column/inverted_column/inverted_column_indexer.h
++++ b/src/db/index/column/inverted_column/inverted_column_indexer.h
+@@ -442,6 +442,12 @@ class InvertedColumnIndexer {
+ 
+   bool read_only_{false};
+   bool bulk_buffering_{false};
++  // SINGLE-WRITER CONTRACT (bulk buffering): bulk_terms_/bulk_reversed_ are
++  // plain vectors mutated by insert() with NO synchronization when
++  // bulk_buffering_ is on. The atomic max_id_ does NOT make this safe.
++  // Callers must serialize inserts per indexer instance; parallelism
++  // belongs ACROSS indexers/segments. A debug assert in the bulk branch of
++  // insert() enforces single-threaded entry in debug builds.
+   std::vector<std::pair<uint32_t, std::string>> bulk_terms_;
+   std::vector<std::pair<uint32_t, std::string>> bulk_reversed_;
+   bool sealed_{false};
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+index b9de593..8a8cfb0 100644
+--- a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
++++ b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+@@ -60,6 +60,19 @@ Status InvertedColumnIndexer::insert(uint32_t id, const std::string &value) {
+       return Status::InternalError();
+     }
+   } else if (bulk_buffering_) {
++#ifndef NDEBUG
++    // Single-writer contract (see header): concurrent entry corrupts the
++    // unsynchronized bulk buffers. Debug-only tripwire.
++    static thread_local bool bulk_insert_active = false;
++    if (bulk_insert_active) {
++      return Status::InternalError();
++    }
++    struct BulkGuard {
++      bool &flag;
++      ~BulkGuard() { flag = false; }
++    } bulk_guard{bulk_insert_active};
++    bulk_insert_active = true;
++#endif
+     bulk_terms_.emplace_back(id, encode(value));
+     if (cf_reversed_terms_) {
+       bulk_reversed_.emplace_back(id, value);
+-- 
+2.56.1
+

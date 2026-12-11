@@ -493,9 +493,10 @@ fn walk_arena(
         } else {
             (false, Vec::new())
         };
+        let js_facts_elapsed = kind_started.elapsed();
         profile.code_walk_js_facts = profile
             .code_walk_js_facts
-            .saturating_add(kind_started.elapsed());
+            .saturating_add(js_facts_elapsed);
         let is_scope = scan_needed && arena::is_scope(adapter, arena, child);
         let is_entity = scan_needed
             && arena::is_entity(
@@ -506,9 +507,12 @@ fn walk_arena(
                 !exported.is_empty(),
                 ctx.exported_name.is_some(),
             );
+        // code_walk_kind excludes the js_facts subset recorded above, so
+        // kind + js_facts == the whole kind_started span without double
+        // counting.
         profile.code_walk_kind = profile
             .code_walk_kind
-            .saturating_add(kind_started.elapsed());
+            .saturating_add(kind_started.elapsed().saturating_sub(js_facts_elapsed));
         let resolve_started = Instant::now();
         let resolved_entities =
             is_entity.then(|| arena::resolve_entities(adapter, arena, child, &exported));
@@ -551,9 +555,7 @@ fn walk_arena(
                 let extractor_started = Instant::now();
                 let name_started = Instant::now();
                 let name = arena::extract_name(adapter, arena, entity, source);
-                profile.code_walk_name = profile
-                    .code_walk_name
-                    .saturating_add(name_started.elapsed());
+                let mut sub_name = name_started.elapsed();
                 if entity == child {
                     child_name = name.clone();
                     child_name_captured = true;
@@ -595,23 +597,17 @@ fn walk_arena(
                     }
                     Some(joined)
                 };
-                profile.code_walk_suffix = profile
-                    .code_walk_suffix
-                    .saturating_add(suffix_started.elapsed());
+                let mut sub_suffix = suffix_started.elapsed();
                 let signature_started = Instant::now();
                 let signature = arena::extract_signature(adapter, arena, entity, source);
-                profile.code_walk_signature = profile
-                    .code_walk_signature
-                    .saturating_add(signature_started.elapsed());
+                let mut sub_signature = signature_started.elapsed();
                 let doc_started = Instant::now();
                 let documentation = if entity == child {
                     arena::extract_doc_ctx(adapter, arena, entity, source, Some(&ctx.doc_stack))
                 } else {
                     arena::extract_doc_ctx(adapter, arena, entity, source, None)
                 };
-                profile.code_walk_doc = profile
-                    .code_walk_doc
-                    .saturating_add(doc_started.elapsed());
+                let mut sub_doc = doc_started.elapsed();
                 out.push(CodeEntity {
                     node_idx: entity,
                     language: adapter.language(),
@@ -621,9 +617,22 @@ fn walk_arena(
                     signature,
                     documentation,
                 });
+                // Disjoint accounting: sub-buckets are recorded once, from
+                // durations accumulated above, and the parent bucket takes
+                // only the residual (scope join + struct push) so the child
+                // metrics never sum beyond their parent.
+                let extractor_total = extractor_started.elapsed();
+                profile.code_walk_name = profile.code_walk_name.saturating_add(sub_name);
+                profile.code_walk_suffix =
+                    profile.code_walk_suffix.saturating_add(sub_suffix);
+                profile.code_walk_signature =
+                    profile.code_walk_signature.saturating_add(sub_signature);
+                profile.code_walk_doc = profile.code_walk_doc.saturating_add(sub_doc);
+                let sub_total = sub_name + sub_suffix + sub_signature + sub_doc;
                 profile.code_walk_extractors = profile
                     .code_walk_extractors
-                    .saturating_add(extractor_started.elapsed());
+                    .saturating_add(extractor_total.saturating_sub(sub_total));
+                let _ = (&mut sub_name, &mut sub_suffix, &mut sub_signature, &mut sub_doc);
             }
         }
 
