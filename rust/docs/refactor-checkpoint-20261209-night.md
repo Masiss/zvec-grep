@@ -692,3 +692,31 @@ Still open: scalar cumulative builder (needs a memory-bounded design
 and a compaction-cost measurement before touching the Merge path);
 co-resident query-latency measurement of the phased lock; the 2
 pre-existing tables_tests failures; pushing this batch.
+
+---
+
+## 14. Addendum: scalar seal measured — cumulative builder NOT worth it
+
+Stage M measurement (timers in native scalar seal path, Ricons e2e
+release, pass 432.8s under load; patch since removed, profile commit
+kept in the native profile tree). Totals across all segments/columns
+(9.71M postings, 18-20 segments capped at 65,536 docs):
+
+- bulk flush (all WriteBatch writes during ingestion): **12.36s**
+- generate_statistical_indexes (all columns): **3.58s**
+- indexer flush at seal: 0.55s; explicit compaction at seal: **0.45s**
+
+Scalar-attributable total ≈ 16.9s of 432.8s wall (~4%), and most of
+that is the unavoidable memtable writes themselves. The Merge-operand
+compaction work the cumulative builder targeted measures 0.45s at
+seal (small segments + single-operand fast path). Best-case saving
+from an in-RAM accumulator is well under 1% of wall — **do not build
+it**. The 64.4s forced_seal_fragments is overwhelmingly FTS seal +
+vector/segment work, not scalar. Caveat: explicit seal compaction
+only; background compaction during ingestion was not separately
+timed, but at 65k-doc segments it has little operand backlog to
+merge. If segment caps grow large, re-measure before revisiting.
+
+Largest scalar consumer was fragments.file_name bulk flush (3.47s,
+2.59M entries, range-opt off so no stats) — even eliminating it
+entirely would be <1% wall.
