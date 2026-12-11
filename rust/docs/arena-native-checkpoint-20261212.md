@@ -21,3 +21,7 @@ Keep branch only if: extraction 75 + indexing 112 green, snapshots byte-identica
   ast_walk raw base 1.60/2.01/1.96s vs arena 1.48/1.57/1.25s;
   parse-normalized (ast/parse): base 0.86-0.87 vs arena 0.65-0.68 => -22..-25%. Extractors 0.37-0.47s -> 0.06-0.07s (-84%); kind -33..-44%; suffix already ~0 after WalkContext (both ~1ms). Commit stage equal; RSS 620MB -> 628MB (+1.3%). Entities identical 57,921.
 - Verdict: KEEP candidate. E2E Ricons pending before merge decision (extraction-only change; commit stage unaffected in subset A/B).
+
+## E2E (2026-12-12, release harness, index-only, load ~12)
+
+pass 356.4s (main best 360.4s @ load ~11, walk-context run; baseline 483.6s) — within noise of walk-context main, clearly below pre-context. ast_walk 30.4s (main 38.0s), kind 2.4s, scan 2.5s, parse 53.0s, commit 155.7s, optimize 66.0s. Entities identical 1,166,508. Arena win at Ricons scale is small because WalkContext already removed the dominant climbs; arena mainly removes extractor Node-API overhead (subset extractors -84%) which is a minor share on C#-dominant Ricons. Log: ~/.cache/zvec-grep/arena-native-20261212/e2e-arena.log.
