@@ -705,3 +705,54 @@ Remaining ast_walk at Ricons scale (~38s) is mostly signature/doc
 string building and residual iteration — the floor for further
 traversal work; exported-object pair enumeration is now the largest
 JS-side remainder inside what is left of js_facts.
+
+## 15. Four-scout audit + independent cross-review; seal recovery fixes (stage I)
+
+Owner-directed audit (2026-12-12): four parallel scouts (extraction/arena,
+FFI/storage, native FTS+scalar+seal, pipeline/embedding/driver) followed
+by an independent reviewer re-reading every cited line (verdicts:
+CONFIRMED / OVERSTATED / WRONG / UNVERIFIABLE). Full reports under
+~/.pi/agent/sessions/--home-masis-src-zvec-grep--/subagent-artifacts/
+(f1d8d6ea reviewer output). Bottom line (reviewer): architecture
+structurally sound, serious local defects at seams; no scout finding was
+fabricated, corrections were about reachability/scope/magnitude.
+
+Confirmed and FIXED in this round:
+- FATAL: FTS bulk seal deleted spill runs before checking merge/statistics/
+  flush outcomes; retry then sealed stats over partial postings silently.
+  RunReader could not distinguish clean EOF from truncation (tail dropped
+  silently). flush_batch cleared failed batches. close() deleted unfinished
+  runs. Fixed by patch 0016 (stage I): ftell-based EOF-vs-truncate probe,
+  truncated reader fails merge loudly, runs deleted only after all steps
+  succeed, durable $BULK_SEALED marker written last, open() refuses bulk
+  segments with statistics but no marker, close() keeps unfinished runs.
+  SDK sha 74ef3975..., stamp 7263d0e4....
+- Scalar InvertedIndexer::seal swallowed per-column failures (returned the
+  compaction status) — now returns the first column failure (same patch).
+- split_embedding indexed vectors[position] unchecked (driver panic) and
+  silently substituted vector 0 on missing positions — now validated,
+  batch fails with a reason (608c7850).
+- code_entity_metadata cloned 4 strings/entity from temporaries — now moves
+  (608c7850); snapshot gate re-verified byte-identical.
+- FFI: zvec-rust add_string copied every fragment text into a CString for a
+  length-delimited C API — new add_string_bytes passes ptr+len directly;
+  owners metadata encoding hoisted out of per-chunk prepare (was
+  O(chunks x entities)) — following commit.
+
+Corrections to earlier statements (reviewer section B): u32 truncation in
+arena is latent LOW (64 MiB per-file cap makes it unreachable), not
+correctness-fatal; child_name clone waste is ~1/4 of claimed scope;
+scope_suffix ancestor climbs no longer exist post-arena; "embedding
+stalls while driver prepares" is submission coupling, not a total stall,
+and its wall share is unmeasured by reading; ZVEC_SCALAR_BATCH does NOT
+aggregate (one Merge per entry) — enabling it would not have helped.
+
+Still open (ranked): driver polled-futures + drain barrier + sync commit
+under store mutex (decoupling, designed); FFI convert deep-copy in native
+(needs SDK-side change or new cAPI); scalar never aggregates by value
+(cumulative builder, stage-G design); FTS spill term duplication +
+raw-then-varint positions; metadata/text materialized 3-4x through
+prepare->embed; fingerprint recomputes model JSON per fragment; walk
+timers double-count nested buckets; arena collect O(nodes x depth) parent
+search (second-order). Latent traps to document before parallel work:
+unsynchronized bulk accumulators on BOTH FTS and scalar sides.
