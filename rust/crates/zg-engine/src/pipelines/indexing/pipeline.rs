@@ -2576,6 +2576,29 @@ fn split_embedding(
             .collect();
     }
 
+    // Every position must address a returned vector and the position list
+    // must cover every pending fragment; anything else is a dedup defect and
+    // fails the batch instead of panicking the driver (or silently
+    // substituting vector 0).
+    let total_pending: usize = files.iter().map(|f| f.pending_embedding_count()).sum();
+    if positions.len() < total_pending
+        || positions.iter().any(|&position| position >= embedding.vectors.len())
+    {
+        let reason = format!(
+            "invalid embedding positions: {} positions for {} pending fragments, {} vectors",
+            positions.len(),
+            total_pending,
+            embedding.vectors.len(),
+        );
+        return files
+            .into_iter()
+            .map(|file| EmbeddedFileOutcome::Failed {
+                file,
+                reason: reason.clone(),
+            })
+            .collect();
+    }
+
     let mut positions = positions.iter();
     files
         .into_iter()

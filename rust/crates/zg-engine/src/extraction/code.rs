@@ -189,7 +189,7 @@ fn extract_code(
         .then(|| csharp_coverage_ranges(&entities, &arena));
     let mut output = Vec::new();
     let emission_started = Instant::now();
-    for entity in &entities {
+    for entity in entities {
         append_entity(
             source,
             entity,
@@ -822,17 +822,18 @@ fn append_gap(
 
 fn append_entity(
     source: &TextSource,
-    entity: &CodeEntity,
+    entity: CodeEntity,
     arena: &Arena,
     max_chars: usize,
     overlap_chars: usize,
     output: &mut Vec<ExtractedEntity>,
     profile: &mut ExtractionProfile,
 ) {
+    let node_idx = entity.node_idx;
     let metadata = code_entity_metadata(entity);
     let (content_max, content_overlap) =
         chunk_options_for_metadata(max_chars, overlap_chars, Some(&metadata));
-    let node = arena.node(entity.node_idx);
+    let node = arena.node(node_idx);
     let range = TextRange::from_coordinates(
         node.start_byte as usize,
         node.end_byte as usize,
@@ -863,13 +864,13 @@ fn append_entity(
     });
 }
 
-fn code_entity_metadata(entity: &CodeEntity) -> EntityMetadata {
+fn code_entity_metadata(entity: CodeEntity) -> EntityMetadata {
     EntityMetadata::Code(CodeMetadata {
         symbol_type: entity.symbol_type,
-        symbol_name: entity.name.clone(),
-        scope: entity.scope.clone(),
-        signature: entity.signature.clone(),
-        documentation: entity.documentation.clone(),
+        symbol_name: entity.name,
+        scope: entity.scope,
+        signature: entity.signature,
+        documentation: entity.documentation,
         visibility: None,
         language: Some(entity.language),
     })
