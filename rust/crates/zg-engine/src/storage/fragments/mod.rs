@@ -194,7 +194,18 @@ impl Fragments {
         entries: &[IndexedFragment],
         directories: &[DirectoryId],
     ) -> EngineResult<BTreeMap<String, Vec<Doc>>> {
-        let owners = entities
+        let owners = Self::encode_owners(entities)?;
+        Self::prepare_with_owners(file, entities, entries, directories, &owners)
+    }
+
+    /// Encoded metadata fields per entity, computed once per file. Bulk
+    /// ingest chunks entries into 1024-row slices; encoding owners inside
+    /// `prepare` re-ran `to_value` + field projection per chunk (O(chunks x
+    /// entities)) for work whose result never changes within a file.
+    pub(super) fn encode_owners(
+        entities: &[Entity],
+    ) -> EngineResult<HashMap<EntityId, (&Entity, Vec<(IndexField, String)>)>> {
+        entities
             .iter()
             .map(|entity| {
                 let fields = entity
@@ -206,9 +217,18 @@ impl Fragments {
                     })
                     .transpose()?
                     .unwrap_or_default();
-                Ok((entity.id(), (entity, fields)))
+                Ok((entity.id().clone(), (entity, fields)))
             })
-            .collect::<EngineResult<HashMap<_, _>>>()?;
+            .collect::<EngineResult<HashMap<_, _>>>()
+    }
+
+    pub(super) fn prepare_with_owners(
+        file: &FileRecord,
+        entities: &[Entity],
+        entries: &[IndexedFragment],
+        directories: &[DirectoryId],
+        owners: &HashMap<EntityId, (&Entity, Vec<(IndexField, String)>)>,
+    ) -> EngineResult<BTreeMap<String, Vec<Doc>>> {
         let fragments = entities
             .iter()
             .flat_map(Entity::fragments)
@@ -224,7 +244,11 @@ impl Fragments {
             })?;
             let mut doc = fragment_doc(owner, fragment, file, directories, fields)?;
             native(
-                doc.add_string("text", &index_text(&entry.fts_text)),
+                zg_zvec_fp16::add_string_bytes(
+                    &mut doc,
+                    "text",
+                    index_text(&entry.fts_text).as_bytes(),
+                ),
                 "encode searchable text",
             )?;
             native(

@@ -785,9 +785,15 @@ impl IndexStore {
                     let docs = Entities::prepare(entities)?;
                     state.entities.write(&docs)?;
                 }
+                let owners = Fragments::encode_owners(&input.entities)?;
                 for entries in input.entries.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
-                    let projections =
-                        Fragments::prepare(input.file, input.entities, entries, &directories)?;
+                    let projections = Fragments::prepare_with_owners(
+                        input.file,
+                        &input.entities,
+                        entries,
+                        &directories,
+                        &owners,
+                    )?;
                     state.fragments.write(&projections)?;
                 }
 

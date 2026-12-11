@@ -156,6 +156,34 @@ pub fn optimize_segments(
 /// # Errors
 ///
 /// Returns an error when `name` contains a null byte or zvec rejects the field.
+/// Adds a string field from raw bytes without a `CString` copy of the value.
+///
+/// The C API is length-delimited, so the value needs no NUL termination and
+/// no allocation: `zvec-rust`'s `add_string` copies the value into a
+/// `CString` only to pass its pointer and length. This does the same store
+/// with the caller's buffer directly (zvec copies the bytes). Interior NUL
+/// bytes are stored verbatim — callers sanitize text first when required
+/// (see `index_text` in the engine). The field name still goes through
+/// `CString` (tiny, and it must be NUL-terminated).
+///
+/// # Errors
+///
+/// Returns an error when `name` contains a null byte or zvec rejects the field.
+pub fn add_string_bytes(doc: &mut Doc, name: &str, value: &[u8]) -> Result<()> {
+    let c_name = to_cstring(name)?;
+    check_error(unsafe {
+        // SAFETY: `doc` owns a live zvec document, `c_name` is a valid C string,
+        // and `value` stays alive for this call. zvec copies the bytes.
+        sys::zvec_doc_add_field_by_value(
+            doc.as_raw(),
+            c_name.as_ptr(),
+            sys::ZVEC_DATA_TYPE_STRING,
+            value.as_ptr().cast::<c_void>(),
+            value.len(),
+        )
+    })
+}
+
 pub fn add_embedding(doc: &mut Doc, name: &str, vector: &[f32]) -> Result<()> {
     let encoded = encode(vector);
     let c_name = to_cstring(name)?;
