@@ -212,9 +212,22 @@ impl LanguageAdapter {
         scan: &ChildScan<'_>,
         has_function: bool,
         exported_nonempty: bool,
+        in_exported_object: bool,
     ) -> bool {
         self.entity_types.contains(&node.kind())
-            && self.should_index_entity(node, scan, has_function, exported_nonempty)
+            && self.should_index_entity(
+                node,
+                scan,
+                has_function,
+                exported_nonempty,
+                in_exported_object,
+            )
+    }
+
+    /// Legacy ancestor climb used by outline callers that have no walk
+    /// context; the indexing walk passes the frame-tracked equivalent.
+    pub(super) fn is_in_exported_object(self, node: Node<'_>) -> bool {
+        exported_object_variable(node).is_some()
     }
 
     pub(super) fn has_function_value(self, node: Node<'_>, scan: &ChildScan<'_>) -> bool {
@@ -342,6 +355,7 @@ impl LanguageAdapter {
         source: &[u8],
         breadcrumb: &[String],
         scan: &ChildScan<'_>,
+        exported_name: Option<&str>,
     ) -> Vec<String> {
         match self.kind {
             Language::C | Language::Cpp if is_c_function_type(node.kind()) => {
@@ -375,7 +389,7 @@ impl LanguageAdapter {
                 vec![receiver_type.to_owned()]
             }
             Language::JavaScript | Language::TypeScript => {
-                exported_object_variable_name(node, source).map_or_else(Vec::new, |name| vec![name])
+                exported_name.map_or_else(Vec::new, |name| vec![name.to_owned()])
             }
             _ => Vec::new(),
         }
@@ -422,38 +436,80 @@ impl LanguageAdapter {
         }
     }
 
-    pub(super) fn extract_doc(self, node: Node<'_>, source: &[u8]) -> Option<String> {
-        let preceding_doc = |node: Node<'_>| {
-            if self.kind == Language::CSharp {
-                extract_preceding_csharp_doc(node, source)
-            } else {
-                extract_preceding_doc(node, source)
-            }
-        };
-        let mut documentation = preceding_doc(node);
-        let mut declaration = node;
-        while let Some(parent) = declaration.parent().filter(|parent| match self.kind {
+    pub(super) fn preceding_doc(self, node: Node<'_>, source: &[u8]) -> Option<String> {
+        if self.kind == Language::CSharp {
+            extract_preceding_csharp_doc(node, source)
+        } else {
+            extract_preceding_doc(node, source)
+        }
+    }
+
+    /// Wrapper kinds whose preceding documentation attaches to entities
+    /// inside them (see extract_doc). The indexing walk maintains a
+    /// per-frame cache of these so entities do not re-climb per level.
+    pub(super) fn is_doc_wrapper(self, kind: &str) -> bool {
+        match self.kind {
             Language::JavaScript | Language::TypeScript => matches!(
-                parent.kind(),
+                kind,
                 "export_statement"
                     | "ambient_declaration"
                     | "lexical_declaration"
                     | "variable_declaration"
             ),
             Language::CSharp => matches!(
-                parent.kind(),
+                kind,
                 "variable_declaration" | "field_declaration" | "event_field_declaration"
             ),
-            Language::Go => parent.kind() == "type_declaration",
+            Language::Go => kind == "type_declaration",
             _ => false,
-        }) {
-            if let Some(outer) = preceding_doc(parent) {
-                documentation = Some(match documentation {
-                    Some(inner) => format!("{outer}\n{inner}"),
-                    None => outer,
-                });
+        }
+    }
+
+    pub(super) fn extract_doc(self, node: Node<'_>, source: &[u8]) -> Option<String> {
+        self.extract_doc_ctx(node, source, None)
+    }
+
+    /// `doc_stack` is the walk's per-frame wrapper-doc cache, outermost
+    /// first: `None` entry = non-wrapper frame (stops the climb),
+    /// `Some(doc)` = wrapper frame with its preceding doc precomputed.
+    /// `None` stack falls back to climbing parents directly (outline).
+    pub(super) fn extract_doc_ctx(
+        self,
+        node: Node<'_>,
+        source: &[u8],
+        doc_stack: Option<&[Option<Option<String>>]>,
+    ) -> Option<String> {
+        let mut documentation = self.preceding_doc(node, source);
+        match doc_stack {
+            Some(stack) => {
+                for entry in stack.iter().rev() {
+                    match entry {
+                        None => break,
+                        Some(Some(outer)) => {
+                            documentation = Some(match documentation {
+                                Some(inner) => format!("{outer}\n{inner}"),
+                                None => outer.clone(),
+                            });
+                        }
+                        Some(None) => {}
+                    }
+                }
             }
-            declaration = parent;
+            None => {
+                let mut declaration = node;
+                while let Some(parent) = declaration
+                    .parent()
+                    .filter(|parent| self.is_doc_wrapper(parent.kind()))
+                {
+                    if let Some(outer) = self.preceding_doc(parent, source) {
+                        documentation = Some(match documentation {
+                            Some(inner) => format!("{outer}\n{inner}"),
+                            None => outer,
+                        });
+                    }
+                    declaration = parent;
+                }
+            }
         }
         if self.kind == Language::Rust {
             let inner = extract_rust_inner_doc(node, source);
@@ -471,6 +527,7 @@ impl LanguageAdapter {
         scan: &ChildScan<'_>,
         has_function: bool,
         exported_nonempty: bool,
+        in_exported_object: bool,
     ) -> bool {
         match self.kind {
             Language::C | Language::Cpp => {
@@ -485,7 +542,13 @@ impl LanguageAdapter {
                 }
             }
             Language::JavaScript | Language::TypeScript => {
-                should_index_javascript_typescript_entity(node, scan, has_function, exported_nonempty)
+                should_index_javascript_typescript_entity(
+                    node,
+                    scan,
+                    has_function,
+                    exported_nonempty,
+                    in_exported_object,
+                )
             }
             Language::Java
                 if matches!(node.kind(), "field_declaration" | "constant_declaration") =>
@@ -854,6 +917,7 @@ fn should_index_javascript_typescript_entity(
     scan: &ChildScan<'_>,
     has_function: bool,
     exported_nonempty: bool,
+    in_exported_object: bool,
 ) -> bool {
     if node.kind() == "method_definition"
         && node
@@ -863,7 +927,7 @@ fn should_index_javascript_typescript_entity(
         return false;
     }
     if node.kind() == "pair" {
-        return has_function && exported_object_variable(node).is_some();
+        return has_function && in_exported_object;
     }
     if !matches!(
         node.kind(),
@@ -938,12 +1002,6 @@ fn exported_object_variable(node: Node<'_>) -> Option<Node<'_>> {
     .then_some(variable)
 }
 
-fn exported_object_variable_name(node: Node<'_>, source: &[u8]) -> Option<String> {
-    exported_object_variable(node).and_then(|variable| {
-        let scan = ChildScan::scan(variable);
-        extract_javascript_typescript_name(variable, source, &scan)
-    })
-}
 
 fn extract_javascript_typescript_name(
     node: Node<'_>,

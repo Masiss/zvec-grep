@@ -162,7 +162,17 @@ fn extract_code(
     let mut entities = Vec::new();
     let walk_started = Instant::now();
     let mut root_breadcrumb: Vec<String> = Vec::new();
-    walk_code_node(tree.root_node(), adapter, bytes, &mut root_breadcrumb, false, &mut entities, profile);
+    let mut walk_ctx = WalkContext::default();
+    walk_code_node(
+        tree.root_node(),
+        adapter,
+        bytes,
+        &mut root_breadcrumb,
+        false,
+        &mut entities,
+        profile,
+        &mut walk_ctx,
+    );
     profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
     profile.code_ast_walk_calls = profile.code_ast_walk_calls.saturating_add(1);
     profile.record_temporary_capacity(code_entity_capacity_bytes(&entities, entities.capacity()));
@@ -300,6 +310,64 @@ fn code_entity_capacity_bytes(entities: &[CodeEntity<'_>], vector_capacity: usiz
     bytes
 }
 
+/// Per-descent-path facts the walk already knows, threaded down so
+/// metadata extractors do not re-climb ancestors the walk has visited:
+/// whether the current frame is inside an `export_statement`, the name
+/// of the exported variable whose object literal encloses the current
+/// frame (scope suffix for JS/TS members), and one preceding-doc entry
+/// per descended frame (wrapper-doc cache for extract_doc).
+#[derive(Default)]
+struct WalkContext {
+    in_export: bool,
+    exported_name: Option<String>,
+    doc_stack: Vec<Option<Option<String>>>,
+}
+
+struct SavedWalkCtx {
+    in_export: bool,
+    exported_name: Option<Option<String>>,
+}
+
+fn enter_child_ctx(
+    ctx: &mut WalkContext,
+    adapter: &LanguageAdapter,
+    source: &[u8],
+    node: Node<'_>,
+    target: Node<'_>,
+) -> SavedWalkCtx {
+    let saved_in_export = ctx.in_export;
+    if node.kind() == "export_statement" {
+        ctx.in_export = true;
+    }
+    let mut saved_exported = None;
+    if matches!(target.kind(), "object" | "object_expression") {
+        let new_val = if ctx.in_export && node.kind() == "variable_declarator" {
+            let scan = ChildScan::scan(node);
+            adapter.extract_name(node, source, &scan)
+        } else {
+            None
+        };
+        saved_exported = Some(std::mem::replace(&mut ctx.exported_name, new_val));
+    }
+    if adapter.is_doc_wrapper(target.kind()) {
+        ctx.doc_stack.push(Some(adapter.preceding_doc(target, source)));
+    } else {
+        ctx.doc_stack.push(None);
+    }
+    SavedWalkCtx {
+        in_export: saved_in_export,
+        exported_name: saved_exported,
+    }
+}
+
+fn exit_child_ctx(ctx: &mut WalkContext, saved: SavedWalkCtx) {
+    ctx.in_export = saved.in_export;
+    if let Some(old) = saved.exported_name {
+        ctx.exported_name = old;
+    }
+    ctx.doc_stack.pop();
+}
+
 fn walk_code_node<'tree>(
     node: Node<'tree>,
     adapter: &LanguageAdapter,
@@ -308,6 +376,7 @@ fn walk_code_node<'tree>(
     functions_only: bool,
     out: &mut Vec<CodeEntity<'tree>>,
     profile: &mut ExtractionProfile,
+    ctx: &mut WalkContext,
 ) {
     // A file-scoped namespace applies to its following siblings in the compilation
     // unit, not to its own children (the grammar keeps the declaration standalone).
@@ -365,7 +434,7 @@ fn walk_code_node<'tree>(
         ) && child_scan.is_some()
         {
             let scan = child_scan.expect("scan");
-            let exported = if child.kind() == "variable_declarator" {
+            let exported = if child.kind() == "variable_declarator" && ctx.in_export {
                 adapter.exported_object_entities(child, source)
             } else {
                 Vec::new()
@@ -383,7 +452,13 @@ fn walk_code_node<'tree>(
             .saturating_add(kind_started.elapsed());
         let is_scope = child_scan.is_some_and(|scan| adapter.is_scope(child, scan));
         let is_entity = child_scan.is_some_and(|scan| {
-            adapter.is_entity(child, scan, has_function, !exported.is_empty())
+            adapter.is_entity(
+                child,
+                scan,
+                has_function,
+                !exported.is_empty(),
+                ctx.exported_name.is_some(),
+            )
         });
         profile.code_walk_kind = profile
             .code_walk_kind
@@ -397,6 +472,17 @@ fn walk_code_node<'tree>(
             .saturating_add(resolve_started.elapsed());
         let mut child_name: Option<String> = None;
         let mut child_name_captured = false;
+        // Remapped JS members take their scope suffix from the exported
+        // variable itself; capture its name once here (the per-entity
+        // ancestor climb this replaces ran per emitted member).
+        let child_exported_name: Option<String> = if exported.is_empty() {
+            None
+        } else {
+            let name = adapter.extract_name(child, source, child_scan.expect("entity scan"));
+            child_name.clone_from(&name);
+            child_name_captured = true;
+            name
+        };
         if let Some(resolved) = &resolved_entities {
             let mut entity_scan_storage;
             for entity in resolved {
@@ -438,7 +524,20 @@ fn walk_code_node<'tree>(
                 // Join the scope string at emission instead of cloning the
                 // whole breadcrumb Vec<String> per entity.
                 let suffix_started = Instant::now();
-                let suffix = adapter.scope_suffix(entity, source, breadcrumb, entity_scan);
+                let entity_exported_name: Option<&str> = if entity.id() == child.id() {
+                    ctx.exported_name.as_deref()
+                } else {
+                    child_exported_name
+                        .as_deref()
+                        .or(ctx.exported_name.as_deref())
+                };
+                let suffix = adapter.scope_suffix(
+                    entity,
+                    source,
+                    breadcrumb,
+                    entity_scan,
+                    entity_exported_name,
+                );
                 let scope = if breadcrumb.is_empty() && suffix.is_empty() {
                     None
                 } else {
@@ -467,7 +566,11 @@ fn walk_code_node<'tree>(
                     .code_walk_signature
                     .saturating_add(signature_started.elapsed());
                 let doc_started = Instant::now();
-                let documentation = adapter.extract_doc(entity, source);
+                let documentation = if entity.id() == child.id() {
+                    adapter.extract_doc_ctx(entity, source, Some(&ctx.doc_stack))
+                } else {
+                    adapter.extract_doc(entity, source)
+                };
                 profile.code_walk_doc = profile
                     .code_walk_doc
                     .saturating_add(doc_started.elapsed());
@@ -494,15 +597,10 @@ fn walk_code_node<'tree>(
             if let Some(name) = child_name {
                 breadcrumb.push(name);
             }
-            walk_code_node(
-                adapter.enter_scope_node(child, child_scan.expect("scan")),
-                adapter,
-                source,
-                breadcrumb,
-                false,
-                out,
-                profile,
-            );
+            let target = adapter.enter_scope_node(child, child_scan.expect("scan"));
+            let saved_ctx = enter_child_ctx(ctx, adapter, source, node, target);
+            walk_code_node(target, adapter, source, breadcrumb, false, out, profile, ctx);
+            exit_child_ctx(ctx, saved_ctx);
             if pushed {
                 breadcrumb.pop();
             }
@@ -525,21 +623,18 @@ fn walk_code_node<'tree>(
                 if let Some(name) = child_name {
                     breadcrumb.push(name);
                 }
-                walk_code_node(
-                    adapter.entity_descent_node(child, child_scan.expect("scan")),
-                    adapter,
-                    source,
-                    breadcrumb,
-                    true,
-                    out,
-                    profile,
-                );
+                let target = adapter.entity_descent_node(child, child_scan.expect("scan"));
+                let saved_ctx = enter_child_ctx(ctx, adapter, source, node, target);
+                walk_code_node(target, adapter, source, breadcrumb, true, out, profile, ctx);
+                exit_child_ctx(ctx, saved_ctx);
                 if pushed {
                     breadcrumb.pop();
                 }
             }
         } else {
-            walk_code_node(child, adapter, source, breadcrumb, functions_only, out, profile);
+            let saved_ctx = enter_child_ctx(ctx, adapter, source, node, child);
+            walk_code_node(child, adapter, source, breadcrumb, functions_only, out, profile, ctx);
+            exit_child_ctx(ctx, saved_ctx);
         }
 
         if let Some(file_stack) = swapped_stack {

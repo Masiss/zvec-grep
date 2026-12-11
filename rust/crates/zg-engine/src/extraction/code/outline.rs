@@ -190,8 +190,13 @@ fn find_entity<'a>(
     let scan = ChildScan::scan(node);
     let has_function = adapter.has_function_value(node, &scan);
     let exported = adapter.exported_object_entities(node, source);
-    if adapter.is_entity(node, &scan, has_function, !exported.is_empty())
-        && adapter.extract_name(node, source, &scan).as_deref() == name
+    if adapter.is_entity(
+        node,
+        &scan,
+        has_function,
+        !exported.is_empty(),
+        adapter.is_in_exported_object(node),
+    ) && adapter.extract_name(node, source, &scan).as_deref() == name
     {
         return Some(node);
     }
@@ -214,7 +219,15 @@ fn collect_members(
     let scan = ChildScan::scan(node);
     let has_function = adapter.has_function_value(node, &scan);
     let exported = adapter.exported_object_entities(node, source);
-    if node != root && adapter.is_entity(node, &scan, has_function, !exported.is_empty()) {
+    if node != root
+        && adapter.is_entity(
+            node,
+            &scan,
+            has_function,
+            !exported.is_empty(),
+            adapter.is_in_exported_object(node),
+        )
+    {
         for entity in adapter.resolve_entities(node, source, &scan, &exported) {
             if members.len() >= MAX_MEMBERS {
                 break;
