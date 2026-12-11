@@ -1,0 +1,308 @@
+From 949f0d5315c7b1a0dbdf8a1d6a01897c89ca58fd Mon Sep 17 00:00:00 2001
+From: audit <audit@local>
+Date: Fri, 11 Dec 2026 13:13:45 +0700
+Subject: [PATCH] stage G: CodeTokenizer (UAX29 machinery, code break rules)
+
+---
+ .../tokenizer/standard_tokenizer.cc           | 101 ++++++++++++------
+ .../fts_column/tokenizer/standard_tokenizer.h |  25 +++++
+ .../fts_column/tokenizer/tokenizer_factory.cc |   2 +
+ 3 files changed, 93 insertions(+), 35 deletions(-)
+
+diff --git a/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc b/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc
+index e037d9e..bf6d7ed 100644
+--- a/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc
++++ b/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc
+@@ -452,13 +452,23 @@ size_t next_significant(const std::vector<StandardCodepoint> &codepoints,
+   return index;
+ }
+ 
++// Break-rule profile shared by StandardTokenizer (kStandard: strict
++// UAX #29) and CodeTokenizer (kCode: MidLetter/MidNumLet do not join
++// letter sequences, so dotted paths and namespaces break apart).
++enum class BreakPolicy { kStandard, kCode };
++
+ bool punctuation_connects(WordBreakClass left, WordBreakClass punct,
+-                          WordBreakClass right) {
+-  if (is_ahletter(left) && is_ahletter(right) &&
+-      (punct == WordBreakClass::MidLetter ||
+-       punct == WordBreakClass::MidNumLet ||
+-       punct == WordBreakClass::SingleQuote)) {
+-    return true;
++                          WordBreakClass right, BreakPolicy policy) {
++  if (is_ahletter(left) && is_ahletter(right)) {
++    if (punct == WordBreakClass::SingleQuote) {
++      return true;
++    }
++    if (policy == BreakPolicy::kStandard &&
++        (punct == WordBreakClass::MidLetter ||
++         punct == WordBreakClass::MidNumLet)) {
++      return true;
++    }
++    return false;
+   }
+   if (left == WordBreakClass::HebrewLetter &&
+       right == WordBreakClass::HebrewLetter &&
+@@ -633,7 +643,7 @@ size_t scan_single_token(const std::vector<StandardCodepoint> &codepoints,
+ }
+ 
+ size_t scan_word_token(const std::vector<StandardCodepoint> &codepoints,
+-                       size_t start) {
++                       size_t start, BreakPolicy policy) {
+   size_t end = start + 1;
+   size_t last_sig = start;
+ 
+@@ -669,7 +679,7 @@ size_t scan_word_token(const std::vector<StandardCodepoint> &codepoints,
+       size_t right = next_significant(codepoints, end + 1);
+       if (right < codepoints.size() &&
+           punctuation_connects(codepoints[last_sig].cls, cls,
+-                               codepoints[right].cls)) {
++                               codepoints[right].cls, policy)) {
+         end = right + 1;
+         last_sig = right;
+         continue;
+@@ -773,7 +783,8 @@ bool is_ascii_text(const std::string &text) {
+   return true;
+ }
+ 
+-size_t scan_ascii_word_token(const std::string &text, size_t start) {
++size_t scan_ascii_word_token(const std::string &text, size_t start,
++                             BreakPolicy policy) {
+   size_t end = start + 1;
+   size_t last_sig = start;
+ 
+@@ -803,7 +814,7 @@ size_t scan_ascii_word_token(const std::string &text, size_t start) {
+             static_cast<unsigned char>(text[last_sig]));
+         WordBreakClass right_cls = lookup_ascii_word_break_class(
+             static_cast<unsigned char>(text[right]));
+-        if (punctuation_connects(left, cls, right_cls)) {
++        if (punctuation_connects(left, cls, right_cls, policy)) {
+           end = right + 1;
+           last_sig = right;
+           continue;
+@@ -898,7 +909,8 @@ void emit_ascii_token_span(const std::string &text, size_t start, size_t end,
+ }
+ 
+ std::vector<Token> tokenize_ascii(const std::string &text,
+-                                  uint32_t max_token_length) {
++                                  uint32_t max_token_length,
++                                  BreakPolicy policy) {
+   std::vector<Token> tokens;
+   tokens.reserve(estimate_token_capacity(text.size()));
+   uint32_t position = 0;
+@@ -906,7 +918,7 @@ std::vector<Token> tokenize_ascii(const std::string &text,
+   while (index < text.size()) {
+     auto ch = static_cast<unsigned char>(text[index]);
+     if (is_ascii_letter_or_digit(ch)) {
+-      size_t end = scan_ascii_word_token(text, index);
++      size_t end = scan_ascii_word_token(text, index, policy);
+       emit_ascii_token_span(text, index, end, max_token_length, &position,
+                             &tokens);
+       index = end;
+@@ -915,7 +927,7 @@ std::vector<Token> tokenize_ascii(const std::string &text,
+ 
+     WordBreakClass cls = lookup_ascii_word_break_class(ch);
+     if (cls == WordBreakClass::ExtendNumLet) {
+-      size_t end = scan_ascii_word_token(text, index);
++      size_t end = scan_ascii_word_token(text, index, policy);
+       if (ascii_span_has_core_token(text, index, end)) {
+         emit_ascii_token_span(text, index, end, max_token_length, &position,
+                               &tokens);
+@@ -928,31 +940,41 @@ std::vector<Token> tokenize_ascii(const std::string &text,
+   return tokens;
+ }
+ 
+-}  // namespace
+-
+-Status StandardTokenizer::init(const ailego::JsonObject &config) {
+-  max_token_length_ = kDefaultMaxTokenLength;
++Status parse_max_token_length(const ailego::JsonObject &config,
++                              uint32_t *out) {
++  *out = kDefaultMaxTokenLength;
+   auto length_val = config["max_token_length"];
+   if (!length_val.is_null()) {
+     if (!length_val.is_integer()) {
+       return Status::InvalidArgument(
+-          "StandardTokenizer: max_token_length must be integer");
++          "max_token_length must be integer");
+     }
+     auto configured_length = length_val.as_integer();
+     if (configured_length < kMinMaxTokenLength ||
+         configured_length > kMaxMaxTokenLength) {
+       return Status::InvalidArgument(
+-          "StandardTokenizer: max_token_length out of range: ",
+-          configured_length);
++          "max_token_length out of range: ", configured_length);
+     }
+-    max_token_length_ = static_cast<uint32_t>(configured_length);
++    *out = static_cast<uint32_t>(configured_length);
+   }
+   return Status::OK();
+ }
+ 
+-std::vector<Token> StandardTokenizer::tokenize(const std::string &text) const {
++}  // namespace
++
++Status StandardTokenizer::init(const ailego::JsonObject &config) {
++  return parse_max_token_length(config, &max_token_length_);
++}
++
++Status CodeTokenizer::init(const ailego::JsonObject &config) {
++  return parse_max_token_length(config, &max_token_length_);
++}
++
++std::vector<Token> tokenize_with_policy(const std::string &text,
++                                        uint32_t max_token_length,
++                                        BreakPolicy policy) {
+   if (is_ascii_text(text)) {
+-    return tokenize_ascii(text, max_token_length_);
++    return tokenize_ascii(text, max_token_length, policy);
+   }
+ 
+   std::vector<Token> tokens;
+@@ -965,36 +987,36 @@ std::vector<Token> StandardTokenizer::tokenize(const std::string &text) const {
+     WordBreakClass cls = codepoints[index].cls;
+     if (cls == WordBreakClass::Ideographic || cls == WordBreakClass::Hiragana) {
+       size_t end = scan_single_token(codepoints, index);
+-      emit_token_span(text, codepoints, index, end, max_token_length_,
++      emit_token_span(text, codepoints, index, end, max_token_length,
+                       &position, &tokens);
+       index = end;
+       continue;
+     }
+     if (cls == WordBreakClass::Hangul ||
+         cls == WordBreakClass::SoutheastAsian) {
+-      size_t end = scan_word_token(codepoints, index);
+-      emit_token_span(text, codepoints, index, end, max_token_length_,
++      size_t end = scan_word_token(codepoints, index, policy);
++      emit_token_span(text, codepoints, index, end, max_token_length,
+                       &position, &tokens);
+       index = end;
+       continue;
+     }
+     if (cls == WordBreakClass::RegionalIndicator) {
+       size_t end = scan_regional_indicator_token(codepoints, index);
+-      emit_token_span(text, codepoints, index, end, max_token_length_,
++      emit_token_span(text, codepoints, index, end, max_token_length,
+                       &position, &tokens);
+       index = end;
+       continue;
+     }
+     size_t end = scan_keycap_token(codepoints, index);
+     if (end > index) {
+-      emit_token_span(text, codepoints, index, end, max_token_length_,
++      emit_token_span(text, codepoints, index, end, max_token_length,
+                       &position, &tokens);
+       index = end;
+       continue;
+     }
+     if (cls == WordBreakClass::ExtendedPictographic) {
+       end = scan_emoji_token(codepoints, index);
+-      emit_token_span(text, codepoints, index, end, max_token_length_,
++      emit_token_span(text, codepoints, index, end, max_token_length,
+                       &position, &tokens);
+       index = end;
+       continue;
+@@ -1002,7 +1024,7 @@ std::vector<Token> StandardTokenizer::tokenize(const std::string &text) const {
+     if (cls == WordBreakClass::ZWJ) {
+       end = scan_zwj_ext_pict_token(codepoints, index);
+       if (end > index) {
+-        emit_token_span(text, codepoints, index, end, max_token_length_,
++        emit_token_span(text, codepoints, index, end, max_token_length,
+                         &position, &tokens);
+         index = end;
+         continue;
+@@ -1010,15 +1032,15 @@ std::vector<Token> StandardTokenizer::tokenize(const std::string &text) const {
+     }
+     end = scan_emoji_modifier_token(codepoints, index);
+     if (end > index) {
+-      emit_token_span(text, codepoints, index, end, max_token_length_,
++      emit_token_span(text, codepoints, index, end, max_token_length,
+                       &position, &tokens);
+       index = end;
+       continue;
+     }
+     if (cls == WordBreakClass::ExtendNumLet) {
+-      end = scan_word_token(codepoints, index);
++      end = scan_word_token(codepoints, index, policy);
+       if (span_has_core_token(codepoints, index, end)) {
+-        emit_token_span(text, codepoints, index, end, max_token_length_,
++        emit_token_span(text, codepoints, index, end, max_token_length,
+                         &position, &tokens);
+       }
+       index = end;
+@@ -1029,8 +1051,8 @@ std::vector<Token> StandardTokenizer::tokenize(const std::string &text) const {
+       continue;
+     }
+ 
+-    end = scan_word_token(codepoints, index);
+-    emit_token_span(text, codepoints, index, end, max_token_length_, &position,
++    end = scan_word_token(codepoints, index, policy);
++    emit_token_span(text, codepoints, index, end, max_token_length, &position,
+                     &tokens);
+     index = end;
+   }
+@@ -1038,4 +1060,13 @@ std::vector<Token> StandardTokenizer::tokenize(const std::string &text) const {
+   return tokens;
+ }
+ 
++std::vector<Token> StandardTokenizer::tokenize(const std::string &text) const {
++  return tokenize_with_policy(text, max_token_length_,
++                              BreakPolicy::kStandard);
++}
++
++std::vector<Token> CodeTokenizer::tokenize(const std::string &text) const {
++  return tokenize_with_policy(text, max_token_length_, BreakPolicy::kCode);
++}
++
+ }  // namespace zvec::fts
+diff --git a/src/db/index/column/fts_column/tokenizer/standard_tokenizer.h b/src/db/index/column/fts_column/tokenizer/standard_tokenizer.h
+index cb4feca..00113b6 100644
+--- a/src/db/index/column/fts_column/tokenizer/standard_tokenizer.h
++++ b/src/db/index/column/fts_column/tokenizer/standard_tokenizer.h
+@@ -48,4 +48,29 @@ class StandardTokenizer : public Tokenizer {
+   uint32_t max_token_length_{255};
+ };
+ 
++/*! Code tokenizer
++ *  Same UAX #29 machinery as StandardTokenizer (shared decode, property
++ *  tables and emission), with code-oriented break rules: MidLetter and
++ *  MidNumLet do not connect letter sequences, so dotted paths break at
++ *  '.' (DbContext.Users -> DbContext, Users) and namespaces break at ':'
++ *  (std::vector -> std, vector). Numeric-internal '.'/','/''' still
++ *  connect (3.14159 stays whole), and a single quote between two letters
++ *  still connects (don't), while quotes acting as string delimiters
++ *  break naturally because the far side is not a letter. Underscore
++ *  (ExtendNumLet) joining is unchanged, so snake_case stays one token.
++ */
++class CodeTokenizer : public Tokenizer {
++ public:
++  Status init(const ailego::JsonObject &config) override;
++
++  std::vector<Token> tokenize(const std::string &text) const override;
++
++  const char *name() const override {
++    return "code";
++  }
++
++ private:
++  uint32_t max_token_length_{255};
++};
++
+ }  // namespace zvec::fts
+diff --git a/src/db/index/column/fts_column/tokenizer/tokenizer_factory.cc b/src/db/index/column/fts_column/tokenizer/tokenizer_factory.cc
+index 1de4050..ad497d1 100644
+--- a/src/db/index/column/fts_column/tokenizer/tokenizer_factory.cc
++++ b/src/db/index/column/fts_column/tokenizer/tokenizer_factory.cc
+@@ -83,6 +83,8 @@ Status TokenizerFactory::create_tokenizer(const std::string &tokenizer_name,
+     *tokenizer = std::make_shared<StandardTokenizer>();
+   } else if (tokenizer_name == "ngram") {
+     *tokenizer = std::make_shared<NGramTokenizer>();
++  } else if (tokenizer_name == "code") {
++    *tokenizer = std::make_shared<CodeTokenizer>();
+   } else if (tokenizer_name == "jieba") {
+     *tokenizer = std::make_shared<JiebaTokenizer>();
+   } else if (tokenizer_name == "whitespace") {
+-- 
+2.56.1
+

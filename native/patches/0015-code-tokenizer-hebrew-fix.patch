@@ -1,0 +1,26 @@
+From 762b45a72056e0ec77c3e2e05ed8cc0090e6a204 Mon Sep 17 00:00:00 2001
+From: audit <audit@local>
+Date: Fri, 11 Dec 2026 13:40:00 +0700
+Subject: [PATCH] stage H: fix punctuation_connects fall-through to Hebrew rule
+
+---
+ src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc b/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc
+index bf6d7ed..3b79403 100644
+--- a/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc
++++ b/src/db/index/column/fts_column/tokenizer/standard_tokenizer.cc
+@@ -468,7 +468,8 @@ bool punctuation_connects(WordBreakClass left, WordBreakClass punct,
+          punct == WordBreakClass::MidNumLet)) {
+       return true;
+     }
+-    return false;
++    // Fall through: the HebrewLetter double-quote rule below also
++    // starts from two AHLetter-class sides.
+   }
+   if (left == WordBreakClass::HebrewLetter &&
+       right == WordBreakClass::HebrewLetter &&
+-- 
+2.56.1
+
