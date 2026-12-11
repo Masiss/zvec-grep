@@ -10,6 +10,7 @@ use std::{
 
 use async_trait::async_trait;
 use futures_util::{StreamExt, stream::FuturesUnordered};
+use tokio::task::JoinSet;
 use serde_json::json;
 
 use super::resource_profile;
@@ -100,6 +101,42 @@ pub(crate) trait IndexEmbeddingRuntime: Send + Sync {
 }
 
 #[async_trait]
+impl<T: IndexEmbeddingRuntime + ?Sized> IndexEmbeddingRuntime for Arc<T> {
+    fn info(&self) -> &EmbeddingModelInfo {
+        (**self).info()
+    }
+
+    fn identity_is_stable(&self) -> bool {
+        (**self).identity_is_stable()
+    }
+
+    fn embedding_identity(&self) -> Option<String> {
+        (**self).embedding_identity()
+    }
+
+    fn concurrency_defaults(&self) -> EmbeddingConcurrencyDefaults {
+        (**self).concurrency_defaults()
+    }
+
+    async fn prepare(
+        &self,
+        options: EmbeddingPrepareOptions,
+        progress: Option<IndexProgressReporter>,
+    ) -> Result<(), ModelError> {
+        (**self).prepare(options, progress).await
+    }
+
+    async fn embed(
+        &self,
+        contents: &[Vec<Content>],
+        options: EmbeddingOptions,
+        progress: Option<IndexProgressReporter>,
+    ) -> Result<EmbeddingResult, ModelError> {
+        (**self).embed(contents, options, progress).await
+    }
+}
+
+#[async_trait]
 impl IndexEmbeddingRuntime for ModelRuntimeLease {
     fn info(&self) -> &EmbeddingModelInfo {
         self.info()
@@ -141,7 +178,9 @@ pub(crate) struct IndexingContext<'context> {
     pub workspace: &'context Workspace,
     pub storage: &'context dyn IndexStorage,
     pub scanner: &'context dyn WorkspaceScannerPort,
-    pub embedding_models: &'context [&'context dyn IndexEmbeddingRuntime],
+    /// Shared owners (not borrows) so embedding batches can be spawned as
+    /// independent tasks that outlive this context's stack frame.
+    pub embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]>,
     pub embedding_concurrency: Option<usize>,
     pub on_progress: Option<IndexProgressReporter>,
     pub signal: Option<CancellationToken>,
@@ -717,7 +756,7 @@ fn prepared_payload_bytes(
     entity_capacity: usize,
     fragments: &[PreparedFragment],
     fragment_capacity: usize,
-    embedding_models: &[&dyn IndexEmbeddingRuntime],
+    embedding_models: &[Arc<dyn IndexEmbeddingRuntime>],
 ) -> usize {
     let entity_bytes = entities.iter().fold(
         entity_capacity * std::mem::size_of::<Entity>(),
@@ -940,8 +979,7 @@ enum PreparedCandidate {
     Skipped(FileRecord),
 }
 
-type EmbeddingFuture<'context> =
-    Pin<Box<dyn Future<Output = Result<EmbeddingBatchOutcome, ModelError>> + Send + 'context>>;
+type EmbeddingFuture = tokio::task::JoinHandle<Result<EmbeddingBatchOutcome, ModelError>>;
 
 async fn index_candidates(
     context: &IndexingContext<'_>,
@@ -951,7 +989,7 @@ async fn index_candidates(
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
 ) -> Result<IndexWriteStats, EngineError> {
-    let mut running = FuturesUnordered::new();
+    let mut running: JoinSet<Result<EmbeddingBatchOutcome, ModelError>> = JoinSet::new();
     let result = index_candidates_inner(
         context,
         control,
@@ -987,7 +1025,7 @@ struct RunState<'a, 'context> {
     budget: Budget,
     sink: CommitSink,
     scheduler: Arc<EmbeddingScheduler>,
-    running: &'a mut FuturesUnordered<EmbeddingFuture<'context>>,
+    running: &'a mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
     batch: Vec<PreparedFile>,
     batch_fragments: usize,
     model_prepared: &'a mut bool,
@@ -1089,12 +1127,21 @@ impl<'a, 'context> RunState<'a, 'context> {
 
     /// Waits for every running embedding batch.
     async fn drain_all(&mut self) -> Result<(), EngineError> {
-        loop {
-            let next = self.running.next().await;
-            match next {
-                Some(outcome) => self.apply_outcome(outcome).await?,
-                None => return Ok(()),
-            }
+        while let Some(outcome) = self.next_outcome().await {
+            self.apply_outcome(outcome).await?;
+        }
+        Ok(())
+    }
+
+    async fn next_outcome(
+        &mut self,
+    ) -> Option<Result<EmbeddingBatchOutcome, ModelError>> {
+        match self.running.join_next().await {
+            Some(Ok(outcome)) => Some(outcome),
+            Some(Err(join_error)) => Some(Err(
+                ModelError::internal(format!("embedding task failed: {join_error}")).shared(),
+            )),
+            None => None,
         }
     }
 
@@ -1103,8 +1150,7 @@ impl<'a, 'context> RunState<'a, 'context> {
         if self.running.len() < self.scheduler.task_concurrency() {
             return Ok(());
         }
-        let next = self.running.next().await;
-        if let Some(outcome) = next {
+        if let Some(outcome) = self.next_outcome().await {
             self.apply_outcome(outcome).await?;
         }
         Ok(())
@@ -1118,10 +1164,10 @@ async fn index_candidates_inner<'context>(
     metrics: &mut Metrics,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
-    running: &mut FuturesUnordered<EmbeddingFuture<'context>>,
+    running: &mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
 ) -> Result<IndexWriteStats, EngineError> {
     let policy =
-        resolve_index_batch_policy(context.embedding_concurrency, context.embedding_models[0])?;
+        resolve_index_batch_policy(context.embedding_concurrency, &*context.embedding_models[0])?;
     let scheduler = Arc::new(EmbeddingScheduler::new(policy));
     let max_batch_size = context.embedding_models[0].info().model().max_batch_size();
     let candidates = std::mem::take(&mut diff.candidates);
@@ -1274,7 +1320,7 @@ async fn ensure_model_prepared(
         return Ok(());
     }
     throw_if_cancelled(context.signal.as_ref())?;
-    let model = context.embedding_models[0];
+    let model = &context.embedding_models[0];
     resource_profile::snapshot(
         "model_prepare_start",
         json!({"model": model.info().model().reference()}),
@@ -1302,17 +1348,28 @@ async fn ensure_model_prepared(
     Ok(())
 }
 
-fn push_embedding<'context>(
-    running: &mut FuturesUnordered<EmbeddingFuture<'context>>,
+fn push_embedding(
+    running: &mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
     files: Vec<PreparedFile>,
-    context: &'context IndexingContext<'context>,
+    context: &IndexingContext<'_>,
     scheduler: Arc<EmbeddingScheduler>,
 ) {
-    running.push(Box::pin(embed_prepared_files(files, context, scheduler)));
+    // Spawned, owned task: embedding no longer waits for the driver to poll
+    // it. Admission is unchanged — the scheduler semaphore inside
+    // embed_with_retry still bounds concurrent model calls, and the driver
+    // still bounds in-flight batches via drain_one_if_full/drain_all.
+    let model = Arc::clone(&context.embedding_models[0]);
+    let signal = context.signal.clone();
+    let progress = context.on_progress.clone();
+    running.spawn(async move {
+        embed_prepared_files_owned(files, model, signal, progress, scheduler).await
+    });
 }
 
-async fn drain_embedding_futures(running: &mut FuturesUnordered<EmbeddingFuture<'_>>) {
-    while running.next().await.is_some() {}
+async fn drain_embedding_futures(
+    running: &mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
+) {
+    while running.join_next().await.is_some() {}
 }
 
 #[expect(
@@ -1976,7 +2033,7 @@ async fn prepare_candidate(
         entities.capacity(),
         &fragments,
         fragments.capacity(),
-        context.embedding_models,
+        &context.embedding_models,
     );
     Ok(PreparedCandidate::File(Box::new(PreparedFile {
         file,
@@ -2141,8 +2198,8 @@ fn model_for_content<'a>(
     context
         .embedding_models
         .iter()
-        .copied()
         .find(|model| model.info().model().reference() == reference)
+        .map(|model| &**model)
         .ok_or_else(|| {
             EngineError::invalid_argument(format!("embedding runtime is missing for {reference}"))
         })
@@ -2424,13 +2481,12 @@ enum EmbeddedFileOutcome {
 
 async fn embed_single_prepared_file(
     file: PreparedFile,
-    context: &IndexingContext<'_>,
+    model: &Arc<dyn IndexEmbeddingRuntime>,
+    signal: Option<CancellationToken>,
+    progress: Option<IndexProgressReporter>,
     scheduler: &EmbeddingScheduler,
     started: Instant,
 ) -> Result<EmbeddingBatchOutcome, ModelError> {
-    let model = context.embedding_models[0];
-    let signal = context.signal.clone();
-    let progress = context.on_progress.clone();
     let (outcome, requests, unique_inputs) = match embed_file(
         &file.fragments,
         model,
@@ -2467,20 +2523,29 @@ async fn embed_single_prepared_file(
     })
 }
 
-async fn embed_prepared_files(
+async fn embed_prepared_files_owned(
     files: Vec<PreparedFile>,
-    context: &IndexingContext<'_>,
+    model: Arc<dyn IndexEmbeddingRuntime>,
+    signal: Option<CancellationToken>,
+    progress: Option<IndexProgressReporter>,
     scheduler: Arc<EmbeddingScheduler>,
 ) -> Result<EmbeddingBatchOutcome, ModelError> {
-    let model = context.embedding_models[0];
-    let signal = context.signal.clone();
-    let progress = context.on_progress.clone();
+    embed_prepared_files(files, model, signal, progress, scheduler).await
+}
+
+async fn embed_prepared_files(
+    files: Vec<PreparedFile>,
+    model: Arc<dyn IndexEmbeddingRuntime>,
+    signal: Option<CancellationToken>,
+    progress: Option<IndexProgressReporter>,
+    scheduler: Arc<EmbeddingScheduler>,
+) -> Result<EmbeddingBatchOutcome, ModelError> {
     let started = Instant::now();
     if files.len() == 1
         && files[0].pending_embedding_count() > model.info().model().max_batch_size()
     {
         let file = files.into_iter().next().expect("one prepared file");
-        return embed_single_prepared_file(file, context, &scheduler, started).await;
+        return embed_single_prepared_file(file, &model, signal, progress, &scheduler, started).await;
     }
     let EmbeddingDedup {
         contents,
@@ -2496,7 +2561,7 @@ async fn embed_prepared_files(
     let unique_inputs = contents.len();
     report_embedding_progress(progress.as_ref(), &scheduler, describe_files(&files));
     let result = embed_with_retry(
-        model,
+        &*model,
         &contents,
         &scheduler,
         signal.as_ref(),
@@ -2513,7 +2578,7 @@ async fn embed_prepared_files(
             for file in files {
                 match embed_file(
                     &file.fragments,
-                    model,
+                    &*model,
                     &scheduler,
                     signal.as_ref(),
                     progress.clone(),
@@ -3168,7 +3233,7 @@ fn validate_context(context: &IndexingContext<'_>) -> Result<(), EngineError> {
             "runtime models differ from workspace models",
         ));
     }
-    for model in context.embedding_models {
+    for model in context.embedding_models.iter() {
         let schema = index
             .embeddings()
             .into_iter()
@@ -3179,7 +3244,7 @@ fn validate_context(context: &IndexingContext<'_>) -> Result<(), EngineError> {
         schema
             .ensure_index_compatible(model.info())
             .map_err(|error| error.with_help("Rebuild the index with `zg --index --rebuild`."))?;
-        let _ = resolve_index_batch_policy(context.embedding_concurrency, *model)?;
+        let _ = resolve_index_batch_policy(context.embedding_concurrency, &**model)?;
     }
     Ok(())
 }
@@ -4761,13 +4826,13 @@ mod tests {
                 .lock()
                 .expect("failure injection")
                 .insert(file_id);
-            let model = ConcurrentModel::new();
+            let model = Arc::new(ConcurrentModel::new());
 
             let error = index_workspace(&IndexingContext {
                 workspace: &workspace,
                 storage: &storage,
                 scanner: &scanner,
-                embedding_models: &[&model],
+                embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
                 embedding_concurrency: None,
                 on_progress: None,
                 signal: None,
@@ -4802,12 +4867,13 @@ mod tests {
         let storage = MemoryStorage::default();
         let mut model = ConcurrentModel::new();
         model.fail_embeddings = true;
+        let model = Arc::new(model);
 
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -4841,13 +4907,13 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         model.prepare_failures.store(1, Ordering::Release);
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -4887,12 +4953,13 @@ mod tests {
         let storage = MemoryStorage::default();
         let mut model = ConcurrentModel::new();
         model.fail_shared = true;
+        let model = Arc::new(model);
 
         let error = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -4922,12 +4989,12 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = DrainingFailureModel::new();
+        let model = Arc::new(DrainingFailureModel::new());
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
             on_progress: None,
             signal: None,
@@ -5000,11 +5067,12 @@ mod tests {
         storage.fail_snapshot_updates.store(true, Ordering::Release);
         let mut model = DrainingFailureModel::new();
         model.fail_first = false;
+        let model = Arc::new(model);
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
             on_progress: None,
             signal: None,
@@ -5032,7 +5100,7 @@ mod tests {
 
     #[tokio::test]
     async fn fail_fast_drains_other_fragment_batches_before_returning() {
-        let model = DrainingFailureModel::new();
+        let model = Arc::new(DrainingFailureModel::new());
         let scheduler = EmbeddingScheduler::new(
             resolve_embedding_policy(Some(2), model.concurrency_defaults())
                 .expect("concurrency policy"),
@@ -5080,7 +5148,7 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         model
             .transient_failures
             .store(EMBEDDING_TRANSIENT_MAX_RETRIES + 1, Ordering::Release);
@@ -5089,7 +5157,7 @@ mod tests {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5122,12 +5190,13 @@ mod tests {
             model.info = serde_json::from_value(metadata).expect("valid model metadata");
         }
         model.rejected_text = Some("bad");
+        let model = Arc::new(model);
 
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5158,7 +5227,7 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let signal = CancellationToken::new();
         signal.cancel();
 
@@ -5166,7 +5235,7 @@ mod tests {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: Some(signal),
@@ -5188,12 +5257,12 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5224,12 +5293,12 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5273,7 +5342,7 @@ mod tests {
         use std::collections::BTreeMap;
         let directory = tempdir().expect("workspace");
         std::fs::write(directory.path().join("note.txt"), "text").expect("source");
-        let first = ConcurrentModel::new();
+        let first = Arc::new(ConcurrentModel::new());
         let mut second = ConcurrentModel::new();
         {
             let mut metadata = serde_json::to_value(&second.info).expect("model metadata");
@@ -5285,6 +5354,7 @@ mod tests {
             metadata["maxImageBytes"] = serde_json::json!(1024);
             second.info = serde_json::from_value(metadata).expect("valid model metadata");
         }
+        let second = Arc::new(second);
         let storage = MemoryStorage::default();
         let scanner = NativeScanner::default();
         for multiple in [true, false] {
@@ -5321,16 +5391,19 @@ mod tests {
                 )
                 .expect("workspace")
             };
-            let models: Vec<&dyn IndexEmbeddingRuntime> = if multiple {
-                vec![&first, &second]
+            let models: Arc<[Arc<dyn IndexEmbeddingRuntime>]> = if multiple {
+                Arc::from([
+                    Arc::clone(&first) as Arc<dyn IndexEmbeddingRuntime>,
+                    Arc::clone(&second) as Arc<dyn IndexEmbeddingRuntime>,
+                ])
             } else {
-                vec![&second]
+                Arc::from([Arc::clone(&second) as Arc<dyn IndexEmbeddingRuntime>])
             };
             let context = IndexingContext {
                 workspace: &workspace,
                 storage: &storage,
                 scanner: &scanner,
-                embedding_models: &models,
+                embedding_models: Arc::clone(&models),
                 embedding_concurrency: None,
                 on_progress: None,
                 signal: None,
@@ -5359,12 +5432,12 @@ mod tests {
             .expect("status");
         assert_eq!(status.files_added, 1);
         assert!(storage.identities.lock().expect("catalog").is_empty());
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5525,12 +5598,12 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = UnknownModifiedScanner(NativeScanner::default());
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5581,12 +5654,12 @@ mod tests {
             bulk_ingestion: AtomicBool::new(true),
             ..MemoryStorage::default()
         };
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
             on_progress: None,
             signal: None,
@@ -5616,7 +5689,7 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = NativeScanner::default();
         let storage = Arc::new(MemoryStorage::default());
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let progress = Arc::new(Mutex::new(Vec::new()));
         let captured = Arc::clone(&progress);
         let captured_storage = Arc::clone(&storage);
@@ -5630,7 +5703,7 @@ mod tests {
             workspace: &workspace,
             storage: storage.as_ref(),
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
             on_progress: Some(reporter),
             signal: None,
@@ -5691,12 +5764,12 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
             on_progress: None,
             signal: None,
@@ -5712,7 +5785,7 @@ mod tests {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
             on_progress: None,
             signal: None,
@@ -5761,12 +5834,12 @@ mod tests {
         let mut workspace = workspace(&root);
         let scanner = RecordingScanner::new();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5814,7 +5887,7 @@ mod tests {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
             on_progress: None,
             signal: None,
@@ -5900,12 +5973,12 @@ mod tests {
         let workspace = workspace(directory.path());
         let scanner = NativeScanner::default();
         let storage = MemoryStorage::default();
-        let model = ConcurrentModel::new();
+        let model = Arc::new(ConcurrentModel::new());
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
             scanner: &scanner,
-            embedding_models: &[&model],
+            embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(1),
             on_progress: None,
             signal: None,

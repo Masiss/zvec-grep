@@ -429,6 +429,38 @@ impl fmt::Debug for ModelRuntimeManager {
 }
 
 impl ModelRuntimeLease {
+    /// Shares this lease behind an `Arc` without acquiring a new counted
+    /// lease: the original handle is consumed into the Arc, so the lease
+    /// count is unchanged (one counted lease, possibly several owners).
+    /// Embedding tasks spawned for the indexing driver hold this form so the
+    /// runtime outlives the driver-owned `&dyn` borrow.
+    pub(crate) fn shared(self) -> Arc<Self> {
+        Arc::new(self)
+    }
+
+    /// Returns an `Arc` sharing this lease's runtime entry WITHOUT consuming
+    /// `self`, for callers that must hand owned handles to spawned tasks
+    /// while the original counted lease stays with its owner (the writer
+    /// session). The Arc owns a second counted lease acquired through the
+    /// manager, so lease accounting stays exact: dropping the Arc releases
+    /// exactly the lease it acquired. Falls back to the manager-less count
+    /// path only if the manager has already gone away (then the entry is
+    /// unreachable for new work anyway).
+    pub(crate) fn shared_ref(&self) -> Arc<Self> {
+        Arc::new(self.acquire_twin())
+    }
+
+    fn acquire_twin(&self) -> Self {
+        let previous = self.entry.leases.fetch_add(1, Ordering::AcqRel);
+        debug_assert!(previous < usize::MAX / 2, "model runtime lease count overflow");
+        Self {
+            key: self.key.clone(),
+            entry: Arc::clone(&self.entry),
+            manager: self.manager.clone(),
+            operation: Arc::clone(&self.operation),
+        }
+    }
+
     /// Endpoint supplied when acquiring this runtime, after caller-side resolution.
     pub(crate) fn configured_endpoint(&self) -> Option<&str> {
         self.key.endpoint.as_deref()

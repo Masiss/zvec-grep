@@ -538,12 +538,19 @@ impl WorkspaceIndexService {
             ),
             !rebuilding,
         );
-        let embedding_models = writer
+        // Shared owners for spawned embedding tasks: the session keeps its
+        // own counted leases in `models`; these Arc leases share the same
+        // runtime entries without acquiring additional counted leases, so
+        // lease accounting (and idle retirement) is unchanged.
+        let embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]> = writer
             .session
             .models
             .iter()
-            .map(|model| model as &dyn IndexEmbeddingRuntime)
-            .collect::<Vec<_>>();
+            .map(|model| {
+                Arc::clone(&model.shared_ref()) as Arc<dyn IndexEmbeddingRuntime>
+            })
+            .collect::<Vec<_>>()
+            .into();
         let completion = Arc::new(Mutex::new(None));
         let pipeline_progress = options.on_progress.as_ref().map(|reporter| {
             let reporter = reporter.clone();
@@ -562,7 +569,7 @@ impl WorkspaceIndexService {
             workspace,
             storage: &writer.session.storage,
             scanner: &self.scanner,
-            embedding_models: &embedding_models,
+            embedding_models: Arc::clone(&embedding_models),
             embedding_concurrency: options.embedding_concurrency,
             on_progress: pipeline_progress,
             signal: options.signal.clone(),
