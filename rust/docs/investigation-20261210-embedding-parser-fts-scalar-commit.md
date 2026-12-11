@@ -574,3 +574,99 @@ seal are unchanged, pinning the machine as comparable. A debug-profile
 harness run completed first at 1,235s; the inflation is profile-only
 (native seal identical at ~64s in both), confirming §11 used release.
 Artifacts: `~/.cache/zvec-grep/fts-bench/e2e-release.log`.
+
+## 14. Tokenizer decision (code), parser verdict, arena experiment, final e2e
+
+### 14.1 Parser investigation
+
+Micro-benchmarks (release): `Parser::new` + `set_language` = 0.4us/op;
+grammars are static compiled `LANGUAGE` constants (no per-file loading);
+parse throughput 3.3 MB/s (308KB C# file) to 5.7-6.5 MB/s (1.4MB JS
+bundle) — normal tree-sitter GLR territory, cost proportional to bytes.
+Per-thread parser pooling (commit `dd718a42`, keyed by (format, jsx))
+saves ~6% of parse time by keeping parser-internal pools warm. No other
+parser pathology found; incremental parse for the update path remains a
+future option (not applicable to fresh rebuilds).
+
+### 14.2 Tokenizer comparison (measured, not assumed)
+
+Probes: cppjieba QuerySegment (production config), zvec StandardTokenizer
+via zg A/B, ICU 78 word-break (host probe), Rust `unicode-segmentation`.
+
+- **jieba**: Vietnamese with diacritics is shredded (`Nguyễn` ->
+  `[Nguy][ễ][n]`) because the Chinese dictionary/HMM has no Vietnamese —
+  search only works by symmetric shredding, with single-character tokens
+  diluting BM25. Japanese query `形態素` missed entirely in zg A/B.
+  Every punctuation mark becomes an indexed token. English/code ASCII
+  handling is good (letter runs whole, dotted paths split).
+- **Standard (zvec UAX#29)**: Vietnamese/Korean/Japanese(phrase)/
+  Chinese(phrase) all hit; `snake_case_value` whole; but UAX#29
+  MidLetter/MidNumLet rules glue dotted paths into one token
+  (`DbContext.Users.FindAsync`), so member-name queries miss.
+- **ICU**: best quality everywhere (dictionary segmentation for ja/zh,
+  whole Vietnamese syllables, whole snake_case), but adopting it means
+  a heavy dynamic dependency in a deliberately static SDK.
+- **Rust unicode-segmentation**: same profile as Standard (vi/ko/code
+  good, ja/zh per-character).
+
+zg A/B on a 15-query i18n battery (vi/ko/ja/zh/code/dotted/quoted):
+jieba 11/12 on the original 12 (missed `形態素`), standard 11/12
+(missed `DbContext`), **code 15/15**. Subset (677 files) commit stage:
+jieba 12.50s vs standard 5.57s vs code ~5.6-6.0s (interleaved runs);
+RSS 862MB (jieba) vs 629MB (standard).
+
+### 14.3 CodeTokenizer (patches 0014+0015, profile stages G+H)
+
+New `"code"` tokenizer sharing StandardTokenizer's decode, Unicode
+property tables, scanners and emission machinery in one translation
+unit; the only behavioral delta is in `punctuation_connects`: under
+`kCode`, MidLetter/MidNumLet no longer join letter sequences (dotted
+paths and `::` namespaces break), while numeric-internal
+`.`/`,`/`'` still connect (`3.14159`, `1,000.5` whole), single quote
+between letters still connects (`don't`, `rock'n'roll`), and quote
+delimiters (`'quoted-string'`) break naturally because the far side is
+not a letter. Underscore (ExtendNumLet) joining unchanged.
+`FTS_CONFIG.tokenizer` switched `jieba` -> `code` (commit `3487c908`);
+existing indexes must be rebuilt. Stage H fixes a fall-through bug in
+the rewritten `punctuation_connects` (Hebrew double-quote rule) found
+in self-review. A jieba ASCII fast-path prototype (token-stream
+identical on 27,595 valid-UTF-8 files) was implemented and then
+discarded when the direction changed to `code`; saved at
+`/tmp/jieba-fastpath-stageG-candidate.patch` for reference.
+
+### 14.4 CSR arena experiment (subagent-built, reverted)
+
+Flat arena collection + reverse-DP subtree flags
+(`contains_function_declarator/class_body/function_value`) feeding
+should-index/classify via `Option<SubtreeFlags>` (outline keeps legacy
+searches). Extraction suite 75/75. Interleaved subset A/B vs recursive
+(2 runs each, parse as load gauge): raw ast_walk -18% but
+parse-normalized ~+6% (noise/order effects); js_facts only ~-5%
+normalized because the exported-object scan, not `has_function_value`,
+dominates that bucket. Verdict: neutral with added complexity (per-file
+HashMap, retained ERROR pre-scan) — reverted, same discipline as the
+flat/iterative experiments. A future variant would need DP for
+exported-object membership itself; ceiling at Ricons scale is js_facts
+23s of 519s wall, so not pursued now.
+
+### 14.5 SIGBUS episode (indexing suite)
+
+`pipelines::indexing` SIGBUSed in `abandoned_rebuild_...` repeatedly
+during a window of extreme concurrent load (subagent cargo builds +
+two Docker SDK builds + browser). Bisected: passes alone; fails in
+suite with stage-G lib + jieba config + pooling disabled; passes with
+stage-F lib; passes 2x in subset and full-suite (112) with stage-G+H
+lib in calm conditions. Conclusion: most consistent with a RocksDB
+mmap/file-lifecycle race under heavy concurrent IO load, not with the
+tokenizer refactor (which cannot produce SIGBUS from the jieba path).
+Monitor: if it recurs in calm conditions, re-bisect against stage F.
+
+### 14.6 Final e2e (release harness, code tokenizer, SDK stage G+H)
+
+pass **483.6s** (baseline 482.1s; earlier rerun 519.5s under load 11;
+this run load ~14) — wall indistinguishable from baseline within
+single-run variance. Commit 184.2s (vs 265.9s rerun, 221.2s baseline),
+embedding aggregate 362.2s, prepare 216.1s (parse 67.2s load-inflated),
+ast_walk 94.6s, optimize 62.6s. Entities identical 1,166,508.
+SDK: sha256 `490520c8...`, stamp `linux-x86_64-e3f56fe5...`, patches
+0001-0015, profile stage H.

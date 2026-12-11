@@ -578,3 +578,35 @@ env -u ZVEC_PI_OBSERVABILITY -u ZVEC_GREP_OBSERVABILITY_HOME \
 None until the owner picks from §10.8. When picked: implement in logical
 commits, focused tests during work, **build binaries with `--bin zg`**,
 rebuild+benchmark after native changes, per standing instructions.
+
+---
+
+## 11. Addendum (later same night): tokenizer decision executed, arena rejected
+
+Supersedes section 10.8 decisions 2 (partially) and the "exact next
+action" line. State: `main` 30 commits ahead of `origin/main` including
+this docs commit; tree clean except profile/build-clone internals.
+SDK: `490520c8...` (stamp `e3f56fe5`), patches 0001-0015, profile
+stage H (`948` lineage: stage G `949f0d5` CodeTokenizer + stage H
+Hebrew fall-through fix). Commits since section 10: `27606413` (this
+handoff) -> `01eb986e` (e2e rerun docs) -> `dd718a42` (parser pooling)
+-> `4f13d581` (patches 0014+0015) -> `3487c908` (FTS_CONFIG = "code").
+
+Resolved by measurement + owner direction ("algorithm before hardware"):
+FTS tokenizer is now `code` (not jieba, not standard) — see
+investigation §14 for the full comparison. CSR-arena walk was built by
+a subagent, benchmarked interleaved, found neutral, and reverted;
+recursive walk + ChildScan + JS-facts dedupe stands. Parser pooling
+landed (+~6% parse). Suite SIGBUS episode documented in §14.5 —
+believed load-related mmap race, monitor.
+
+Still open (owner picks): push 30 commits? parallel extraction
+(design §10.6a) vs driver decoupling; scalar L2 measure-or-build;
+engine_storage 4 failures (§10.5, unchanged); sudo cleanup of
+`rc4-native-sdk-20261207`. E2E methodology note: always
+`cargo test --release` for harness numbers comparable to §11/§13/§14
+(debug harness read 1,235s on identical code).
+
+### Exact next authorized action
+
+None until the owner picks from the open list above.
