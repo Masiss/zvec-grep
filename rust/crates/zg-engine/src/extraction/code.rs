@@ -2833,6 +2833,85 @@ public class Service {
         assert!(text.contains("BROKEN_TOKEN_XYZZY"));
     }
 
+    /// Equivalence gate for the arena-native experiment: dumps, for every
+    /// extracted entity, one canonical JSONL line (relative path, byte
+    /// range, serialized metadata). Run twice (baseline branch and arena
+    /// branch) over the same root and diff the outputs; they must be
+    /// byte-identical. Env-gated, no-op without the variables.
+    ///
+    /// ZG_SNAPSHOT_ROOT=/path/to/root ZG_SNAPSHOT_OUT=/tmp/snap.jsonl \
+    ///   cargo test -p zg-engine --lib dump_entity_metadata_snapshot
+    #[test]
+    fn dump_entity_metadata_snapshot() {
+        let (Ok(root), Ok(out)) = (
+            std::env::var("ZG_SNAPSHOT_ROOT"),
+            std::env::var("ZG_SNAPSHOT_OUT"),
+        ) else {
+            return;
+        };
+        let root = std::path::PathBuf::from(root);
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if entry.file_name() != ".zvec-grep" && entry.file_name() != ".git" {
+                        stack.push(path);
+                    }
+                } else {
+                    files.push(path);
+                }
+            }
+        }
+        files.sort();
+        let mut lines: Vec<String> = Vec::new();
+        for path in &files {
+            let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let Some(format) = FileFormat::ALL
+                .iter()
+                .copied()
+                .find(|f| f != &FileFormat::Unknown && f.extensions().iter().any(|e| file_name.ends_with(&format!(".{e}"))))
+            else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(path) else { continue };
+            let relative = path
+                .strip_prefix(&root)
+                .unwrap_or(path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let source = super::super::TextSource {
+                relative_path: crate::domain::SourcePath::new(&relative)
+                    .expect("relative path"),
+                formats: vec![format],
+                text,
+            };
+            let mut profile = ExtractionProfile::default();
+            let Ok(extracted) =
+                extract_for_indexing(&source, ChunkOptions::default(), &mut profile)
+            else {
+                lines.push(format!("{{\"path\":{},\"error\":true}}", serde_json::to_string(&relative).unwrap()));
+                continue;
+            };
+            for entity in &extracted.fragments {
+                let metadata = entity
+                    .metadata
+                    .as_ref()
+                    .map(|m| serde_json::to_value(m).expect("metadata json"));
+                lines.push(format!(
+                    "{{\"metadata\":{},\"path\":{},\"range\":{}}}",
+                    serde_json::to_string(&metadata).unwrap(),
+                    serde_json::to_string(&relative).unwrap(),
+                    serde_json::to_string(&entity.source_range).unwrap(),
+                ));
+            }
+        }
+        lines.sort();
+        std::fs::write(&out, lines.join("\n") + "\n").expect("write snapshot");
+    }
+
     #[test]
     fn unsupported_and_declaration_free_code_fall_back_to_plain_text() {
         for source in [
