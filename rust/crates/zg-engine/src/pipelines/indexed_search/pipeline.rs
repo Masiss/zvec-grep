@@ -220,6 +220,11 @@ pub(crate) async fn search_workspace_index(
         ));
     }
     let total_started = Instant::now();
+    let profiler = crate::profiling::Profiler::from_env(
+        "indexed_search",
+        serde_json::json!({"kind": "workspace_index"}),
+    );
+    let _operation = profiler.as_ref().map(|p| p.start("indexed_search", None));
     let plan_started = Instant::now();
     let routes = resolve_routes(&plan.routes)?;
     validate_modified_range(&plan)?;
@@ -385,19 +390,29 @@ pub(crate) async fn search_workspace_index(
     );
     let ranking_duration = ranking_started.elapsed();
 
+    let timings = vec![
+        timing("search_plan", plan_duration),
+        timing("search_filter", filter_duration),
+        timing("query_embedding", embedding_duration),
+        timing("recall", recall_duration),
+        timing("fusion", fusion_duration),
+        timing("load_results", load_duration),
+        timing("ranking", ranking_duration),
+        timing("search_total", total_started.elapsed()),
+    ];
+    if let Some(profiler) = &profiler {
+        for entry in &timings {
+            profiler.record_accumulated(
+                &entry.name,
+                std::time::Duration::from_micros(entry.duration_micros),
+                entry.count.unwrap_or(1),
+            );
+        }
+    }
     Ok(SearchPlanResult {
         routes,
         hits,
-        timings: vec![
-            timing("search_plan", plan_duration),
-            timing("search_filter", filter_duration),
-            timing("query_embedding", embedding_duration),
-            timing("recall", recall_duration),
-            timing("fusion", fusion_duration),
-            timing("load_results", load_duration),
-            timing("ranking", ranking_duration),
-            timing("search_total", total_started.elapsed()),
-        ],
+        timings,
     })
 }
 

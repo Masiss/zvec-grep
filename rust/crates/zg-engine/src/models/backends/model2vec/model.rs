@@ -226,6 +226,22 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
         options: EmbeddingOptions,
     ) -> Result<EmbeddingResult, ModelError> {
         validate_inputs(&self.info, inputs)?;
+        let profiler = crate::profiling::Profiler::from_env(
+            "model2vec_embed",
+            serde_json::json!({
+                "operation": "model2vec_embed",
+                "model": self.entry.model,
+                "repo": self.entry.repo,
+                "dimension": self.entry.dimension,
+                "normalize": self.entry.normalize,
+                "max_input_tokens": self.entry.max_input_tokens,
+                "max_batch_size": self.entry.max_batch_size
+            }),
+        );
+        let _profile_span = profiler.as_ref().map(|p| p.start("model2vec_embed", None));
+        if let Some(profiler) = &profiler {
+            profiler.counter("model2vec_input_count", inputs.len() as u64);
+        }
         let loaded = self
             .ensure_loaded(options.on_progress, options.signal.as_ref())
             .await?;

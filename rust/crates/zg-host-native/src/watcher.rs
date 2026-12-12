@@ -33,6 +33,19 @@ use crate::{
     change_set::ChangeSet,
 };
 
+/// Low-cardinality watcher measurement; deliberately excludes filesystem identifiers.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WatcherEvent {
+    pub stage: &'static str,
+    pub duration_ns: Option<u64>,
+    pub counter: Option<(&'static str, u64)>,
+}
+
+/// Implementations must be nonblocking. Return false when an event cannot be accepted.
+pub trait WatcherObserver: Send + Sync {
+    fn try_record(&self, event: WatcherEvent) -> bool;
+}
+
 const DEFAULT_RAW_EVENT_CAPACITY: usize = 4_096;
 const DEFAULT_BATCH_CAPACITY: usize = 16;
 
@@ -66,9 +79,10 @@ impl Default for NativeWatcherConfig {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct NativeWatcherFactory {
     config: NativeWatcherConfig,
+    observer: Option<Arc<dyn WatcherObserver>>,
 }
 
 impl NativeWatcherFactory {
@@ -76,12 +90,19 @@ impl NativeWatcherFactory {
     pub fn new() -> Self {
         Self {
             config: NativeWatcherConfig::default(),
+            observer: None,
         }
     }
 
     #[must_use]
     pub fn with_config(mut self, config: NativeWatcherConfig) -> Self {
         self.config = config;
+        self
+    }
+
+    #[must_use]
+    pub fn with_observer(mut self, observer: Arc<dyn WatcherObserver>) -> Self {
+        self.observer = Some(observer);
         self
     }
 }
@@ -166,6 +187,7 @@ impl WorkspaceWatcherFactoryPort for NativeWatcherFactory {
             overflowed,
             overflow_notify,
             batch_sender,
+            observer: self.observer.clone(),
             close: close.clone(),
         }));
         Ok(Arc::new(NativeWatchSession {
@@ -276,6 +298,7 @@ struct WatchLoop {
     overflowed: Arc<AtomicBool>,
     overflow_notify: Arc<Notify>,
     batch_sender: mpsc::Sender<WorkspaceChangeBatch>,
+    observer: Option<Arc<dyn WatcherObserver>>,
     close: CancellationToken,
 }
 
@@ -378,6 +401,7 @@ async fn watch_loop(mut state: WatchLoop) {
             }
             Some(request) = state.flush_receiver.recv(), if pending_flush.is_none() => {
                 pending_flush = Some(request.acknowledge);
+                record_watcher_event(&state.observer, "watcher.flush");
                 if !request.reconcile {
                     continue;
                 }
@@ -400,6 +424,7 @@ async fn watch_loop(mut state: WatchLoop) {
                 max_wait_deadline = None;
             }
             () = sleep_until_option(reconcile_deadline) => {
+                record_watcher_event(&state.observer, "watcher.reconcile");
                 refresh_registration = true;
                 changes.require_full_rescan();
                 schedule_flush(&state.config, &mut debounce_deadline, &mut max_wait_deadline);
@@ -483,6 +508,9 @@ async fn watch_loop(mut state: WatchLoop) {
                         }).await;
                         match result {
                             Ok((watcher, Ok(event_changes))) => {
+                                if !event_changes.is_empty() {
+                                    record_watcher_event(&state.observer, "watcher.coalesce");
+                                }
                                 state.watcher = watcher;
                                 for change in event_changes {
                                     changes.add(change);
@@ -1242,6 +1270,16 @@ fn schedule_flush(
     max_wait_deadline.get_or_insert(now + config.max_wait);
 }
 
+fn record_watcher_event(observer: &Option<Arc<dyn WatcherObserver>>, stage: &'static str) {
+    if let Some(observer) = observer {
+        let _ = observer.try_record(WatcherEvent {
+            stage,
+            duration_ns: None,
+            counter: None,
+        });
+    }
+}
+
 async fn flush_changes(
     changes: &mut ChangeSet,
     sender: &mpsc::Sender<WorkspaceChangeBatch>,
@@ -1310,6 +1348,24 @@ fn lock_task(
 mod tests {
     use super::*;
     use crate::PathPolicy;
+
+    struct TestObserver(AtomicUsize);
+
+    impl WatcherObserver for TestObserver {
+        fn try_record(&self, _event: WatcherEvent) -> bool {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            true
+        }
+    }
+
+    #[test]
+    fn watcher_observer_is_default_off_and_receives_events_when_configured() {
+        let disabled: Option<Arc<dyn WatcherObserver>> = None;
+        record_watcher_event(&disabled, "watcher.flush");
+        let observer = Arc::new(TestObserver(AtomicUsize::new(0)));
+        record_watcher_event(&Some(observer.clone()), "watcher.flush");
+        assert_eq!(observer.0.load(Ordering::Relaxed), 1);
+    }
     use notify::event::{AccessKind, AccessMode, CreateKind, Flag};
     use std::sync::atomic::AtomicUsize;
 

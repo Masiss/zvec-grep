@@ -14,6 +14,7 @@ mod file_selection;
 mod lexical;
 mod models;
 mod pipelines;
+pub mod profiling;
 mod service;
 mod storage;
 mod utils;
@@ -38,6 +39,29 @@ pub const INDEX_FORMAT_VERSION: u32 = workspace::CURRENT_INDEX_VERSION;
 pub struct EngineRuntimeSnapshot {
     pub loaded_models: usize,
     pub active_model_leases: usize,
+}
+
+/// Forwards watcher stage events into a profiling receipt. Stage-only events
+/// become counters; events carrying a duration are imported as accumulated
+/// timings so the receipt semantics stay honest about what was measured.
+struct WatcherProfileObserver(std::sync::Arc<profiling::Profiler>);
+
+impl zg_host_native::WatcherObserver for WatcherProfileObserver {
+    fn try_record(&self, event: zg_host_native::WatcherEvent) -> bool {
+        if let Some(duration_ns) = event.duration_ns {
+            let count = event.counter.map_or(1, |(_, value)| value);
+            self.0.record_accumulated(
+                event.stage,
+                std::time::Duration::from_nanos(duration_ns),
+                count,
+            );
+        } else if let Some((name, value)) = event.counter {
+            self.0.counter(name, value);
+        } else {
+            self.0.counter(event.stage, 1);
+        }
+        true
+    }
 }
 
 /// Reusable zvec-grep engine. One instance may serve multiple workspaces.
@@ -169,7 +193,17 @@ impl ZvecGrep {
             .workspace_index
             .ok_or_else(|| EngineError::invalid_argument("workspace configuration is missing"))?;
         let root = file_selection::ScanPolicy::root_spec(&workspace.root, &workspace.scan)?;
-        zg_host_native::NativeWatcherFactory::default()
+        let factory = zg_host_native::NativeWatcherFactory::default();
+        let factory = match profiling::Profiler::from_env(
+            "watcher",
+            serde_json::json!({"operation": "watch_workspace"}),
+        ) {
+            Some(profiler) => factory.with_observer(std::sync::Arc::new(WatcherProfileObserver(
+                std::sync::Arc::new(profiler),
+            ))),
+            None => factory,
+        };
+        factory
             .watch(&zg_host_native::WatchRequest { root }, control)
             .await
             .map_err(pipelines::indexing::pipeline::map_host_error)

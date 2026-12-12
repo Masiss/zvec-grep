@@ -33,6 +33,16 @@ use zg_host_native::{
     WorkspaceWatchSessionPort, WorkspaceWatcherFactoryPort,
 };
 
+fn lifecycle_profiler() -> Option<zg_engine::profiling::Profiler> {
+    zg_engine::profiling::Profiler::from_env("daemon_lifecycle", serde_json::json!({}))
+}
+
+fn record_lifecycle_receipt(stage: &'static str) {
+    if let Some(profiler) = lifecycle_profiler() {
+        let _profile = profiler.start(stage, None);
+    }
+}
+
 fn record_observability(event: &str, fields: serde_json::Value) {
     if zg_observability::enabled() {
         zg_observability::emit("runtime", event, fields);
@@ -40,6 +50,7 @@ fn record_observability(event: &str, fields: serde_json::Value) {
 }
 
 fn record_watcher_batch(root: &Path, changes: usize, job_id: uuid::Uuid, rescan: bool) {
+    record_lifecycle_receipt("watcher.batch");
     record_observability(
         "runtime.watcher_batch",
         serde_json::json!({
@@ -445,6 +456,10 @@ impl WorkspaceRuntimeManager {
         wait: bool,
         preserve_signal_for_detached: bool,
     ) -> Result<RuntimeIndexSubmission, WorkspaceRuntimeError> {
+        let profiler = lifecycle_profiler();
+        let _profile = profiler
+            .as_ref()
+            .map(|profiler| profiler.start("runtime.startup", None));
         if self.inner.closed.load(Ordering::Acquire) {
             return Err(WorkspaceRuntimeError::Scheduler(SchedulerError::Closed));
         }
@@ -578,6 +593,10 @@ impl WorkspaceRuntimeManager {
         mut options: IndexOptions,
         wait: bool,
     ) -> Result<bool, EngineError> {
+        let profiler = lifecycle_profiler();
+        let _profile = profiler
+            .as_ref()
+            .map(|profiler| profiler.start("runtime.reconcile", None));
         let root = canonical_root(options.root.as_deref())
             .map_err(WorkspaceRuntimeError::into_engine_error)?;
         let runtime = self.runtime(root.clone(), &options)?;
@@ -1041,6 +1060,10 @@ impl WorkspaceRuntimeManager {
         runtime: Arc<WorkspaceRuntime>,
         completed: Option<(uuid::Uuid, IndexOptions)>,
     ) -> Result<(), WorkspaceRuntimeError> {
+        let profiler = lifecycle_profiler();
+        let _profile = profiler
+            .as_ref()
+            .map(|profiler| profiler.start("watcher.start", None));
         if self.inner.closed.load(Ordering::Acquire) {
             return Ok(());
         }
@@ -1128,6 +1151,10 @@ impl WorkspaceRuntimeManager {
     }
 
     async fn stop_watching(&self, canonical_root: &Path) -> Result<(), WorkspaceRuntimeError> {
+        let profiler = lifecycle_profiler();
+        let _profile = profiler
+            .as_ref()
+            .map(|profiler| profiler.start("watcher.stop", None));
         let runtime = lock(&self.inner.runtimes).get(canonical_root).cloned();
         let Some(runtime) = runtime else {
             return Ok(());

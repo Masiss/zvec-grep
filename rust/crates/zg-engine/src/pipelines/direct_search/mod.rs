@@ -21,6 +21,7 @@ use crate::{
         LexicalSearchService,
         types::{LexicalCoverage, LexicalOptions, LexicalSearchReply, LexicalSearchRequest},
     },
+    profiling::Profiler,
 };
 
 use self::structure::{
@@ -62,6 +63,8 @@ impl DirectSearchService {
         options: ContextOptions,
         selected_files: Option<(Vec<PathBuf>, usize)>,
     ) -> EngineResult<ContextResult> {
+        let profiler = Profiler::from_env("direct_search", serde_json::json!({"kind": "context"}));
+        let _operation = profiler.as_ref().map(|p| p.start("direct_search", None));
         let root = std::path::absolute(options.root.as_deref().unwrap_or_else(|| Path::new(".")))
             .map_err(|error| {
             EngineError::from_io("failed to resolve workspace root", &error)
@@ -106,6 +109,9 @@ impl DirectSearchService {
             },
         };
         let mut reply = self.lexical.search(&root, &request).await?;
+        if let Some(profiler) = &profiler {
+            profiler.counter("direct_search.matches", reply.matches.len() as u64);
+        }
         let structure_started = Instant::now();
         let enrichment = structure_file_limit.map(|file_limit| {
             enrich_lexical_matches_with_structure(
@@ -128,6 +134,15 @@ impl DirectSearchService {
                 duration_micros: duration.as_micros().try_into().unwrap_or(u64::MAX),
                 count: None,
             });
+        }
+        if let Some(profiler) = &profiler {
+            for entry in &result.diagnostics.timings {
+                profiler.record_accumulated(
+                    &entry.name,
+                    std::time::Duration::from_micros(entry.duration_micros),
+                    entry.count.unwrap_or(1),
+                );
+            }
         }
         Ok(result)
     }

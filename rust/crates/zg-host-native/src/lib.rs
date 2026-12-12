@@ -14,4 +14,4 @@ pub use api::{
 };
 pub use error::{HostError, HostErrorSite};
 pub use scanner::NativeScanner;
-pub use watcher::{NativeWatcherConfig, NativeWatcherFactory};
+pub use watcher::{NativeWatcherConfig, NativeWatcherFactory, WatcherEvent, WatcherObserver};
