@@ -12,10 +12,11 @@ use async_trait::async_trait;
 use futures_util::{StreamExt, stream::FuturesUnordered};
 use tokio::task::JoinHandle;
 
-/// Running embedding batches on the blocking pool, oldest first. See
-/// `push_embedding` for why these are not runtime tasks.
+/// Running embedding batches on the blocking pool. See `push_embedding`
+/// for why these are not runtime tasks. Completion order does not matter:
+/// commits are per-file independent.
 type RunningEmbeddings =
-    std::collections::VecDeque<JoinHandle<Result<EmbeddingBatchOutcome, ModelError>>>;
+    FuturesUnordered<JoinHandle<Result<EmbeddingBatchOutcome, ModelError>>>;
 use serde_json::json;
 
 use super::resource_profile;
@@ -1094,7 +1095,7 @@ async fn index_candidates(
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
 ) -> Result<IndexWriteStats, EngineError> {
-    let mut running: RunningEmbeddings = std::collections::VecDeque::new();
+    let mut running: RunningEmbeddings = FuturesUnordered::new();
     let result = index_candidates_inner(
         context,
         control,
@@ -1131,6 +1132,9 @@ struct RunState<'a, 'context> {
     sink: CommitSink,
     scheduler: Arc<EmbeddingScheduler>,
     running: &'a mut RunningEmbeddings,
+    /// Per-kind model routes, built lazily on first prepare and reused for
+    /// the whole pass instead of re-resolving per file.
+    routes: Option<Arc<HashMap<ContentKind, String>>>,
     batch: Vec<PreparedFile>,
     batch_fragments: usize,
     model_prepared: &'a mut bool,
@@ -1270,11 +1274,12 @@ impl<'a, 'context> RunState<'a, 'context> {
     async fn next_outcome(
         &mut self,
     ) -> Option<Result<EmbeddingBatchOutcome, ModelError>> {
-        match self.running.pop_front()?.await {
-            Ok(outcome) => Some(outcome),
-            Err(join_error) => Some(Err(
+        match self.running.next().await {
+            Some(Ok(outcome)) => Some(outcome),
+            Some(Err(join_error)) => Some(Err(
                 ModelError::internal(format!("embedding task failed: {join_error}")).shared(),
             )),
+            None => None,
         }
     }
 
@@ -1316,6 +1321,7 @@ async fn index_candidates_inner<'context>(
         ),
         scheduler: Arc::clone(&scheduler),
         running,
+        routes: None,
         batch: Vec::new(),
         batch_fragments: 0,
         model_prepared,
@@ -1383,7 +1389,15 @@ async fn run_candidate_loop(
         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
             Err(error)
         } else {
-            prepare_candidate(context, control, candidate, &mut *state.metrics).await
+            let routes = match &state.routes {
+                Some(routes) => Arc::clone(routes),
+                None => {
+                    let routes = Arc::new(embedding_routes(context)?);
+                    state.routes = Some(Arc::clone(&routes));
+                    routes
+                }
+            };
+            prepare_candidate(context, control, candidate, &routes, &mut *state.metrics).await
         };
         state
             .metrics
@@ -1528,14 +1542,13 @@ fn push_embedding(
     // (the model also spawn_blockings its inference internally). Admission
     // is unchanged — the scheduler semaphore inside embed_with_retry still
     // bounds concurrent model calls, and the driver still bounds in-flight
-    // batches via drain_one_if_full/drain_all. Outcomes are awaited
-    // oldest-first; completion order across batches does not matter because
-    // commits are per-file independent.
+    // batches via drain_one_if_full/drain_all. Completion order does not
+    // matter because commits are per-file independent.
     let model = Arc::clone(&context.embedding_models[0]);
     let signal = context.signal.clone();
     let progress = context.on_progress.clone();
     let runtime = tokio::runtime::Handle::current();
-    running.push_back(tokio::task::spawn_blocking(move || {
+    running.push(tokio::task::spawn_blocking(move || {
         runtime.block_on(async move {
             embed_prepared_files_owned(files, model, signal, progress, scheduler, fresh_build)
                 .await
@@ -1544,9 +1557,7 @@ fn push_embedding(
 }
 
 async fn drain_embedding_futures(running: &mut RunningEmbeddings) {
-    while let Some(handle) = running.pop_front() {
-        let _ = handle.await;
-    }
+    while running.next().await.is_some() {}
 }
 
 #[expect(
@@ -2280,6 +2291,7 @@ async fn prepare_candidate(
     context: &IndexingContext<'_>,
     control: &TaskControl,
     candidate: IndexCandidate,
+    routes: &Arc<HashMap<ContentKind, String>>,
     metrics: &mut Metrics,
 ) -> Result<PreparedCandidate, EngineError> {
     let read_started = Instant::now();
@@ -2298,7 +2310,7 @@ async fn prepare_candidate(
     // sequential: the driver awaits each file before preparing the next.
     // Without owned handles (unit tests) it runs inline as before.
     if let Some(storage_arc) = &context.commit_storage {
-        let routes = Arc::new(embedding_routes(context)?);
+        let routes = Arc::clone(routes);
         let embedding_models = Arc::clone(&context.embedding_models);
         let storage = Arc::clone(storage_arc);
         let (result, scratch) = tokio::task::spawn_blocking(move || {
@@ -2324,13 +2336,12 @@ async fn prepare_candidate(
         metrics.merge(scratch);
         return result;
     }
-    let routes = embedding_routes(context)?;
     prepare_candidate_cpu(
         &candidate,
         file,
         source_bytes,
         &context.embedding_models,
-        &routes,
+        routes,
         context.storage,
         metrics,
     )

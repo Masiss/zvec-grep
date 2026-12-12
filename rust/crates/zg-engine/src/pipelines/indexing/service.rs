@@ -119,6 +119,7 @@ impl WorkspaceIndexService {
         mut options: IndexOptions,
     ) -> Result<IndexResult, EngineError> {
         resource_profile::snapshot("service_index_start", json!({}));
+        let service_started = std::time::Instant::now();
         normalize_model_paths(&mut options)?;
         let requested_root = resolve_directory(options.root.as_deref())?;
         let layout = WorkspaceLayout::new(requested_root.join(".zvec-grep"))?;
@@ -250,6 +251,14 @@ impl WorkspaceIndexService {
             source_before_index.as_deref(),
             &options,
         )?;
+        resource_profile::snapshot(
+            "service_clean_scan_ready",
+            json!({
+                "elapsed_us": service_started.elapsed().as_micros(),
+                "eligible": clean_scan_eligible,
+                "rebuilding": rebuilding,
+            }),
+        );
         // Read-only no-op preflight: when the workspace configuration matches the
         // active manifest and nothing durable is owed, a pass that would change
         // no file state must not open native storage read-write, flush, optimize
@@ -300,6 +309,10 @@ impl WorkspaceIndexService {
                     options.signal.as_ref(),
                 );
             }
+            resource_profile::snapshot(
+                "service_noop_done",
+                json!({"elapsed_us": service_started.elapsed().as_micros()}),
+            );
             report_index_completion(&options, None);
             return Ok(result);
         }
@@ -321,7 +334,13 @@ impl WorkspaceIndexService {
         } else {
             freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await
         };
-        resource_profile::snapshot("service_run_index_start", json!({"rebuilding": rebuilding}));
+        resource_profile::snapshot(
+            "service_run_index_start",
+            json!({
+                "elapsed_us": service_started.elapsed().as_micros(),
+                "rebuilding": rebuilding,
+            }),
+        );
         let result = self
             .run_index(
                 &workspace,
@@ -333,7 +352,11 @@ impl WorkspaceIndexService {
             .await;
         resource_profile::snapshot(
             "service_run_index_end",
-            json!({"success": result.is_ok(), "rebuilding": rebuilding}),
+            json!({
+                "elapsed_us": service_started.elapsed().as_micros(),
+                "success": result.is_ok(),
+                "rebuilding": rebuilding,
+            }),
         );
         if result.is_err() && rebuilding {
             let _ = discard_build(&workspace);
@@ -342,7 +365,13 @@ impl WorkspaceIndexService {
         // Every non-fast-path pass publishes, exactly as before. Skipping the
         // manifest rewrite is reserved for the read-only preflight, which has
         // proven that storage and manifest already agree.
-        resource_profile::snapshot("workspace_publish_start", json!({"rebuilding": rebuilding}));
+        resource_profile::snapshot(
+            "workspace_publish_start",
+            json!({
+                "elapsed_us": service_started.elapsed().as_micros(),
+                "rebuilding": rebuilding,
+            }),
+        );
         let published_at = epoch_millis();
         let freshness_after =
             freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await;
@@ -363,7 +392,13 @@ impl WorkspaceIndexService {
             &options,
             source_before_pipeline.as_deref(),
         )?;
-        resource_profile::snapshot("workspace_publish_end", json!({"rebuilding": rebuilding}));
+        resource_profile::snapshot(
+            "workspace_publish_end",
+            json!({
+                "elapsed_us": service_started.elapsed().as_micros(),
+                "rebuilding": rebuilding,
+            }),
+        );
         report_index_completion(&options, completed);
         Ok(indexed)
     }
@@ -515,6 +550,7 @@ impl WorkspaceIndexService {
         options: &IndexOptions,
         home_lock: Arc<LockGuard>,
     ) -> Result<((IndexResult, Option<freshness_probe::TreeDigest>), Option<IndexProgress>), EngineError> {
+        let run_index_started = std::time::Instant::now();
         // No-op passes return before this point. Any call here is a real write,
         // so the conservative accelerator/legacy-auto contract applies.
         Self::ensure_incremental_write_is_safe(workspace, rebuilding)?;
@@ -552,7 +588,11 @@ impl WorkspaceIndexService {
         }
         resource_profile::snapshot(
             "storage_opened",
-            json!({"fresh_generation": fresh_generation, "storage_is_empty": storage_is_empty}),
+            json!({
+                "elapsed_us": run_index_started.elapsed().as_micros(),
+                "fresh_generation": fresh_generation,
+                "storage_is_empty": storage_is_empty,
+            }),
         );
         let writer = self.writers.register(
             crate::pipelines::indexed_search::writer::WriterSession::new(
