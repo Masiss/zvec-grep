@@ -1130,7 +1130,7 @@ impl<'a, 'context> RunState<'a, 'context> {
     /// never closed under an in-flight write.
     async fn settle_commits(&mut self) -> Result<(), EngineError> {
         self.sink
-            .settle_inflight(
+            .settle_all_inflight(
                 self.context,
                 &*self.diff,
                 self.progress_base,
@@ -1572,6 +1572,12 @@ impl CommitMode {
 /// one flush is in flight at a time, preserving the store's sequential
 /// bulk-ingest contract. Without an owned handle (unit tests) the sink falls
 /// back to writing synchronously on the driver.
+/// Background flushes that may be handed to the writer ahead of settlement.
+/// Two slots let the driver fill the next batch while the previous one is
+/// still writing; the store's own write lock keeps native calls sequential
+/// and outcomes are always applied oldest-first.
+const MAX_IN_FLIGHT_FLUSHES: usize = 2;
+
 struct CommitSink {
     mode: CommitMode,
     queue: Vec<PendingFileCommit>,
@@ -1582,7 +1588,7 @@ struct CommitSink {
     queue_rows: usize,
     queue_bytes: usize,
     oldest_queued_at: Option<Instant>,
-    in_flight: Option<InFlightFlush>,
+    in_flight: std::collections::VecDeque<InFlightFlush>,
     storage_arc: Option<Arc<dyn IndexStorage>>,
 }
 
@@ -1604,7 +1610,7 @@ impl CommitSink {
             queue_rows: 0,
             queue_bytes: 0,
             oldest_queued_at: None,
-            in_flight: None,
+            in_flight: std::collections::VecDeque::new(),
             storage_arc,
         }
     }
@@ -1697,11 +1703,12 @@ impl CommitSink {
         budget: &mut Budget,
         reason: &'static str,
     ) -> Result<(), EngineError> {
-        self.settle_inflight(context, diff, progress_base, metrics, stats, budget)
-            .await?;
         if self.queue.is_empty() {
-            budget.drain_commits();
             return Ok(());
+        }
+        if self.in_flight.len() >= MAX_IN_FLIGHT_FLUSHES {
+            self.settle_inflight(context, diff, progress_base, metrics, stats, budget)
+                .await?;
         }
         let oldest_queue_age = self.oldest_queued_at.take().map(|time| time.elapsed());
         let commits = std::mem::take(&mut self.queue);
@@ -1732,7 +1739,7 @@ impl CommitSink {
             let handle = tokio::task::spawn_blocking(move || {
                 commit_bulk_files(&*storage_arc, commits)
             });
-            self.in_flight = Some(InFlightFlush {
+            self.in_flight.push_back(InFlightFlush {
                 handle,
                 files,
                 rows,
@@ -1759,9 +1766,26 @@ impl CommitSink {
         )
     }
 
-    /// Waits for the background flush (if any) and applies its outcomes.
-    /// Called before spawning the next flush and unconditionally before the
-    /// pass returns, so storage is never closed under an in-flight write.
+    /// Waits for every background flush oldest-first and applies outcomes.
+    /// Called unconditionally before the pass returns, so storage is never
+    /// closed under an in-flight write.
+    async fn settle_all_inflight(
+        &mut self,
+        context: &IndexingContext<'_>,
+        diff: &DiffPlan,
+        progress_base: Option<ProgressBase>,
+        metrics: &mut Metrics,
+        stats: &mut IndexWriteStats,
+        budget: &mut Budget,
+    ) -> Result<(), EngineError> {
+        while !self.in_flight.is_empty() {
+            self.settle_inflight(context, diff, progress_base, metrics, stats, budget)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Waits for the oldest background flush and applies its outcomes.
     async fn settle_inflight(
         &mut self,
         context: &IndexingContext<'_>,
@@ -1771,7 +1795,7 @@ impl CommitSink {
         stats: &mut IndexWriteStats,
         budget: &mut Budget,
     ) -> Result<(), EngineError> {
-        let Some(in_flight) = self.in_flight.take() else {
+        let Some(in_flight) = self.in_flight.pop_front() else {
             return Ok(());
         };
         let result = in_flight
