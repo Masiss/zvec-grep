@@ -720,3 +720,47 @@ merge. If segment caps grow large, re-measure before revisiting.
 Largest scalar consumer was fragments.file_name bulk flush (3.47s,
 2.59M entries, range-opt off so no stats) — even eliminating it
 entirely would be <1% wall.
+
+---
+
+## 15. Addendum: native-side profile coverage (stage N measurement)
+
+Stage N timers (native: FTS insert_bulk + bulk_finish, vector
+insert/flush; Rust: phase-2 encode vs write inside bulk_ingest_files)
+were added because the Rust observability timers stop at the FFI
+boundary: index_commit and index_forced_seal_fragments are single
+opaque native calls. Measured on Ricons e2e release (two runs, pass
+513-520s under desktop load ~22; clean-machine reference 364.3s —
+proportions are the signal, absolutes inflated ~1.4x). Entities
+identical 1,166,508 both runs. Measurement patches removed after
+use; dist SDK rebuilt clean (stage K, patches 0001-0018).
+
+Findings:
+
+- **FTS is the largest attributed native segment**: insert_bulk
+  (tokenize + accumulate + spill) 34.4s; bulk_finish (final spill +
+  k-way merge + bitpack + positions) 57.7s — 62% of
+  forced_seal_fragments (93.1s). FTS total ≈ 92s across phases.
+- **Vector is negligible**: inserts buffer into the segment memory
+  store (VectorColumnIndexer::insert never called during ingestion);
+  flush total 1.51s across 44 indexers.
+- **Embedding negligible**: 11.6s aggregate.
+- **Commit split** (index_commit 232.1s): encode_entities 7.5s,
+  write_entities 21.6s, encode_fragments 13.4s, write_fragments
+  **177.7s**. Inside write_fragments, attributed native work is FTS
+  insert 34.4s + scalar flush ~13s; **~130s remains unattributed**
+  inside native insert_docs (Doc conversion + memory-store doc
+  insert incl. text/vector payloads). Next measurement target if
+  commit is pursued: split cAPI convert vs memory-store insert vs
+  segment doc-row write.
+- Seal remainder after FTS finish + scalar (~5.6s) + vector flush:
+  ~28s unattributed (doc-store SST flush + optimize_segments merge).
+- Scalar numbers reproduce stage M (bulk_flush 14.1s, stats 4.1s).
+
+Updated bottleneck ranking: (1) driver-serial prepare 173.5s
+(parse 80.1 + walk 45.9 — parallel extraction attacks this);
+(2) write_fragments native insert 177.7s, mostly unattributed
+convert/memory-store; (3) FTS seal finish 57.7s. Embedding and
+vector are closed questions. Caveat: one timer bug found and fixed
+mid-measurement (encode_fragments first run inflated; discarded).
+++ Second caveat: [[rust-architecture.html]] untracked file untouched.
