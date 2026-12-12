@@ -1316,10 +1316,14 @@ async fn run_candidate_loop(
             candidate.scanned.relative_path.display()
         )));
         let prepare_started = Instant::now();
+        // Captured before the candidate moves into preparation: the error
+        // arms below report against the record/path without it.
+        let candidate_path = candidate.scanned.relative_path.clone();
+        let error_record = candidate.scanned.to_record();
         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
             Err(error)
         } else {
-            prepare_candidate(context, control, &candidate, &mut *state.metrics).await
+            prepare_candidate(context, control, candidate, &mut *state.metrics).await
         };
         state
             .metrics
@@ -1342,7 +1346,7 @@ async fn run_candidate_loop(
                 });
                 state.report(Some(format!(
                     "skipped {}",
-                    candidate.scanned.relative_path.display()
+                    candidate_path.display()
                 )));
                 continue;
             }
@@ -1350,12 +1354,12 @@ async fn run_candidate_loop(
                 return Err(error);
             }
             Err(error) => {
-                let file = candidate.scanned.to_record()?;
+                let file = error_record?;
                 let reason = mark_file_failed(context.storage, &file, "prepare", &error)?;
                 record_file_failed(&mut state.stats, &file, &reason);
                 state.report(Some(format!(
                     "failed {}",
-                    candidate.scanned.relative_path.display()
+                    candidate_path.display()
                 )));
                 continue;
             }
@@ -2123,19 +2127,119 @@ fn prepare_candidate_file(
     Ok(CandidateFileState::Changed(file))
 }
 
+/// Per-kind embedding model references resolved once per file on the
+/// driver, so the CPU preparation stage needs no workspace/descriptor
+/// access. Missing descriptor preserves the historical error.
+fn embedding_routes(
+    context: &IndexingContext<'_>,
+) -> Result<HashMap<ContentKind, String>, EngineError> {
+    let index = context.workspace.index().descriptor().ok_or_else(|| {
+        EngineError::invalid_argument("indexing requires an enabled workspace")
+    })?;
+    let mut routes = HashMap::new();
+    for kind in [ContentKind::Text, ContentKind::Code] {
+        if let Some(info) = index.model_for(kind) {
+            routes.insert(kind, info.model().reference());
+        }
+    }
+    Ok(routes)
+}
+
+fn model_for_kind<'a>(
+    routes: &HashMap<ContentKind, String>,
+    embedding_models: &'a [Arc<dyn IndexEmbeddingRuntime>],
+    kind: ContentKind,
+) -> Result<&'a dyn IndexEmbeddingRuntime, EngineError> {
+    if !matches!(kind, ContentKind::Text | ContentKind::Code) {
+        return Err(EngineError::unsupported(
+            "this version only supports text embedding",
+        ));
+    }
+    let reference = routes.get(&kind).ok_or_else(|| {
+        EngineError::unsupported(format!(
+            "no embedding model configured for {} content",
+            kind.as_str()
+        ))
+    })?;
+    embedding_models
+        .iter()
+        .find(|model| model.info().model().reference() == *reference)
+        .map(|model| &**model)
+        .ok_or_else(|| {
+            EngineError::invalid_argument(format!("embedding runtime is missing for {reference}"))
+        })
+}
+
 async fn prepare_candidate(
     context: &IndexingContext<'_>,
     control: &TaskControl,
-    candidate: &IndexCandidate,
+    candidate: IndexCandidate,
     metrics: &mut Metrics,
 ) -> Result<PreparedCandidate, EngineError> {
     let read_started = Instant::now();
     let source = read_source(context.scanner, control, &candidate.scanned.discovered).await?;
     metrics.record("index_prepare_read_source", read_started.elapsed(), 1);
-    let file = match prepare_candidate_file(candidate, &source.bytes)? {
+    let file = match prepare_candidate_file(&candidate, &source.bytes)? {
         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
         CandidateFileState::Changed(file) => file,
     };
+    let source_bytes = source.bytes;
+    // CPU preparation (decode/extract/bind/fingerprint/reconcile) runs on
+    // the blocking pool when the context carries owned storage/scanner
+    // handles (production). The driver task suspends while it runs, so
+    // Tokio runtime workers stay available for embedding tasks instead of
+    // burning a worker on parse/walk. Preparation remains strictly
+    // sequential: the driver awaits each file before preparing the next.
+    // Without owned handles (unit tests) it runs inline as before.
+    if let Some(storage_arc) = &context.commit_storage {
+        let routes = Arc::new(embedding_routes(context)?);
+        let embedding_models = Arc::clone(&context.embedding_models);
+        let storage = Arc::clone(storage_arc);
+        let (result, scratch) = tokio::task::spawn_blocking(move || {
+            let mut scratch = Metrics {
+                timings: Vec::new(),
+                counters: Vec::new(),
+            };
+            let result = prepare_candidate_cpu(
+                &candidate,
+                file,
+                source_bytes,
+                &embedding_models,
+                &routes,
+                &*storage,
+                &mut scratch,
+            );
+            (result, scratch)
+        })
+        .await
+        .map_err(|error| {
+            EngineError::internal(format!("prepare task failed to join: {error}"))
+        })?;
+        metrics.merge(scratch);
+        return result;
+    }
+    let routes = embedding_routes(context)?;
+    prepare_candidate_cpu(
+        &candidate,
+        file,
+        source_bytes,
+        &context.embedding_models,
+        &routes,
+        context.storage,
+        metrics,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepare_candidate_cpu(
+    candidate: &IndexCandidate,
+    file: FileRecord,
+    source_bytes: Vec<u8>,
+    embedding_models: &[Arc<dyn IndexEmbeddingRuntime>],
+    routes: &HashMap<ContentKind, String>,
+    storage: &dyn IndexStorage,
+    metrics: &mut Metrics,
+) -> Result<PreparedCandidate, EngineError> {
 
     let formats = candidate
         .scanned
@@ -2149,7 +2253,7 @@ async fn prepare_candidate(
         )));
     }
     let decode_started = Instant::now();
-    let source_text = match decode_index_text(formats, &source.bytes) {
+    let source_text = match decode_index_text(formats, &source_bytes) {
         Ok(text) => text,
         Err(DecodeFailure::Binary) => {
             metrics.record("index_prepare_decode", decode_started.elapsed(), 1);
@@ -2166,7 +2270,7 @@ async fn prepare_candidate(
     metrics.record("index_prepare_decode", decode_started.elapsed(), 1);
     metrics.measure(
         "index_prepare_source_buffer_capacity_bytes",
-        (source.bytes.capacity()) as u64,
+        (source_bytes.capacity()) as u64,
     );
     let decoded_capacity = match &source_text {
         Cow::Borrowed(_) => 0,
@@ -2176,7 +2280,7 @@ async fn prepare_candidate(
         "index_prepare_decode_owned_capacity_bytes",
         (decoded_capacity) as u64,
     );
-    let model = model_for_content(context, ContentKind::Text)?;
+    let model = model_for_kind(routes, embedding_models, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
     // Borrow the decoded text instead of cloning the whole file into a second
     // owned String: extraction clones only the entity substrings it keeps.
@@ -2320,7 +2424,7 @@ async fn prepare_candidate(
     for entity in &entities {
         let kind = entity.content().kind();
         if !model_by_kind.contains_key(&kind) {
-            let reference = model_for_content(context, kind)?
+            let reference = model_for_kind(routes, embedding_models, kind)?
                 .info()
                 .model()
                 .reference();
@@ -2354,8 +2458,7 @@ async fn prepare_candidate(
         let prefix = match fingerprint_prefixes.get(model) {
             Some(prefix) => *prefix,
             None => {
-                let runtime = context
-                    .embedding_models
+                let runtime = embedding_models
                     .iter()
                     .find(|runtime| runtime.info().model().reference() == model)
                     .ok_or_else(|| EngineError::internal("embedding runtime disappeared"))?;
@@ -2388,7 +2491,7 @@ async fn prepare_candidate(
         && let Some(existing) = candidate.existing.as_ref()
         && matches!(existing.index_status(), FileIndexStatus::Indexed { .. })
     {
-        reconcile_prepared_fragments(context.storage, existing.id(), &mut fragments)?
+        reconcile_prepared_fragments(storage, existing.id(), &mut fragments)?
     } else {
         ReconcileStats::default()
     };
@@ -2409,7 +2512,7 @@ async fn prepare_candidate(
         entities.capacity(),
         &fragments,
         fragments.capacity(),
-        &context.embedding_models,
+        embedding_models,
     );
     Ok(PreparedCandidate::File(Box::new(PreparedFile {
         file,
@@ -4255,6 +4358,36 @@ impl Metrics {
                 duration_micros,
                 count: Some(count.try_into().unwrap_or(u64::MAX)),
             });
+        }
+    }
+
+    /// Merges another accumulator (e.g. a prepare worker's scratch metrics)
+    /// into this one: timing totals/counts add, counters take the latest.
+    fn merge(&mut self, other: Metrics) {
+        for entry in other.timings {
+            if let Some(current) = self.timings.iter_mut().find(|item| item.name == entry.name) {
+                current.duration_micros =
+                    current.duration_micros.saturating_add(entry.duration_micros);
+                current.count = Some(
+                    current
+                        .count
+                        .unwrap_or(0)
+                        .saturating_add(entry.count.unwrap_or(0)),
+                );
+            } else {
+                self.timings.push(entry);
+            }
+        }
+        for counter in other.counters {
+            if let Some(current) = self
+                .counters
+                .iter_mut()
+                .find(|item| item.name == counter.name)
+            {
+                current.value = counter.value;
+            } else {
+                self.counters.push(counter);
+            }
         }
     }
 
