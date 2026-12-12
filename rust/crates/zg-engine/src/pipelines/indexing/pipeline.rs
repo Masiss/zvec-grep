@@ -624,6 +624,7 @@ async fn run_index_pass(
         },
     );
 
+    let plan_started = Instant::now();
     let planned = plan_pass(
         context.workspace,
         context.storage,
@@ -640,6 +641,11 @@ async fn run_index_pass(
     metrics.record("index_scan", planned.scan_elapsed, planned.scanned_len);
     let mut diff = planned.diff;
     metrics.record("index_diff", planned.diff_elapsed, diff.files_scanned);
+    // Wall span for the whole plan phase (discover + classify + diff). The
+    // per-file `index_scan`/`index_diff` aggregates above are sums of call
+    // durations on their own threads; this span is the pass-wall share, so
+    // phase walls sum (with streaming/optimize) to the pass wall.
+    metrics.record("index_plan", plan_started.elapsed(), 1);
     let mut skipped = planned.skipped;
     let mut skipped_counts = planned.skipped_counts;
     report(
@@ -681,6 +687,7 @@ async fn run_index_pass(
         "candidate_ingest_start",
         json!({"candidates": diff.candidates.len()}),
     );
+    let streaming_started = Instant::now();
     let stats = index_candidates(
         context,
         &control,
@@ -690,6 +697,11 @@ async fn run_index_pass(
         model_prepared,
     )
     .await?;
+    // Wall span of the prepare/embed/commit loop including its settle. The
+    // aggregate `index_prepare`/`index_commit` timers measure busy time on
+    // their own threads; the gap between this span and the larger of those
+    // is fill/drain/barrier latency inside the loop.
+    metrics.record("index_streaming", streaming_started.elapsed(), 1);
     resource_profile::snapshot(
         "candidate_ingest_end",
         json!({
