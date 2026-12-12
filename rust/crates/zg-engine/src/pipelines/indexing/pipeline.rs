@@ -821,6 +821,10 @@ fn prepared_payload_bytes(
                 .saturating_add(entity.metadata().map_or(0, metadata_payload_bytes))
         },
     );
+    // Fragments retain no text copies anymore: entity content (counted
+    // above), fingerprints, the shared model Arc, and any reusable vector
+    // are all that stays resident. Embedding inputs and FTS text are
+    // materialized transiently at embed/commit time.
     let fragment_bytes = fragments.iter().fold(
         fragment_capacity * std::mem::size_of::<PreparedFragment>(),
         |total, fragment| {
@@ -828,7 +832,9 @@ fn prepared_payload_bytes(
                 || {
                     embedding_models
                         .iter()
-                        .find(|runtime| runtime.info().model().reference() == fragment.model)
+                        .find(|runtime| {
+                            runtime.info().model().reference().as_str() == &*fragment.model
+                        })
                         .map_or(0, |runtime| {
                             runtime.info().dimension() * std::mem::size_of::<f32>()
                         })
@@ -836,21 +842,8 @@ fn prepared_payload_bytes(
                 |vector| vector.capacity() * std::mem::size_of::<f32>(),
             );
             total
-                .saturating_add(fragment.model.capacity())
-                .saturating_add(fragment.entity_id.as_str().len())
-                .saturating_add(fragment.fragment_id.as_str().len())
-                .saturating_add(
-                    fragment.embedding_content.capacity() * std::mem::size_of::<Content>(),
-                )
-                .saturating_add(
-                    fragment
-                        .embedding_content
-                        .iter()
-                        .map(content_payload_bytes)
-                        .sum::<usize>(),
-                )
+                .saturating_add(std::mem::size_of::<Arc<str>>())
                 .saturating_add(fragment.embedding_fingerprint.capacity())
-                .saturating_add(fragment.fts_text.capacity())
                 .saturating_add(vector_bytes)
         },
     );
@@ -968,18 +961,63 @@ async fn resolve_status_modifications(
 }
 
 #[derive(Clone)]
+/// One fragment of a prepared file. It deliberately does NOT own copies of
+/// the fragment text: the owning `Entity` (by `entity_index`) retains the
+/// content, and embedding/FTS strings are materialized transiently at the
+/// embed and commit boundaries. Identifiers are likewise re-derived from
+/// the entity at commit instead of being cloned per fragment.
 struct PreparedFragment {
-    model: String,
-    entity_id: EntityId,
-    fragment_id: FragmentId,
-    embedding_content: Vec<Content>,
+    model: Arc<str>,
+    entity_index: u32,
+    fragment_ordinal: u32,
     embedding_fingerprint: String,
-    fts_text: String,
     /// A stored vector whose manifest fingerprint proves the same embedding
     /// input, model identity, and fragment ordinal.
     reusable_vector: Option<Vec<f32>>,
     /// Set only when that verified vector came from this exact fragment key.
     reusable_same_identity: bool,
+}
+
+/// The fragment's slice of its entity content, borrowed for Full ranges and
+/// owned for byte ranges (which are a minority of fragments).
+fn slice_fragment_content<'a>(
+    entity: &'a Entity,
+    fragment: &EntityFragment,
+) -> Result<Cow<'a, Content>, EngineError> {
+    match (fragment.range, entity.content()) {
+        (Range::Full, content) => Ok(Cow::Borrowed(content)),
+        (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
+            let start = usize::try_from(range.start_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment start offset exceeds platform limits")
+            })?;
+            let end = usize::try_from(range.end_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment end offset exceeds platform limits")
+            })?;
+            let selected = crate::utils::slice_text(text, start, end)?.to_owned();
+            Ok(Cow::Owned(match entity.content() {
+                Content::Code(_) => Content::Code(selected),
+                _ => Content::Text(selected),
+            }))
+        }
+        _ => Err(EngineError::invalid_argument(
+            "fragments use Full or entity-relative byte ranges for text and code; images require Full",
+        )),
+    }
+}
+
+/// Effective embedding input for one entity fragment (metadata-prefixed
+/// exactly as the model saw it at fingerprint time).
+fn embedding_contents_for(
+    entity: &Entity,
+    fragment: &EntityFragment,
+    max_chars: Option<usize>,
+) -> Result<Vec<Content>, EngineError> {
+    let content = slice_fragment_content(entity, fragment)?;
+    Ok(vector_content_for_fragment(
+        &content,
+        entity.metadata(),
+        max_chars,
+    ))
 }
 
 impl PreparedFile {
@@ -988,6 +1026,21 @@ impl PreparedFile {
             .iter()
             .filter(|fragment| fragment.reusable_vector.is_none())
             .count()
+    }
+
+    fn entity_of(&self, fragment: &PreparedFragment) -> &Entity {
+        &self.entities[fragment.entity_index as usize]
+    }
+
+    /// Materializes this fragment's effective embedding input from its
+    /// owning entity. Transient: callers drop it after the embed call.
+    fn fragment_embedding_contents(
+        &self,
+        fragment: &PreparedFragment,
+    ) -> Result<Vec<Content>, EngineError> {
+        let entity = self.entity_of(fragment);
+        let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
+        embedding_contents_for(entity, entity_fragment, self.embedding_max_chars)
     }
 }
 
@@ -1009,6 +1062,9 @@ struct PreparedFile {
     graph: FileGraphResult,
     reconcile: ReconcileStats,
     prepared_payload_bytes: usize,
+    /// Chunking bound the embedding inputs were fingerprinted with; the
+    /// embed stage re-materializes identical inputs from entity content.
+    embedding_max_chars: Option<usize>,
 }
 
 struct PendingFileCommit {
@@ -1904,10 +1960,23 @@ fn prepare_file_commit(
             vectors.len()
         )));
     }
-    let public_entities = file.entities.len();
+    let PreparedFile {
+        file: record,
+        entities,
+        fragments,
+        graph,
+        reconcile,
+        ..
+    } = file;
+    let public_entities = entities.len();
     let mut vectors = vectors.into_iter();
-    let mut entries = Vec::with_capacity(file.fragments.len());
-    for fragment in file.fragments {
+    let mut entries = Vec::with_capacity(fragments.len());
+    for fragment in fragments {
+        let entity = &entities[fragment.entity_index as usize];
+        let entity_id = entity.id().clone();
+        let fragment_id = FragmentId::new(&entity_id, fragment.fragment_ordinal);
+        let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
+        let content = slice_fragment_content(entity, entity_fragment)?;
         let vector_reused = fragment.reusable_same_identity;
         let vector = match fragment.reusable_vector {
             Some(vector) => vector,
@@ -1916,21 +1985,21 @@ fn prepare_file_commit(
                 .ok_or_else(|| EngineError::internal("missing embedding for a pending fragment"))?,
         };
         entries.push(IndexedFragment {
-            model: fragment.model,
-            entity_id: fragment.entity_id,
-            fragment_id: fragment.fragment_id,
-            fts_text: fragment.fts_text,
+            model: fragment.model.to_string(),
+            entity_id,
+            fragment_id,
+            fts_text: lexical_text(&content, entity.metadata()),
             input_fingerprint: fragment.embedding_fingerprint,
             vector,
             vector_reused,
         });
     }
     Ok(PendingFileCommit {
-        file: file.file,
-        entities: file.entities,
+        file: record,
+        entities,
         entries,
-        graph: file.graph,
-        reconcile: file.reconcile,
+        graph,
+        reconcile,
         public_entities,
     })
 }
@@ -2112,12 +2181,13 @@ fn finish_file_commit(commit: &PendingFileCommit) -> (String, CommitDelta) {
 fn reconcile_prepared_fragments(
     storage: &dyn IndexStorage,
     file_id: FileId,
+    entities: &[Entity],
     fragments: &mut [PreparedFragment],
 ) -> Result<ReconcileStats, EngineError> {
     if !embedding_reuse_enabled() {
         return Ok(ReconcileStats::default());
     }
-    let reuse = reuse_existing_vectors(storage, file_id, fragments)?;
+    let reuse = reuse_existing_vectors(storage, file_id, entities, fragments)?;
     let mut reconcile = ReconcileStats {
         rows_hit: reuse.rows_hits > 0,
         ..ReconcileStats::default()
@@ -2452,11 +2522,9 @@ fn prepare_candidate_cpu(
         bind_started.elapsed(),
         entities.len(),
     );
-    // Borrowed entity keys and per-kind cached model strings: entities
-    // outlive this function, so cloning every entity ID into the owner map
-    // (and formatting the model reference per entity) is pure allocation
-    // traffic. The cache holds at most one entry per content kind.
-    let mut model_by_kind: HashMap<ContentKind, String> = HashMap::new();
+    // One interned model string per content kind, then an Arc clone per
+    // entity: no per-entity ID map and no per-fragment model allocation.
+    let mut model_by_kind: HashMap<ContentKind, Arc<str>> = HashMap::new();
     for entity in &entities {
         let kind = entity.content().kind();
         if !model_by_kind.contains_key(&kind) {
@@ -2464,20 +2532,15 @@ fn prepare_candidate_cpu(
                 .info()
                 .model()
                 .reference();
-            model_by_kind.insert(kind, reference);
+            model_by_kind.insert(kind, Arc::from(reference.as_str()));
         }
     }
-    let owners: HashMap<&EntityId, &str> = entities
+    let owners: Vec<Arc<str>> = entities
         .iter()
-        .map(|entity| {
-            (
-                entity.id(),
-                model_by_kind[&entity.content().kind()].as_str(),
-            )
-        })
+        .map(|entity| Arc::clone(&model_by_kind[&entity.content().kind()]))
         .collect();
     let fragment_prepare_started = Instant::now();
-    let mut fragments = prepare_fragments(&entities, chunk_options.max_chunk_chars)?;
+    let mut fragments = prepare_fragments(&entities, &owners)?;
     metrics.record(
         "index_prepare_fragment_materialization",
         fragment_prepare_started.elapsed(),
@@ -2490,7 +2553,7 @@ fn prepare_candidate_cpu(
     // and the fragment text for each of ~1.3M fragments on a large tree.
     let mut fingerprint_prefixes: HashMap<&str, Option<[u8; 32]>> = HashMap::new();
     for fragment in &mut fragments {
-        let model = owners[&fragment.entity_id];
+        let model = owners[fragment.entity_index as usize].as_ref();
         let prefix = match fingerprint_prefixes.get(model) {
             Some(prefix) => *prefix,
             None => {
@@ -2512,10 +2575,15 @@ fn prepare_candidate_cpu(
                 computed
             }
         };
+        // Transient materialization for hashing only; the fragment itself
+        // retains no text copies (see PreparedFragment).
+        let entity = &entities[fragment.entity_index as usize];
+        let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
+        let contents =
+            embedding_contents_for(entity, entity_fragment, chunk_options.max_chunk_chars)?;
         fragment.embedding_fingerprint = prefix.map_or_else(String::new, |prefix| {
-            embedding_input_fingerprint_with_prefix(&prefix, &fragment.embedding_content)
+            embedding_input_fingerprint_with_prefix(&prefix, &contents)
         });
-        fragment.model = model.to_owned();
     }
     metrics.record(
         "index_prepare_fingerprint",
@@ -2527,7 +2595,7 @@ fn prepare_candidate_cpu(
         && let Some(existing) = candidate.existing.as_ref()
         && matches!(existing.index_status(), FileIndexStatus::Indexed { .. })
     {
-        reconcile_prepared_fragments(storage, existing.id(), &mut fragments)?
+        reconcile_prepared_fragments(storage, existing.id(), &entities, &mut fragments)?
     } else {
         ReconcileStats::default()
     };
@@ -2557,6 +2625,7 @@ fn prepare_candidate_cpu(
         graph: extracted.graph.unwrap_or_default(),
         reconcile,
         prepared_payload_bytes,
+        embedding_max_chars: chunk_options.max_chunk_chars,
     })))
 }
 
@@ -2573,6 +2642,7 @@ struct ReconcileReuse {
 fn reuse_existing_vectors(
     storage: &dyn IndexStorage,
     file_id: FileId,
+    entities: &[Entity],
     fragments: &mut [PreparedFragment],
 ) -> Result<ReconcileReuse, EngineError> {
     let mut reuse = ReconcileReuse::default();
@@ -2582,7 +2652,7 @@ fn reuse_existing_vectors(
     let models = fragments
         .iter()
         .filter(|fragment| !fragment.embedding_fingerprint.is_empty())
-        .map(|fragment| fragment.model.as_str())
+        .map(|fragment| &*fragment.model)
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .map(str::to_owned)
@@ -2625,7 +2695,7 @@ fn reuse_existing_vectors(
         }
         for fragment in fragments.iter_mut().filter(|fragment| {
             fragment.reusable_vector.is_none()
-                && fragment.model == model
+                && &*fragment.model == model.as_str()
                 && !fragment.embedding_fingerprint.is_empty()
         }) {
             let Ok(expected_input) = hex::decode(&fragment.embedding_fingerprint) else {
@@ -2634,7 +2704,9 @@ fn reuse_existing_vectors(
             let Ok(expected_input) = <[u8; 32]>::try_from(expected_input.as_slice()) else {
                 continue;
             };
-            let same_identity = fragment.fragment_id.as_str();
+            let entity = &entities[fragment.entity_index as usize];
+            let fragment_id = FragmentId::new(entity.id(), fragment.fragment_ordinal);
+            let same_identity = fragment_id.as_str();
             let selected = rows
                 .get(same_identity)
                 .filter(|row| valid(row) && row.input_fingerprint == expected_input)
@@ -2767,48 +2839,29 @@ fn model_for_content<'a>(
 
 fn prepare_fragments(
     entities: &[Entity],
-    max_chars: Option<usize>,
+    models: &[Arc<str>],
 ) -> Result<Vec<PreparedFragment>, EngineError> {
-    entities
-        .iter()
-        .flat_map(|entity| {
-            entity.fragments().iter().map(move |fragment| {
-                let content = match (fragment.range, entity.content()) {
-                    (Range::Full, content) => Cow::Borrowed(content),
-                    (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
-                        let start = usize::try_from(range.start_offset()).map_err(|_| {
-                            EngineError::invalid_argument("fragment start offset exceeds platform limits")
-                        })?;
-                        let end = usize::try_from(range.end_offset()).map_err(|_| {
-                            EngineError::invalid_argument("fragment end offset exceeds platform limits")
-                        })?;
-                        let selected = crate::utils::slice_text(text, start, end)?.to_owned();
-                        Cow::Owned(match entity.content() {
-                            Content::Code(_) => Content::Code(selected),
-                            _ => Content::Text(selected),
-                        })
-                    }
-                    _ => return Err(EngineError::invalid_argument(
-                        "fragments use Full or entity-relative byte ranges for text and code; images require Full",
-                    )),
-                };
-                Ok(PreparedFragment {
-                    model: String::new(),
-                    entity_id: entity.id().clone(),
-                    fragment_id: fragment.id.clone(),
-                    fts_text: lexical_text(&content, entity.metadata()),
-                    embedding_content: vector_content_for_fragment(
-                        &content,
-                        entity.metadata(),
-                        max_chars,
-                    ),
-                    embedding_fingerprint: String::new(),
-                    reusable_vector: None,
-                    reusable_same_identity: false,
-                })
-            })
-        })
-        .collect()
+    // Validation only: slicing each fragment here preserves the historical
+    // error site/taxonomy for bad ranges, but no text is retained on the
+    // fragment (see PreparedFragment). Byte-range slices materialize a
+    // transient owned copy just for the bounds check.
+    let mut fragments = Vec::new();
+    for (entity_index, entity) in entities.iter().enumerate() {
+        for (fragment_ordinal, entity_fragment) in
+            entity.fragments().iter().enumerate()
+        {
+            slice_fragment_content(entity, entity_fragment)?;
+            fragments.push(PreparedFragment {
+                model: Arc::clone(&models[entity_index]),
+                entity_index: entity_index as u32,
+                fragment_ordinal: fragment_ordinal as u32,
+                embedding_fingerprint: String::new(),
+                reusable_vector: None,
+                reusable_same_identity: false,
+            });
+        }
+    }
+    Ok(fragments)
 }
 
 fn lexical_text(content: &Content, metadata: Option<&EntityMetadata>) -> String {
@@ -2954,8 +3007,6 @@ struct EmbeddingDedup {
     contents: Vec<Vec<crate::domain::Content>>,
     /// For each pending fragment in input order, the index into `contents`.
     positions: Vec<usize>,
-    /// Source slots emptied when the fresh batch takes ownership of inputs.
-    sources: Vec<(usize, usize)>,
     requested: usize,
     cross_file_duplicates: usize,
 }
@@ -2963,53 +3014,41 @@ struct EmbeddingDedup {
 #[derive(Clone, Hash, Eq, PartialEq)]
 enum EmbeddingInputKey {
     /// Complete persisted embedding-function identity + effective input.
-    Verified(String, String),
+    Verified(Arc<str>, String),
     /// Backend cannot prove a cross-run identity, but identical effective
     /// inputs within this pass may still share one inference result. This key
     /// is never written to a sidecar.
-    SamePass(String, String),
+    SamePass(Arc<str>, String),
     Unverified(usize),
 }
 
-fn plan_embedding_dedup<'a>(
-    items: impl Iterator<Item = (usize, &'a PreparedFragment)>,
-) -> EmbeddingDedup {
+/// Plans one embedding batch for both fresh and incremental runs: pending
+/// fragments' inputs are materialized from their owning entities (the only
+/// copies made), deduplicated by model+fingerprint/content identity. No
+/// fragment-owned text exists to move or restore, so error fallback simply
+/// re-materializes per file.
+fn plan_embedding_batch(files: &[PreparedFile]) -> Result<EmbeddingDedup, ModelError> {
     let mut plan = EmbeddingDedup::default();
     // key -> (unique-content index, first file that requested it)
     let mut indices: HashMap<EmbeddingInputKey, (usize, usize)> = HashMap::new();
     let mut unverified = 0_usize;
     let dedup_enabled = embedding_dedup_enabled();
-    for (file_index, fragment) in items {
-        let key = embedding_input_key(fragment, dedup_enabled, &mut unverified);
-        plan.requested += 1;
-        let index = if let Some(&(index, first_file)) = indices.get(&key) {
-            if first_file != file_index {
-                plan.cross_file_duplicates += 1;
-            }
-            index
-        } else {
-            let index = plan.contents.len();
-            plan.contents.push(fragment.embedding_content.clone());
-            indices.insert(key, (index, file_index));
-            index
-        };
-        plan.positions.push(index);
-    }
-    plan
-}
-
-fn take_fresh_embedding_batch(files: &mut [PreparedFile]) -> EmbeddingDedup {
-    let mut plan = EmbeddingDedup::default();
-    let mut indices: HashMap<EmbeddingInputKey, (usize, usize)> = HashMap::new();
-    let mut unverified = 0_usize;
-    let dedup_enabled = embedding_dedup_enabled();
-    for (file_index, file) in files.iter_mut().enumerate() {
-        for (fragment_index, fragment) in file.fragments.iter_mut().enumerate() {
+    for (file_index, file) in files.iter().enumerate() {
+        for fragment in file.fragments.iter() {
             if fragment.reusable_vector.is_some() {
                 continue;
             }
-            let key = embedding_input_key(fragment, dedup_enabled, &mut unverified);
             plan.requested += 1;
+            let contents = file
+                .fragment_embedding_contents(fragment)
+                .map_err(|error| {
+                    ModelError::internal(format!(
+                        "materialize embedding input for {}: {error}",
+                        fragment.model
+                    ))
+                    .shared()
+                })?;
+            let key = embedding_input_key(fragment, &contents, dedup_enabled, &mut unverified);
             let index = if let Some(&(index, first_file)) = indices.get(&key) {
                 if first_file != file_index {
                     plan.cross_file_duplicates += 1;
@@ -3017,20 +3056,19 @@ fn take_fresh_embedding_batch(files: &mut [PreparedFile]) -> EmbeddingDedup {
                 index
             } else {
                 let index = plan.contents.len();
-                plan.contents
-                    .push(std::mem::take(&mut fragment.embedding_content));
-                plan.sources.push((file_index, fragment_index));
+                plan.contents.push(contents);
                 indices.insert(key, (index, file_index));
                 index
             };
             plan.positions.push(index);
         }
     }
-    plan
+    Ok(plan)
 }
 
 fn embedding_input_key(
     fragment: &PreparedFragment,
+    contents: &[Content],
     dedup_enabled: bool,
     unverified: &mut usize,
 ) -> EmbeddingInputKey {
@@ -3040,17 +3078,14 @@ fn embedding_input_key(
     }
     if !fragment.embedding_fingerprint.is_empty() {
         return EmbeddingInputKey::Verified(
-            fragment.model.clone(),
+            Arc::clone(&fragment.model),
             fragment.embedding_fingerprint.clone(),
         );
     }
     // Same-pass dedup does not authorize persisted reuse. Hashing each part's
     // own fingerprint avoids serializing the content.
-    let fingerprints: Vec<[u8; 32]> = fragment
-        .embedding_content
-        .iter()
-        .map(|part| part.fingerprint())
-        .collect();
+    let fingerprints: Vec<[u8; 32]> =
+        contents.iter().map(|part| part.fingerprint()).collect();
     let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
     let count = (fingerprints.len() as u64).to_le_bytes();
     let mut parts: Vec<&[u8]> = Vec::with_capacity(2 + fingerprints.len());
@@ -3062,7 +3097,7 @@ fn embedding_input_key(
             .map(|fingerprint| fingerprint.as_slice()),
     );
     EmbeddingInputKey::SamePass(
-        fragment.model.clone(),
+        Arc::clone(&fragment.model),
         hex::encode(crate::utils::sha256_parts(parts)),
     )
 }
@@ -3087,7 +3122,7 @@ async fn embed_single_prepared_file(
     started: Instant,
 ) -> Result<EmbeddingBatchOutcome, ModelError> {
     let (outcome, requests, unique_inputs) = match embed_file(
-        &file.fragments,
+        &file,
         model,
         scheduler,
         signal.as_ref(),
@@ -3148,20 +3183,10 @@ async fn embed_prepared_files(
         let file = files.into_iter().next().expect("one prepared file");
         return embed_single_prepared_file(file, &model, signal, progress, &scheduler, started).await;
     }
-    let plan = if fresh_build {
-        take_fresh_embedding_batch(&mut files)
-    } else {
-        plan_embedding_dedup(files.iter().enumerate().flat_map(|(file_index, file)| {
-            file.fragments
-                .iter()
-                .filter(|fragment| fragment.reusable_vector.is_none())
-                .map(move |fragment| (file_index, fragment))
-        }))
-    };
+    let plan = plan_embedding_batch(&files)?;
     let EmbeddingDedup {
         contents,
         positions,
-        sources,
         requested,
         cross_file_duplicates,
     } = plan;
@@ -3186,15 +3211,16 @@ async fn embed_prepared_files(
         ),
         Err(error) if error.should_fail_fast() => return Err(error),
         Err(_) => {
-            if fresh_build {
-                restore_fresh_embedding_inputs(&mut files, sources, contents);
-            }
+            // Inputs were materialized into the plan only; fragments still
+            // hold no text copies, so per-file fallback re-materializes
+            // from entities with nothing to restore.
+            drop(contents);
             let mut outcomes = Vec::with_capacity(files.len());
             let mut fallback_requests = 0;
             let mut fallback_unique = 0;
             for file in files {
                 match embed_file(
-                    &file.fragments,
+                    &file,
                     &*model,
                     &scheduler,
                     signal.as_ref(),
@@ -3327,15 +3353,6 @@ fn split_embedding(
         .collect()
 }
 
-fn restore_fresh_embedding_inputs(
-    files: &mut [PreparedFile],
-    sources: Vec<(usize, usize)>,
-    contents: Vec<Vec<Content>>,
-) {
-    for ((file_index, fragment_index), content) in sources.into_iter().zip(contents) {
-        files[file_index].fragments[fragment_index].embedding_content = content;
-    }
-}
 
 #[derive(Debug)]
 struct EmbedFileResult {
@@ -3345,7 +3362,7 @@ struct EmbedFileResult {
 }
 
 async fn embed_file(
-    fragments: &[PreparedFragment],
+    file: &PreparedFile,
     model: &dyn IndexEmbeddingRuntime,
     scheduler: &EmbeddingScheduler,
     signal: Option<&CancellationToken>,
@@ -3353,12 +3370,8 @@ async fn embed_file(
 ) -> Result<EmbedFileResult, ModelError> {
     let maximum = model.info().model().max_batch_size();
     let batch_signal = signal.map_or_else(CancellationToken::new, CancellationToken::child_token);
-    let pending = fragments
-        .iter()
-        .filter(|fragment| fragment.reusable_vector.is_none())
-        .collect::<Vec<_>>();
-    let dedup = plan_embedding_dedup(pending.iter().map(|fragment| (0, *fragment)));
-    let unique_contents = dedup.contents.clone();
+    let dedup = plan_embedding_batch(std::slice::from_ref(file))?;
+    let unique_contents = dedup.contents;
     let mut running = FuturesUnordered::new();
     for (batch_index, fragments) in unique_contents.chunks(maximum).enumerate() {
         running.push(embed_fragment_batch(
@@ -3404,11 +3417,11 @@ async fn embed_file(
                 .map(|index| batch.start + index),
         );
     }
-    if unique_vectors.len() != dedup.contents.len() {
+    if unique_vectors.len() != unique_contents.len() {
         return Err(ModelError::internal(format!(
             "embedding returned {} vectors for {} unique inputs",
             unique_vectors.len(),
-            dedup.contents.len(),
+            unique_contents.len(),
         ))
         .shared());
     }
@@ -3428,7 +3441,7 @@ async fn embed_file(
     Ok(EmbedFileResult {
         embedding: EmbeddingResult { vectors, truncated },
         requests: dedup.requested,
-        unique_inputs: dedup.contents.len(),
+        unique_inputs: unique_contents.len(),
     })
 }
 
@@ -4546,16 +4559,28 @@ mod tests {
                 panic!("code content expected");
             };
             assert!(!content.contains("recallneedle"));
-            let prepared =
-                prepare_fragments(&entities, options.max_chunk_chars).expect("index inputs");
+            let models = vec![Arc::from("fixture/model"); entities.len()];
+            let prepared = prepare_fragments(&entities, &models).expect("index inputs");
             assert!(!prepared.is_empty());
             for item in prepared {
-                assert!(item.fts_text.contains("recallneedle"), "{format:?}");
-                let [Content::Code(embedding_text)] = item.embedding_content.as_slice() else {
+                let entity = &entities[item.entity_index as usize];
+                let entity_fragment =
+                    &entity.fragments()[item.fragment_ordinal as usize];
+                let content =
+                    slice_fragment_content(entity, entity_fragment).expect("slice");
+                let fts_text = lexical_text(&content, entity.metadata());
+                assert!(fts_text.contains("recallneedle"), "{format:?}");
+                let contents = embedding_contents_for(
+                    entity,
+                    entity_fragment,
+                    options.max_chunk_chars,
+                )
+                .expect("embedding inputs");
+                let [Content::Code(embedding_text)] = contents.as_slice() else {
                     panic!("code embedding expected");
                 };
                 assert!(embedding_text.contains("recallneedle"), "{format:?}");
-                assert!(!item.fts_text.contains("diagnostic_only"));
+                assert!(!fts_text.contains("diagnostic_only"));
                 assert!(!embedding_text.contains("diagnostic_only"));
             }
         }
@@ -4612,8 +4637,9 @@ mod tests {
                 );
             }
         }
+        let models = vec![Arc::from("fixture/model"); entities.len()];
         let prepared =
-            prepare_fragments(&entities, options.max_chunk_chars).expect("embedding inputs");
+            prepare_fragments(&entities, &models).expect("embedding inputs");
         assert_eq!(
             prepared.len(),
             entities
@@ -4627,9 +4653,14 @@ mod tests {
             .expect("long section");
         for item in prepared
             .iter()
-            .filter(|item| &item.entity_id == section.id())
+            .filter(|item| entities[item.entity_index as usize].id() == section.id())
         {
-            let [Content::Text(text)] = item.embedding_content.as_slice() else {
+            let entity = &entities[item.entity_index as usize];
+            let entity_fragment = &entity.fragments()[item.fragment_ordinal as usize];
+            let contents =
+                embedding_contents_for(entity, entity_fragment, options.max_chunk_chars)
+                    .expect("embedding inputs");
+            let [Content::Text(text)] = contents.as_slice() else {
                 panic!("text embedding")
             };
             assert!(text.starts_with("heading: "));
@@ -4714,30 +4745,38 @@ mod tests {
 
     #[test]
     fn dedup_shares_vectors_without_merging_canonical_identity_or_fts() {
-        let mut first = prepared_fragment("alpha", 0);
-        let mut second = prepared_fragment("beta", 1);
-        first.embedding_fingerprint = "a".repeat(64);
-        second.embedding_fingerprint = first.embedding_fingerprint.clone();
-        first.fts_text = "first lexical projection".to_owned();
-        second.fts_text = "second lexical projection".to_owned();
-        let plan = plan_embedding_dedup([first.clone(), second.clone()].iter().enumerate());
+        // Both files carry the same persisted fingerprint (helper default),
+        // so their inputs embed once while entity identities stay distinct.
+        let files = vec![
+            prepared_test_file(&["alpha"], 0),
+            prepared_test_file(&["beta"], 1),
+        ];
+        let plan = plan_embedding_batch(&files).expect("plan batch");
         assert_eq!(plan.requested, 2);
         assert_eq!(plan.contents.len(), 1, "identical inputs embed once");
         assert_eq!(plan.positions, vec![0, 0]);
-        assert_ne!(first.fragment_id, second.fragment_id);
-        assert_ne!(first.fts_text, second.fts_text);
-        assert_ne!(first.embedding_content, second.embedding_content);
+        assert_ne!(files[0].entities[0].id(), files[1].entities[0].id());
+        assert_ne!(
+            files[0]
+                .fragment_embedding_contents(&files[0].fragments[0])
+                .expect("materialize"),
+            files[1]
+                .fragment_embedding_contents(&files[1].fragments[0])
+                .expect("materialize")
+        );
     }
 
     #[test]
     fn dedup_without_persisted_identity_is_same_pass_only() {
-        let mut first = prepared_fragment("alpha", 0);
-        let mut second = prepared_fragment("alpha", 1);
-        let mut third = prepared_fragment("beta", 2);
-        for fragment in [&mut first, &mut second, &mut third] {
-            fragment.embedding_fingerprint = String::new();
+        let mut files = vec![
+            prepared_test_file(&["alpha"], 0),
+            prepared_test_file(&["alpha"], 1),
+            prepared_test_file(&["beta"], 2),
+        ];
+        for file in &mut files {
+            file.fragments[0].embedding_fingerprint = String::new();
         }
-        let plan = plan_embedding_dedup([first, second, third].iter().enumerate());
+        let plan = plan_embedding_batch(&files).expect("plan batch");
         assert_eq!(plan.requested, 3);
         assert_eq!(
             plan.contents.len(),
@@ -4749,32 +4788,34 @@ mod tests {
     }
 
     #[test]
-    fn fresh_batch_moves_unique_inputs_and_restores_them_for_fallback() {
-        let first = prepared_fragment("same", 0);
-        let mut duplicate = prepared_fragment("same", 1);
-        duplicate.fts_text = "separate lexical projection".to_owned();
-        let mut reused = prepared_fragment("reused", 2);
-        reused.reusable_vector = Some(vec![1.0, 0.0]);
-        let expected = first.embedding_content.clone();
+    fn fresh_batch_materializes_unique_inputs_without_retaining_copies() {
         let mut files = vec![
-            prepared_test_file(vec![first], 0),
-            prepared_test_file(vec![duplicate], 1),
-            prepared_test_file(vec![reused], 2),
+            prepared_test_file(&["same"], 0),
+            prepared_test_file(&["same"], 1),
+            prepared_test_file(&["reused"], 2),
         ];
+        files[2].fragments[0].reusable_vector = Some(vec![1.0, 0.0]);
+        let expected = vec![Content::Text("same".to_owned())];
 
-        let plan = take_fresh_embedding_batch(&mut files);
+        let plan = plan_embedding_batch(&files).expect("plan batch");
         assert_eq!(plan.requested, 2);
         assert_eq!(plan.contents, vec![expected.clone()]);
         assert_eq!(plan.positions, vec![0, 0]);
-        assert_eq!(plan.sources, vec![(0, 0)]);
-        assert!(files[0].fragments[0].embedding_content.is_empty());
-        assert_eq!(files[1].fragments[0].embedding_content, expected);
+        // Inputs re-materialize identically from entities on demand (the
+        // fallback path relies on this; nothing was moved out of fragments).
+        assert_eq!(
+            files[0]
+                .fragment_embedding_contents(&files[0].fragments[0])
+                .expect("materialize"),
+            expected.clone()
+        );
+        assert_eq!(
+            files[1]
+                .fragment_embedding_contents(&files[1].fragments[0])
+                .expect("materialize"),
+            expected
+        );
         assert_eq!(files[2].pending_embedding_count(), 0);
-
-        restore_fresh_embedding_inputs(&mut files, plan.sources, plan.contents);
-        assert_eq!(files[0].fragments[0].embedding_content, expected);
-        assert_eq!(files[1].fragments[0].embedding_content, expected);
-        assert_eq!(files[2].fragments[0].embedding_content.len(), 1);
     }
 
     #[test]
@@ -4808,16 +4849,8 @@ mod tests {
         )
         .expect("entity");
         let entities = vec![entity];
-        let mut fragments = prepare_fragments(&entities, None).expect("prepare both projections");
-        for (fragment, body) in fragments.iter_mut().zip(bodies) {
-            assert_eq!(fragment.fts_text, format!("Heading\nParent\n{body}\n"));
-            let [Content::Text(embedding)] = fragment.embedding_content.as_slice() else {
-                panic!("text embedding");
-            };
-            assert!(embedding.starts_with("heading: Heading\n"));
-            assert!(embedding.ends_with(body));
-            fragment.model = "fixture/model".into();
-        }
+        let models = vec![Arc::from("fixture/model")];
+        let fragments = prepare_fragments(&entities, &models).expect("prepare fragments");
         let storage = MemoryStorage::default();
         let graph = FileGraphResult {
             pending_refs: vec![crate::domain::PendingRef {
@@ -4850,7 +4883,26 @@ mod tests {
             graph: graph.clone(),
             reconcile: ReconcileStats::default(),
             prepared_payload_bytes: 0,
+            embedding_max_chars: None,
         };
+        // Both projections materialize identically from entity content.
+        for (fragment, body) in prepared.fragments.iter().zip(bodies) {
+            let entity = &prepared.entities[fragment.entity_index as usize];
+            let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
+            let content = slice_fragment_content(entity, entity_fragment).expect("slice");
+            assert_eq!(
+                lexical_text(&content, entity.metadata()),
+                format!("Heading\nParent\n{body}\n")
+            );
+            let contents = prepared
+                .fragment_embedding_contents(fragment)
+                .expect("embedding inputs");
+            let [Content::Text(embedding)] = contents.as_slice() else {
+                panic!("text embedding");
+            };
+            assert!(embedding.starts_with("heading: Heading\n"));
+            assert!(embedding.ends_with(body));
+        }
         let vectors = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
         // The store's incremental path: what `CommitSink` picks when the run is
         // not a fresh build. The streaming path has its own coverage in
@@ -5460,24 +5512,37 @@ mod tests {
         }
     }
 
-    fn prepared_fragment(text: &str, ordinal: u32) -> PreparedFragment {
-        let content = Content::Text(text.to_owned());
-        let entity_id =
-            EntityId::new(FileId::new(91), &content, Range::Full).expect("fixture entity ID");
-        PreparedFragment {
-            model: "local/test".to_owned(),
-            fragment_id: FragmentId::new(&entity_id, ordinal),
-            entity_id,
-            embedding_content: vec![content],
-            embedding_fingerprint: "a".repeat(64),
-            fts_text: text.to_owned(),
-            reusable_vector: None,
-            reusable_same_identity: false,
-        }
-    }
-
-    fn prepared_test_file(fragments: Vec<PreparedFragment>, ordinal: u32) -> PreparedFile {
+    fn prepared_test_file(texts: &[&str], ordinal: u32) -> PreparedFile {
         let file_id = FileId::new(100 + ordinal);
+        let mut entities = Vec::with_capacity(texts.len());
+        let mut fragments = Vec::with_capacity(texts.len());
+        for (index, text) in texts.iter().enumerate() {
+            let content = Content::Text((*text).to_owned());
+            let entity_id =
+                EntityId::new(file_id, &content, Range::Full).expect("fixture entity ID");
+            entities.push(
+                Entity::new(
+                    entity_id.clone(),
+                    file_id,
+                    Range::Full,
+                    content,
+                    None,
+                    vec![EntityFragment {
+                        id: FragmentId::new(&entity_id, 0),
+                        range: Range::Full,
+                    }],
+                )
+                .expect("entity"),
+            );
+            fragments.push(PreparedFragment {
+                model: Arc::from("local/test"),
+                entity_index: index as u32,
+                fragment_ordinal: 0,
+                embedding_fingerprint: "a".repeat(64),
+                reusable_vector: None,
+                reusable_same_identity: false,
+            });
+        }
         PreparedFile {
             file: FileRecord::new(
                 file_id,
@@ -5490,11 +5555,12 @@ mod tests {
                 FileIndexStatus::NotIndexed,
             )
             .expect("file record"),
-            entities: Vec::new(),
+            entities,
             fragments,
             graph: FileGraphResult::default(),
             reconcile: ReconcileStats::default(),
             prepared_payload_bytes: 0,
+            embedding_max_chars: None,
         }
     }
 
@@ -5856,14 +5922,12 @@ mod tests {
             resolve_embedding_policy(Some(2), model.concurrency_defaults())
                 .expect("concurrency policy"),
         );
-        let mut first = prepared_fragment("first fragment", 0);
-        let mut second = prepared_fragment("second fragment", 1);
-        // Distinct effective inputs: E2-A dedup must not merge them into one
+        let mut file = prepared_test_file(&["first fragment", "second fragment"], 0);
+        // Distinct effective inputs: dedup must not merge them into one
         // batch, which this scheduler-drain test relies on.
-        first.embedding_fingerprint = "a".repeat(64);
-        second.embedding_fingerprint = "b".repeat(64);
-        let fragments = vec![first, second];
-        let operation = embed_file(&fragments, &model, &scheduler, None, None);
+        file.fragments[0].embedding_fingerprint = "a".repeat(64);
+        file.fragments[1].embedding_fingerprint = "b".repeat(64);
+        let operation = embed_file(&file, &model, &scheduler, None, None);
         tokio::pin!(operation);
 
         loop {
