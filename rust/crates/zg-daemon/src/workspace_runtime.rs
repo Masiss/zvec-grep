@@ -38,8 +38,11 @@ fn lifecycle_profiler() -> Option<zg_engine::profiling::Profiler> {
 }
 
 fn record_lifecycle_receipt(stage: &'static str) {
+    // A stage marker, not a span: there is no duration to measure inside this
+    // helper, and a span dropped here would report ~0 as if it were a
+    // measurement. Counters carry the event honestly.
     if let Some(profiler) = lifecycle_profiler() {
-        let _profile = profiler.start(stage, None);
+        profiler.counter(stage, 1);
     }
 }
 

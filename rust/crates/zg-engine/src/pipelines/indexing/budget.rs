@@ -103,6 +103,7 @@ impl Budget {
     pub(super) fn drain_window(&mut self) {
         self.window_source_bytes = 0;
         self.window_prepared_bytes = 0;
+        self.window_has_candidates = false;
     }
 
     /// Called when the queued commits are written.

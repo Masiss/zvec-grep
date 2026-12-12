@@ -195,7 +195,8 @@ impl Fragments {
         directories: &[DirectoryId],
     ) -> EngineResult<BTreeMap<String, Vec<Doc>>> {
         let owners = Self::encode_owners(entities)?;
-        Self::prepare_with_owners(file, entities, entries, directories, &owners)
+        let fragments = Self::fragment_index(entities);
+        Self::prepare_with_owners(file, entries, directories, &owners, &fragments)
     }
 
     /// Encoded metadata fields per entity, computed once per file. Bulk
@@ -222,18 +223,26 @@ impl Fragments {
             .collect::<EngineResult<HashMap<_, _>>>()
     }
 
-    pub(super) fn prepare_with_owners(
-        file: &FileRecord,
-        entities: &[Entity],
-        entries: &[IndexedFragment],
-        directories: &[DirectoryId],
-        owners: &HashMap<EntityId, (&Entity, Vec<(IndexField, String)>)>,
-    ) -> EngineResult<BTreeMap<String, Vec<Doc>>> {
-        let fragments = entities
+    /// Fragment lookup by id, built once per file. Bulk ingest chunks
+    /// entries into 1024-row slices; rebuilding this map inside the
+    /// per-chunk prepare made large files pay O(chunks x fragments).
+    pub(super) fn fragment_index<'a>(
+        entities: &'a [Entity],
+    ) -> HashMap<&'a FragmentId, &'a EntityFragment> {
+        entities
             .iter()
             .flat_map(Entity::fragments)
             .map(|fragment| (&fragment.id, fragment))
-            .collect::<HashMap<_, _>>();
+            .collect()
+    }
+
+    pub(super) fn prepare_with_owners(
+        file: &FileRecord,
+        entries: &[IndexedFragment],
+        directories: &[DirectoryId],
+        owners: &HashMap<EntityId, (&Entity, Vec<(IndexField, String)>)>,
+        fragments: &HashMap<&FragmentId, &EntityFragment>,
+    ) -> EngineResult<BTreeMap<String, Vec<Doc>>> {
         let mut projections: BTreeMap<String, Vec<Doc>> = BTreeMap::new();
         for entry in entries {
             let (owner, fields) = owners.get(&entry.entity_id).ok_or_else(|| {

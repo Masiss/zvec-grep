@@ -86,6 +86,11 @@ struct Distribution {
     // Fixed logarithmic histogram: bucket 0 is zero; buckets 1..=128 cover
     // powers of two, with the reported percentile equal to the bucket's upper bound.
     buckets: [u64; HISTOGRAM_BUCKETS],
+    // Union of wall-clock intervals for this name: the honest inclusive
+    // wall time is max(end) - min(start), not the sum of durations, which
+    // double-counts nested or overlapping spans.
+    window_start: Option<u128>,
+    window_end: u128,
 }
 impl Default for Distribution {
     fn default() -> Self {
@@ -95,6 +100,8 @@ impl Default for Distribution {
             min: 0,
             max: 0,
             buckets: [0; HISTOGRAM_BUCKETS],
+            window_start: None,
+            window_end: 0,
         }
     }
 }
@@ -110,6 +117,15 @@ impl Distribution {
             (128 - v.leading_zeros() as usize).min(HISTOGRAM_BUCKETS - 1)
         };
         self.buckets[bucket] += 1;
+    }
+
+    fn add_wall(&mut self, start_ns: u128, end_ns: u128, duration_ns: u128) {
+        self.add(duration_ns);
+        self.window_start = Some(
+            self.window_start
+                .map_or(start_ns, |existing| existing.min(start_ns)),
+        );
+        self.window_end = self.window_end.max(end_ns);
     }
 
     fn add_accumulated(&mut self, total: u128, count: u64) {
@@ -265,6 +281,8 @@ impl Profiler {
                         Record::Event {
                             operation_id,
                             name,
+                            start_ns,
+                            end_ns,
                             duration_ns,
                             semantics,
                             count,
@@ -285,7 +303,7 @@ impl Profiler {
                                     if *semantics == "accumulated" {
                                         distribution.add_accumulated(*duration_ns, *count);
                                     } else {
-                                        distribution.add(*duration_ns);
+                                        distribution.add_wall(*start_ns, *end_ns, *duration_ns);
                                     }
                                 }
                             } else {
@@ -313,6 +331,15 @@ impl Profiler {
                     } else {
                         "wall"
                     };
+                    // Accumulated imports carry only (total, count): there is
+                    // no per-sample distribution, so min/max would just echo
+                    // the running total. Report the mean in their place.
+                    let mean_duration_ns = d.total / d.count as u128;
+                    let (min_duration_ns, max_duration_ns) = if semantics == "accumulated" {
+                        (mean_duration_ns, mean_duration_ns)
+                    } else {
+                        (d.min, d.max)
+                    };
                     write_record(
                         &mut out,
                         &Record::Summary {
@@ -320,11 +347,11 @@ impl Profiler {
                             name: name.to_owned(),
                             count: d.count,
                             total_duration_ns: d.total,
-                            min_duration_ns: d.min,
-                            max_duration_ns: d.max,
-                            mean_duration_ns: d.total / d.count as u128,
+                            min_duration_ns,
+                            max_duration_ns,
+                            mean_duration_ns,
                             inclusive_wall_ns: if semantics == "wall" {
-                                Some(d.total)
+                                d.window_start.map(|start| d.window_end - start)
                             } else {
                                 None
                             },
@@ -732,6 +759,8 @@ mod tests {
                 assert!(row["inclusive_wall_ns"].is_null());
                 assert_eq!(row["count"], 7);
                 assert_eq!(row["mean_duration_ns"], 176);
+                assert_eq!(row["min_duration_ns"], 176);
+                assert_eq!(row["max_duration_ns"], 176);
                 assert!(row["p50_duration_ns"].is_null());
                 assert!(row["p95_duration_ns"].is_null());
             }
@@ -811,6 +840,33 @@ mod tests {
         assert!(
             rows.iter()
                 .any(|row| row["name"] == "profiler.dropped_events" && row["value"] == dropped)
+        );
+    }
+
+    #[test]
+    fn wall_summary_inclusive_time_is_the_union_not_the_sum() {
+        let d = tempfile::tempdir().expect("profiling test");
+        let path = d.path().join("union.jsonl");
+        let p = Profiler::open(ProfileMode::Summary, "op", path.clone(), meta(), 64)
+            .expect("profiling test");
+        drop(p.start("stage", None));
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        drop(p.start("stage", None));
+        drop(p);
+        let contents = fs::read_to_string(&path).expect("profiling test");
+        let rows: Vec<serde_json::Value> = contents
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("profiling test"))
+            .collect();
+        let summary = rows
+            .iter()
+            .find(|r| r["record"] == "summary" && r["name"] == "stage")
+            .expect("profiling test");
+        assert_eq!(summary["count"], 2);
+        assert!(
+            summary["inclusive_wall_ns"].as_u64().expect("profiling test")
+                > summary["total_duration_ns"].as_u64().expect("profiling test"),
+            "union must exceed the sum of durations by the idle gap: {summary}"
         );
     }
 
