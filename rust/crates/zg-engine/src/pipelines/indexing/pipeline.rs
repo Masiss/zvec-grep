@@ -1147,7 +1147,7 @@ impl<'a, 'context> RunState<'a, 'context> {
 
     /// Takes one finished batch when the concurrency bound requires it.
     async fn drain_one_if_full(&mut self) -> Result<(), EngineError> {
-        if self.running.len() < self.scheduler.task_concurrency() {
+        if self.running.len() < self.scheduler.inflight_target() {
             return Ok(());
         }
         if let Some(outcome) = self.next_outcome().await {
@@ -3036,8 +3036,13 @@ impl EmbeddingScheduler {
         }
     }
 
-    const fn task_concurrency(&self) -> usize {
-        self.policy.maximum
+    /// How many spawned batches the driver should keep in flight. This is
+    /// the adaptive permit count actually being issued, not the policy
+    /// maximum: tasks beyond the permit count only queue inside the
+    /// scheduler while occupying driver slots, so the driver would believe
+    /// more embeddings are running than the model is executing.
+    fn inflight_target(&self) -> usize {
+        self.lock_state().current.max(1)
     }
 
     async fn acquire(

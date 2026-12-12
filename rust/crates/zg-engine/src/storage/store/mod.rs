@@ -834,13 +834,14 @@ impl IndexStore {
                 )?;
             }
             let owners = Fragments::encode_owners(&input.entities)?;
+            let fragment_index = Fragments::fragment_index(&input.entities);
             for entries in input.entries.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
                 let projections = Fragments::prepare_with_owners(
                     input.file,
-                    &input.entities,
                     entries,
                     &prep.directories,
                     &owners,
+                    &fragment_index,
                 )?;
                 for (model, docs) in &projections {
                     let collection = fragment_handles.get(model).ok_or_else(|| {
