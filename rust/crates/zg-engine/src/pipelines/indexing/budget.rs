@@ -113,6 +113,13 @@ impl Budget {
         self.queued_bytes = 0;
     }
 
+    /// Bytes currently accounted to queued plus in-flight commits. The sink
+    /// uses this as backpressure so the two together stay within one batch
+    /// budget even though a flush can still be running.
+    pub(super) fn queued_commit_bytes(&self) -> usize {
+        self.queued_bytes
+    }
+
     /// Returns one in-flight flush batch's accounting once its outcomes are
     /// applied, leaving commits admitted after the flush spawned counted.
     pub(super) fn drain_commits_partial(&mut self, files: usize, rows: usize, bytes: usize) {

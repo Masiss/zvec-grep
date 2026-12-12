@@ -56,7 +56,10 @@ use crate::{
     utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
 };
 
-use super::budget::{Budget, PREPARED_FILE_BYTES, SOURCE_FILE_BYTES};
+use super::budget::{
+    Budget, PREPARED_FILE_BYTES, QUEUED_COMMIT_BYTES, QUEUED_COMMIT_FILES, QUEUED_COMMIT_ROWS,
+    SOURCE_FILE_BYTES,
+};
 use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
 
 const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
@@ -1242,8 +1245,10 @@ async fn index_candidates_inner<'context>(
     let settle_result = state.settle_commits().await;
     match (loop_result, settle_result) {
         (Err(error), _) => Err(error),
-        (Ok(_stats), Err(error)) => Err(error),
-        (Ok(stats), Ok(())) => Ok(stats),
+        (Ok(()), Err(error)) => Err(error),
+        // Stats are taken only after settling, so the final flush batch's
+        // outcomes (applied into `state.stats` by the settle) are included.
+        (Ok(()), Ok(())) => Ok(std::mem::take(&mut state.stats)),
     }
 }
 
@@ -1251,7 +1256,7 @@ async fn run_candidate_loop(
     state: &mut RunState<'_, '_>,
     control: &TaskControl,
     max_batch_size: usize,
-) -> Result<IndexWriteStats, EngineError> {
+) -> Result<(), EngineError> {
     let context = state.context;
     let candidates = std::mem::take(&mut state.diff.candidates);
     let scheduler = Arc::clone(&state.scheduler);
@@ -1380,7 +1385,7 @@ async fn run_candidate_loop(
     state.drain_all().await?;
     state.flush_commits("pass_end").await?;
     throw_if_cancelled(context.signal.as_ref())?;
-    Ok(std::mem::take(&mut state.stats))
+    Ok(())
 }
 
 async fn ensure_model_prepared(
@@ -1525,6 +1530,12 @@ impl CommitMode {
 struct CommitSink {
     mode: CommitMode,
     queue: Vec<PendingFileCommit>,
+    /// Queue-local accounting for flush triggers. The budget counts queue
+    /// plus in-flight together (the resident bound); triggers must look at
+    /// the queue alone or a still-running flush would shrink every batch.
+    queue_files: usize,
+    queue_rows: usize,
+    queue_bytes: usize,
     oldest_queued_at: Option<Instant>,
     in_flight: Option<InFlightFlush>,
     storage_arc: Option<Arc<dyn IndexStorage>>,
@@ -1544,6 +1555,9 @@ impl CommitSink {
         Self {
             mode,
             queue: Vec::new(),
+            queue_files: 0,
+            queue_rows: 0,
+            queue_bytes: 0,
             oldest_queued_at: None,
             in_flight: None,
             storage_arc,
@@ -1577,7 +1591,14 @@ impl CommitSink {
         }
         let rows = pending_commit_row_count(&commit);
         let bytes = pending_commit_payload_bytes(&commit);
-        if budget.commit_needs_flush_before(rows, bytes) {
+        let queue_bound_reached = self.queue_files >= QUEUED_COMMIT_FILES
+            || self.queue_rows.saturating_add(rows) > QUEUED_COMMIT_ROWS
+            || self.queue_bytes.saturating_add(bytes) > QUEUED_COMMIT_BYTES;
+        let resident_bound_reached = budget
+            .queued_commit_bytes()
+            .saturating_add(bytes)
+            > QUEUED_COMMIT_BYTES;
+        if queue_bound_reached || resident_bound_reached {
             self.flush(
                 context,
                 diff,
@@ -1590,10 +1611,15 @@ impl CommitSink {
             .await?;
         }
         budget.admit_commit(rows, bytes);
-        let fills = budget.commit_fills_queue(rows, bytes);
+        let fills = self.queue_files.saturating_add(1) >= QUEUED_COMMIT_FILES
+            || self.queue_rows.saturating_add(rows) >= QUEUED_COMMIT_ROWS
+            || self.queue_bytes.saturating_add(bytes) >= QUEUED_COMMIT_BYTES;
         if self.queue.is_empty() && resource_profile::enabled() {
             self.oldest_queued_at = Some(Instant::now());
         }
+        self.queue_files += 1;
+        self.queue_rows += rows;
+        self.queue_bytes += bytes;
         self.queue.push(commit);
         if fills {
             self.flush(
@@ -1634,6 +1660,9 @@ impl CommitSink {
         }
         let oldest_queue_age = self.oldest_queued_at.take().map(|time| time.elapsed());
         let commits = std::mem::take(&mut self.queue);
+        self.queue_files = 0;
+        self.queue_rows = 0;
+        self.queue_bytes = 0;
         let files = commits.len();
         let rows: usize = commits.iter().map(pending_commit_row_count).sum();
         let bytes: usize = commits.iter().map(pending_commit_payload_bytes).sum();
