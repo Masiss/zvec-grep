@@ -357,6 +357,7 @@ impl EntityFieldNames {
     }
 }
 
+#[cfg(test)]
 fn encode_doc(entity: &Entity) -> EngineResult<Doc> {
     encode_doc_with_names(entity, &EntityFieldNames::new()?)
 }
