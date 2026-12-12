@@ -816,6 +816,13 @@ impl IndexStore {
         // Arc-backed and their lazy open is OnceLock/atomic, so concurrent
         // readers are safe; a second bulk ingest cannot overlap because the
         // driver submits batches sequentially.
+        let profiling = resource_profile::enabled();
+        let phase2_start_ns = profiling.then(resource_profile::monotonic_ns).flatten();
+        let mut entity_encode = resource_profile::WriteTiming::new();
+        let mut entity_write = resource_profile::WriteTiming::new();
+        let mut fragment_owners = resource_profile::WriteTiming::new();
+        let mut fragment_prepare = resource_profile::WriteTiming::new();
+        let mut fragment_write = resource_profile::WriteTiming::new();
         let (entities_handle, fragment_handles) = self.write(|state| {
             assert_usable(state)?;
             Ok((
@@ -826,32 +833,55 @@ impl IndexStore {
         for (position, prep) in &prepared {
             let input = &files[*position];
             for entities in input.entities.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
-                let docs = Entities::prepare(entities)?;
-                write_docs(
-                    &entities_handle,
-                    &docs,
-                    "write entities and canonical fragments",
-                )?;
+                let docs = entity_encode.measure(profiling, || Entities::prepare(entities))?;
+                entity_write.measure(profiling, || {
+                    write_docs(
+                        &entities_handle,
+                        &docs,
+                        "write entities and canonical fragments",
+                    )
+                })?;
             }
-            let owners = Fragments::encode_owners(&input.entities)?;
+            let owners =
+                fragment_owners.measure(profiling, || Fragments::encode_owners(&input.entities))?;
             let fragment_index = Fragments::fragment_index(&input.entities);
             for entries in input.entries.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
-                let projections = Fragments::prepare_with_owners(
-                    input.file,
-                    entries,
-                    &prep.directories,
-                    &owners,
-                    &fragment_index,
-                )?;
+                let projections = fragment_prepare.measure(profiling, || {
+                    Fragments::prepare_with_owners(
+                        input.file,
+                        entries,
+                        &prep.directories,
+                        &owners,
+                        &fragment_index,
+                    )
+                })?;
                 for (model, docs) in &projections {
                     let collection = fragment_handles.get(model).ok_or_else(|| {
                         EngineError::invalid_argument(format!(
                             "unknown embedding model {model:?}"
                         ))
                     })?;
-                    write_docs(collection, docs, "write model fragments")?;
+                    fragment_write.measure(profiling, || {
+                        write_docs(collection, docs, "write model fragments")
+                    })?;
                 }
             }
+        }
+        if profiling {
+            let phase2_end_ns = resource_profile::monotonic_ns();
+            resource_profile::checkpoint(
+                "bulk_store_encode_write",
+                json!({
+                    "start_monotonic_ns": phase2_start_ns,
+                    "end_monotonic_ns": phase2_end_ns,
+                    "files": prepared.len(),
+                    "entity_encode": entity_encode.details(),
+                    "entity_write": entity_write.details(),
+                    "fragment_owners": fragment_owners.details(),
+                    "fragment_prepare": fragment_prepare.details(),
+                    "fragment_write": fragment_write.details(),
+                }),
+            );
         }
 
         // Phase 3 (state lock, short): graph snapshots, file rows, counters.

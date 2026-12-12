@@ -177,6 +177,10 @@ impl IndexEmbeddingRuntime for ModelRuntimeLease {
 pub(crate) struct IndexingContext<'context> {
     pub workspace: &'context Workspace,
     pub storage: &'context dyn IndexStorage,
+    /// Owned handle for handing writes to a background commit worker. When
+    /// `None` (unit tests constructing contexts directly), the commit sink
+    /// falls back to writing synchronously on the driver.
+    pub commit_storage: Option<Arc<dyn IndexStorage>>,
     pub scanner: &'context dyn WorkspaceScannerPort,
     /// Shared owners (not borrows) so embedding batches can be spawned as
     /// independent tasks that outlive this context's stack frame.
@@ -1067,16 +1071,19 @@ impl<'a, 'context> RunState<'a, 'context> {
 
     /// Hands a finished file to the sink and reports it when the sink wrote it
     /// immediately rather than queuing it.
-    fn submit(&mut self, commit: PendingFileCommit) -> Result<(), EngineError> {
-        let detail = self.sink.submit(
-            self.context,
-            &*self.diff,
-            self.progress_base,
-            self.metrics,
-            &mut self.stats,
-            &mut self.budget,
-            commit,
-        )?;
+    async fn submit(&mut self, commit: PendingFileCommit) -> Result<(), EngineError> {
+        let detail = self
+            .sink
+            .submit(
+                self.context,
+                &*self.diff,
+                self.progress_base,
+                self.metrics,
+                &mut self.stats,
+                &mut self.budget,
+                commit,
+            )
+            .await?;
         if let Some(detail) = detail {
             self.report(Some(detail));
         }
@@ -1084,17 +1091,36 @@ impl<'a, 'context> RunState<'a, 'context> {
     }
 
     /// `reason` is the condition the caller observed; a direct call from the
-    /// pass is either a window drain's tail or the end of the pass.
-    fn flush_commits(&mut self, reason: &'static str) -> Result<(), EngineError> {
-        self.sink.flush(
-            self.context,
-            &*self.diff,
-            self.progress_base,
-            self.metrics,
-            &mut self.stats,
-            &mut self.budget,
-            reason,
-        )
+    /// pass is either a window drain's tail or the end of the pass. Handing
+    /// the batch to the background writer does not wait for it to finish.
+    async fn flush_commits(&mut self, reason: &'static str) -> Result<(), EngineError> {
+        self.sink
+            .flush(
+                self.context,
+                &*self.diff,
+                self.progress_base,
+                self.metrics,
+                &mut self.stats,
+                &mut self.budget,
+                reason,
+            )
+            .await
+    }
+
+    /// Waits for any background flush and applies its outcomes. The pass
+    /// wrapper calls this on every exit path before returning, so storage is
+    /// never closed under an in-flight write.
+    async fn settle_commits(&mut self) -> Result<(), EngineError> {
+        self.sink
+            .settle_inflight(
+                self.context,
+                &*self.diff,
+                self.progress_base,
+                self.metrics,
+                &mut self.stats,
+                &mut self.budget,
+            )
+            .await
     }
 
     /// Pushes the batch that is currently filling, if it holds anything.
@@ -1107,6 +1133,7 @@ impl<'a, 'context> RunState<'a, 'context> {
             self.running,
             std::mem::take(&mut self.batch),
             self.context,
+            self.context.storage.is_fresh_build(),
             Arc::clone(&self.scheduler),
         );
         self.batch_fragments = 0;
@@ -1129,7 +1156,7 @@ impl<'a, 'context> RunState<'a, 'context> {
             match outcome {
                 EmbeddedFileOutcome::Success { file, vectors } => {
                     let commit = prepare_file_commit(file, vectors)?;
-                    self.submit(commit)?;
+                    self.submit(commit).await?;
                 }
                 EmbeddedFileOutcome::Failed { file, reason } => {
                     let reason = mark_file_failed(
@@ -1192,7 +1219,6 @@ async fn index_candidates_inner<'context>(
         resolve_index_batch_policy(context.embedding_concurrency, &*context.embedding_models[0])?;
     let scheduler = Arc::new(EmbeddingScheduler::new(policy));
     let max_batch_size = context.embedding_models[0].info().model().max_batch_size();
-    let candidates = std::mem::take(&mut diff.candidates);
     let mut state = RunState {
         context,
         diff,
@@ -1200,18 +1226,40 @@ async fn index_candidates_inner<'context>(
         metrics,
         stats: IndexWriteStats::default(),
         budget: Budget::default(),
-        sink: CommitSink::new(CommitMode::of(context.storage)),
+        sink: CommitSink::new(
+            CommitMode::of(context.storage),
+            context.commit_storage.clone(),
+        ),
         scheduler: Arc::clone(&scheduler),
         running,
         batch: Vec::new(),
         batch_fragments: 0,
         model_prepared,
     };
+    // The loop runs to a captured result so the background commit writer is
+    // settled on every exit path, including hard errors mid-loop.
+    let loop_result = run_candidate_loop(&mut state, control, max_batch_size).await;
+    let settle_result = state.settle_commits().await;
+    match (loop_result, settle_result) {
+        (Err(error), _) => Err(error),
+        (Ok(_stats), Err(error)) => Err(error),
+        (Ok(stats), Ok(())) => Ok(stats),
+    }
+}
+
+async fn run_candidate_loop(
+    state: &mut RunState<'_, '_>,
+    control: &TaskControl,
+    max_batch_size: usize,
+) -> Result<IndexWriteStats, EngineError> {
+    let context = state.context;
+    let candidates = std::mem::take(&mut state.diff.candidates);
+    let scheduler = Arc::clone(&state.scheduler);
     report_indexing(
         context,
         &state.stats,
         &*state.diff,
-        progress_base,
+        state.progress_base,
         None,
         Some(scheduler.snapshot()),
     );
@@ -1228,7 +1276,7 @@ async fn index_candidates_inner<'context>(
         if state.budget.window_needs_drain(candidate_source_bytes) {
             state.flush_batch().await?;
             state.drain_all().await?;
-            state.flush_commits("window_drain")?;
+            state.flush_commits("window_drain").await?;
             state.budget.drain_window();
         }
         state.budget.admit_candidate(candidate_source_bytes);
@@ -1297,7 +1345,7 @@ async fn index_candidates_inner<'context>(
         let pending_embeddings = prepared.pending_embedding_count();
         if prepared.fragments.is_empty() || pending_embeddings == 0 {
             let commit = prepare_file_commit(prepared, Vec::new())?;
-            state.submit(commit)?;
+            state.submit(commit).await?;
             continue;
         }
 
@@ -1308,6 +1356,7 @@ async fn index_candidates_inner<'context>(
                 state.running,
                 vec![prepared],
                 context,
+                context.storage.is_fresh_build(),
                 Arc::clone(&state.scheduler),
             );
         } else {
@@ -1329,9 +1378,9 @@ async fn index_candidates_inner<'context>(
 
     state.flush_batch().await?;
     state.drain_all().await?;
-    state.flush_commits("pass_end")?;
+    state.flush_commits("pass_end").await?;
     throw_if_cancelled(context.signal.as_ref())?;
-    Ok(state.stats)
+    Ok(std::mem::take(&mut state.stats))
 }
 
 async fn ensure_model_prepared(
@@ -1374,6 +1423,7 @@ fn push_embedding(
     running: &mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
     files: Vec<PreparedFile>,
     context: &IndexingContext<'_>,
+    fresh_build: bool,
     scheduler: Arc<EmbeddingScheduler>,
 ) {
     // Spawned, owned task: embedding no longer waits for the driver to poll
@@ -1384,7 +1434,7 @@ fn push_embedding(
     let signal = context.signal.clone();
     let progress = context.on_progress.clone();
     running.spawn(async move {
-        embed_prepared_files_owned(files, model, signal, progress, scheduler).await
+        embed_prepared_files_owned(files, model, signal, progress, scheduler, fresh_build).await
     });
 }
 
@@ -1465,16 +1515,38 @@ impl CommitMode {
 }
 
 /// One place where a finished commit is written, whichever path the run uses.
+///
+/// Streaming flushes run on a background blocking task when the context
+/// carries an owned storage handle: the driver hands over a full queue and
+/// keeps preparing, and outcomes are applied when the flush settles. At most
+/// one flush is in flight at a time, preserving the store's sequential
+/// bulk-ingest contract. Without an owned handle (unit tests) the sink falls
+/// back to writing synchronously on the driver.
 struct CommitSink {
     mode: CommitMode,
     queue: Vec<PendingFileCommit>,
+    oldest_queued_at: Option<Instant>,
+    in_flight: Option<InFlightFlush>,
+    storage_arc: Option<Arc<dyn IndexStorage>>,
+}
+
+struct InFlightFlush {
+    handle: tokio::task::JoinHandle<Result<FlushBatchOutcome, EngineError>>,
+    files: usize,
+    rows: usize,
+    bytes: usize,
+    reason: &'static str,
+    profile: Option<(u64, Option<u128>)>,
 }
 
 impl CommitSink {
-    fn new(mode: CommitMode) -> Self {
+    fn new(mode: CommitMode, storage_arc: Option<Arc<dyn IndexStorage>>) -> Self {
         Self {
             mode,
             queue: Vec::new(),
+            oldest_queued_at: None,
+            in_flight: None,
+            storage_arc,
         }
     }
 
@@ -1487,7 +1559,7 @@ impl CommitSink {
     /// A replacing sink writes it now and returns the detail to report; a
     /// streaming sink queues it and returns `None`, because its detail arrives
     /// with the batch that flushes it.
-    fn submit(
+    async fn submit(
         &mut self,
         context: &IndexingContext<'_>,
         diff: &DiffPlan,
@@ -1499,7 +1571,7 @@ impl CommitSink {
     ) -> Result<Option<String>, EngineError> {
         if !self.is_streaming() {
             let started = Instant::now();
-            let detail = commit_incremental_file(context.storage, commit, stats)?;
+            let detail = commit_incremental_file(context.storage, &commit, stats)?;
             metrics.record("index_commit", started.elapsed(), 1);
             return Ok(Some(detail));
         }
@@ -1514,10 +1586,14 @@ impl CommitSink {
                 stats,
                 budget,
                 "queue_bound",
-            )?;
+            )
+            .await?;
         }
         budget.admit_commit(rows, bytes);
         let fills = budget.commit_fills_queue(rows, bytes);
+        if self.queue.is_empty() && resource_profile::enabled() {
+            self.oldest_queued_at = Some(Instant::now());
+        }
         self.queue.push(commit);
         if fills {
             self.flush(
@@ -1528,17 +1604,19 @@ impl CommitSink {
                 stats,
                 budget,
                 "queue_full",
-            )?;
+            )
+            .await?;
         }
         Ok(None)
     }
 
-    /// Writes every queued commit as one native batch. A no-op for a replacing
-    /// sink and for an empty queue.
+    /// Hands every queued commit to the writer as one native batch: settling
+    /// any previous flush first, then spawning this one without waiting for
+    /// it. A no-op for a replacing sink and for an empty queue.
     ///
     /// `reason` names the condition that decided to flush, so the profile can
     /// separate a full batch from a window drain's tail.
-    fn flush(
+    async fn flush(
         &mut self,
         context: &IndexingContext<'_>,
         diff: &DiffPlan,
@@ -1548,45 +1626,146 @@ impl CommitSink {
         budget: &mut Budget,
         reason: &'static str,
     ) -> Result<(), EngineError> {
+        self.settle_inflight(context, diff, progress_base, metrics, stats, budget)
+            .await?;
         if self.queue.is_empty() {
             budget.drain_commits();
             return Ok(());
         }
+        let oldest_queue_age = self.oldest_queued_at.take().map(|time| time.elapsed());
         let commits = std::mem::take(&mut self.queue);
-        let count = commits.len();
-        let native_rows: usize = commits.iter().map(pending_commit_row_count).sum();
-
-        let operation_id = resource_profile::next_operation_id();
-        let commit_started = Instant::now();
-        let details = json!({
-            "operation_id": operation_id,
-            "reason": reason,
-            "files": count,
-            "native_rows": native_rows,
-            "native_row_limit": BULK_INGEST_NATIVE_ROW_LIMIT,
-            "oversized_single_file": count == 1 && native_rows > BULK_INGEST_NATIVE_ROW_LIMIT,
+        let files = commits.len();
+        let rows: usize = commits.iter().map(pending_commit_row_count).sum();
+        let bytes: usize = commits.iter().map(pending_commit_payload_bytes).sum();
+        let profile = resource_profile::enabled().then(|| {
+            let operation_id = resource_profile::next_operation_id();
+            resource_profile::checkpoint(
+                "bulk_commit_start",
+                json!({
+                    "operation_id": operation_id,
+                    "reason": reason,
+                    "files": files,
+                    "native_rows": rows,
+                    "native_row_limit": BULK_INGEST_NATIVE_ROW_LIMIT,
+                    "oversized_single_file": files == 1 && rows > BULK_INGEST_NATIVE_ROW_LIMIT,
+                    "oldest_queue_age_us": oldest_queue_age.map(|age| age.as_micros()),
+                }),
+            );
+            (operation_id, resource_profile::monotonic_ns())
         });
-        resource_profile::io_checkpoint("bulk_commit_start", details.clone());
-        let result = commit_bulk_files(context.storage, commits, stats);
-        resource_profile::io_checkpoint(
-            "bulk_commit_end",
-            json!({
-                "operation_id": operation_id,
-            "reason": reason,
-                "files": count,
-                "native_rows": native_rows,
-                "elapsed_us": commit_started.elapsed().as_micros(),
-                "success": result.is_ok(),
-            }),
-        );
-        let details = result?;
+        if let Some(storage_arc) = &self.storage_arc {
+            let storage_arc = Arc::clone(storage_arc);
+            let handle = tokio::task::spawn_blocking(move || {
+                commit_bulk_files(&*storage_arc, commits)
+            });
+            self.in_flight = Some(InFlightFlush {
+                handle,
+                files,
+                rows,
+                bytes,
+                reason,
+                profile,
+            });
+            return Ok(());
+        }
+        let result = commit_bulk_files(context.storage, commits);
+        self.apply_flush_outcome(
+            result,
+            profile,
+            files,
+            rows,
+            bytes,
+            reason,
+            context,
+            diff,
+            progress_base,
+            metrics,
+            stats,
+            budget,
+        )
+    }
+
+    /// Waits for the background flush (if any) and applies its outcomes.
+    /// Called before spawning the next flush and unconditionally before the
+    /// pass returns, so storage is never closed under an in-flight write.
+    async fn settle_inflight(
+        &mut self,
+        context: &IndexingContext<'_>,
+        diff: &DiffPlan,
+        progress_base: Option<ProgressBase>,
+        metrics: &mut Metrics,
+        stats: &mut IndexWriteStats,
+        budget: &mut Budget,
+    ) -> Result<(), EngineError> {
+        let Some(in_flight) = self.in_flight.take() else {
+            return Ok(());
+        };
+        let result = in_flight
+            .handle
+            .await
+            .map_err(|error| {
+                EngineError::internal(format!("bulk commit task failed to join: {error}"))
+            })
+            .and_then(|outcome| outcome);
+        self.apply_flush_outcome(
+            result,
+            in_flight.profile,
+            in_flight.files,
+            in_flight.rows,
+            in_flight.bytes,
+            in_flight.reason,
+            context,
+            diff,
+            progress_base,
+            metrics,
+            stats,
+            budget,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn apply_flush_outcome(
+        &self,
+        result: Result<FlushBatchOutcome, EngineError>,
+        profile: Option<(u64, Option<u128>)>,
+        files: usize,
+        rows: usize,
+        bytes: usize,
+        reason: &'static str,
+        context: &IndexingContext<'_>,
+        diff: &DiffPlan,
+        progress_base: Option<ProgressBase>,
+        metrics: &mut Metrics,
+        stats: &mut IndexWriteStats,
+        budget: &mut Budget,
+    ) -> Result<(), EngineError> {
+        if let Some((operation_id, start_monotonic_ns)) = profile {
+            let (elapsed, thread_cpu, success) = match &result {
+                Ok(batch) => (batch.elapsed, batch.thread_cpu, true),
+                Err(_) => (Duration::ZERO, None, false),
+            };
+            resource_profile::checkpoint(
+                "bulk_commit_end",
+                json!({
+                    "operation_id": operation_id,
+                    "reason": reason,
+                    "files": files,
+                    "native_rows": rows,
+                    "elapsed_us": elapsed.as_micros(),
+                    "thread_cpu_us": thread_cpu.map(|cpu| cpu.as_micros()),
+                    "start_monotonic_ns": start_monotonic_ns,
+                    "end_monotonic_ns": resource_profile::monotonic_ns(),
+                    "success": success,
+                }),
+            );
+        }
+        let batch = result?;
         // One timed entry per flush: the count is flushes, not files, so the
         // average is a per-batch cost. The resident measures below read the
-        // pre-drain accounting (the peak this flush empties); the budget is
-        // drained right after them.
-        metrics.record("index_commit", commit_started.elapsed(), 1);
-        // The accounted resident payload and its stated ceiling, so a reader can
-        // see how much of the budget a run actually used without re-deriving it.
+        // pre-drain accounting (the peak this flush empties); only this
+        // batch's share is drained, because newer commits may already be
+        // queued behind it.
+        metrics.record("index_commit", batch.elapsed, 1);
         metrics.measure(
             "index_budget_resident_bytes",
             budget.accounted_resident_bytes() as u64,
@@ -1595,9 +1774,10 @@ impl CommitSink {
             "index_budget_ceiling_bytes",
             Budget::resident_upper_bound_bytes() as u64,
         );
-        budget.drain_commits();
-        for detail in details {
-            report_indexing(context, stats, diff, progress_base, Some(detail), None);
+        budget.drain_commits_partial(files, rows, bytes);
+        for outcome in batch.outcomes {
+            apply_commit_delta(stats, &outcome.delta);
+            report_indexing(context, stats, diff, progress_base, Some(outcome.detail), None);
         }
         Ok(())
     }
@@ -1645,9 +1825,60 @@ fn prepare_file_commit(
     })
 }
 
+/// Per-file stat changes produced by a commit, applied by the driver when
+/// the outcome comes back. A background commit worker must not mutate driver
+/// stats, so its writes return deltas instead.
+#[derive(Default)]
+struct CommitDelta {
+    files_indexed: usize,
+    entities_created: usize,
+    failed: Option<(std::path::PathBuf, String)>,
+    reconcile_row_reads: usize,
+    reconcile_row_hit_files: usize,
+    reconcile_row_miss_files: usize,
+    reconcile_vectors_reused: usize,
+    reconcile_content_addressed_reused: usize,
+    reconcile_embeddings_computed: usize,
+    reconcile_row_read_micros: u64,
+    reconcile_vector_fetch_micros: u64,
+}
+
+fn apply_commit_delta(stats: &mut IndexWriteStats, delta: &CommitDelta) {
+    stats.files_indexed += delta.files_indexed;
+    stats.entities_created += delta.entities_created;
+    if let Some((path, reason)) = &delta.failed {
+        stats.files_failed += 1;
+        stats.failed_files.push(path.clone());
+        stats.failed_reasons.push(reason.clone());
+    }
+    stats.reconcile_row_reads += delta.reconcile_row_reads;
+    stats.reconcile_row_hit_files += delta.reconcile_row_hit_files;
+    stats.reconcile_row_miss_files += delta.reconcile_row_miss_files;
+    stats.reconcile_vectors_reused += delta.reconcile_vectors_reused;
+    stats.reconcile_content_addressed_reused += delta.reconcile_content_addressed_reused;
+    stats.reconcile_embeddings_computed += delta.reconcile_embeddings_computed;
+    stats.reconcile_row_read_micros = stats
+        .reconcile_row_read_micros
+        .saturating_add(delta.reconcile_row_read_micros);
+    stats.reconcile_vector_fetch_micros = stats
+        .reconcile_vector_fetch_micros
+        .saturating_add(delta.reconcile_vector_fetch_micros);
+}
+
+struct CommitOutcome {
+    detail: String,
+    delta: CommitDelta,
+}
+
+struct FlushBatchOutcome {
+    outcomes: Vec<CommitOutcome>,
+    elapsed: Duration,
+    thread_cpu: Option<Duration>,
+}
+
 fn commit_incremental_file(
     storage: &dyn IndexStorage,
-    mut commit: PendingFileCommit,
+    commit: &PendingFileCommit,
     stats: &mut IndexWriteStats,
 ) -> Result<String, EngineError> {
     if let Err(error) = storage.replace_file(
@@ -1657,23 +1888,36 @@ fn commit_incremental_file(
         &commit.graph,
     ) {
         if error.code() == EngineError::INVALID_ARGUMENT {
-            return record_invalid_commit(storage, &commit, &error, stats);
+            let (detail, delta) = record_invalid_commit(storage, commit, &error)?;
+            apply_commit_delta(stats, &delta);
+            return Ok(detail);
         }
         return Err(EngineError::storage_failure(format!(
             "replace file {}: {error}",
             commit.file.relative_path().display()
         )));
     }
-    Ok(finish_file_commit(storage, &mut commit, stats))
+    let (detail, delta) = finish_file_commit(commit);
+    apply_commit_delta(stats, &delta);
+    Ok(detail)
 }
 
+/// Writes one bulk batch and returns per-file outcomes without touching
+/// driver stats, so it can run on a background thread while the driver keeps
+/// preparing. Elapsed/thread-CPU are measured here because the native call
+/// happens here.
 fn commit_bulk_files(
     storage: &dyn IndexStorage,
     mut commits: Vec<PendingFileCommit>,
-    stats: &mut IndexWriteStats,
-) -> Result<Vec<String>, EngineError> {
+) -> Result<FlushBatchOutcome, EngineError> {
+    let started = Instant::now();
+    let cpu_started = resource_profile::thread_cpu_time();
     if commits.is_empty() {
-        return Ok(Vec::new());
+        return Ok(FlushBatchOutcome {
+            outcomes: Vec::new(),
+            elapsed: started.elapsed(),
+            thread_cpu: None,
+        });
     }
     let inputs = commits
         .iter()
@@ -1690,12 +1934,16 @@ fn commit_bulk_files(
             "bulk ingestion returned an incorrect result count",
         ));
     }
-    let mut details = Vec::with_capacity(commits.len());
-    for (mut commit, result) in commits.drain(..).zip(results) {
+    let mut outcomes = Vec::with_capacity(commits.len());
+    for (commit, result) in commits.drain(..).zip(results) {
         match result {
-            Ok(()) => details.push(finish_file_commit(storage, &mut commit, stats)),
+            Ok(()) => {
+                let (detail, delta) = finish_file_commit(&commit);
+                outcomes.push(CommitOutcome { detail, delta });
+            }
             Err(error) if error.code() == EngineError::INVALID_ARGUMENT => {
-                details.push(record_invalid_commit(storage, &commit, &error, stats)?);
+                let (detail, delta) = record_invalid_commit(storage, &commit, &error)?;
+                outcomes.push(CommitOutcome { detail, delta });
             }
             Err(error) => {
                 return Err(EngineError::storage_failure(format!(
@@ -1705,41 +1953,50 @@ fn commit_bulk_files(
             }
         }
     }
-    Ok(details)
+    let thread_cpu = resource_profile::thread_cpu_time()
+        .zip(cpu_started)
+        .and_then(|(end, start)| end.checked_sub(start));
+    Ok(FlushBatchOutcome {
+        outcomes,
+        elapsed: started.elapsed(),
+        thread_cpu,
+    })
 }
 
 fn record_invalid_commit(
     storage: &dyn IndexStorage,
     commit: &PendingFileCommit,
     error: &EngineError,
-    stats: &mut IndexWriteStats,
-) -> Result<String, EngineError> {
+) -> Result<(String, CommitDelta), EngineError> {
     let reason = mark_file_failed(storage, &commit.file, "validate", error)?;
-    record_file_failed(stats, &commit.file, &reason);
-    Ok(format!("failed {}", commit.file.relative_path().display()))
+    Ok((
+        format!("failed {}", commit.file.relative_path().display()),
+        CommitDelta {
+            failed: Some((commit.file.relative_path().to_path_buf(), reason)),
+            ..CommitDelta::default()
+        },
+    ))
 }
 
-fn finish_file_commit(
-    _storage: &dyn IndexStorage,
-    commit: &mut PendingFileCommit,
-    stats: &mut IndexWriteStats,
-) -> String {
+fn finish_file_commit(commit: &PendingFileCommit) -> (String, CommitDelta) {
     let reconcile = &commit.reconcile;
-    stats.reconcile_row_reads += usize::from(reconcile.rows_loaded);
-    stats.reconcile_row_hit_files += usize::from(reconcile.rows_hit);
-    stats.reconcile_row_miss_files += usize::from(reconcile.rows_loaded && !reconcile.rows_hit);
-    stats.reconcile_vectors_reused += reconcile.vectors_reused;
-    stats.reconcile_content_addressed_reused += reconcile.content_addressed_reused;
-    stats.reconcile_embeddings_computed += reconcile.embeddings_computed;
-    stats.reconcile_row_read_micros = stats
-        .reconcile_row_read_micros
-        .saturating_add(reconcile.row_read_micros);
-    stats.reconcile_vector_fetch_micros = stats
-        .reconcile_vector_fetch_micros
-        .saturating_add(reconcile.vector_fetch_micros);
-    stats.files_indexed += 1;
-    stats.entities_created += commit.public_entities;
-    format!("indexed {}", commit.file.relative_path().display())
+    let delta = CommitDelta {
+        files_indexed: 1,
+        entities_created: commit.public_entities,
+        reconcile_row_reads: usize::from(reconcile.rows_loaded),
+        reconcile_row_hit_files: usize::from(reconcile.rows_hit),
+        reconcile_row_miss_files: usize::from(reconcile.rows_loaded && !reconcile.rows_hit),
+        reconcile_vectors_reused: reconcile.vectors_reused,
+        reconcile_content_addressed_reused: reconcile.content_addressed_reused,
+        reconcile_embeddings_computed: reconcile.embeddings_computed,
+        reconcile_row_read_micros: reconcile.row_read_micros,
+        reconcile_vector_fetch_micros: reconcile.vector_fetch_micros,
+        ..CommitDelta::default()
+    };
+    (
+        format!("indexed {}", commit.file.relative_path().display()),
+        delta,
+    )
 }
 
 fn reconcile_prepared_fragments(
@@ -2472,6 +2729,8 @@ struct EmbeddingDedup {
     contents: Vec<Vec<crate::domain::Content>>,
     /// For each pending fragment in input order, the index into `contents`.
     positions: Vec<usize>,
+    /// Source slots emptied when the fresh batch takes ownership of inputs.
+    sources: Vec<(usize, usize)>,
     requested: usize,
     cross_file_duplicates: usize,
 }
@@ -2496,39 +2755,7 @@ fn plan_embedding_dedup<'a>(
     let mut unverified = 0_usize;
     let dedup_enabled = embedding_dedup_enabled();
     for (file_index, fragment) in items {
-        let key = if !dedup_enabled {
-            unverified += 1;
-            EmbeddingInputKey::Unverified(unverified)
-        } else if !fragment.embedding_fingerprint.is_empty() {
-            EmbeddingInputKey::Verified(
-                fragment.model.clone(),
-                fragment.embedding_fingerprint.clone(),
-            )
-        } else {
-            // Same-pass dedup does not authorize persisted reuse. It is safe
-            // for backends whose cross-run identity is unavailable, while
-            // E2-B remains disabled because the sidecar fingerprint is empty.
-            // The key only needs equality within this pass, so hashing each
-            // part's own SHA-256 fingerprint (kind + value) is enough — no
-            // serialization of the content. Part fingerprints are fixed
-            // 32-byte values and the count is prefixed, so the encoding is
-            // unambiguous.
-            let fingerprints: Vec<[u8; 32]> = fragment
-                .embedding_content
-                .iter()
-                .map(|part| part.fingerprint())
-                .collect();
-            let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
-            let count = (fingerprints.len() as u64).to_le_bytes();
-            let mut parts: Vec<&[u8]> = Vec::with_capacity(2 + fingerprints.len());
-            parts.push(&version);
-            parts.push(&count);
-            parts.extend(fingerprints.iter().map(|f| f.as_slice()));
-            EmbeddingInputKey::SamePass(
-                fragment.model.clone(),
-                hex::encode(crate::utils::sha256_parts(parts)),
-            )
-        };
+        let key = embedding_input_key(fragment, dedup_enabled, &mut unverified);
         plan.requested += 1;
         let index = if let Some(&(index, first_file)) = indices.get(&key) {
             if first_file != file_index {
@@ -2544,6 +2771,75 @@ fn plan_embedding_dedup<'a>(
         plan.positions.push(index);
     }
     plan
+}
+
+fn take_fresh_embedding_batch(files: &mut [PreparedFile]) -> EmbeddingDedup {
+    let mut plan = EmbeddingDedup::default();
+    let mut indices: HashMap<EmbeddingInputKey, (usize, usize)> = HashMap::new();
+    let mut unverified = 0_usize;
+    let dedup_enabled = embedding_dedup_enabled();
+    for (file_index, file) in files.iter_mut().enumerate() {
+        for (fragment_index, fragment) in file.fragments.iter_mut().enumerate() {
+            if fragment.reusable_vector.is_some() {
+                continue;
+            }
+            let key = embedding_input_key(fragment, dedup_enabled, &mut unverified);
+            plan.requested += 1;
+            let index = if let Some(&(index, first_file)) = indices.get(&key) {
+                if first_file != file_index {
+                    plan.cross_file_duplicates += 1;
+                }
+                index
+            } else {
+                let index = plan.contents.len();
+                plan.contents
+                    .push(std::mem::take(&mut fragment.embedding_content));
+                plan.sources.push((file_index, fragment_index));
+                indices.insert(key, (index, file_index));
+                index
+            };
+            plan.positions.push(index);
+        }
+    }
+    plan
+}
+
+fn embedding_input_key(
+    fragment: &PreparedFragment,
+    dedup_enabled: bool,
+    unverified: &mut usize,
+) -> EmbeddingInputKey {
+    if !dedup_enabled {
+        *unverified += 1;
+        return EmbeddingInputKey::Unverified(*unverified);
+    }
+    if !fragment.embedding_fingerprint.is_empty() {
+        return EmbeddingInputKey::Verified(
+            fragment.model.clone(),
+            fragment.embedding_fingerprint.clone(),
+        );
+    }
+    // Same-pass dedup does not authorize persisted reuse. Hashing each part's
+    // own fingerprint avoids serializing the content.
+    let fingerprints: Vec<[u8; 32]> = fragment
+        .embedding_content
+        .iter()
+        .map(|part| part.fingerprint())
+        .collect();
+    let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
+    let count = (fingerprints.len() as u64).to_le_bytes();
+    let mut parts: Vec<&[u8]> = Vec::with_capacity(2 + fingerprints.len());
+    parts.push(&version);
+    parts.push(&count);
+    parts.extend(
+        fingerprints
+            .iter()
+            .map(|fingerprint| fingerprint.as_slice()),
+    );
+    EmbeddingInputKey::SamePass(
+        fragment.model.clone(),
+        hex::encode(crate::utils::sha256_parts(parts)),
+    )
 }
 
 enum EmbeddedFileOutcome {
@@ -2607,16 +2903,18 @@ async fn embed_prepared_files_owned(
     signal: Option<CancellationToken>,
     progress: Option<IndexProgressReporter>,
     scheduler: Arc<EmbeddingScheduler>,
+    fresh_build: bool,
 ) -> Result<EmbeddingBatchOutcome, ModelError> {
-    embed_prepared_files(files, model, signal, progress, scheduler).await
+    embed_prepared_files(files, model, signal, progress, scheduler, fresh_build).await
 }
 
 async fn embed_prepared_files(
-    files: Vec<PreparedFile>,
+    mut files: Vec<PreparedFile>,
     model: Arc<dyn IndexEmbeddingRuntime>,
     signal: Option<CancellationToken>,
     progress: Option<IndexProgressReporter>,
     scheduler: Arc<EmbeddingScheduler>,
+    fresh_build: bool,
 ) -> Result<EmbeddingBatchOutcome, ModelError> {
     let started = Instant::now();
     if files.len() == 1
@@ -2625,17 +2923,23 @@ async fn embed_prepared_files(
         let file = files.into_iter().next().expect("one prepared file");
         return embed_single_prepared_file(file, &model, signal, progress, &scheduler, started).await;
     }
+    let plan = if fresh_build {
+        take_fresh_embedding_batch(&mut files)
+    } else {
+        plan_embedding_dedup(files.iter().enumerate().flat_map(|(file_index, file)| {
+            file.fragments
+                .iter()
+                .filter(|fragment| fragment.reusable_vector.is_none())
+                .map(move |fragment| (file_index, fragment))
+        }))
+    };
     let EmbeddingDedup {
         contents,
         positions,
+        sources,
         requested,
         cross_file_duplicates,
-    } = plan_embedding_dedup(files.iter().enumerate().flat_map(|(file_index, file)| {
-        file.fragments
-            .iter()
-            .filter(|fragment| fragment.reusable_vector.is_none())
-            .map(move |fragment| (file_index, fragment))
-    }));
+    } = plan;
     let unique_inputs = contents.len();
     report_embedding_progress(progress.as_ref(), &scheduler, describe_files(&files));
     let result = embed_with_retry(
@@ -2647,9 +2951,19 @@ async fn embed_prepared_files(
     )
     .await;
     let outcomes = match result {
-        Ok(embedding) => split_embedding(files, &positions, unique_inputs, requested, &embedding),
+        Ok(embedding) => split_embedding(
+            files,
+            &positions,
+            unique_inputs,
+            requested,
+            embedding,
+            fresh_build,
+        ),
         Err(error) if error.should_fail_fast() => return Err(error),
         Err(_) => {
+            if fresh_build {
+                restore_fresh_embedding_inputs(&mut files, sources, contents);
+            }
             let mut outcomes = Vec::with_capacity(files.len());
             let mut fallback_requests = 0;
             let mut fallback_unique = 0;
@@ -2701,7 +3015,8 @@ fn split_embedding(
     positions: &[usize],
     unique_inputs: usize,
     requested: usize,
-    embedding: &EmbeddingResult,
+    embedding: EmbeddingResult,
+    fresh_build: bool,
 ) -> Vec<EmbeddedFileOutcome> {
     if embedding.vectors.len() != unique_inputs {
         let reason = format!(
@@ -2724,8 +3039,10 @@ fn split_embedding(
     // fails the batch instead of panicking the driver (or silently
     // substituting vector 0).
     let total_pending: usize = files.iter().map(|f| f.pending_embedding_count()).sum();
-    if positions.len() < total_pending
-        || positions.iter().any(|&position| position >= embedding.vectors.len())
+    if positions.len() != total_pending
+        || positions
+            .iter()
+            .any(|&position| position >= embedding.vectors.len())
     {
         let reason = format!(
             "invalid embedding positions: {} positions for {} pending fragments, {} vectors",
@@ -2742,14 +3059,40 @@ fn split_embedding(
             .collect();
     }
 
+    // Fresh builds move each vector into its sole output, or into the last
+    // output that references a deduplicated input. Replacing builds preserve
+    // the prior per-fragment clone behavior.
+    let mut remaining_uses = if fresh_build {
+        let mut remaining_uses = vec![0_usize; unique_inputs];
+        for &position in positions {
+            remaining_uses[position] += 1;
+        }
+        remaining_uses
+    } else {
+        Vec::new()
+    };
+    let mut vectors = embedding.vectors;
     let mut positions = positions.iter();
     files
         .into_iter()
         .map(|file| {
             let mut file_vectors = Vec::with_capacity(file.pending_embedding_count());
             for _ in 0..file.pending_embedding_count() {
-                let position = positions.next().copied().unwrap_or(0);
-                file_vectors.push(embedding.vectors[position].clone());
+                let position = positions
+                    .next()
+                    .copied()
+                    .expect("validated positions cover every pending fragment");
+                let vector = if fresh_build {
+                    remaining_uses[position] -= 1;
+                    if remaining_uses[position] == 0 {
+                        std::mem::take(&mut vectors[position])
+                    } else {
+                        vectors[position].clone()
+                    }
+                } else {
+                    vectors[position].clone()
+                };
+                file_vectors.push(vector);
             }
             EmbeddedFileOutcome::Success {
                 file,
@@ -2757,6 +3100,16 @@ fn split_embedding(
             }
         })
         .collect()
+}
+
+fn restore_fresh_embedding_inputs(
+    files: &mut [PreparedFile],
+    sources: Vec<(usize, usize)>,
+    contents: Vec<Vec<Content>>,
+) {
+    for ((file_index, fragment_index), content) in sources.into_iter().zip(contents) {
+        files[file_index].fragments[fragment_index].embedding_content = content;
+    }
 }
 
 #[derive(Debug)]
@@ -4141,6 +4494,35 @@ mod tests {
     }
 
     #[test]
+    fn fresh_batch_moves_unique_inputs_and_restores_them_for_fallback() {
+        let first = prepared_fragment("same", 0);
+        let mut duplicate = prepared_fragment("same", 1);
+        duplicate.fts_text = "separate lexical projection".to_owned();
+        let mut reused = prepared_fragment("reused", 2);
+        reused.reusable_vector = Some(vec![1.0, 0.0]);
+        let expected = first.embedding_content.clone();
+        let mut files = vec![
+            prepared_test_file(vec![first], 0),
+            prepared_test_file(vec![duplicate], 1),
+            prepared_test_file(vec![reused], 2),
+        ];
+
+        let plan = take_fresh_embedding_batch(&mut files);
+        assert_eq!(plan.requested, 2);
+        assert_eq!(plan.contents, vec![expected.clone()]);
+        assert_eq!(plan.positions, vec![0, 0]);
+        assert_eq!(plan.sources, vec![(0, 0)]);
+        assert!(files[0].fragments[0].embedding_content.is_empty());
+        assert_eq!(files[1].fragments[0].embedding_content, expected);
+        assert_eq!(files[2].pending_embedding_count(), 0);
+
+        restore_fresh_embedding_inputs(&mut files, plan.sources, plan.contents);
+        assert_eq!(files[0].fragments[0].embedding_content, expected);
+        assert_eq!(files[1].fragments[0].embedding_content, expected);
+        assert_eq!(files[2].fragments[0].embedding_content.len(), 1);
+    }
+
+    #[test]
     fn prepared_content_and_fts_stay_with_their_fragment_vectors_at_commit() {
         use crate::domain::{ByteRange, MarkdownMetadata};
 
@@ -4219,7 +4601,7 @@ mod tests {
         // not a fresh build. The streaming path has its own coverage in
         // `storage/store` and in `fresh_build_bulk_commits_multiple_files_together`.
         let commit = prepare_file_commit(prepared, vectors.clone()).expect("prepare commit");
-        commit_incremental_file(&storage, commit, &mut IndexWriteStats::default())
+        commit_incremental_file(&storage, &commit, &mut IndexWriteStats::default())
             .expect("commit prepared fragments");
         assert_eq!(
             storage.graphs.lock().expect("stored graph")[&file_id],
@@ -4839,6 +5221,28 @@ mod tests {
         }
     }
 
+    fn prepared_test_file(fragments: Vec<PreparedFragment>, ordinal: u32) -> PreparedFile {
+        let file_id = FileId::new(100 + ordinal);
+        PreparedFile {
+            file: FileRecord::new(
+                file_id,
+                SourcePath::new(format!("file-{ordinal}.txt")).expect("source path"),
+                FileSnapshot {
+                    size_bytes: 0,
+                    modified_epoch_ms: None,
+                    content_hash: None,
+                },
+                FileIndexStatus::NotIndexed,
+            )
+            .expect("file record"),
+            entities: Vec::new(),
+            fragments,
+            graph: FileGraphResult::default(),
+            reconcile: ReconcileStats::default(),
+            prepared_payload_bytes: 0,
+        }
+    }
+
     fn workspace(root: &Path) -> Workspace {
         Workspace::new(
             root,
@@ -4917,6 +5321,7 @@ mod tests {
             let error = index_workspace(&IndexingContext {
                 workspace: &workspace,
                 storage: &storage,
+                commit_storage: None,
                 scanner: &scanner,
                 embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
                 embedding_concurrency: None,
@@ -4958,6 +5363,7 @@ mod tests {
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -4998,6 +5404,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5044,6 +5451,7 @@ mod tests {
         let error = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5079,6 +5487,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
@@ -5157,6 +5566,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
@@ -5242,6 +5652,7 @@ mod tests {
         index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5281,6 +5692,7 @@ mod tests {
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5320,6 +5732,7 @@ mod tests {
         let error = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5347,6 +5760,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5383,6 +5797,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5488,6 +5903,7 @@ mod tests {
             let context = IndexingContext {
                 workspace: &workspace,
                 storage: &storage,
+                commit_storage: None,
                 scanner: &scanner,
                 embedding_models: Arc::clone(&models),
                 embedding_concurrency: None,
@@ -5522,6 +5938,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5688,6 +6105,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5744,6 +6162,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
@@ -5788,6 +6207,7 @@ mod tests {
         let context = IndexingContext {
             workspace: &workspace,
             storage: storage.as_ref(),
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
@@ -5854,6 +6274,7 @@ mod tests {
         index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
@@ -5870,6 +6291,7 @@ mod tests {
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(2),
@@ -5924,6 +6346,7 @@ mod tests {
         index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -5972,6 +6395,7 @@ mod tests {
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: None,
@@ -6063,6 +6487,7 @@ mod tests {
         let result = index_workspace(&IndexingContext {
             workspace: &workspace,
             storage: &storage,
+            commit_storage: None,
             scanner: &scanner,
             embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
             embedding_concurrency: Some(1),

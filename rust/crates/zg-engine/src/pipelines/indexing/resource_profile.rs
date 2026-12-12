@@ -11,7 +11,7 @@ use std::{
         Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::{Map, Value, json};
@@ -55,16 +55,24 @@ pub(crate) fn next_operation_id() -> u64 {
 
 /// Record a full RSS/PSS, mapping-category, swap, and process-I/O snapshot.
 pub(crate) fn snapshot(event: &str, details: Value) {
-    record(event, details, true);
+    write_record("zg-index-resource-v1", event, details, process_snapshot);
 }
 
-/// Record a lightweight RSS/status and `/proc/self/io` checkpoint.
-/// Useful around frequent native batch writes without rescanning all VMAs.
-pub(crate) fn io_checkpoint(event: &str, details: Value) {
-    record(event, details, false);
+pub(crate) fn enabled() -> bool {
+    PROFILE_FILE.get_or_init(open_profile_file).is_some()
 }
 
-fn record(event: &str, details: Value, include_smaps: bool) {
+/// Record only event metadata. Sample process resources outside the hot path.
+pub(crate) fn checkpoint(event: &str, details: Value) {
+    write_record("zg-index-resource-v2", event, details, Map::new);
+}
+
+fn write_record(
+    schema: &str,
+    event: &str,
+    details: Value,
+    process: impl FnOnce() -> Map<String, Value>,
+) {
     let file = PROFILE_FILE.get_or_init(open_profile_file);
     let Some(file) = file else {
         return;
@@ -79,6 +87,26 @@ fn record(event: &str, details: Value, include_smaps: bool) {
         .map(|duration| duration.as_millis())
         .unwrap_or_default();
 
+    let record = json!({
+        "schema": schema,
+        "event": event,
+        "pid": std::process::id(),
+        "elapsed_us": elapsed_us,
+        "timestamp_unix_ms": timestamp_unix_ms,
+        "details": details,
+        "process": Value::Object(process()),
+    });
+    let mut file = file
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if serde_json::to_writer(&mut *file, &record).is_ok() && file.write_all(b"\n").is_ok() {
+        let _ = file.flush();
+    }
+    // Diagnostics must never turn a successful or recoverable index into a
+    // failure. The run wrapper can detect a missing/incomplete profile.
+}
+
+fn process_snapshot() -> Map<String, Value> {
     let mut process = Map::new();
     process.insert(
         "status".to_owned(),
@@ -102,35 +130,84 @@ fn record(event: &str, details: Value, include_smaps: bool) {
             }),
         );
     }
-    if include_smaps {
-        process.insert(
-            "smaps_rollup".to_owned(),
-            read_proc_fields("/proc/self/smaps_rollup", SMAPS_FIELDS),
-        );
-        // Which side of the process holds the bytes: the native store's own
-        // mappings, the model weights, anonymous Rust allocations, or code. Only
-        // stages pay for this, because reading every VMA's smaps entry is the
-        // expensive part of a profile record.
-        process.insert("mappings".to_owned(), mapping_categories());
+    process.insert(
+        "smaps_rollup".to_owned(),
+        read_proc_fields("/proc/self/smaps_rollup", SMAPS_FIELDS),
+    );
+    process.insert("mappings".to_owned(), mapping_categories());
+    process
+}
+
+/// The same clock as the Linux native spans, for matching their intervals.
+pub(crate) fn monotonic_ns() -> Option<u128> {
+    #[cfg(target_os = "linux")]
+    {
+        clock_duration(rustix::time::ClockId::Monotonic).map(|time| time.as_nanos())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+pub(crate) fn thread_cpu_time() -> Option<Duration> {
+    #[cfg(target_os = "linux")]
+    {
+        clock_duration(rustix::time::ClockId::ThreadCPUTime)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn clock_duration(id: rustix::time::ClockId) -> Option<Duration> {
+    let time = rustix::time::clock_gettime(id);
+    Some(Duration::new(
+        u64::try_from(time.tv_sec).ok()?,
+        u32::try_from(time.tv_nsec).ok()?,
+    ))
+}
+
+pub(crate) struct WriteTiming {
+    wall: Duration,
+    cpu: Option<Duration>,
+    calls: usize,
+}
+
+impl WriteTiming {
+    pub(crate) fn new() -> Self {
+        Self {
+            wall: Duration::ZERO,
+            cpu: cfg!(target_os = "linux").then_some(Duration::ZERO),
+            calls: 0,
+        }
     }
 
-    let record = json!({
-        "schema": "zg-index-resource-v1",
-        "event": event,
-        "pid": std::process::id(),
-        "elapsed_us": elapsed_us,
-        "timestamp_unix_ms": timestamp_unix_ms,
-        "details": details,
-        "process": Value::Object(process),
-    });
-    let mut file = file
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if serde_json::to_writer(&mut *file, &record).is_ok() && file.write_all(b"\n").is_ok() {
-        let _ = file.flush();
+    pub(crate) fn measure<T>(&mut self, enabled: bool, write: impl FnOnce() -> T) -> T {
+        if !enabled {
+            return write();
+        }
+        let started = Instant::now();
+        let cpu_started = thread_cpu_time();
+        let result = write();
+        let cpu = thread_cpu_time()
+            .zip(cpu_started)
+            .and_then(|(end, start)| end.checked_sub(start));
+        self.wall += started.elapsed();
+        self.cpu = self.cpu.zip(cpu).map(|(total, elapsed)| total + elapsed);
+        self.calls += 1;
+        result
     }
-    // Diagnostics must never turn a successful or recoverable index into a
-    // failure. The run wrapper can detect a missing/incomplete profile.
+
+    pub(crate) fn details(&self) -> Value {
+        json!({
+            "wall_us": self.wall.as_micros(),
+            "thread_cpu_us": self.cpu.map(|cpu| cpu.as_micros()),
+            "calls": self.calls,
+        })
+    }
 }
 
 fn open_profile_file() -> Option<Mutex<File>> {

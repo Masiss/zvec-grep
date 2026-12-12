@@ -25,12 +25,12 @@ pub(super) enum ManifestEvidence {
 /// What the clean-scan check established about the source tree.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum SourceEvidence {
-    /// The clean-scan fast path is not armed for this run, so no comparison can
-    /// be trusted either way.
+    /// The clean-scan fast path made no usable comparison this run: not
+    /// eligible, or no snapshot exists to compare against (including trees
+    /// too large ever to seal, whose entries exceed the seal limits). The
+    /// metadata plan pass is then the authoritative unchanged proof.
     #[default]
     NotArmed,
-    /// Armed, but no pre-pass fingerprint was taken, so nothing was compared.
-    ArmedNoComparison,
     /// The tree and storage hashes match the last published pass.
     Unchanged,
     /// A pre-pass fingerprint exists and the pass must run.
@@ -176,16 +176,14 @@ mod tests {
     }
 
     #[test]
-    fn an_armed_clean_scan_keeps_the_no_op_pass_out_of_it() {
-        for armed in [SourceEvidence::ArmedNoComparison, SourceEvidence::Changed] {
-            let mut freshness = current();
-            freshness.source = armed;
-            assert_eq!(
-                freshness.next_action(Request { rebuild: false }),
-                Action::Pass,
-                "an armed clean scan owns the decision: {armed:?}"
-            );
-        }
+    fn a_compared_and_changed_clean_scan_keeps_the_no_op_pass_out_of_it() {
+        let mut freshness = current();
+        freshness.source = SourceEvidence::Changed;
+        assert_eq!(
+            freshness.next_action(Request { rebuild: false }),
+            Action::Pass,
+            "a compared-and-changed clean scan owns the decision"
+        );
     }
 
     #[test]

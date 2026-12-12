@@ -187,7 +187,7 @@ async fn try_writer_context(
     query_storage(
         &acquired,
         workspace,
-        &writer.session.storage,
+        &*writer.session.storage,
         options,
         request,
     )

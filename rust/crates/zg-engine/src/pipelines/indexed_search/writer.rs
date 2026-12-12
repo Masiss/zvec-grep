@@ -21,7 +21,7 @@ pub(crate) struct WriterContexts {
 
 pub(crate) struct WriterSession {
     // Borrowers retain all resources, including the home lock, if indexing is aborted.
-    pub(crate) storage: IndexStore,
+    pub(crate) storage: Arc<IndexStore>,
     pub(crate) models: Vec<ModelRuntimeLease>,
     pub(crate) workspace: Workspace,
     active: AtomicUsize,
@@ -46,7 +46,7 @@ impl WriterSession {
         home_lock: Arc<LockGuard>,
     ) -> Self {
         Self {
-            storage,
+            storage: Arc::new(storage),
             models,
             workspace,
             active: AtomicUsize::new(0),

@@ -592,7 +592,10 @@ impl WorkspaceIndexService {
         });
         let result = index_workspace_with_digest(&IndexingContext {
             workspace,
-            storage: &writer.session.storage,
+            storage: &*writer.session.storage,
+            commit_storage: Some(
+                Arc::clone(&writer.session.storage) as Arc<dyn super::storage::IndexStorage>,
+            ),
             scanner: &self.scanner,
             embedding_models: Arc::clone(&embedding_models),
             embedding_concurrency: options.embedding_concurrency,

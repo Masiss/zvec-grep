@@ -113,6 +113,14 @@ impl Budget {
         self.queued_bytes = 0;
     }
 
+    /// Returns one in-flight flush batch's accounting once its outcomes are
+    /// applied, leaving commits admitted after the flush spawned counted.
+    pub(super) fn drain_commits_partial(&mut self, files: usize, rows: usize, bytes: usize) {
+        self.queued_files = self.queued_files.saturating_sub(files);
+        self.queued_rows = self.queued_rows.saturating_sub(rows);
+        self.queued_bytes = self.queued_bytes.saturating_sub(bytes);
+    }
+
     /// Upper bound on the payload this pipeline keeps resident, ignoring the
     /// backend's own transients.
     pub(super) fn resident_upper_bound_bytes() -> usize {
