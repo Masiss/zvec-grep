@@ -1,0 +1,332 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -23,6 +23,9 @@
+ #include <mutex>
+ #include <shared_mutex>
+ #include <string>
++#if defined(__GLIBC__)
++#include <malloc.h>
++#endif
+ #include <unordered_set>
+ #include <variant>
+ #include <vector>
+@@ -1280,6 +1283,18 @@
+   std::vector<SegmentTask::Ptr> tasks;
+   if (input_segments.empty()) return tasks;
+ 
++  // Seal-only contract is unconditional: build missing indexes in place,
++  // never merge or purge, regardless of research GC/forced settings.
++  if (seal_only) {
++    for (auto &segment : input_segments) {
++      if (!segment->all_vector_index_ready()) {
++        tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
++            CreateVectorIndexTask{segment, "", nullptr, concurrency}));
++      }
++    }
++    return tasks;
++  }
++
+   // FtsRocksdbReducer requires inputs ordered by min_doc_id. Segment ids do
+   // not necessarily follow doc-id order after partition/GC, and the normal
+   // compaction path feeds this list directly.
+@@ -1307,16 +1322,6 @@
+   // Explicit segment lists (engine EVACUATE/CONSOLIDATE) do not depend on the
+   // research garbage threshold; run the branch so the forced set is honored.
+   if (gc_min_ratio_pct > 0 || !forced_segments.empty()) {
+-    if (seal_only) {
+-      std::vector<SegmentTask::Ptr> tasks;
+-      for (auto &segment : segments) {
+-        if (!segment->all_vector_index_ready()) {
+-          tasks.emplace_back(SegmentTask::CreateCreateVectorIndexTask(
+-              CreateVectorIndexTask{segment, "", nullptr, concurrency}));
+-        }
+-      }
+-      return tasks;
+-    }
+     struct GcCandidate {
+       Segment::Ptr segment;
+       size_t physical;
+@@ -2184,7 +2189,15 @@
+   // Concurrency 0 = config default pool, same as the seal path's default.
+   auto tasks = build_create_vector_index_task({segment}, "", nullptr, 0);
+   auto s = execute_compact_task(tasks);
+-  CHECK_RETURN_STATUS(s);
++  if (!s.ok()) {
++    // Optional promotion: the rolled segment stays a valid Flat segment
++    // and the seal-time build remains responsible for its indexes.
++    // Failing this insert batch instead would strand the already-written
++    // prefix rows of the batch (switch already published a new writer).
++    LOG_WARN("rollover vector build for segment %lld deferred to seal: %s",
++             static_cast<long long>(segment->id()), s.message().c_str());
++    return Status::OK();
++  }
+   for (auto &task : tasks) {
+     auto task_info = task->task_info();
+     if (!std::holds_alternative<CreateVectorIndexTask>(task_info)) {
+@@ -2194,11 +2207,13 @@
+     if (!create_index_task.output_segment_meta_) {
+       continue;
+     }
+-    // The build already flushed outputs to disk and released the in-memory
+-    // indexers (segment_helper), so this installs via the disk-load path.
+-    s = segment->reload_vector_index(*schema_, create_index_task.output_segment_meta_,
+-                                     create_index_task.output_vector_indexers_,
+-                                     create_index_task.output_quant_vector_indexers_);
++    // Cold publish: outputs are already flushed to disk and released by
++    // the helper; swap the meta in without reopening them. Resident
++    // getters (search/fetch/DDL) lazily load on demand. Failures from
++    // here on propagate: the batch prefix is already committed and the
++    // staged generation is discarded by the caller on error.
++    s = segment->publish_vector_meta_cold(
++        create_index_task.output_segment_meta_);
+     CHECK_RETURN_STATUS(s);
+     Version version = version_manager_->get_current_version();
+     s = version.update_persisted_segment_meta(
+@@ -2209,14 +2224,12 @@
+     CHECK_RETURN_STATUS(s);
+     s = version_manager_->flush();
+     CHECK_RETURN_STATUS(s);
+-    // Files and meta are durable now; drop the resident graphs. Getters
+-    // lazily reload on demand, so queries stay correct.
+-    s = segment->unload_vector_indexers();
+-    if (!s.ok()) {
+-      LOG_WARN("unload of rolled segment %lld vector indexers failed: %s",
+-               static_cast<long long>(segment->id()), s.message().c_str());
+-    }
+   }
++#if defined(__GLIBC__)
++  // The retired source indexers' memory is free heap now; hand it back
++  // instead of letting arenas retain it across the streaming hours.
++  malloc_trim(0);
++#endif
+   return Status::OK();
+ }
+ 
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -273,6 +273,9 @@
+ 
+   Status unload_vector_indexers() override;
+ 
++  Status publish_vector_meta_cold(
++      const SegmentMeta::Ptr &new_segment_meta) override;
++
+   bool vector_index_ready(const std::string &column,
+                           const IndexParams::Ptr &index_params) const override;
+ 
+@@ -349,6 +352,7 @@
+   // Lazily reloads durable vector indexers for `field` when meta says the
+   // field is indexed but no indexer is resident (post-unload state).
+   void ensure_vector_indexers_loaded(const std::string &field) const;
++  void ensure_all_vector_indexers_loaded() const;
+   Status init_memory_components();
+   Status finish_memory_components();
+ 
+@@ -1234,6 +1238,9 @@
+     uint64_t g_doc_id,
+     const std::optional<std::vector<std::string>> &output_fields,
+     bool include_vector) {
++  if (include_vector) {
++    ensure_all_vector_indexers_loaded();
++  }
+   // Shared so concurrent Fetch calls do not serialize.
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+ 
+@@ -1752,6 +1759,10 @@
+     std::unordered_map<std::string, VectorColumnIndexer::Ptr> *vector_indexers,
+     std::unordered_map<std::string, VectorColumnIndexer::Ptr>
+         *quant_vector_indexers) {
++  // Merge sources below read the resident map directly; a cold segment
++  // (indexers unloaded after rollover publish) must reload first or the
++  // merge would consume an empty source list.
++  ensure_vector_indexers_loaded(column);
+   auto field = collection_schema_->get_vector_field(column);
+   SegmentMeta::Ptr new_segment_meta;
+   if (*segment_meta == nullptr) {
+@@ -1958,6 +1969,7 @@
+     const std::string &column, SegmentMeta::Ptr *segment_meta,
+     std::unordered_map<std::string, VectorColumnIndexer::Ptr>
+         *vector_indexers) {
++  ensure_vector_indexers_loaded(column);
+   auto field = collection_schema_->get_vector_field(column);
+   auto new_segment_meta = std::make_shared<SegmentMeta>(*segment_meta_);
+   new_segment_meta->remove_writing_forward_block();
+@@ -2038,44 +2050,45 @@
+     if (!vector_indexers.count(field->name()) &&
+         !quant_vector_indexers.count(field->name()) &&
+         new_segment_meta->vector_indexed(field->name())) {
+-      std::vector<std::string> wanted_paths;
++      std::vector<std::string> wanted_raw_paths;
++      std::vector<std::string> wanted_quant_paths;
+       for (const auto &block : new_segment_meta->persisted_blocks()) {
+-        if ((block.type() == BlockType::VECTOR_INDEX ||
+-             block.type() == BlockType::VECTOR_INDEX_QUANTIZE) &&
+-            !block.columns().empty() &&
++        if (!block.columns().empty() &&
+             block.columns()[0] == field->name()) {
+-          wanted_paths.push_back(
+-              block.type() == BlockType::VECTOR_INDEX
+-                  ? FileHelper::MakeVectorIndexPath(
+-                        path_, field->name(), new_segment_meta->id(),
+-                        block.id_)
+-                  : FileHelper::MakeQuantizeVectorIndexPath(
+-                        path_, field->name(), new_segment_meta->id(),
+-                        block.id_));
++          if (block.type() == BlockType::VECTOR_INDEX) {
++            wanted_raw_paths.push_back(FileHelper::MakeVectorIndexPath(
++                path_, field->name(), new_segment_meta->id(), block.id_));
++          } else if (block.type() == BlockType::VECTOR_INDEX_QUANTIZE) {
++            wanted_quant_paths.push_back(
++                FileHelper::MakeQuantizeVectorIndexPath(
++                    path_, field->name(), new_segment_meta->id(), block.id_));
++          }
+         }
+       }
+-      if (!wanted_paths.empty()) {
+-        std::vector<std::string> current_paths;
++      if (!wanted_raw_paths.empty() || !wanted_quant_paths.empty()) {
++        // Exact per-type identity: the resident indexers must be precisely
++        // the blocks the new meta references (count+membership would
++        // accept duplicates or a raw/quant mix-up).
++        std::vector<std::string> current_raw_paths;
+         auto current_vec = vector_indexers_.find(field->name());
+         if (current_vec != vector_indexers_.end()) {
+           for (auto &indexer : current_vec->second) {
+-            current_paths.push_back(indexer->index_file_path());
++            current_raw_paths.push_back(indexer->index_file_path());
+           }
+         }
++        std::vector<std::string> current_quant_paths;
+         auto current_quant = quant_vector_indexers_.find(field->name());
+         if (current_quant != quant_vector_indexers_.end()) {
+           for (auto &indexer : current_quant->second) {
+-            current_paths.push_back(indexer->index_file_path());
++            current_quant_paths.push_back(indexer->index_file_path());
+           }
+         }
+-        bool already_loaded =
+-            current_paths.size() == wanted_paths.size() &&
+-            std::all_of(current_paths.begin(), current_paths.end(),
+-                        [&](const std::string &candidate) {
+-                          return std::find(wanted_paths.begin(),
+-                                           wanted_paths.end(),
+-                                           candidate) != wanted_paths.end();
+-                        });
++        std::sort(wanted_raw_paths.begin(), wanted_raw_paths.end());
++        std::sort(current_raw_paths.begin(), current_raw_paths.end());
++        std::sort(wanted_quant_paths.begin(), wanted_quant_paths.end());
++        std::sort(current_quant_paths.begin(), current_quant_paths.end());
++        bool already_loaded = wanted_raw_paths == current_raw_paths &&
++                              wanted_quant_paths == current_quant_paths;
+         if (!already_loaded) {
+           for (auto &indexer : vector_indexers_[field->name()]) {
+             auto s = indexer->destroy();
+@@ -2417,7 +2430,10 @@
+   collection_schema_ = std::make_shared<CollectionSchema>(schema);
+   segment_meta_ = segment_meta;
+ 
+-  if (invert_indexers_ == scalar_indexer) {
++  // Both null is NOT the keep-existing case: on first scalar index
++  // creation the released task output and the segment handle are both
++  // null, and the persisted blocks below still need opening.
++  if (scalar_indexer && invert_indexers_ == scalar_indexer) {
+     return Status::OK();
+   }
+ 
+@@ -4535,6 +4551,39 @@
+   return vector_indexer;
+ }
+ 
++Status SegmentImpl::publish_vector_meta_cold(
++    const SegmentMeta::Ptr &new_segment_meta) {
++  std::unique_lock<std::shared_mutex> lock(seg_mtx_);
++  for (auto &[field, indexers] : vector_indexers_) {
++    for (auto &indexer : indexers) {
++      auto s = indexer->destroy();
++      CHECK_RETURN_STATUS(s);
++    }
++  }
++  vector_indexers_.clear();
++  for (auto &[field, indexers] : quant_vector_indexers_) {
++    for (auto &indexer : indexers) {
++      auto s = indexer->destroy();
++      CHECK_RETURN_STATUS(s);
++    }
++  }
++  quant_vector_indexers_.clear();
++  segment_meta_ = new_segment_meta;
++  fresh_persist_block_offset();
++  return Status::OK();
++}
++
++void SegmentImpl::ensure_all_vector_indexers_loaded() const {
++  std::vector<std::string> fields;
++  {
++    std::shared_lock<std::shared_mutex> lock(seg_mtx_);
++    auto indexed_fields = segment_meta_->indexed_vector_fields();
++    fields.assign(indexed_fields.begin(), indexed_fields.end());
++  }
++  for (const auto &field : fields) {
++    ensure_vector_indexers_loaded(field);
++  }
++}
++
+ Status SegmentImpl::unload_vector_indexers() {
+   std::unique_lock<std::shared_mutex> lock(seg_mtx_);
+   Status first_error = Status::OK();
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -121,6 +121,12 @@
+   // bound build RSS to roughly one segment's working set.
+   virtual Status unload_vector_indexers() = 0;
+ 
++  // Atomically swap in a freshly built segment meta whose vector outputs
++  // are already flushed to disk, retiring resident (source) indexers
++  // without reopening the outputs. Getters lazily load on demand.
++  virtual Status publish_vector_meta_cold(
++      const SegmentMeta::Ptr &segment_meta) = 0;
++
+   virtual bool vector_index_ready(
+       const std::string &column,
+       const IndexParams::Ptr &index_params) const = 0;
+--- a/src/db/index/segment/segment_helper.cc
++++ b/src/db/index/segment/segment_helper.cc
+@@ -1453,24 +1453,26 @@
+   // Memory-bounded seal: built outputs are already flushed to their index
+   // files (merge_vector_indexer flushes), so close them now instead of
+   // retaining every segment's graph in RAM until the publish phase.
+-  // reload_vector_index() loads released outputs back from disk. If a
+-  // close fails, keep the in-memory outputs (previous behavior).
+-  bool released = true;
++  // reload_*() loads released outputs back from disk. The maps are ALWAYS
++  // cleared: retaining a partially closed map could install a closed
++  // handle, which is worse than reloading from disk. A close failure
++  // fails the task (safe retry rebuild) instead.
++  Status close_error = Status::OK();
+   for (auto &[_, indexer] : task.output_vector_indexers_) {
+-    if (!indexer->close().ok()) {
+-      released = false;
++    auto close_status = indexer->close();
++    if (!close_status.ok() && close_error.ok()) {
++      close_error = close_status;
+     }
+   }
+   for (auto &[_, indexer] : task.output_quant_vector_indexers_) {
+-    if (!indexer->close().ok()) {
+-      released = false;
++    auto close_status = indexer->close();
++    if (!close_status.ok() && close_error.ok()) {
++      close_error = close_status;
+     }
+   }
+-  if (released) {
+-    task.output_vector_indexers_.clear();
+-    task.output_quant_vector_indexers_.clear();
+-  }
+-  return s;
++  task.output_vector_indexers_.clear();
++  task.output_quant_vector_indexers_.clear();
++  return close_error.ok() ? s : close_error;
+ }
+ 
+ Status SegmentHelper::ExecuteCreateScalarIndexTask(
