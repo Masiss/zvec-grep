@@ -763,3 +763,143 @@ Updated bottleneck ranking: (1) driver-serial prepare 173.5s
 convert/memory-store; (3) FTS seal finish 57.7s. Embedding and
 vector are closed questions. Caveat: one timer bug found and fixed
 mid-measurement (encode_fragments first run inflated; discarded).
+
+---
+
+## 16. Handoff: full measurement record (scalar §14 + native coverage §15 + resources)
+
+Written because the owner closed the session after this investigation
+and explicitly does not want to re-run measurements. Everything below
+is measured evidence from 2026-12-11/12 runs on this host (20 cores).
+Raw logs kept outside the repo:
+`~/.cache/zvec-grep/fts-bench/e2e-stageM2.log` (scalar),
+`e2e-stageN.log` / `e2e-stageN2.log` (native coverage; N1 has the
+discarded timer bug, use N2), `/tmp/res-full-stdout.log` (resource
+sampler rg stdout). Profile-tree commits for re-adding timers:
+`e5d16c5` (stage M scalar) and `03255bb` (stage N FTS/vector) in
+`.local/native/zvec-native-profile`; export with
+`git diff HEAD~2 HEAD~1` / `git diff HEAD~1 HEAD` if ever needed.
+Measurement patches 0019/0020 were removed from `native/patches/`;
+dist SDK is clean stage K (patches 0001-0018).
+
+### Reproduction commands
+
+Harness e2e (index-only, rebuilds the Ricons index in place):
+
+    cd rust && env -u ZVEC_PI_OBSERVABILITY -u ZVEC_GREP_OBSERVABILITY_HOME \
+      -u ZVEC_GREP_OBSERVABILITY_MODE -u ZVEC_GREP_OBSERVABILITY_CAPTURE \
+      LD_LIBRARY_PATH=$PWD/../dist/native/linux-x86_64 \
+      ZVEC_JIEBA_DICT_DIR=$PWD/../native/prebuilt/jieba-dict \
+      ZVEC_LIB_DIR=$PWD/../dist/native/linux-x86_64 \
+      ZG_MEASURE_INDEX_ROOT=/home/masis/itc/Ricons \
+      ZG_MEASURE_QUERY_ROOT=/home/masis/itc/Ricons \
+      ZG_MEASURE_QUERY='pdf export controller' ZG_MEASURE_SKIP_QUERY=1 \
+      ZG_MEASURE_OUT=~/.cache/zvec-grep/fts-bench/e2e-out.jsonl \
+      CARGO_TARGET_DIR=$HOME/.cache/zvec-grep/rust-target-recovered-20261105 \
+      cargo test --release -p zg-engine --test runtime_starvation \
+      real_workspaces_co_resident -- --ignored --nocapture --test-threads=1
+
+Resource sampler (direct binary mode; script was /tmp/resource_sampler.py,
+0.5s polling of /proc/<pid>/task/*/stat utime+stime grouped by comm,
+VmRSS/VmHWM maxima): `zg --index /home/masis/itc/Ricons --rebuild
+--mode direct --embedding local/potion-code-16m-v2 --device cpu
+--embedding-concurrency 2` with the same env minus observability vars.
+
+**CRITICAL GOTCHA (bit the scalar measurement once):** stale copies of
+`libzvec_c_api.so` under the cargo target dir (`release/` and `debug/`)
+shadow `LD_LIBRARY_PATH` because cargo prepends the binary's directory.
+Symptom: timings print but no `[scalar-profile]`/`[fts-profile]` lines
+(old stage-I lib hash 74ef3975 loaded). Before any native-timer run:
+`find $CARGO_TARGET_DIR -name libzvec_c_api.so -delete` and verify no
+copies remain; keep exactly one SDK copy at `dist/native/linux-x86_64`.
+
+### Measured numbers (Ricons: 26,170 files, 1,166,508 entities)
+
+Stage M — scalar seal breakdown (9.71M postings, segments capped at
+65,536 docs, 40 indexers):
+
+- bulk_flush (WriteBatch writes during ingestion): **12.36s**
+- generate_statistical_indexes: **3.58s**
+- indexer flush at seal: 0.55s; explicit compaction at seal: **0.45s**
+- Scalar total ≈ 16.9s of 432.8s pass (~4%), mostly unavoidable
+  memtable writes. Decision: **scalar cumulative builder rejected**
+  (best case <1% wall). Largest single scalar consumer:
+  fragments.file_name bulk flush 3.47s / 2,589,086 entries (range-opt
+  off, stats_ms=0). Per-column table in the stage-M2 log.
+
+Stage N — native coverage inside the two opaque FFI calls (two runs,
+pass 513-520s under desktop load ~22 from zen-browser/spotify;
+clean-machine reference pass 364.3s, so absolutes inflated ~1.4x,
+proportions reliable):
+
+- FTS insert_bulk (tokenize + accumulate + spill): **34.4s**,
+  1,294,543 calls, 671.7MB text (~26us/doc).
+- FTS bulk_finish (final spill + k-way merge + bitpack + positions +
+  stats + durable marker): **57.7s** = 62% of
+  index_forced_seal_fragments (93.1s). Largest attributed native segment.
+- Vector: **negligible**. VectorColumnIndexer::insert is never called
+  during ingestion (vectors buffer in the segment memory store);
+  flush total **1.51s across 44 indexers**.
+- Embedding: **11.6s** aggregate. Closed.
+- Commit split (index_commit 232.1s aggregate): encode_entities
+  7.50s, write_entities 21.59s, encode_fragments 13.35s,
+  write_fragments **177.73s** (phase 2 ≈ 95% of commit; phase1+3 ≈ 12s).
+  Inside write_fragments only ~47s is attributed (FTS insert 34.4s +
+  scalar flush ~13s); **~130s unattributed** inside native
+  insert_docs — cAPI Doc conversion + memory-store doc insert (text
+  and fp16 vector payloads) + segment doc-row writes. Next split
+  point if pursued: c_api.cc convert loop vs memory_store_->insert
+  (segment.cc:1084) vs segment doc-row write.
+- Seal remainder: 93.1 − 57.7 (FTS) − ~5.6 (scalar) − 1.5 (vector
+  flush) ≈ **28s unattributed** (doc-store SST flush +
+  optimize_segments merge pass).
+- index_prepare 173.5s driver-serial: code_parse 80.1s, ast_walk 45.9s,
+  read_source 11.4s, fingerprint 7.8s, bind_entities 3.4s.
+- Timer bug caught mid-measurement: first encode_fragments timer was
+  anchored outside the chunk loop (quadratic overcount, read 149.3s);
+  fixed by anchoring per chunk. Run-1 enc_frag number discarded.
+
+Resources (direct binary sampler run, exit 0):
+
+- Wall 352.6s (direct mode; desktop load may inflate wall slightly —
+  CPU/RSS are process-local and unaffected).
+- **Peak RSS 4,513MB, VmHWM 4,566MB** (whole process; not split by
+  component — contributors inferred: RocksDB memtables across open
+  collections/segments, FTS accumulators per live segment, memory-
+  store doc/vector buffers pending segment flush, in-flight embedding
+  batches, model).
+- Total CPU **1,285.4s** = 3.65 cores average. By thread comm:
+  `zg` (driver + rayon pools share the comm name — not separable by
+  sampler) 1,192.6s; `zg-model-comput` (embedding) 54.8s (4.3%);
+  `rocksdb:high` 24.1s + `rocksdb:low` 4.5s (background compaction
+  28.6s total — corroborates the scalar-compaction finding);
+  `tokio-rt-worker` 9.4s.
+- Index size on disk: **4.3GB** (`.zvec-grep/index`).
+
+### Updated bottleneck ranking and next targets (ranked)
+
+1. Driver-serial prepare (173.5s) → parallel extraction (offload
+   parse+walk per file to a bounded pool; design exists from earlier
+   session work, not implemented). Note stage-J single-writer
+   contracts: extract is pure-CPU on owned data, safe to parallelize
+   across files, never within one tree-sitter tree.
+2. write_fragments unattributed ~130s inside native insert_docs →
+   split convert vs memory-store vs doc-row before optimizing.
+3. FTS bulk_finish 57.7s → split merge vs bitpack-encode vs
+   positions-CF writes vs marker flush (fsync?) if pursued.
+4. Seal remainder ~28s → split doc-store SST flush vs
+   optimize_segments.
+
+Closed questions (do not re-investigate without new evidence):
+scalar cumulative builder (rejected, §14), vector insert/flush cost,
+embedding cost, scalar stats generation cost, explicit seal
+compaction cost. Co-resident query latency under the phased store
+lock (§13) remains unmeasured — run the harness with
+ZG_MEASURE_SKIP_QUERY unset/0 if needed; that is a measurement of
+latency, not a re-run of the above.
+
+### Exact next authorized action
+
+None until the owner picks from the ranking above. Tree state at
+handoff: main pushed through §16; untracked files `PLAN.md` (repo
+root) and `rust/rust-architecture.html` are not ours — left untouched.
