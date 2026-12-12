@@ -6,7 +6,10 @@ use super::{
     ChunkOptions, ExtractedEntity, ExtractedEntityFragment, ExtractionOutput, ExtractionProfile,
     Source, SourceKind, code, image, markdown, text,
 };
-use std::{borrow::Cow, time::Instant};
+use std::time::Instant;
+
+#[cfg(test)]
+use std::borrow::Cow;
 
 use crate::{
     EngineError,
@@ -289,7 +292,12 @@ fn vector_metadata_text(metadata: Option<&EntityMetadata>, max_chars: Option<usi
     };
 
     let text = lines.into_iter().flatten().collect::<Vec<_>>().join("\n");
-    max_chars.map_or(text.clone(), |limit| fit_text_to_chars(&text, limit))
+    // No eager clone: `map_or` would evaluate `text.clone()` even when a
+    // limit is present.
+    match max_chars {
+        None => text,
+        Some(limit) => fit_text_to_chars(&text, limit),
+    }
 }
 
 fn metadata_budget(max_chars: Option<usize>) -> Option<usize> {

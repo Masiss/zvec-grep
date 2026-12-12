@@ -88,18 +88,12 @@ impl Budget {
     }
 
     /// True when the queue must be flushed before accepting this commit.
+    #[cfg(test)]
     pub(super) fn commit_needs_flush_before(&self, rows: usize, bytes: usize) -> bool {
         self.queued_files > 0
             && (self.queued_files >= QUEUED_COMMIT_FILES
                 || self.queued_rows.saturating_add(rows) > QUEUED_COMMIT_ROWS
                 || self.queued_bytes.saturating_add(bytes) > QUEUED_COMMIT_BYTES)
-    }
-
-    /// True when the queue must be flushed immediately after accepting a commit.
-    pub(super) fn commit_fills_queue(&self, rows: usize, bytes: usize) -> bool {
-        self.queued_files.saturating_add(1) >= QUEUED_COMMIT_FILES
-            || self.queued_rows.saturating_add(rows) >= QUEUED_COMMIT_ROWS
-            || self.queued_bytes.saturating_add(bytes) >= QUEUED_COMMIT_BYTES
     }
 
     pub(super) fn admit_commit(&mut self, rows: usize, bytes: usize) {
@@ -109,6 +103,7 @@ impl Budget {
     }
 
     /// Called when the window is drained into embedding work.
+    #[cfg(test)]
     pub(super) fn drain_window(&mut self) {
         self.window_source_bytes = 0;
         self.window_prepared_bytes = 0;
@@ -128,6 +123,7 @@ impl Budget {
     }
 
     /// Called when the queued commits are written.
+    #[cfg(test)]
     pub(super) fn drain_commits(&mut self) {
         self.queued_files = 0;
         self.queued_rows = 0;

@@ -57,8 +57,14 @@ pub(super) struct Arena {
     nodes: Vec<ArenaNode>,
     kind_strs: Vec<String>,
     kind_map: HashMap<String, u16>,
+    // Grammar numeric id -> arena id: the collect hot loop keys these by
+    // tree-sitter's u16 kind/field ids instead of hashing names per node.
+    // Arena ids and string tables are assigned in the same encounter
+    // order as the name-keyed maps, so outputs are identical.
+    kind_id_map: HashMap<u16, u16>,
     field_strs: Vec<String>,
     field_map: HashMap<String, u16>,
+    field_id_map: HashMap<u16, u16>,
     entity_ids: HashSet<u16>,
     scope_ids: HashSet<u16>,
     id_function_declarator: u16,
@@ -90,6 +96,24 @@ impl Arena {
         id
     }
 
+    fn intern_kind_by_grammar_id(&mut self, grammar_id: u16, kind: &str) -> u16 {
+        if let Some(&id) = self.kind_id_map.get(&grammar_id) {
+            return id;
+        }
+        let id = self.intern_kind(kind);
+        self.kind_id_map.insert(grammar_id, id);
+        id
+    }
+
+    fn intern_field_by_grammar_id(&mut self, grammar_id: u16, field: &str) -> u16 {
+        if let Some(&id) = self.field_id_map.get(&grammar_id) {
+            return id;
+        }
+        let id = self.intern_field(field);
+        self.field_id_map.insert(grammar_id, id);
+        id
+    }
+
     fn field_id_of(&self, field: &str) -> u16 {
         self.field_map.get(field).copied().unwrap_or(0)
     }
@@ -99,8 +123,10 @@ impl Arena {
             nodes: Vec::new(),
             kind_strs: vec![String::new()],
             kind_map: HashMap::new(),
+            kind_id_map: HashMap::new(),
             field_strs: vec![String::new()],
             field_map: HashMap::new(),
+            field_id_map: HashMap::new(),
             entity_ids: HashSet::new(),
             scope_ids: HashSet::new(),
             id_function_declarator: 0,
@@ -131,19 +157,28 @@ impl Arena {
         // is the arena index of the named node at all-node depth `d`
         // (MAX_IDX when the node at that depth is unnamed).
         let mut cursor = root.walk();
+        // Per-parent last-child tracker, aligned with `arena.nodes` by
+        // index: sibling links are fused into this pass (see below)
+        // instead of a separate link_children traversal.
+        let mut last_child: Vec<u32> = Vec::new();
         let mut depth: usize = 0;
         let mut path: Vec<u32> = Vec::new();
         loop {
             let node = cursor.node();
             let cursor_field = cursor.field_name();
             if node.is_named() || cursor_field.is_some() {
-                let kind_id = arena.intern_kind(node.kind());
+                let kind_id =
+                    arena.intern_kind_by_grammar_id(node.kind_id(), node.kind());
                 if kind_id == id_error {
                     return Err(CollectError::HasError);
                 }
-                let field_id = match cursor_field {
-                    Some(field) => arena.intern_field(field),
-                    None => 0,
+                let field_id = match (cursor.field_id(), cursor_field) {
+                    (Some(grammar_field_id), Some(field)) => {
+                        arena.intern_field_by_grammar_id(grammar_field_id.get(), field)
+                    }
+                    (_, Some(field)) => arena.intern_field(field),
+                    (Some(_), None) => 0,
+                    (None, None) => 0,
                 };
                 let parent = if depth == 0 {
                     MAX_IDX
@@ -175,6 +210,18 @@ impl Arena {
                     flags: if node.has_error() { FLAG_HAS_ERROR } else { 0 },
                     is_named: node.is_named(),
                 });
+                last_child.push(MAX_IDX);
+                if parent != MAX_IDX {
+                    let parent_idx = parent as usize;
+                    let prev = last_child[parent_idx];
+                    arena.nodes[idx as usize].prev_sibling = prev;
+                    if prev != MAX_IDX {
+                        arena.nodes[prev as usize].next_sibling = idx;
+                    } else {
+                        arena.nodes[parent_idx].first_child = idx;
+                    }
+                    last_child[parent_idx] = idx;
+                }
                 if path.len() == depth {
                     path.push(idx);
                 } else {
@@ -207,28 +254,8 @@ impl Arena {
             }
         }
 
-        arena.link_children();
         arena.compute_dp();
         Ok(arena)
-    }
-
-    fn link_children(&mut self) {
-        let mut last_child = vec![MAX_IDX; self.nodes.len()];
-        for idx in 0..self.nodes.len() {
-            let parent = self.nodes[idx].parent;
-            if parent == MAX_IDX {
-                continue;
-            }
-            let parent = parent as usize;
-            let prev = last_child[parent];
-            self.nodes[idx].prev_sibling = prev;
-            if prev != MAX_IDX {
-                self.nodes[prev as usize].next_sibling = idx as u32;
-            } else {
-                self.nodes[parent].first_child = idx as u32;
-            }
-            last_child[parent] = idx as u32;
-        }
     }
 
     /// Reverse-preorder DP. `contains_function_value` keeps the exact
@@ -292,9 +319,6 @@ impl Arena {
     }
 
     #[inline]
-    pub(super) fn is_named(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].is_named
-    }
 
     pub(super) fn first_named_child(&self, idx: u32) -> u32 {
         let mut child = self.nodes[idx as usize].first_child;

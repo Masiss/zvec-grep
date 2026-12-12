@@ -135,7 +135,11 @@ impl Entities {
     /// Encode the full replacement before any existing records are removed.
     /// The storage write entry point validates ownership.
     pub(super) fn prepare(entities: &[Entity]) -> EngineResult<Vec<Doc>> {
-        entities.iter().map(encode_doc).collect()
+        let names = EntityFieldNames::new()?;
+        entities
+            .iter()
+            .map(|entity| encode_doc_with_names(entity, &names))
+            .collect()
     }
 
     pub(super) fn write(&self, docs: &[Doc]) -> EngineResult<()> {
@@ -333,7 +337,31 @@ fn schema() -> EngineResult<CollectionSchema> {
     Ok(schema)
 }
 
+/// Field-name CStrings created once per encode batch instead of per row.
+struct EntityFieldNames {
+    entity_id: std::ffi::CString,
+    payload: std::ffi::CString,
+    metadata: std::ffi::CString,
+}
+
+impl EntityFieldNames {
+    fn new() -> EngineResult<Self> {
+        Ok(Self {
+            entity_id: std::ffi::CString::new("entity_id")
+                .map_err(|_| corrupt("field name contains null byte"))?,
+            payload: std::ffi::CString::new("payload")
+                .map_err(|_| corrupt("field name contains null byte"))?,
+            metadata: std::ffi::CString::new("metadata")
+                .map_err(|_| corrupt("field name contains null byte"))?,
+        })
+    }
+}
+
 fn encode_doc(entity: &Entity) -> EngineResult<Doc> {
+    encode_doc_with_names(entity, &EntityFieldNames::new()?)
+}
+
+fn encode_doc_with_names(entity: &Entity, names: &EntityFieldNames) -> EngineResult<Doc> {
     let mut doc = native(Doc::new(), "create canonical entity record")?;
     doc.set_pk(entity.id().as_str());
     native(
@@ -343,28 +371,21 @@ fn encode_doc(entity: &Entity) -> EngineResult<Doc> {
     // Borrowed values: the C API copies bytes during the call, so the
     // payload/metadata strings need no intermediate CString copy on top of
     // the serialization allocation itself.
-    let entity_id_name = std::ffi::CString::new("entity_id")
-        .map_err(|_| corrupt("field name contains null byte"))?;
-    let payload_name = std::ffi::CString::new("payload")
-        .map_err(|_| corrupt("field name contains null byte"))?;
     native(
-        doc.add_string_borrowed(&entity_id_name, entity.id().as_str()),
+        doc.add_string_borrowed(&names.entity_id, entity.id().as_str()),
         "encode entity identity",
     )?;
     let payload = codec::encode_entity(entity)?;
     native(
-        doc.add_string_borrowed(&payload_name, &payload),
+        doc.add_string_borrowed(&names.payload, &payload),
         "encode canonical entity",
     )?;
     if let Some(metadata) = entity.metadata() {
-        let value = serde_json::to_value(metadata)
+        // Direct serialization (one pass) instead of value-then-string.
+        let json = serde_json::to_string(metadata)
             .map_err(|error| corrupt(format!("encode entity metadata: {error}")))?;
-        let json = serde_json::to_string(&value)
-            .map_err(|error| corrupt(format!("encode entity metadata: {error}")))?;
-        let metadata_name = std::ffi::CString::new("metadata")
-            .map_err(|_| corrupt("field name contains null byte"))?;
         native(
-            doc.add_string_borrowed(&metadata_name, &json),
+            doc.add_string_borrowed(&names.metadata, &json),
             "encode entity metadata",
         )?;
     }

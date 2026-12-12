@@ -71,6 +71,7 @@ pub(super) async fn capture(
 pub(super) type NativeScannerPort = dyn WorkspaceScannerPort;
 
 /// `(path, size, modified_epoch_ms)` for every discovered file, canonical order.
+#[cfg(test)]
 fn digest_of(files: Vec<DiscoveredFile>) -> TreeDigest {
     digest_of_slice(&files)
 }

@@ -274,27 +274,30 @@ impl Fragments {
                 ),
                 "encode embedding vector",
             )?;
-            let input_fingerprint = if entry.input_fingerprint.is_empty() {
-                vec![0u8; 32]
-            } else {
-                let bytes = hex::decode(&entry.input_fingerprint).map_err(|error| {
-                    EngineError::invalid_argument(format!("invalid input fingerprint: {error}"))
-                })?;
-                if bytes.len() != 32 {
+            let mut input_fingerprint = [0u8; 32];
+            if !entry.input_fingerprint.is_empty() {
+                if entry.input_fingerprint.len() != 64 {
                     return Err(EngineError::invalid_argument(
                         "input fingerprint must be a 32-byte SHA-256 digest",
                     ));
                 }
-                bytes
-            };
+                hex::decode_to_slice(&entry.input_fingerprint, &mut input_fingerprint)
+                    .map_err(|error| {
+                        EngineError::invalid_argument(format!(
+                            "invalid input fingerprint: {error}"
+                        ))
+                    })?;
+            }
             native(
                 doc.add_binary("input_vector_fingerprint", &input_fingerprint),
                 "encode input vector fingerprint",
             )?;
-            projections
-                .entry(entry.model.clone())
-                .or_default()
-                .push(doc);
+            match projections.get_mut(entry.model.as_str()) {
+                Some(docs) => docs.push(doc),
+                None => {
+                    projections.insert(entry.model.clone(), vec![doc]);
+                }
+            }
         }
         Ok(projections)
     }

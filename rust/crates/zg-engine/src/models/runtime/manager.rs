@@ -429,15 +429,6 @@ impl fmt::Debug for ModelRuntimeManager {
 }
 
 impl ModelRuntimeLease {
-    /// Shares this lease behind an `Arc` without acquiring a new counted
-    /// lease: the original handle is consumed into the Arc, so the lease
-    /// count is unchanged (one counted lease, possibly several owners).
-    /// Embedding tasks spawned for the indexing driver hold this form so the
-    /// runtime outlives the driver-owned `&dyn` borrow.
-    pub(crate) fn shared(self) -> Arc<Self> {
-        Arc::new(self)
-    }
-
     /// Returns an `Arc` sharing this lease's runtime entry WITHOUT consuming
     /// `self`, for callers that must hand owned handles to spawned tasks
     /// while the original counted lease stays with its owner (the writer

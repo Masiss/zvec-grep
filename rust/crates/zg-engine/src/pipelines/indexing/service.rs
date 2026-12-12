@@ -373,15 +373,24 @@ impl WorkspaceIndexService {
             }),
         );
         let published_at = epoch_millis();
-        let freshness_after =
-            freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await;
+        // The post-pass walk only feeds the settled-sidecar write below;
+        // skip its full-tree discovery entirely when that write cannot
+        // happen (no pre-pass digest, or failed/pending files).
+        let failed_or_pending = indexed.files_failed > 0 || indexed.files_pending > 0;
+        let freshness_after = if (plan_digest.is_some() || freshness_before.is_some())
+            && !failed_or_pending
+        {
+            freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await
+        } else {
+            None
+        };
         freshness_probe::write_if_settled(
             workspace.layout(),
             &workspace,
             published_at,
             plan_digest.as_ref().or(freshness_before.as_ref()),
             freshness_after.as_ref(),
-            indexed.files_failed > 0 || indexed.files_pending > 0,
+            failed_or_pending,
         );
         publish_index_state(
             workspace,

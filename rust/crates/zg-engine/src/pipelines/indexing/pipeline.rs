@@ -1,9 +1,7 @@
 use std::{
     borrow::Cow,
     collections::HashMap,
-    future::Future,
     path::{Component, Path, PathBuf},
-    pin::Pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -200,6 +198,7 @@ pub(crate) struct IndexingContext<'context> {
     pub changes: &'context [WorkspaceChange],
 }
 
+#[cfg(test)]
 pub(crate) async fn index_workspace(
     context: &IndexingContext<'_>,
 ) -> Result<IndexResult, EngineError> {
@@ -1085,8 +1084,6 @@ enum PreparedCandidate {
     Skipped(FileRecord),
 }
 
-type EmbeddingFuture = tokio::task::JoinHandle<Result<EmbeddingBatchOutcome, ModelError>>;
-
 async fn index_candidates(
     context: &IndexingContext<'_>,
     control: &TaskControl,
@@ -1847,7 +1844,9 @@ impl CommitSink {
 
     /// Waits for every background flush oldest-first and applies outcomes.
     /// Called unconditionally before the pass returns, so storage is never
-    /// closed under an in-flight write.
+    /// closed under an in-flight write. Every slot is drained even when an
+    /// earlier outcome fails (first error retained): dropping a
+    /// `JoinHandle` would detach a still-running native write.
     async fn settle_all_inflight(
         &mut self,
         context: &IndexingContext<'_>,
@@ -1857,11 +1856,19 @@ impl CommitSink {
         stats: &mut IndexWriteStats,
         budget: &mut Budget,
     ) -> Result<(), EngineError> {
+        let mut first_error: Option<EngineError> = None;
         while !self.in_flight.is_empty() {
-            self.settle_inflight(context, diff, progress_base, metrics, stats, budget)
-                .await?;
+            if let Err(error) = self
+                .settle_inflight(context, diff, progress_base, metrics, stats, budget)
+                .await
+            {
+                first_error.get_or_insert(error);
+            }
         }
-        Ok(())
+        match first_error {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
     }
 
     /// Waits for the oldest background flush and applies its outcomes.
@@ -2806,6 +2813,7 @@ fn embedding_input_fingerprint_with_prefix(prefix: &[u8; 32], input: &[Content])
 
 /// One-shot fingerprint for callers without a hot loop (tests). The indexing
 /// hot path must use the prefix form above.
+#[cfg(test)]
 fn embedding_input_fingerprint(
     model: &crate::domain::model::EmbeddingModelInfo,
     identity: &str,
@@ -2815,53 +2823,19 @@ fn embedding_input_fingerprint(
     Ok(embedding_input_fingerprint_with_prefix(&prefix, input))
 }
 
-fn model_for_content<'a>(
-    context: &'a IndexingContext<'_>,
-    kind: ContentKind,
-) -> Result<&'a dyn IndexEmbeddingRuntime, EngineError> {
-    if !matches!(kind, ContentKind::Text | ContentKind::Code) {
-        return Err(EngineError::unsupported(
-            "this version only supports text embedding",
-        ));
-    }
-    let index =
-        context.workspace.index().descriptor().ok_or_else(|| {
-            EngineError::invalid_argument("indexing requires an enabled workspace")
-        })?;
-    let reference = index
-        .model_for(kind)
-        .ok_or_else(|| {
-            EngineError::unsupported(format!(
-                "no embedding model configured for {} content",
-                kind.as_str(),
-            ))
-        })?
-        .model()
-        .reference();
-    context
-        .embedding_models
-        .iter()
-        .find(|model| model.info().model().reference() == reference)
-        .map(|model| &**model)
-        .ok_or_else(|| {
-            EngineError::invalid_argument(format!("embedding runtime is missing for {reference}"))
-        })
-}
-
 fn prepare_fragments(
     entities: &[Entity],
     models: &[Arc<str>],
 ) -> Result<Vec<PreparedFragment>, EngineError> {
-    // Validation only: slicing each fragment here preserves the historical
-    // error site/taxonomy for bad ranges, but no text is retained on the
-    // fragment (see PreparedFragment). Byte-range slices materialize a
-    // transient owned copy just for the bounds check.
+    // Validation only: bounds/UTF-8 checks preserve the historical error
+    // site/taxonomy for bad ranges without materializing slice text (see
+    // PreparedFragment).
     let mut fragments = Vec::new();
     for (entity_index, entity) in entities.iter().enumerate() {
         for (fragment_ordinal, entity_fragment) in
             entity.fragments().iter().enumerate()
         {
-            slice_fragment_content(entity, entity_fragment)?;
+            validate_fragment_slice(entity, entity_fragment)?;
             fragments.push(PreparedFragment {
                 model: Arc::clone(&models[entity_index]),
                 entity_index: entity_index as u32,
@@ -2873,6 +2847,30 @@ fn prepare_fragments(
         }
     }
     Ok(fragments)
+}
+
+/// Bounds/UTF-8 validation identical to `slice_fragment_content`'s error
+/// taxonomy, without allocating the slice.
+fn validate_fragment_slice(
+    entity: &Entity,
+    fragment: &EntityFragment,
+) -> Result<(), EngineError> {
+    match (fragment.range, entity.content()) {
+        (Range::Full, _) => Ok(()),
+        (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
+            let start = usize::try_from(range.start_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment start offset exceeds platform limits")
+            })?;
+            let end = usize::try_from(range.end_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment end offset exceeds platform limits")
+            })?;
+            crate::utils::slice_text(text, start, end)?;
+            Ok(())
+        }
+        _ => Err(EngineError::invalid_argument(
+            "fragments use Full or entity-relative byte ranges for text and code; images require Full",
+        )),
+    }
 }
 
 fn lexical_text(content: &Content, metadata: Option<&EntityMetadata>) -> String {
@@ -3180,7 +3178,7 @@ async fn embed_prepared_files_owned(
 }
 
 async fn embed_prepared_files(
-    mut files: Vec<PreparedFile>,
+    files: Vec<PreparedFile>,
     model: Arc<dyn IndexEmbeddingRuntime>,
     signal: Option<CancellationToken>,
     progress: Option<IndexProgressReporter>,
@@ -6505,10 +6503,13 @@ mod tests {
 
         assert_eq!(result.files_added, 2);
         assert_eq!(storage.list_files().expect("files").len(), 2);
-        assert_eq!(
-            *storage.bulk_batches.lock().expect("bulk batches"),
-            [vec![FileId::new(0), FileId::new(1)]]
-        );
+        // Batch membership is the contract; intra-batch order follows
+        // embedding completion order, which is intentionally concurrent.
+        let mut batches = storage.bulk_batches.lock().expect("bulk batches").clone();
+        for batch in &mut batches {
+            batch.sort_by_key(|file_id| file_id.get());
+        }
+        assert_eq!(batches, [vec![FileId::new(0), FileId::new(1)]]);
     }
 
     #[tokio::test]

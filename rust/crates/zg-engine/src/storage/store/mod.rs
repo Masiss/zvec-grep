@@ -814,8 +814,10 @@ impl IndexStore {
         // Phase 2 (NO state lock): encode and write native rows through the
         // collection handles cloned out of phase 1's lock. The handles are
         // Arc-backed and their lazy open is OnceLock/atomic, so concurrent
-        // readers are safe; a second bulk ingest cannot overlap because the
-        // driver submits batches sequentially.
+        // readers are safe. Two commit slots may overlap their Rust encode
+        // phases; the store lock guards only setup/validation and
+        // publication, while same-collection native mutations serialize
+        // inside the collection write lock.
         let profiling = resource_profile::enabled();
         let phase2_start_ns = profiling.then(resource_profile::monotonic_ns).flatten();
         let mut entity_encode = resource_profile::WriteTiming::new();
@@ -905,7 +907,7 @@ impl IndexStore {
             }
             let file_rows = prepared
                 .iter()
-                .map(|(position, prep)| {
+                .map(|(_, prep)| {
                     (
                         &prep.completed_file,
                         prep.directories.as_slice(),

@@ -447,6 +447,9 @@ fn fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_l
         store.list_files().expect("stored file")[0].index_status(),
         FileIndexStatus::Indexed { entity_count, .. } if *entity_count == row_count as u64
     ));
+    // Fresh builds force-seal before querying (production contract).
+    store.force_maintenance().expect("force seal");
+    store.finalize_writes().expect("seal writing segment");
     assert_eq!(
         store
             .search_fts("boundedmarker", row_count + 1, None)
@@ -529,6 +532,7 @@ fn fresh_build_bulk_ingestion_writes_multiple_files_without_replacement() {
     let result = store.bulk_ingest_files(&inputs).expect("bulk write");
 
     assert_no_wal_files(temporary.path());
+    store.force_maintenance().expect("force seal");
     store.finalize_writes().expect("flush WAL-free staged rows");
     assert_no_wal_files(temporary.path());
     assert_eq!(result.len(), 3);

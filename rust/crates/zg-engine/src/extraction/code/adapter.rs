@@ -259,7 +259,7 @@ impl LanguageAdapter {
     pub(super) fn resolve_entities<'tree>(
         self,
         node: Node<'tree>,
-        source: &[u8],
+        _source: &[u8],
         scan: &ChildScan<'tree>,
         exported: &[Node<'tree>],
     ) -> Vec<Node<'tree>> {
