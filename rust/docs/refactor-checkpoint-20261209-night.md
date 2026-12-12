@@ -763,4 +763,3 @@ Updated bottleneck ranking: (1) driver-serial prepare 173.5s
 convert/memory-store; (3) FTS seal finish 57.7s. Embedding and
 vector are closed questions. Caveat: one timer bug found and fixed
 mid-measurement (encode_fragments first run inflated; discarded).
-++ Second caveat: [[rust-architecture.html]] untracked file untouched.
