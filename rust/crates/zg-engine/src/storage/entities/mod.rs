@@ -340,12 +340,20 @@ fn encode_doc(entity: &Entity) -> EngineResult<Doc> {
         doc.add_u32("file_id", entity.file_id().get()),
         "encode entity file",
     )?;
+    // Borrowed values: the C API copies bytes during the call, so the
+    // payload/metadata strings need no intermediate CString copy on top of
+    // the serialization allocation itself.
+    let entity_id_name = std::ffi::CString::new("entity_id")
+        .map_err(|_| corrupt("field name contains null byte"))?;
+    let payload_name = std::ffi::CString::new("payload")
+        .map_err(|_| corrupt("field name contains null byte"))?;
     native(
-        doc.add_string("entity_id", entity.id().as_str()),
+        doc.add_string_borrowed(&entity_id_name, entity.id().as_str()),
         "encode entity identity",
     )?;
+    let payload = codec::encode_entity(entity)?;
     native(
-        doc.add_string("payload", &codec::encode_entity(entity)?),
+        doc.add_string_borrowed(&payload_name, &payload),
         "encode canonical entity",
     )?;
     if let Some(metadata) = entity.metadata() {
@@ -353,7 +361,12 @@ fn encode_doc(entity: &Entity) -> EngineResult<Doc> {
             .map_err(|error| corrupt(format!("encode entity metadata: {error}")))?;
         let json = serde_json::to_string(&value)
             .map_err(|error| corrupt(format!("encode entity metadata: {error}")))?;
-        native(doc.add_string("metadata", &json), "encode entity metadata")?;
+        let metadata_name = std::ffi::CString::new("metadata")
+            .map_err(|_| corrupt("field name contains null byte"))?;
+        native(
+            doc.add_string_borrowed(&metadata_name, &json),
+            "encode entity metadata",
+        )?;
     }
     Ok(doc)
 }

@@ -133,6 +133,22 @@ impl Doc {
     // =========================================================================
 
     /// Adds a string field.
+    /// Like `add_string`, but borrows the value bytes instead of copying
+    /// them into a fresh `CString` first. The C API copies them during the
+    /// call, so no intermediate allocation of the payload is needed. The
+    /// caller supplies the field name as a reusable `CStr` for hot loops.
+    pub fn add_string_borrowed(&mut self, name: &CStr, value: &str) -> Result<()> {
+        check_error(unsafe {
+            zvec_rust_sys::zvec_doc_add_field_by_value(
+                self.handle,
+                name.as_ptr(),
+                DataType::String as u32,
+                value.as_ptr() as *const c_void,
+                value.len(),
+            )
+        })
+    }
+
     pub fn add_string(&mut self, name: &str, value: &str) -> Result<()> {
         let c_name = to_cstring(name)?;
         let c_value = to_cstring(value)?;

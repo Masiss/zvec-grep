@@ -184,18 +184,46 @@ pub fn add_string_bytes(doc: &mut Doc, name: &str, value: &[u8]) -> Result<()> {
     })
 }
 
+/// Reusable FP16 encode buffer. Bulk write loops encode one vector per
+/// row; reusing the allocation avoids a fresh `Vec<f16>` per embedding.
+pub struct EmbeddingScratch(Vec<f16>);
+
+impl EmbeddingScratch {
+    pub fn new() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl Default for EmbeddingScratch {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub fn add_embedding(doc: &mut Doc, name: &str, vector: &[f32]) -> Result<()> {
-    let encoded = encode(vector);
     let c_name = to_cstring(name)?;
+    let mut scratch = EmbeddingScratch::new();
+    add_embedding_with_scratch(doc, &c_name, vector, &mut scratch)
+}
+
+/// `add_embedding` with a caller-owned encode buffer and field name.
+pub fn add_embedding_with_scratch(
+    doc: &mut Doc,
+    name: &CStr,
+    vector: &[f32],
+    scratch: &mut EmbeddingScratch,
+) -> Result<()> {
+    scratch.0.clear();
+    scratch.0.extend(vector.iter().copied().map(f16::from_f32));
     check_error(unsafe {
-        // SAFETY: `doc` owns a live zvec document, `c_name` is a valid C string,
-        // and `encoded` stays alive for this call. zvec copies the bytes.
+        // SAFETY: `doc` owns a live zvec document, `name` is a valid C string,
+        // and the scratch buffer stays alive for this call. zvec copies the bytes.
         sys::zvec_doc_add_field_by_value(
             doc.as_raw(),
-            c_name.as_ptr(),
+            name.as_ptr(),
             sys::ZVEC_DATA_TYPE_VECTOR_FP16,
-            encoded.as_ptr().cast::<c_void>(),
-            std::mem::size_of_val(encoded.as_slice()),
+            scratch.0.as_ptr().cast::<c_void>(),
+            std::mem::size_of_val(scratch.0.as_slice()),
         )
     })
 }

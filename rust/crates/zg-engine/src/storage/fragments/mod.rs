@@ -244,6 +244,11 @@ impl Fragments {
         fragments: &HashMap<&FragmentId, &EntityFragment>,
     ) -> EngineResult<BTreeMap<String, Vec<Doc>>> {
         let mut projections: BTreeMap<String, Vec<Doc>> = BTreeMap::new();
+        // Hoisted out of the per-entry loop: the field name and FP16 encode
+        // buffer are reused for every row instead of allocating per entry.
+        let embedding_name = std::ffi::CString::new("embedding")
+            .map_err(|_| EngineError::internal("field name contains null byte"))?;
+        let mut embedding_scratch = zg_zvec_fp16::EmbeddingScratch::new();
         for entry in entries {
             let (owner, fields) = owners.get(&entry.entity_id).ok_or_else(|| {
                 EngineError::invalid_argument("search projection references a missing entity")
@@ -261,7 +266,12 @@ impl Fragments {
                 "encode searchable text",
             )?;
             native(
-                zg_zvec_fp16::add_embedding(&mut doc, "embedding", &entry.vector),
+                zg_zvec_fp16::add_embedding_with_scratch(
+                    &mut doc,
+                    &embedding_name,
+                    &entry.vector,
+                    &mut embedding_scratch,
+                ),
                 "encode embedding vector",
             )?;
             let input_fingerprint = if entry.input_fingerprint.is_empty() {
