@@ -115,6 +115,18 @@ impl Budget {
         self.window_has_candidates = false;
     }
 
+    /// Resets only the source-side window terms at a window boundary. The
+    /// prepared term deliberately survives: with per-file release on
+    /// outcome, it now represents payloads still owned by the filling batch
+    /// and running embedding tasks, and resetting it while they live would
+    /// under-account the resident bound. Source text itself is freed per
+    /// file after preparation, so its window term is a pacing counter, not
+    /// retained bytes.
+    pub(super) fn reset_source_window(&mut self) {
+        self.window_source_bytes = 0;
+        self.window_has_candidates = false;
+    }
+
     /// Called when the queued commits are written.
     pub(super) fn drain_commits(&mut self) {
         self.queued_files = 0;
@@ -152,6 +164,19 @@ impl Budget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reset_source_window_keeps_the_prepared_charge() {
+        let mut budget = Budget::default();
+        budget.admit_candidate(10);
+        budget.admit_prepared(100);
+        budget.reset_source_window();
+        assert_eq!(budget.window_source_bytes, 0);
+        assert!(!budget.window_has_candidates);
+        assert_eq!(budget.window_prepared_bytes, 100);
+        budget.release_prepared(100);
+        assert_eq!(budget.window_prepared_bytes, 0);
+    }
 
     #[test]
     fn release_prepared_transfers_the_window_charge() {

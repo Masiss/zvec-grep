@@ -1300,10 +1300,15 @@ async fn run_candidate_loop(
             )));
         }
         if state.budget.window_needs_drain(candidate_source_bytes) {
+            // Window boundary is a pacing point, not a barrier: hand the
+            // filling batch to embedding and the commit queue to the writer,
+            // then keep preparing. Running embedding tasks keep their
+            // prepared charges (released per outcome), and the permit bound
+            // in `drain_one_if_full` still backpressures when tasks pile up.
+            // The pass end still drains everything before returning.
             state.flush_batch().await?;
-            state.drain_all().await?;
             state.flush_commits("window_drain").await?;
-            state.budget.drain_window();
+            state.budget.reset_source_window();
         }
         state.budget.admit_candidate(candidate_source_bytes);
         state.report(Some(format!(
