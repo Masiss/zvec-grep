@@ -1,0 +1,274 @@
+--- a/src/db/index/segment/segment_helper.cc
++++ b/src/db/index/segment/segment_helper.cc
+@@ -69,6 +69,15 @@
+     s = fts_task.input_segment_->create_fts_index(
+         fts_task.column_, fts_task.index_params_,
+         &fts_task.output_segment_meta_, &fts_task.output_fts_indexer_);
++    if (s.ok()) {
++      // Memory-bounded seal (see ExecuteCreateVectorIndexTask): the FTS
++      // indexer is RocksDB-backed at its working dir and create has
++      // finished writing it, so releasing the task's reference frees its
++      // buffers. reload_fts_index() loads it back from disk when the new
++      // meta still has FTS blocks. In the already-indexed skip path this
++      // only drops the task's alias to the segment's own indexer.
++      fts_task.output_fts_indexer_.reset();
++    }
+   } else if (std::holds_alternative<DropFtsIndexTask>(task_info)) {
+     auto &fts_task = std::get<DropFtsIndexTask>(task_info);
+     s = fts_task.input_segment_->drop_fts_index(fts_task.column_,
+@@ -1427,23 +1436,58 @@
+ 
+ Status SegmentHelper::ExecuteCreateVectorIndexTask(
+     CreateVectorIndexTask &task) {
++  Status s;
+   if (task.column_to_build_vector_index_ == "") {
+-    return task.input_segment_->create_all_vector_indexes(
++    s = task.input_segment_->create_all_vector_indexes(
+         task.concurrency_, &task.output_segment_meta_,
+         &task.output_vector_indexers_, &task.output_quant_vector_indexers_);
+   } else {
+-    return task.input_segment_->create_vector_index(
++    s = task.input_segment_->create_vector_index(
+         task.column_to_build_vector_index_, task.index_params_,
+         task.concurrency_, &task.output_segment_meta_,
+         &task.output_vector_indexers_, &task.output_quant_vector_indexers_);
+   }
++  if (!s.ok()) {
++    return s;
++  }
++  // Memory-bounded seal: built outputs are already flushed to their index
++  // files (merge_vector_indexer flushes), so close them now instead of
++  // retaining every segment's graph in RAM until the publish phase.
++  // reload_vector_index() loads released outputs back from disk. If a
++  // close fails, keep the in-memory outputs (previous behavior).
++  bool released = true;
++  for (auto &[_, indexer] : task.output_vector_indexers_) {
++    if (!indexer->close().ok()) {
++      released = false;
++    }
++  }
++  for (auto &[_, indexer] : task.output_quant_vector_indexers_) {
++    if (!indexer->close().ok()) {
++      released = false;
++    }
++  }
++  if (released) {
++    task.output_vector_indexers_.clear();
++    task.output_quant_vector_indexers_.clear();
++  }
++  return s;
+ }
+ 
+ Status SegmentHelper::ExecuteCreateScalarIndexTask(
+     CreateScalarIndexTask &task) {
+-  return task.input_segment_->create_scalar_index(
++  auto s = task.input_segment_->create_scalar_index(
+       task.columns_to_build_scalar_index_, task.index_params_,
+       &task.output_segment_meta_, &task.output_scalar_indexer_);
++  if (s.ok()) {
++    // Memory-bounded seal (see ExecuteCreateVectorIndexTask): the scalar
++    // indexer is RocksDB-backed at its working dir, so releasing the
++    // task's reference persists nothing extra and frees its buffers.
++    // reload_scalar_index() loads it back from disk when the new meta
++    // still has scalar blocks. In the already-indexed skip path this
++    // only drops the task's alias to the segment's own indexer.
++    task.output_scalar_indexer_.reset();
++  }
++  return s;
+ }
+ 
+ Status SegmentHelper::ExecuteDropVectorIndexTask(DropVectorIndexTask &task) {
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -2014,6 +2014,122 @@
+     auto vector_index_params =
+         std::dynamic_pointer_cast<VectorIndexParams>(field->index_params());
+ 
++    // Memory-bounded seal: the task may have closed and released its
++    // outputs after flushing them to the block files recorded in the new
++    // meta. For a field indexed in the new meta but absent from both
++    // output maps, load its persisted blocks from disk (mirroring
++    // load_vector_index_blocks) instead of keeping the old source
++    // indexers. If the segment's current indexers already point at those
++    // exact files (already-indexed skip path), keep them untouched.
++    if (!vector_indexers.count(field->name()) &&
++        !quant_vector_indexers.count(field->name()) &&
++        new_segment_meta->vector_indexed(field->name())) {
++      std::vector<std::string> wanted_paths;
++      for (const auto &block : new_segment_meta->persisted_blocks()) {
++        if ((block.type() == BlockType::VECTOR_INDEX ||
++             block.type() == BlockType::VECTOR_INDEX_QUANTIZE) &&
++            !block.columns().empty() &&
++            block.columns()[0] == field->name()) {
++          wanted_paths.push_back(
++              block.type() == BlockType::VECTOR_INDEX
++                  ? FileHelper::MakeVectorIndexPath(
++                        path_, field->name(), new_segment_meta->id(),
++                        block.id_)
++                  : FileHelper::MakeQuantizeVectorIndexPath(
++                        path_, field->name(), new_segment_meta->id(),
++                        block.id_));
++        }
++      }
++      if (!wanted_paths.empty()) {
++        std::vector<std::string> current_paths;
++        auto current_vec = vector_indexers_.find(field->name());
++        if (current_vec != vector_indexers_.end()) {
++          for (auto &indexer : current_vec->second) {
++            current_paths.push_back(indexer->index_file_path());
++          }
++        }
++        auto current_quant = quant_vector_indexers_.find(field->name());
++        if (current_quant != quant_vector_indexers_.end()) {
++          for (auto &indexer : current_quant->second) {
++            current_paths.push_back(indexer->index_file_path());
++          }
++        }
++        bool already_loaded =
++            current_paths.size() == wanted_paths.size() &&
++            std::all_of(current_paths.begin(), current_paths.end(),
++                        [&](const std::string &candidate) {
++                          return std::find(wanted_paths.begin(),
++                                           wanted_paths.end(),
++                                           candidate) != wanted_paths.end();
++                        });
++        if (!already_loaded) {
++          for (auto &indexer : vector_indexers_[field->name()]) {
++            auto s = indexer->destroy();
++            CHECK_RETURN_STATUS(s);
++          }
++          vector_indexers_.erase(field->name());
++          auto quant_it = quant_vector_indexers_.find(field->name());
++          if (quant_it != quant_vector_indexers_.end()) {
++            for (auto &indexer : quant_it->second) {
++              auto s = indexer->destroy();
++              CHECK_RETURN_STATUS(s);
++            }
++            quant_vector_indexers_.erase(quant_it);
++          }
++          for (const auto &block : new_segment_meta->persisted_blocks()) {
++            if ((block.type() != BlockType::VECTOR_INDEX &&
++                 block.type() != BlockType::VECTOR_INDEX_QUANTIZE) ||
++                block.columns().empty() ||
++                block.columns()[0] != field->name()) {
++              continue;
++            }
++            FieldSchema new_field_params =
++                *collection_schema_->get_vector_field(field->name());
++            auto field_params = std::dynamic_pointer_cast<VectorIndexParams>(
++                new_field_params.index_params());
++            if (block.type() == BlockType::VECTOR_INDEX) {
++              if (field_params->quantize_type() != QuantizeType::UNDEFINED ||
++                  !new_segment_meta->vector_indexed(field->name())) {
++                new_field_params.set_index_params(
++                    MakeDefaultVectorIndexParams(
++                        field_params->metric_type(),
++                        field_params->use_flat_contiguous_memory(),
++                        segment_detail::FlatStorageDataTypeForField(
++                            new_field_params.data_type(),
++                            field_params->flat_data_type())));
++              }
++            } else if (!new_segment_meta->vector_indexed(field->name())) {
++              new_field_params.set_index_params(
++                  MakeDefaultQuantVectorIndexParams(
++                      field_params->metric_type(),
++                      field_params->quantize_type(),
++                      field_params->quantizer_param()));
++            }
++            auto index_path =
++                block.type() == BlockType::VECTOR_INDEX
++                    ? FileHelper::MakeVectorIndexPath(
++                          path_, field->name(), new_segment_meta->id(),
++                          block.id_)
++                    : FileHelper::MakeQuantizeVectorIndexPath(
++                          path_, field->name(), new_segment_meta->id(),
++                          block.id_);
++            auto indexer =
++                std::make_shared<VectorColumnIndexer>(index_path,
++                                                      new_field_params);
++            auto s = indexer->open(vector_column_params::ReadOptions{
++                options_.enable_mmap_, false, true});
++            CHECK_RETURN_STATUS(s);
++            if (block.type() == BlockType::VECTOR_INDEX) {
++              vector_indexers_[field->name()].push_back(indexer);
++            } else {
++              quant_vector_indexers_[field->name()].push_back(indexer);
++            }
++          }
++        }
++        continue;
++      }
++    }
++
+     if (vector_index_params->quantize_type() == QuantizeType::UNDEFINED) {
+       auto iter = vector_indexers.find(field->name());
+       if (iter != vector_indexers.end()) {
+@@ -2292,6 +2408,30 @@
+   }
+ 
+   if (!scalar_indexer) {
++    // Memory-bounded seal: the task may have released its output after
++    // the RocksDB-backed indexer persisted to its working dir. If the
++    // new meta still has scalar blocks, load them from disk instead of
++    // treating this as a drop. If the segment's current indexer already
++    // points at the meta's dir (already-indexed skip path), keep it.
++    std::string wanted_dir;
++    for (const auto &block : segment_meta->persisted_blocks()) {
++      if (block.type() == BlockType::SCALAR_INDEX) {
++        wanted_dir = FileHelper::MakeInvertIndexPath(
++            path_, segment_meta->id(), block.id_);
++      }
++    }
++    if (!wanted_dir.empty()) {
++      if (invert_indexers_ &&
++          invert_indexers_->working_dir() == wanted_dir) {
++        return Status::OK();
++      }
++      if (invert_indexers_) {
++        auto old_dir = invert_indexers_->working_dir();
++        invert_indexers_ = nullptr;
++        FileHelper::RemoveDirectory(old_dir);
++      }
++      return load_scalar_index_blocks();
++    }
+     if (invert_indexers_) {
+       auto old_dir = invert_indexers_->working_dir();
+       invert_indexers_ = nullptr;
+@@ -5152,6 +5292,37 @@
+   collection_schema_ = std::make_shared<CollectionSchema>(schema);
+   segment_meta_ = segment_meta;
+ 
++  // Memory-bounded seal: the task may have released its output after the
++  // RocksDB-backed FTS indexer persisted to its working dir. If the new
++  // meta still has FTS blocks, load them from disk instead of treating
++  // this as a drop. If the segment's current indexer already points at
++  // the meta's dir (already-indexed skip path), keep it.
++  if (!new_fts_indexer) {
++    std::string wanted_dir;
++    for (const auto &block : segment_meta->persisted_blocks()) {
++      if (block.type() == BlockType::FTS_INDEX) {
++        wanted_dir = FileHelper::MakeFtsIndexPath(seg_path_, block.id_);
++      }
++    }
++    if (!wanted_dir.empty()) {
++      if (fts_indexer_ && fts_indexer_->working_dir() == wanted_dir) {
++        has_fts_ = true;
++        fresh_persist_block_offset();
++        return Status::OK();
++      }
++      if (fts_indexer_) {
++        auto old_dir = fts_indexer_->working_dir();
++        fts_indexer_ = nullptr;
++        FileHelper::RemoveDirectory(old_dir);
++      }
++      auto s = open_fts_indexers(false);
++      CHECK_RETURN_STATUS(s);
++      has_fts_ = (fts_indexer_ != nullptr);
++      fresh_persist_block_offset();
++      return Status::OK();
++    }
++  }
++
+   if (fts_indexer_) {
+     auto old_dir = fts_indexer_->working_dir();
+     fts_indexer_ = new_fts_indexer;
