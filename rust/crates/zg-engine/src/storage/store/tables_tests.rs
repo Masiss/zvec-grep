@@ -554,6 +554,87 @@ fn fresh_build_bulk_ingestion_writes_multiple_files_without_replacement() {
     store.close().expect("close build store");
 }
 
+#[test]
+fn bulk_rollover_builds_first_segment_and_lazy_loads_on_search() {
+    let temporary = tempfile::tempdir().expect("temporary storage");
+    let store = IndexStore::open_with(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: temporary.path().to_path_buf(),
+            embeddings: vec![model()],
+        },
+        StoreMode::BulkIngestion,
+        None,
+    )
+    .expect("fresh-build store");
+    let file_id = store
+        .resolve_file_ids(&[PathBuf::from("large.rs")])
+        .expect("allocate file ID")[0];
+    let mut source = file(file_id.get(), "large.rs");
+    source
+        .set_index_status(FileIndexStatus::NotIndexed)
+        .expect("fresh file starts unindexed");
+    // Exceeds the native per-segment cap (65,536): rows below the cap land
+    // in the first segment, which rollover builds and unloads; rows above
+    // it stay in the writing segment with distinguishable vectors.
+    let row_count = 70_000usize;
+    let mut entities = Vec::with_capacity(row_count);
+    let mut entries = Vec::with_capacity(row_count);
+    for ordinal in 0..row_count {
+        let content = Content::Text(format!("rollover entity {ordinal}"));
+        let entity_id = EntityId::new(source.id(), &content, Range::Full).expect("entity ID");
+        let fragment = EntityFragment {
+            id: FragmentId::new(&entity_id, 0),
+            range: Range::Full,
+        };
+        entities.push(
+            Entity::new(
+                entity_id.clone(),
+                source.id(),
+                Range::Full,
+                content,
+                None,
+                vec![fragment.clone()],
+            )
+            .expect("entity"),
+        );
+        entries.push(IndexedFragment {
+            entity_id,
+            fragment_id: fragment.id,
+            model: "fixture/fixture".into(),
+            input_fingerprint: String::new(),
+            vector: if ordinal < 65_536 {
+                vec![1.0, 0.0, 0.0]
+            } else {
+                vec![0.0, 1.0, 0.0]
+            },
+            fts_text: format!("rollovermarker {ordinal}"),
+            vector_reused: false,
+        });
+    }
+    let graph = FileGraphResult::default();
+    let input = BulkIngestFile {
+        file: &source,
+        entities: &entities,
+        entries: &entries,
+        graph: &graph,
+    };
+    let result = store
+        .bulk_ingest_files(&[input])
+        .expect("bulk ingest across segment rollover");
+    assert!(result[0].is_ok(), "rollover bulk ingest: {:?}", result[0]);
+    // Same store handle, no close/reopen and no finalize: hits for the
+    // first segment's vector can only come from its rolled, built and
+    // unloaded indexers, lazily reloaded from disk by the search path.
+    let hits = store
+        .search_vector("fixture/fixture", &[1.0, 0.0, 0.0], 5, None)
+        .expect("vector search after rollover");
+    assert!(
+        !hits.is_empty(),
+        "rolled segment results visible without reopening the store"
+    );
+    store.close().expect("close build store");
+}
+
 fn assert_projection(store: &IndexStore, entry: &IndexedFragment) {
     let id = entry.fragment_id.as_str();
     let doc = fragment_document(store, "fixture/fixture", id);
