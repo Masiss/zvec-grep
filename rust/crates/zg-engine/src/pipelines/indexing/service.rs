@@ -994,12 +994,17 @@ impl CleanScanPlan {
     fn source_evidence(&self) -> SourceEvidence {
         if self.hit {
             SourceEvidence::Unchanged
-        } else if !self.eligible {
+        } else if !self.eligible || !self.source_checked {
+            // No snapshot was compared: either the fast path is not armed, or
+            // no seal exists to compare against. Trees larger than the seal
+            // limits can never produce a snapshot, so treating them as
+            // "armed but uncompared" would permanently disable the read-only
+            // no-op pass and force a full read-write pass on every refresh of
+            // an unchanged tree. The no-op plan pass proves the same statement
+            // from stored snapshots instead.
             SourceEvidence::NotArmed
-        } else if self.source_checked {
-            SourceEvidence::Changed
         } else {
-            SourceEvidence::ArmedNoComparison
+            SourceEvidence::Changed
         }
     }
 }

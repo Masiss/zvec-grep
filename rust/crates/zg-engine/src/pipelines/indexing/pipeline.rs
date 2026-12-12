@@ -1981,25 +1981,38 @@ async fn prepare_candidate(
         fragments.len(),
     );
     let fingerprint_started = Instant::now();
+    // The model/identity prefix is identical for every fragment of a model;
+    // hashing it once per model instead of JSON-encoding it per fragment
+    // (the previous shape) removes a full serialization of the model info
+    // and the fragment text for each of ~1.3M fragments on a large tree.
+    let mut fingerprint_prefixes: HashMap<String, Option<[u8; 32]>> = HashMap::new();
     for fragment in &mut fragments {
         let model = owners[&fragment.entity_id].clone();
-        let runtime = context
-            .embedding_models
-            .iter()
-            .find(|runtime| runtime.info().model().reference() == model)
-            .ok_or_else(|| EngineError::internal("embedding runtime disappeared"))?;
-        fragment.embedding_fingerprint = if runtime.identity_is_stable() {
-            match runtime.embedding_identity() {
-                Some(identity) => embedding_input_fingerprint(
-                    runtime.info(),
-                    &identity,
-                    &fragment.embedding_content,
-                )?,
-                None => String::new(),
+        let prefix = match fingerprint_prefixes.get(&model) {
+            Some(prefix) => *prefix,
+            None => {
+                let runtime = context
+                    .embedding_models
+                    .iter()
+                    .find(|runtime| runtime.info().model().reference() == model)
+                    .ok_or_else(|| EngineError::internal("embedding runtime disappeared"))?;
+                let computed = if runtime.identity_is_stable() {
+                    match runtime.embedding_identity() {
+                        Some(identity) => {
+                            Some(embedding_fingerprint_prefix(runtime.info(), &identity)?)
+                        }
+                        None => None,
+                    }
+                } else {
+                    None
+                };
+                fingerprint_prefixes.insert(model.clone(), computed);
+                computed
             }
-        } else {
-            String::new()
         };
+        fragment.embedding_fingerprint = prefix.map_or_else(String::new, |prefix| {
+            embedding_input_fingerprint_with_prefix(&prefix, &fragment.embedding_content)
+        });
         fragment.model = model;
     }
     metrics.record(
@@ -2160,16 +2173,57 @@ fn duration_micros(duration: Duration) -> u64 {
 
 /// Version of the effective embedding-input encoding. Bumping this invalidates
 /// persisted fingerprints so old evidence cannot authorize a new function.
-const EMBEDDING_FINGERPRINT_VERSION: u32 = 2;
+/// Version 3 hashes per-part content fingerprints under a cached
+/// model/identity prefix instead of JSON-encoding the model and every input
+/// for every fragment; persisted v2 fingerprints simply stop matching and
+/// affected fragments are re-embedded once.
+const EMBEDDING_FINGERPRINT_VERSION: u32 = 3;
 
+/// Hash of everything about the embedding function that is constant across
+/// fragments of one model: encoding version, serialized model info, and the
+/// runtime identity string.
+fn embedding_fingerprint_prefix(
+    model: &crate::domain::model::EmbeddingModelInfo,
+    identity: &str,
+) -> Result<[u8; 32], EngineError> {
+    let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
+    let model_json = serde_json::to_vec(model)
+        .map_err(|error| EngineError::internal(format!("encode embedding fingerprint: {error}")))?;
+    Ok(crate::utils::sha256_parts([
+        version.as_slice(),
+        model_json.as_slice(),
+        identity.as_bytes(),
+    ]))
+}
+
+/// Fingerprint one fragment's input under a precomputed model prefix. Each
+/// content part contributes its own SHA-256 (see `Content::fingerprint`), so
+/// the cost is one pass over the text bytes with no serialization allocs.
+fn embedding_input_fingerprint_with_prefix(prefix: &[u8; 32], input: &[Content]) -> String {
+    let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
+    let count = u64::try_from(input.len()).unwrap_or(u64::MAX).to_le_bytes();
+    let mut parts: Vec<&[u8]> = Vec::with_capacity(3 + input.len());
+    parts.push(version.as_slice());
+    parts.push(prefix.as_slice());
+    parts.push(count.as_slice());
+    let part_fingerprints: Vec<[u8; 32]> = input.iter().map(Content::fingerprint).collect();
+    parts.extend(
+        part_fingerprints
+            .iter()
+            .map(|fingerprint| fingerprint.as_slice()),
+    );
+    hex::encode(crate::utils::sha256_parts(parts))
+}
+
+/// One-shot fingerprint for callers without a hot loop (tests). The indexing
+/// hot path must use the prefix form above.
 fn embedding_input_fingerprint(
     model: &crate::domain::model::EmbeddingModelInfo,
     identity: &str,
     input: &[Content],
 ) -> Result<String, EngineError> {
-    let encoded = serde_json::to_vec(&(EMBEDDING_FINGERPRINT_VERSION, model, identity, input))
-        .map_err(|error| EngineError::internal(format!("encode embedding fingerprint: {error}")))?;
-    Ok(crate::utils::sha256_hex(&encoded))
+    let prefix = embedding_fingerprint_prefix(model, identity)?;
+    Ok(embedding_input_fingerprint_with_prefix(&prefix, input))
 }
 
 fn model_for_content<'a>(
