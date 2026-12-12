@@ -192,7 +192,13 @@ pub(super) fn vector_content_for_fragment(
     let metadata = vector_metadata_text(metadata, metadata_budget(max_chars));
     if !metadata.is_empty() {
         if let Some(Content::Text(text) | Content::Code(text)) = contents.first_mut() {
-            *text = format!("{metadata}\n{text}");
+            // Build the combined string once at exact capacity instead of
+            // cloning the text into a fresh allocation via format!.
+            let mut combined = String::with_capacity(metadata.len() + 1 + text.len());
+            combined.push_str(&metadata);
+            combined.push('\n');
+            combined.push_str(text);
+            *text = combined;
         } else {
             contents.insert(0, Content::Text(metadata));
         }

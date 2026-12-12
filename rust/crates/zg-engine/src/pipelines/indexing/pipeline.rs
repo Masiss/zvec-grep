@@ -855,10 +855,13 @@ fn prepared_payload_bytes(
 }
 
 fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> DiffPlan {
+    // References into the caller's slice: cloning every stored row (and its
+    // path) just to index by path doubles plan-phase metadata traffic.
+    // Rows are cloned only where the plan itself must own them (candidates
+    // and deletions).
     let mut existing_by_path = existing_files
         .iter()
-        .cloned()
-        .map(|file| (file.relative_path().clone(), file))
+        .map(|file| (file.relative_path(), file))
         .collect::<HashMap<_, _>>();
     let mut plan = DiffPlan {
         files_scanned: scanned.len(),
@@ -869,7 +872,7 @@ fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> Dif
         let existing = existing_by_path.remove(&scanned.relative_path);
         let kind = match &existing {
             Some(file) if matches!(file.index_status(), FileIndexStatus::Deleting) => {
-                plan.deleted.push(file.clone());
+                plan.deleted.push((*file).clone());
                 continue;
             }
             None => CandidateKind::Added,
@@ -897,10 +900,10 @@ fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileRecord]) -> Dif
         plan.candidates.push(IndexCandidate {
             kind,
             scanned,
-            existing,
+            existing: existing.cloned(),
         });
     }
-    plan.deleted.extend(existing_by_path.into_values());
+    plan.deleted.extend(existing_by_path.into_values().cloned());
     plan.deleted
         .sort_by(|left, right| left.relative_path().cmp(right.relative_path()));
     plan
@@ -1170,10 +1173,15 @@ impl<'a, 'context> RunState<'a, 'context> {
             throw_if_cancelled(self.context.signal.as_ref())?;
             match outcome {
                 EmbeddedFileOutcome::Success { file, vectors } => {
+                    let prepared_bytes = file.prepared_payload_bytes;
                     let commit = prepare_file_commit(file, vectors)?;
                     self.submit(commit).await?;
+                    // Ownership of the payload moved to the commit queue;
+                    // release the window charge now instead of at drain.
+                    self.budget.release_prepared(prepared_bytes);
                 }
                 EmbeddedFileOutcome::Failed { file, reason } => {
+                    let prepared_bytes = file.prepared_payload_bytes;
                     let reason = mark_file_failed(
                         self.context.storage,
                         &file.file,
@@ -1181,6 +1189,7 @@ impl<'a, 'context> RunState<'a, 'context> {
                         &EngineError::internal(format!("embedding failed: {reason}")),
                     )?;
                     record_file_failed(&mut self.stats, &file.file, &reason);
+                    self.budget.release_prepared(prepared_bytes);
                     let detail = Some(format!("failed {}", file.file.relative_path().display()));
                     self.report(detail);
                 }
@@ -1361,8 +1370,10 @@ async fn run_candidate_loop(
 
         let pending_embeddings = prepared.pending_embedding_count();
         if prepared.fragments.is_empty() || pending_embeddings == 0 {
+            let prepared_bytes = prepared.prepared_payload_bytes;
             let commit = prepare_file_commit(prepared, Vec::new())?;
             state.submit(commit).await?;
+            state.budget.release_prepared(prepared_bytes);
             continue;
         }
 
@@ -1478,7 +1489,20 @@ fn pending_commit_row_count(commit: &PendingFileCommit) -> usize {
 /// Bytes one prepared commit keeps resident until it is flushed. Content,
 /// fragment text, metadata strings and vectors, which is what the queue holds.
 fn pending_commit_payload_bytes(commit: &PendingFileCommit) -> usize {
-    let mut bytes = 0usize;
+    // Graph and file-record payloads are part of the resident commit; the
+    // graph is currently empty for the built-in extractors, but the queue
+    // accounting must not silently understate it if they start emitting.
+    let mut bytes = std::mem::size_of_val(&commit.file)
+        .saturating_add(commit.file.relative_path().as_path().as_os_str().len());
+    for node in &commit.graph.nodes {
+        bytes = bytes.saturating_add(std::mem::size_of_val(node));
+    }
+    for edge in &commit.graph.edges {
+        bytes = bytes.saturating_add(std::mem::size_of_val(edge));
+    }
+    for pending in &commit.graph.pending_refs {
+        bytes = bytes.saturating_add(std::mem::size_of_val(pending));
+    }
     for entity in &commit.entities {
         bytes = bytes
             .saturating_add(std::mem::size_of::<Entity>())
@@ -2283,18 +2307,30 @@ async fn prepare_candidate(
         bind_started.elapsed(),
         entities.len(),
     );
-    let owners = entities
+    // Borrowed entity keys and per-kind cached model strings: entities
+    // outlive this function, so cloning every entity ID into the owner map
+    // (and formatting the model reference per entity) is pure allocation
+    // traffic. The cache holds at most one entry per content kind.
+    let mut model_by_kind: HashMap<ContentKind, String> = HashMap::new();
+    for entity in &entities {
+        let kind = entity.content().kind();
+        if !model_by_kind.contains_key(&kind) {
+            let reference = model_for_content(context, kind)?
+                .info()
+                .model()
+                .reference();
+            model_by_kind.insert(kind, reference);
+        }
+    }
+    let owners: HashMap<&EntityId, &str> = entities
         .iter()
         .map(|entity| {
-            Ok((
-                entity.id().clone(),
-                model_for_content(context, entity.content().kind())?
-                    .info()
-                    .model()
-                    .reference(),
-            ))
+            (
+                entity.id(),
+                model_by_kind[&entity.content().kind()].as_str(),
+            )
         })
-        .collect::<Result<HashMap<_, _>, EngineError>>()?;
+        .collect();
     let fragment_prepare_started = Instant::now();
     let mut fragments = prepare_fragments(&entities, chunk_options.max_chunk_chars)?;
     metrics.record(
@@ -2307,10 +2343,10 @@ async fn prepare_candidate(
     // hashing it once per model instead of JSON-encoding it per fragment
     // (the previous shape) removes a full serialization of the model info
     // and the fragment text for each of ~1.3M fragments on a large tree.
-    let mut fingerprint_prefixes: HashMap<String, Option<[u8; 32]>> = HashMap::new();
+    let mut fingerprint_prefixes: HashMap<&str, Option<[u8; 32]>> = HashMap::new();
     for fragment in &mut fragments {
-        let model = owners[&fragment.entity_id].clone();
-        let prefix = match fingerprint_prefixes.get(&model) {
+        let model = owners[&fragment.entity_id];
+        let prefix = match fingerprint_prefixes.get(model) {
             Some(prefix) => *prefix,
             None => {
                 let runtime = context
@@ -2328,14 +2364,14 @@ async fn prepare_candidate(
                 } else {
                     None
                 };
-                fingerprint_prefixes.insert(model.clone(), computed);
+                fingerprint_prefixes.insert(model, computed);
                 computed
             }
         };
         fragment.embedding_fingerprint = prefix.map_or_else(String::new, |prefix| {
             embedding_input_fingerprint_with_prefix(&prefix, &fragment.embedding_content)
         });
-        fragment.model = model;
+        fragment.model = model.to_owned();
     }
     metrics.record(
         "index_prepare_fingerprint",
@@ -2396,13 +2432,17 @@ fn reuse_existing_vectors(
     fragments: &mut [PreparedFragment],
 ) -> Result<ReconcileReuse, EngineError> {
     let mut reuse = ReconcileReuse::default();
-    let mut models = fragments
+    // Distinct models via borrowed names, then one owned clone per distinct
+    // model (not per fragment): the loop below mutates fragments while
+    // comparing against the model name, so it cannot borrow from them.
+    let models = fragments
         .iter()
         .filter(|fragment| !fragment.embedding_fingerprint.is_empty())
-        .map(|fragment| fragment.model.clone())
+        .map(|fragment| fragment.model.as_str())
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .map(str::to_owned)
         .collect::<Vec<_>>();
-    models.sort_unstable();
-    models.dedup();
 
     for model in models {
         let fetch_started = Instant::now();

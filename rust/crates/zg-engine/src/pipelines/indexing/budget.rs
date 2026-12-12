@@ -68,6 +68,15 @@ impl Budget {
         source_over || prepared_over
     }
 
+    /// Releases one prepared file's window charge when its ownership moves
+    /// to embedding outcome/commit handling. Without this the same logical
+    /// file is charged to both the window and the commit queue until the
+    /// next window drain, causing earlier drains/flushes than the actual
+    /// resident payload requires.
+    pub(super) fn release_prepared(&mut self, prepared_bytes: usize) {
+        self.window_prepared_bytes = self.window_prepared_bytes.saturating_sub(prepared_bytes);
+    }
+
     /// Records a candidate as belonging to the retained window.
     pub(super) fn admit_candidate(&mut self, source_bytes: u64) {
         self.window_source_bytes = self.window_source_bytes.saturating_add(source_bytes);
@@ -143,6 +152,17 @@ impl Budget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn release_prepared_transfers_the_window_charge() {
+        let mut budget = Budget::default();
+        budget.admit_prepared(100);
+        budget.admit_prepared(50);
+        budget.release_prepared(100);
+        assert_eq!(budget.window_prepared_bytes, 50);
+        budget.release_prepared(1_000);
+        assert_eq!(budget.window_prepared_bytes, 0);
+    }
 
     #[test]
     fn prepared_window_reserves_room_for_one_more_file() {
