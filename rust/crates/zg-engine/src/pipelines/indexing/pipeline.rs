@@ -10,7 +10,12 @@ use std::{
 
 use async_trait::async_trait;
 use futures_util::{StreamExt, stream::FuturesUnordered};
-use tokio::task::JoinSet;
+use tokio::task::JoinHandle;
+
+/// Running embedding batches on the blocking pool, oldest first. See
+/// `push_embedding` for why these are not runtime tasks.
+type RunningEmbeddings =
+    std::collections::VecDeque<JoinHandle<Result<EmbeddingBatchOutcome, ModelError>>>;
 use serde_json::json;
 
 use super::resource_profile;
@@ -1033,7 +1038,7 @@ async fn index_candidates(
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
 ) -> Result<IndexWriteStats, EngineError> {
-    let mut running: JoinSet<Result<EmbeddingBatchOutcome, ModelError>> = JoinSet::new();
+    let mut running: RunningEmbeddings = std::collections::VecDeque::new();
     let result = index_candidates_inner(
         context,
         control,
@@ -1069,7 +1074,7 @@ struct RunState<'a, 'context> {
     budget: Budget,
     sink: CommitSink,
     scheduler: Arc<EmbeddingScheduler>,
-    running: &'a mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
+    running: &'a mut RunningEmbeddings,
     batch: Vec<PreparedFile>,
     batch_fragments: usize,
     model_prepared: &'a mut bool,
@@ -1209,12 +1214,11 @@ impl<'a, 'context> RunState<'a, 'context> {
     async fn next_outcome(
         &mut self,
     ) -> Option<Result<EmbeddingBatchOutcome, ModelError>> {
-        match self.running.join_next().await {
-            Some(Ok(outcome)) => Some(outcome),
-            Some(Err(join_error)) => Some(Err(
+        match self.running.pop_front()?.await {
+            Ok(outcome) => Some(outcome),
+            Err(join_error) => Some(Err(
                 ModelError::internal(format!("embedding task failed: {join_error}")).shared(),
             )),
-            None => None,
         }
     }
 
@@ -1237,7 +1241,7 @@ async fn index_candidates_inner<'context>(
     metrics: &mut Metrics,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
-    running: &mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
+    running: &mut RunningEmbeddings,
 ) -> Result<IndexWriteStats, EngineError> {
     let policy =
         resolve_index_batch_policy(context.embedding_concurrency, &*context.embedding_models[0])?;
@@ -1457,28 +1461,36 @@ async fn ensure_model_prepared(
 }
 
 fn push_embedding(
-    running: &mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
+    running: &mut RunningEmbeddings,
     files: Vec<PreparedFile>,
     context: &IndexingContext<'_>,
     fresh_build: bool,
     scheduler: Arc<EmbeddingScheduler>,
 ) {
-    // Spawned, owned task: embedding no longer waits for the driver to poll
-    // it. Admission is unchanged — the scheduler semaphore inside
-    // embed_with_retry still bounds concurrent model calls, and the driver
-    // still bounds in-flight batches via drain_one_if_full/drain_all.
+    // Blocking-pool task: embedding no longer waits for the driver to poll
+    // it, and its dedup/split CPU work no longer burns Tokio runtime workers
+    // (the model also spawn_blockings its inference internally). Admission
+    // is unchanged — the scheduler semaphore inside embed_with_retry still
+    // bounds concurrent model calls, and the driver still bounds in-flight
+    // batches via drain_one_if_full/drain_all. Outcomes are awaited
+    // oldest-first; completion order across batches does not matter because
+    // commits are per-file independent.
     let model = Arc::clone(&context.embedding_models[0]);
     let signal = context.signal.clone();
     let progress = context.on_progress.clone();
-    running.spawn(async move {
-        embed_prepared_files_owned(files, model, signal, progress, scheduler, fresh_build).await
-    });
+    let runtime = tokio::runtime::Handle::current();
+    running.push_back(tokio::task::spawn_blocking(move || {
+        runtime.block_on(async move {
+            embed_prepared_files_owned(files, model, signal, progress, scheduler, fresh_build)
+                .await
+        })
+    }));
 }
 
-async fn drain_embedding_futures(
-    running: &mut JoinSet<Result<EmbeddingBatchOutcome, ModelError>>,
-) {
-    while running.join_next().await.is_some() {}
+async fn drain_embedding_futures(running: &mut RunningEmbeddings) {
+    while let Some(handle) = running.pop_front() {
+        let _ = handle.await;
+    }
 }
 
 #[expect(
