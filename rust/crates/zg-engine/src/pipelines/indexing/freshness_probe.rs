@@ -43,7 +43,7 @@ struct FreshnessSidecar {
 }
 
 /// The digest and count of one discovered tree, or `None` when the walk fails.
-pub(super) type TreeDigest = (usize, String);
+pub(crate) type TreeDigest = (usize, String);
 
 /// A stat-only walk of the workspace tree, reduced to the same three facts per
 /// file the diff compares. Discovery applies the workspace scan rules, so the
@@ -64,17 +64,24 @@ pub(super) async fn capture(
         )
         .await
         .ok()?;
-    Some(digest_of(snapshot.files))
+    Some(digest_of_slice(&snapshot.files))
 }
 
 /// The scanner surface this module needs, matching `NativeScanner`'s port.
 pub(super) type NativeScannerPort = dyn WorkspaceScannerPort;
 
 /// `(path, size, modified_epoch_ms)` for every discovered file, canonical order.
-fn digest_of(mut files: Vec<DiscoveredFile>) -> TreeDigest {
-    files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
-    let mut canonical = String::with_capacity(files.len() * 48);
-    for file in &files {
+fn digest_of(files: Vec<DiscoveredFile>) -> TreeDigest {
+    digest_of_slice(&files)
+}
+
+/// Slice form so a caller that already discovered the tree (the indexing
+/// plan pass) can take the same digest without a second walk.
+pub(crate) fn digest_of_slice(files: &[DiscoveredFile]) -> TreeDigest {
+    let mut sorted: Vec<&DiscoveredFile> = files.iter().collect();
+    sorted.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
+    let mut canonical = String::with_capacity(sorted.len() * 48);
+    for file in sorted {
         canonical.push_str(&file.relative_path.display().to_string());
         canonical.push('\0');
         canonical.push_str(&file.size_bytes.to_string());

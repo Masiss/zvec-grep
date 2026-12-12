@@ -190,6 +190,17 @@ pub(crate) struct IndexingContext<'context> {
 pub(crate) async fn index_workspace(
     context: &IndexingContext<'_>,
 ) -> Result<IndexResult, EngineError> {
+    index_workspace_with_digest(context)
+        .await
+        .map(|(result, _digest)| result)
+}
+
+/// Like `index_workspace`, also returning the first pass's whole-tree
+/// freshness digest when it scanned the whole tree (see `PlannedPass`), so
+/// the service does not need a separate pre-pass walk for the sidecar.
+pub(crate) async fn index_workspace_with_digest(
+    context: &IndexingContext<'_>,
+) -> Result<(IndexResult, Option<super::freshness_probe::TreeDigest>), EngineError> {
     validate_context(context)?;
     let started = Instant::now();
     resource_profile::snapshot(
@@ -200,6 +211,7 @@ pub(crate) async fn index_workspace(
     let mut model_prepared = false;
 
     let first = run_index_pass(context, &mut metrics, None, &[], &mut model_prepared).await?;
+    let before_digest = first.tree_digest.clone();
     let mut passes = vec![first];
     if passes[0].stats.files_failed > 0 {
         let succeeded = passes[0].stats.files_indexed;
@@ -292,7 +304,7 @@ pub(crate) async fn index_workspace(
                 )
                 .detail("indexing completed with failed files".to_owned()),
         );
-        return Ok(result);
+        return Ok((result, before_digest));
     }
 
     report(
@@ -305,7 +317,7 @@ pub(crate) async fn index_workspace(
             )
             .detail(DETAIL_INDEXING_COMPLETE.to_owned()),
     );
-    Ok(result)
+    Ok((result, before_digest))
 }
 
 pub(crate) async fn get_workspace_index_status(
@@ -385,6 +397,7 @@ struct ProgressBase {
 }
 
 struct IndexPassResult {
+    tree_digest: Option<super::freshness_probe::TreeDigest>,
     files_scanned: usize,
     diff: DiffPlan,
     stats: IndexWriteStats,
@@ -482,6 +495,11 @@ pub(crate) struct PlannedPass {
     /// A row newer than the manifest means a pass committed storage but died
     /// before publication, so publication is still owed.
     pub(crate) published_state_current: bool,
+    /// Freshness digest of the discovered tree, present only when this pass
+    /// scanned the whole tree (no scoped changes, no retry subset). The
+    /// service reuses it as the pre-pass side of the freshness bracket
+    /// instead of walking the tree a second time.
+    pub(crate) tree_digest: Option<super::freshness_probe::TreeDigest>,
 }
 
 impl PlannedPass {
@@ -518,6 +536,7 @@ pub(crate) async fn plan_pass(
         resolve_ids,
         published_ms,
     } = options;
+    let full_scope = retry_paths.is_none() && changes.is_empty();
     let root = workspace.source_root();
     let mut scope = match retry_paths {
         Some(paths) => ChangeScope::Paths(paths.iter().map(|path| root.join(path)).collect()),
@@ -547,6 +566,7 @@ pub(crate) async fn plan_pass(
         )
         .await
         .map_err(map_host_error)?;
+    let tree_digest = full_scope.then(|| super::freshness_probe::digest_of_slice(&snapshot.files));
     let (scan_result, classification_skips) =
         classify_files(workspace, snapshot.files, &all_stored, &control).await?;
     let (skipped, skipped_counts) = collect_skips(&snapshot.diagnostics, classification_skips);
@@ -567,6 +587,7 @@ pub(crate) async fn plan_pass(
         scan_elapsed,
         diff_elapsed,
         published_state_current,
+        tree_digest,
     })
 }
 
@@ -677,6 +698,7 @@ async fn run_index_pass(
     }
     skipped.truncate(MAX_SKIPPED_FILE_SAMPLES);
     Ok(IndexPassResult {
+        tree_digest: planned.tree_digest,
         files_scanned: diff.files_scanned,
         diff,
         stats,

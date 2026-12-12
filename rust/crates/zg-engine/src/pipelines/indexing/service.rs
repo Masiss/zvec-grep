@@ -58,7 +58,8 @@ use crate::{
 
 use super::clean_scan;
 use super::pipeline::{
-    IndexEmbeddingRuntime, IndexingContext, get_workspace_index_status, index_workspace,
+    IndexEmbeddingRuntime, IndexingContext, get_workspace_index_status,
+    index_workspace_with_digest,
 };
 
 const DEFAULT_LOCAL_EMBEDDING: &str = "local/potion-code-16m-v2";
@@ -281,6 +282,24 @@ impl WorkspaceIndexService {
                 )
                 .await?
         {
+            // A no-op pass proves the tree against stored snapshots but must
+            // not leave a stale or missing clean-scan seal behind: without
+            // this, a workspace whose seal was lost (or whose settings
+            // changed, e.g. after being moved) would take the no-op path on
+            // every refresh and never re-arm the fast path. Publishing the
+            // seal is bounded by the seal limits and simply does nothing
+            // when the tree is too large to seal.
+            if clean_scan_eligible && source_before_pipeline.is_some() {
+                clean_scan::publish(
+                    workspace.layout().storage_dir(),
+                    &requested_root,
+                    workspace.layout().index_dir(),
+                    &workspace,
+                    &options,
+                    source_before_pipeline.as_deref(),
+                    options.signal.as_ref(),
+                );
+            }
             report_index_completion(&options, None);
             return Ok(result);
         }
@@ -294,8 +313,14 @@ impl WorkspaceIndexService {
         // Freshness sidecar: bracket the pass with metadata captures. The
         // sidecar is only renewed when the tree is identical on both sides,
         // which is what makes a later hit mean the stored snapshots answer.
-        let freshness_before =
-            freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await;
+        // A whole-tree pass already discovers the tree in its plan, so its
+        // digest doubles as the pre-pass capture and no separate walk is
+        // taken; scoped passes (explicit changes) still capture first.
+        let freshness_before = if options.changes.is_empty() {
+            None
+        } else {
+            freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await
+        };
         resource_profile::snapshot("service_run_index_start", json!({"rebuilding": rebuilding}));
         let result = self
             .run_index(
@@ -313,7 +338,7 @@ impl WorkspaceIndexService {
         if result.is_err() && rebuilding {
             let _ = discard_build(&workspace);
         }
-        let (indexed, completed) = result?;
+        let ((indexed, plan_digest), completed) = result?;
         // Every non-fast-path pass publishes, exactly as before. Skipping the
         // manifest rewrite is reserved for the read-only preflight, which has
         // proven that storage and manifest already agree.
@@ -325,7 +350,7 @@ impl WorkspaceIndexService {
             workspace.layout(),
             &workspace,
             published_at,
-            freshness_before.as_ref(),
+            plan_digest.as_ref().or(freshness_before.as_ref()),
             freshness_after.as_ref(),
             indexed.files_failed > 0 || indexed.files_pending > 0,
         );
@@ -489,7 +514,7 @@ impl WorkspaceIndexService {
         models: Vec<ModelRuntimeLease>,
         options: &IndexOptions,
         home_lock: Arc<LockGuard>,
-    ) -> Result<(IndexResult, Option<IndexProgress>), EngineError> {
+    ) -> Result<((IndexResult, Option<freshness_probe::TreeDigest>), Option<IndexProgress>), EngineError> {
         // No-op passes return before this point. Any call here is a real write,
         // so the conservative accelerator/legacy-auto contract applies.
         Self::ensure_incremental_write_is_safe(workspace, rebuilding)?;
@@ -565,7 +590,7 @@ impl WorkspaceIndexService {
                 }
             })
         });
-        let result = index_workspace(&IndexingContext {
+        let result = index_workspace_with_digest(&IndexingContext {
             workspace,
             storage: &writer.session.storage,
             scanner: &self.scanner,
@@ -577,14 +602,14 @@ impl WorkspaceIndexService {
         })
         .await;
         #[cfg(test)]
-        let result = result.and_then(|indexed| {
+        let result = result.and_then(|(indexed, tree_digest)| {
             // Exercise service cleanup when the indexing pipeline fails to finalize storage.
             if self.fail_index_completion {
                 Err(EngineError::storage_failure(
                     "injected finalization failure",
                 ))
             } else {
-                Ok(indexed)
+                Ok((indexed, tree_digest))
             }
         });
         let completed = completion
@@ -617,7 +642,7 @@ impl WorkspaceIndexService {
         // leaves gigabytes resident in a process that stays alive.
         let released = zg_zvec_fp16::trim_heap();
         resource_profile::snapshot("heap_trim_end", json!({"released": released}));
-        let indexed = result?;
+        let (indexed, tree_digest) = result?;
         close_result?;
         if options
             .signal
@@ -628,7 +653,7 @@ impl WorkspaceIndexService {
                 "indexing was cancelled before publication",
             ));
         }
-        Ok((indexed, completed))
+        Ok(((indexed, tree_digest), completed))
     }
 
     pub(in crate::pipelines) async fn workspace_needs_refresh(
