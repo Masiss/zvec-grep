@@ -1,0 +1,5 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.3.0-rc.3","commit":"abc123","dirty":"true"},"workload":{"probe":"minimal"},"environment":{"os":"linux","arch":"x86_64","process_id":1,"run_id":"probe-1"}}}
+{"record":"resource_sample","operation_id":"fixture-index-20261208-001","phase":"start","rss_bytes":null,"user_cpu_ticks":null,"system_cpu_ticks":null,"syscr":null,"syscw":null,"read_bytes":null,"write_bytes":null,"cancelled_write_bytes":null}
+{"record":"summary","operation_id":"fixture-index-20261208-001","name":"index_batch","count":2,"total_duration_ns":300,"min_duration_ns":100,"max_duration_ns":200,"mean_duration_ns":150,"inclusive_wall_ns":300,"p50_duration_ns":127,"p95_duration_ns":255,"semantics":"wall"}
+{"record":"counter","operation_id":"fixture-index-20261208-001","name":"documents","value":2}
+{"record":"resource_sample","operation_id":"fixture-index-20261208-001","phase":"end","rss_bytes":null,"user_cpu_ticks":null,"system_cpu_ticks":null,"syscr":null,"syscw":null,"read_bytes":null,"write_bytes":null,"cancelled_write_bytes":null}

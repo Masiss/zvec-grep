@@ -280,9 +280,17 @@ impl Entities {
     }
 
     pub(super) fn delete_file(&self, file_id: FileId) -> EngineResult<()> {
+        let collection = self.ensure_collection()?;
+        let filter = format!("file_id = {}", file_id.get());
+        if std::env::var_os("ZVEC_P1_TRACE_DELETES").is_some() {
+            let rows = collect_entity_ids(collection, &filter, |_| Ok(()))?.len();
+            eprintln!(
+                "P1_DELETE_ROWS collection=entities file_id={} rows={rows}",
+                file_id.get()
+            );
+        }
         native(
-            self.ensure_collection()?
-                .delete_by_filter(&format!("file_id = {}", file_id.get())),
+            collection.delete_by_filter(&filter),
             "delete source entities",
         )
     }

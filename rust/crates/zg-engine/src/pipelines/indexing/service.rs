@@ -305,6 +305,7 @@ impl WorkspaceIndexService {
                 resolve_ids: false,
                 published_ms,
             },
+            None,
         )
         .await;
         let close = storage.close();

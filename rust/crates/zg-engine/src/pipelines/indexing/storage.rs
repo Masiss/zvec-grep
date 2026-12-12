@@ -5,7 +5,11 @@ use std::path::PathBuf;
 use crate::{
     EngineResult,
     domain::{Entity, FileGraphResult, FileId, FileRecord},
-    storage::{IndexStore, manifest::FileManifest, types::IndexedFragment},
+    storage::{
+        IndexStore,
+        manifest::FileManifest,
+        types::{IndexedFragment, StoredVectorKey, VectorReadbackMetrics},
+    },
 };
 
 pub(crate) trait IndexStorage: Send + Sync {
@@ -39,6 +43,12 @@ pub(crate) trait IndexStorage: Send + Sync {
     ) -> EngineResult<std::collections::HashMap<String, Vec<f32>>> {
         Ok(std::collections::HashMap::new())
     }
+
+    fn load_reusable_vectors_batch(
+        &self,
+        keys: &[StoredVectorKey],
+        metrics: &mut VectorReadbackMetrics,
+    ) -> EngineResult<std::collections::HashMap<StoredVectorKey, Vec<f32>>>;
 
     fn load_embedding_manifest(&self, _file_id: FileId) -> EngineResult<Option<FileManifest>> {
         Ok(None)
@@ -107,6 +117,14 @@ impl IndexStorage for IndexStore {
         fragment_ids: &[String],
     ) -> EngineResult<std::collections::HashMap<String, Vec<f32>>> {
         self.load_reusable_vectors(file_id, model, fragment_ids)
+    }
+
+    fn load_reusable_vectors_batch(
+        &self,
+        keys: &[StoredVectorKey],
+        metrics: &mut VectorReadbackMetrics,
+    ) -> EngineResult<std::collections::HashMap<StoredVectorKey, Vec<f32>>> {
+        self.load_reusable_vectors_batch(keys, metrics)
     }
 
     fn load_embedding_manifest(&self, file_id: FileId) -> EngineResult<Option<FileManifest>> {

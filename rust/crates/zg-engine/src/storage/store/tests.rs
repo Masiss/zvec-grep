@@ -2066,11 +2066,48 @@ fn reusable_vectors_are_scoped_to_their_owning_file() {
     );
     assert!(
         storage
-            .load_reusable_vectors(file_b.id(), &entry_a.model, &[fragment_id])
+            .load_reusable_vectors(
+                file_b.id(),
+                &entry_a.model,
+                std::slice::from_ref(&fragment_id)
+            )
             .expect("foreign fetch")
             .is_empty(),
         "a per-file sidecar must not read another file's vector"
     );
+
+    let mut metrics = crate::storage::types::VectorReadbackMetrics::default();
+    let batched = storage
+        .load_reusable_vectors_batch(
+            &[
+                crate::storage::types::StoredVectorKey {
+                    file_id: file_a.id(),
+                    model: entry_a.model.clone(),
+                    fragment_id: fragment_id.clone(),
+                },
+                crate::storage::types::StoredVectorKey {
+                    file_id: file_b.id(),
+                    model: entry_a.model.clone(),
+                    fragment_id,
+                },
+            ],
+            &mut metrics,
+        )
+        .expect("owner-scoped batch fetch");
+    assert_eq!(batched.len(), 1);
+    assert!(
+        batched.contains_key(&crate::storage::types::StoredVectorKey {
+            file_id: file_a.id(),
+            model: entry_a.model.clone(),
+            fragment_id: entry_a.entity.fragments()[0].id.as_str().to_owned(),
+        })
+    );
+    assert_eq!(metrics.storage_calls, 1);
+    assert_eq!(metrics.native_fetch_calls, 1);
+    assert_eq!(metrics.rows_requested, 2);
+    assert_eq!(metrics.native_ids_requested, 1);
+    assert_eq!(metrics.rows_returned, 1);
+    assert_eq!(metrics.rows_matched, 1);
 }
 
 #[test]

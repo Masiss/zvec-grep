@@ -18,11 +18,14 @@ pending; the previous "native success" was a stale cache — see §7).
 
 ## 0. TL;DR
 
-The runtime bottleneck is **native `optimize()` rewriting an entire
-collection on every incremental pass**, not the row write. A one-line edit on
-the 2.72 GB Ricons-derived index took 39.99–53.68 s; optimize was 84–85 % of the
-pass and wrote ≈3 GB of filesystem output. The row commit itself was 525.8 ms;
-flush-only was 634.7 ms and +1 MB.
+The **historical** bottleneck on the immediate-maintenance path was native
+`optimize()` rewriting an entire collection on every incremental pass, not the
+row write. A one-line edit on the 2.72 GB Ricons-derived index took 39.99–53.68
+s; optimize was 84–85 % of the pass and wrote ≈3 GB of filesystem output. The
+row commit itself was 525.8 ms; flush-only was 634.7 ms and +1 MB. Main's
+plan-based GC treatment below addresses that specific path. The separate
+2026-12-07 Model2Vec experiment and still-unresolved prepare/commit costs are
+summarized in §12; they are not mainline measurements.
 
 The treatment on `main` is a **plan-based GC path**:
 
@@ -66,9 +69,10 @@ are not current-main measurements.
 | # | Bottleneck | Measured / interpretation | Treatment | Status |
 |---|---|---|---|---|
 | B12 | Optimize memory peak / possible leak | Old full-merge profile: 2.626 GiB peak, +578 MiB derived file-backed PSS (+92 MiB anonymous) around optimize; current plan-based Ricons run peaks 1.78 GB but has no comparable cold-run profile | Native page/segment activity, not a demonstrated Rust heap leak; profile current main before claiming a fix | **UNQUANTIFIED** |
-| B13 | Large single-file embedding queue | 339.690 s residual wait for the single-file shape at `embedding_concurrency=1`; over-limit file is pushed as a separate future | A/B at concurrency 2/4 or split into ordinary model batches; not recorded | **PENDING** |
-| B14 | Prepare/commit pipeline bound | ~869 s (65 % of wall) in extraction, native writes, readback, publish | No pipeline-overlap or commit-batching fix on main | **PENDING** |
+| B13 | Large single-file embedding queue | Archived profile: 339.690 s residual wait at `embedding_concurrency=1`; over-limit file is a separate future. Dec 7 experiment tested per-input intra-batch parallelism at concurrency 2, not this concurrency-1 queue shape. | Specific single-file/queue A/B remains unrun; do not treat the intra-batch result as resolving B13. | **PENDING / NOT REPRODUCED** |
+| B14 | Prepare/commit pipeline bound | Archived profile ~869 s. Separate Dec 7 experiment-branch profile: `index_prepare` 320.17 s, `index_commit` 469.59 s; readback 108.15 s and manifest publish 60.94 s are inside commit. | Measured on a non-main candidate, but prepare and remaining commit work are not decomposed; stage times overlap. No fix established. | **PARTIAL (MEASURED, ROOT CAUSE OPEN)** |
 | B15 | Foundation G1–G4 / cgroup-aware pools | Microbenchmarks only; branches/candidates not main | Requalify G1/G3 on current profile; G2/G4 unproven; cgroup commit `2e7d0f90` was removed by the Dec 3 reset | **BRANCH / NOT MAIN** |
+| B16 | Model2Vec per-input CPU work inside a batch | Intra-batch Rayon candidate: full Ricons 18:39.91 vs serial baseline 25:25.08; cumulative embedding stage 1,207.30 vs 2,267.87 s. One cross-time run. | Candidate is an uncommitted experiment worktree, base `3fd2ae8c`; keep default concurrency 2; not main or qualified. | **BRANCH / EXPLORATORY** |
 
 ### Suspected bottlenecks that were cleared
 
@@ -227,6 +231,7 @@ Directory: `rust/docs/premerge-recovery-20261204/`
 - `README.md`, `MANIFEST.md` — index/provenance
 - `CURRENT-ENGINE-BOTTLENECK-STATUS-20261206.md` — current-main source-inspection status; also the pipeline-profile bottlenecks (untracked when this was written)
 - `../index-engine-pipeline-profile-audit-20261204.md` — recovered profile report (untracked; source hash in the status file)
+- `../model2vec-intra-batch-parallel-profile-20261207.md` — separate experiment-branch A/B, full Ricons profile, and controlled async-poll probe
 - `D1-GIT-ARCHAEOLOGY.md` — history
 - `D2-CAPABILITY-MATRIX.md` — native capabilities
 - `D3-REGRESSION-EVIDENCE.md` — the core regression evidence and E1
@@ -352,10 +357,17 @@ tests are fixed or explicitly triaged.
    fallback to the old `optimize_dirty` path or formally drop those targets.
 8. **P2 — dead code cleanup.** Remove/allow the old GC functions and stale
    `gc.cursor` field; run clippy with the pinned 1.98.0 toolchain.
-9. **P2 — pipeline-profile follow-ups.** Profile current main for the B12 optimize
-   memory question; run the B13 embedding-queue A/B (concurrency 2/4 or ordinary
-   batches); measure B14 prepare/commit overlap or batching. Only requalify G1/G3
-   after the current profile; do not cite the archived profile as current main.
+9. **P2 — pipeline-profile follow-ups.** B12's cold optimize-memory question
+   remains unqualified. B13's specific concurrency-1 single-file queue case
+   remains untested; a separate Dec 7 experiment tested per-input intra-batch
+   parallelism at concurrency 2, not that queue. B14 now has aggregate
+   experiment-branch measurements (`prepare` 320.17 s, `commit` 469.59 s,
+   `optimize` 100.34 s), but preparation, remaining commit work, and optimize
+   have not been root-caused; readback (108.15 s) and publish (60.94 s) are
+   nested in commit. The controlled async probe confirms parent poll cadence can
+   contribute to continuation delay, but does not quantify its full-scale share.
+   Keep these results separate from main, and only requalify G1/G3 after a
+   comparable current-main profile.
 10. **P3 — ORT audit.** Fix or retire the 404 audit job; the committed ORT is
    only for quality/test.
 11. **P3 — cleanup.** `worktree-wip-20261205/` archive and old worktrees were
@@ -418,3 +430,49 @@ gh run view <id> --repo Masiss/zvec-grep --json jobs \
 - Do not attribute ASCII/G1–G4/trust-record numbers to main.
 - The 34 s / 2.08 GB / 564 % run was a forced 1 % threshold, not the final
   policy; the policy/capped and Ricons plan cycles are separate experiments.
+- The Dec 7 Model2Vec/prepare/commit profile is from an uncommitted experiment
+  worktree, not `main`; do not present its one-run wall-time delta as a
+  qualified production speedup.
+
+## 12. Model2Vec and pipeline bottleneck follow-up (2026-12-07)
+
+This section records the latest authorized follow-up; it does not supersede the
+mainline baseline or resolve the older P0/P1 items above.
+
+- **Worktree/candidate:** `/home/masis/src/zvec-grep-batched-readback-20261206`,
+  branch `experiment/batched-readback-20261206`, base HEAD
+  `3fd2ae8c42e5e7053456e4214efd1a02afe714a3`. Model2Vec intra-batch Rayon
+  implementation and tests are uncommitted. Runtime implementation and default
+  embedding concurrency remain unchanged at 2.
+- **Correctness evidence:** 9 Model2Vec tests pass (1 ignored); pinned
+  TypeScript oracle passes bit-for-bit; `cargo fmt --check` and `git diff
+  --check` pass. Temporary probe code and profile harness were removed after use.
+- **Incremental pilot:** two reversed-order A/B pairs over the same 200 edited
+  files showed 32–42% lower cumulative embedding-stage time. Wall-time deltas
+  varied from −4.5% to −21%; one-run pairs and I/O variation make this pilot
+  directional only.
+- **Full Ricons run:** candidate completed 16,848 files / 641,709 entities / 0
+  failures in 18:39.91 versus serial baseline 25:25.08; cumulative embedding
+  stage 1,207.30 s vs 2,267.87 s (−46.8%). Process CPU was nearly unchanged,
+  average cores 1.98→2.71. This is a single cross-time comparison: host I/O and
+  memory pressure rose by the after snapshot, and optimize was 100.34 s versus
+  37.17 s. Treat as exploratory, not a qualified speedup.
+- **Other measured stages:** prepare 320.17 s; commit 469.59 s; readback 108.15
+  s and manifest publish 60.94 s are components of commit, not extra wall time.
+  Optimize is 100.34 s. Stage timings can overlap. Prepare, commit remainder,
+  and optimize have only aggregate timings; their root causes are open.
+- **Async continuation:** direct runtime handoff was sub-millisecond in the
+  isolated probe. A controlled nested-`FuturesUnordered` test showed a 30 ms
+  pause in parent polling yields about 30.4 ms before observing an already
+  finished child. Source review found inline `prepare_candidate().await` and
+  explicit later polls in `index_candidates_inner`. This supports parent poll
+  cadence as a possible contributor to the 2.528 s summed incremental-probe
+  gap, but does not quantify its share in full Ricons. No runtime change was
+  made.
+- **Still open:** B12 cold optimize-memory comparison; B13's specific
+  concurrency-1 over-limit single-file queue A/B; B14 breakdown of prepare and
+  non-readback commit/optimize time. The concurrency-2 intra-batch result does
+  not close B13. No production change or mainline qualification is claimed.
+
+Detailed report: `rust/docs/model2vec-intra-batch-parallel-profile-20261207.md`;
+comparison and receipts: `/home/masis/.cache/zvec-grep/batched-readback-20261206/`.

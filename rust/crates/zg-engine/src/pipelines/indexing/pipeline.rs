@@ -1,6 +1,7 @@
 use std::{
     borrow::Cow,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
+    env,
     future::Future,
     path::{Component, Path, PathBuf},
     pin::Pin,
@@ -48,7 +49,10 @@ use crate::{
         EmbeddingConcurrencyDefaults, EmbeddingOptions, EmbeddingPrepareOptions, ModelError,
         ModelRuntimeLease,
     },
-    storage::{manifest::FileManifest, types::IndexedFragment},
+    storage::{
+        manifest::FileManifest,
+        types::{IndexedFragment, StoredVectorKey, VectorReadbackMetrics},
+    },
     utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
 };
 
@@ -149,10 +153,28 @@ pub(crate) async fn index_workspace(
 ) -> Result<IndexResult, EngineError> {
     validate_context(context)?;
     let started = Instant::now();
+    let profiler = crate::profiling::Profiler::from_env(
+        "index_workspace",
+        serde_json::json!({
+            "operation": "index_workspace",
+            "embedding_concurrency": context.embedding_concurrency,
+            "embedding_model_count": context.embedding_models.len(),
+            "change_count": context.changes.len(),
+        }),
+    );
+    let profile_span = profiler.as_ref().map(|p| p.start("index_workspace", None));
     let mut timings = TimingCollector::default();
     let mut model_prepared = false;
 
-    let first = run_index_pass(context, &mut timings, None, &[], &mut model_prepared).await?;
+    let first = run_index_pass(
+        context,
+        &mut timings,
+        None,
+        &[],
+        &mut model_prepared,
+        profiler.as_ref(),
+    )
+    .await?;
     let mut passes = vec![first];
     if passes[0].stats.files_failed > 0 {
         let succeeded = passes[0].stats.files_indexed;
@@ -181,6 +203,7 @@ pub(crate) async fn index_workspace(
                 }),
                 &passes[0].stats.failed_files,
                 &mut model_prepared,
+                profiler.as_ref(),
             )
             .await?,
         );
@@ -199,6 +222,9 @@ pub(crate) async fn index_workspace(
             embedding: None,
         },
     );
+    let finalize_profile = profiler
+        .as_ref()
+        .map(|p| p.start("index_finalize_writes", None));
     let finalize_started = Instant::now();
     let optimize_stages = context
         .storage
@@ -217,8 +243,14 @@ pub(crate) async fn index_workspace(
     for (name, duration) in optimize_stages {
         timings.record(&name, duration, 1);
     }
+    drop(finalize_profile);
 
     let result = build_index_result(&passes, started.elapsed(), timings);
+    if let Some(profiler) = &profiler {
+        emit_index_timings(profiler, &result.timings);
+    }
+    drop(profile_span);
+    drop(profiler);
     if result.files_failed > 0 {
         report(
             context,
@@ -338,6 +370,10 @@ struct IndexWriteStats {
     files_failed: usize,
     skipped_files: Vec<SkippedFile>,
     entities_created: usize,
+    native_replace_attempts: usize,
+    native_replace_micros: u64,
+    native_entities_written: usize,
+    native_fragments_written: usize,
     failed_files: Vec<PathBuf>,
     failed_reasons: Vec<String>,
     reconcile_manifest_loads: usize,
@@ -351,6 +387,15 @@ struct IndexWriteStats {
     reconcile_vector_fetch_micros: u64,
     reconcile_manifest_publish_micros: u64,
     reconcile_manifest_readback_micros: u64,
+    reconcile_manifest_readback_storage_micros: u64,
+    reconcile_manifest_readback_native_fetch_micros: u64,
+    reconcile_manifest_readback_storage_calls: usize,
+    reconcile_manifest_readback_native_fetch_calls: usize,
+    reconcile_manifest_readback_rows_requested: usize,
+    reconcile_manifest_readback_native_ids_requested: usize,
+    reconcile_manifest_readback_rows_returned: usize,
+    reconcile_manifest_readback_rows_matched: usize,
+    reconcile_manifest_readback_rows_fingerprinted: usize,
     embedding_requests: usize,
     embedding_unique_inputs: usize,
     embedding_cross_file_duplicates: usize,
@@ -455,6 +500,7 @@ pub(crate) async fn plan_pass(
     changes: &[WorkspaceChange],
     signal: Option<CancellationToken>,
     options: PlanOptions<'_>,
+    profiler: Option<&crate::profiling::Profiler>,
 ) -> Result<PlannedPass, EngineError> {
     let PlanOptions {
         retry_paths,
@@ -478,6 +524,7 @@ pub(crate) async fn plan_pass(
     });
     scope.include_unfinished(root, &all_stored);
     let existing = scope.filter_stored(root, &all_stored);
+    let scan_profile = profiler.map(|p| p.start("index_scan_discover", None));
     let scan_started = Instant::now();
     let control = task_control(signal.clone());
     let snapshot = scanner
@@ -490,8 +537,11 @@ pub(crate) async fn plan_pass(
         )
         .await
         .map_err(map_host_error)?;
+    drop(scan_profile);
+    let classify_profile = profiler.map(|p| p.start("index_classify_files", None));
     let (scan_result, classification_skips) =
         classify_files(workspace, snapshot.files, &all_stored, &control).await?;
+    drop(classify_profile);
     let (skipped, skipped_counts) = collect_skips(&snapshot.diagnostics, classification_skips);
     let mut scan_result = scope.filter_scanned(root, scan_result);
     if resolve_ids {
@@ -499,8 +549,10 @@ pub(crate) async fn plan_pass(
     }
     let scan_elapsed = scan_started.elapsed();
     let scanned_len = scan_result.len();
+    let diff_profile = profiler.map(|p| p.start("index_compute_diff", None));
     let diff_started = Instant::now();
     let diff = compute_diff(scan_result, &existing);
+    drop(diff_profile);
     let diff_elapsed = diff_started.elapsed();
     Ok(PlannedPass {
         diff,
@@ -519,6 +571,7 @@ async fn run_index_pass(
     progress_base: Option<ProgressBase>,
     retry_paths: &[PathBuf],
     model_prepared: &mut bool,
+    profiler: Option<&crate::profiling::Profiler>,
 ) -> Result<IndexPassResult, EngineError> {
     throw_if_cancelled(context.signal.as_ref())?;
     report(
@@ -539,6 +592,7 @@ async fn run_index_pass(
         },
     );
 
+    let plan_profile = profiler.map(|p| p.start("index_plan_scan_classify_diff", None));
     let planned = plan_pass(
         context.workspace,
         context.storage,
@@ -550,8 +604,10 @@ async fn run_index_pass(
             resolve_ids: true,
             published_ms: None,
         },
+        profiler,
     )
     .await?;
+    drop(plan_profile);
     timings.record("index_scan", planned.scan_elapsed, planned.scanned_len);
     let mut diff = planned.diff;
     timings.record("index_diff", planned.diff_elapsed, diff.files_scanned);
@@ -575,8 +631,10 @@ async fn run_index_pass(
     );
 
     let control = task_control(context.signal.clone());
+    let delete_profile = profiler.map(|p| p.start("index_delete_stale", None));
     let delete_started = Instant::now();
     delete_stale_files(context, &diff.deleted)?;
+    drop(delete_profile);
     timings.record(
         "index_delete_stale",
         delete_started.elapsed(),
@@ -590,6 +648,7 @@ async fn run_index_pass(
         timings,
         progress_base,
         model_prepared,
+        profiler,
     )
     .await?;
     for file in &stats.skipped_files {
@@ -786,7 +845,6 @@ struct ReconcileStats {
     manifest_load_micros: u64,
     vector_fetch_micros: u64,
     manifest_publish_micros: u64,
-    manifest_readback_micros: u64,
 }
 
 struct PreparedFile {
@@ -815,6 +873,7 @@ async fn index_candidates(
     timings: &mut TimingCollector,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
+    profiler: Option<&crate::profiling::Profiler>,
 ) -> Result<IndexWriteStats, EngineError> {
     let mut running = FuturesUnordered::new();
     let result = index_candidates_inner(
@@ -824,6 +883,7 @@ async fn index_candidates(
         timings,
         progress_base,
         model_prepared,
+        profiler,
         &mut running,
     )
     .await;
@@ -844,6 +904,7 @@ async fn index_candidates_inner<'context>(
     timings: &mut TimingCollector,
     progress_base: Option<ProgressBase>,
     model_prepared: &mut bool,
+    profiler: Option<&crate::profiling::Profiler>,
     running: &mut FuturesUnordered<EmbeddingFuture<'context>>,
 ) -> Result<IndexWriteStats, EngineError> {
     let policy =
@@ -853,6 +914,7 @@ async fn index_candidates_inner<'context>(
     let mut stats = IndexWriteStats::default();
     let mut current_batch = Vec::new();
     let mut current_fragments = 0;
+    let mut slot_wait_index = 0u64;
 
     report_indexing(
         context,
@@ -877,12 +939,14 @@ async fn index_candidates_inner<'context>(
             )),
             None,
         );
+        let prepare_profile = profiler.map(|p| p.start("index_prepare_candidate", None));
         let prepare_started = Instant::now();
         let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
             Err(error)
         } else {
-            prepare_candidate(context, control, &candidate).await
+            prepare_candidate(context, control, &candidate, timings, profiler).await
         };
+        drop(prepare_profile);
         timings.record("index_prepare", prepare_started.elapsed(), 1);
         throw_if_cancelled(context.signal.as_ref())?;
         let prepared = match prepared {
@@ -937,8 +1001,10 @@ async fn index_candidates_inner<'context>(
 
         let pending_embeddings = prepared.pending_embedding_count();
         if prepared.fragments.is_empty() || pending_embeddings == 0 {
+            let commit_profile = profiler.map(|p| p.start("index_commit_candidate", None));
             let commit_started = Instant::now();
             let detail = commit_file(context.storage, prepared, Vec::new(), &mut stats)?;
+            drop(commit_profile);
             timings.record("index_commit", commit_started.elapsed(), 1);
             report_indexing(context, &stats, diff, progress_base, Some(detail), None);
             continue;
@@ -982,10 +1048,32 @@ async fn index_candidates_inner<'context>(
             }
         }
 
-        if running.len() >= scheduler.task_concurrency()
-            && let Some(outcome) = running.next().await
-        {
-            apply_embedding_outcome(context, diff, progress_base, timings, &mut stats, outcome)?;
+        if running.len() >= scheduler.task_concurrency() {
+            let slot_wait_started = Instant::now();
+            if let Some(outcome) = running.next().await {
+                let slot_wait = slot_wait_started.elapsed();
+                timings.record("index_embedding_slot_wait", slot_wait, 1);
+                if let Some(profiler) = profiler {
+                    slot_wait_index += 1;
+                    profiler.record_accumulated(
+                        format!(
+                            "index_embedding_slot_wait:batch={slot_wait_index}:in_flight={}",
+                            running.len()
+                        ),
+                        slot_wait,
+                        1,
+                    );
+                }
+                apply_embedding_outcome(
+                    context,
+                    diff,
+                    progress_base,
+                    timings,
+                    &mut stats,
+                    profiler,
+                    outcome,
+                )?;
+            }
         }
     }
 
@@ -993,8 +1081,25 @@ async fn index_candidates_inner<'context>(
         ensure_model_prepared(context, model_prepared).await?;
         push_embedding(running, current_batch, context, Arc::clone(&scheduler));
     }
-    while let Some(outcome) = running.next().await {
-        apply_embedding_outcome(context, diff, progress_base, timings, &mut stats, outcome)?;
+    loop {
+        let drain_wait_started = Instant::now();
+        let Some(outcome) = running.next().await else {
+            break;
+        };
+        timings.record(
+            "index_embedding_drain_wait",
+            drain_wait_started.elapsed(),
+            1,
+        );
+        apply_embedding_outcome(
+            context,
+            diff,
+            progress_base,
+            timings,
+            &mut stats,
+            profiler,
+            outcome,
+        )?;
     }
     throw_if_cancelled(context.signal.as_ref())?;
     Ok(stats)
@@ -1050,8 +1155,10 @@ fn apply_embedding_outcome(
     progress_base: Option<ProgressBase>,
     timings: &mut TimingCollector,
     stats: &mut IndexWriteStats,
+    profiler: Option<&crate::profiling::Profiler>,
     outcome: Result<EmbeddingBatchOutcome, ModelError>,
 ) -> Result<(), EngineError> {
+    let _apply_profile = profiler.map(|p| p.start("index_embedding_apply_outcome", None));
     let outcome = outcome.map_err(ModelError::into_engine_error)?;
     timings.record("index_embedding", outcome.duration, outcome.outcomes.len());
     stats.embedding_requests += outcome.requests;
@@ -1063,6 +1170,7 @@ fn apply_embedding_outcome(
         progress_base,
         timings,
         stats,
+        profiler,
         outcome.outcomes,
     )
 }
@@ -1073,18 +1181,37 @@ fn apply_embedding_files(
     progress_base: Option<ProgressBase>,
     timings: &mut TimingCollector,
     stats: &mut IndexWriteStats,
+    profiler: Option<&crate::profiling::Profiler>,
     outcomes: Vec<EmbeddedFileOutcome>,
 ) -> Result<(), EngineError> {
+    let mut successful_files = Vec::new();
     for outcome in outcomes {
-        throw_if_cancelled(context.signal.as_ref())?;
+        if let Err(cancelled) = throw_if_cancelled(context.signal.as_ref()) {
+            commit_successful_files(
+                context,
+                diff,
+                progress_base,
+                timings,
+                stats,
+                profiler,
+                std::mem::take(&mut successful_files),
+            )?;
+            return Err(cancelled);
+        }
         match outcome {
             EmbeddedFileOutcome::Success { file, vectors } => {
-                let commit_started = Instant::now();
-                let detail = commit_file(context.storage, file, vectors, stats)?;
-                timings.record("index_commit", commit_started.elapsed(), 1);
-                report_indexing(context, stats, diff, progress_base, Some(detail), None);
+                successful_files.push((file, vectors));
             }
             EmbeddedFileOutcome::Failed { file, reason } => {
+                commit_successful_files(
+                    context,
+                    diff,
+                    progress_base,
+                    timings,
+                    stats,
+                    profiler,
+                    std::mem::take(&mut successful_files),
+                )?;
                 let reason = mark_file_failed(
                     context.storage,
                     &file.file,
@@ -1103,88 +1230,87 @@ fn apply_embedding_files(
             }
         }
     }
+    commit_successful_files(
+        context,
+        diff,
+        progress_base,
+        timings,
+        stats,
+        profiler,
+        successful_files,
+    )
+}
+
+fn commit_successful_files(
+    context: &IndexingContext<'_>,
+    diff: &DiffPlan,
+    progress_base: Option<ProgressBase>,
+    timings: &mut TimingCollector,
+    stats: &mut IndexWriteStats,
+    profiler: Option<&crate::profiling::Profiler>,
+    files: Vec<(PreparedFile, Vec<Vec<f32>>)>,
+) -> Result<(), EngineError> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    let count = files.len();
+    let commit_profile = profiler.map(|p| p.start("index_commit_embedded_candidates", None));
+    let started = Instant::now();
+    commit_files(context.storage, files, stats, |stats, detail| {
+        report_indexing(context, stats, diff, progress_base, Some(detail), None);
+    })?;
+    drop(commit_profile);
+    timings.record("index_commit", started.elapsed(), count);
     Ok(())
 }
 
-/// Bind manifest entries to the exact vector bytes the native collection
-/// returned, not to the encoder input: cosine collections may rotate or
-/// normalize FP16 payloads, so only a storage round trip proves what a later
-/// reuse will fetch. A readback failure disables reuse for this file but does
-/// not fail the already-committed rows.
-fn bind_manifest_to_stored_vectors(
-    storage: &dyn IndexStorage,
-    file_id: FileId,
+/// A file's canonical rows are already committed; its optional sidecar is
+/// delayed until every file in the embedding outcome has been read back.
+struct PendingManifestCommit {
+    file: FileRecord,
+    public_entities: usize,
+    manifest: FileManifest,
     manifest_inputs: Vec<(String, String, String)>,
-    manifest: &mut FileManifest,
-) -> u64 {
-    let readback_started = Instant::now();
-    let mut stored_by_model: HashMap<String, HashMap<String, String>> = HashMap::new();
-    let mut inputs_by_model: HashMap<String, Vec<String>> = HashMap::new();
-    for (fragment_id, model, _) in &manifest_inputs {
-        inputs_by_model
-            .entry(model.clone())
-            .or_default()
-            .push(fragment_id.clone());
-    }
-    let mut readback_failed = false;
-    for (model, ids) in inputs_by_model {
-        let mut ids = ids;
-        ids.sort_unstable();
-        ids.dedup();
-        match storage.load_reusable_vectors(file_id, &model, &ids) {
-            Ok(vectors) => {
-                stored_by_model.insert(
-                    model,
-                    vectors
-                        .into_iter()
-                        .map(|(id, vector)| {
-                            (id, crate::storage::manifest::vector_fingerprint(&vector))
-                        })
-                        .collect(),
-                );
-            }
-            Err(error) => {
-                tracing::warn!(
-                    file_id = file_id.get(),
-                    %error,
-                    "cannot verify stored vectors; disabling reuse for this file"
-                );
-                readback_failed = true;
-                break;
-            }
-        }
-    }
-    if readback_failed {
-        manifest.fragments.clear();
-    } else {
-        for (fragment_id, model, embedding_fingerprint) in manifest_inputs {
-            let Some(stored) = stored_by_model
-                .get(&model)
-                .and_then(|vectors| vectors.get(&fragment_id))
-            else {
-                // A missing round-trip vector means the sidecar cannot
-                // authorize reuse for this fragment.
-                continue;
-            };
-            manifest
-                .fragments
-                .push(crate::storage::manifest::FragmentManifestEntry {
-                    fragment_id,
-                    model,
-                    embedding_fingerprint,
-                    vector_fingerprint: stored.clone(),
-                });
-        }
-    }
-    duration_micros(readback_started.elapsed())
+    reconcile: ReconcileStats,
 }
 
-fn commit_file(
+enum CommitEvent {
+    Pending(PendingManifestCommit),
+    Detail(String),
+}
+
+/// Commit a natural embedding batch, then use one owner-aware storage readback
+/// for every file in it. Per-file manifests are still atomically published only
+/// after their exact stored vectors have been fingerprinted.
+fn commit_files<F>(
+    storage: &dyn IndexStorage,
+    files: Vec<(PreparedFile, Vec<Vec<f32>>)>,
+    stats: &mut IndexWriteStats,
+    mut on_commit: F,
+) -> Result<(), EngineError>
+where
+    F: FnMut(&IndexWriteStats, String),
+{
+    let mut events = Vec::with_capacity(files.len());
+    for (file, vectors) in files {
+        match stage_file_commit(storage, file, vectors, stats) {
+            Ok(event) => events.push(event),
+            Err(error) => {
+                finalize_commit_events(storage, events, stats, &mut on_commit);
+                return Err(error);
+            }
+        }
+    }
+    finalize_commit_events(storage, events, stats, &mut on_commit);
+    Ok(())
+}
+
+fn stage_file_commit(
     storage: &dyn IndexStorage,
     file: PreparedFile,
     vectors: Vec<Vec<f32>>,
     stats: &mut IndexWriteStats,
-) -> Result<String, EngineError> {
+) -> Result<CommitEvent, EngineError> {
     let pending = file.pending_embedding_count();
     if pending != vectors.len() {
         return Err(EngineError::internal(format!(
@@ -1193,8 +1319,8 @@ fn commit_file(
         )));
     }
     let public_entities = file.entities.len();
-    let mut reconcile = file.reconcile;
-    let mut manifest = FileManifest::new(file.file.id());
+    let reconcile = file.reconcile;
+    let manifest = FileManifest::new(file.file.id());
     let mut manifest_inputs: Vec<(String, String, String)> = Vec::new();
     let mut vectors = vectors.into_iter();
     let mut entries = Vec::with_capacity(file.fragments.len());
@@ -1220,7 +1346,24 @@ fn commit_file(
             vector,
         });
     }
-    if let Err(error) = storage.replace_file(&file.file, &file.entities, &entries, &file.graph) {
+    let replace_started = Instant::now();
+    let replace_result = storage.replace_file(&file.file, &file.entities, &entries, &file.graph);
+    stats.native_replace_attempts = stats.native_replace_attempts.saturating_add(1);
+    stats.native_replace_micros = stats.native_replace_micros.saturating_add(
+        replace_started
+            .elapsed()
+            .as_micros()
+            .try_into()
+            .unwrap_or(u64::MAX),
+    );
+    if replace_result.is_ok() {
+        stats.native_entities_written = stats
+            .native_entities_written
+            .saturating_add(file.entities.len());
+        stats.native_fragments_written =
+            stats.native_fragments_written.saturating_add(entries.len());
+    }
+    if let Err(error) = replace_result {
         // Invalid file content or graph data is local to this file. Native write
         // failures must still abort the pass, including failure to record Failed.
         if error.code() == EngineError::INVALID_ARGUMENT {
@@ -1229,48 +1372,194 @@ fn commit_file(
                 tracing::warn!(file_id = file.file.id().get(), %error, "cannot delete stale reconciliation manifest");
             }
             record_file_failed(stats, &file.file, &reason);
-            return Ok(format!("failed {}", file.file.relative_path().display()));
+            return Ok(CommitEvent::Detail(format!(
+                "failed {}",
+                file.file.relative_path().display()
+            )));
         }
         return Err(EngineError::storage_failure(format!(
             "replace file {}: {error}",
             file.file.relative_path().display()
         )));
     }
-    reconcile.manifest_readback_micros =
-        bind_manifest_to_stored_vectors(storage, file.file.id(), manifest_inputs, &mut manifest);
-    let publish_started = Instant::now();
-    let publish_result = storage.publish_embedding_manifest(&mut manifest);
-    reconcile.manifest_publish_micros = duration_micros(publish_started.elapsed());
-    let manifest_published = match publish_result {
-        Ok(published) => published,
-        Err(error) => {
-            tracing::warn!(file_id = file.file.id().get(), %error, "cannot publish reconciliation manifest");
-            false
+    Ok(CommitEvent::Pending(PendingManifestCommit {
+        file: file.file,
+        public_entities,
+        manifest,
+        manifest_inputs,
+        reconcile,
+    }))
+}
+
+fn finalize_commit_events<F>(
+    storage: &dyn IndexStorage,
+    mut events: Vec<CommitEvent>,
+    stats: &mut IndexWriteStats,
+    on_commit: &mut F,
+) where
+    F: FnMut(&IndexWriteStats, String),
+{
+    let readback_started = Instant::now();
+    let mut requests = Vec::new();
+    let mut unique_requests = HashSet::new();
+    for event in &events {
+        let CommitEvent::Pending(pending) = event else {
+            continue;
+        };
+        for (fragment_id, model, _) in &pending.manifest_inputs {
+            let key = StoredVectorKey {
+                file_id: pending.file.id(),
+                model: model.clone(),
+                fragment_id: fragment_id.clone(),
+            };
+            if unique_requests.insert(key.clone()) {
+                requests.push(key);
+            }
         }
+    }
+    let mut metrics = VectorReadbackMetrics::default();
+    let readback = if requests.is_empty() {
+        None
+    } else {
+        Some(storage.load_reusable_vectors_batch(&requests, &mut metrics))
     };
-    stats.reconcile_manifest_loads += usize::from(reconcile.manifest_loaded);
-    stats.reconcile_manifest_hit_files += usize::from(reconcile.manifest_hit);
-    stats.reconcile_manifest_miss_files +=
-        usize::from(reconcile.manifest_loaded && !reconcile.manifest_hit);
-    stats.reconcile_vectors_reused += reconcile.vectors_reused;
-    stats.reconcile_content_addressed_reused += reconcile.content_addressed_reused;
-    stats.reconcile_embeddings_computed += reconcile.embeddings_computed;
-    stats.reconcile_manifest_publishes += usize::from(manifest_published);
-    stats.reconcile_manifest_load_micros = stats
-        .reconcile_manifest_load_micros
-        .saturating_add(reconcile.manifest_load_micros);
-    stats.reconcile_vector_fetch_micros = stats
-        .reconcile_vector_fetch_micros
-        .saturating_add(reconcile.vector_fetch_micros);
-    stats.reconcile_manifest_publish_micros = stats
-        .reconcile_manifest_publish_micros
-        .saturating_add(reconcile.manifest_publish_micros);
-    stats.reconcile_manifest_readback_micros = stats
-        .reconcile_manifest_readback_micros
-        .saturating_add(reconcile.manifest_readback_micros);
-    stats.files_indexed += 1;
-    stats.entities_created += public_entities;
-    Ok(format!("indexed {}", file.file.relative_path().display()))
+    let readback_failed = matches!(&readback, Some(Err(_)));
+    if let Some(Err(error)) = &readback {
+        for event in &events {
+            if let CommitEvent::Pending(pending) = event {
+                tracing::warn!(
+                    file_id = pending.file.id().get(),
+                    %error,
+                    "cannot verify stored vectors; disabling reuse for this file"
+                );
+            }
+        }
+    }
+    if let Some(Ok(vectors)) = &readback {
+        for event in &mut events {
+            let CommitEvent::Pending(pending) = event else {
+                continue;
+            };
+            for (fragment_id, model, embedding_fingerprint) in
+                std::mem::take(&mut pending.manifest_inputs)
+            {
+                let key = StoredVectorKey {
+                    file_id: pending.file.id(),
+                    model: model.clone(),
+                    fragment_id: fragment_id.clone(),
+                };
+                let Some(vector) = vectors.get(&key) else {
+                    // Missing or foreign-owner rows cannot authorize reuse.
+                    continue;
+                };
+                pending
+                    .manifest
+                    .fragments
+                    .push(crate::storage::manifest::FragmentManifestEntry {
+                        fragment_id,
+                        model,
+                        embedding_fingerprint,
+                        vector_fingerprint: crate::storage::manifest::vector_fingerprint(vector),
+                    });
+                stats.reconcile_manifest_readback_rows_fingerprinted += 1;
+            }
+        }
+    } else if readback_failed {
+        for event in &mut events {
+            if let CommitEvent::Pending(pending) = event {
+                pending.manifest.fragments.clear();
+            }
+        }
+    }
+    if !requests.is_empty() {
+        stats.reconcile_manifest_readback_micros = stats
+            .reconcile_manifest_readback_micros
+            .saturating_add(duration_micros(readback_started.elapsed()));
+    }
+    stats.reconcile_manifest_readback_storage_calls = stats
+        .reconcile_manifest_readback_storage_calls
+        .saturating_add(metrics.storage_calls);
+    stats.reconcile_manifest_readback_native_fetch_calls = stats
+        .reconcile_manifest_readback_native_fetch_calls
+        .saturating_add(metrics.native_fetch_calls);
+    stats.reconcile_manifest_readback_rows_requested = stats
+        .reconcile_manifest_readback_rows_requested
+        .saturating_add(metrics.rows_requested);
+    stats.reconcile_manifest_readback_native_ids_requested = stats
+        .reconcile_manifest_readback_native_ids_requested
+        .saturating_add(metrics.native_ids_requested);
+    stats.reconcile_manifest_readback_rows_returned = stats
+        .reconcile_manifest_readback_rows_returned
+        .saturating_add(metrics.rows_returned);
+    stats.reconcile_manifest_readback_rows_matched = stats
+        .reconcile_manifest_readback_rows_matched
+        .saturating_add(metrics.rows_matched);
+    stats.reconcile_manifest_readback_storage_micros = stats
+        .reconcile_manifest_readback_storage_micros
+        .saturating_add(metrics.storage_micros);
+    stats.reconcile_manifest_readback_native_fetch_micros = stats
+        .reconcile_manifest_readback_native_fetch_micros
+        .saturating_add(metrics.native_fetch_micros);
+
+    for event in events {
+        match event {
+            CommitEvent::Detail(detail) => on_commit(stats, detail),
+            CommitEvent::Pending(mut pending) => {
+                let publish_started = Instant::now();
+                let publish_result = storage.publish_embedding_manifest(&mut pending.manifest);
+                pending.reconcile.manifest_publish_micros =
+                    duration_micros(publish_started.elapsed());
+                let manifest_published = match publish_result {
+                    Ok(published) => published,
+                    Err(error) => {
+                        tracing::warn!(file_id = pending.file.id().get(), %error, "cannot publish reconciliation manifest");
+                        false
+                    }
+                };
+                stats.reconcile_manifest_loads += usize::from(pending.reconcile.manifest_loaded);
+                stats.reconcile_manifest_hit_files += usize::from(pending.reconcile.manifest_hit);
+                stats.reconcile_manifest_miss_files += usize::from(
+                    pending.reconcile.manifest_loaded && !pending.reconcile.manifest_hit,
+                );
+                stats.reconcile_vectors_reused += pending.reconcile.vectors_reused;
+                stats.reconcile_content_addressed_reused +=
+                    pending.reconcile.content_addressed_reused;
+                stats.reconcile_embeddings_computed += pending.reconcile.embeddings_computed;
+                stats.reconcile_manifest_publishes += usize::from(manifest_published);
+                stats.reconcile_manifest_load_micros = stats
+                    .reconcile_manifest_load_micros
+                    .saturating_add(pending.reconcile.manifest_load_micros);
+                stats.reconcile_vector_fetch_micros = stats
+                    .reconcile_vector_fetch_micros
+                    .saturating_add(pending.reconcile.vector_fetch_micros);
+                stats.reconcile_manifest_publish_micros = stats
+                    .reconcile_manifest_publish_micros
+                    .saturating_add(pending.reconcile.manifest_publish_micros);
+                stats.files_indexed += 1;
+                stats.entities_created += pending.public_entities;
+                on_commit(
+                    stats,
+                    format!("indexed {}", pending.file.relative_path().display()),
+                );
+            }
+        }
+    }
+}
+
+fn commit_file(
+    storage: &dyn IndexStorage,
+    file: PreparedFile,
+    vectors: Vec<Vec<f32>>,
+    stats: &mut IndexWriteStats,
+) -> Result<String, EngineError> {
+    let mut details = Vec::new();
+    commit_files(storage, vec![(file, vectors)], stats, |_, detail| {
+        details.push(detail);
+    })?;
+    details
+        .into_iter()
+        .next()
+        .ok_or_else(|| EngineError::internal("file commit produced no outcome"))
 }
 
 fn reconcile_prepared_fragments(
@@ -1335,12 +1624,22 @@ async fn prepare_candidate(
     context: &IndexingContext<'_>,
     control: &TaskControl,
     candidate: &IndexCandidate,
+    timings: &mut TimingCollector,
+    profiler: Option<&crate::profiling::Profiler>,
 ) -> Result<PreparedCandidate, EngineError> {
+    let read_profile = profiler.map(|p| p.start("index_prepare_read_source", None));
+    let read_started = Instant::now();
     let source = read_source(context.scanner, control, &candidate.scanned.discovered).await?;
+    drop(read_profile);
+    timings.record("index_prepare_read_source", read_started.elapsed(), 1);
+    let snapshot_profile = profiler.map(|p| p.start("index_prepare_snapshot_hash", None));
+    let snapshot_started = Instant::now();
     let file = match prepare_candidate_file(candidate, &source.bytes)? {
         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
         CandidateFileState::Changed(file) => file,
     };
+    drop(snapshot_profile);
+    timings.record("index_prepare_snapshot_hash", snapshot_started.elapsed(), 1);
 
     let formats = candidate
         .scanned
@@ -1353,6 +1652,8 @@ async fn prepare_candidate(
             file.relative_path().display()
         )));
     }
+    let decode_profile = profiler.map(|p| p.start("index_prepare_decode", None));
+    let decode_started = Instant::now();
     let source_text = match decode_index_text(formats, &source.bytes) {
         Ok(text) => text,
         Err(DecodeFailure::Binary) => return Ok(PreparedCandidate::Skipped(file)),
@@ -1363,6 +1664,9 @@ async fn prepare_candidate(
             )));
         }
     };
+    drop(decode_profile);
+    timings.record("index_prepare_decode", decode_started.elapsed(), 1);
+    let content_setup_started = Instant::now();
     let model = model_for_content(context, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
     let text = TextSource {
@@ -1370,8 +1674,26 @@ async fn prepare_candidate(
         formats: formats.clone(),
         text: source_text.into_owned(),
     };
+    timings.record(
+        "index_prepare_content_setup",
+        content_setup_started.elapsed(),
+        1,
+    );
+    let extract_profile = profiler.map(|p| p.start("index_prepare_parse_extract", None));
+    let extract_started = Instant::now();
     let extracted = extract_for_indexing(&text, chunk_options)?;
+    drop(extract_profile);
+    timings.record("index_prepare_parse_extract", extract_started.elapsed(), 1);
+    let bind_profile = profiler.map(|p| p.start("index_prepare_bind_entities", None));
+    let bind_started = Instant::now();
     let entities = bind_entities(file.id(), extracted.fragments)?;
+    drop(bind_profile);
+    timings.record(
+        "index_prepare_bind_entities",
+        bind_started.elapsed(),
+        entities.len(),
+    );
+    let owners_started = Instant::now();
     let owners = entities
         .iter()
         .map(|entity| {
@@ -1384,7 +1706,21 @@ async fn prepare_candidate(
             ))
         })
         .collect::<Result<HashMap<_, _>, EngineError>>()?;
+    timings.record(
+        "index_prepare_owner_lookup",
+        owners_started.elapsed(),
+        entities.len(),
+    );
+    let fragments_profile = profiler.map(|p| p.start("index_prepare_fragments", None));
+    let fragments_started = Instant::now();
     let mut fragments = prepare_fragments(&entities, chunk_options.max_chunk_chars)?;
+    drop(fragments_profile);
+    timings.record(
+        "index_prepare_fragments",
+        fragments_started.elapsed(),
+        fragments.len(),
+    );
+    let fingerprint_started = Instant::now();
     for fragment in &mut fragments {
         let model = owners[&fragment.entity_id].clone();
         let runtime = context
@@ -1406,6 +1742,13 @@ async fn prepare_candidate(
         };
         fragment.model = model;
     }
+    timings.record(
+        "index_prepare_fingerprints",
+        fingerprint_started.elapsed(),
+        fragments.len(),
+    );
+    let reconcile_profile = profiler.map(|p| p.start("index_prepare_reconciliation", None));
+    let reconcile_started = Instant::now();
     let mut reconcile = if candidate.kind == CandidateKind::Modified
         && let Some(existing) = candidate.existing.as_ref()
     {
@@ -1417,6 +1760,12 @@ async fn prepare_candidate(
         .iter()
         .filter(|fragment| fragment.reusable_vector.is_none())
         .count();
+    drop(reconcile_profile);
+    timings.record(
+        "index_prepare_reconciliation",
+        reconcile_started.elapsed(),
+        1,
+    );
     Ok(PreparedCandidate::File(Box::new(PreparedFile {
         file,
         entities,
@@ -2184,7 +2533,11 @@ async fn embed_with_retry(
         if signal.is_some_and(CancellationToken::is_cancelled) {
             return Err(ModelError::cancelled("embedding was cancelled"));
         }
+        let async_timing = env::var_os("ZVEC_P1_EMBED_ASYNC_TIMING").is_some();
+        let scheduler_started = async_timing.then(Instant::now);
         let permit = scheduler.acquire(signal).await?;
+        let scheduler_wait_us = scheduler_started.map(|started| started.elapsed().as_micros());
+        let model_started = async_timing.then(Instant::now);
         let result = model
             .embed(
                 contents,
@@ -2196,6 +2549,15 @@ async fn embed_with_retry(
                 progress.clone(),
             )
             .await;
+        if let Some(started) = model_started {
+            eprintln!(
+                "[ZVEC_P1_EMBED_ASYNC] batch={} attempt={} scheduler_wait_us={} model_future_us={}",
+                contents.len(),
+                attempt,
+                scheduler_wait_us.unwrap_or_default(),
+                started.elapsed().as_micros(),
+            );
+        }
         drop(permit);
         match result {
             Ok(result) => {
@@ -3014,11 +3376,31 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
     let mut fetch_micros = 0_u64;
     let mut publish_micros = 0_u64;
     let mut readback_micros = 0_u64;
+    let mut readback_storage_micros = 0_u64;
+    let mut readback_native_fetch_micros = 0_u64;
+    let mut readback_storage_calls = 0_usize;
+    let mut readback_native_fetch_calls = 0_usize;
+    let mut readback_rows_requested = 0_usize;
+    let mut readback_native_ids_requested = 0_usize;
+    let mut readback_rows_returned = 0_usize;
+    let mut readback_rows_matched = 0_usize;
+    let mut readback_rows_fingerprinted = 0_usize;
+    let mut native_replace_micros = 0_u64;
+    let mut native_replace_attempts = 0_usize;
+    let mut native_entities_written = 0_usize;
+    let mut native_fragments_written = 0_usize;
     let mut embedding_requests = 0;
     let mut embedding_unique = 0;
     let mut cross_file_duplicates = 0;
     for pass in passes {
         let stats = &pass.stats;
+        native_replace_micros = native_replace_micros.saturating_add(stats.native_replace_micros);
+        native_replace_attempts =
+            native_replace_attempts.saturating_add(stats.native_replace_attempts);
+        native_entities_written =
+            native_entities_written.saturating_add(stats.native_entities_written);
+        native_fragments_written =
+            native_fragments_written.saturating_add(stats.native_fragments_written);
         embedding_requests += stats.embedding_requests;
         embedding_unique += stats.embedding_unique_inputs;
         cross_file_duplicates += stats.embedding_cross_file_duplicates;
@@ -3033,7 +3415,40 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
         fetch_micros = fetch_micros.saturating_add(stats.reconcile_vector_fetch_micros);
         publish_micros = publish_micros.saturating_add(stats.reconcile_manifest_publish_micros);
         readback_micros = readback_micros.saturating_add(stats.reconcile_manifest_readback_micros);
+        readback_storage_micros = readback_storage_micros
+            .saturating_add(stats.reconcile_manifest_readback_storage_micros);
+        readback_native_fetch_micros = readback_native_fetch_micros
+            .saturating_add(stats.reconcile_manifest_readback_native_fetch_micros);
+        readback_storage_calls =
+            readback_storage_calls.saturating_add(stats.reconcile_manifest_readback_storage_calls);
+        readback_native_fetch_calls = readback_native_fetch_calls
+            .saturating_add(stats.reconcile_manifest_readback_native_fetch_calls);
+        readback_rows_requested = readback_rows_requested
+            .saturating_add(stats.reconcile_manifest_readback_rows_requested);
+        readback_native_ids_requested = readback_native_ids_requested
+            .saturating_add(stats.reconcile_manifest_readback_native_ids_requested);
+        readback_rows_returned =
+            readback_rows_returned.saturating_add(stats.reconcile_manifest_readback_rows_returned);
+        readback_rows_matched =
+            readback_rows_matched.saturating_add(stats.reconcile_manifest_readback_rows_matched);
+        readback_rows_fingerprinted = readback_rows_fingerprinted
+            .saturating_add(stats.reconcile_manifest_readback_rows_fingerprinted);
     }
+    timings.record(
+        "index_commit_native_replace",
+        Duration::from_micros(native_replace_micros),
+        native_replace_attempts,
+    );
+    timings.record(
+        "index_commit_native_entities_written",
+        Duration::ZERO,
+        native_entities_written,
+    );
+    timings.record(
+        "index_commit_native_fragments_written",
+        Duration::ZERO,
+        native_fragments_written,
+    );
     timings.record(
         "index_reconcile_manifest_load",
         Duration::from_micros(load_micros),
@@ -3059,7 +3474,47 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
     timings.record(
         "index_reconcile_manifest_readback",
         Duration::from_micros(readback_micros),
-        hit_files,
+        readback_storage_calls,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_storage",
+        Duration::from_micros(readback_storage_micros),
+        readback_storage_calls,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_native_fetch",
+        Duration::from_micros(readback_native_fetch_micros),
+        readback_native_fetch_calls,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_storage_calls",
+        Duration::ZERO,
+        readback_storage_calls,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_rows_requested",
+        Duration::ZERO,
+        readback_rows_requested,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_native_ids_requested",
+        Duration::ZERO,
+        readback_native_ids_requested,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_rows_returned",
+        Duration::ZERO,
+        readback_rows_returned,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_rows_matched",
+        Duration::ZERO,
+        readback_rows_matched,
+    );
+    timings.record(
+        "index_reconcile_manifest_readback_rows_fingerprinted",
+        Duration::ZERO,
+        readback_rows_fingerprinted,
     );
     timings.record(
         "index_reconcile_content_addressed_reused",
@@ -3081,6 +3536,16 @@ fn record_reconcile_timings(timings: &mut TimingCollector, passes: &[IndexPassRe
         Duration::ZERO,
         cross_file_duplicates,
     );
+}
+
+fn emit_index_timings(profiler: &crate::profiling::Profiler, timings: &[TimingEntry]) {
+    for timing in timings {
+        profiler.record_accumulated(
+            format!("index_timing:{}", timing.name),
+            Duration::from_micros(timing.duration_micros),
+            timing.count.unwrap_or(0),
+        );
+    }
 }
 
 #[derive(Default)]
@@ -3124,6 +3589,49 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn timing_entries_are_emitted_to_profiling_receipt() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("index-profile.jsonl");
+        let profiler = crate::profiling::Profiler::open(
+            crate::profiling::ProfileMode::Detailed,
+            "index_workspace",
+            path.clone(),
+            crate::profiling::ReceiptMetadata {
+                build: serde_json::json!({}),
+                workload: serde_json::json!({}),
+                environment: serde_json::json!({}),
+            },
+            16,
+        )
+        .unwrap();
+        let mut timings = TimingCollector::default();
+        timings.record("documents", Duration::from_micros(17), 3);
+        timings.record("documents", Duration::from_micros(25), 2);
+
+        emit_index_timings(&profiler, &timings.entries);
+        drop(profiler);
+
+        let receipt = std::fs::read_to_string(path).unwrap();
+        let records: Vec<serde_json::Value> = receipt
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert!(records.iter().any(|record| {
+            record["record"] == "counter"
+                && record["name"] == "index_timing_count:documents"
+                && record["value"] == 5
+        }));
+        assert!(records.iter().any(|record| {
+            record["record"] == "counter"
+                && record["name"] == "index_timing_duration_us:documents"
+                && record["value"] == 42
+        }));
+        assert!(records.iter().any(|record| {
+            record["record"] == "event" && record["name"] == "index_timing:documents"
+        }));
+    }
 
     #[test]
     fn lexical_text_reserves_the_trailing_separator_with_large_fragments() {
@@ -3598,6 +4106,125 @@ mod tests {
     }
 
     #[test]
+    fn batched_commit_binds_each_stored_vector_to_its_own_file_manifest() {
+        let storage = MemoryStorage::default();
+        let (file_a, vectors_a) = prepared_file_for_commit(201, "batch-a.txt", "batch alpha");
+        let (file_b, vectors_b) = prepared_file_for_commit(202, "batch-b.txt", "batch beta");
+        let mut stats = IndexWriteStats::default();
+        let mut details = Vec::new();
+
+        commit_files(
+            &storage,
+            vec![(file_a, vectors_a), (file_b, vectors_b)],
+            &mut stats,
+            |_, detail| details.push(detail),
+        )
+        .expect("batch commit");
+
+        assert_eq!(details.len(), 2);
+        assert_eq!(stats.reconcile_manifest_readback_storage_calls, 1);
+        assert_eq!(stats.reconcile_manifest_readback_rows_requested, 2);
+        assert_eq!(stats.reconcile_manifest_readback_rows_returned, 2);
+        assert_eq!(stats.reconcile_manifest_readback_rows_matched, 2);
+        let manifests = storage.published_entries.lock().expect("published entries");
+        assert_eq!(manifests.len(), 2);
+        let stored = storage.entries.lock().expect("stored entries");
+        for manifest in manifests.iter() {
+            let file_id = manifest.file_id();
+            assert_eq!(manifest.fragments.len(), 1);
+            let entry = &manifest.fragments[0];
+            let persisted = stored[&file_id]
+                .iter()
+                .find(|fragment| fragment.fragment_id.as_str() == entry.fragment_id)
+                .expect("fragment stored under the manifest owner");
+            assert_eq!(
+                entry.vector_fingerprint,
+                crate::storage::manifest::vector_fingerprint(&persisted.vector)
+            );
+        }
+    }
+
+    #[test]
+    fn readback_telemetry_reports_calls_rows_and_nested_durations() {
+        let stats = IndexWriteStats {
+            reconcile_manifest_hit_files: 10,
+            reconcile_manifest_readback_micros: 500,
+            reconcile_manifest_readback_storage_micros: 400,
+            reconcile_manifest_readback_native_fetch_micros: 200,
+            reconcile_manifest_readback_storage_calls: 2,
+            reconcile_manifest_readback_native_fetch_calls: 3,
+            reconcile_manifest_readback_rows_requested: 11,
+            reconcile_manifest_readback_native_ids_requested: 8,
+            reconcile_manifest_readback_rows_returned: 7,
+            reconcile_manifest_readback_rows_matched: 6,
+            reconcile_manifest_readback_rows_fingerprinted: 5,
+            ..IndexWriteStats::default()
+        };
+        let pass = IndexPassResult {
+            files_scanned: 0,
+            diff: DiffPlan::default(),
+            stats,
+            skipped: Vec::new(),
+            skipped_counts: std::collections::BTreeMap::new(),
+        };
+        let mut timings = TimingCollector::default();
+        record_reconcile_timings(&mut timings, &[pass]);
+
+        let entry = |name: &str| {
+            timings
+                .entries
+                .iter()
+                .find(|entry| entry.name == name)
+                .unwrap_or_else(|| panic!("missing timing {name}"))
+        };
+        assert_eq!(
+            (
+                entry("index_reconcile_manifest_readback").duration_micros,
+                entry("index_reconcile_manifest_readback").count
+            ),
+            (500, Some(2))
+        );
+        assert_eq!(
+            (
+                entry("index_reconcile_manifest_readback_storage").duration_micros,
+                entry("index_reconcile_manifest_readback_storage").count
+            ),
+            (400, Some(2))
+        );
+        assert_eq!(
+            (
+                entry("index_reconcile_manifest_readback_native_fetch").duration_micros,
+                entry("index_reconcile_manifest_readback_native_fetch").count
+            ),
+            (200, Some(3))
+        );
+        assert_eq!(
+            entry("index_reconcile_manifest_readback_storage_calls").count,
+            Some(2)
+        );
+        assert_eq!(
+            entry("index_reconcile_manifest_readback_rows_requested").count,
+            Some(11)
+        );
+        assert_eq!(
+            entry("index_reconcile_manifest_readback_native_ids_requested").count,
+            Some(8)
+        );
+        assert_eq!(
+            entry("index_reconcile_manifest_readback_rows_returned").count,
+            Some(7)
+        );
+        assert_eq!(
+            entry("index_reconcile_manifest_readback_rows_matched").count,
+            Some(6)
+        );
+        assert_eq!(
+            entry("index_reconcile_manifest_readback_rows_fingerprinted").count,
+            Some(5)
+        );
+    }
+
+    #[test]
     fn readback_failure_commits_file_but_publishes_no_reuse_evidence() {
         let file_id = FileId::new(93);
         let storage = MemoryStorage::default();
@@ -3656,6 +4283,41 @@ mod tests {
         );
         let manifests = storage.published_entries.lock().expect("published entries");
         assert_eq!(manifests.last().expect("empty manifest").fragments.len(), 0);
+    }
+
+    #[test]
+    fn batched_readback_failure_keeps_every_file_committed_without_reuse_evidence() {
+        let storage = MemoryStorage::default();
+        storage
+            .fail_vector_fetch
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let (file_a, vectors_a) = prepared_file_for_commit(211, "failure-a.txt", "failure alpha");
+        let (file_b, vectors_b) = prepared_file_for_commit(212, "failure-b.txt", "failure beta");
+        let mut stats = IndexWriteStats::default();
+
+        commit_files(
+            &storage,
+            vec![(file_a, vectors_a), (file_b, vectors_b)],
+            &mut stats,
+            |_, _| {},
+        )
+        .expect("readback failure must not roll back canonical file commits");
+
+        assert_eq!(stats.files_indexed, 2);
+        assert_eq!(stats.reconcile_manifest_readback_storage_calls, 1);
+        assert_eq!(stats.reconcile_manifest_readback_rows_requested, 2);
+        assert_eq!(stats.reconcile_manifest_readback_rows_returned, 0);
+        assert_eq!(stats.reconcile_manifest_readback_rows_fingerprinted, 0);
+        let manifests = storage.published_entries.lock().expect("published entries");
+        assert_eq!(manifests.len(), 2);
+        assert!(
+            manifests
+                .iter()
+                .all(|manifest| manifest.fragments.is_empty())
+        );
+        let stored = storage.entries.lock().expect("stored entries");
+        assert_eq!(stored[&FileId::new(211)].len(), 1);
+        assert_eq!(stored[&FileId::new(212)].len(), 1);
     }
 
     #[test]
@@ -4149,6 +4811,57 @@ mod tests {
                 .collect())
         }
 
+        fn load_reusable_vectors_batch(
+            &self,
+            keys: &[StoredVectorKey],
+            metrics: &mut VectorReadbackMetrics,
+        ) -> EngineResult<HashMap<StoredVectorKey, Vec<f32>>> {
+            if keys.is_empty() {
+                return Ok(HashMap::new());
+            }
+            metrics.storage_calls = metrics.storage_calls.saturating_add(1);
+            metrics.rows_requested = metrics.rows_requested.saturating_add(keys.len());
+            metrics.native_ids_requested = metrics.native_ids_requested.saturating_add(
+                keys.iter()
+                    .map(|key| (key.model.as_str(), key.fragment_id.as_str()))
+                    .collect::<HashSet<_>>()
+                    .len(),
+            );
+            let started = Instant::now();
+            let result = if self
+                .fail_vector_fetch
+                .load(std::sync::atomic::Ordering::Relaxed)
+            {
+                Err(EngineError::storage_failure(
+                    "injected vector readback failure",
+                ))
+            } else {
+                let entries = self.entries.lock().expect("stored entries");
+                let mut vectors = HashMap::new();
+                for key in keys {
+                    let vector = entries
+                        .get(&key.file_id)
+                        .and_then(|entries| {
+                            entries.iter().find(|entry| {
+                                entry.model == key.model
+                                    && entry.fragment_id.as_str() == key.fragment_id
+                            })
+                        })
+                        .map(|entry| entry.vector.clone());
+                    if let Some(vector) = vector {
+                        metrics.rows_returned = metrics.rows_returned.saturating_add(1);
+                        metrics.rows_matched = metrics.rows_matched.saturating_add(1);
+                        vectors.insert(key.clone(), vector);
+                    }
+                }
+                Ok(vectors)
+            };
+            metrics.storage_micros = metrics
+                .storage_micros
+                .saturating_add(duration_micros(started.elapsed()));
+            result
+        }
+
         fn load_embedding_manifest(&self, _file_id: FileId) -> EngineResult<Option<FileManifest>> {
             Ok(self
                 .published_entries
@@ -4616,6 +5329,53 @@ mod tests {
             fts_text: text.to_owned(),
             reusable_vector: None,
         }
+    }
+
+    fn prepared_file_for_commit(
+        file_id: u32,
+        path: &str,
+        text: &str,
+    ) -> (PreparedFile, Vec<Vec<f32>>) {
+        let file_id = FileId::new(file_id);
+        let content = Content::Text(text.to_owned());
+        let entity_id = EntityId::new(file_id, &content, Range::Full).expect("fixture entity ID");
+        let entity = Entity::new(
+            entity_id.clone(),
+            file_id,
+            Range::Full,
+            content,
+            None,
+            vec![EntityFragment {
+                id: FragmentId::new(&entity_id, 0),
+                range: Range::Full,
+            }],
+        )
+        .expect("fixture entity");
+        let mut fragment = prepared_fragment(text, 0);
+        fragment.entity_id = entity_id;
+        fragment.fragment_id = FragmentId::new(&fragment.entity_id, 0);
+        fragment.model = "local/test".to_owned();
+        let file = FileRecord::new(
+            file_id,
+            SourcePath::new(path).expect("fixture source path"),
+            FileSnapshot {
+                size_bytes: text.len() as u64,
+                modified_epoch_ms: None,
+                content_hash: Some(crate::utils::sha256_hex(text.as_bytes())),
+            },
+            FileIndexStatus::NotIndexed,
+        )
+        .expect("fixture file");
+        (
+            PreparedFile {
+                file,
+                entities: vec![entity],
+                fragments: vec![fragment],
+                graph: FileGraphResult::default(),
+                reconcile: ReconcileStats::default(),
+            },
+            vec![vec![file_id.get() as f32, 1.0]],
+        )
     }
 
     fn workspace(root: &Path) -> Workspace {

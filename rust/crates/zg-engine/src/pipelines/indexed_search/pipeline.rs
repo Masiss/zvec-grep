@@ -25,6 +25,7 @@ use crate::{
     },
     file_selection::GlobMatcher,
     models::{EmbeddingOptions, ModelError, ModelRuntimeLease},
+    profiling::Profiler,
     storage::types::{
         StoragePathFilter, StorageSearchFilter, StorageSearchHit, StorageSearchPath,
         StoredSearchData,
@@ -214,6 +215,11 @@ pub(crate) async fn search_workspace_index(
     storage: &dyn SearchStorage,
     embedding_models: &[&dyn SearchEmbeddingRuntime],
 ) -> Result<SearchPlanResult, EngineError> {
+    let profiler = Profiler::from_env(
+        "indexed_search",
+        serde_json::json!({"kind":"workspace_index"}),
+    );
+    let _operation = profiler.as_ref().map(|p| p.start("indexed_search", None));
     if embedding_models.len() > 1 {
         return Err(EngineError::unsupported(
             "this version supports only one embedding model per workspace",
@@ -385,19 +391,29 @@ pub(crate) async fn search_workspace_index(
     );
     let ranking_duration = ranking_started.elapsed();
 
+    let timings = vec![
+        timing("search_plan", plan_duration),
+        timing("search_filter", filter_duration),
+        timing("query_embedding", embedding_duration),
+        timing("recall", recall_duration),
+        timing("fusion", fusion_duration),
+        timing("load_results", load_duration),
+        timing("ranking", ranking_duration),
+        timing("search_total", total_started.elapsed()),
+    ];
+    if let Some(profiler) = &profiler {
+        for entry in &timings {
+            profiler.record_accumulated(
+                &entry.name,
+                std::time::Duration::from_micros(entry.duration_micros),
+                entry.count.unwrap_or(1),
+            );
+        }
+    }
     Ok(SearchPlanResult {
         routes,
         hits,
-        timings: vec![
-            timing("search_plan", plan_duration),
-            timing("search_filter", filter_duration),
-            timing("query_embedding", embedding_duration),
-            timing("recall", recall_duration),
-            timing("fusion", fusion_duration),
-            timing("load_results", load_duration),
-            timing("ranking", ranking_duration),
-            timing("search_total", total_started.elapsed()),
-        ],
+        timings,
     })
 }
 

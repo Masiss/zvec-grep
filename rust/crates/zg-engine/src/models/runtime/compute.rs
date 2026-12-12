@@ -3,6 +3,7 @@
 use std::{
     num::NonZeroUsize,
     sync::{Arc, OnceLock},
+    time::Instant,
 };
 
 use rayon::{ThreadPool, ThreadPoolBuilder};
@@ -43,13 +44,37 @@ impl ModelComputeRuntime {
         F: FnOnce() -> T + Send + 'static,
         T: Send + 'static,
     {
-        let (sender, receiver) = oneshot::channel();
-        self.inner.pool()?.spawn(move || {
-            let _result = sender.send(task());
-        });
-        receiver
-            .await
-            .map_err(|error| ModelError::internal("Model compute worker failed").with_cause(error))
+        let pool = self.inner.pool()?;
+        if std::env::var_os("ZVEC_P1_COMPUTE_ASYNC_TIMING").is_some() {
+            let submitted = Instant::now();
+            let (sender, receiver) = oneshot::channel();
+            pool.spawn(move || {
+                let worker_started = Instant::now();
+                let result = task();
+                let worker_finished = Instant::now();
+                let _ = sender.send((result, worker_started, worker_finished));
+            });
+            let (result, worker_started, worker_finished) = receiver.await.map_err(|error| {
+                ModelError::internal("Model compute worker failed").with_cause(error)
+            })?;
+            let caller_resumed = Instant::now();
+            eprintln!(
+                "[ZVEC_P1_COMPUTE_ASYNC] queue_us={} worker_us={} finish_to_resume_us={} caller_total_us={}",
+                worker_started.duration_since(submitted).as_micros(),
+                worker_finished.duration_since(worker_started).as_micros(),
+                caller_resumed.duration_since(worker_finished).as_micros(),
+                caller_resumed.duration_since(submitted).as_micros(),
+            );
+            Ok(result)
+        } else {
+            let (sender, receiver) = oneshot::channel();
+            pool.spawn(move || {
+                let _result = sender.send(task());
+            });
+            receiver.await.map_err(|error| {
+                ModelError::internal("Model compute worker failed").with_cause(error)
+            })
+        }
     }
 }
 

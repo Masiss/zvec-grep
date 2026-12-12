@@ -35,7 +35,7 @@ use super::{
     path::{file_membership_doc, file_membership_schema},
     types::{
         IndexedFragment, StoragePathFilter, StorageSearchFilter, StorageSearchHit,
-        StorageSearchPath,
+        StorageSearchPath, VectorReadbackMetrics,
     },
     zvec::{
         collect_entity_ids, corrupt, create_collection, doc_key, fetch_map, jieba_dict_dir, native,
@@ -258,10 +258,75 @@ impl Fragments {
 
     pub(super) fn delete_file(&self, file_id: FileId) -> EngineResult<()> {
         let filter = format!("file_id = {}", file_id.get());
-        for index in self.ensure_indexes()?.values() {
+        let trace_deletes = std::env::var_os("ZVEC_P1_TRACE_DELETES").is_some();
+        for (model, index) in self.ensure_indexes()? {
+            if trace_deletes {
+                let rows = collect_entity_ids(index, &filter, |_| Ok(()))?.len();
+                eprintln!(
+                    "P1_DELETE_ROWS collection=fragments model={model} file_id={} rows={rows}",
+                    file_id.get()
+                );
+            }
             native(index.delete_by_filter(&filter), "delete source fragments")?;
         }
         Ok(())
+    }
+
+    /// Fetch vectors for several file owners in one model collection. Native
+    /// IDs are deduplicated across owners, but every returned row is attributed
+    /// only to its persisted file_id and only when that exact owner requested it.
+    pub(super) fn load_vectors_for_files(
+        &self,
+        model: &str,
+        expected_owners: &HashMap<String, HashSet<u32>>,
+        metrics: &mut VectorReadbackMetrics,
+    ) -> EngineResult<HashMap<(u32, String), Vec<f32>>> {
+        if expected_owners.is_empty() {
+            return Ok(HashMap::new());
+        }
+        metrics.rows_requested = metrics
+            .rows_requested
+            .saturating_add(expected_owners.values().map(HashSet::len).sum::<usize>());
+        metrics.native_ids_requested = metrics
+            .native_ids_requested
+            .saturating_add(expected_owners.len());
+        let index = self.index(model)?;
+        let mut vectors = HashMap::with_capacity(expected_owners.len());
+        let mut keys = expected_owners.keys().cloned().collect::<Vec<_>>();
+        keys.sort_unstable();
+        for batch in keys.chunks(super::zvec::WRITE_BATCH) {
+            let refs = batch.iter().map(String::as_str).collect::<Vec<_>>();
+            metrics.native_fetch_calls = metrics.native_fetch_calls.saturating_add(1);
+            let fetch_started = std::time::Instant::now();
+            let fetched = native(index.fetch(&refs), "fetch stored embeddings");
+            metrics.native_fetch_micros = metrics.native_fetch_micros.saturating_add(
+                fetch_started
+                    .elapsed()
+                    .as_micros()
+                    .try_into()
+                    .unwrap_or(u64::MAX),
+            );
+            let docs = fetched?;
+            metrics.rows_returned = metrics.rows_returned.saturating_add(docs.len());
+            for doc in docs {
+                let key = doc_key(&doc)?.to_owned();
+                let actual_owner = u32_field(&doc, "file_id")?;
+                if !expected_owners
+                    .get(&key)
+                    .is_some_and(|owners| owners.contains(&actual_owner))
+                {
+                    continue;
+                }
+                let Some(vector) = zg_zvec_fp16::decode_embedding(&doc, "embedding")
+                    .map_err(|error| corrupt(format!("decode reusable embedding: {error}")))?
+                else {
+                    continue;
+                };
+                metrics.rows_matched = metrics.rows_matched.saturating_add(1);
+                vectors.insert((actual_owner, key), vector);
+            }
+        }
+        Ok(vectors)
     }
 
     /// Fetch stored vectors for fragment keys in one model collection. Callers

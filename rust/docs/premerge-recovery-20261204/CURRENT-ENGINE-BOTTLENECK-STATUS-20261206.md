@@ -80,21 +80,58 @@ currently available for independent recalculation.
   leak; one profile does not prove absence of a leak. Current plan-based GC has
   a separate 5.4 GB Ricons run peaking at 1.78 GB, but no comparable cold-run
   profile, so the change in peak memory on cold indexing remains unquantified.
-- **Large single-file embedding queue:** the profile reports 339.690 s residual
-  wait for the single-file shape at `embedding_concurrency=1`; this is derived
-  from model wall minus measured tokenization/vectorization, with the scheduler
-  path supporting the queue-wait interpretation. Current
-  `pipeline.rs` still pushes an over-limit file as a separate future and bounds
-  running futures by scheduler task concurrency. The proposed A/B at concurrency
-  2/4 or splitting the file into ordinary model batches has not been recorded.
-- **Prepare/commit pipeline bound:** that run measured prepare + commit at about
-  869 s (65% of wall), including extraction, native writes, readback, and
-  publish. No pipeline-overlap or commit-batching fix is established by the
-  cited mainline commits. These timings are one instrumented debug run, not a
-  general throughput guarantee.
+- **Large single-file embedding queue:** the archived profile reports 339.690 s
+  residual wait for the single-file shape at `embedding_concurrency=1`; this is
+  derived from model wall minus measured tokenization/vectorization. A later
+  experiment branch tested *per-input intra-batch parallelism* at concurrency 2,
+  including a 200-file A/B and full Ricons run, but did not reproduce the
+  concurrency-1 over-limit single-file case. The original B13 queue diagnosis
+  therefore remains open; see the 2026-12-07 follow-up below.
+- **Prepare/commit pipeline bound:** the archived run measured about 869 s (65%
+  of wall). A separate 2026-12-07 experiment-branch profile measured
+  `index_prepare` 320.17 s and `index_commit` 469.59 s, with readback 108.15 s
+  and manifest publish 60.94 s nested in commit. Those aggregate stage values
+  are from a different candidate/run and do not explain the remaining prepare
+  or commit time; no overlap/commit fix is established. See the follow-up below.
 - **Unit typo corrected:** the archived report printed `2,819,702,784 B = 2,626
   GiB`; the correct conversion is **2.626 GiB**. The original archived hash
   above identifies the uncorrected report.
+
+## Follow-up measured on an experiment branch (2026-12-07; not current main)
+
+A separate worktree at `/home/masis/src/zvec-grep-batched-readback-20261206`,
+branch `experiment/batched-readback-20261206` (base worktree HEAD
+`3fd2ae8c42e5e7053456e4214efd1a02afe714a3`), retained an uncommitted
+Model2Vec per-input Rayon implementation. This is not a measurement of the
+`main` baseline identified at the top of this status document and has not been
+merged or qualified.
+
+- At concurrency 2, full Ricons completed with 16,848 files, 641,709 entities,
+  zero failures, and **18:39.91 wall** versus **25:25.08** for the serial
+  Model2Vec baseline. Cumulative `index_embedding` was **1,207.30 s vs
+  2,267.87 s** (−46.8%); process CPU time was nearly unchanged and average
+  cores rose from 1.98 to 2.71. This is one cross-time candidate run, not a
+  replicated controlled speedup claim. Host memory/I/O pressure increased by
+  the after snapshot, and `index_optimize` varied from 37.17 s to 100.34 s.
+  Default embedding concurrency remains 2.
+- Additional branch-profile stage times: prepare 320.17 s; commit 469.59 s;
+  optimize 100.34 s; readback 108.15 s and manifest publish 60.94 s (both
+  nested in commit). Preparation, remaining commit work, and optimize have not
+  been root-caused. Stage totals overlap and must not be added to wall time.
+- Async continuation: an isolated direct runtime probe was sub-millisecond, but
+  a controlled test reproduced a 30 ms observation delay when the parent stopped
+  polling a `FuturesUnordered` child for 30 ms. Source inspection found the
+  index parent awaits prepare work inline and polls embedding futures only at
+  explicit stream-poll points. This explains how the timing metric can include
+  parent poll cadence; it does not apportion the full 2.528 s incremental-probe
+  gap. No runtime change was made.
+- Source-only copy comparison found 29,393 files / 335,873,475 bytes with no
+  missing, extra, or changed files. Model2Vec unit tests (9 pass, 1 ignored),
+  pinned TypeScript oracle (1 pass), fmt, and diff checks passed.
+
+Detailed report: [`model2vec-intra-batch-parallel-profile-20261207.md`](../model2vec-intra-batch-parallel-profile-20261207.md).
+Machine-readable full comparison and raw receipts are under
+`/home/masis/.cache/zvec-grep/batched-readback-20261206/`.
 
 ## Completed candidates not merged to main
 
@@ -106,7 +143,8 @@ branches and must not be attributed to current main:
 | E1 default `bounded:4` plus age backstop | `origin/test/e1-wal-debt-20261205` / `55330e02` (based on `origin/recovery/e1-bounded-20261204`) | Defers optimize by pass count, persists debt, and tests WAL-crash debt recovery. | **Not merged.** Its core objective is covered by main's newer plan-based GC/idle-settlement design; do not describe main as running `bounded:4`. |
 | Trust-record verification gate | `origin/fix/verify-trust-20261205` / `3e1eb6b9` | Avoids reopening native stores on a trusted no-op while preserving corruption rebuild checks. | **Not merged.** Main still runs `stored_index_unusable`. |
 | ASCII WordPiece tokenizer fast path | `origin/feat/ascii-wordpiece-20261205` / `24234c9c` | Reduces tokenizer cost on ASCII indexing inputs; separate from the incremental full-optimize bottleneck. | **Not merged.** Do not include its measured speedup in mainline results. |
-| Foundation G1–G4 | `origin/work/foundation-opt-20261110`; `05cf15a7`, `26df0035`, `c7e21c1d`, `e97f4e12` | G1 removes input copies; G2 uses typed scalar projections; G3 narrows ownership/vector fetches; G4 indexes manifest hashes and moves vectors. Microbenchmarks reported 0.80→0.55 µs/call, 0.26→0.21 µs, ~103→70 µs/fetch, and 47.4→9.7 µs for a 200-entry lookup, respectively. | **Not merged.** The new profile's 254 s extraction and 97 s readback make G1/G3 worth targeted requalification; those microbenchmarks do not establish end-to-end gains. G2/G4 remain unproven for this run (cold indexing has no reuse). |
+| Model2Vec intra-batch parallelism | Uncommitted worktree `experiment/batched-readback-20261206`, base `3fd2ae8c` | Parallelizes per-input work in a batch on the existing Rayon pool; exact order/arithmetic retained. | **WORKTREE ONLY / exploratory.** Full Ricons candidate showed −46.8% cumulative embedding stage and −26.6% wall in one cross-time run; not main and not qualified. |
+| Foundation G1–G4 | `origin/work/foundation-opt-20261110`; `05cf15a7`, `26df0035`, `c7e21c1d`, `e97f4e12` | G1 removes input copies; G2 uses typed scalar projections; G3 narrows ownership/vector fetches; G4 indexes manifest hashes and moves vectors. Microbenchmarks reported 0.80→0.55 µs/call, 0.26→0.21 µs, ~103→70 µs/fetch, and 47.4→9.7 µs for a 200-entry lookup, respectively. | **Not merged.** The archived pipeline profile's 254 s extraction and 97 s readback make G1/G3 worth targeted requalification; those microbenchmarks do not establish end-to-end gains. G2/G4 remain unproven for that run (cold indexing has no reuse). |
 | Cgroup-aware native pool sizing | `2e7d0f90` | Sizes native pools/cache to the process cgroup rather than host resources. | **Not on current main.** It was once committed, then removed by the Dec 3 reset; check current ancestry, not the old D2 row. |
 
 Local refs at review time included these `origin/*` tracking branches. Their
@@ -140,8 +178,10 @@ continued existence on GitHub was not independently queried for this update.
   `receipts/verify-trust-checks.txt`, and
   `receipts/wal-recovery-native-port-20261205.txt`.
 
-No performance benchmark was run for this status update. Conclusions are limited
-to current-source inspection, commit ancestry, and the listed receipts.
+No performance benchmark was run for the original 2026-12-06 main-source status
+update. The later 2026-12-07 experiment-branch profile above is a separate
+candidate measurement, not a change to this document's `main` baseline or a
+mainline qualification.
 > Historical status documents above predate later mainline merges. See this file
 > before using their “not merged”, “next action”, or “open blocker” labels as
 > statements about current `main`.

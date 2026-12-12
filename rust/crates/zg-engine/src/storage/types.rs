@@ -77,6 +77,35 @@ pub(crate) struct IndexedFragment {
     pub fts_text: String,
 }
 
+/// The exact owner-scoped identity used for a post-commit vector readback.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct StoredVectorKey {
+    pub file_id: FileId,
+    pub model: String,
+    pub fragment_id: String,
+}
+
+/// Counters collected at the native-fetch seam for post-commit readback.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct VectorReadbackMetrics {
+    /// Calls to the IndexStorage batch method.
+    pub storage_calls: usize,
+    /// Calls made to the native collection fetch method.
+    pub native_fetch_calls: usize,
+    /// Requested (file, model, fragment) ownership identities.
+    pub rows_requested: usize,
+    /// Unique model+fragment IDs sent to native fetch.
+    pub native_ids_requested: usize,
+    /// Native documents returned before owner filtering.
+    pub rows_returned: usize,
+    /// Returned documents with the expected owner and a decoded vector.
+    pub rows_matched: usize,
+    /// Elapsed storage-adapter time, including the store read lock.
+    pub storage_micros: u64,
+    /// Sum of elapsed native fetch-call times.
+    pub native_fetch_micros: u64,
+}
+
 /// One exact-name declaration with its source location, without content.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SymbolDeclaration {

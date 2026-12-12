@@ -60,6 +60,26 @@ fn embedding_backend_build_identity(manifest: &Path) -> String {
 
 fn main() {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest.join("../../../");
+    println!("cargo:rerun-if-env-changed=ZG_GIT_COMMIT");
+    let commit = std::env::var("ZG_GIT_COMMIT").ok().or_else(|| {
+        std::process::Command::new("git")
+            .args(["rev-parse", "--short=12", "HEAD"])
+            .current_dir(&repo_root)
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    });
+    if let Some(commit) = commit {
+        println!("cargo:rustc-env=ZG_GIT_COMMIT={commit}");
+    }
+    let dirty = std::process::Command::new("git")
+        .args(["status", "--porcelain", "--untracked-files=no"])
+        .current_dir(&repo_root)
+        .output()
+        .is_ok_and(|output| output.status.success() && !output.stdout.is_empty());
+    println!("cargo:rustc-env=ZG_GIT_DIRTY={dirty}");
     let backend_identity = embedding_backend_build_identity(&manifest);
     println!("cargo:rustc-env=ZG_EMBEDDING_BACKEND_BUILD={backend_identity}");
     for path in [

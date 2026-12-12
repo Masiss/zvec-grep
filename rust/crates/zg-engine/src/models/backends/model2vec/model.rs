@@ -2,10 +2,15 @@ use crate::domain::Content;
 use std::{
     env,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Instant,
 };
 
 use async_trait::async_trait;
+use rayon::prelude::*;
 use serde_json::Value;
 use tokenizers::Tokenizer;
 use tokio::{fs, sync::Mutex};
@@ -240,6 +245,24 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
                 })
             })
             .collect::<Result<Vec<_>, ModelError>>()?;
+        let profiler = crate::profiling::Profiler::from_env(
+            "model2vec_embed",
+            serde_json::json!({
+                "operation": "model2vec_embed",
+                "model": self.entry.model,
+                "revision": self.entry.revision,
+                "dimension": self.entry.dimension,
+                "normalize": self.entry.normalize,
+                "max_input_tokens": self.entry.max_input_tokens,
+                "max_batch_size": self.entry.max_batch_size
+            }),
+        );
+        if let Some(profiler) = &profiler {
+            profiler.counter("model2vec_input_count", inputs.len() as u64);
+        }
+        let profiler = profiler.map(Arc::new);
+        let profile_span = profiler.as_ref().map(|p| p.start("model2vec_embed", None));
+        let stage_profiler = profiler.clone();
         let signal = options.signal;
         let entry = self.entry;
         let computation = self
@@ -252,9 +275,12 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
                     entry.max_input_tokens,
                     entry.normalize,
                     signal.as_ref(),
+                    stage_profiler,
                 )
             })
             .await?;
+        drop(profile_span);
+        drop(profiler);
         let result = computation.map_err(|cause| {
             cause.wrap(
                 "Model2Vec embedding failed",
@@ -419,24 +445,74 @@ fn embed_model2vec_texts(
     max_input_tokens: usize,
     normalize: bool,
     signal: Option<&CancellationToken>,
+    profiler: Option<Arc<crate::profiling::Profiler>>,
 ) -> Result<EmbeddingResult, ModelError> {
+    let tokenizer_ns = AtomicU64::new(0);
+    let table_pool_ns = AtomicU64::new(0);
+    let token_id_count = AtomicU64::new(0);
+    let token_count = AtomicU64::new(0);
+    let batch_span = profiler.as_ref().map(|p| p.start("model2vec_batch", None));
+    let unknown_token_id = tokenizer.unknown_token_id();
+    let per_text = texts
+        .par_iter()
+        .enumerate()
+        .map(|(index, text)| {
+            check_cancelled(signal)?;
+            let tokenize_started = Instant::now();
+            let encoded = tokenizer.encode(text)?;
+            tokenizer_ns.fetch_add(
+                u64::try_from(tokenize_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                Ordering::Relaxed,
+            );
+            token_count.fetch_add(1, Ordering::Relaxed);
+            let was_truncated = encoded.len() > max_input_tokens;
+            let token_ids = encoded
+                .into_iter()
+                .take(max_input_tokens)
+                .filter(|token_id| Some(*token_id) != unknown_token_id)
+                .collect::<Vec<_>>();
+            token_id_count.fetch_add(
+                u64::try_from(token_ids.len()).unwrap_or(u64::MAX),
+                Ordering::Relaxed,
+            );
+            let pool_started = Instant::now();
+            let vector = embed_static_token_list(&token_ids, table, normalize)?;
+            table_pool_ns.fetch_add(
+                u64::try_from(pool_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                Ordering::Relaxed,
+            );
+            Ok((index, vector, was_truncated))
+        })
+        .collect::<Vec<Result<_, ModelError>>>();
+
     let mut vectors = Vec::with_capacity(texts.len());
     let mut truncated = Vec::new();
-    let unknown_token_id = tokenizer.unknown_token_id();
-    for (index, text) in texts.iter().enumerate() {
-        check_cancelled(signal)?;
-        let encoded = tokenizer.encode(text)?;
-        if encoded.len() > max_input_tokens {
+    for output in per_text {
+        let (index, vector, was_truncated) = output?;
+        vectors.push(vector);
+        if was_truncated {
             truncated.push(index);
         }
-        let token_ids = encoded
-            .into_iter()
-            .take(max_input_tokens)
-            .filter(|token_id| Some(*token_id) != unknown_token_id)
-            .collect::<Vec<_>>();
-        vectors.push(embed_static_token_list(&token_ids, table, normalize)?);
     }
     check_cancelled(signal)?;
+    if let Some(profiler) = profiler.as_ref() {
+        profiler.record_accumulated(
+            "model2vec_tokenizer",
+            std::time::Duration::from_nanos(tokenizer_ns.load(Ordering::Relaxed)),
+            token_count.load(Ordering::Relaxed),
+        );
+        profiler.record_accumulated(
+            "model2vec_table_pool",
+            std::time::Duration::from_nanos(table_pool_ns.load(Ordering::Relaxed)),
+            token_count.load(Ordering::Relaxed),
+        );
+        profiler.counter("model2vec_input_count", texts.len() as u64);
+        profiler.counter(
+            "model2vec_token_count",
+            token_id_count.load(Ordering::Relaxed),
+        );
+    }
+    drop(batch_span);
     Ok(EmbeddingResult { vectors, truncated })
 }
 

@@ -698,6 +698,56 @@ fn embeddings_round_trip_as_fp16_and_remain_searchable() {
 }
 
 #[test]
+fn batched_vector_readback_counts_rows_and_never_returns_a_foreign_file_vector() {
+    let home = tempfile::tempdir().expect("storage");
+    let store = metadata_store(home.path());
+    let (file_a, entities_a, entries_a) = metadata_fragments(301, "batch-a");
+    let (file_b, entities_b, entries_b) = metadata_fragments(302, "batch-b");
+    write_fixture(&store, &file_a, &entities_a, &entries_a);
+    write_fixture(&store, &file_b, &entities_b, &entries_b);
+    store.flush().expect("flush storage");
+
+    // Deliberately ask for file A's first fragment under file B's ownership.
+    // A batched fetch may return the row, but must not assign it to B.
+    let expected_owners = std::collections::HashMap::from([
+        (
+            entries_a[0].fragment_id.as_str().to_owned(),
+            std::collections::HashSet::from([file_b.id().get()]),
+        ),
+        (
+            entries_a[1].fragment_id.as_str().to_owned(),
+            std::collections::HashSet::from([file_a.id().get()]),
+        ),
+        (
+            entries_b[0].fragment_id.as_str().to_owned(),
+            std::collections::HashSet::from([file_b.id().get()]),
+        ),
+        (
+            entries_b[1].fragment_id.as_str().to_owned(),
+            std::collections::HashSet::from([file_b.id().get()]),
+        ),
+    ]);
+    let mut metrics = crate::storage::types::VectorReadbackMetrics::default();
+    let vectors = store
+        .load_vectors_for_files("fixture/fixture", &expected_owners, &mut metrics)
+        .expect("batched vector readback");
+
+    assert_eq!(vectors.len(), 3);
+    assert!(!vectors.contains_key(&(
+        file_b.id().get(),
+        entries_a[0].fragment_id.as_str().to_owned()
+    )));
+    assert!(vectors.contains_key(&(
+        file_a.id().get(),
+        entries_a[1].fragment_id.as_str().to_owned()
+    )));
+    assert_eq!(metrics.rows_requested, 4);
+    assert_eq!(metrics.native_fetch_calls, 1);
+    assert_eq!(metrics.rows_returned, 4);
+    assert_eq!(metrics.rows_matched, 3);
+}
+
+#[test]
 fn empty_selection_lists_compile_to_false_without_native_in_syntax() {
     for filter in [
         StorageSearchFilter {

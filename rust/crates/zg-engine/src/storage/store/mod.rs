@@ -112,7 +112,7 @@ use super::{
     manifest::{FileManifest, ManifestStore},
     types::{
         IndexedFragment, StorageSearchFilter, StorageSearchHit, StoredEntity, StoredFileAttributes,
-        StoredSearchData, WorkspaceIndexStorageOptions,
+        StoredSearchData, StoredVectorKey, VectorReadbackMetrics, WorkspaceIndexStorageOptions,
     },
     zvec::{WAL_RECOVERY_REQUIRED, corrupt, initialize, recover_collection},
 };
@@ -610,6 +610,54 @@ impl IndexStore {
         })
     }
 
+    /// Read stored vectors for multiple file owners while holding the store
+    /// read lock only once. Returned keys retain the persisted owner so callers
+    /// cannot bind a vector to a different file's manifest.
+    pub(crate) fn load_reusable_vectors_batch(
+        &self,
+        keys: &[StoredVectorKey],
+        metrics: &mut VectorReadbackMetrics,
+    ) -> EngineResult<HashMap<StoredVectorKey, Vec<f32>>> {
+        if keys.is_empty() {
+            return Ok(HashMap::new());
+        }
+        metrics.storage_calls = metrics.storage_calls.saturating_add(1);
+        let started = Instant::now();
+        let result = self.read(|state| {
+            let mut owners_by_model: HashMap<String, HashMap<String, HashSet<u32>>> =
+                HashMap::new();
+            for key in keys {
+                owners_by_model
+                    .entry(key.model.clone())
+                    .or_default()
+                    .entry(key.fragment_id.clone())
+                    .or_default()
+                    .insert(key.file_id.get());
+            }
+            let mut vectors = HashMap::with_capacity(keys.len());
+            for (model, owners) in owners_by_model {
+                for ((file_id, fragment_id), vector) in state
+                    .fragments
+                    .load_vectors_for_files(&model, &owners, metrics)?
+                {
+                    vectors.insert(
+                        StoredVectorKey {
+                            file_id: FileId::new(file_id),
+                            model: model.clone(),
+                            fragment_id,
+                        },
+                        vector,
+                    );
+                }
+            }
+            Ok(vectors)
+        });
+        metrics.storage_micros = metrics
+            .storage_micros
+            .saturating_add(started.elapsed().as_micros().try_into().unwrap_or(u64::MAX));
+        result
+    }
+
     /// Replace canonical content and relationships under the same store lock.
     pub(crate) fn replace_file_with_graph(
         &self,
@@ -734,6 +782,13 @@ impl IndexStore {
     /// Same as [`Self::finalize_writes`], also returning each maintenance
     /// stage's wall duration.
     pub(crate) fn finalize_writes_detailed(&self) -> EngineResult<OptimizeStageTimings> {
+        let profiler = crate::profiling::Profiler::from_env(
+            "store_maintenance",
+            serde_json::json!({"kind":"store"}),
+        );
+        let _operation = profiler
+            .as_ref()
+            .map(|p| p.start("store_finalize_writes", None));
         if self.read_only {
             return Ok(Vec::new());
         }
@@ -762,8 +817,18 @@ impl IndexStore {
             Ok(None)
         })?;
         let Some((fragments, dirty, generation, forced)) = work else {
+            if let Some(profiler) = &profiler {
+                profiler.counter("store_maintenance.noop", 1);
+            }
             return Ok(Vec::new());
         };
+        if let Some(profiler) = &profiler {
+            profiler.counter("store_maintenance.dirty_mask", dirty as u64);
+            profiler.counter("store_maintenance.forced", u64::from(forced));
+        }
+        let _maintenance_span = profiler
+            .as_ref()
+            .map(|p| p.start("store_run_maintenance", None));
         let run = self.run_maintenance(&fragments, dirty, forced);
         let (timings, acted, deferred) = match run {
             Ok(run) => (run.timings, run.acted, run.deferred),
@@ -803,6 +868,16 @@ impl IndexStore {
             }
             Ok(())
         })?;
+        if let Some(profiler) = &profiler {
+            profiler.counter("store_maintenance.acted_mask", acted as u64);
+            profiler.counter("store_maintenance.deferred", u64::from(deferred.is_some()));
+            profiler.counter("store_maintenance.stage_count", timings.len() as u64);
+            for (name, duration) in &timings {
+                // These are accumulated stage durations already measured by the
+                // storage wrappers; concurrent fragment/scalar work is not wall time.
+                profiler.record_accumulated(name.clone(), *duration, 1);
+            }
+        }
         if deferred.is_some() {
             return Err(EngineError::resource_busy(
                 "maintenance action deferred because the machine-wide maintenance lease is busy; retry to settle the durable pending marker",

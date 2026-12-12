@@ -72,6 +72,17 @@ pub(crate) async fn context(
     let allows_writer = options.refresh.map_or(!options.auto_update, |policy| {
         policy != crate::api::context::options::RefreshPolicy::Wait
     });
+    let profiler = crate::profiling::Profiler::from_env(
+        "workspace-search",
+        serde_json::json!({
+            "operation": "context",
+            "lock_mode": "read",
+            "writer_fast_path_allowed": allows_writer,
+        }),
+    );
+    let wait_span = profiler
+        .as_ref()
+        .map(|profiler| profiler.start("workspace_search_lock_wait", None));
     let _lock = loop {
         wait.check_cancelled()?;
         if allows_writer
@@ -86,6 +97,10 @@ pub(crate) async fn context(
         }
         wait.wait_for_retry(layout.storage_dir(), "context").await?;
     };
+    drop(wait_span);
+    let _hold_span = profiler
+        .as_ref()
+        .map(|profiler| profiler.start("workspace_search_lock_hold", None));
     let workspace = read_workspace_manifest(&source_root, &layout)?.ok_or_else(|| {
         workspace_index_unavailable(&source_root, "workspace manifest disappeared")
     })?;

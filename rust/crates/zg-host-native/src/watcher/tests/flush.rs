@@ -56,6 +56,7 @@ impl Fixture {
             overflowed: overflowed.clone(),
             overflow_notify,
             batch_sender,
+            observer: None,
             close: close.clone(),
         }));
         Self {
