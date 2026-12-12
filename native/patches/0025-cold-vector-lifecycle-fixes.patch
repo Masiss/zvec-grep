@@ -82,7 +82,7 @@
      CHECK_RETURN_STATUS(s);
      Version version = version_manager_->get_current_version();
      s = version.update_persisted_segment_meta(
-@@ -2209,14 +2224,12 @@
+@@ -2209,15 +2224,13 @@
      CHECK_RETURN_STATUS(s);
      s = version_manager_->flush();
      CHECK_RETURN_STATUS(s);
@@ -233,7 +233,7 @@
      return Status::OK();
    }
  
-@@ -4535,6 +4551,39 @@
+@@ -4535,7 +4551,41 @@
    return vector_indexer;
  }
  
@@ -276,7 +276,7 @@
    Status first_error = Status::OK();
 --- a/src/db/index/segment/segment.h
 +++ b/src/db/index/segment/segment.h
-@@ -121,6 +121,12 @@
+@@ -121,7 +121,13 @@
    // bound build RSS to roughly one segment's working set.
    virtual Status unload_vector_indexers() = 0;
  
