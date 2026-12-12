@@ -134,10 +134,37 @@ impl ZvecGrep {
     }
 
     pub async fn index(&self, options: IndexOptions) -> EngineResult<IndexResult> {
-        self.service
+        // One span for the whole operation; stage timings are imported once
+        // from the finished result as accumulated values. No spans inside the
+        // indexing driver: per-file spans there would distort the very
+        // timings they measure and duplicate the engine's own accounting.
+        let profiler = profiling::Profiler::from_env(
+            "index",
+            serde_json::json!({
+                "operation": "index",
+                "rebuild": options.rebuild,
+                "root": options.root.as_deref().map(|p| p.display().to_string()),
+            }),
+        );
+        let _operation = profiler.as_ref().map(|p| p.start("index", None));
+        let result = self
+            .service
             .index(options)
             .await
-            .map_err(|error| error.report_here())
+            .map_err(|error| error.report_here())?;
+        if let Some(profiler) = &profiler {
+            profiler.counter("index.files_scanned", result.files_scanned as u64);
+            profiler.counter("index.entities_created", result.entities_created as u64);
+            profiler.counter("index.files_failed", result.files_failed as u64);
+            for entry in &result.timings {
+                profiler.record_accumulated(
+                    &entry.name,
+                    std::time::Duration::from_micros(entry.duration_micros),
+                    entry.count.unwrap_or(1),
+                );
+            }
+        }
+        Ok(result)
     }
 
     /// Settles deferred maintenance for an idle workspace without scanning.
