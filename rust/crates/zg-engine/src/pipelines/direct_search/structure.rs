@@ -174,7 +174,7 @@ fn parse_structural_source(
     let source = TextSource {
         relative_path: SourcePath::new(relative_path).ok()?,
         formats,
-        text,
+        text: std::borrow::Cow::Owned(text),
     };
     let entities = extract(&source, ChunkOptions::default()).ok()?;
     let structural = collect_structural_fragments(entities);

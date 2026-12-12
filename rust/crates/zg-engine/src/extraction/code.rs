@@ -59,7 +59,7 @@ const DEFAULT_CODE_CHUNK_OVERLAP_CHARS: usize = 540;
 const COMPONENT_CODE_FORMATS: [FileFormat; 2] = [FileFormat::Vue, FileFormat::Svelte];
 
 pub(super) fn extract_for_indexing(
-    source: &TextSource,
+    source: &TextSource<'_>,
     options: ChunkOptions,
     profile: &mut ExtractionProfile,
 ) -> Result<ExtractionOutput, EngineError> {
@@ -78,7 +78,7 @@ pub(super) fn extract_for_indexing(
 }
 
 fn extract_code(
-    source: &TextSource,
+    source: &TextSource<'_>,
     options: ChunkOptions,
     jsx: bool,
     profile: &mut ExtractionProfile,
@@ -139,7 +139,7 @@ fn extract_code(
         });
     }
     let parse_started = Instant::now();
-    let tree = parser.parse(&source.text, None);
+    let tree = parser.parse(source.text.as_ref(), None);
     return_pooled_parser(format, jsx, parser);
     profile.parser = profile.parser.saturating_add(parse_started.elapsed());
     profile.parser_calls = profile.parser_calls.saturating_add(1);
@@ -261,7 +261,7 @@ fn resolve_options(options: ChunkOptions) -> Result<(usize, usize), EngineError>
 }
 
 fn fallback(
-    source: &TextSource,
+    source: &TextSource<'_>,
     max_chars: usize,
     overlap_chars: usize,
     profile: &mut ExtractionProfile,
@@ -755,7 +755,7 @@ fn csharp_coverage_ranges(entities: &[CodeEntity], arena: &Arena) -> Vec<(usize,
 }
 
 fn append_csharp_gap_entities(
-    source: &TextSource,
+    source: &TextSource<'_>,
     covered: &[(usize, usize)],
     max_chars: usize,
     overlap_chars: usize,
@@ -787,7 +787,7 @@ fn append_csharp_gap_entities(
 }
 
 fn append_gap(
-    source: &TextSource,
+    source: &TextSource<'_>,
     line_offsets: &[usize],
     start: usize,
     end: usize,
@@ -830,7 +830,7 @@ fn append_gap(
 }
 
 fn append_entity(
-    source: &TextSource,
+    source: &TextSource<'_>,
     entity: CodeEntity,
     arena: &Arena,
     max_chars: usize,
@@ -894,7 +894,7 @@ struct ScriptBlock<'source> {
 }
 
 fn extract_script_blocks(
-    source: &TextSource,
+    source: &TextSource<'_>,
     max_chars: usize,
     overlap_chars: usize,
     profile: &mut ExtractionProfile,
@@ -910,7 +910,7 @@ fn extract_script_blocks(
     for block in blocks {
         let mut block_source = source.clone();
         block_source.formats = vec![block.format];
-        block.text.clone_into(&mut block_source.text);
+        block_source.text = std::borrow::Cow::Borrowed(block.text);
         let block_fragments = extract_code(
             &block_source,
             ChunkOptions {
@@ -1019,7 +1019,7 @@ fn script_block_format(attrs: &str) -> (FileFormat, bool) {
 }
 
 fn remap_script_block_entities(
-    source: &TextSource,
+    source: &TextSource<'_>,
     fragments: Vec<ExtractedEntity>,
     start_index: usize,
     line_offsets: &[usize],
@@ -1081,7 +1081,7 @@ mod tests {
         metadata.signature.as_deref().expect("signature expected")
     }
 
-    fn assert_source_backed(source: &super::TextSource, entity: &super::ExtractedEntity) {
+    fn assert_source_backed(source: &super::TextSource<'_>, entity: &super::ExtractedEntity) {
         let Content::Code(content) = &entity.content else {
             panic!("text entity expected");
         };
@@ -2423,7 +2423,7 @@ public class Service {
             }))
         ));
         assert_source_backed(&source, owner);
-        assert_eq!(owner.content, Content::Code(source.text.clone()));
+        assert_eq!(owner.content, Content::Code(source.text.into_owned()));
         assert!(matches!(
             test_metadata(named(&fragments, "name")),
             Some(EntityMetadata::Code(CodeMetadata {
@@ -2631,7 +2631,7 @@ public class Service {
         assert_eq!(fallback.len(), 1);
         assert_eq!(
             test_content(&fallback[0]),
-            Content::Code(no_script.text.clone())
+            Content::Code(no_script.text.into_owned())
         );
         assert!(test_metadata(&fallback[0]).is_none());
     }
@@ -2927,7 +2927,7 @@ public class Service {
                 relative_path: crate::domain::SourcePath::new(&relative)
                     .expect("relative path"),
                 formats: vec![format],
-                text,
+                text: std::borrow::Cow::Owned(text),
             };
             let mut profile = ExtractionProfile::default();
             let Ok(extracted) =
@@ -2963,7 +2963,7 @@ public class Service {
             assert_eq!(fragments.len(), 1);
             assert_eq!(
                 test_content(&fragments[0]),
-                Content::Code(source.text.clone())
+                Content::Code(source.text.into_owned())
             );
             assert!(test_metadata(&fragments[0]).is_none());
         }

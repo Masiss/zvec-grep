@@ -1,16 +1,20 @@
 //! Prepared inputs and indexing options for extraction.
 
-use std::time::Duration;
+use std::{borrow::Cow, time::Duration};
 
 use crate::domain::{
     Content, EntityMetadata, FileFormat, FileGraphResult, ImageContent, Range, SourcePath,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct TextSource {
+pub(crate) struct TextSource<'a> {
     pub relative_path: SourcePath,
     pub formats: Vec<FileFormat>,
-    pub text: String,
+    /// Borrowed decoded text when the source bytes are already valid for the
+    /// declared encoding. Callers that hold the bytes alive across extraction
+    /// (the indexing pipeline) avoid cloning the whole file into a second
+    /// owned String only to clone substrings back out as entity contents.
+    pub text: Cow<'a, str>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -26,12 +30,12 @@ pub(crate) enum SourceKind {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Source<'source> {
-    Text(&'source TextSource),
+    Text(&'source TextSource<'source>),
     Image(&'source ImageSource),
 }
 
-impl<'source> From<&'source TextSource> for Source<'source> {
-    fn from(source: &'source TextSource) -> Self {
+impl<'source> From<&'source TextSource<'source>> for Source<'source> {
+    fn from(source: &'source TextSource<'source>) -> Self {
         Self::Text(source)
     }
 }

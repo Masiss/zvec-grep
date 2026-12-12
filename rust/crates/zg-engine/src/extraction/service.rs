@@ -6,7 +6,7 @@ use super::{
     ChunkOptions, ExtractedEntity, ExtractedEntityFragment, ExtractionOutput, ExtractionProfile,
     Source, SourceKind, code, image, markdown, text,
 };
-use std::time::Instant;
+use std::{borrow::Cow, time::Instant};
 
 use crate::{
     EngineError,
@@ -49,7 +49,7 @@ fn extract_for_indexing_inner(
     profile: &mut ExtractionProfile,
 ) -> Result<ExtractionOutput, EngineError> {
     let source_text = match &source {
-        Source::Text(source) => Some(source.text.as_str()),
+        Source::Text(source) => Some(source.text.as_ref()),
         Source::Image(_) => None,
     };
     let output = match source {
@@ -291,11 +291,11 @@ fn metadata_budget(max_chars: Option<usize>) -> Option<usize> {
 }
 
 #[cfg(test)]
-pub(super) fn test_source(format: FileFormat, relative_path: &str, text: &str) -> TextSource {
+pub(super) fn test_source(format: FileFormat, relative_path: &str, text: &str) -> TextSource<'static> {
     TextSource {
         relative_path: crate::domain::SourcePath::new(relative_path).expect("source path"),
         formats: vec![format],
-        text: text.to_owned(),
+        text: Cow::Owned(text.to_owned()),
     }
 }
 
@@ -337,7 +337,7 @@ mod tests {
         assert!(!is_code_source(&source.formats));
         let fragments = extract(&source, ChunkOptions::default()).expect("data extraction");
         assert_eq!(fragments.len(), 1);
-        assert_eq!(test_content(&fragments[0]), Content::Text(source.text));
+        assert_eq!(test_content(&fragments[0]), Content::Text(source.text.into_owned()));
         assert!(test_metadata(&fragments[0]).is_none());
     }
 
@@ -405,7 +405,7 @@ mod tests {
                 relative_path: crate::domain::SourcePath::new(relative.clone())
                     .expect("fixture source path"),
                 formats: vec![format],
-                text: String::from_utf8(bytes).expect("UTF-8 fixture source"),
+                text: Cow::Owned(String::from_utf8(bytes).expect("UTF-8 fixture source")),
             };
             let started = Instant::now();
             let mut profile = ExtractionProfile::default();

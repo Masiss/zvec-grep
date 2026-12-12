@@ -15,7 +15,7 @@ const DEFAULT_TEXT_CHUNK_CHARS: usize = 3_600;
 const DEFAULT_TEXT_CHUNK_OVERLAP_CHARS: usize = 540;
 
 pub(super) fn extract(
-    source: &TextSource,
+    source: &TextSource<'_>,
     options: ChunkOptions,
     profile: &mut ExtractionProfile,
 ) -> Result<Vec<ExtractedEntity>, EngineError> {
@@ -30,7 +30,7 @@ pub(super) fn extract(
 }
 
 pub(super) fn extract_plain_text_entities(
-    source: &TextSource,
+    source: &TextSource<'_>,
     max_chars: usize,
     overlap_chars: usize,
     profile: &mut ExtractionProfile,
@@ -217,7 +217,7 @@ mod tests {
 
     /// Test-local shim: the extractor always wants a profile, tests do not.
     fn extract(
-        source: &super::TextSource,
+        source: &super::TextSource<'_>,
         options: ChunkOptions,
     ) -> Result<Vec<super::ExtractedEntity>, crate::EngineError> {
         extract_with_profile(source, options, &mut ExtractionProfile::default())
@@ -344,7 +344,7 @@ mod tests {
         let source = test_source(FileFormat::Text, "whitespace.txt", "\t中😀 \r\n\r\n");
         let chunks = extract(&source, ChunkOptions::default()).expect("whitespace extraction");
         assert_eq!(chunks.len(), 1);
-        assert_eq!(test_content(&chunks[0]), Content::Text(source.text.clone()));
+        assert_eq!(test_content(&chunks[0]), Content::Text(source.text.clone().into_owned()));
         let Range::Text(range) = chunks[0].source_range() else {
             panic!("text range expected");
         };

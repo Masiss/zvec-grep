@@ -31,7 +31,7 @@ struct Section {
 }
 
 pub(super) fn extract(
-    source: &TextSource,
+    source: &TextSource<'_>,
     options: ChunkOptions,
     profile: &mut ExtractionProfile,
 ) -> Result<Vec<ExtractedEntity>, EngineError> {
@@ -315,7 +315,7 @@ mod tests {
 
     /// Test-local shim: the extractor always wants a profile, tests do not.
     fn extract(
-        source: &super::TextSource,
+        source: &super::TextSource<'_>,
         options: ChunkOptions,
     ) -> Result<Vec<super::ExtractedEntity>, crate::EngineError> {
         extract_with_profile(source, options, &mut ExtractionProfile::default())
@@ -381,7 +381,7 @@ mod tests {
         assert_source_backed(&source, &fragments);
     }
 
-    fn assert_source_backed(source: &super::TextSource, fragments: &[super::ExtractedEntity]) {
+    fn assert_source_backed(source: &super::TextSource<'_>, fragments: &[super::ExtractedEntity]) {
         for (index, entity) in fragments.iter().enumerate() {
             assert_eq!(entity.index, index);
             let Content::Text(content) = &entity.content else {

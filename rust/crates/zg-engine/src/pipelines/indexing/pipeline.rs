@@ -1829,15 +1829,17 @@ async fn prepare_candidate(
     );
     let model = model_for_content(context, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
-    let text = source_text.into_owned();
+    // Borrow the decoded text instead of cloning the whole file into a second
+    // owned String: extraction clones only the entity substrings it keeps.
+    // `source` (the read bytes) lives until after extraction below.
     metrics.measure(
         "index_prepare_text_source_capacity_bytes",
-        (text.capacity()) as u64,
+        source_text.len() as u64,
     );
     let text = TextSource {
         relative_path: file.relative_path().clone(),
         formats: formats.clone(),
-        text,
+        text: source_text,
     };
     let extract_started = Instant::now();
     let mut extraction_profile = ExtractionProfile::default();
@@ -3890,7 +3892,7 @@ mod tests {
             let source = TextSource {
                 relative_path: SourcePath::new(path).expect("source path"),
                 formats: vec![format],
-                text: text.to_owned(),
+                text: std::borrow::Cow::Borrowed(text),
             };
             let options = crate::extraction::ChunkOptions::default();
             let extracted =
@@ -3934,7 +3936,10 @@ mod tests {
         let source = TextSource {
             relative_path: SourcePath::new("README.md").expect("source path"),
             formats: vec![FileFormat::Markdown],
-            text: format!("preamble\n\n# Heading\n\n{}", "source contents ".repeat(80)),
+            text: std::borrow::Cow::Owned(format!(
+                "preamble\n\n# Heading\n\n{}",
+                "source contents ".repeat(80)
+            )),
         };
         let options = crate::extraction::ChunkOptions {
             max_chunk_chars: Some(64),

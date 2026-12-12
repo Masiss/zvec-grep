@@ -1296,7 +1296,7 @@ mod tests {
             let input = TextSource {
                 relative_path: SourcePath::new("sample.md").expect("source path"),
                 formats: vec![FileFormat::Markdown],
-                text: source.clone(),
+                text: std::borrow::Cow::Owned(source.clone()),
             };
             let extracted = extract_for_indexing(
                 &input,
