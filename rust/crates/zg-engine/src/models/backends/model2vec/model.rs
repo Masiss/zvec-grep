@@ -2,7 +2,7 @@ use crate::domain::Content;
 use std::{
     env,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 use async_trait::async_trait;
@@ -44,6 +44,7 @@ pub(crate) struct Model2VecEmbeddingModel {
     compute_runtime: ModelComputeRuntime,
     dependencies: Arc<dyn Model2VecDependencies>,
     state: Mutex<ModelState>,
+    profiler: OnceLock<Option<crate::profiling::Profiler>>,
 }
 
 #[derive(Default)]
@@ -103,6 +104,7 @@ impl Model2VecEmbeddingModel {
             compute_runtime,
             dependencies,
             state: Mutex::new(ModelState::default()),
+            profiler: OnceLock::new(),
         }
     }
 
@@ -226,21 +228,26 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
         options: EmbeddingOptions,
     ) -> Result<EmbeddingResult, ModelError> {
         validate_inputs(&self.info, inputs)?;
-        let profiler = crate::profiling::Profiler::from_env(
-            "model2vec_embed",
-            serde_json::json!({
-                "operation": "model2vec_embed",
-                "model": self.entry.model,
-                "repo": self.entry.repo,
-                "dimension": self.entry.dimension,
-                "normalize": self.entry.normalize,
-                "max_input_tokens": self.entry.max_input_tokens,
-                "max_batch_size": self.entry.max_batch_size
-            }),
-        );
+        // One profiler per model instance, created lazily on first use: the
+        // alternative (one receipt file and writer thread per embed batch)
+        // produced thousands of tiny receipts during a single index pass.
+        let profiler = self.profiler.get_or_init(|| {
+            crate::profiling::Profiler::from_env(
+                "model2vec_embed",
+                serde_json::json!({
+                    "operation": "model2vec_embed",
+                    "model": self.entry.model,
+                    "repo": self.entry.repo,
+                    "dimension": self.entry.dimension,
+                    "normalize": self.entry.normalize,
+                    "max_input_tokens": self.entry.max_input_tokens,
+                    "max_batch_size": self.entry.max_batch_size
+                }),
+            )
+        });
         let _profile_span = profiler.as_ref().map(|p| p.start("model2vec_embed", None));
-        if let Some(profiler) = &profiler {
-            profiler.counter("model2vec_input_count", inputs.len() as u64);
+        if let Some(profiler) = profiler {
+            profiler.counter("model2vec_input_count", u64::try_from(inputs.len()).unwrap_or(u64::MAX));
         }
         let loaded = self
             .ensure_loaded(options.on_progress, options.signal.as_ref())

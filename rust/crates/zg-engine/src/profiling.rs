@@ -271,16 +271,22 @@ impl Profiler {
                             ..
                         } => {
                             if mode == ProfileMode::Summary {
-                                let distribution = agg
-                                    .entry((
-                                        operation_id.clone(),
-                                        format!("{}|{}", name, semantics),
-                                    ))
-                                    .or_default();
-                                if *semantics == "accumulated" {
-                                    distribution.add_accumulated(*duration_ns, *count);
-                                } else {
-                                    distribution.add(*duration_ns);
+                                // A zero-count accumulated import (an engine
+                                // timing that never accumulated) must not create
+                                // an empty distribution: its summary would
+                                // divide by zero and kill this writer thread.
+                                if *semantics != "accumulated" || *count > 0 {
+                                    let distribution = agg
+                                        .entry((
+                                            operation_id.clone(),
+                                            format!("{}|{}", name, semantics),
+                                        ))
+                                        .or_default();
+                                    if *semantics == "accumulated" {
+                                        distribution.add_accumulated(*duration_ns, *count);
+                                    } else {
+                                        distribution.add(*duration_ns);
+                                    }
                                 }
                             } else {
                                 write_record(&mut out, &r)
@@ -298,6 +304,9 @@ impl Profiler {
                     },
                 );
                 for ((operation_id, key), d) in agg {
+                    if d.count == 0 {
+                        continue;
+                    }
                     let (name, semantics) = key.split_once('|').unwrap_or((&key, "wall"));
                     let semantics = if semantics == "accumulated" {
                         "accumulated"
@@ -803,6 +812,34 @@ mod tests {
             rows.iter()
                 .any(|row| row["name"] == "profiler.dropped_events" && row["value"] == dropped)
         );
+    }
+
+    #[test]
+    fn zero_count_accumulated_import_does_not_poison_the_summary_writer() {
+        let d = tempfile::tempdir().expect("profiling test");
+        let path = d.path().join("zero.jsonl");
+        let p = Profiler::open(ProfileMode::Summary, "op", path.clone(), meta(), 64)
+            .expect("profiling test");
+        // Alphabetical order guarantees the empty distribution is visited
+        // first if one is ever created for it again.
+        p.record_accumulated("aaa_zero", std::time::Duration::ZERO, 0);
+        p.record_accumulated(
+            "zzz_real",
+            std::time::Duration::from_micros(5),
+            3,
+        );
+        drop(p);
+        let contents = fs::read_to_string(&path).expect("profiling test");
+        let rows: Vec<serde_json::Value> = contents
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("profiling test"))
+            .collect();
+        let summary = rows
+            .iter()
+            .find(|r| r["record"] == "summary" && r["name"] == "zzz_real")
+            .expect("profiling test");
+        assert_eq!(summary["count"], 3);
+        assert_eq!(summary["total_duration_ns"], 5000);
     }
 
     #[test]
