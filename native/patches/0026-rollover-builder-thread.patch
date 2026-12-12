@@ -1,0 +1,265 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -17,12 +17,14 @@
+ #include <condition_variable>
+ #include <cstdint>
+ #include <cstdlib>
++#include <deque>
+ #include <filesystem>
+ #include <limits>
+ #include <memory>
+ #include <mutex>
+ #include <shared_mutex>
+ #include <string>
++#include <thread>
+ #if defined(__GLIBC__)
+ #include <malloc.h>
+ #endif
+@@ -199,10 +201,13 @@
+   Status switch_to_new_segment_for_writing(
+       const CollectionSchema::Ptr &schema = nullptr);
+ 
+-  // Fresh-bulk mode only: build vector indexes for a just-rolled segment
+-  // now (instead of at seal time), publish its meta, and unload the
+-  // in-memory indexers so build RSS stays bounded by ~one segment.
+-  Status build_vector_index_for_rolled_segment(const Segment::Ptr &segment);
++  // Fresh-bulk mode only: enqueue a just-rolled segment for background
++  // vector-index build + cold publish (see rollover builder members).
++  void enqueue_rollover_build(const Segment::Ptr &segment);
++  void drain_rollover_builds();
++  void stop_rollover_builder();
++  void rollover_builder_loop();
++  Status build_and_publish_rolled_segment(const Segment::Ptr &segment);
+ 
+   Status commit_schema_change_with_new_writing_segment(
+       const CollectionSchema::Ptr &new_schema,
+@@ -337,6 +342,17 @@
+   std::atomic<SegmentID> segment_id_allocator_;
+   std::atomic<SegmentID> tmp_segment_id_allocator_;
+ 
++  // Rollover vector-build queue (fresh-bulk mode): insert enqueues rolled
++  // segments and keeps writing; a builder thread builds and cold-publishes
++  // them off the write path. Drained at optimize() entry and joined before
++  // close/destroy releases the segment and version managers.
++  std::mutex rollover_build_mtx_;
++  std::condition_variable rollover_build_cv_;
++  std::deque<Segment::Ptr> rollover_build_queue_;
++  bool rollover_building_{false};
++  bool rollover_builder_stop_{false};
++  std::thread rollover_builder_;
++
+   // writing segment
+   Segment::Ptr writing_segment_;
+   // non-writing segments, sort by doc_id range
+@@ -424,6 +440,9 @@
+ }
+ 
+ Status CollectionImpl::close() {
++  // Join the builder before taking the schema lock: its publish step
++  // needs that lock, so joining while holding it could deadlock.
++  stop_rollover_builder();
+   std::lock_guard maintenance_lock(maintenance_mtx_);
+ 
+   std::unique_lock lock(schema_handle_mtx_);
+@@ -435,6 +454,7 @@
+ // Used only from the destructor, which cannot report errors: waiting is
+ // the only way to still release resources when iterators are open.
+ Status CollectionImpl::close_internal() {
++  stop_rollover_builder();
+   std::lock_guard maintenance_lock(maintenance_mtx_);
+ 
+   std::unique_lock lock(schema_handle_mtx_);
+@@ -489,6 +509,7 @@
+ Status CollectionImpl::destroy() {
+   CHECK_COLLECTION_READONLY_RETURN_STATUS;
+ 
++  stop_rollover_builder();
+   std::lock_guard maintenance_lock(maintenance_mtx_);
+ 
+   std::unique_lock lock(schema_handle_mtx_);
+@@ -1000,6 +1021,10 @@
+ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+   CHECK_COLLECTION_READONLY_RETURN_STATUS;
+ 
++  // Rollover builds must settle before phase 1 snapshots segments, or
++  // seal could task the same segment the builder is already building.
++  drain_rollover_builds();
++
+   // Serialize against other maintenance operations for the whole optimize.
+   std::lock_guard maintenance_lock(maintenance_mtx_);
+ 
+@@ -2064,8 +2089,9 @@
+       auto rolled_segment = writing_segment_;
+       auto s = switch_to_new_segment_for_writing();
+       CHECK_RETURN_STATUS_EXPECTED(s);
+-      s = build_vector_index_for_rolled_segment(rolled_segment);
+-      CHECK_RETURN_STATUS_EXPECTED(s);
++      // Off the write path: the builder thread builds and cold-publishes
++      // this segment while inserts continue into the new writer.
++      enqueue_rollover_build(rolled_segment);
+     }
+ 
+     Status s;
+@@ -2178,22 +2204,85 @@
+   return Status::OK();
+ }
+ 
+-Status CollectionImpl::build_vector_index_for_rolled_segment(
+-    const Segment::Ptr &segment) {
++void CollectionImpl::enqueue_rollover_build(const Segment::Ptr &segment) {
+   // WAL-free writable collections are fresh bulk builds (see the matching
+   // condition in segment.cc). Other modes keep the seal-time build.
+   if (options_.enable_wal_ || options_.read_only_ || !segment ||
+       segment->doc_count() == 0 || segment->all_vector_index_ready()) {
++    return;
++  }
++  {
++    std::lock_guard lock(rollover_build_mtx_);
++    if (rollover_builder_stop_) {
++      return;
++    }
++    if (!rollover_builder_.joinable()) {
++      rollover_builder_ = std::thread([this] { rollover_builder_loop(); });
++    }
++    rollover_build_queue_.push_back(segment);
++  }
++  rollover_build_cv_.notify_one();
++}
++
++void CollectionImpl::drain_rollover_builds() {
++  std::unique_lock lock(rollover_build_mtx_);
++  rollover_build_cv_.wait(lock, [&] {
++    return rollover_build_queue_.empty() && !rollover_building_;
++  });
++}
++
++void CollectionImpl::stop_rollover_builder() {
++  std::thread builder;
++  {
++    std::lock_guard lock(rollover_build_mtx_);
++    rollover_builder_stop_ = true;
++    builder = std::move(rollover_builder_);
++  }
++  rollover_build_cv_.notify_all();
++  if (builder.joinable()) {
++    builder.join();
++  }
++}
++
++void CollectionImpl::rollover_builder_loop() {
++  while (true) {
++    Segment::Ptr segment;
++    {
++      std::unique_lock lock(rollover_build_mtx_);
++      rollover_build_cv_.wait(lock, [&] {
++        return rollover_builder_stop_ || !rollover_build_queue_.empty();
++      });
++      if (rollover_build_queue_.empty()) {
++        return;
++      }
++      segment = rollover_build_queue_.front();
++      rollover_build_queue_.pop_front();
++      rollover_building_ = true;
++    }
++    build_and_publish_rolled_segment(segment);
++    {
++      std::lock_guard lock(rollover_build_mtx_);
++      rollover_building_ = false;
++    }
++    rollover_build_cv_.notify_all();
++  }
++}
++
++Status CollectionImpl::build_and_publish_rolled_segment(
++    const Segment::Ptr &segment) {
++  if (!segment || segment->doc_count() == 0 ||
++      segment->all_vector_index_ready()) {
+     return Status::OK();
+   }
+   // Concurrency 0 = config default pool, same as the seal path's default.
++  // The build itself is lock-free (like optimize phase 2): the segment is
++  // persisted and immutable, readers keep using its resident source
++  // indexers until the cold publish below.
+   auto tasks = build_create_vector_index_task({segment}, "", nullptr, 0);
+   auto s = execute_compact_task(tasks);
+   if (!s.ok()) {
+-    // Optional promotion: the rolled segment stays a valid Flat segment
+-    // and the seal-time build remains responsible for its indexes.
+-    // Failing this insert batch instead would strand the already-written
+-    // prefix rows of the batch (switch already published a new writer).
++    // Optional promotion: the segment stays a valid Flat segment and the
++    // seal-time build remains responsible for its indexes.
+     LOG_WARN("rollover vector build for segment %lld deferred to seal: %s",
+              static_cast<long long>(segment->id()), s.message().c_str());
+     return Status::OK();
+@@ -2207,29 +2296,49 @@
+     if (!create_index_task.output_segment_meta_) {
+       continue;
+     }
+-    // Cold publish: outputs are already flushed to disk and released by
+-    // the helper; swap the meta in without reopening them. Resident
+-    // getters (search/fetch/DDL) lazily load on demand. Failures from
+-    // here on propagate: the batch prefix is already committed and the
+-    // staged generation is discarded by the caller on error.
+-    s = segment->publish_vector_meta_cold(
+-        create_index_task.output_segment_meta_);
+-    CHECK_RETURN_STATUS(s);
+-    Version version = version_manager_->get_current_version();
+-    s = version.update_persisted_segment_meta(
+-        create_index_task.output_segment_meta_);
+-    CHECK_RETURN_STATUS(s);
+-    version.set_next_segment_id(segment_id_allocator_.load());
+-    s = version_manager_->apply(version);
+-    CHECK_RETURN_STATUS(s);
+-    s = version_manager_->flush();
+-    CHECK_RETURN_STATUS(s);
+-  }
++    bool published = false;
++    {
++      // Cold publish under schema -> write -> segment locks (the optimize
++      // phase-3 order): swap the meta in without reopening outputs, then
++      // persist it. Outputs were already flushed and released by the
++      // helper; getters lazily load on demand. A persist failure here
++      // leaves the in-memory meta ahead of disk (files are durable, so
++      // lazy loads still work; a reopen recovers via the old meta and
++      // the seal-time build).
++      std::unique_lock schema_lock(schema_handle_mtx_);
++      std::lock_guard write_lock(write_mtx_);
++      s = segment->publish_vector_meta_cold(
++          create_index_task.output_segment_meta_);
++      if (!s.ok()) {
++        LOG_WARN("rollover cold publish for segment %lld failed: %s",
++                 static_cast<long long>(segment->id()), s.message().c_str());
++        continue;
++      }
++      Version version = version_manager_->get_current_version();
++      s = version.update_persisted_segment_meta(
++          create_index_task.output_segment_meta_);
++      if (s.ok()) {
++        version.set_next_segment_id(segment_id_allocator_.load());
++        s = version_manager_->apply(version);
++      }
++      if (s.ok()) {
++        s = version_manager_->flush();
++      }
++      if (!s.ok()) {
++        LOG_WARN("rollover publish persist for segment %lld failed: %s",
++                 static_cast<long long>(segment->id()), s.message().c_str());
++        continue;
++      }
++      published = true;
++    }
++    if (published) {
+ #if defined(__GLIBC__)
+-  // The retired source indexers' memory is free heap now; hand it back
+-  // instead of letting arenas retain it across the streaming hours.
+-  malloc_trim(0);
++      // The retired source indexers' memory is free heap now; hand it back
++      // instead of letting arenas retain it across the streaming hours.
++      malloc_trim(0);
+ #endif
++    }
++  }
+   return Status::OK();
+ }
+ 
