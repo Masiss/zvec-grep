@@ -1,0 +1,234 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -196,6 +196,11 @@
+   Status switch_to_new_segment_for_writing(
+       const CollectionSchema::Ptr &schema = nullptr);
+ 
++  // Fresh-bulk mode only: build vector indexes for a just-rolled segment
++  // now (instead of at seal time), publish its meta, and unload the
++  // in-memory indexers so build RSS stays bounded by ~one segment.
++  Status build_vector_index_for_rolled_segment(const Segment::Ptr &segment);
++
+   Status commit_schema_change_with_new_writing_segment(
+       const CollectionSchema::Ptr &new_schema,
+       const Segment::Ptr &old_writing_segment, const Version &old_version,
+@@ -2051,8 +2056,11 @@
+ 
+   for (auto &&doc : docs) {
+     if (need_switch_to_new_segment()) {
++      auto rolled_segment = writing_segment_;
+       auto s = switch_to_new_segment_for_writing();
+       CHECK_RETURN_STATUS_EXPECTED(s);
++      s = build_vector_index_for_rolled_segment(rolled_segment);
++      CHECK_RETURN_STATUS_EXPECTED(s);
+     }
+ 
+     Status s;
+@@ -2165,6 +2173,53 @@
+   return Status::OK();
+ }
+ 
++Status CollectionImpl::build_vector_index_for_rolled_segment(
++    const Segment::Ptr &segment) {
++  // WAL-free writable collections are fresh bulk builds (see the matching
++  // condition in segment.cc). Other modes keep the seal-time build.
++  if (options_.enable_wal_ || options_.read_only_ || !segment ||
++      segment->doc_count() == 0 || segment->all_vector_index_ready()) {
++    return Status::OK();
++  }
++  // Concurrency 0 = config default pool, same as the seal path's default.
++  auto tasks = build_create_vector_index_task({segment}, "", nullptr, 0);
++  auto s = execute_compact_task(tasks);
++  CHECK_RETURN_STATUS(s);
++  for (auto &task : tasks) {
++    auto task_info = task->task_info();
++    if (!std::holds_alternative<CreateVectorIndexTask>(task_info)) {
++      continue;
++    }
++    auto &create_index_task = std::get<CreateVectorIndexTask>(task_info);
++    if (!create_index_task.output_segment_meta_) {
++      continue;
++    }
++    // The build already flushed outputs to disk and released the in-memory
++    // indexers (segment_helper), so this installs via the disk-load path.
++    s = segment->reload_vector_index(*schema_, create_index_task.output_segment_meta_,
++                                     create_index_task.output_vector_indexers_,
++                                     create_index_task.output_quant_vector_indexers_);
++    CHECK_RETURN_STATUS(s);
++    Version version = version_manager_->get_current_version();
++    s = version.update_persisted_segment_meta(
++        create_index_task.output_segment_meta_);
++    CHECK_RETURN_STATUS(s);
++    version.set_next_segment_id(segment_id_allocator_.load());
++    s = version_manager_->apply(version);
++    CHECK_RETURN_STATUS(s);
++    s = version_manager_->flush();
++    CHECK_RETURN_STATUS(s);
++    // Files and meta are durable now; drop the resident graphs. Getters
++    // lazily reload on demand, so queries stay correct.
++    s = segment->unload_vector_indexers();
++    if (!s.ok()) {
++      LOG_WARN("unload of rolled segment %lld vector indexers failed: %s",
++               static_cast<long long>(segment->id()), s.message().c_str());
++    }
++  }
++  return Status::OK();
++}
++
+ Result<WriteResults> CollectionImpl::delete_(
+     const std::vector<std::string> &pks) {
+   CHECK_READONLY_RETURN_STATUS_EXPECTED();
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -271,6 +271,8 @@
+       const std::unordered_map<std::string, VectorColumnIndexer::Ptr>
+           &quant_vector_indexers) override;
+ 
++  Status unload_vector_indexers() override;
++
+   bool vector_index_ready(const std::string &column,
+                           const IndexParams::Ptr &index_params) const override;
+ 
+@@ -343,7 +345,10 @@
+   // Helper functions for Open()
+   Status load_persist_scalar_blocks();
+   Status load_scalar_index_blocks(bool create = false);
+-  Status load_vector_index_blocks();
++  Status load_vector_index_blocks() const;
++  // Lazily reloads durable vector indexers for `field` when meta says the
++  // field is indexed but no indexer is resident (post-unload state).
++  void ensure_vector_indexers_loaded(const std::string &field) const;
+   Status init_memory_components();
+   Status finish_memory_components();
+ 
+@@ -454,10 +459,11 @@
+ 
+   std::unordered_map<std::string, BlockID> quant_memory_vector_block_ids_;
+ 
+-  std::unordered_map<std::string, std::vector<VectorColumnIndexer::Ptr>>
++  // Mutable: const getters lazily reload durable indexers after unload.
++  mutable std::unordered_map<std::string, std::vector<VectorColumnIndexer::Ptr>>
+       vector_indexers_;
+ 
+-  std::unordered_map<std::string, std::vector<VectorColumnIndexer::Ptr>>
++  mutable std::unordered_map<std::string, std::vector<VectorColumnIndexer::Ptr>>
+       quant_vector_indexers_;
+ 
+   // index filter
+@@ -1563,6 +1569,7 @@
+ 
+ CombinedVectorColumnIndexer::Ptr SegmentImpl::get_combined_vector_indexer(
+     const std::string &field_name) const {
++  ensure_vector_indexers_loaded(field_name);
+   // Shared: finish_memory_components() migrates entries between these maps.
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+   std::vector<VectorColumnIndexer::Ptr> indexers;
+@@ -1589,6 +1596,7 @@
+ 
+ CombinedVectorColumnIndexer::Ptr SegmentImpl::get_quant_combined_vector_indexer(
+     const std::string &field_name) const {
++  ensure_vector_indexers_loaded(field_name);
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+   std::vector<VectorColumnIndexer::Ptr> indexers;
+   auto iter = quant_vector_indexers_.find(field_name);
+@@ -1650,6 +1658,7 @@
+ 
+ std::vector<VectorColumnIndexer::Ptr> SegmentImpl::get_vector_indexer(
+     const std::string &field_name) const {
++  ensure_vector_indexers_loaded(field_name);
+   // Shared: finish_memory_components() appends the flushed memory indexer to
+   // this map.
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+@@ -1662,6 +1671,7 @@
+ 
+ std::vector<VectorColumnIndexer::Ptr> SegmentImpl::get_quant_vector_indexer(
+     const std::string &field_name) const {
++  ensure_vector_indexers_loaded(field_name);
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+   std::vector<VectorColumnIndexer::Ptr> col_indexers;
+   auto iter = quant_vector_indexers_.find(field_name);
+@@ -2004,6 +2014,10 @@
+         &vector_indexers,
+     const std::unordered_map<std::string, VectorColumnIndexer::Ptr>
+         &quant_vector_indexers) {
++  // Exclusive segment lock: map/meta mutation must not race const getters,
++  // which hold the shared lock. Lock order (schema -> write -> segment)
++  // matches every existing path that takes these locks together.
++  std::unique_lock<std::shared_mutex> lock(seg_mtx_);
+   collection_schema_ = std::make_shared<CollectionSchema>(schema);
+   segment_meta_ = new_segment_meta;
+   fresh_persist_block_offset();
+@@ -4416,7 +4430,7 @@
+   return Status::OK();
+ }
+ 
+-Status SegmentImpl::load_vector_index_blocks() {
++Status SegmentImpl::load_vector_index_blocks() const {
+   for (const auto &block : segment_meta_->persisted_blocks()) {
+     if (block.type() == BlockType::VECTOR_INDEX ||
+         block.type() == BlockType::VECTOR_INDEX_QUANTIZE) {
+@@ -4521,6 +4535,50 @@
+   return vector_indexer;
+ }
+ 
++Status SegmentImpl::unload_vector_indexers() {
++  std::unique_lock<std::shared_mutex> lock(seg_mtx_);
++  Status first_error = Status::OK();
++  for (auto &[field, indexers] : vector_indexers_) {
++    for (auto &indexer : indexers) {
++      auto s = indexer->close();
++      if (!s.ok() && first_error.ok()) {
++        first_error = s;
++      }
++    }
++  }
++  for (auto &[field, indexers] : quant_vector_indexers_) {
++    for (auto &indexer : indexers) {
++      auto s = indexer->close();
++      if (!s.ok() && first_error.ok()) {
++        first_error = s;
++      }
++    }
++  }
++  vector_indexers_.clear();
++  quant_vector_indexers_.clear();
++  return first_error;
++}
++
++void SegmentImpl::ensure_vector_indexers_loaded(
++    const std::string &field) const {
++  {
++    std::shared_lock<std::shared_mutex> lock(seg_mtx_);
++    if (vector_indexers_.count(field) || quant_vector_indexers_.count(field) ||
++        !segment_meta_->vector_indexed(field)) {
++      return;
++    }
++  }
++  std::unique_lock<std::shared_mutex> lock(seg_mtx_);
++  if (vector_indexers_.count(field) || quant_vector_indexers_.count(field)) {
++    return;
++  }
++  auto s = load_vector_index_blocks();
++  if (!s.ok()) {
++    LOG_WARN("lazy vector index load failed for segment %lld field %s: %s",
++             static_cast<long long>(id()), field.c_str(), s.message().c_str());
++  }
++}
++
+ Status SegmentImpl::init_memory_components() {
+   // Caller holds seg_mtx_ exclusively (Insert paths, recover).
+ 
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -116,6 +116,11 @@
+       const std::unordered_map<std::string, VectorColumnIndexer::Ptr>
+           &quant_vector_indexers = {}) = 0;
+ 
++  // Release in-memory vector indexers; files and meta stay durable and the
++  // getters lazily reload on demand. Used by fresh-bulk rollover builds to
++  // bound build RSS to roughly one segment's working set.
++  virtual Status unload_vector_indexers() = 0;
++
+   virtual bool vector_index_ready(
+       const std::string &column,
+       const IndexParams::Ptr &index_params) const = 0;
