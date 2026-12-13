@@ -1,0 +1,651 @@
+--- a/src/include/zvec/db/options.h
++++ b/src/include/zvec/db/options.h
+@@ -57,6 +57,10 @@
+   bool enable_mmap_;
+   uint32_t max_buffer_size_{DEFAULT_MAX_BUFFER_SIZE};
+   bool enable_wal_{true};
++  // Open may have stopped mid bulk_finish (stats written, sealed marker
++  // not yet): the caller is about to rebuild the index from forward
++  // blocks, so open_reader must not refuse the partial DB.
++  bool allow_interrupted_bulk_fts_{false};
+ };
+ 
+ struct CreateIndexOptions {
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -136,6 +136,13 @@
+     return bulk_mode_;
+   }
+ 
++  // When true, open_reader tolerates stats without the bulk sealed
++  // marker (crash inside bulk_finish). The owner must rebuild the
++  // index from forward data before serving searches.
++  void set_allow_interrupted_seal(bool allow) {
++    allow_interrupted_seal_ = allow;
++  }
++
+   void set_bulk_spill_dir(std::string dir) {
+     bulk_spill_dir_ = std::move(dir);
+   }
+@@ -268,6 +275,7 @@
+   // insert_bulk() enforces single-threaded entry in debug builds.
+   bool bulk_mode_{false};
+   std::atomic<bool> bulk_finished_{false};
++  bool allow_interrupted_seal_{false};
+   std::unordered_map<std::string, std::vector<BulkEntry>> bulk_terms_;
+   std::vector<uint32_t> bulk_positions_;
+   size_t bulk_est_bytes_{0};
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -96,7 +96,8 @@
+   total_docs_.store(stats.total_docs, std::memory_order_release);
+   total_tokens_.store(stats.total_tokens, std::memory_order_release);
+ 
+-  if (bulk_mode_ && !bulk_finished_.load(std::memory_order_acquire)) {
++  if (bulk_mode_ && !bulk_finished_.load(std::memory_order_acquire) &&
++      !allow_interrupted_seal_) {
+     // A bulk segment is only trustworthy once bulk_finish() wrote the
+     // durable completion marker (after merge + statistics + flush). Existing
+     // statistics without the marker mean an interrupted seal: refuse loudly
+--- a/src/db/index/column/fts_column/fts_indexer.h
++++ b/src/db/index/column/fts_column/fts_indexer.h
+@@ -39,7 +39,8 @@
+   // failure.
+   static Ptr CreateAndOpen(const std::string &working_dir,
+                            const FieldSchemaPtrList &fts_fields, bool create,
+-                           bool read_only = false, bool bulk_mode = false);
++                           bool read_only = false, bool bulk_mode = false,
++                           bool allow_interrupted_seal = false);
+ 
+   // Get FtsColumnIndexer by field name.
+   fts::FtsColumnIndexerPtr get(const std::string &field_name) const;
+@@ -85,7 +86,8 @@
+   friend class FtsSealRetryTest;
+ 
+   Status open(const FieldSchemaPtrList &fts_fields, bool create,
+-              bool read_only, bool bulk_mode = false);
++              bool read_only, bool bulk_mode = false,
++              bool allow_interrupted_seal = false);
+ 
+   std::string working_dir_;
+   std::shared_ptr<RocksdbContext> fts_ctx_;
+--- a/src/db/index/column/fts_column/fts_indexer.cc
++++ b/src/db/index/column/fts_column/fts_indexer.cc
+@@ -28,9 +28,11 @@
+ FtsIndexer::Ptr FtsIndexer::CreateAndOpen(const std::string &working_dir,
+                                           const FieldSchemaPtrList &fts_fields,
+                                           bool create, bool read_only,
+-                                          bool bulk_mode) {
++                                          bool bulk_mode,
++                                          bool allow_interrupted_seal) {
+   auto indexer = std::make_shared<FtsIndexer>(working_dir);
+-  auto s = indexer->open(fts_fields, create, read_only, bulk_mode);
++  auto s = indexer->open(fts_fields, create, read_only, bulk_mode,
++                        allow_interrupted_seal);
+   if (!s.ok()) {
+     return nullptr;
+   }
+@@ -38,7 +40,8 @@
+ }
+ 
+ Status FtsIndexer::open(const FieldSchemaPtrList &fts_fields, bool create,
+-                        bool read_only, bool bulk_mode) {
++                        bool read_only, bool bulk_mode,
++                        bool allow_interrupted_seal) {
+   if (fts_fields.empty()) {
+     return Status::OK();
+   }
+@@ -131,6 +134,7 @@
+     if (use_bulk) {
+       indexer->set_bulk_spill_dir(working_dir_ + "/bulk_runs");
+     }
++    indexer->set_allow_interrupted_seal(allow_interrupted_seal);
+     auto ret = indexer->open(field, fts_ctx_.get(), postings_cf, positions_cf,
+                              term_freq_cf, max_tf_cf, doc_len_cf, stat_cf,
+                              use_bulk);
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -229,6 +229,22 @@
+ 
+   virtual Status dump() = 0;
+ 
++  // Deferred seal (W5 step 2): dump_forward() persists the forward blocks
++  // synchronously (the pre-switch durability gate) but leaves the scalar
++  // and FTS indexes unsealed; seal_indexes() finishes them off the write
++  // path. WAL-free bulk segments use this split at rollover; the builder
++  // thread calls seal_indexes(), and scalar/FTS readers trigger it lazily
++  // via ensure on first touch (bulk buffers are not searchable pre-seal).
++  virtual Status dump_forward() = 0;
++  virtual Status seal_indexes() = 0;
++  virtual bool seal_pending() const = 0;
++
++  // Reopen recovery for a persisted segment whose seal never completed
++  // (crash between dump_forward and the builder publish): rebuilds the
++  // scalar and FTS indexes from the persisted forward blocks into fresh
++  // blocks, seals them, and swaps the segment meta. Writable opens only.
++  virtual Status reseal_indexes_from_forward() = 0;
++
+   // Drops the writing forward block under the exclusive segment lock. Callers
+   // must use this instead of meta()->remove_writing_forward_block(): readers
+   // copy that block out of the meta, so an unlocked reset can free it mid-copy.
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -309,6 +309,13 @@
+                           const FtsIndexer::Ptr &new_fts_indexer) override;
+ 
+   Status dump() override;
++  Status dump_forward() override;
++  Status seal_indexes() override;
++  bool seal_pending() const override;
++  Status reseal_indexes_from_forward() override;
++  // Lazy seal for read paths: seals a forward-dumped segment on first
++  // scalar/FTS touch. No-op unless dump_forward() ran and seal has not.
++  void ensure_indexes_sealed() const;
+ 
+   void remove_writing_forward_block() override;
+ 
+@@ -413,7 +420,7 @@
+   Status open_fts_indexers(bool create);
+   Status close_fts_indexers();
+   Status flush_fts_indexers();
+-  Status dump_fts_indexers();
++  Status dump_fts_indexers() const;
+ 
+   Status insert_array_to_invert_indexer(
+       const FieldSchema::Ptr &schema,
+@@ -513,7 +520,12 @@
+   WalFilePtr wal_file_{nullptr};
+   bool has_unflushed_changes_{false};
+ 
+-  bool sealed_{false};
++  // seal_mtx_ serializes seal_indexes() between the rollover builder and
++  // lazy-seal readers; sealed_/forward_dumped_ are guarded by it (reads
++  // also happen lock-free as a fast path, hence mutable).
++  mutable bool sealed_{false};
++  mutable bool forward_dumped_{false};
++  mutable std::mutex seal_mtx_;
+ 
+   // Single lock for all mutable segment state: doc_ids_, the forward stores,
+   // the indexer maps, the column set and the block metadata. Write paths take
+@@ -1739,6 +1751,9 @@
+ 
+ InvertedColumnIndexer::Ptr SegmentImpl::get_scalar_indexer(
+     const std::string &field_name) const {
++  // Bulk scalar buffers are not searchable until sealed (see
++  // dump_forward): a pending segment seals lazily on first touch.
++  ensure_indexes_sealed();
+   if (invert_indexers_) {
+     return (*invert_indexers_)[field_name];
+   }
+@@ -2532,28 +2547,262 @@
+   return Status::OK();
+ }
+ 
+-Status SegmentImpl::dump() {
++Status SegmentImpl::dump_forward() {
+   // Exclusive: flush() below resets memory_store_ and rewrites persist_stores_,
+   // the block metadata and the indexer maps. Lock order matches Insert (the
+   // caller already holds the collection's exclusive write_mtx_).
+   std::lock_guard<std::shared_mutex> lock(seg_mtx_);
+ 
+-  if (sealed_) {
++  if (sealed_ || forward_dumped_) {
+     return Status::NotSupported("Segment has been dumped.");
+   }
+   auto s = flush_locked();
+   CHECK_RETURN_STATUS(s);
+ 
++  forward_dumped_ = true;
++  return Status::OK();
++}
++
++void SegmentImpl::ensure_indexes_sealed() const {
++  if (sealed_ || !forward_dumped_) {
++    return;
++  }
++  // Serialize with the rollover builder: whoever loses this race waits
++  // and then observes sealed_ == true. Lock order seal_mtx_ -> seg_mtx_
++  // matches seal_pending(); no path takes seg_mtx_ then seal_mtx_.
++  std::lock_guard seal_lock(seal_mtx_);
++  if (sealed_) {
++    return;
++  }
++  std::lock_guard<std::shared_mutex> lock(seg_mtx_);
+   if (invert_indexers_) {
+-    s = invert_indexers_->seal();
+-    CHECK_RETURN_STATUS(s);
++    auto s = invert_indexers_->seal();
++    if (!s.ok()) {
++      LOG_ERROR("deferred scalar seal failed for segment[%d]: %s", id(),
++                s.message().c_str());
++      return;
++    }
++  }
++  auto s = dump_fts_indexers();
++  if (!s.ok()) {
++    LOG_ERROR("deferred FTS seal failed for segment[%d]: %s", id(),
++              s.message().c_str());
++    return;
+   }
++  sealed_ = true;
++}
+ 
+-  s = dump_fts_indexers();
++Status SegmentImpl::seal_indexes() {
++  if (sealed_) {
++    return Status::OK();
++  }
++  if (!forward_dumped_) {
++    return Status::InternalError(
++        "seal_indexes before dump_forward on segment[", id(), "]");
++  }
++  ensure_indexes_sealed();
++  if (!sealed_) {
++    return Status::InternalError("deferred seal failed on segment[", id(),
++                                 "]");
++  }
++  return Status::OK();
++}
++
++bool SegmentImpl::seal_pending() const {
++  std::lock_guard seal_lock(seal_mtx_);
++  return forward_dumped_ && !sealed_;
++}
++
++Status SegmentImpl::dump() {
++  auto s = dump_forward();
+   CHECK_RETURN_STATUS(s);
++  return seal_indexes();
++}
+ 
+-  sealed_ = true;
++Status SegmentImpl::reseal_indexes_from_forward() {
++  if (options_.read_only_) {
++    return Status::InternalError(
++        "reseal_indexes_from_forward on read-only segment[", id(), "]");
++  }
++  if (!segment_meta_->writing_forward_block().has_value()) {
++    // Not a pending segment (normal persisted meta): nothing to do.
++    return Status::OK();
++  }
++  // Crash window recovery: dump_forward persisted the segment (empty
++  // writing block still in meta) but the builder seal never finished, so
++  // the on-disk scalar/FTS DBs are partial (lost bulk buffers / spill
++  // tail). Rebuild both from the persisted forward blocks into fresh
++  // blocks — the same scan replay create_*_index uses — seal, and swap
++  // the meta (writing block cleared) in one step. Partial dirs are
++  // discarded whole, never merged into.
++  auto new_meta = std::make_shared<SegmentMeta>(*segment_meta_);
++  new_meta->remove_writing_forward_block();
+ 
++  InvertedIndexer::Ptr new_invert_indexer;
++  {
++    std::vector<FieldSchema> fields;
++    std::vector<std::string> field_names;
++    for (const auto &field : collection_schema_->forward_fields()) {
++      if (field->index_type() == IndexType::INVERT) {
++        fields.push_back(*field);
++        field_names.push_back(field->name());
++      }
++    }
++    if (!fields.empty()) {
++      auto block_id = allocate_block_id();
++      auto new_path = FileHelper::MakeInvertIndexPath(path_, id(), block_id);
++      new_invert_indexer = InvertedIndexer::CreateAndOpen(
++          collection_schema_->name(), new_path, true, fields, false, false);
++      if (!new_invert_indexer) {
++        FileHelper::RemoveDirectory(new_path);
++        return Status::InternalError(
++            "reseal: failed to create scalar indexer for segment[", id(),
++            "]");
++      }
++      auto reader = scan(field_names);
++      if (reader == nullptr) {
++        FileHelper::RemoveDirectory(new_path);
++        return Status::InternalError("reseal: forward scan failed");
++      }
++      int accu_doc_count = 0;
++      while (true) {
++        auto batch = reader->Next();
++        if (!batch.ok()) {
++          FileHelper::RemoveDirectory(new_path);
++          return Status::InternalError("reseal: scan next failed");
++        }
++        auto batch_value = batch.ValueOrDie();
++        if (!batch_value) {
++          break;
++        }
++        auto s = SegmentHelper::ReduceScalarIndex(new_invert_indexer,
++                                                  batch_value, accu_doc_count);
++        if (!s.ok()) {
++          FileHelper::RemoveDirectory(new_path);
++          return s;
++        }
++        accu_doc_count += batch_value->num_rows();
++      }
++      auto s = new_invert_indexer->seal();
++      if (!s.ok()) {
++        FileHelper::RemoveDirectory(new_path);
++        return s;
++      }
++      new_meta->remove_scalar_index_block();
++      BlockMeta block;
++      block.set_id(block_id);
++      block.set_type(BlockType::SCALAR_INDEX);
++      block.set_columns(field_names);
++      new_meta->add_persisted_block(block);
++    }
++  }
++
++  FtsIndexer::Ptr new_fts_indexer;
++  {
++    auto fts_fields = collection_schema_->fts_fields();
++    if (!fts_fields.empty()) {
++      auto block_id = allocate_block_id();
++      auto new_path = FileHelper::MakeFtsIndexPath(seg_path_, block_id);
++      new_fts_indexer = FtsIndexer::CreateAndOpen(new_path, fts_fields, true,
++                                                  false, true);
++      if (!new_fts_indexer) {
++        FileHelper::RemoveDirectory(new_path);
++        return Status::InternalError(
++            "reseal: failed to create FTS indexer for segment[", id(), "]");
++      }
++      std::vector<std::string> field_names;
++      for (const auto &field : fts_fields) {
++        field_names.push_back(field->name());
++      }
++      auto reader = scan(field_names);
++      if (reader == nullptr) {
++        FileHelper::RemoveDirectory(new_path);
++        return Status::InternalError("reseal: forward scan failed");
++      }
++      uint32_t seg_doc_id = 0;
++      while (true) {
++        auto batch = reader->Next();
++        if (!batch.ok()) {
++          FileHelper::RemoveDirectory(new_path);
++          return Status::InternalError("reseal: scan next failed");
++        }
++        auto batch_value = batch.ValueOrDie();
++        if (!batch_value) {
++          break;
++        }
++        for (const auto &name : field_names) {
++          auto col_idx = batch_value->schema()->GetFieldIndex(name);
++          if (col_idx < 0) {
++            continue;
++          }
++          auto string_array = std::static_pointer_cast<arrow::StringArray>(
++              batch_value->column(col_idx));
++          uint32_t row_id = seg_doc_id;
++          for (int64_t i = 0; i < string_array->length(); ++i) {
++            if (!string_array->IsNull(i)) {
++              auto s = new_fts_indexer->insert(
++                  name, row_id, string_array->GetString(i));
++              if (!s.ok()) {
++                FileHelper::RemoveDirectory(new_path);
++                return s;
++              }
++            }
++            ++row_id;
++          }
++        }
++        seg_doc_id += batch_value->num_rows();
++      }
++      auto s = new_fts_indexer->seal_all();
++      if (!s.ok()) {
++        FileHelper::RemoveDirectory(new_path);
++        return s;
++      }
++      s = new_fts_indexer->flush();
++      if (!s.ok()) {
++        FileHelper::RemoveDirectory(new_path);
++        return s;
++      }
++      new_meta->remove_fts_index_block();
++      BlockMeta block;
++      block.set_id(block_id);
++      block.set_type(BlockType::FTS_INDEX);
++      new_meta->add_persisted_block(block);
++    }
++  }
++
++  InvertedIndexer::Ptr old_invert_indexer;
++  FtsIndexer::Ptr old_fts_indexer;
++  std::string old_invert_dir;
++  std::string old_fts_dir;
++  {
++    std::lock_guard<std::shared_mutex> lock(seg_mtx_);
++    if (new_invert_indexer && invert_indexers_) {
++      old_invert_indexer = invert_indexers_;
++      old_invert_dir = old_invert_indexer->working_dir();
++    }
++    if (new_invert_indexer) {
++      invert_indexers_ = new_invert_indexer;
++    }
++    if (new_fts_indexer && fts_indexer_) {
++      old_fts_indexer = fts_indexer_;
++      old_fts_dir = old_fts_indexer->working_dir();
++    }
++    if (new_fts_indexer) {
++      fts_indexer_ = new_fts_indexer;
++    }
++    segment_meta_ = new_meta;
++    sealed_ = true;
++    forward_dumped_ = true;
++  }
++  old_invert_indexer.reset();
++  old_fts_indexer.reset();
++  if (!old_invert_dir.empty()) {
++    FileHelper::RemoveDirectory(old_invert_dir);
++  }
++  if (!old_fts_dir.empty()) {
++    FileHelper::RemoveDirectory(old_fts_dir);
++  }
++  fresh_persist_block_offset();
+   return Status::OK();
+ }
+ 
+@@ -5166,7 +5415,7 @@
+         auto fts_path = FileHelper::MakeFtsIndexPath(seg_path_, block.id());
+         fts_indexer_ = FtsIndexer::CreateAndOpen(
+             fts_path, collection_schema_->fts_fields(), false,
+-            options_.read_only_);
++            options_.read_only_, false, options_.allow_interrupted_bulk_fts_);
+         if (!fts_indexer_) {
+           return Status::InternalError("open_fts_indexers: open failed at [",
+                                        fts_path, "]");
+@@ -5212,7 +5461,7 @@
+   return Status::OK();
+ }
+ 
+-Status SegmentImpl::dump_fts_indexers() {
++Status SegmentImpl::dump_fts_indexers() const {
+   if (!has_fts_ || !fts_indexer_) {
+     return Status::OK();
+   }
+@@ -5221,6 +5470,9 @@
+ 
+ fts::FtsColumnIndexerPtr SegmentImpl::get_fts_indexer(
+     const std::string &field_name) const {
++  // Bulk FTS postings reach the DB only at seal (bulk_finish): seal
++  // lazily before handing out the indexer for search or compaction.
++  ensure_indexes_sealed();
+   if (!fts_indexer_) {
+     return nullptr;
+   }
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -1065,6 +1065,10 @@
+     return Status::OK();
+   }
+ 
++  // The phase-1 switch may have enqueued a deferred segment after the
++  // entry drain; settle it before phase 2 tasks snapshot/build it.
++  drain_rollover_builds();
++
+   // Phase 2: lock-free optimize. Readers and writers proceed freely.
+   auto delete_store_clone = delete_store_->clone();
+   // BUILD_INDEXES must not turn into a compaction: after a large delete the
+@@ -2208,8 +2212,18 @@
+   if (writing_segment_->doc_count() == 0) {
+     return writing_segment_->flush();
+   }
++  auto rolled_segment = writing_segment_;
+ 
+-  auto s = writing_segment_->dump();
++  // WAL-free bulk segments defer the scalar/FTS seal to the rollover
++  // builder (W5 step 2): dump_forward persists forward blocks now, the
++  // seal happens off the write path, and the writing block stays in the
++  // published meta as the pending-seal sentinel until the builder
++  // publishes the sealed meta. Crash in between reopens through
++  // reseal_indexes_from_forward. WAL/read-only modes keep the classic
++  // synchronous dump().
++  const bool deferred_seal = !options_.enable_wal_ && !options_.read_only_;
++  auto s = deferred_seal ? writing_segment_->dump_forward()
++                         : writing_segment_->dump();
+   CHECK_RETURN_STATUS(s);
+ 
+   s = segment_manager_->add_segment(writing_segment_);
+@@ -2229,7 +2243,9 @@
+ 
+   Version version = version_manager_->get_current_version();
+   auto writing_segment_meta = writing_segment_->meta();
+-  writing_segment_->remove_writing_forward_block();
++  if (!deferred_seal) {
++    writing_segment_->remove_writing_forward_block();
++  }
+   s = version.add_persisted_segment_meta(writing_segment_meta);
+   CHECK_RETURN_STATUS(s);
+ 
+@@ -2242,6 +2258,13 @@
+   s = version_manager_->flush();
+   CHECK_RETURN_STATUS(s);
+ 
++  // Every deferred switch enqueues its segment here, not at call sites:
++  // the optimize() phase-1 switch (no bulk-insert caller) must seal too,
++  // or the segment stays pending in the persisted meta forever.
++  if (deferred_seal) {
++    enqueue_rollover_build(rolled_segment);
++  }
++
+   return Status::OK();
+ }
+ 
+@@ -2249,11 +2272,17 @@
+   // WAL-free writable collections are fresh bulk builds (see the matching
+   // condition in segment.cc). Other modes keep the seal-time build.
+   if (options_.enable_wal_ || options_.read_only_ || !segment ||
+-      segment->doc_count() == 0 || segment->all_vector_index_ready()) {
++      segment->doc_count() == 0 ||
++      (!segment->seal_pending() && segment->all_vector_index_ready())) {
+     return;
+   }
+   {
+     std::unique_lock lock(rollover_build_mtx_);
++    for (auto &queued : rollover_build_queue_) {
++      if (queued == segment) {
++        return;
++      }
++    }
+     // Bound the backlog by waiting for the builder to pop. Popping needs
+     // only this mutex (never the collection write lock the inserter holds),
+     // so the wait cannot deadlock against the builder's cold publish.
+@@ -2325,8 +2354,47 @@
+ 
+ Status CollectionImpl::build_and_publish_rolled_segment(
+     const Segment::Ptr &segment) {
+-  if (!segment || segment->doc_count() == 0 ||
+-      segment->all_vector_index_ready()) {
++  if (!segment || segment->doc_count() == 0) {
++    return Status::OK();
++  }
++  if (segment->seal_pending()) {
++    // Deferred scalar/FTS seal (W5 step 2), off the write path. Readers
++    // may have lazy-sealed already; seal_indexes() is idempotent. On
++    // failure the segment stays pending (writing block in meta): lazy
++    // readers retry, and a writable reopen rebuilds from forward.
++    auto seal_status = segment->seal_indexes();
++    if (!seal_status.ok()) {
++      LOG_WARN("rollover seal for segment %lld deferred: %s",
++               static_cast<long long>(segment->id()),
++               seal_status.message().c_str());
++      return Status::OK();
++    }
++    segment->remove_writing_forward_block();
++    {
++      std::unique_lock schema_lock(schema_handle_mtx_);
++      std::lock_guard write_lock(write_mtx_);
++      Version version = version_manager_->get_current_version();
++      auto s = version.update_persisted_segment_meta(segment->meta());
++      if (s.ok()) {
++        version.set_next_segment_id(segment_id_allocator_.load());
++        s = version_manager_->apply(version);
++      }
++      if (s.ok()) {
++        ++rollover_publishes_since_flush_;
++        if (rollover_publishes_since_flush_ >= 8) {
++          s = version_manager_->flush();
++          if (s.ok()) {
++            rollover_publishes_since_flush_ = 0;
++          }
++        }
++      }
++      if (!s.ok()) {
++        LOG_WARN("rollover seal publish for segment %lld failed: %s",
++                 static_cast<long long>(segment->id()), s.message().c_str());
++      }
++    }
++  }
++  if (segment->all_vector_index_ready()) {
+     return Status::OK();
+   }
+   // Concurrency 0 = config default pool, same as the seal path's default.
+@@ -2844,17 +2912,47 @@
+   SegmentOptions seg_options;
+   seg_options.read_only_ = true;
+   seg_options.enable_mmap_ = options_.enable_mmap_;
++  bool resealed_any = false;
+   for (size_t i = 0; i < segment_metas.size(); ++i) {
++    // Pending-seal sentinel (W5 step 2): a persisted meta still carrying
++    // its (empty) writing block means crash between dump_forward and
++    // the builder seal publish. Writable opens rebuild scalar+FTS from
++    // forward blocks before serving; read-only opens cannot repair, so
++    // they fail loudly instead of serving partial indexes.
++    const bool pending_seal =
++        segment_metas[i]->writing_forward_block().has_value();
++    if (pending_seal && options_.read_only_) {
++      return Status::InternalError(
++          "collection has segment[", segment_metas[i]->id(),
++          "] with pending seal; reopen writable to reseal it");
++    }
++    seg_options.read_only_ = pending_seal ? options_.read_only_ : true;
++    seg_options.allow_interrupted_bulk_fts_ = pending_seal;
+     auto segment = Segment::Open(path_, *schema_, *segment_metas[i], id_map_,
+                                  delete_store_, version_manager_, seg_options);
+     if (!segment) {
+       return segment.error();
+     }
++    if (pending_seal) {
++      auto s = segment.value()->reseal_indexes_from_forward();
++      CHECK_RETURN_STATUS(s);
++      Version version = version_manager_->get_current_version();
++      s = version.update_persisted_segment_meta(segment.value()->meta());
++      CHECK_RETURN_STATUS(s);
++      s = version_manager_->apply(version);
++      CHECK_RETURN_STATUS(s);
++      resealed_any = true;
++    }
+ 
+     segment_manager_->add_segment(segment.value());
+   }
++  if (resealed_any) {
++    auto s = version_manager_->flush();
++    CHECK_RETURN_STATUS(s);
++  }
+ 
+   seg_options.read_only_ = options_.read_only_;
++  seg_options.allow_interrupted_bulk_fts_ = false;
+   seg_options.max_buffer_size_ = options_.max_buffer_size_;
+ 
+   // recover writing segment
