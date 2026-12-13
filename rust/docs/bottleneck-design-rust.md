@@ -97,3 +97,11 @@ Phần này chỉ nối thêm; không sửa các dòng trên (kể cả cập nh
 - **P1/P2 vẫn chưa triển khai** — session này không đụng vào thiết kế khoá/generation; query-30s (P2) giữ nguyên chẩn đoán ở trên: reader admission bị write-intent lock giữ suốt rebuild, chưa có generation-pinned read. Không tăng timeout như cách chữa.
 - **P3 giữ nguyên** quyết định cũ (builder rollover + cap).
 - **E2E đầy đủ mới nhất vẫn là run21** (SDK 0031). SDK 0032/0033 mới kiểm chứng bằng harness nhỏ (entities 1.140 đúng tuyệt đối trên cả ba lần build, search parity) + suite `zvec-rust`/`zg-engine`, chưa chạy e2e gate 8 phút trên 0033 — việc này còn mở cùng W5/W6/F6 trong `PLAN.md` mục closure.
+
+## Cập nhật sau e2e run22 trên SDK 0033 (2026-12-13 tối, session fix)
+
+Chỉ nối thêm, giữ nguyên các dòng trên.
+
+- **E2E run22 PASS trên dist 0033** (`runtime_starvation::real_workspaces_co_resident`, release, `/tmp/zgprof-e2e-run22/test.log`): rebuild HIS_EMR pass 278,9s, 13.912 file / **398.412 entities**, 41 query co-resident không rỗng (p50 5,65s, max 15,5s — không chạm timeout 30s lần này), wake p99 2.987µs. Test binary resolve đúng dist (`810b29da…`).
+- **Không tương đương trực tiếp với run21**: run21 quét 26.170 file / 1.166.508 entities; `git ls-files` hiện tại của HIS_EMR vẫn 25.986 file nên khác biệt nằm ở phạm vi quét tại thời điểm chạy (scan rules/tree lúc đó; manifest workspace đã bị run22 ghi đè nên không đối chiếu ngược được). Con số entities của run22 chỉ đúng trong phạm vi quét của chính nó (`zg --status`: 13.911/13.912 file, 1 file failed).
+- P1/P2/query-30s và kết luận P3 giữ nguyên như trên; run22 không đo riêng đóng góp của 0032/0033 nên không dùng để xếp hạng patch.

@@ -44,7 +44,9 @@ the SDK atomically via rename. Remaining risk is operational: do not run
 concurrent cargo invocations on one `CARGO_TARGET_DIR`. See
 `rust/docs/unpushed-series-audit-20261213.md` §7); the residual F3 branches that cannot be
 exercised from Rust (preflight `multi_get`-failure `has()` fallback, FTS
-mid-term flush); and a full e2e gate run on the current SDK. W4 was
+mid-term flush); a full e2e gate run on the current SDK was completed the same evening
+(run22 PASS on 0033; scope differs from run21, see bottleneck-design).
+W4 was
 rechecked on 2026-12-13 evening: 74 GB free (84% used, btrfs metadata 75.7%)
 — better than the 96% at run18, still fairly full; operational only.
 
