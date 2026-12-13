@@ -1,5 +1,8 @@
 # Rust engine refactor — audit and target architecture (proposal)
 
+> Historical baseline (2026-12-09). For the current first slice, file-size
+> guidance, and what is in scope now, see the [active plan](../../PLAN.md).
+
 Status: **REVISED AFTER OWNER REVIEW** — architecture settled, implementation
 authorised to proceed phase by phase with per-phase reporting.
 Baseline: `main` @ `8af37aa5`, working tree **dirty** (see §0).

@@ -1,5 +1,7 @@
 # 15 — RAG architecture audit and implementation plan
 
+> Historical research snapshot. For current work on `main`, use the [Pipeline v2 implementation plan](implementation-plan.md) and its [decision gates](implementation-plan.md#decision-gates).
+
 **Date:** 2026-11-28 · **Status:** PROPOSED — audit complete, **no implementation authorized**
 **Inputs:** [11 spec](11-PRODUCT-ARCHITECTURE-SPEC.md), [12 external refs](12-EXTERNAL-TOOLS-REFERENCE.md), [13 answerability](13-RAG-ANSWERABILITY-20261128.md), [14 alignment](14-ARCHITECTURE-ALIGNMENT-AND-DECISIONS.md), `SOURCE-REGISTER-DELTA.md`.
 

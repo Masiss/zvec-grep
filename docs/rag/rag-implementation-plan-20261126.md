@@ -1,5 +1,7 @@
 # RAG implementation and qualification plan — 2026-11-26
 
+> Historical research snapshot. For current work on `main`, use the [Pipeline v2 implementation plan](implementation-plan.md) and its [decision gates](implementation-plan.md#decision-gates).
+
 ## Current checkpoint
 
 - Local binary/daemon: clean `6b6f294`; default RAG behavior unchanged.

@@ -1,14 +1,10 @@
 # RAG evidence cho agent — thiết kế nâng cấp zvec-grep
 
-**Ngày:** 2026-10-28. **Trạng thái:** mục tiêu sản phẩm đã chốt với owner; thiết kế/API/budget dưới đây là **PROPOSED**, chưa được implement hoặc benchmark. Request hiện tại chỉ cho phép lập tài liệu, không chạy indexing, database, migration hay workload mới.
+**Cập nhật 2026-12-13.** [Kế hoạch Pipeline v2](implementation-plan.md) là điểm vào triển khai trên `main`. Xem [các nhánh và gate](implementation-plan.md#decision-gates) để quyết định khi nào đổi cách làm. Đây là thiết kế, chưa phải kết quả benchmark hay thông báo phát hành.
 
-## Đọc theo thứ tự
-
-1. Tài liệu này: scope, kiến trúc, evidence contract và vòng tự kiểm chứng.
-2. [Implementation plan](implementation-plan.md): R0–R6, từng phase có hướng xử lý, deliverable, gate và fallback.
-3. [HRM2.0 pilot](hrm2-pilot.md): source đã đọc, các câu hỏi/gold cần đóng băng và giới hạn bằng chứng.
-
-Plan này mở nhánh retrieval/evidence của [optimization roadmap](../technical/optimization-upgrade-plan-20261027.md), không thay đổi gate của nhánh M4. Không cần M4 production GO để làm evidence retrieval; cũng không được dùng plan RAG để retry operation đã safety stop.
+1. Kiểm chứng index hiện tại → RAG xác định bằng exact/FTS → evidence khớp byte nguồn.
+2. Chỉ mở rộng câu hỏi quan hệ bằng BFS có hướng, giới hạn chi phí; dùng SQLite khi tra ngược theo nhu cầu không đủ. HNSW là nhánh tìm vector riêng, không phải graph mã nguồn.
+3. [HRM2.0 pilot](hrm2-pilot.md) mô tả ca nghiệp vụ; [spec](11-PRODUCT-ARCHITECTURE-SPEC.md) và [ADR](adr/README.md) giữ ràng buộc. [Nghiên cứu pipeline](pipeline/README.md) là lịch sử, không phải baseline hiện tại.
 
 ## 1. Những gì owner đã chốt
 
@@ -30,18 +26,18 @@ Plan này mở nhánh retrieval/evidence của [optimization roadmap](../technic
 - Không kết nối DB, đọc dữ liệu nhân viên thật, chạy stored procedure, build/MSBuild/restore hoặc thực thi code của repo để suy ra behavior.
 - Không đảm bảo danh sách ảnh hưởng đầy đủ tuyệt đối; không suy live deployment từ một SQL script có trong Git.
 - Không thêm local generative model, graph database/server, background LLM enrichment, framework orchestration hoặc model reranker mới.
-- Không đổi default embedding/tokenizer/index format; không biến M4 thành dependency; không cutover TypeScript → Rust trong task này.
+- Không đổi default embedding/tokenizer/index format; không biến M4 thành dependency; không yêu cầu thay runtime đang cài.
 - Không xây full compiler/dataflow analyzer cho mọi ngôn ngữ. C#/EF6/T-SQL là adapter đầu tiên; các ngôn ngữ khác giữ search hiện có.
 
 ## 2. Hiện có và phần thiếu
 
-Đối chiếu với [retrieval](../technical/retrieval.md), [Rust architecture](../../rust/ARCHITECTURE.md) và code hiện tại:
+Đối chiếu [Rust architecture](../../rust/ARCHITECTURE.md) với `main@f2fa677a`:
 
 | Có thể tái sử dụng | Còn phải bổ sung/kiểm chứng |
 |---|---|
 | FTS/vector/hybrid, query groups, filtering, direct grep | Scope theo project/version/build inclusion; không chỉ path trùng tên. |
-| Context snippets, `ContentRange`, `content_range`, metadata, freshness | Evidence ID gắn file hash/range và validation giữa các lượt. |
-| Scanner, file admission, local model/runtime | C# structural parsing; adapter hiện chưa có C# grammar, SQL chủ yếu text fallback. |
+| [Evidence API](../../rust/crates/zg-engine/src/api/evidence.rs), `ContentRange`, SHA-256 và revalidation | Nối recall với byte range gốc, kiểm scope và hash xuyên lần cập nhật. |
+| Scanner, file admission, [adapter C#](../../rust/crates/zg-engine/src/extraction/code/adapter.rs) | Fact C#/SQL hiện ở [test](../../rust/crates/zg-engine/src/extraction/tests/rag_candidate/mod.rs); chưa có producer graph trong production. |
 | Indexed recall, hydration, MCP/CLI/daemon | Typed relations, EF6 receiver/DbSet resolution, SQL read/write/procedure facts. |
 | Existing retrieval evaluation | Gold cho field/table/conditional dataflow, false-link và unknown handling; file hit/nDCG không đủ. |
 
@@ -52,7 +48,7 @@ Parser/chunker rã source; embedding model tạo vector cho indexing/query recal
 ```text
 Repo source + project manifests + selected SQL definitions
       │ explicit, read-only scope
-      ├─ existing indexing / lexical + vector retrieval ─── seed files/symbols
+      ├─ index hiện có / path + symbol + FTS ───────────── seed files/symbols
       └─ on-demand C#/SQL fact extraction ──────────────── bounded relation lookup
                                │
                  evidence assembler + source validator
@@ -67,13 +63,13 @@ Repo source + project manifests + selected SQL definitions
 
 ### Đường mặc định
 
-1. Tận dụng search và direct grep tìm seed, không quét toàn repo mỗi query.
+1. Dùng path, symbol, FTS và literal trong scope để tìm seed, không gọi embedder trong chế độ deterministic.
 2. Parse C# có cấu trúc theo file cần thiết; reuse một parser worker, cache có giới hạn. Đọc `.csproj` như dữ liệu XML, không evaluate MSBuild.
 3. Resolve quan hệ chỉ khi có đủ receiver/type/project evidence; còn ambiguous thì giữ candidate.
 4. Mở rộng từng bước có cap; hydrate source theo batch, deduplicate trước khi gửi agent.
 5. Validate lại evidence file hash/scope/range trước final answer. Nguồn thay đổi → refresh đúng nhánh hoặc kết luận stale/PARTIAL.
 
-**Không materialize whole-repo graph vào RAM.** V1 bắt đầu on-demand. Chỉ thêm embedded SQLite sidecar/reverse index nếu R3 chứng minh on-demand không đạt coverage/cost; không thêm service. Xem nhánh thay thế trong [plan](implementation-plan.md).
+**Không nạp graph toàn repo vào RAM.** Bắt đầu bằng quan hệ tính theo nhu cầu. Store SQLite có sẵn nhưng đang tắt; chỉ xét dùng lại sau [gate S](implementation-plan.md#decision-gates). Không thêm service.
 
 ### Phân chia trách nhiệm
 
@@ -85,7 +81,7 @@ Repo source + project manifests + selected SQL definitions
 
 Self-review không phải “hỏi lại LLM nhiều lần đến khi đồng ý”. Mỗi lượt bổ sung phải chỉ ra một missing evidence cụ thể; không có information gain thì dừng.
 
-## 4. Evidence contract V1 — proposed, không phải API đã tồn tại
+## 4. Evidence contract V1 — phần mở rộng đề xuất trên EvidencePack hiện có
 
 ### Thuật ngữ
 
@@ -150,7 +146,7 @@ Tên MCP dự kiến là `zvec_grep_relations`, `zvec_grep_evidence`; **chưa c�
 
 Default pilot đề xuất: **tối đa 3 rounds / 6 tool calls**, có batch; max depth 6 toàn investigation, mỗi expansion ≤2 hops; 128 nodes / 256 edges / 32 file reads toàn investigation; final pack ≤24 KiB UTF-8 source excerpts, cumulative tool content ≤64 KiB. Progress/counter metadata không được dùng để lén chuyển cả file. Budget được caller/session ledger cộng dồn, không reset bằng mỗi request mới.
 
-Ưu tiên lexical/exact lookup khi đã có symbol/table, vector chỉ dùng cho semantic discovery; query embedding cache có giới hạn, không query-rewrite bằng local LLM. Không gọi lại query tương tự chỉ để “tự tin hơn”. Core có hard request caps; agent runner/adapter thực thi session caps. Nếu host agent không enforce loop ledger, không claim loop bounded chỉ dựa prompt.
+Ưu tiên lexical/exact lookup khi đã có symbol/table, vector chỉ dùng cho semantic discovery khi opt-in; query embedding cache có giới hạn, không query-rewrite bằng local LLM. Không gọi lại query tương tự chỉ để “tự tin hơn”. Core có hard request caps; agent runner/adapter thực thi session caps. Nếu host agent không enforce loop ledger, không claim loop bounded chỉ dựa prompt.
 
 Trước final answer, checklist:
 
@@ -171,8 +167,6 @@ Pilot targets đề xuất, cần freeze tại R0 trước measurement: một pa
 
 ## 7. Integration và trạng thái
 
-Đề xuất Rust-first, opt-in capability để không nhân đôi implementation trong lúc đang thu gọn/rewrite. TypeScript vẫn là compatibility oracle cho surfaces hiện có; giữ APIs cũ và không tự đổi installed runtime. Nếu cần TS extension trước Rust cutover, đó là scope/release decision riêng tại R6.
-
-Các nguồn code và thay đổi dự kiến được map trong [plan](implementation-plan.md). Không sửa storage lock/publication để làm RAG trong khi nhánh native-lock đang điều tra. Bất kỳ incompatible extraction/index/schema change nào phải có version/migration/rebuild decision riêng; sidecar/on-demand MVP không mặc nhiên được quyền sửa index hiện có.
+Triển khai trong Rust engine, sau đó mới nối CLI/daemon/MCP theo capability opt-in. Giữ API hiện có và runtime đang cài. Thay đổi extraction/index/schema không tương thích phải có quyết định version, migration và rebuild riêng. Không cần sửa native HNSW để thử graph mã nguồn.
 
 **Kết quả mong muốn:** agent tìm được một chain có evidence đáng tin với ít source đọc hơn, tự phát hiện thiếu bằng chứng trước final answer, và nói rõ giới hạn — không phải một hệ thống local “tự suy nghĩ” tốn thêm model/CPU.

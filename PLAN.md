@@ -1,0 +1,81 @@
+# Plan: Rust architecture and staged refactor
+
+## Active plan — first refactor slice (2026-12-13)
+
+Baseline: `f2fa677a`. This revision updates the plan and architecture only;
+implementation is not part of this documentation change.
+
+- **Keep** the crate graph and the engine's top-level folder boundaries. Fix
+  the navigation map before moving code. See [where to start](rust/ARCHITECTURE.md#where-to-start).
+- **Size guideline for new or meaningfully changed production modules:** aim for
+  **~300 physical lines**; review cohesion above **400**; explain why a new or
+  growing file should stay above **600**. These are review prompts, not CI
+  limits or a mandate to split existing files. Move large inline test suites to
+  named test modules when helpful; do not create `helpers.rs` or widen visibility
+  just to meet a count. Keep a cohesive coordinator intact if splitting it would
+  hide lock, cancellation, or failure ordering.
+- **First code PR (proposed):** extract retry classification/backoff,
+  cancellation-aware waits, scheduler and permit ownership from
+  [`indexing/pipeline.rs`](rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs#L3510)
+  into a private `embedding_control.rs` under `indexing/`. The existing cluster
+  is about 326 lines before imports/tests; do not split its policy just for 300.
+  Keep task submission and `FuturesUnordered<JoinHandle<…>>` draining with the
+  coordinator; keep commit order, error propagation, concurrency/backpressure
+  and storage/native behavior unchanged. Check all related call sites before moving.
+- **Acceptance for that PR:** run focused retry/cancel/permit tests and the
+  pipeline failure/drain tests, then the indexing suite with the intended native
+  SDK. Compare navigation before/after using: *who acquires/releases a permit?*
+  *who drains on failure/cancel?* *what happens to other flushes when one fails?*
+  Record correctness, files opened and whether the answer connects the entry
+  point, failure branch and test. A smaller file count alone is not success.
+- **Next only after review:** consider extracting `CommitSink` with its queue,
+  limits, ordered completion and drain together. No new crate, broad rename,
+  SDK change, write batching or lock redesign in these code-move slices. Track
+  performance work separately in [bottleneck design](rust/docs/bottleneck-design-rust.md).
+
+## Completed work — architecture/source-tree artifact
+
+## Context
+The requested scope is the Rust workspace under `rust/`. The owner clarified that the repository does not yet have the detailed architecture they need. The existing `rust/ARCHITECTURE.md` is only a high-level reference; it is not the deliverable and will not be treated as a substitute. Create a new source-grounded architecture that explains how the actual folders, files, crates, and runtime flows fit together, and where the growing codebase's complexity sits.
+
+The current tracked scope is 836 paths under `rust/`, including 348 tracked Rust source files; an initial line-count scan found 43 Rust files at or above 1,000 lines. These counts are navigation/planning evidence, not quality judgments. The HTML should list the full tracked tree, give responsibility notes for each Rust module/file, and inspect responsibility boundaries rather than equating line count with bad design.
+
+## Approach
+Create one standalone, detailed HTML architecture document—not just a crate diagram or a rendered copy of the current Markdown—with these linked levels:
+
+1. **Workspace map:** all top-level Rust project folders and tracked files, with cache/build artifacts excluded; explain what `crates/`, `scripts/`, `docs/`, `compat/`, and workspace/config files contain; point to `native/` at the repository root.
+2. **Crate map:** every workspace crate, its purpose, main public entry point, direct internal dependencies, and inbound/outbound dependency relationships.
+3. **Folder/file catalog:** a searchable/collapsible tree listing all tracked project paths. Describe every source module/file at least at responsibility level; give more detailed breakdowns for key entry points, cross-cutting files, tests, and large files. Link descriptions to source path and line anchors where useful.
+4. **Runtime architecture:** trace the main CLI and daemon request paths through transports, engine API/services, indexing/retrieval, model runtime, workspace and native storage. Separate compile-time crate dependencies from runtime calls/data flow; show ownership, persistence, and relevant concurrency/error handoffs.
+5. **Complexity/refactor view:** accurately classify large files, explain the responsibility clusters and coupling/seams of the highest-impact implementation files, identify test/contract evidence, then recommend a small staged refactor with explicit behavior, durability/concurrency, performance/resource, and maintainability acceptance criteria. No rewrite mandate or arbitrary line-count limit.
+
+Use Archify's native explainer/architecture/tree facilities. Prefer Rust Code Analysis in offline mode if its helper dependencies are cached; otherwise do not fetch/install dependencies—perform direct source/manifests/tests inspection and state the analysis limitation. Treat old architecture docs and checkpoints only as leads; verify every important claim in the current checkout. Label confirmed facts, inferences, and proposed changes distinctly.
+
+## Files from the original artifact scope
+- Planned deliverable: `rust/rust-architecture.html`.
+- Planning file: `PLAN.md`.
+- No Rust implementation was part of that artifact task.
+
+## Reuse
+- `rust/ARCHITECTURE.md`: high-level orientation only; verify and extend from implementation.
+- `rust/Cargo.toml`, `rust/crates/*/Cargo.toml`: workspace membership/features/dependencies.
+- `rust/crates/*/src/`, crate tests, and repository-root `native/`: actual module tree, entry points, implementation, tests, and native integration.
+- Recent source changes to verify include commits `2f00edd7` (native bulk writes outside store lock), `eb13f810` (owned embedding tasks), `f16f742c` (single-writer contract), and `644b78a0` (FFI/storage optimization); inspect current code, not commit summaries alone.
+- `rust/docs/arena-native-checkpoint-20261212.md` and `rust/docs/refactor-checkpoint-20261209-night.md`: historical/current-work leads; verify against current source and Git state.
+- Archify Code Analysis/Rust support: optional static symbol/relationship evidence; it does not build or execute the target project.
+
+## Steps
+- [x] Inventory tracked files/folders throughout `rust/`; exclude generated/cache/build output and classify documentation, tooling, native, test, and source areas.
+- [x] Map every workspace crate and its dependency direction from manifests; identify crate entry points and public surfaces.
+- [x] Trace source-backed runtime flows: CLI and daemon startup/request handling, engine API, indexing, retrieval, model/runtime ownership, workspace persistence, and native calls.
+- [x] Build a source-file catalog with responsibility notes; inspect high-centrality and large implementation files for internal responsibility clusters, dependencies, tests, and safe seams.
+- [x] Select the smallest high-value refactor target and define measurable acceptance criteria plus a behavior-preserving sequence.
+- [x] Build the standalone HTML with navigable overview, architecture flows, complete tracked path tree, file/module catalog, and refactor view.
+- [x] Verify every diagram edge, label, and file description against source; open the HTML and test navigation/search/rendering.
+
+## Verification
+- Cross-check the displayed project tree against `git ls-files rust` and verify role notes against manifests/module declarations/source.
+- Back crate-dependency edges with Cargo manifests; back runtime-flow edges with call sites and ownership/state behavior. Label the evidence type and link source locations.
+- Recount and classify large files; manually verify all named hotspots and distinguish production code from tests/fixtures before making recommendations.
+- Open the standalone page and check search/tree navigation, cross-links/source anchors, responsive rendering, and browser-console errors.
+- State any omitted paths, analysis limitations, and inferred relationships. Do not claim runtime behavior beyond source/docs evidence.

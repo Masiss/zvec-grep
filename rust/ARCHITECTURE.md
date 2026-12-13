@@ -33,9 +33,27 @@ result it requested. Authorization preflight and configuration are explicit
 public modules, with their boundaries described in
 [the contributor guide](CONTRIBUTING.md#engine-changes).
 
+## Where to start
+
+| Question | Start here | Then follow |
+| --- | --- | --- |
+| Which process handles a request? | [`zg/src/exec/`](crates/zg/src/exec/) | CLI arguments/rendering in `zg-cli`; resident execution in [`zg-daemon`](crates/zg-daemon/src/); MCP input and result presentation in [`zg-transport-mcp`](crates/zg-transport-mcp/src/). |
+| Which search path is taken? | [`EngineService::context_with_refresh`](crates/zg-engine/src/service.rs#L63) | `pipelines/direct_search/` and `lexical/` for embedded grep; `pipelines/indexed_search/` and `storage/read_session/` for indexed retrieval. |
+| Who decides when to refresh or publish? | [`workspace_runtime/`](crates/zg-daemon/src/workspace_runtime/) for daemon jobs and watcher evidence; [`indexing/service.rs`](crates/zg-engine/src/pipelines/indexing/service.rs) for an engine pass | [`indexing/pipeline.rs`](crates/zg-engine/src/pipelines/indexing/pipeline.rs) coordinates the pass; [`workspace/lock.rs`](crates/zg-engine/src/workspace/lock.rs) owns admission and [`workspace/index.rs`](crates/zg-engine/src/workspace/index.rs) owns staged publication/recovery. |
+| Where do storage calls cross FFI? | [`storage/zvec.rs`](crates/zg-engine/src/storage/zvec.rs) and the engine store | [`zvec-rust`](crates/zvec-rust/) / [`zg-zvec-fp16`](crates/zg-zvec-fp16/) → `zvec-rust-sys` → zvec C API (`src/binding/c/`) → C++ DB (`src/db/`). The C/C++ paths are relative to the SDK source reconstructed from the [native pin](../native/zvec-pin.txt) and [patches](../native/patches/), both outside `rust/`. Verify the loaded SDK separately from the Git checkout. |
+
+Module names are orientation, not guarantees. For example, `domain/` mostly
+holds internal types, but `domain/workspace.rs` currently also reads an
+environment override when creating maintenance configuration. Keep these
+boundaries and move policy only when it improves ownership in a focused change.
+For the staged file-refactor criteria, see the [active plan](../PLAN.md#active-plan--first-refactor-slice-2026-12-13).
+
 ## Retrieval and indexing
 
-`context` selects indexed retrieval or direct lexical search from its options:
+There are two independent choices: `--mode direct|server` selects the execution
+location for commands that can use the daemon; `ContextOptions::rg` selects the
+embedded lexical path rather than indexed retrieval. The internal folder
+`direct_search/` describes the retrieval path, not the CLI mode.
 
 ```text
 CLI / MCP -> ZvecGrep::context -> indexed retrieval (FTS / vector / hybrid)
@@ -102,7 +120,10 @@ resources for the command's lifetime. Mode differences are recorded in
 ## Dependency rules
 
 - Application code uses the engine's public types and methods.
-- Transport DTOs stay outside the engine API.
+- Transport DTOs stay outside the engine API. The daemon protocol wraps some
+  public engine types directly, so changes to those types can affect the wire
+  format. MCP also reuses CLI parsing and rendering; verify affected wire or
+  presentation contracts when changing either dependency.
 - Native dependency types stay in their owning crate; private engine services
   coordinate them without an adapter registry or generic command bus.
 - Shared abstractions require multiple real implementations.

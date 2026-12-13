@@ -20,6 +20,15 @@ override the root repository policy.
 - Do not change production defaults, storage format, zvec pin, dependency lock,
   benchmark authorization, or release policy without explicit authorization.
 
+## Navigating or refactoring Rust
+
+- Start from [the architecture entry points](ARCHITECTURE.md#where-to-start).
+  For changes to locks, task lifecycle, or persistence, read the owning code,
+  callers, and the relevant failure test before inferring behavior from a match.
+- For file moves or extractions, follow the [active refactor plan](../PLAN.md):
+  ~300 lines is a readability target, not a hard cap. Keep changes to behavior
+  and native performance separate from code moves.
+
 ## Build and test
 
 Use an absolute `TMPDIR` with no `..` component; a relative or `..` path breaks
@@ -66,15 +75,18 @@ cargo build -p zg --release
 - Preserve the safe finalization design: fragment optimize outside the store
   state lock; directory/entity/file optimize under the lock; durable
   `optimize.pending` and writer-generation debt.
-- Workspace index format is version 3 (`INDEX_FORMAT_VERSION`). Version 2 and
-  older indexes require an explicit rebuild; do not add in-place migration or
-  imply downgrade compatibility without an owner decision and tests. The
-  optional embedding-reuse sidecar remains independently version 2.
+- Check `CURRENT_INDEX_VERSION` and `GC_LAYOUT_VERSION` in
+  [`workspace/mod.rs`](crates/zg-engine/src/workspace/mod.rs) and the corresponding
+  manifest checks before changing compatibility behavior. Do not add in-place
+  migration or imply downgrade compatibility without an owner decision and tests.
 - The M2 `reconciliation/` sidecar is additive and optional. Missing, corrupt,
   torn, oversized, incompatible, symlinked, or non-regular sidecars must remain
   non-fatal. Never make sidecar repair a prerequisite for canonical queries.
-- #10 deferred maintenance is not implemented. Do not add a background deferral
-  policy without owner authorization, storage-growth bounds, and a benchmark.
+- Before changing deferred maintenance, read the daemon's
+  [`workspace_runtime/lifecycle.rs`](crates/zg-daemon/src/workspace_runtime/lifecycle.rs)
+  and the engine maintenance path. Preserve the quiet-marker and active-job
+  gates; changes to deferral policy require owner authorization, storage-growth
+  bounds, and benchmark evidence.
 
 ## Benchmarks and evidence
 
