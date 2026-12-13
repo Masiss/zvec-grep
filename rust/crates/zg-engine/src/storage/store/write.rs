@@ -219,22 +219,63 @@ impl IndexStore {
                 state.fragments.collection_handles()?,
             ))
         })?;
+        // P1: coalesce rows across files into native write windows bounded
+        // by row count and estimated encoded bytes. Files are usually far
+        // smaller than one native batch, so writing per file paid a native
+        // call (and its write-lock round trip) per file. Order is preserved
+        // per collection, and any encode/write failure still aborts before
+        // phase 3 publishes file rows, exactly as the per-file loop did.
+        let mut entity_window: Vec<&Entity> = Vec::new();
+        let mut entity_window_bytes = 0usize;
+        let mut fragment_windows: std::collections::BTreeMap<String, Vec<zvec_rust::Doc>> =
+            Default::default();
+        let mut fragment_window_bytes: std::collections::BTreeMap<String, usize> =
+            Default::default();
         for (position, prep) in &prepared {
             let input = &files[*position];
-            for entities in input.entities.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
-                let docs = entity_encode.measure(profiling, || Entities::prepare(entities))?;
-                entity_write.measure(profiling, || {
-                    write_docs(
+            for entity in input.entities {
+                let bytes = estimated_entity_bytes(entity);
+                if !entity_window.is_empty()
+                    && (entity_window.len() >= BULK_INGEST_NATIVE_ROW_LIMIT
+                        || entity_window_bytes.saturating_add(bytes)
+                            > BULK_INGEST_NATIVE_BYTE_LIMIT)
+                {
+                    flush_entity_window(
                         &entities_handle,
-                        docs,
-                        "write entities and canonical fragments",
-                    )
-                })?;
+                        profiling,
+                        &mut entity_encode,
+                        &mut entity_write,
+                        &mut entity_window,
+                    )?;
+                    entity_window_bytes = 0;
+                }
+                entity_window.push(entity);
+                entity_window_bytes = entity_window_bytes.saturating_add(bytes);
+                if entity_window.len() >= BULK_INGEST_NATIVE_ROW_LIMIT {
+                    flush_entity_window(
+                        &entities_handle,
+                        profiling,
+                        &mut entity_encode,
+                        &mut entity_write,
+                        &mut entity_window,
+                    )?;
+                    entity_window_bytes = 0;
+                }
             }
             let owners =
                 fragment_owners.measure(profiling, || Fragments::encode_owners(&input.entities))?;
             let fragment_index = Fragments::fragment_index(&input.entities);
             for entries in input.entries.chunks(BULK_INGEST_NATIVE_ROW_LIMIT) {
+                // Per-model byte estimates aligned with the order
+                // `prepare_with_owners` emits documents per model.
+                let mut estimates: std::collections::BTreeMap<&str, Vec<usize>> =
+                    Default::default();
+                for entry in entries {
+                    estimates
+                        .entry(entry.model.as_str())
+                        .or_default()
+                        .push(estimated_fragment_bytes(entry));
+                }
                 let projections = fragment_prepare.measure(profiling, || {
                     Fragments::prepare_with_owners(
                         input.file,
@@ -250,11 +291,52 @@ impl IndexStore {
                             "unknown embedding model {model:?}"
                         ))
                     })?;
-                    fragment_write.measure(profiling, || {
-                        write_docs(collection, docs, "write model fragments")
-                    })?;
+                    let model_estimates = estimates
+                        .get(model.as_str())
+                        .expect("estimates aligned with projections");
+                    let window = fragment_windows.entry(model.clone()).or_default();
+                    let window_bytes = fragment_window_bytes.entry(model.clone()).or_default();
+                    for (doc, estimate) in docs.into_iter().zip(model_estimates.iter().copied()) {
+                        if !window.is_empty()
+                            && (window.len() >= BULK_INGEST_NATIVE_ROW_LIMIT
+                                || window_bytes.saturating_add(estimate)
+                                    > BULK_INGEST_NATIVE_BYTE_LIMIT)
+                        {
+                            flush_fragment_window(
+                                collection,
+                                profiling,
+                                &mut fragment_write,
+                                window,
+                            )?;
+                            *window_bytes = 0;
+                        }
+                        window.push(doc);
+                        *window_bytes = window_bytes.saturating_add(estimate);
+                        if window.len() >= BULK_INGEST_NATIVE_ROW_LIMIT {
+                            flush_fragment_window(
+                                collection,
+                                profiling,
+                                &mut fragment_write,
+                                window,
+                            )?;
+                            *window_bytes = 0;
+                        }
+                    }
                 }
             }
+        }
+        flush_entity_window(
+            &entities_handle,
+            profiling,
+            &mut entity_encode,
+            &mut entity_write,
+            &mut entity_window,
+        )?;
+        for (model, window) in &mut fragment_windows {
+            let collection = fragment_handles.get(model).ok_or_else(|| {
+                EngineError::invalid_argument(format!("unknown embedding model {model:?}"))
+            })?;
+            flush_fragment_window(collection, profiling, &mut fragment_write, window)?;
         }
         if profiling {
             let phase2_end_ns = resource_profile::monotonic_ns();
@@ -424,4 +506,39 @@ impl IndexStore {
         Ok(())
     }
 
+}
+
+
+fn flush_entity_window(
+    handle: &zvec_rust::Collection,
+    profiling: bool,
+    encode: &mut resource_profile::WriteTiming,
+    write: &mut resource_profile::WriteTiming,
+    window: &mut Vec<&Entity>,
+) -> EngineResult<()> {
+    if window.is_empty() {
+        return Ok(());
+    }
+    let taken: Vec<&Entity> = std::mem::take(window);
+    let docs = encode.measure(profiling, || Entities::prepare_iter(taken.iter().copied()))?;
+    write.measure(profiling, || {
+        write_docs(handle, docs, "write entities and canonical fragments")
+    })?;
+    Ok(())
+}
+
+fn flush_fragment_window(
+    collection: &zvec_rust::Collection,
+    profiling: bool,
+    write: &mut resource_profile::WriteTiming,
+    window: &mut Vec<zvec_rust::Doc>,
+) -> EngineResult<()> {
+    if window.is_empty() {
+        return Ok(());
+    }
+    let docs = std::mem::take(window);
+    write.measure(profiling, || {
+        write_docs(collection, docs, "write model fragments")
+    })?;
+    Ok(())
 }

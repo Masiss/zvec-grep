@@ -135,9 +135,17 @@ impl Entities {
     /// Encode the full replacement before any existing records are removed.
     /// The storage write entry point validates ownership.
     pub(super) fn prepare(entities: &[Entity]) -> EngineResult<Vec<Doc>> {
+        Self::prepare_iter(entities.iter())
+    }
+
+    /// Encode entities from any source iterator (bulk ingest coalesces
+    /// entities across files into one write window without cloning them).
+    pub(super) fn prepare_iter<'a>(
+        entities: impl IntoIterator<Item = &'a Entity>,
+    ) -> EngineResult<Vec<Doc>> {
         let names = EntityFieldNames::new()?;
         entities
-            .iter()
+            .into_iter()
             .map(|entity| encode_doc_with_names(entity, &names))
             .collect()
     }

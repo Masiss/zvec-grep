@@ -11,7 +11,6 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-
 /// Cross-process maintenance lease policy, resolved once when a store is
 /// opened (the `ZVEC_GREP_MAINTENANCE_LEASE` environment read happens in
 /// [`StoreHooks::production`], never per acquire).
@@ -160,23 +159,24 @@ use super::{
     files::Files,
     fragments::{self, Fragments},
     types::{
-        BULK_INGEST_NATIVE_ROW_LIMIT, BulkIngestFile, IndexedFragment, StorageSearchFilter,
-        StorageSearchHit, StoredEntity, StoredFileAttributes, StoredSearchData,
-        WorkspaceIndexStorageOptions,
+        BULK_INGEST_NATIVE_BYTE_LIMIT, BULK_INGEST_NATIVE_ROW_LIMIT, BulkIngestFile,
+        IndexedFragment, StorageSearchFilter, StorageSearchHit, StoredEntity, StoredFileAttributes,
+        StoredSearchData, WorkspaceIndexStorageOptions, estimated_entity_bytes,
+        estimated_fragment_bytes,
     },
     zvec::{
         WAL_RECOVERY_REQUIRED, corrupt, initialize, is_iterator_exclusion, recover_collection,
         write_docs,
     },
 };
-use crate::domain::{DirectoryId, FileGraphResult};
 use crate::domain::model::EmbeddingModelInfo;
+use crate::domain::{DirectoryId, FileGraphResult};
 
-mod maintenance;
-mod resolution;
 mod finalize;
+mod maintenance;
 mod open;
 mod read;
+mod resolution;
 mod write;
 
 use maintenance::{

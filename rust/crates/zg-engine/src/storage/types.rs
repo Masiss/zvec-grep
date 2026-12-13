@@ -7,12 +7,63 @@ use std::{
 };
 
 use crate::domain::{
-    CodeMetadata, Entity, EntityFragment, EntityId, FileGraphResult, FileId, FileRecord,
-    FragmentId, Range, SourcePath, SymbolType, model::EmbeddingModelInfo,
+    CodeMetadata, Content, Entity, EntityFragment, EntityId, EntityMetadata, FileGraphResult,
+    FileId, FileRecord, FragmentId, Range, SourcePath, SymbolType, model::EmbeddingModelInfo,
 };
 
 /// Maximum number of native document `Doc`s materialized for one fresh-build write slice.
 pub(crate) const BULK_INGEST_NATIVE_ROW_LIMIT: usize = 1_024;
+
+/// Estimated encoded-size cap for one cross-file native write window in
+/// bulk ingest (P1). Windows flush on whichever limit hits first: this
+/// byte cap or [`BULK_INGEST_NATIVE_ROW_LIMIT`] rows. The estimate is
+/// deliberately rough — it only bounds resident `Doc`s between flushes.
+pub(crate) const BULK_INGEST_NATIVE_BYTE_LIMIT: usize = 32 * 1024 * 1024;
+
+fn metadata_string_bytes(metadata: &EntityMetadata) -> usize {
+    let strings = match metadata {
+        EntityMetadata::Code(metadata) => [
+            metadata.symbol_name.as_ref(),
+            metadata.scope.as_ref(),
+            metadata.signature.as_ref(),
+            metadata.documentation.as_ref(),
+        ],
+        EntityMetadata::Markdown(metadata) => [
+            metadata.heading.as_ref(),
+            metadata.scope.as_ref(),
+            None,
+            None,
+        ],
+    };
+    strings.into_iter().flatten().map(String::capacity).sum()
+}
+
+/// Approximate encoded size of one entity row, for bulk write windows.
+pub(crate) fn estimated_entity_bytes(entity: &Entity) -> usize {
+    let content = match entity.content() {
+        Content::Text(text) | Content::Code(text) => text.capacity(),
+        Content::Image(image) => image.data().len(),
+    };
+    content
+        .saturating_add(entity.metadata().map_or(0, metadata_string_bytes))
+        .saturating_add(512)
+}
+
+/// Approximate encoded size of one fragment row, for bulk write windows.
+pub(crate) fn estimated_fragment_bytes(entry: &IndexedFragment) -> usize {
+    entry
+        .fts_text
+        .capacity()
+        .saturating_add(
+            entry
+                .vector
+                .len()
+                .saturating_mul(std::mem::size_of::<f32>()),
+        )
+        .saturating_add(entry.input_fingerprint.len())
+        .saturating_add(entry.model.len())
+        .saturating_add(512)
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum WorkspaceIndexStorageOptions {
