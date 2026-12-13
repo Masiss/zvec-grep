@@ -4,6 +4,7 @@ mod budget;
 mod clean_scan;
 mod commit_sink;
 mod embedding_control;
+mod entry;
 mod freshness;
 mod freshness_probe;
 mod input_budget;
