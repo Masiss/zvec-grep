@@ -47,7 +47,7 @@ exercised from Rust (preflight `multi_get`-failure `has()` fallback and the
 RocksDB-write-failure FTS truncation path — both need native fault
 injection; the FTS mid-term flush itself is now covered, see the fix-session
 list below); a full e2e gate run on the current SDK was completed the same evening
-(run22 PASS on 0033; scope differs from run21, see bottleneck-design).
+(run22 PASS on 0033; run23 PASS on 0034 with the same 13,912-file / 398,412-entity scope as run22 but under heavier co-resident host load from another session's cargo checks — see bottleneck-design).
 W4 was
 rechecked on 2026-12-13 evening: 74 GB free (84% used, btrfs metadata 75.7%)
 — better than the 96% at run18, still fairly full; operational only.
