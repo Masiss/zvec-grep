@@ -9,6 +9,7 @@ mod freshness_probe;
 mod input_budget;
 mod model_progress;
 mod planning;
+mod prepare;
 pub(crate) mod pipeline;
 pub(crate) mod resource_profile;
 pub(crate) mod service;

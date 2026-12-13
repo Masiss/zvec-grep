@@ -1,3 +1,12 @@
+use crate::domain::{
+    EntityId, FileGraphResult, FileId, FileIndexStatus, FileSnapshot, FragmentId, Range,
+};
+use crate::extraction::{ExtractionProfile, TextSource, extract_for_indexing};
+use crate::storage::types::IndexedFragment;
+use crate::utils::sha256;
+
+use super::super::storage::FileStatusMark;
+
 use super::super::budget;
 use crate::storage::types::ReusableVector;
 use std::collections::HashSet;
