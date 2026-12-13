@@ -9,6 +9,18 @@ use crate::multi_query::MultiQuery;
 use crate::query::{GroupBySearchQuery, SearchQuery};
 use crate::schema::{CollectionSchema, FieldSchema, IndexParams};
 
+// Declared here rather than in zvec-rust-sys (registry-pinned upstream):
+// the symbol is provided by the workspace SDK (native patch 0028).
+extern "C" {
+    fn zvec_collection_upsert_owned(
+        collection: *mut zvec_rust_sys::zvec_collection_t,
+        docs: *mut *mut zvec_rust_sys::zvec_doc_t,
+        doc_count: usize,
+        results: *mut *mut zvec_rust_sys::zvec_write_result_t,
+        result_count: *mut usize,
+    ) -> zvec_rust_sys::zvec_error_code_t;
+}
+
 /// Options for creating or opening a collection.
 pub struct CollectionOptions {
     pub(crate) handle: *mut zvec_rust_sys::zvec_collection_options_t,
@@ -308,6 +320,47 @@ impl Collection {
             zvec_rust_sys::zvec_collection_upsert_with_results(
                 self.handle,
                 ptrs.as_ptr(),
+                ptrs.len(),
+                &mut results,
+                &mut result_count,
+            )
+        })?;
+
+        Ok(collect_write_results(results, result_count))
+    }
+
+    /// Upserts documents, consuming them.
+    ///
+    /// Each doc's native object is moved into the write batch and destroyed
+    /// by the callee; the docs must not be used afterwards. This skips the
+    /// deep copy the borrowed path performs per doc. On argument-validation
+    /// failure inside the callee (none reachable from a live collection and
+    /// a non-empty batch) ownership stays with the caller per the C API
+    /// contract; an empty vec is a no-op error from the borrowed contract
+    /// of the underlying call shape, so it short-circuits here.
+    pub fn upsert_owned(&self, docs: Vec<Doc>) -> Result<WriteResult> {
+        if docs.is_empty() {
+            return Ok(WriteResult {
+                success_count: 0,
+                error_count: 0,
+                results: Vec::new(),
+            });
+        }
+        let mut ptrs: Vec<*mut zvec_rust_sys::zvec_doc_t> = docs
+            .into_iter()
+            .map(|doc| {
+                let handle = doc.handle;
+                std::mem::forget(doc);
+                handle
+            })
+            .collect();
+        let mut results: *mut zvec_rust_sys::zvec_write_result_t = ptr::null_mut();
+        let mut result_count: usize = 0;
+
+        check_error(unsafe {
+            zvec_collection_upsert_owned(
+                self.handle,
+                ptrs.as_mut_ptr(),
                 ptrs.len(),
                 &mut results,
                 &mut result_count,

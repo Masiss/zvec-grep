@@ -143,7 +143,7 @@ impl Directories {
             for path in missing.iter().rev() {
                 write_docs(
                     &self.collection,
-                    &[encode_directory_doc(path, ids)?],
+                    vec![encode_directory_doc(path, ids)?],
                     "write directory",
                 )?;
             }

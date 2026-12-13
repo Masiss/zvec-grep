@@ -213,7 +213,7 @@ impl Files {
         self.validate(file)?;
         write_docs(
             &self.collection,
-            &[encode_file_doc(file, directories)?],
+            vec![encode_file_doc(file, directories)?],
             "write source file",
         )
     }
@@ -226,7 +226,7 @@ impl Files {
                 encode_file_doc(file, directories)
             })
             .collect::<EngineResult<Vec<_>>>()?;
-        write_docs(&self.collection, &docs, "write source files")
+        write_docs(&self.collection, docs, "write source files")
     }
 
     /// Preserve every query projection while recording a resumable deletion.
@@ -241,7 +241,7 @@ impl Files {
                 doc.add_string("payload", &codec::encode_file(&file)?),
                 "encode deleting source file",
             )?;
-            write_docs(&self.collection, &[doc], "mark source file for deletion")?;
+            write_docs(&self.collection, vec![doc], "mark source file for deletion")?;
         }
         Ok(())
     }

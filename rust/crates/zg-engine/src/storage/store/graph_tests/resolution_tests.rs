@@ -64,7 +64,7 @@ fn candidates_are_complete_and_distinct_without_loading_source_bodies() {
             docs[0]
                 .add_string("payload", "invalid canonical body")
                 .expect("replace body");
-            state.entities.write(&docs)
+            state.entities.write(docs)
         })
         .expect("poison unused body");
     let candidates = store

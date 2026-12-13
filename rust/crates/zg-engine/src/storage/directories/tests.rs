@@ -58,15 +58,13 @@ fn load_rejects_missing_or_inconsistent_parent_records() {
                 .expect("wrong parent");
             write_docs(
                 &directories.collection,
-                &[
-                    encode_directory_doc(&SourcePath::new("src").expect("parent"), &ids)
-                        .expect("parent document"),
-                ],
+                vec![encode_directory_doc(&SourcePath::new("src").expect("parent"), &ids)
+                    .expect("parent document")],
                 "write parent",
             )
             .expect("parent");
         }
-        write_docs(&directories.collection, &[doc], "write directory").expect("child");
+        write_docs(&directories.collection, vec![doc], "write directory").expect("child");
         let error = directories.load().expect_err("invalid parent relationship");
         assert!(error.message().contains("missing or inconsistent parent"));
     }

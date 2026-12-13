@@ -40,7 +40,7 @@ fn table_preserves_entities_metadata_and_ownership_across_reopen() {
         .map(|entity| entity.id().clone())
         .collect::<Vec<_>>();
     table
-        .write(&Entities::prepare(&entities).expect("encode entities"))
+        .write(Entities::prepare(&entities).expect("encode entities"))
         .expect("write entities");
     table
         .validate_ownership(&entities[..1], entities[0].file_id())
@@ -139,13 +139,13 @@ fn file_ids_are_complete_isolated_and_preserved_across_reopen() {
         .collect();
     table
         .write(
-            &ids.iter()
+            ids.iter()
                 .map(|id| indexed_entity(id.as_str(), 1))
                 .collect::<Vec<_>>(),
         )
         .expect("write several query batches");
     table
-        .write(&[indexed_entity("other-file", 2)])
+        .write(vec![indexed_entity("other-file", 2)])
         .expect("write another file");
 
     assert_eq!(
@@ -193,7 +193,7 @@ fn full_file_id_batch_handles_escaped_range_bounds() {
         .collect();
     table
         .write(
-            &ids.iter()
+            ids.iter()
                 .map(|id| indexed_entity(id.as_str(), 7))
                 .collect::<Vec<_>>(),
         )
@@ -214,7 +214,7 @@ fn file_id_listing_rejects_inconsistent_indexed_identity() {
     let mut doc = indexed_entity("entity", 1);
     doc.add_string("entity_id", "different")
         .expect("corrupt indexed identity");
-    table.write(&[doc]).expect("write corrupt record");
+    table.write(vec![doc]).expect("write corrupt record");
     let error = table
         .list_ids_for_file(FileId::new(1))
         .expect_err("corruption must not silently drop an old ID");

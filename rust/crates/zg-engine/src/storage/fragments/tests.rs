@@ -64,7 +64,7 @@ fn write_fixture(
     };
     let docs =
         Fragments::prepare(file, entities, entries, &directories).expect("prepare fragments");
-    store.write(&docs).expect("write fragments");
+    store.write(docs).expect("write fragments");
 }
 
 fn metadata_fragments(

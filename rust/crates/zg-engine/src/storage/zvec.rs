@@ -460,15 +460,22 @@ pub(super) fn delete_keys(
 
 pub(super) fn write_docs(
     collection: &Collection,
-    docs: &[Doc],
+    docs: Vec<Doc>,
     operation: &str,
 ) -> EngineResult<()> {
-    for batch in docs.chunks(WRITE_BATCH) {
-        let refs = batch.iter().collect::<Vec<_>>();
-        let result = native(collection.upsert(&refs), operation)?;
-        if result.results.len() != batch.len()
+    // Docs are consumed by the owned upsert path (moved, not deep-copied);
+    // callers build them solely for this write.
+    let mut iter = docs.into_iter();
+    loop {
+        let batch: Vec<Doc> = iter.by_ref().take(WRITE_BATCH).collect();
+        if batch.is_empty() {
+            break;
+        }
+        let batch_len = batch.len();
+        let result = native(collection.upsert_owned(batch), operation)?;
+        if result.results.len() != batch_len
             || result.error_count != 0
-            || result.success_count != u64::try_from(batch.len()).unwrap_or(u64::MAX)
+            || result.success_count != u64::try_from(batch_len).unwrap_or(u64::MAX)
             || result.results.iter().any(|status| !status.success)
         {
             let detail = result

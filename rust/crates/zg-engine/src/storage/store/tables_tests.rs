@@ -771,7 +771,7 @@ fn retrieval_defers_corrupt_metadata_until_selected_details_are_loaded() {
     doc.add_string("metadata", "invalid metadata JSON")
         .expect("corrupt metadata");
     store
-        .write(|state| state.entities.write(&[doc]))
+        .write(|state| state.entities.write(vec![doc]))
         .expect("write corrupt metadata");
     store
         .write(|state| super::flush(state))
@@ -1223,7 +1223,7 @@ fn result_loading_skips_missing_files_and_canonical_fragments() {
     )
     .expect("valid entity with one remaining fragment");
     store
-        .write(|state| state.entities.write(&Entities::prepare(&entities)?))
+        .write(|state| state.entities.write(Entities::prepare(&entities)?))
         .expect("partial replacement");
     let loaded = store
         .load_search_hits(&hits)
@@ -1257,7 +1257,7 @@ fn maximum_u32_directory_id_survives_reopen_and_filters_both_retrieval_collectio
     .expect("directory path");
     write_docs(
         directory_table.collection(),
-        &[doc],
+        vec![doc],
         "seed maximum directory ID",
     )
     .expect("stored directory");

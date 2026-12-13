@@ -1,0 +1,360 @@
+diff --git a/src/binding/c/c_api.cc b/src/binding/c/c_api.cc
+index f5ea3c3..2803126 100644
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -3212,6 +3212,30 @@ static zvec::Result<std::vector<zvec::Doc>> convert_zvec_docs_to_internal(
+   return docs;
+ }
+ 
++// Owned variant: every doc is moved into the internal vector and its heap
++// shell destroyed. Null entries are rejected before anything is consumed,
++// so a validation failure leaves ownership with the caller.
++static zvec::Result<std::vector<zvec::Doc>> convert_zvec_docs_owned(
++    zvec_doc_t **zvec_docs, size_t doc_count) {
++  for (size_t i = 0; i < doc_count; ++i) {
++    if (!zvec_docs[i]) {
++      return tl::make_unexpected(zvec::Status::InvalidArgument(
++          "Invalid doc: document must not be null"));
++    }
++  }
++  std::vector<zvec::Doc> docs;
++  docs.reserve(doc_count);
++
++  for (size_t i = 0; i < doc_count; ++i) {
++    auto *doc_ptr = reinterpret_cast<zvec::Doc *>(zvec_docs[i]);
++    docs.push_back(std::move(*doc_ptr));
++    delete doc_ptr;
++    zvec_docs[i] = nullptr;
++  }
++
++  return docs;
++}
++
+ static zvec::Status convert_zvec_collection_schema_to_internal(
+     const zvec_collection_schema_t *schema,
+     zvec::CollectionSchema::Ptr &collection_schema) {
+@@ -7315,6 +7339,39 @@ zvec_error_code_t zvec_collection_upsert_with_results(zvec_collection_t *collect
+       return build_write_results(result.value(), results, result_count);)
+ }
+ 
++zvec_error_code_t zvec_collection_upsert_owned(zvec_collection_t *collection,
++                                               zvec_doc_t **docs,
++                                               size_t doc_count,
++                                               zvec_write_result_t **results,
++                                               size_t *result_count) {
++  if (results) *results = nullptr;
++  if (result_count) *result_count = 0;
++  if (!collection || !docs || doc_count == 0 || !results || !result_count) {
++    SET_LAST_ERROR(ZVEC_ERROR_INVALID_ARGUMENT,
++        "Invalid arguments: collection, docs, doc_count, results and "
++        "result_count cannot be null/zero");
++    return ZVEC_ERROR_INVALID_ARGUMENT;
++  }
++
++  ZVEC_TRY_RETURN_ERROR(
++      "Exception in zvec_collection_upsert_owned",
++      auto coll_ptr =
++          reinterpret_cast<std::shared_ptr<zvec::Collection> *>(collection);
++
++      auto converted_docs = convert_zvec_docs_owned(docs, doc_count);
++      if (!converted_docs.has_value()) {
++        return handle_status(converted_docs.error());
++      }
++      auto &internal_docs = converted_docs.value();
++
++      auto result = (*coll_ptr)->upsert(internal_docs);
++      zvec_error_code_t error_code = handle_expected_result(result);
++
++      if (error_code != ZVEC_OK) { return error_code; }
++
++      return build_write_results(result.value(), results, result_count);)
++}
++
+ zvec_error_code_t zvec_collection_delete(zvec_collection_t *collection,
+                                       const char *const *pks, size_t pk_count,
+                                       size_t *success_count,
+diff --git a/src/binding/c/exported_symbols.lds b/src/binding/c/exported_symbols.lds
+index c951715..8b9c5ce 100644
+--- a/src/binding/c/exported_symbols.lds
++++ b/src/binding/c/exported_symbols.lds
+@@ -71,6 +71,7 @@
+     zvec_collection_update;
+     zvec_collection_update_with_results;
+     zvec_collection_upsert;
++    zvec_collection_upsert_owned;
+     zvec_collection_upsert_with_results;
+     zvec_collection_verify_integrity;
+     zvec_config_data_create;
+diff --git a/src/binding/c/exported_symbols.txt b/src/binding/c/exported_symbols.txt
+index 2f3a80b..383470f 100644
+--- a/src/binding/c/exported_symbols.txt
++++ b/src/binding/c/exported_symbols.txt
+@@ -66,6 +66,7 @@ _zvec_collection_stats_get_index_name
+ _zvec_collection_update
+ _zvec_collection_update_with_results
+ _zvec_collection_upsert
++_zvec_collection_upsert_owned
+ _zvec_collection_upsert_with_results
+ _zvec_collection_verify_integrity
+ _zvec_config_data_create
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index 47a8090..ebff086 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -2088,6 +2088,34 @@ Result<WriteResults> CollectionImpl::write_impl(std::vector<Doc> &docs,
+         kMaxWriteBatchSize));
+   }
+ 
++  // Fresh-bulk upsert preflight (WAL-free writable collections are fresh
++  // bulk builds): one batched multi-get proves most pks absent up front so
++  // their upserts skip the per-row existence check. Rows already present,
++  // duplicated inside the batch, or cut off by a failed preflight take the
++  // regular path, keeping write semantics identical in all cases. Runs
++  // under write_lock, so no concurrent writer can invalidate the proof.
++  std::vector<char> prechecked;
++  if (mode == WriteMode::UPSERT && !options_.enable_wal_ &&
++      !options_.read_only_ && !docs.empty()) {
++    std::vector<std::string> pks;
++    pks.reserve(docs.size());
++    for (auto &doc : docs) {
++      pks.push_back(doc.pk_ref());
++    }
++    std::vector<uint64_t> found_ids;
++    if (id_map_->multi_get(pks, &found_ids).ok()) {
++      prechecked.assign(docs.size(), 0);
++      std::unordered_set<std::string> seen_in_batch;
++      for (size_t i = 0; i < docs.size(); ++i) {
++        const bool first_in_batch =
++            seen_in_batch.insert(docs[i].pk_ref()).second;
++        prechecked[i] =
++            (found_ids[i] == INVALID_DOC_ID && first_in_batch) ? 1 : 0;
++      }
++    }
++  }
++
++  size_t doc_index = 0;
+   for (auto &&doc : docs) {
+     if (need_switch_to_new_segment()) {
+       auto rolled_segment = writing_segment_;
+@@ -2102,7 +2130,9 @@ Result<WriteResults> CollectionImpl::write_impl(std::vector<Doc> &docs,
+ 
+     switch (mode) {
+       case WriteMode::UPSERT:
+-        s = handle_upsert(doc);
++        s = (!prechecked.empty() && prechecked[doc_index])
++                ? writing_segment_->upsert_prechecked(doc)
++                : handle_upsert(doc);
+         break;
+       case WriteMode::UPDATE:
+         s = handle_update(doc);
+@@ -2115,6 +2145,7 @@ Result<WriteResults> CollectionImpl::write_impl(std::vector<Doc> &docs,
+     }
+ 
+     results.push_back(s);
++    ++doc_index;
+   }
+ 
+   return results;
+@@ -2640,25 +2671,66 @@ Result<DocPtrMap> CollectionImpl::fetch(
+   auto segments = get_all_segments();
+ 
+   DocPtrMap results;
++  if (pks.empty()) {
++    return results;
++  }
++
++  std::vector<uint64_t> doc_ids;
++  if (!id_map_->multi_get(pks, &doc_ids).ok()) {
++    // multi_get can only fail on non-NotFound RocksDB errors; has() treats
++    // every miss as absent. Fall back to per-key lookups to preserve that
++    // tolerance instead of failing the whole fetch.
++    doc_ids.clear();
++    for (auto &pk : pks) {
++      uint64_t doc_id = INVALID_DOC_ID;
++      if (id_map_->has(pk, &doc_id)) {
++        doc_ids.push_back(doc_id);
++      } else {
++        doc_ids.push_back(INVALID_DOC_ID);
++      }
++    }
++  }
+ 
+-  for (auto &pk : pks) {
+-    uint64_t doc_id;
+-    bool has = id_map_->has(pk, &doc_id);
+-    if (!has) {
+-      results.insert({pk, nullptr});
++  // Group hits by segment (binary search over doc-id ranges) so each
++  // segment's forward store is visited in one pass over its keys.
++  std::vector<std::vector<size_t>> by_segment(segments.size());
++  for (size_t i = 0; i < pks.size(); ++i) {
++    const uint64_t doc_id = doc_ids[i];
++    if (doc_id == INVALID_DOC_ID || delete_store_->is_deleted(doc_id)) {
++      results[pks[i]] = nullptr;
+       continue;
+     }
+-    if (delete_store_->is_deleted(doc_id)) {
+-      results.insert({pk, nullptr});
+-      continue;
++    size_t left = 0;
++    size_t right = segments.size();
++    size_t segment_index = segments.size();
++    while (left < right) {
++      const size_t mid = left + (right - left) / 2;
++      uint64_t min_id = 0;
++      uint64_t max_id = 0;
++      segments[mid]->doc_id_range(&min_id, &max_id);
++      if (doc_id < min_id) {
++        right = mid;
++      } else if (doc_id > max_id) {
++        left = mid + 1;
++      } else {
++        segment_index = mid;
++        break;
++      }
+     }
+-    auto segment = local_segment_by_doc_id(doc_id, segments);
+-    if (!segment) {
++    if (segment_index == segments.size()) {
+       LOG_WARN("doc_id: %zu segment not found", (size_t)doc_id);
+-      results.insert({pk, nullptr});
++      results[pks[i]] = nullptr;
+       continue;
+     }
+-    results.insert({pk, segment->fetch(doc_id, output_fields, include_vector)});
++    by_segment[segment_index].push_back(i);
++  }
++  for (size_t segment_index = 0; segment_index < segments.size();
++       ++segment_index) {
++    for (const size_t i : by_segment[segment_index]) {
++      results[pks[i]] =
++          segments[segment_index]->fetch(doc_ids[i], output_fields,
++                                         include_vector);
++    }
+   }
+ 
+   return results;
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 88115a8..7b21e0f 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -1186,6 +1186,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     doc_ids.clear();
+     tfs.clear();
+     doc_lens.clear();
++    bool term_truncated = false;
+     while (!heap.empty() && readers[heap.top()].term == term) {
+       const size_t src = heap.top();
+       heap.pop();
+@@ -1198,12 +1199,26 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       batch_bytes += term.size() + reader.packed_positions.size() + 64;
+       reader.advance();
+       if (reader.truncated) {
++        term_truncated = true;
+         merge_ok = false;
+         break;
+       }
+       if (reader.valid) {
+         heap.push(src);
+       }
++      // Flush positions mid-term so one extremely common term cannot grow
++      // the write batch without bound. Positions written early are safe:
++      // the segment is only trusted after bulk_finish completes, and a
++      // re-driven merge rewrites the same keys. The postings entry below
++      // is still written once, when the term completes.
++      if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
++        term_truncated = true;
++        merge_ok = false;
++        break;
++      }
++    }
++    if (term_truncated) {
++      break;
+     }
+     std::string packed = BitPackedPostingList::encode(
+         doc_ids.data(), tfs.data(), doc_lens.data(), doc_ids.size(),
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index 3ecc70f..49ad596 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -204,6 +204,7 @@ class SegmentImpl : public Segment,
+   Status update(Doc &doc) override;
+ 
+   Status upsert(Doc &doc) override;
++  Status upsert_prechecked(Doc &doc) override;
+ 
+   Status Delete(const std::string &pk) override;
+ 
+@@ -1223,6 +1224,23 @@ Status SegmentImpl::upsert(Doc &doc) {
+   return internal_upsert(doc);
+ }
+ 
++Status SegmentImpl::upsert_prechecked(Doc &doc) {
++  // The caller proved this pk absent and batch-unique under the collection
++  // write lock, so internal_upsert's has()/mark-deleted step is skipped.
++  // Fingerprint preparation, WAL append and insert match upsert() exactly.
++  std::lock_guard lock(seg_mtx_);
++
++  doc.set_operator(Operator::UPSERT);
++  auto fingerprint_status = prepare_doc_fingerprint(doc);
++  CHECK_RETURN_STATUS(fingerprint_status);
++
++  // append WAL
++  auto s = append_wal(doc);
++  CHECK_RETURN_STATUS(s);
++
++  return internal_insert(doc);
++}
++
+ Status SegmentImpl::Delete(const std::string &pk) {
+   std::lock_guard lock(seg_mtx_);
+ 
+diff --git a/src/db/index/segment/segment.h b/src/db/index/segment/segment.h
+index 720f9f6..98ac5c3 100644
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -165,6 +165,12 @@ class Segment {
+ 
+   virtual Status upsert(Doc &doc) = 0;
+ 
++  // Upsert for a doc the caller has already proven absent (and unique in
++  // its batch) under the collection write lock, e.g. via a batched
++  // preflight. Skips internal_upsert's existence check; everything else
++  // matches upsert(). Callers must not use it for docs that may exist.
++  virtual Status upsert_prechecked(Doc &doc) = 0;
++
+   virtual Status update(Doc &doc) = 0;
+ 
+   // NOLINTNEXTLINE(readability-identifier-naming): 'delete' is a keyword
+diff --git a/src/include/zvec/c_api.h b/src/include/zvec/c_api.h
+index 2915df6..82f8d58 100644
+--- a/src/include/zvec/c_api.h
++++ b/src/include/zvec/c_api.h
+@@ -3767,6 +3767,27 @@ ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_upsert_with_results(
+     zvec_collection_t *collection, const zvec_doc_t **docs, size_t doc_count,
+     zvec_write_result_t **results, size_t *result_count);
+ 
++/**
++ * @brief Upsert documents, taking ownership of them.
++ *
++ * Like zvec_collection_upsert_with_results, but each doc is consumed: it is
++ * moved into the internal write batch and destroyed, so the caller must not
++ * reuse or destroy it afterwards. If any entry is null the call fails
++ * before consuming anything and ownership stays with the caller. The
++ * underlying C++ Doc objects are moved, not deep-copied.
++ *
++ * @param collection Collection handle
++ * @param docs Document array (owned by the callee on success paths)
++ * @param doc_count Document count
++ * @param[out] results Per-document result array (free with
++ * zvec_write_results_free)
++ * @param[out] result_count Number of result entries
++ * @return zvec_error_code_t Error code
++ */
++ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_upsert_owned(
++    zvec_collection_t *collection, zvec_doc_t **docs, size_t doc_count,
++    zvec_write_result_t **results, size_t *result_count);
++
+ /**
+  * @brief Delete documents from collection
+  * @param collection Collection handle

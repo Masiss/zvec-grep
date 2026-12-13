@@ -142,7 +142,7 @@ impl Entities {
             .collect()
     }
 
-    pub(super) fn write(&self, docs: &[Doc]) -> EngineResult<()> {
+    pub(super) fn write(&self, docs: Vec<Doc>) -> EngineResult<()> {
         write_docs(
             self.ensure_collection()?,
             docs,

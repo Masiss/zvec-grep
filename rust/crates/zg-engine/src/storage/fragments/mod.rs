@@ -364,9 +364,9 @@ impl Fragments {
         Ok(())
     }
 
-    pub(super) fn write(&self, projections: &BTreeMap<String, Vec<Doc>>) -> EngineResult<()> {
+    pub(super) fn write(&self, projections: BTreeMap<String, Vec<Doc>>) -> EngineResult<()> {
         for (model, docs) in projections {
-            write_docs(self.index(model)?, docs, "write model fragments")?;
+            write_docs(self.index(&model)?, docs, "write model fragments")?;
         }
         Ok(())
     }

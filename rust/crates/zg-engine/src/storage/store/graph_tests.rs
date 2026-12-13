@@ -929,7 +929,7 @@ fn process_exit_during_canonical_replacement_recovers_from_durable_status() {
                 state.entities.delete_file(original.file.id())?;
                 state
                     .entities
-                    .write(&Entities::prepare(&interrupted.entities[..1])?)?;
+                    .write(Entities::prepare(&interrupted.entities[..1])?)?;
                 state.entities.flush()
             })
             .expect("persist graph and only part of the canonical replacement");

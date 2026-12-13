@@ -887,7 +887,7 @@ impl IndexStore {
                 entity_write.measure(profiling, || {
                     write_docs(
                         &entities_handle,
-                        &docs,
+                        docs,
                         "write entities and canonical fragments",
                     )
                 })?;
@@ -905,8 +905,8 @@ impl IndexStore {
                         &fragment_index,
                     )
                 })?;
-                for (model, docs) in &projections {
-                    let collection = fragment_handles.get(model).ok_or_else(|| {
+                for (model, docs) in projections {
+                    let collection = fragment_handles.get(&model).ok_or_else(|| {
                         EngineError::invalid_argument(format!(
                             "unknown embedding model {model:?}"
                         ))
@@ -2101,8 +2101,8 @@ fn replace_file(
             .map_err(graph_error)?;
     }
     state.entities.delete_ids(&stale_entity_ids)?;
-    state.entities.write(&entity_docs)?;
-    state.fragments.write(&fragment_docs)?;
+    state.entities.write(entity_docs)?;
+    state.fragments.write(fragment_docs)?;
     state.fragments.delete_ids(&stale_fragment_ids)?;
     // Indexed is the publication marker: all content must already be durable.
     state.files.put(file, &directories)

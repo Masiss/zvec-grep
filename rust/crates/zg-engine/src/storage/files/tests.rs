@@ -96,7 +96,7 @@ fn query_projections_read_all_paths_and_optional_times_without_decoding_payloads
         expected_attributes.push(StoredFileAttributes::from(&source));
         expected.push((source.id(), source.relative_path().to_path_buf()));
     }
-    write_docs(&store.collection, &docs, "write source").expect("write projections");
+    write_docs(&store.collection, docs, "write source").expect("write projections");
     let mut actual = store.list_paths().expect("read lightweight paths");
     actual.sort_unstable();
     expected.sort_unstable();
@@ -170,7 +170,7 @@ fn full_range_ids_support_native_queries_membership_and_deletion() {
         .iter()
         .map(|source| encode_file_doc(source, &[]).expect("source document"))
         .collect();
-    write_docs(&collection, &docs, "write source IDs").expect("write source IDs");
+    write_docs(&collection, docs, "write source IDs").expect("write source IDs");
     collection.flush().expect("flush IDs");
     collection.optimize().expect("optimize full-range IDs");
     for source in &sources {
@@ -279,7 +279,7 @@ fn reader_opens_without_loading_the_file_identity_map() {
         let mut doc = encode_file_doc(&file(1, "main.rs"), &[]).expect("source");
         doc.add_string("path", "invalid native path")
             .expect("invalid projection");
-        write_docs(&files.collection, &[doc], "write source").expect("source");
+        write_docs(&files.collection, vec![doc], "write source").expect("source");
         files.flush().expect("flush");
     }
     let reader = Files::open(root.path(), true).expect("reader does not scan source identities");
