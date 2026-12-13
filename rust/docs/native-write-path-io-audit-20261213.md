@@ -171,6 +171,8 @@ Chưa tách được ảnh hưởng của các tham số này khỏi W4/W5 **[su
 
 **Không sửa mù**: đổi các tham số này làm thay đổi số file, thời gian close/reopen và RSS; phải đo bằng harness nhỏ trước.
 
+**Đo ứng viên merge=4 (2026-12-13 tối, session fix).** Workload 4.032 file (504 file `.rs` trong `rust/crates` ×8 bản), segment mặc định, dist 0033: baseline (merge=1) wall 94,7s / 72 SST / 88.031.674 B / index 399.160.172 B; variant (merge=4) wall 94,5s / 71 SST / 88.033.203 B / index 399.160.174 B; entities 69.608 cả hai. Mỗi điều kiện 1 run nên chỉ kết luận được "không có khác biệt lớn", đủ để **không land** thay đổi này; candidate và SDK variant được giữ làm receipt, dist khôi phục nguyên trạng (sha đối chiếu khớp).
+
 ---
 
 ## 8. Harness tái lập (~5 s/lần, không cần e2e 8 phút)
@@ -245,6 +247,6 @@ Mỗi bước đo trên harness nhỏ trước, sau đó **một** e2e có gate 
 | W3 Arrow IPC không buffer | **Đã sửa** (0030 `BufferedOutputStream`; ghi chú ngữ nghĩa Close bổ sung trong 0031 — G3). Harness: 4 write thay vì 108. Recipe parity đã có: `rust/scripts/check-ipc-parity.py` (xem G4 ở post-snapshot-audit §6 — kết quả đo: parity byte giữa hai build độc lập bị phản chứng do thứ tự hàng, xem ở đó). |
 | W4 btrfs/đầy đĩa | Vận hành — **đã đo lại (2026-12-13 tối), đính chính con số 225 GB ở bản trước là sai**: `df -h` cho **74 GB trống (84% đã dùng)**, `btrfs filesystem usage`: metadata DUP 4,54/6,00 GiB (75,7%), data 82,9%. Cải thiện hơn trạng thái 96% lúc run18 nhưng fs vẫn khá đầy; hệ số khuếch đại device-write của run18 vì vậy không còn đại diện nguyên vẹn, cũng chưa đủ sạch để coi là hết nhiễu. Không có thay đổi code cho mục này. |
 | W5 version flush/seal trong `write_mtx_` | **Chưa làm** — rủi ro correctness cao, làm sau cùng theo §10; chưa có thay đổi nào trong đợt này. |
-| W6 tham số RocksDB | **Chưa làm** — chưa có đo tham số riêng; giữ nguyên khuyến nghị đo từng thay đổi trên harness, không gộp PR. |
+| W6 tham số RocksDB | **Đã đo, không land thay đổi**: ứng viên `min_write_buffer_number_to_merge` 1→4 đo trên workload 4.032 file / 69.608 entities (mỗi điều kiện 1 run, debug binary): wall 94,7s vs 94,5s, SST 72 vs 71 file (88.031.674 B vs 88.033.203 B), tổng index 399.160.172 B vs 399.160.174 B — không khác biệt đo được. Candidate patch bị loại (giữ tại `~/.cache/zvec-grep/w6-work/receipts/0034-rocksdb-merge-4-w6-candidate.patch`, SDK variant backup `fix-20261213/sdk-0034-merge4-backup`), dist khôi phục về merge=1 (sha `810b29da…` khớp trước đo). Các tham số khác (nén, manifest preallocation) vẫn chưa đo riêng và có receipt xấu từ trước cho nén. |
 
-SDK hiện tại: 0033 (`810b29da…`/`47e36a71…`, gồm 0032/W2 và 0033 group-by C API); e2e đầy đủ mới nhất vẫn là run21 trên 0031 (xem post-snapshot-audit §1) — 0032/0033 mới được kiểm chứng bằng harness nhỏ + test suite, chưa có e2e gate mới. Patch thí nghiệm 0019–0022 đã được dọn khỏi `native/patches/` (bản giữ tại `~/.cache/zvec-grep/receipts-20261213/native-experimental-0019-0022/`): `build.sh --check` nay pass (F9/G9 đóng).
+SDK hiện tại: 0033 (`810b29da…`/`25766eed…`, gồm 0032/W2 và 0033 group-by C API); e2e đầy đủ mới nhất vẫn là run21 trên 0031 (xem post-snapshot-audit §1) — 0032/0033 mới được kiểm chứng bằng harness nhỏ + test suite, chưa có e2e gate mới. Patch thí nghiệm 0019–0022 đã được dọn khỏi `native/patches/` (bản giữ tại `~/.cache/zvec-grep/receipts-20261213/native-experimental-0019-0022/`): `build.sh --check` nay pass (F9/G9 đóng).

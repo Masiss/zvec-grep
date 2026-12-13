@@ -30,16 +30,19 @@ test files, which is expected.
 
 **Still open for a follow-up session (not refactor):** W5 (version flush /
 seal inside `write_mtx_` — semantic change needing crash-recovery design and
-tests); W6 (RocksDB parameters — no isolated measurement yet justifying a
-change; harness baseline on the 0033 small corpus: 53 SST files under 13
-RocksDB dirs for 1,140 entities); P1/P2 from
+tests); W6 residual (RocksDB parameters other than
+`min_write_buffer_number_to_merge`: the 1→4 candidate was measured on a
+69,608-entity workload — wall/SST/index-size unchanged — and rejected,
+not landed); P1/P2 from
 `rust/docs/bottleneck-design-rust.md`, including the harness query 30 s
 timeouts under load (query-path locking, diagnosed as by-design contention
-but not fixed — generation-pinned reads not implemented); F6 (intermittent
-SIGBUS when the serial test suite runs under host load, no backtrace
-captured yet — 2026-12-13 evening attempts: 8x `failure`-filter loops and
-one full serial `zg-engine` suite run (875 passed) did not reproduce it;
-see `rust/docs/unpushed-series-audit-20261213.md` §7); the residual F3 branches that cannot be
+but not fixed — generation-pinned reads not implemented); F6 residual discipline (root cause classified from existing
+coredumps: SIGBUS/BUS_ADRERR at an instruction fetch inside the cargo
+target-dir copy of `libzvec_c_api.so` being recopied by a concurrent
+cargo invocation on the shared target dir; `native/build.sh` now installs
+the SDK atomically via rename. Remaining risk is operational: do not run
+concurrent cargo invocations on one `CARGO_TARGET_DIR`. See
+`rust/docs/unpushed-series-audit-20261213.md` §7); the residual F3 branches that cannot be
 exercised from Rust (preflight `multi_get`-failure `has()` fallback, FTS
 mid-term flush); and a full e2e gate run on the current SDK. W4 was
 rechecked on 2026-12-13 evening: 74 GB free (84% used, btrfs metadata 75.7%)
@@ -51,7 +54,7 @@ rechecked on 2026-12-13 evening: 74 GB free (84% used, btrfs metadata 75.7%)
 sizes and search results unchanged); `0033-group-by-query-c-api`
 (`zvec_collection_group_by_query` / `zvec_group_results_free` wrapping the
 pin's existing C++ `Collection::group_by_query`); dist SDK rebuilt and
-re-stamped (`810b29da…` / `47e36a71…`, 29 tracked patches, `verify.sh` OK,
+re-stamped (`810b29da…` / `25766eed…`, 29 tracked patches, `verify.sh` OK,
 GLIBC ≤ 2.30, static OpenSSL); F3 direct native-path tests via `zvec-rust`
 (duplicate pk in one `upsert_owned` batch, fetch pending/missing/tombstone);
 G4 recipe `rust/scripts/check-ipc-parity.py` (measurement refutes byte

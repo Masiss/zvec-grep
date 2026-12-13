@@ -142,10 +142,23 @@ cmake -S "$SRC" -B "$BUILD" -G Ninja \
 cmake --build "$BUILD" -j "$JOBS" --target zvec_c_api
 
 mkdir -p "$OUT"
+# Install atomically (temp file + rename in the same directory): a plain
+# `cp` truncates the destination in place, so a test/binary process that
+# has the previous library mapped dies with SIGBUS (BUS_ADRERR at an
+# instruction fetch in libzvec_c_api.so text) when an SDK rebuild lands
+# while it is running -- the F6 flake. Rename replaces the directory entry
+# instead; running processes keep the old inode intact.
+install_lib() {
+  local src=$1
+  local tmp="$OUT/.${LIB}.tmp.$$"
+  cp "$src" "$tmp"
+  chmod 755 "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$OUT/$LIB"
+}
 if [ -f "$BUILD/lib/$LIB" ]; then
-  cp "$BUILD/lib/$LIB" "$OUT/"
+  install_lib "$BUILD/lib/$LIB"
 elif [ -f "$BUILD/bin/$LIB" ]; then
-  cp "$BUILD/bin/$LIB" "$OUT/"
+  install_lib "$BUILD/bin/$LIB"
 else
   echo "cannot find $LIB under $BUILD" >&2
   exit 1
