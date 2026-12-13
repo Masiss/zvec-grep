@@ -47,7 +47,7 @@ impl Collection {
         let mut result_count: usize = 0;
 
         check_error(unsafe {
-            zvec_rust_sys::zvec_collection_group_by_query(
+            super::support::group_by_query_entry()?(
                 self.handle,
                 query.handle,
                 &mut results,
@@ -255,4 +255,3 @@ impl Collection {
     // Index Management
     // =========================================================================
 }
-

@@ -66,6 +66,84 @@ impl<'a> Drop for DocIterator<'a> {
     }
 }
 
+// `zvec_collection_group_by_query` / `zvec_group_results_free` are declared
+// by `zvec-rust-sys` but are not exported by the pinned zvec native SDK this
+// workspace ships (the group-by C API postdates the pin). Resolve lazily via
+// dlsym like `upsert_owned` in `collection.rs` so binaries that link this
+// crate still load: group-by then fails with a clear `NotSupported` error.
+type GroupByQueryFn = unsafe extern "C" fn(
+    *const zvec_rust_sys::zvec_collection_t,
+    *const zvec_rust_sys::zvec_group_by_vector_query_t,
+    *mut *mut zvec_rust_sys::zvec_group_result_t,
+    *mut usize,
+) -> zvec_rust_sys::zvec_error_code_t;
+type GroupResultsFreeFn = unsafe extern "C" fn(*mut zvec_rust_sys::zvec_group_result_t, usize);
+
+#[cfg(not(unix))]
+extern "C" {
+    fn zvec_collection_group_by_query(
+        collection: *const zvec_rust_sys::zvec_collection_t,
+        query: *const zvec_rust_sys::zvec_group_by_vector_query_t,
+        results: *mut *mut zvec_rust_sys::zvec_group_result_t,
+        result_count: *mut usize,
+    ) -> zvec_rust_sys::zvec_error_code_t;
+    fn zvec_group_results_free(
+        results: *mut zvec_rust_sys::zvec_group_result_t,
+        result_count: usize,
+    );
+}
+
+#[cfg(unix)]
+fn resolve_group_symbol(name: &'static std::ffi::CStr) -> Option<usize> {
+    use std::sync::OnceLock;
+    extern "C" {
+        fn dlsym(
+            handle: *mut std::ffi::c_void,
+            symbol: *const std::ffi::c_char,
+        ) -> *mut std::ffi::c_void;
+    }
+    static GROUP_QUERY: OnceLock<Option<usize>> = OnceLock::new();
+    static GROUP_FREE: OnceLock<Option<usize>> = OnceLock::new();
+    let slot = if name == c"zvec_collection_group_by_query" {
+        &GROUP_QUERY
+    } else {
+        &GROUP_FREE
+    };
+    *slot.get_or_init(|| {
+        let sym = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
+        (!sym.is_null()).then(|| sym as usize)
+    })
+}
+
+pub(super) fn group_by_query_entry() -> Result<GroupByQueryFn> {
+    #[cfg(unix)]
+    {
+        resolve_group_symbol(c"zvec_collection_group_by_query")
+            .map(|a| unsafe { std::mem::transmute::<usize, GroupByQueryFn>(a) })
+            .ok_or_else(|| Error {
+                code: ErrorCode::NotSupported,
+                message: "native SDK lacks zvec_collection_group_by_query                           (group-by C API is not exported by the pinned zvec build)"
+                    .into(),
+            })
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(zvec_collection_group_by_query as GroupByQueryFn)
+    }
+}
+
+fn group_results_free_entry() -> Option<GroupResultsFreeFn> {
+    #[cfg(unix)]
+    {
+        resolve_group_symbol(c"zvec_group_results_free")
+            .map(|a| unsafe { std::mem::transmute::<usize, GroupResultsFreeFn>(a) })
+    }
+    #[cfg(not(unix))]
+    {
+        Some(zvec_group_results_free as GroupResultsFreeFn)
+    }
+}
+
 /// Parses a C array of `zvec_write_result_t` into a `WriteResult`.
 pub(super) fn collect_write_results(
     results: *mut zvec_rust_sys::zvec_write_result_t,
@@ -110,7 +188,10 @@ pub(super) fn collect_write_results(
 /// # Safety
 /// `results` must point to a valid array of `count` document pointers
 /// allocated by the zvec C library.
-pub(super) unsafe fn collect_docs(results: *mut *mut zvec_rust_sys::zvec_doc_t, count: usize) -> Vec<Doc> {
+pub(super) unsafe fn collect_docs(
+    results: *mut *mut zvec_rust_sys::zvec_doc_t,
+    count: usize,
+) -> Vec<Doc> {
     if results.is_null() || count == 0 {
         return Vec::new();
     }
@@ -187,8 +268,12 @@ pub(super) unsafe fn collect_group_results(
     }
 
     // Releases every group_by_value string and the result array itself.
-    zvec_rust_sys::zvec_group_results_free(results, count);
+    // Only reachable after a successful group-by query, whose entry point
+    // resolved above, so the free entry point exists in practice. If an SDK
+    // somehow lacks it, leak the array rather than crashing at load time.
+    if let Some(free) = group_results_free_entry() {
+        unsafe { free(results, count) };
+    }
 
     groups
 }
-

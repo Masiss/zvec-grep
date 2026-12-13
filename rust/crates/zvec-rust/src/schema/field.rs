@@ -240,9 +240,11 @@ impl Drop for CollectionSchema {
 
 /// Builder for constructing a [`CollectionSchema`] with a fluent API.
 pub struct CollectionSchemaBuilder {
-    name: String,
-    fields: Vec<(FieldSchema, Option<IndexParams>)>,
-    max_doc_count_per_segment: Option<u64>,
+    // Crate-visible: unit tests in `schema.rs` (the parent module) assert on
+    // builder state directly; the public API remains the builder methods.
+    pub(crate) name: String,
+    pub(crate) fields: Vec<(FieldSchema, Option<IndexParams>)>,
+    pub(crate) max_doc_count_per_segment: Option<u64>,
     deferred_error: Option<Error>,
 }
 
@@ -333,4 +335,3 @@ impl CollectionSchemaBuilder {
         Ok(schema)
     }
 }
-

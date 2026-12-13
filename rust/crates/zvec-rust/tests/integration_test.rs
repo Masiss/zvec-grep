@@ -462,6 +462,90 @@ fn test_collection_fetch_with_options() {
     );
 }
 
+fn make_owned_doc(pk: &str, count: i64) -> Doc {
+    let mut doc = Doc::new().unwrap();
+    doc.set_pk(pk);
+    doc.add_string("id", pk).unwrap();
+    doc.add_string("category", "even").unwrap();
+    doc.add_f32("score", 1.5).unwrap();
+    doc.add_i64("count", count).unwrap();
+    doc.add_vector_f32("embedding", &[0.1, 0.2, 0.3, 0.4])
+        .unwrap();
+    doc
+}
+
+/// F3 (native 0028 preflight): a duplicate primary key inside one owned
+/// upsert batch must not take the prechecked fast path twice. The second
+/// occurrence goes through the regular upsert path, so the batch succeeds
+/// and the last write wins.
+#[test]
+fn test_upsert_owned_duplicate_pk_same_batch_last_wins() {
+    ensure_initialized();
+
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let collection = create_test_collection(tmp_dir.path());
+
+    let result = collection
+        .upsert_owned(vec![
+            make_owned_doc("dup_pk", 1),
+            make_owned_doc("other_pk", 9),
+            make_owned_doc("dup_pk", 2),
+        ])
+        .unwrap();
+    assert_eq!(result.success_count, 3);
+    assert_eq!(result.error_count, 0);
+
+    let fetched = collection.fetch(&["dup_pk", "other_pk"]).unwrap();
+    assert_eq!(fetched.len(), 2);
+    let counts: std::collections::HashMap<&str, i64> = fetched
+        .iter()
+        .map(|doc| {
+            (
+                doc.get_pk().expect("fetched doc carries its pk"),
+                doc.get_i64("count").unwrap().expect("count present"),
+            )
+        })
+        .collect();
+    assert_eq!(counts.get("dup_pk"), Some(&2), "last write in batch wins");
+    assert_eq!(counts.get("other_pk"), Some(&9));
+}
+
+/// F3 (native 0028 bulk fetch): rows in the in-memory writing segment are
+/// fetchable immediately (pending), unknown pks are skipped, and a deleted
+/// pk (tombstone) is absent from fetch results.
+#[test]
+fn test_fetch_pending_missing_and_tombstone() {
+    ensure_initialized();
+
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let collection = create_test_collection(tmp_dir.path());
+    let pks = insert_test_docs(&collection, 2);
+
+    // Pending: no flush happened, the writing segment must still answer.
+    let pending = collection
+        .fetch(&pks.iter().map(String::as_str).collect::<Vec<_>>())
+        .unwrap();
+    assert_eq!(pending.len(), 2);
+
+    let delete_result = collection.delete(&[pks[1].as_str()]).unwrap();
+    assert_eq!(delete_result.success_count, 1);
+
+    // Missing + tombstoned pks are skipped; the live row still resolves.
+    let fetched = collection
+        .fetch(&[pks[0].as_str(), pks[1].as_str(), "never_existed"])
+        .unwrap();
+    assert_eq!(fetched.len(), 1);
+    assert_eq!(fetched[0].get_pk(), Some(pks[0].as_str()));
+
+    // The tombstone stays absent after the segment is persisted.
+    collection.flush().unwrap();
+    let fetched = collection.fetch(&[pks[1].as_str()]).unwrap();
+    assert!(
+        fetched.is_empty(),
+        "deleted pk must stay absent after flush"
+    );
+}
+
 #[test]
 fn test_projected_fetch_is_destructive_when_written_back() {
     ensure_initialized();

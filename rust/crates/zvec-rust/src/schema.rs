@@ -3,6 +3,93 @@ use std::ffi::CStr;
 use crate::error::{check_error, to_cstring, Error, ErrorCode, Result};
 use crate::types::{DataType, IndexType, MetricType, QuantizeType};
 
+// The PQ quantizer-param C API is declared by `zvec-rust-sys`, but the
+// pinned zvec native SDK this workspace ships does not export
+// `zvec_index_params_{set,get}_quantizer_pq` (its `PqQuantizerParam` has no
+// fast-scan/OPQ fields to map onto). Referencing the sys symbols directly
+// makes every binary that links this crate fail with undefined symbols, so
+// resolve them lazily via dlsym (same pattern as `upsert_owned` in
+// `collection.rs`): SDKs without the symbols get a clear `NotSupported`
+// error instead of a load-time abort.
+type SetQuantizerPqFn = unsafe extern "C" fn(
+    *mut zvec_rust_sys::zvec_index_params_t,
+    *const zvec_rust_sys::zvec_pq_quantizer_params_t,
+) -> zvec_rust_sys::zvec_error_code_t;
+type GetQuantizerPqFn = unsafe extern "C" fn(
+    *const zvec_rust_sys::zvec_index_params_t,
+    *mut zvec_rust_sys::zvec_pq_quantizer_params_t,
+) -> zvec_rust_sys::zvec_error_code_t;
+
+#[cfg(not(unix))]
+extern "C" {
+    fn zvec_index_params_set_quantizer_pq(
+        params: *mut zvec_rust_sys::zvec_index_params_t,
+        pq: *const zvec_rust_sys::zvec_pq_quantizer_params_t,
+    ) -> zvec_rust_sys::zvec_error_code_t;
+    fn zvec_index_params_get_quantizer_pq(
+        params: *const zvec_rust_sys::zvec_index_params_t,
+        pq: *mut zvec_rust_sys::zvec_pq_quantizer_params_t,
+    ) -> zvec_rust_sys::zvec_error_code_t;
+}
+
+#[cfg(unix)]
+fn resolve_pq_symbol(name: &'static std::ffi::CStr) -> Option<usize> {
+    use std::sync::OnceLock;
+    extern "C" {
+        fn dlsym(
+            handle: *mut std::ffi::c_void,
+            symbol: *const std::ffi::c_char,
+        ) -> *mut std::ffi::c_void;
+    }
+    // One slot per symbol name; the two PQ entry points are the only users.
+    static SET_PQ: OnceLock<Option<usize>> = OnceLock::new();
+    static GET_PQ: OnceLock<Option<usize>> = OnceLock::new();
+    let slot = if name == c"zvec_index_params_set_quantizer_pq" {
+        &SET_PQ
+    } else {
+        &GET_PQ
+    };
+    *slot.get_or_init(|| {
+        let sym = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
+        (!sym.is_null()).then(|| sym as usize)
+    })
+}
+
+fn pq_api_missing(entry: &str) -> Error {
+    Error {
+        code: ErrorCode::NotSupported,
+        message: format!(
+            "native SDK lacks {entry}: the pinned zvec C API does not export              the PQ quantizer-param functions (no fast-scan/OPQ fields in              its PqQuantizerParam)"
+        ),
+    }
+}
+
+fn set_quantizer_pq_entry() -> Result<SetQuantizerPqFn> {
+    #[cfg(unix)]
+    {
+        resolve_pq_symbol(c"zvec_index_params_set_quantizer_pq")
+            .map(|a| unsafe { std::mem::transmute::<usize, SetQuantizerPqFn>(a) })
+            .ok_or_else(|| pq_api_missing("zvec_index_params_set_quantizer_pq"))
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(zvec_index_params_set_quantizer_pq as SetQuantizerPqFn)
+    }
+}
+
+fn get_quantizer_pq_entry() -> Result<GetQuantizerPqFn> {
+    #[cfg(unix)]
+    {
+        resolve_pq_symbol(c"zvec_index_params_get_quantizer_pq")
+            .map(|a| unsafe { std::mem::transmute::<usize, GetQuantizerPqFn>(a) })
+            .ok_or_else(|| pq_api_missing("zvec_index_params_get_quantizer_pq"))
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(zvec_index_params_get_quantizer_pq as GetQuantizerPqFn)
+    }
+}
+
 /// Product quantization (PQ) configuration of an IVF index.
 ///
 /// PQ splits every vector into `num_chunk` sub-vectors and encodes each one
@@ -393,6 +480,10 @@ impl IndexParams {
     /// Only IVF index params accept PQ configuration; every other index type
     /// returns [`ErrorCode::InvalidArgument`], as does an invalid combination
     /// of fields.
+    ///
+    /// On SDKs whose C API does not export the PQ entry points (such as
+    /// the pinned zvec build shipped by the zg workspace) the call fails
+    /// with [`ErrorCode::NotSupported`] instead of configuring anything.
     pub fn set_quantizer_pq(&mut self, pq: &PqQuantizerParams) -> Result<()> {
         let raw = zvec_rust_sys::zvec_pq_quantizer_params_t {
             num_chunk: pq.num_chunk,
@@ -402,7 +493,7 @@ impl IndexParams {
             opq_iter: pq.opq_iter,
             opq_pq_iter: pq.opq_pq_iter,
         };
-        check_error(unsafe { zvec_rust_sys::zvec_index_params_set_quantizer_pq(self.handle, &raw) })
+        check_error(unsafe { set_quantizer_pq_entry()?(self.handle, &raw) })
     }
 
     /// Returns the product quantization (PQ) configuration of an IVF index.
@@ -418,9 +509,7 @@ impl IndexParams {
             opq_iter: 0,
             opq_pq_iter: 0,
         };
-        check_error(unsafe {
-            zvec_rust_sys::zvec_index_params_get_quantizer_pq(self.handle, &mut raw)
-        })?;
+        check_error(unsafe { get_quantizer_pq_entry()?(self.handle, &mut raw) })?;
         Ok(PqQuantizerParams {
             num_chunk: raw.num_chunk,
             num_bits: raw.num_bits,
@@ -672,15 +761,54 @@ mod tests {
             opq_iter: 3,
             opq_pq_iter: 2,
         };
-        params.set_quantizer_pq(&pq).unwrap();
-
-        assert_eq!(params.quantize_type(), QuantizeType::Pq);
-        assert_eq!(params.quantizer_pq().unwrap(), pq);
+        match params.set_quantizer_pq(&pq) {
+            Ok(()) => {
+                assert_eq!(params.quantize_type(), QuantizeType::Pq);
+                assert_eq!(params.quantizer_pq().unwrap(), pq);
+            }
+            Err(err) => {
+                // SDKs without the PQ C entry points (pinned zvec build)
+                // must fail both directions with NotSupported, never link
+                // or load-time abort.
+                assert_eq!(err.code, ErrorCode::NotSupported, "{err}");
+                assert_eq!(
+                    params
+                        .quantizer_pq()
+                        .expect_err("get must also be unsupported")
+                        .code,
+                    ErrorCode::NotSupported
+                );
+            }
+        }
     }
 
     #[test]
     fn test_index_params_quantizer_pq_rejects_invalid_combinations() {
         let mut params = IndexParams::ivf(MetricType::L2, 100, 10, false).unwrap();
+
+        // Without the native PQ entry points every call is NotSupported and
+        // validation never runs; assert that uniformly instead of the
+        // native InvalidArgument cases below.
+        if params
+            .set_quantizer_pq(&PqQuantizerParams::default())
+            .is_err_and(|err| err.code == ErrorCode::NotSupported)
+        {
+            assert_eq!(
+                params
+                    .set_quantizer_pq(&PqQuantizerParams {
+                        num_bits: 8,
+                        fast_scan: true,
+                        ..Default::default()
+                    })
+                    .expect_err("unsupported SDK must reject fast_scan")
+                    .code,
+                ErrorCode::NotSupported
+            );
+            return;
+        }
+        // The probe above set valid defaults; reset to a clean params value
+        // is unnecessary because each case below overwrites all fields it
+        // asserts on.
 
         // FastScan is a 4-bit SIMD layout.
         let err = params
@@ -727,12 +855,20 @@ mod tests {
         let err = params
             .set_quantizer_pq(&PqQuantizerParams::default())
             .expect_err("PQ configuration is IVF-only");
-        assert_eq!(err.code, ErrorCode::InvalidArgument);
+        // SDKs without the PQ entry points report NotSupported before the
+        // IVF-only check can run; both directions must agree.
+        assert!(
+            matches!(
+                err.code,
+                ErrorCode::InvalidArgument | ErrorCode::NotSupported
+            ),
+            "{err}"
+        );
 
-        let err = params
+        let get_err = params
             .quantizer_pq()
             .expect_err("PQ configuration is IVF-only");
-        assert_eq!(err.code, ErrorCode::InvalidArgument);
+        assert_eq!(get_err.code, err.code);
     }
 
     #[test]
