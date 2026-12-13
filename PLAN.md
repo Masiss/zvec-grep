@@ -7,6 +7,67 @@ landed — `embedding_control` extraction (`8f9bc4e1`) and `CommitSink`
 extraction (`2d13d2f2`, follow-ups `03119b81`, `482fdc8b`). This revision
 originally updated the plan and architecture only.
 
+**Refactor closure (2026-12-13, owner decision):** the structural refactor is
+closed at the **600-line readability threshold** for existing production files —
+not the ~300 aim above, which remains the guideline for new or meaningfully
+changed modules. Final measured state (production lines, `tests.rs` excluded):
+only **one** file remains above 600 — `pipelines/indexing/pipeline.rs` at 1,017
+lines, kept deliberately as the indexing-pass coordinator (entry, prepare,
+planning, service, helpers and commit_sink were all extracted; what remains is
+plan_pass + RunState + the candidate loop whose ordering semantics splitting
+would hide). Next largest files are at ≤600 (`zvec-rust/src/doc.rs` 600,
+`zg/src/main.rs` 597, `render/help/topics.rs` 597). 68 production files are
+above 400 lines in total (67 of them at ≤600); each is a single-responsibility
+module and is left as is
+unless it crosses ~1,200 lines or gains a second responsibility. Rationale:
+past this point a file forces multiple read passes for an AI agent and context
+is lost (the failure mode that motivated the extra rounds); below it, further
+splitting is cosmetic. Full detail, phase receipts and deviations:
+[`rust/docs/refactor/refactor-audit-plan-20261209.md`](rust/docs/refactor/refactor-audit-plan-20261209.md)
+§3.9 and its closing §9. Large inline test suites were moved to named
+`tests.rs` modules per the guideline above; the largest files overall are now
+test files, which is expected.
+
+**Still open for a follow-up session (not refactor):** W5 (version flush /
+seal inside `write_mtx_` — semantic change needing crash-recovery design and
+tests); W6 (RocksDB parameters — no isolated measurement yet justifying a
+change; harness baseline on the 0033 small corpus: 53 SST files under 13
+RocksDB dirs for 1,140 entities); P1/P2 from
+`rust/docs/bottleneck-design-rust.md`, including the harness query 30 s
+timeouts under load (query-path locking, diagnosed as by-design contention
+but not fixed — generation-pinned reads not implemented); F6 (intermittent
+SIGBUS when the serial test suite runs under host load, no backtrace
+captured yet — 2026-12-13 evening attempts: 8x `failure`-filter loops and
+one full serial `zg-engine` suite run (875 passed) did not reproduce it;
+see `rust/docs/unpushed-series-audit-20261213.md` §7); the residual F3 branches that cannot be
+exercised from Rust (preflight `multi_get`-failure `has()` fallback, FTS
+mid-term flush); and a full e2e gate run on the current SDK. W4 was
+rechecked on 2026-12-13 evening: 74 GB free (84% used, btrfs metadata 75.7%)
+— better than the 96% at run18, still fairly full; operational only.
+
+**Fixed in the 2026-12-13 evening fix session (not refactor):** W2
+(`0032-proxima-meta-padding-sparse`: sparse meta padding in
+`index_mapping.cc`, `.proxima` writes 1,036 → 8 on the small harness, file
+sizes and search results unchanged); `0033-group-by-query-c-api`
+(`zvec_collection_group_by_query` / `zvec_group_results_free` wrapping the
+pin's existing C++ `Collection::group_by_query`); dist SDK rebuilt and
+re-stamped (`810b29da…` / `47e36a71…`, 29 tracked patches, `verify.sh` OK,
+GLIBC ≤ 2.30, static OpenSSL); F3 direct native-path tests via `zvec-rust`
+(duplicate pk in one `upsert_owned` batch, fetch pending/missing/tombstone);
+G4 recipe `rust/scripts/check-ipc-parity.py` (measurement refutes byte
+parity across independent builds — row order is nondeterministic, see
+post-snapshot audit §6); G5 (`planning.rs` imports `IndexingContext` from
+`entry` and `read_source`/`throw_if_cancelled` from `pipeline::helpers`
+directly); G11 second half (10 direct `commit_sink` tests); `zvec-rust`
+standalone tests now link and pass (lazy dlsym resolution for the PQ and
+group-by entry points the pinned SDK lacks, `pub(crate)` builder fields for
+its unit tests, `tempfile` dev-dep resolves under the crate's own lockfile);
+0019–0022 experimental patches moved out of `native/patches/` (preserved
+under `~/.cache/zvec-grep/receipts-20261213/`, so `native/build.sh --check`
+passes — F9/G9 closed). The PQ quantizer-param API remains `NotSupported`
+on the pinned SDK by design (its `PqQuantizerParam` has no fast-scan/OPQ
+fields to map onto); not implemented in native patch form.
+
 - **Keep** the crate graph and the engine's top-level folder boundaries. Fix
   the navigation map before moving code. See [where to start](rust/ARCHITECTURE.md#where-to-start).
 - **Size guideline for new or meaningfully changed production modules:** aim for
@@ -63,7 +124,7 @@ Use Archify's native explainer/architecture/tree facilities. Prefer Rust Code An
 - `rust/Cargo.toml`, `rust/crates/*/Cargo.toml`: workspace membership/features/dependencies.
 - `rust/crates/*/src/`, crate tests, and repository-root `native/`: actual module tree, entry points, implementation, tests, and native integration.
 - Recent source changes to verify include commits `2f00edd7` (native bulk writes outside store lock), `eb13f810` (owned embedding tasks), `f16f742c` (single-writer contract), and `644b78a0` (FFI/storage optimization); inspect current code, not commit summaries alone.
-- `rust/docs/arena-native-checkpoint-20261212.md` and `rust/docs/refactor-checkpoint-20261209-night.md`: historical/current-work leads; verify against current source and Git state.
+- `rust/docs/arena-native-checkpoint-20261212.md` and `rust/docs/refactor/refactor-checkpoint-20261209-night.md`: historical/current-work leads; verify against current source and Git state.
 - Archify Code Analysis/Rust support: optional static symbol/relationship evidence; it does not build or execute the target project.
 
 ## Steps

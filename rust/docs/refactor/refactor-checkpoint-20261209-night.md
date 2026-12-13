@@ -1,5 +1,11 @@
 # Refactor checkpoint — night of 2026-12-09
 
+> **Closed 2026-12-13:** this checkpoint is historical. The refactor it tracks
+> completed the same day (all phases + structural rounds); final status and
+> measurements are in [`refactor-audit-plan-20261209.md`](refactor-audit-plan-20261209.md) §9
+> and the closure note in the root `PLAN.md`. HEAD/branch lines below are the
+> snapshot at writing time and are not updated.
+
 Branch: `main` (no experiment worktree created; one writer, one worktree).
 HEAD: `2e0b4da1`. Working tree clean.
 Everything below is committed and was verified with focused tests only, per the

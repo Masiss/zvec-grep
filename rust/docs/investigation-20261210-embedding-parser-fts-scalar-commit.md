@@ -467,7 +467,7 @@ hybrid + status).
 ## 12. Evening session: traversal campaign, release re-measurements, validity audit
 
 Follow-up to sections 1-11. Full state and decisions live in
-`refactor-checkpoint-20261209-night.md` section 10; this section records
+`rust/docs/refactor/refactor-checkpoint-20261209-night.md` section 10; this section records
 the measurements.
 
 ### 12.1 Measurement validity: the stale-binary trap

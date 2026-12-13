@@ -68,4 +68,32 @@ Chỉ cho `off`/`background` đọc generation đang publish, không đọc stag
 
 [0026](../../native/patches/0026-rollover-builder-thread.patch) chuyển build lên builder nền, nhưng queue chưa có giới hạn theo segment/byte, `optimize` drain backlog và publish vẫn flush version metadata. Đối chứng tối giản: bỏ rollover build, giữ release-on-seal và contract seal-only/cold reload của 0023/0025 (cần tách phần patch phụ thuộc rồi kiểm tra cả series). Đo wall toàn pass, streaming, tail, peak RSS/PSS, backlog và parity; không xếp hạng chỉ dựa vào seal time. Bỏ hook/builder nếu bản đơn giản giữ được trần RAM và wall không kém; nếu giữ builder thì đặt hard cap và đo cả thời gian chờ publish/drain.
 
-**Không làm ở bước đầu:** tăng slot, tăng concurrency model, kéo dài deadline, đọc writer stage, bỏ fingerprint/checksum, hoặc đổi format index. Tình trạng (2026-12-13): P1 và P2 vẫn là phương án chưa triển khai; P3 đã đo A/B — giữ builder + hard cap 8 (biến thể tắt builder nhanh hơn về wall nhưng RSS đỉnh +72%; ghi tại receipt Phase 8 trong `refactor-audit-plan-20261209.md`).
+**Không làm ở bước đầu:** tăng slot, tăng concurrency model, kéo dài deadline, đọc writer stage, bỏ fingerprint/checksum, hoặc đổi format index. Tình trạng (2026-12-13): P1 và P2 vẫn là phương án chưa triển khai; P3 đã đo A/B — giữ builder + hard cap 8 (biến thể tắt builder nhanh hơn về wall nhưng RSS đỉnh +72%; ghi tại receipt Phase 8 trong `rust/docs/refactor/refactor-audit-plan-20261209.md`).
+
+**Xem thêm (2026-12-13):** [audit IO đường ghi native](native-write-path-io-audit-20261213.md) — số đo chi tiết cho P1/P3 phía native: 39 rollover giữ 115,3 s (57% thời gian blocked của đường commit), app 4,75 GB → device 7,58 GB, và ba nguồn ghi 4 KB (FTS spill, `.proxima`, Arrow IPC).
+
+
+---
+
+## Cập nhật cuối ngày 2026-12-13 — trạng thái sau đợt refactor + native 0027–0031
+
+Phần này chỉ bổ sung trạng thái; không sửa các kết luận/giá trị đo ở trên (gồm cả các dòng cập nhật run18/run19 của phiên khác trong ngày).
+
+- **Refactor đã đóng** ở ngưỡng 600 dòng production (xem `PLAN.md` mục closure và `rust/docs/refactor/refactor-audit-plan-20261209.md` §9): đường ghi đã được tách thành các module `indexing/{entry,prepare,planning,service,commit_sink,pipeline/helpers}` + các submodule store/fragments/lexical... — đây là thay đổi cấu trúc thuần cơ học, các timer/gate của tài liệu này không đổi ngữ nghĩa sau khi tách.
+- **P1 (gom ghi fragment theo collection)** và **P2 (một lần ghi xuyên suốt cả pass)**: **chưa triển khai** — vẫn là việc của session sau, kèm gate A/B như đã ghi ở trên. Native phía dưới đã có 0027 (chuẩn bị vector một lần + rollover build nền), 0028 (owned upsert/preflight/bulk fetch/FTS flush giữa chừng), 0029 (W1), 0030 (W3), 0031 (string_view + buffer 256 KiB), nhưng P1/P2 ở tầng Rust chưa làm nên không kết luận được đóng góp riêng.
+- **P3**: quyết định giữ nguyên như đã ghi (builder rollover + queue cap 8 trong `MAX_IN_FLIGHT_FLUSHES=2`) — không đổi trong đợt này.
+- **Query timeout 30 s dưới tải đồng cư**: vẫn mở. Các run gần nhất (run19/run21) vẫn ghi nhận harness query 15/16 rỗng khi tải cao; đây là việc chẩn đoán khoá trên đường query, tách riêng khỏi tối ưu tốc độ build.
+- **E2E mới nhất**: run21 trên SDK 0031 PASS (entities 1.166.508 đúng tuyệt đối, RSS đỉnh 2.240 MiB, seal 7,9 s) — số liệu đầy đủ ở `post-snapshot-audit-20261213.md` §1. Wall vẫn nhiễu bởi tải đồng cư nên không dùng để xếp hạng từng patch.
+
+Việc còn mở cho session sau (chi tiết ở `PLAN.md` mục closure và §13 của io-audit): W2 (`.proxima`), W5 (version flush/seal), W6 (tham số RocksDB), F3 (test đường native), F6 (SIGBUS flake), G4 (recipe parity `.ipc`), P1/P2 ở trên.
+
+---
+
+## Cập nhật session fix 2026-12-13 (tối) — chỉ bổ sung trạng thái
+
+Phần này chỉ nối thêm; không sửa các dòng trên (kể cả cập nhật cuối ngày của phiên trước).
+
+- **W2 đã sửa** (native 0032, xem io-audit §13): `.proxima` không còn ghi zero 4 KiB (1.036 → 8 write trên harness 80 file). Không đổi kết luận P1–P3.
+- **P1/P2 vẫn chưa triển khai** — session này không đụng vào thiết kế khoá/generation; query-30s (P2) giữ nguyên chẩn đoán ở trên: reader admission bị write-intent lock giữ suốt rebuild, chưa có generation-pinned read. Không tăng timeout như cách chữa.
+- **P3 giữ nguyên** quyết định cũ (builder rollover + cap).
+- **E2E đầy đủ mới nhất vẫn là run21** (SDK 0031). SDK 0032/0033 mới kiểm chứng bằng harness nhỏ (entities 1.140 đúng tuyệt đối trên cả ba lần build, search parity) + suite `zvec-rust`/`zg-engine`, chưa chạy e2e gate 8 phút trên 0033 — việc này còn mở cùng W5/W6/F6 trong `PLAN.md` mục closure.

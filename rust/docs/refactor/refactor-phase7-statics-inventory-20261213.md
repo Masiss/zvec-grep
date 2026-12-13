@@ -1,5 +1,7 @@
 # Phase 7 inventory — zg-engine statics, test hooks, env modes (2026-12-13)
 
+> **Trạng thái (2026-12-13 cuối ngày):** phần triển khai Phase 7 đã land — tiêm test hooks vào engine, xoá các statics/test-lock thừa và các seam `for_test` theo đúng inventory này; các target còn giữ nguyên có lý do được ghi trong thân tài liệu. Xem mục closure trong `refactor-audit-plan-20261209.md` §9.
+
 Baseline: `d282ceb4` (wave-1 refactor lanes). Produced by the Phase 7 CLI-slice
 audit; the two implementable CLI items were already landed (`ServerShape`
 descriptor table in `zg-cli/src/install.rs` from `25fa8762`; `zg/src/exec/`

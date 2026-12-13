@@ -1,10 +1,9 @@
 # Rust engine refactor — audit and target architecture (proposal)
 
 > Historical baseline (2026-12-09). For the current first slice, file-size
-> guidance, and what is in scope now, see the [active plan](../../PLAN.md).
+> guidance, and what is in scope now, see the [active plan](../../../PLAN.md).
 
-Status: **REVISED AFTER OWNER REVIEW** — architecture settled, implementation
-authorised to proceed phase by phase with per-phase reporting.
+Status: **CLOSED 2026-12-13** — all phases landed; see §9 closure. Historical status line: REVISED AFTER OWNER REVIEW — architecture settled, implementation authorised to proceed phase by phase with per-phase reporting.
 Baseline: `main` @ `8af37aa5`, working tree **dirty** (see §0).
 Scope: `rust/` as it exists in the working tree (12 tracked crates + 1
 untracked vendored binding; 166,647 lines). Note that `rust/crates/zvec-rust`
@@ -1558,3 +1557,31 @@ phase lands as its own change with:
 No phase will be merged together with another, and Phase 3 (the pipeline
 restructure) will be isolated, because it is the only phase that can move
 performance.
+
+## 9. Closure — 2026-12-13 (owner decision: closed at the 600-line threshold)
+
+Phase 0–8 are complete (see §3.9 receipts). After the phase work, four further
+mechanical rounds (2026-12-13) decomposed every remaining large production
+file by responsibility cluster and moved large inline test suites to named
+`tests.rs` modules, per the owner's agent-readability criterion: a file an
+agent must read in multiple passes loses context and invites missed-call-site
+errors. Final measured production sizes (tests excluded): **>600 lines: exactly
+one file** — `pipelines/indexing/pipeline.rs` (1,017), kept as the
+indexing-pass coordinator (plan_pass + RunState + candidate loop; entry,
+prepare, planning, service, helpers, commit_sink all extracted in earlier
+rounds). Next largest ≤600 (`zvec-rust/src/doc.rs` 600). 68 production files
+are above 400 lines in total (67 of them at ≤600), each a single-responsibility module; the reopening
+trigger is ~1,200 lines or a second responsibility, not the number alone.
+
+Known deviations carried forward (unchanged): `IndexStorage` keeps two seams
+beyond the four-op target (`resolve_file_ids`, `load_reusable_vectors`);
+maintenance state is grouped rather than a five-variant enum; production
+statics that remain are documented in the Phase 7 inventory; P3 keeps the
+builder + capped queue after the A/B receipt; F17 starvation was not proven
+(wake p99 within bounds on all runs) and the flat-30 s co-resident query
+behaviour is a separate, still-open query-path locking question.
+
+Not refactor (next session): W2/W5/W6 native write-path items, F3 native-path
+tests, F6 SIGBUS flake, G4 `.ipc` parity recipe, G5 planning↔pipeline coupling,
+direct `commit_sink` tests, `zvec-rust` standalone test link failure
+(pre-existing). See `PLAN.md` closure note for the authoritative pending list.

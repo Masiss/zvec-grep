@@ -2,7 +2,7 @@
 
 **Phạm vi:** `rust/crates/` tại HEAD `bc63de96` (mọi trích dẫn đã kiểm lại là vẫn đúng tại `f2fa677a` khi sửa).
 
-> **Trạng thái sửa (2026-12-13):** đã sửa các mục 1, 2, 3, 6, 8, 9, 10, 11, 12; mục 5 sửa một phần (xem ghi chú trong mục); mục 7 sửa phần comparator/dedupe (clone ở dispatch giữ lại có lý do — xem ghi chú); tầng 3 mới tách được refresh-policy trong `zg-cli`, phần còn lại hoãn (refactor cơ học, không đổi hiệu năng). Các chỗ tài liệu gốc sai đã sửa trực tiếp tại mục tương ứng và đánh dấu “(đã sửa)”.  Chỉ liệt kê những chỗ có bằng chứng đọc trực tiếp trong code; xếp theo tỉ lệ (bằng chứng × tác động) / rủi ro. Cuối tài liệu có mục **không ngu** — những chỗ trông lãng phí nhưng thực ra là đánh đổi có chủ đích, để tránh "tối ưu" nhầm.
+> **Trạng thái sửa (2026-12-13):** đã sửa các mục 1, 2, 3, 6, 8, 9, 10, 11, 12; mục 5 sửa một phần (xem ghi chú trong mục); mục 7 sửa phần comparator/dedupe (clone ở dispatch giữ lại có lý do — xem ghi chú); tầng 3 đã hoàn thành trong các đợt tách cơ học ngày 2026-12-13 (xem đoạn trạng thái cuối mục Tầng 3). Các chỗ tài liệu gốc sai đã sửa trực tiếp tại mục tương ứng và đánh dấu “(đã sửa)”.  Chỉ liệt kê những chỗ có bằng chứng đọc trực tiếp trong code; xếp theo tỉ lệ (bằng chứng × tác động) / rủi ro. Cuối tài liệu có mục **không ngu** — những chỗ trông lãng phí nhưng thực ra là đánh đổi có chủ đích, để tránh "tối ưu" nhầm.
 
 Tiêu chí "code ngu": code chạy đúng nhưng được thiết kế hoặc triển khai một cách không cần thiết, phức tạp, lãng phí hoặc thiếu hợp lý.
 
@@ -68,6 +68,7 @@ Tiêu chí "code ngu": code chạy đúng nhưng được thiết kế hoặc tr
 
 - **Bằng chứng:** `pipelines/indexed_search/pipeline.rs:721-733` và `:825-837` — cùng một mẫu "sort theo score giảm dần rồi tie-break theo id, gán rank = index+1", chỉ khác loại ứng viên; ngay sau đó là `load_fragment_candidates` (736) và `load_candidates` (839) cùng chữ ký/chức năng.
 - **Cách đơn giản hơn:** một helper `sort_and_rank(items, key)` dùng chung; phần khác biệt duy nhất (điểm RRF tính từ trace) nằm ở bước map trước khi gọi helper.
+- **Đã sửa:** helper `sort_and_rank` dùng chung cho cả hai đường fuse trong `indexed_search/pipeline/fusion.rs`.
 
 ### 10. Chờ khoá workspace bằng poll 5ms cố định tới 30 giây; hai hàm đọc record-lock giống nhau đến 90%
 
@@ -98,7 +99,9 @@ Tiêu chí "code ngu": code chạy đúng nhưng được thiết kế hoặc tr
 
 Cách làm đơn giản hơn: tách theo đường seam đã có sẵn (codec/format tách khỏi logic; output-struct sang module riêng của MCP; refresh resolution chuyển về engine như đã đề xuất ở báo cáo state-machine). Đây là refactor cơ học, không đổi hành vi — xếp cuối vì không mang lại hiệu năng, chỉ giảm chi phí sửa chữa. Riêng `install.rs`, các agent dùng cấu hình JSON server-entry có thể dùng chung một bảng descriptor (đường dẫn + cách đọc/ghi JSONC), còn agent dùng TOML/định dạng riêng giữ nguyên hàm chuyên biệt — đừng cố gộp mọi agent thành một abstraction.
 
-**Trạng thái tầng 3 (2026-12-13):** khoảng “1364-1514” cho refresh-policy là phóng đại — `finalize_refresh` chỉ khoảng 9 dòng (1364-1372) và `context_refresh_policy` khoảng 1401-1417 tại HEAD audit; phần còn lại của khoảng là `resolve_client_mode`/`validate_query`/`query_plan`. Hai hàm refresh đã tách sang module riêng `zg-cli/src/refresh.rs` (API công khai `zg_cli::finalize_refresh` giữ nguyên qua re-export); không chuyển về engine vì `ClientMode` là khái niệm của CLI. Các file còn lại (`pipelines/indexing/pipeline.rs`, `zg-transport-mcp/src/lib.rs`, `zg-cli/src/install.rs`) **hoãn**: tách file là refactor cơ học thuần, không đổi hành vi hay hiệu năng, và rủi ro churn lớn so với giá trị trong đợt sửa này — nên làm riêng từng file kèm test snapshot đầy đủ.
+**Trạng thái tầng 3 (2026-12-13):** khoảng “1364-1514” cho refresh-policy là phóng đại — `finalize_refresh` chỉ khoảng 9 dòng (1364-1372) và `context_refresh_policy` khoảng 1401-1417 tại HEAD audit; phần còn lại của khoảng là `resolve_client_mode`/`validate_query`/`query_plan`. Hai hàm refresh đã tách sang module riêng `zg-cli/src/refresh.rs` (API công khai `zg_cli::finalize_refresh` giữ nguyên qua re-export); không chuyển về engine vì `ClientMode` là khái niệm của CLI. Các file còn lại (`pipelines/indexing/pipeline.rs`, `zg-transport-mcp/src/lib.rs`, `zg-cli/src/install.rs`) **hoãn** ở thời điểm ghi đoạn này.
+
+**Trạng thái tầng 3 cuối ngày (2026-12-13):** phần hoãn trên đã làm xong bằng các đợt tách cơ học thuần (không đổi hành vi; `cargo check --workspace` sạch 0/0 và test các vùng đã chạm xanh sau mỗi đợt). Kết quả đo cuối: production >600 dòng còn đúng một file — `pipelines/indexing/pipeline.rs` (1.017, coordinator của indexing pass, giữ nguyên có chủ đích); mọi file production khác ≤600 (lớn nhất tiếp theo: `zvec-rust/src/doc.rs` 600, `zg/src/main.rs` 597). Các cụm đã tách gồm maintenance/store impl, MCP lib thành 6 module, CLI lib/install core, workspace_runtime, service, prepare/embed+reuse, watcher planning/watch-loop, lexical sink/search, code arena/adapter/walk/script-blocks, fragments write/read/maintenance, ba backend model (session/pool/http), zvec-rust Collection/query/schema params, api inline modules — và toàn bộ test inline >350 dòng đã chuyển ra named `tests.rs`. Ngưỡng đóng: 600 (xem `PLAN.md` mục closure).
 
 ## Những chỗ **không** ngu (đừng "tối ưu" nhầm)
 
