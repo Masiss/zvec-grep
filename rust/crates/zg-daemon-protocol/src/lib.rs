@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zg_engine::ErrorReport;
@@ -82,7 +83,10 @@ pub enum JobViewReason {
     Watch,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// Lifecycle state of one index job. This is the single definition shared
+/// by the daemon scheduler, the wire protocol and the MCP transport
+/// (which previously each carried a private copy of the same five states).
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum JobViewState {
     Queued,
@@ -90,6 +94,20 @@ pub enum JobViewState {
     Succeeded,
     Failed,
     Cancelled,
+}
+
+impl JobViewState {
+    /// No further transition is possible.
+    pub const fn is_terminal(self) -> bool {
+        matches!(self, Self::Succeeded | Self::Failed | Self::Cancelled)
+    }
+
+    /// A terminal state that promises the job result is populated. This is
+    /// the invariant the scheduler's paired state/result snapshot exists to
+    /// keep: `Succeeded` with no result must never be observable.
+    pub const fn promises_result(self) -> bool {
+        matches!(self, Self::Succeeded)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

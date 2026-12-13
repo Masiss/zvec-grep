@@ -10,7 +10,7 @@ use std::{
 #[cfg(not(windows))]
 use std::process::{Child as DaemonChild, Command, Stdio};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sysinfo::{Pid, ProcessesToUpdate, Signal, System};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -598,34 +598,48 @@ async fn read_instance_record(home: &Path) -> Result<Option<DaemonInstanceRecord
 async fn read_instance_record_path(
     path: &Path,
 ) -> Result<Option<DaemonInstanceRecord>, DaemonError> {
+    read_json_record(path, MissingRecordPolicy::Absent).await
+}
+
+async fn read_startup_record(path: &Path) -> Result<StartupRecord, DaemonError> {
+    // The retry policy never yields `None` (a still-missing file after the
+    // retries is an I/O error), so the fallback here is unreachable.
+    read_json_record(path, MissingRecordPolicy::RetryThenError)
+        .await?
+        .ok_or_else(|| DaemonError::InvalidRecord(path.to_owned()))
+}
+
+/// How [`read_json_record`] treats a missing file. The two former copies of
+/// this loop disagreed here: the instance record is simply absent when no
+/// daemon runs, while the startup record may still be being written by the
+/// bootstrap client and is worth a few retries.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MissingRecordPolicy {
+    Absent,
+    RetryThenError,
+}
+
+/// Reads and JSON-decodes one daemon record file, retrying torn writes a
+/// couple of times before declaring the record invalid.
+async fn read_json_record<T: DeserializeOwned>(
+    path: &Path,
+    on_missing: MissingRecordPolicy,
+) -> Result<Option<T>, DaemonError> {
     for attempt in 0..3 {
         let bytes = match tokio::fs::read(path).await {
             Ok(bytes) => bytes,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => match on_missing {
+                MissingRecordPolicy::Absent => return Ok(None),
+                MissingRecordPolicy::RetryThenError if attempt < 2 => {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                    continue;
+                }
+                MissingRecordPolicy::RetryThenError => return Err(error.into()),
+            },
             Err(error) => return Err(error.into()),
         };
         if let Ok(record) = serde_json::from_slice(&bytes) {
             return Ok(Some(record));
-        }
-        if attempt < 2 {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    }
-    Err(DaemonError::InvalidRecord(path.to_owned()))
-}
-
-async fn read_startup_record(path: &Path) -> Result<StartupRecord, DaemonError> {
-    for attempt in 0..3 {
-        let bytes = match tokio::fs::read(path).await {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound && attempt < 2 => {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-                continue;
-            }
-            Err(error) => return Err(error.into()),
-        };
-        if let Ok(record) = serde_json::from_slice(&bytes) {
-            return Ok(record);
         }
         if attempt < 2 {
             tokio::time::sleep(Duration::from_millis(10)).await;

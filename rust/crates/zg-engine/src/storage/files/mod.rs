@@ -124,6 +124,48 @@ impl Files {
             .collect()
     }
 
+    /// Relative paths of files whose stored status is NotIndexed or
+    /// Deleting, read from the payload projection only (no full record
+    /// construction or sorting), for scoped-pass planning.
+    pub(super) fn unfinished_paths(&self) -> EngineResult<Vec<PathBuf>> {
+        let iterator = native(
+            self.collection
+                .iter_with_options(Some(&["path", "payload"]), false),
+            "iterate unfinished source files",
+        )?;
+        let mut paths = Vec::new();
+        for doc in iterator {
+            let doc = native(doc, "read unfinished source file")?;
+            let payload: serde_json::Value = serde_json::from_str(&string_field(&doc, "payload")?)
+                .map_err(|_| corrupt("source file payload"))?;
+            let kind = payload["index_status"]["kind"].as_str().unwrap_or_default();
+            if matches!(kind, "not_indexed" | "deleting") {
+                paths.push(decode_path(&string_field(&doc, "path")?)?.into_path_buf());
+            }
+        }
+        Ok(paths)
+    }
+
+    /// Greatest `indexed_epoch_ms` across stored files, from the payload
+    /// projection only. `None` when no file carries an indexed epoch.
+    pub(super) fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
+        let iterator = native(
+            self.collection
+                .iter_with_options(Some(&["payload"]), false),
+            "iterate source file epochs",
+        )?;
+        let mut latest: Option<u64> = None;
+        for doc in iterator {
+            let doc = native(doc, "read source file epoch")?;
+            let payload: serde_json::Value = serde_json::from_str(&string_field(&doc, "payload")?)
+                .map_err(|_| corrupt("source file payload"))?;
+            if let Some(epoch) = payload["index_status"]["indexed_epoch_ms"].as_u64() {
+                latest = Some(latest.map_or(epoch, |current| current.max(epoch)));
+            }
+        }
+        Ok(latest)
+    }
+
     pub(super) fn resolve_ids(&mut self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>> {
         self.ids
             .as_mut()

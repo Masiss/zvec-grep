@@ -105,12 +105,14 @@ use crate::{
     },
 };
 
+#[cfg(feature = "graph")]
+use super::graph::{self, OpenMode, SqliteGraphStorage};
+
 use super::{
     directories::Directories,
     entities::Entities,
     files::Files,
     fragments::{self, Fragments},
-    graph::{self, OpenMode, SqliteGraphStorage},
     types::{
         BULK_INGEST_NATIVE_ROW_LIMIT, BulkIngestFile, IndexedFragment, StorageSearchFilter,
         StorageSearchHit, StoredEntity, StoredFileAttributes, StoredSearchData,
@@ -160,6 +162,7 @@ struct StoreState {
     // Fragments are cloned out of the state lock for native maintenance. All
     // fragment methods are &self; the store lock still serializes table writes.
     fragments: Arc<Fragments>,
+    #[cfg(feature = "graph")]
     graph: Option<SqliteGraphStorage>,
     optimize_marker: PathBuf,
     needs_optimize: bool,
@@ -298,6 +301,8 @@ impl IndexStore {
         maintenance_config: Option<MaintenanceConfig>,
         bulk_ingestion: bool,
     ) -> EngineResult<Self> {
+        #[cfg(not(feature = "graph"))]
+        let _ = graph_enabled;
         if let WorkspaceIndexStorageOptions::ReadWrite { embeddings, .. } = &options {
             validate_models(embeddings)?;
         }
@@ -350,6 +355,7 @@ impl IndexStore {
             result => result?,
         };
         // Ordinary readers do not depend on the graph's availability.
+        #[cfg(feature = "graph")]
         let graph = if read_only || !graph_enabled {
             None
         } else {
@@ -379,6 +385,7 @@ impl IndexStore {
                 directories,
                 entities,
                 fragments,
+                #[cfg(feature = "graph")]
                 graph,
                 optimize_marker,
                 needs_optimize,
@@ -559,6 +566,36 @@ impl IndexStore {
         self.read(|state| state.files.list())
     }
 
+    pub(crate) fn unfinished_file_paths(&self) -> EngineResult<Vec<PathBuf>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.read(|state| state.files.unfinished_paths())
+    }
+
+    pub(crate) fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.read(|state| state.files.max_indexed_epoch_ms())
+    }
+
+    pub(crate) fn fetch_files(
+        &self,
+        ids: &[FileId],
+    ) -> EngineResult<std::collections::HashMap<FileId, FileRecord>> {
+        let shared = self.shared()?;
+        let _iterators = shared
+            .maintenance
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.read(|state| state.files.fetch(ids))
+    }
+
     pub(crate) fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
         let shared = self.shared()?;
         let _iterators = shared
@@ -663,6 +700,7 @@ impl IndexStore {
     ) -> EngineResult<()> {
         let shared = self.shared()?;
         validate_batch(file, entities, entries, &shared.schema)?;
+        #[cfg(feature = "graph")]
         SqliteGraphStorage::validate_snapshot(file.id().get(), graph).map_err(graph_error)?;
         let ids: HashSet<_> = entities.iter().map(|entity| entity.id().as_str()).collect();
         if graph
@@ -710,6 +748,7 @@ impl IndexStore {
         struct PreparedBulk {
             directories: Vec<DirectoryId>,
             completed_file: FileRecord,
+            #[cfg_attr(not(feature = "graph"), allow(dead_code))]
             graph: FileGraphResult,
         }
         let (results, prepared): (Vec<Option<Result<(), EngineError>>>, Vec<(usize, PreparedBulk)>) =
@@ -724,6 +763,7 @@ impl IndexStore {
                 for (position, input) in files.iter().enumerate() {
                     let validation = (|| {
                         state.files.validate(input.file)?;
+                        #[cfg(feature = "graph")]
                         if state.graph.is_none()
                             && (!input.graph.nodes.is_empty()
                                 || !input.graph.edges.is_empty()
@@ -731,7 +771,15 @@ impl IndexStore {
                         {
                             return Err(graph_disabled());
                         }
+                        #[cfg(not(feature = "graph"))]
+                        if !input.graph.nodes.is_empty()
+                            || !input.graph.edges.is_empty()
+                            || !input.graph.pending_refs.is_empty()
+                        {
+                            return Err(graph_disabled());
+                        }
                         validate_batch(input.file, input.entities, input.entries, &schema)?;
+                        #[cfg(feature = "graph")]
                         SqliteGraphStorage::validate_snapshot(input.file.id().get(), input.graph)
                             .map_err(graph_error)?;
 
@@ -891,18 +939,21 @@ impl IndexStore {
         // file record for rows that were not written.
         self.write(|state| {
             assert_usable(state)?;
-            let mut graph = state.graph.as_mut();
-            if graph.is_some() {
-                for (position, prep) in &prepared {
-                    graph
-                        .as_mut()
-                        .expect("graph present checked above")
-                        .write_file_graph(
-                            files[*position].file.id().get(),
-                            &prep.graph,
-                            &[],
-                        )
-                        .map_err(graph_error)?;
+            #[cfg(feature = "graph")]
+            {
+                let mut graph = state.graph.as_mut();
+                if graph.is_some() {
+                    for (position, prep) in &prepared {
+                        graph
+                            .as_mut()
+                            .expect("graph present checked above")
+                            .write_file_graph(
+                                files[*position].file.id().get(),
+                                &prep.graph,
+                                &[],
+                            )
+                            .map_err(graph_error)?;
+                    }
                 }
             }
             let file_rows = prepared
@@ -1019,11 +1070,14 @@ impl IndexStore {
             state.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
             let old_ids = invalidation_entity_ids(state, file_id)?;
             state.files.mark_deleting(file_id)?;
+            #[cfg(feature = "graph")]
             if let Some(graph) = state.graph.as_mut() {
                 graph
                     .delete_file_graph(file_id.get(), &old_ids)
                     .map_err(graph_error)?;
             }
+            #[cfg(not(feature = "graph"))]
+            let _ = &old_ids;
             state.fragments.delete_file(file_id)?;
             state.entities.delete_file(file_id)?;
             state.files.delete(file_id)
@@ -1547,10 +1601,13 @@ impl IndexStore {
         } else {
             flush(&state)
         };
+        #[cfg(feature = "graph")]
         let graph_close = state
             .graph
             .take()
             .map_or(Ok(()), |graph| graph.close().map_err(graph_error));
+        #[cfg(not(feature = "graph"))]
+        let graph_close: EngineResult<()> = Ok(());
         let result = flush_result.and(graph_close);
         if result.is_ok() && !shared.read_only && (state.writes > 0 || state.dirty != 0) {
             // Collections are already open, so this is the cheap half of the
@@ -1871,136 +1928,6 @@ fn optimize_with_backoff(mut operation: impl FnMut() -> EngineResult<()>) -> Eng
     }
 }
 
-#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
-fn next_gc_target(dirty: u8, cursor: &mut u8) -> u8 {
-    const ORDER: [u8; 4] = [
-        DIRTY_FRAGMENTS,
-        DIRTY_ENTITIES,
-        DIRTY_FILES,
-        DIRTY_DIRECTORIES,
-    ];
-    for offset in 0..ORDER.len() {
-        let index = (usize::from(*cursor) + offset) % ORDER.len();
-        let bit = ORDER[index];
-        if dirty & bit != 0 {
-            *cursor = u8::try_from((index + 1) % ORDER.len()).unwrap_or(0);
-            return bit;
-        }
-    }
-    0
-}
-
-#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
-fn gc_sequential_enabled() -> bool {
-    std::env::var_os("ZG_GC_SEQUENTIAL").is_some()
-}
-
-/// Optimize exactly one dirty scalar collection, in priority order.
-#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
-fn optimize_one(
-    state: &StoreState,
-    dirty: u8,
-    timings: &mut Vec<(String, Duration)>,
-) -> EngineResult<u8> {
-    let (bit, name, operation): (u8, &str, Box<dyn FnOnce() -> EngineResult<()> + '_>) =
-        if dirty & DIRTY_DIRECTORIES != 0 {
-            (
-                DIRTY_DIRECTORIES,
-                "index_optimize_directories",
-                Box::new(|| state.directories.optimize()),
-            )
-        } else if dirty & DIRTY_ENTITIES != 0 {
-            (
-                DIRTY_ENTITIES,
-                "index_optimize_entities",
-                Box::new(|| state.entities.optimize()),
-            )
-        } else if dirty & DIRTY_FILES != 0 {
-            (
-                DIRTY_FILES,
-                "index_optimize_files",
-                Box::new(|| state.files.optimize()),
-            )
-        } else {
-            return Ok(0);
-        };
-    let started = Instant::now();
-    let result = operation();
-    timings.push((name.to_owned(), started.elapsed()));
-    result.map(|()| bit)
-}
-
-#[allow(dead_code)] // legacy path; retained for the non-Linux fallback
-fn optimize_dirty(
-    state: &StoreState,
-    dirty: u8,
-    timings: &mut Vec<(String, Duration)>,
-) -> EngineResult<()> {
-    #[cfg(test)]
-    {
-        let (delay, fail) = DIRTY_OPTIMIZE_TEST_HOOK.with(Cell::get);
-        if fail {
-            return Err(EngineError::storage_failure(
-                "injected dirty collection optimize failure",
-            ));
-        }
-        if delay > 0 {
-            use std::sync::atomic::Ordering;
-            DIRTY_OPTIMIZE_TEST_ACTIVE.store(true, Ordering::Release);
-            std::thread::sleep(Duration::from_millis(delay));
-            DIRTY_OPTIMIZE_TEST_ACTIVE.store(false, Ordering::Release);
-        }
-    }
-    let directories = &state.directories;
-    let entities = &state.entities;
-    let files = &state.files;
-    std::thread::scope(|scope| {
-        let mut workers = Vec::new();
-        if dirty & DIRTY_DIRECTORIES != 0 {
-            workers.push((
-                "index_optimize_directories",
-                scope.spawn(move || {
-                    let started = Instant::now();
-                    let result = directories.optimize();
-                    (result, started.elapsed())
-                }),
-            ));
-        }
-        if dirty & DIRTY_ENTITIES != 0 {
-            workers.push((
-                "index_optimize_entities",
-                scope.spawn(move || {
-                    let started = Instant::now();
-                    let result = entities.optimize();
-                    (result, started.elapsed())
-                }),
-            ));
-        }
-        if dirty & DIRTY_FILES != 0 {
-            workers.push((
-                "index_optimize_files",
-                scope.spawn(move || {
-                    let started = Instant::now();
-                    let result = files.optimize();
-                    (result, started.elapsed())
-                }),
-            ));
-        }
-        let mut result = Ok(());
-        for (name, worker) in workers {
-            let (next, elapsed) = worker.join().unwrap_or_else(|_| {
-                (
-                    Err(EngineError::internal("collection optimize worker panicked")),
-                    Duration::ZERO,
-                )
-            });
-            timings.push((name.to_owned(), elapsed));
-            result = result.and(next);
-        }
-        result
-    })
-}
-
 fn open_tables(
     path: &Path,
     schema: &[EmbeddingModelInfo],
@@ -2067,9 +1994,14 @@ fn replace_file(
     entries: &[IndexedFragment],
     graph: &FileGraphResult,
 ) -> EngineResult<()> {
+    #[cfg(feature = "graph")]
     if state.graph.is_none()
         && (!graph.nodes.is_empty() || !graph.edges.is_empty() || !graph.pending_refs.is_empty())
     {
+        return Err(graph_disabled());
+    }
+    #[cfg(not(feature = "graph"))]
+    if !graph.nodes.is_empty() || !graph.edges.is_empty() || !graph.pending_refs.is_empty() {
         return Err(graph_disabled());
     }
     state.write_generation = state.write_generation.wrapping_add(1);
@@ -2157,14 +2089,15 @@ fn replace_file(
             (model, stale)
         })
         .collect();
-    let old_ids = old_entity_ids;
+    let _old_ids = old_entity_ids;
     let mut unfinished = file.clone();
     unfinished.set_index_status(FileIndexStatus::NotIndexed)?;
     state.files.put(&unfinished, &directories)?;
     // zvec writes are durable on success: record retry intent before advancing SQLite.
+    #[cfg(feature = "graph")]
     if let Some(storage) = state.graph.as_mut() {
         storage
-            .write_file_graph(file.id().get(), graph, &old_ids)
+            .write_file_graph(file.id().get(), graph, &_old_ids)
             .map_err(graph_error)?;
     }
     state.entities.delete_ids(&stale_entity_ids)?;
@@ -2176,21 +2109,30 @@ fn replace_file(
 }
 
 fn invalidation_entity_ids(state: &StoreState, file_id: FileId) -> EngineResult<Vec<String>> {
-    let Some(graph) = state.graph.as_ref() else {
-        return Ok(Vec::new());
-    };
-    // An empty graph has no incoming relationships to invalidate. Avoid a
-    // canonical entity scan on every file while extractors produce no graph.
-    if graph.is_empty().map_err(graph_error)? {
-        return Ok(Vec::new());
+    #[cfg(feature = "graph")]
+    {
+        let Some(graph) = state.graph.as_ref() else {
+            return Ok(Vec::new());
+        };
+        // An empty graph has no incoming relationships to invalidate. Avoid a
+        // canonical entity scan on every file while extractors produce no graph.
+        if graph.is_empty().map_err(graph_error)? {
+            return Ok(Vec::new());
+        }
+        state.entities.list_ids_for_file(file_id)
     }
-    state.entities.list_ids_for_file(file_id)
+    #[cfg(not(feature = "graph"))]
+    {
+        let _ = (state, file_id);
+        Ok(Vec::new())
+    }
 }
 
 fn graph_disabled() -> EngineError {
     EngineError::unsupported("graph indexing is disabled")
 }
 
+#[cfg(feature = "graph")]
 fn graph_error(error: graph::Error) -> EngineError {
     match error {
         graph::Error::InvalidInput(message) => EngineError::invalid_argument(message),
@@ -2484,5 +2426,5 @@ mod tests;
 #[cfg(test)]
 mod tables_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "graph"))]
 mod graph_tests;

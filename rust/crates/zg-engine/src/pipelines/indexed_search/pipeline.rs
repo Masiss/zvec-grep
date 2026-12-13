@@ -5,6 +5,7 @@ use std::{
     fs::OpenOptions,
     io::Write,
     path::Path,
+    rc::Rc,
     time::Instant,
 };
 
@@ -179,11 +180,39 @@ pub(crate) fn dump_stage(stage: &str, rows: Vec<serde_json::Value>) {
     }
 }
 
+/// Internal recall record: route strings are shared `Rc`s cloned once per
+/// route instead of per hit, and the public `SearchRecallTrace` is only
+/// materialized at the load boundary when the caller asked for a trace.
+#[derive(Clone, Debug)]
+struct RecallEntry {
+    path: SearchRouteMode,
+    route_id: Rc<str>,
+    query: Rc<str>,
+    rank: usize,
+    score: f64,
+}
+
+fn recall_traces(entries: &[RecallEntry]) -> Vec<SearchRecallTrace> {
+    entries
+        .iter()
+        .map(|entry| SearchRecallTrace {
+            path: entry.path,
+            route_id: entry.route_id.to_string(),
+            query: entry.query.to_string(),
+            found: true,
+            rank: Some(entry.rank),
+            score: Some(entry.score),
+            forced: false,
+            reason: None,
+        })
+        .collect()
+}
+
 struct Candidate {
     id: EntityId,
     file_id: FileId,
     sources: HashSet<SearchRouteMode>,
-    recall: Vec<SearchRecallTrace>,
+    recall: Vec<RecallEntry>,
     evidence: Vec<InternalEvidence>,
     score: f64,
     rank: usize,
@@ -195,7 +224,7 @@ struct FragmentCandidate {
     entity_id: EntityId,
     file_id: FileId,
     sources: HashSet<SearchRouteMode>,
-    recall: Vec<SearchRecallTrace>,
+    recall: Vec<RecallEntry>,
     signals: FragmentSignals,
     score: f64,
     rank: usize,
@@ -204,7 +233,7 @@ struct FragmentCandidate {
 struct InternalEvidence {
     hit: StorageSearchHit,
     path: SearchRouteMode,
-    route_id: String,
+    route_id: Rc<str>,
     rank: usize,
 }
 
@@ -282,7 +311,7 @@ pub(crate) async fn search_workspace_index(
                             "fragment_id": evidence.hit.document_id,
                             "entity_id": candidate.id.as_str(),
                             "file_id": candidate.file_id.get(),
-                            "route": evidence.route_id,
+                            "route": evidence.route_id.as_ref(),
                             "mode": format!("{:?}", evidence.path),
                             "rank": evidence.rank,
                             "score": evidence.hit.score,
@@ -309,7 +338,7 @@ pub(crate) async fn search_workspace_index(
                         "file_id": candidate.file_id.get(),
                         "score": candidate.score,
                         "rank": candidate.rank,
-                        "recall": candidate.recall,
+                        "recall": recall_traces(&candidate.recall),
                     })
                 })
                 .collect(),
@@ -603,6 +632,9 @@ fn add_recall_hits(
     hits: &[StorageSearchHit],
     route: &ResolvedSearchRoute,
 ) -> Result<(), EngineError> {
+    // Route strings are interned once per route call; hits only clone the Rc.
+    let route_id: Rc<str> = Rc::from(route.id.as_str());
+    let route_query: Rc<str> = Rc::from(route.query.as_str());
     // Increasing top-k can change its prefix, including which fragments appear there.
     for (index, hit) in hits.iter().enumerate() {
         let rank = index + 1;
@@ -625,7 +657,7 @@ fn add_recall_hits(
         candidate.sources.insert(route.mode);
         if let Some(existing) = candidate.evidence.iter_mut().find(|evidence| {
             evidence.path == route.mode
-                && evidence.route_id == route.id
+                && evidence.route_id == route_id
                 && evidence.hit.document_id == hit.document_id
         }) {
             if rank < existing.rank {
@@ -636,36 +668,30 @@ fn add_recall_hits(
             candidate.evidence.push(InternalEvidence {
                 hit: hit.clone(),
                 path: route.mode,
-                route_id: route.id.clone(),
+                route_id: route_id.clone(),
                 rank,
             });
         }
         add_or_update_recall(
             &mut candidate.recall,
-            SearchRecallTrace {
+            RecallEntry {
                 path: route.mode,
-                route_id: route.id.clone(),
-                query: route.query.clone(),
-                found: true,
-                rank: Some(rank),
-                score: Some(hit.score),
-                forced: false,
-                reason: None,
+                route_id: route_id.clone(),
+                query: route_query.clone(),
+                rank,
+                score: hit.score,
             },
         );
     }
     Ok(())
 }
 
-fn add_or_update_recall(recall: &mut Vec<SearchRecallTrace>, next: SearchRecallTrace) {
+fn add_or_update_recall(recall: &mut Vec<RecallEntry>, next: RecallEntry) {
     if let Some(existing) = recall
         .iter_mut()
         .find(|item| item.path == next.path && item.route_id == next.route_id)
     {
-        if existing
-            .rank
-            .is_none_or(|rank| next.rank.is_some_and(|next_rank| next_rank < rank))
-        {
+        if next.rank < existing.rank {
             *existing = next;
         }
     } else {
@@ -678,11 +704,11 @@ fn fuse_fragment_candidates(candidates: &HashMap<EntityId, Candidate>) -> Vec<Fr
     for candidate in candidates.values() {
         for evidence in &candidate.evidence {
             let id = evidence.hit.document_id.clone();
-            let route_query = candidate
+            let route_query: Rc<str> = candidate
                 .recall
                 .iter()
-                .find(|trace| trace.route_id == evidence.route_id)
-                .map_or_else(String::new, |trace| trace.query.clone());
+                .find(|entry| entry.path == evidence.path && entry.route_id == evidence.route_id)
+                .map_or_else(|| Rc::from(""), |entry| entry.query.clone());
             let entry = fragments
                 .entry(id.clone())
                 .or_insert_with(|| FragmentCandidate {
@@ -705,29 +731,41 @@ fn fuse_fragment_candidates(candidates: &HashMap<EntityId, Candidate>) -> Vec<Fr
                     entry.signals.vector = entry.signals.vector.max(evidence.hit.score)
                 }
             }
-            entry.recall.push(SearchRecallTrace {
+            entry.recall.push(RecallEntry {
                 path: evidence.path,
                 route_id: evidence.route_id.clone(),
                 query: route_query,
-                found: true,
-                rank: Some(evidence.rank),
-                score: Some(evidence.hit.score),
-                forced: false,
-                reason: None,
+                rank: evidence.rank,
+                score: evidence.hit.score,
             });
         }
     }
-    let mut fused = fragments.into_values().collect::<Vec<_>>();
-    fused.sort_by(|left, right| {
-        right
-            .score
-            .total_cmp(&left.score)
-            .then_with(|| left.document_id.cmp(&right.document_id))
+    sort_and_rank(
+        fragments.into_values().collect::<Vec<_>>(),
+        |candidate| candidate.score,
+        |candidate| candidate.document_id.as_str(),
+        |candidate, rank| candidate.rank = rank,
+    )
+}
+
+/// Sorts by score descending, ties broken by id ascending, then assigns
+/// 1-based ranks. Shared by both fuse paths, which differ only in their
+/// candidate type and how the score was accumulated.
+fn sort_and_rank<T>(
+    mut items: Vec<T>,
+    score: impl Fn(&T) -> f64,
+    tie_id: impl Fn(&T) -> &str,
+    mut set_rank: impl FnMut(&mut T, usize),
+) -> Vec<T> {
+    items.sort_by(|left, right| {
+        score(right)
+            .total_cmp(&score(left))
+            .then_with(|| tie_id(left).cmp(tie_id(right)))
     });
-    for (index, candidate) in fused.iter_mut().enumerate() {
-        candidate.rank = index + 1;
+    for (index, item) in items.iter_mut().enumerate() {
+        set_rank(item, index + 1);
     }
-    fused
+    items
 }
 
 fn load_fragment_candidates(
@@ -792,7 +830,7 @@ fn load_fragment_candidates(
             matched_by: derive_matched_by(&candidate.sources),
             signals: Some(candidate.signals),
             trace: trace.then_some(SearchHitTrace {
-                recall: candidate.recall,
+                recall: recall_traces(&candidate.recall),
                 ranking: None,
                 fusion: SearchFusionTrace {
                     rank: candidate.rank,
@@ -810,28 +848,23 @@ fn load_fragment_candidates(
 }
 
 fn fuse_candidates(candidates: HashMap<EntityId, Candidate>) -> Vec<Candidate> {
-    let mut fused = candidates
+    let fused = candidates
         .into_values()
         .map(|mut candidate| {
             candidate.score = candidate
                 .recall
                 .iter()
-                .filter_map(|trace| trace.rank)
-                .map(|rank| 1.0 / (RRF_K + rank_as_f64(rank)))
+                .map(|entry| 1.0 / (RRF_K + rank_as_f64(entry.rank)))
                 .sum();
             candidate
         })
         .collect::<Vec<_>>();
-    fused.sort_by(|left, right| {
-        right
-            .score
-            .total_cmp(&left.score)
-            .then_with(|| left.id.as_str().cmp(right.id.as_str()))
-    });
-    for (index, candidate) in fused.iter_mut().enumerate() {
-        candidate.rank = index + 1;
-    }
-    fused
+    sort_and_rank(
+        fused,
+        |candidate| candidate.score,
+        |candidate| candidate.id.as_str(),
+        |candidate, rank| candidate.rank = rank,
+    )
 }
 
 fn load_candidates(
@@ -919,7 +952,7 @@ fn candidate_to_hit(
         matched_by,
         signals: None,
         trace: trace.then_some(SearchHitTrace {
-            recall: candidate.recall,
+            recall: recall_traces(&candidate.recall),
             ranking: None,
             fusion: SearchFusionTrace {
                 rank: candidate.rank,
@@ -1156,6 +1189,7 @@ mod tests {
     use std::{
         collections::{HashMap, HashSet},
         path::{Path, PathBuf},
+        rc::Rc,
         sync::{Arc, Mutex},
     };
 
@@ -1176,8 +1210,9 @@ mod tests {
     };
 
     use super::{
-        Candidate, GlobMatcher, InternalEvidence, MatchedBy, QueryFilter, SearchEmbeddingRuntime,
-        SearchPlan, SearchRecallTrace, SearchRoute, SearchRouteMode, SearchStorage,
+        Candidate, GlobMatcher, InternalEvidence, MatchedBy, QueryFilter, RecallEntry,
+        SearchEmbeddingRuntime,
+        SearchPlan, SearchRoute, SearchRouteMode, SearchStorage,
         compile_path_filter, search_workspace_index,
     };
 
@@ -1706,7 +1741,7 @@ mod tests {
                     .map(|(rank, hit)| super::InternalEvidence {
                         hit: hit.hit.clone(),
                         path: SearchRouteMode::Fts,
-                        route_id: "fts".to_owned(),
+                        route_id: Rc::from("fts"),
                         rank: rank + 1,
                     })
                     .collect(),
@@ -2577,7 +2612,7 @@ mod tests {
             FileSnapshot {
                 size_bytes: 100,
                 modified_epoch_ms: Some(modified),
-                content_hash: Some(crate::utils::sha256_hex(&id.to_le_bytes())),
+                content_hash: Some(crate::utils::sha256(&id.to_le_bytes())),
             },
             FileIndexStatus::Indexed {
                 indexed_epoch_ms: modified,
@@ -2636,20 +2671,17 @@ mod tests {
             id: entity_id.clone(),
             file_id,
             sources: HashSet::from([SearchRouteMode::Fts]),
-            recall: vec![SearchRecallTrace {
+            recall: vec![RecallEntry {
                 path: SearchRouteMode::Fts,
-                route_id: "Q1".to_owned(),
-                query: "needle".to_owned(),
-                found: true,
-                rank: Some(99),
-                score: Some(999.0),
-                forced: false,
-                reason: None,
+                route_id: Rc::from("Q1"),
+                query: Rc::from("needle"),
+                rank: 99,
+                score: 999.0,
             }],
             evidence: vec![InternalEvidence {
                 hit,
                 path: SearchRouteMode::Fts,
-                route_id: "Q1".to_owned(),
+                route_id: Rc::from("Q1"),
                 rank: 3,
             }],
             score: 0.0,
@@ -2659,8 +2691,8 @@ mod tests {
         let mut fused = super::fuse_fragment_candidates(&HashMap::from([(entity_id, candidate)]));
         let fragment = fused.pop().expect("fragment candidate");
         assert_eq!(fragment.recall.len(), 1);
-        assert_eq!(fragment.recall[0].rank, Some(3));
-        assert_eq!(fragment.recall[0].score, Some(12.5));
+        assert_eq!(fragment.recall[0].rank, 3);
+        assert_eq!(fragment.recall[0].score, 12.5);
         assert_eq!(fragment.signals.fts, 12.5);
         assert!((fragment.score - 1.0 / 63.0).abs() < 1e-12);
     }

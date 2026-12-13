@@ -106,7 +106,7 @@ fn file(id: u32, path: impl Into<PathBuf>) -> FileRecord {
         FileSnapshot {
             size_bytes: 100,
             modified_epoch_ms: None,
-            content_hash: Some("fixture-hash".into()),
+            content_hash: Some(crate::utils::sha256(b"fixture-hash")),
         },
         FileIndexStatus::Indexed {
             indexed_epoch_ms: 1,
@@ -252,7 +252,7 @@ fn probe_bulk_writer_batch_sizes() {
             .map(|(index, (id, path))| {
                 let prefix = format!("probe file {index:05} ");
                 let text = format!("{prefix}{}", "x".repeat(SOURCE_BYTES - prefix.len()));
-                let content_hash = crate::utils::sha256_hex(text.as_bytes());
+                let content_hash = crate::utils::sha256(text.as_bytes());
                 let content = Content::Text(text);
                 let entity_id = EntityId::new(id, &content, Range::Full).expect("probe entity ID");
                 let fragments = (0..FRAGMENTS_PER_FILE)

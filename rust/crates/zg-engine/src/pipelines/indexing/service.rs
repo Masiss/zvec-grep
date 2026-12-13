@@ -631,9 +631,7 @@ impl WorkspaceIndexService {
             let completion = Arc::clone(&completion);
             crate::api::index::progress::IndexProgressReporter::new(move |progress| {
                 if progress.phase == crate::api::index::progress::IndexProgressPhase::Done {
-                    *completion
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(progress);
+                    *crate::utils::lock_mutex(&completion) = Some(progress);
                 } else {
                     reporter.report(progress);
                 }
@@ -664,9 +662,7 @@ impl WorkspaceIndexService {
                 Ok((indexed, tree_digest))
             }
         });
-        let completed = completion
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        let completed = crate::utils::lock_mutex(&completion)
             .take();
         if result.is_ok()
             && let (Some(reporter), Some(progress)) = (&options.on_progress, &completed)
@@ -1436,7 +1432,7 @@ fn resolve_connection(
     existing: Option<&Workspace>,
     existing_runtime: Option<&ModelConfig<EncryptedApiKey>>,
     options: &IndexOptions,
-    config: &serde_json::Value,
+    config: &crate::config::GlobalConfig,
 ) -> Result<(Option<String>, Option<String>), EngineError> {
     let requested_key = options
         .runtime_api_key
@@ -1459,7 +1455,7 @@ fn resolve_connection(
         requested_key
             .cloned()
             .or(saved_key)
-            .or_else(|| crate::config::string(config, &["providers", provider, "apiKey"]))
+            .or_else(|| config.provider_api_key(provider).map(str::to_owned))
             .or_else(environment_api_key)
     };
     let endpoint = options.endpoint.clone().or_else(|| {
@@ -1493,7 +1489,7 @@ fn acquire_model(
 ) -> Result<ModelRuntimeLease, EngineError> {
     let reference = embedding_reference(existing, options.embedding.as_ref())?;
     validate_model_options(&reference, options)?;
-    let config = crate::config::read()?;
+    let config = crate::config::GlobalConfig::load()?;
     let provider = reference.split('/').next().unwrap_or_default();
     let local = provider == "local";
     let existing_index = existing.and_then(|workspace| workspace.index().descriptor());
@@ -1575,7 +1571,7 @@ pub(crate) fn embedding_reference(
     existing: Option<&Workspace>,
     requested: Option<&EmbeddingModelSpec>,
 ) -> Result<String, EngineError> {
-    let config = crate::config::read()?;
+    let config = crate::config::GlobalConfig::load()?;
     resolve_embedding_reference(ResolveEmbeddingReferenceOptions {
         explicit: requested.map(|embedding| embedding.reference.clone()),
         existing: existing
@@ -1586,7 +1582,7 @@ pub(crate) fn embedding_reference(
                     .map(IndexDescriptor::default_embedding_model)
             })
             .map(|embedding| embedding.model().reference()),
-        global_default: crate::config::string(&config, &["defaults", "embedding"]),
+        global_default: config.default_embedding().map(str::to_owned),
         fallback: Some(DEFAULT_LOCAL_EMBEDDING.to_owned()),
         ..ResolveEmbeddingReferenceOptions::default()
     })

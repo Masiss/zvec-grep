@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::{
     env,
-    sync::{Mutex, OnceLock, PoisonError},
+    sync::{Mutex, OnceLock},
 };
 
 use ort::environment::Environment;
@@ -15,10 +15,7 @@ static ENVIRONMENT: Mutex<Option<Environment>> = Mutex::new(None);
 
 extern "C" fn release_environment() {
     // Do not log or panic from a C exit callback. Sessions keep their own clones.
-    let environment = ENVIRONMENT
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .take();
+    let environment = crate::utils::lock_mutex(&ENVIRONMENT).take();
     drop(environment);
 }
 
@@ -35,7 +32,7 @@ pub(super) fn initialize() -> Result<Environment, ModelError> {
             .map_err(|error| format!("{}: {error}", path.display()))?
             .build()
             .map_err(|error| format!("{}: {error}", path.display()))?;
-        *ENVIRONMENT.lock().unwrap_or_else(PoisonError::into_inner) = Some(environment);
+        *crate::utils::lock_mutex(&ENVIRONMENT) = Some(environment);
         // Register after dlopen/CreateEnv, not in a static .fini_array: callbacks
         // run in reverse registration order, ahead of ORT's C++ destructors.
         if !shutdown_hooks::add_shutdown_hook(release_environment) {
@@ -48,9 +45,7 @@ pub(super) fn initialize() -> Result<Environment, ModelError> {
         ModelError::internal("Unable to load packaged ONNX Runtime; keep it under ../lib relative to zg or set ORT_DYLIB_PATH")
             .with_cause(error)
     })?;
-    ENVIRONMENT
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    crate::utils::lock_mutex(&ENVIRONMENT)
         .clone()
         .ok_or_else(|| ModelError::internal("ONNX Runtime has shut down"))
 }

@@ -19,6 +19,7 @@ pub mod options {
 pub mod result {
     use std::path::PathBuf;
 
+    use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
 
     use crate::domain::ScanRules;
@@ -87,7 +88,7 @@ pub mod result {
     }
 
     /// Whether persisted index data can be used by this engine.
-    #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
     #[serde(tag = "status", rename_all = "snake_case")]
     pub enum IndexCompatibility {
         Unbuilt,

@@ -55,7 +55,7 @@ pub(super) fn hit(
             FileSnapshot {
                 size_bytes: 6,
                 modified_epoch_ms: Some(0),
-                content_hash: Some(crate::utils::sha256_hex(b"source")),
+                content_hash: Some(crate::utils::sha256(b"source")),
             },
             FileIndexStatus::Indexed {
                 indexed_epoch_ms: 0,

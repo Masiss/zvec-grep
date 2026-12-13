@@ -17,6 +17,8 @@ use crate::{
 };
 
 const RETRY_INTERVAL: Duration = Duration::from_millis(5);
+/// Upper bound of the exponential retry backoff in [`LockWait::wait_for_retry`].
+const MAX_RETRY_INTERVAL: Duration = Duration::from_millis(100);
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -69,6 +71,10 @@ pub(crate) fn try_acquire_file_lock(
 pub(crate) struct LockWait<'a> {
     signal: Option<&'a CancellationToken>,
     deadline: Instant,
+    /// Current retry backoff (millis), doubled after every wait up to
+    /// `MAX_RETRY_INTERVAL` and reset for each new `LockWait`. Atomic
+    /// because wait futures borrowing `&LockWait` must stay `Send`.
+    retry_delay_ms: std::sync::atomic::AtomicU64,
 }
 
 impl<'a> LockWait<'a> {
@@ -79,6 +85,7 @@ impl<'a> LockWait<'a> {
         let timeout = timeout_ms.map_or(DEFAULT_TIMEOUT, Duration::from_millis);
         Ok(Self {
             signal,
+            retry_delay_ms: std::sync::atomic::AtomicU64::new(RETRY_INTERVAL.as_millis() as u64),
             deadline: Instant::now().checked_add(timeout).ok_or_else(|| {
                 EngineError::invalid_argument("workspace lock timeout is too large")
             })?,
@@ -111,10 +118,23 @@ impl<'a> LockWait<'a> {
                 None => std::future::pending().await,
             }
         };
+        // Exponential backoff 5ms -> 100ms: a writer waiting out a long
+        // holder used to spin ~6,000 try_locks over the 30s timeout.
+        // Cancellation still wins immediately via the biased select.
+        let delay_ms = self
+            .retry_delay_ms
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let delay = Duration::from_millis(delay_ms);
+        self.retry_delay_ms.store(
+            (delay_ms * 2)
+                .min(MAX_RETRY_INTERVAL.as_millis() as u64)
+                .max(RETRY_INTERVAL.as_millis() as u64),
+            std::sync::atomic::Ordering::Relaxed,
+        );
         tokio::select! {
             biased;
             () = cancelled => Err(EngineError::cancelled("workspace lock wait was cancelled")),
-            () = tokio::time::sleep(RETRY_INTERVAL.min(remaining)) => Ok(()),
+            () = tokio::time::sleep(delay.min(remaining)) => Ok(()),
         }
     }
 

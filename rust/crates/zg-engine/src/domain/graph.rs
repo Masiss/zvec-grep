@@ -93,6 +93,7 @@ pub(crate) struct FileGraphResult {
     pub pending_refs: Vec<PendingRef>,
 }
 
+#[cfg_attr(not(feature = "graph"), allow(dead_code))]
 impl GraphEdgeKind {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
@@ -105,6 +106,7 @@ impl GraphEdgeKind {
     }
 }
 
+#[cfg_attr(not(feature = "graph"), allow(dead_code))]
 impl EdgeProvenance {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {

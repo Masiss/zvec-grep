@@ -543,7 +543,8 @@ impl Fragments {
     /// Reports pending native maintenance. An unopened collection has no known
     /// debt; the durable `optimize.pending` marker is the authority for that
     /// case, so this must not force an open just to probe completeness.
-    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
+    // Only the test-only `finalize_writes_with` probe calls this.
+    #[cfg(test)]
     pub(super) fn needs_optimize(&self) -> EngineResult<bool> {
         let Some(indexes) = self.indexes.get() else {
             return Ok(false);

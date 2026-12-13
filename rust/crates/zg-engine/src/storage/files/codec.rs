@@ -104,7 +104,10 @@ impl<'a> FilePayload<'a> {
             snapshot: SnapshotRecord {
                 size_bytes: file.snapshot().size_bytes,
                 modified_epoch_ms: file.snapshot().modified_epoch_ms,
-                content_hash: file.snapshot().content_hash.as_deref().map(Cow::Borrowed),
+                content_hash: file
+                    .snapshot()
+                    .content_hash
+                    .map(|hash| Cow::Owned(crate::utils::bytes_to_hex(&hash))),
             },
         }
     }
@@ -116,7 +119,11 @@ impl<'a> FilePayload<'a> {
             FileSnapshot {
                 size_bytes: self.snapshot.size_bytes,
                 modified_epoch_ms: self.snapshot.modified_epoch_ms,
-                content_hash: self.snapshot.content_hash.map(Cow::into_owned),
+                content_hash: self
+                    .snapshot
+                    .content_hash
+                    .as_deref()
+                    .and_then(crate::utils::hex_to_sha256),
             },
             self.index_status.into(),
         )
@@ -135,7 +142,7 @@ mod tests {
             FileSnapshot {
                 size_bytes: 123,
                 modified_epoch_ms: Some(456),
-                content_hash: Some("content-hash".into()),
+                content_hash: Some(crate::utils::sha256(b"content-hash")),
             },
             FileIndexStatus::NotIndexed,
         )
@@ -152,7 +159,7 @@ mod tests {
             json!({
                 "id": 1, "index_status": {"kind": "not_indexed"},
                 "relative_path": {"components": ["nested", "tsconfig.json"]},
-                "snapshot": {"size_bytes": 123, "modified_epoch_ms": 456, "content_hash": "content-hash"},
+                "snapshot": {"size_bytes": 123, "modified_epoch_ms": 456, "content_hash": "469238f682e0119297ea42ede3107606b2d13096f5c356f483857623e0d59ba1"},
             })
         );
         assert_eq!(decode_file(&encoded).expect("decode source"), source);

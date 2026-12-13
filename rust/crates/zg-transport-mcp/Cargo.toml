@@ -21,6 +21,7 @@ tokio = { workspace = true, features = ["macros", "sync"] }
 tokio-util.workspace = true
 uuid.workspace = true
 zg-cli = { path = "../zg-cli" }
+zg-daemon-protocol = { path = "../zg-daemon-protocol" }
 zg-engine = { path = "../zg-engine" }
 zg-observability = { path = "../zg-observability" }
 

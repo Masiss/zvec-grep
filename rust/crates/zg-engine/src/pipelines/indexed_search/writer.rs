@@ -60,13 +60,10 @@ impl WriterContexts {
     pub(crate) fn register(&self, session: WriterSession, borrowable: bool) -> WriterRegistration {
         let session = Arc::new(session);
         if borrowable {
-            self.entries
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(
-                    session.workspace.layout().storage_dir().to_path_buf(),
-                    Arc::downgrade(&session),
-                );
+            crate::utils::lock_mutex(&self.entries).insert(
+                session.workspace.layout().storage_dir().to_path_buf(),
+                Arc::downgrade(&session),
+            );
         }
         WriterRegistration {
             contexts: self.clone(),
@@ -75,10 +72,7 @@ impl WriterContexts {
     }
 
     pub(crate) fn borrow(&self, home: &Path) -> Option<WriterLease> {
-        let entries = self
-            .entries
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let entries = crate::utils::lock_mutex(&self.entries);
         let session = entries.get(home)?.upgrade()?;
         session.active.fetch_add(1, Ordering::AcqRel);
         Some(WriterLease { session })
@@ -87,11 +81,7 @@ impl WriterContexts {
 
 impl WriterRegistration {
     fn unpublish(&self) {
-        let mut entries = self
-            .contexts
-            .entries
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut entries = crate::utils::lock_mutex(&self.contexts.entries);
         if entries
             .get(self.session.workspace.layout().storage_dir())
             .is_some_and(|entry| Weak::ptr_eq(entry, &Arc::downgrade(&self.session)))

@@ -153,7 +153,7 @@ fn write_unclosed_text(
         FileSnapshot {
             size_bytes: text.len() as u64,
             modified_epoch_ms: None,
-            content_hash: Some(crate::utils::sha256_hex(text.as_bytes())),
+            content_hash: Some(crate::utils::sha256(text.as_bytes())),
         },
         FileIndexStatus::NotIndexed,
     )

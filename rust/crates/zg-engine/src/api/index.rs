@@ -246,16 +246,10 @@ pub mod options {
         Option::<T>::deserialize(deserializer).map(Some)
     }
 
-    /// A normalized filesystem change relative to the workspace root.
-    #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-    #[serde(rename_all = "snake_case", tag = "kind", content = "path")]
-    pub enum WorkspaceChange {
-        Upsert(PathBuf),
-        Delete(PathBuf),
-        RescanDirectory(PathBuf),
-        DeletePrefix(PathBuf),
-        Rescan,
-    }
+    /// A normalized filesystem change relative to the workspace root. One
+    /// definition, owned by `zg-host-native` (which already carries the
+    /// serde shape), re-exported here instead of a mirrored copy.
+    pub use zg_host_native::WorkspaceChange;
 
     pub use crate::domain::model::Device;
 
@@ -550,9 +544,7 @@ pub mod progress {
             let state = Mutex::new((false, None::<IndexProgress>));
             Self::new(move |progress| {
                 // Serialize delivery with state changes across concurrent producers.
-                let mut state = state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut state = crate::utils::lock_mutex(&state);
                 let model_stage = progress.embedding.as_ref().and_then(|value| value.stage);
                 match model_stage {
                     Some(IndexEmbeddingStage::Preparing | IndexEmbeddingStage::Downloading) => {

@@ -69,7 +69,7 @@ fn snapshot(store: &IndexStore, path: impl Into<PathBuf>, symbols: &[&str]) -> S
         FileSnapshot {
             size_bytes: text.len() as u64,
             modified_epoch_ms: Some(1),
-            content_hash: Some(crate::utils::sha256_hex(text.as_bytes())),
+            content_hash: Some(crate::utils::sha256(text.as_bytes())),
         },
         FileIndexStatus::NotIndexed,
     )

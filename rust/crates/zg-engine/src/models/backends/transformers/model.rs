@@ -1289,7 +1289,7 @@ fn lock_session(session: &StdMutex<Session>) -> StdMutexGuard<'_, Session> {
 }
 
 fn lock_std_mutex<T>(mutex: &StdMutex<T>) -> StdMutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+    crate::utils::lock_mutex(&mutex)
 }
 
 fn onnx_artifact(dtype: &str) -> Result<&'static str, ModelError> {

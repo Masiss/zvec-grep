@@ -151,11 +151,11 @@ fn list_sync(
         }
     }
     check_cancelled(&request)?;
-    result.errors.extend(std::mem::take(
-        &mut *policy_errors
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner),
-    ));
+    result
+        .errors
+        .extend(std::mem::take(&mut *crate::utils::lock_mutex(
+            &policy_errors,
+        )));
     result.paths.sort();
     Ok(result)
 }
@@ -178,10 +178,7 @@ fn apply_policy(
             policy.includes_file(entry.path())
         };
         selected.unwrap_or_else(|error| {
-            errors
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .push(error.to_string());
+            crate::utils::lock_mutex(&errors).push(error.to_string());
             false
         })
     });

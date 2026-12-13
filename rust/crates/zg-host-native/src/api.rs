@@ -6,6 +6,7 @@ use std::{
 };
 
 use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::HostError;
@@ -211,7 +212,11 @@ pub struct WatchRequest {
 }
 
 /// Normalized changes relative to the watched root.
-#[derive(Clone, Debug, Eq, PartialEq)]
+///
+/// Carries the serde shape the engine's API also uses (`kind`/`path`
+/// adjacently tagged), so this is the single definition both sides share.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case", tag = "kind", content = "path")]
 pub enum WorkspaceChange {
     Upsert(PathBuf),
     Delete(PathBuf),

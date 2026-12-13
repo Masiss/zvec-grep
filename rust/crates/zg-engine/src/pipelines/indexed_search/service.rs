@@ -316,7 +316,7 @@ fn search_model_request(
         .and_then(|index| index.embedding_configs().get(&reference))
         .cloned()
         .unwrap_or_default();
-    let config = crate::config::read()?;
+    let config = crate::config::GlobalConfig::load()?;
     let local = schema.model().provider() == "local";
     if !local && options.device.is_some() {
         return Err(EngineError::invalid_argument(
@@ -358,10 +358,9 @@ fn search_model_request(
                         .clone()
                         .or(saved_key)
                         .or_else(|| {
-                            crate::config::string(
-                                &config,
-                                &["providers", schema.model().provider(), "apiKey"],
-                            )
+                            config
+                                .provider_api_key(schema.model().provider())
+                                .map(str::to_owned)
                         })
                         .or_else(environment_api_key)
                 })

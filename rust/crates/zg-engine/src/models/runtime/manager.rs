@@ -6,7 +6,7 @@ use std::{
     hash::{Hash, Hasher},
     path::PathBuf,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError, Weak,
+        Arc, Mutex, MutexGuard, Weak,
         atomic::{AtomicUsize, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     },
@@ -302,10 +302,8 @@ impl ModelRuntimeManager {
     }
 
     fn lock_state(&self) -> MutexGuard<'_, ManagerState> {
-        self.inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        crate::utils::lock_mutex(&self.inner
+            .state)
     }
 }
 
@@ -378,7 +376,7 @@ fn maintain_cache(manager: &Weak<ManagerInner>, receiver: &Receiver<()>) {
         let Some(inner) = manager.upgrade() else {
             return;
         };
-        let mut state = inner.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = crate::utils::lock_mutex(&inner.state);
         if state.closed {
             return;
         }
@@ -565,7 +563,7 @@ impl Drop for ModelRuntimeLease {
             debug_assert!(previous > 0, "model runtime lease count underflow");
             return;
         };
-        let mut state = manager.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = crate::utils::lock_mutex(&manager.state);
         // Serialize the final release with acquisition and eviction so an old
         // release cannot mark a newly acquired model idle or retire its replacement.
         let previous = self.entry.leases.fetch_sub(1, Ordering::AcqRel);

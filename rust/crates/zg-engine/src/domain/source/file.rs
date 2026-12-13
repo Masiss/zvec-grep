@@ -98,7 +98,7 @@ impl fmt::Display for FileId {
 pub(crate) struct FileSnapshot {
     pub size_bytes: u64,
     pub modified_epoch_ms: Option<u64>,
-    pub content_hash: Option<String>,
+    pub content_hash: Option<[u8; 32]>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

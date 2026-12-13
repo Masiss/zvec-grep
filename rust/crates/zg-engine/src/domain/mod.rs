@@ -42,6 +42,7 @@ pub use metadata::SymbolType;
 pub use metadata::Visibility;
 
 // Shared graph contracts for extraction and persistence.
+#[cfg(feature = "graph")]
 pub(crate) use graph::EdgeProvenance;
 #[cfg(test)]
 pub(crate) use graph::FileEdge;
@@ -50,7 +51,9 @@ pub(crate) use graph::FileGraphNode;
 pub(crate) use graph::FileGraphResult;
 #[cfg(test)]
 pub(crate) use graph::GraphEdgeKind;
+#[cfg(feature = "graph")]
 pub(crate) use graph::PendingRef;
+#[cfg(feature = "graph")]
 pub(crate) use graph::PendingRefStatus;
 
 // Models.

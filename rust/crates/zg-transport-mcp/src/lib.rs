@@ -156,14 +156,9 @@ pub trait ServerStatusProvider: Send + Sync {
     fn snapshot(&self) -> ServerStatusSnapshot;
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum IndexOperationState {
-    Queued,
-    Running,
-    Succeeded,
-    Failed,
-    Cancelled,
-}
+/// Job lifecycle state, shared with the daemon scheduler and wire protocol
+/// instead of a transport-private copy converted variant by variant.
+pub use zg_daemon_protocol::JobViewState as IndexOperationState;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IndexOperationError {
@@ -923,15 +918,9 @@ enum IndexToolRequest {
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 pub struct EmptyInput {}
 
-#[derive(Clone, Copy, Debug, JsonSchema, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum IndexJobState {
-    Queued,
-    Running,
-    Succeeded,
-    Failed,
-    Cancelled,
-}
+/// Output state type: the shared job state itself (its serde and
+/// `JsonSchema` derives produce the same wire shape this enum used to).
+type IndexJobState = IndexOperationState;
 
 #[derive(Clone, Copy, Debug, JsonSchema, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -1049,7 +1038,7 @@ struct IndexDropOutput {
 #[derive(Clone, Debug, JsonSchema, Serialize)]
 struct IndexStatusOutput {
     status: String,
-    compatibility: IndexCompatibilityOutput,
+    compatibility: IndexCompatibility,
     root: String,
     indexed: bool,
     index_policy: String,
@@ -1059,37 +1048,9 @@ struct IndexStatusOutput {
     runtime: Option<IndexRuntimeStatusOutput>,
 }
 
-#[derive(Clone, Debug, JsonSchema, Serialize)]
-#[serde(tag = "status", rename_all = "snake_case")]
-enum IndexCompatibilityOutput {
-    Unbuilt,
-    Compatible {
-        version: u32,
-    },
-    RebuildRequired {
-        actual_version: Option<u32>,
-        expected_version: u32,
-        reason: String,
-    },
-}
-
-impl From<IndexCompatibility> for IndexCompatibilityOutput {
-    fn from(compatibility: IndexCompatibility) -> Self {
-        match compatibility {
-            IndexCompatibility::Unbuilt => Self::Unbuilt,
-            IndexCompatibility::Compatible { version } => Self::Compatible { version },
-            IndexCompatibility::RebuildRequired {
-                actual_version,
-                expected_version,
-                reason,
-            } => Self::RebuildRequired {
-                actual_version,
-                expected_version,
-                reason,
-            },
-        }
-    }
-}
+// `compatibility` uses the engine's `IndexCompatibility` directly: it has
+// carried the same serde and schema shape all along, so the transport no
+// longer mirrors it field by field.
 
 #[derive(Clone, Debug, JsonSchema, Serialize)]
 struct IndexRuntimeStatusOutput {
@@ -2080,13 +2041,7 @@ fn index_operation_to_result(reply: &IndexOperationResult, debug: bool) -> CallT
     structured_result(IndexOutput {
         root: output_path(&reply.root).display().to_string(),
         job_id: reply.job_id.clone(),
-        state: match reply.state {
-            IndexOperationState::Queued => IndexJobState::Queued,
-            IndexOperationState::Running => IndexJobState::Running,
-            IndexOperationState::Succeeded => IndexJobState::Succeeded,
-            IndexOperationState::Failed => IndexJobState::Failed,
-            IndexOperationState::Cancelled => IndexJobState::Cancelled,
-        },
+        state: reply.state,
         reused: reply.reused,
         action: Some(IndexActionOutput::Index),
         dropped: None,
@@ -2190,7 +2145,7 @@ impl From<InfoResult> for IndexStatusOutput {
         Self {
             root: output_path(&reply.root).display().to_string(),
             indexed: reply.indexed,
-            compatibility: reply.compatibility.into(),
+            compatibility: reply.compatibility,
             status,
             index_policy: index_policy_label(reply.index_policy).to_owned(),
             source: match reply.source {
@@ -2258,7 +2213,7 @@ impl From<IndexRuntimeSnapshot> for IndexRuntimeStatusOutput {
             dirty_revision: runtime.dirty_revision,
             indexed_revision: runtime.indexed_revision,
             active_job_id: runtime.active_job_id,
-            job_state: runtime.job_state.map(index_job_state),
+            job_state: runtime.job_state,
             progress: runtime.progress.map(|progress| IndexJobProgressOutput {
                 phase: match progress.phase {
                     zg_engine::api::index::progress::IndexProgressPhase::Scanning => "scanning",
@@ -2293,16 +2248,6 @@ fn error_site_output(site: &ErrorSite) -> ErrorSiteOutput {
         file: output_path(Path::new(&site.file)).display().to_string(),
         line: site.line,
         column: site.column,
-    }
-}
-
-const fn index_job_state(state: IndexOperationState) -> IndexJobState {
-    match state {
-        IndexOperationState::Queued => IndexJobState::Queued,
-        IndexOperationState::Running => IndexJobState::Running,
-        IndexOperationState::Succeeded => IndexJobState::Succeeded,
-        IndexOperationState::Failed => IndexJobState::Failed,
-        IndexOperationState::Cancelled => IndexJobState::Cancelled,
     }
 }
 

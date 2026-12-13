@@ -17,7 +17,6 @@ use crate::{
     },
     api::evidence::{EvidenceBudget, EvidenceRequest, assemble as assemble_evidence},
     domain::{Content, FileRecord, Range, TextRange, Workspace},
-    utils::sha256_hex,
 };
 
 use super::pipeline::{
@@ -218,19 +217,21 @@ fn build_context_result(
         .map(|group| group.id.clone())
         .collect::<Vec<_>>();
     let flat_items = || group_items.iter().flatten().cloned().collect::<Vec<_>>();
-    let items = if env::var_os("ZVEC_RAG_QUERY_COVERAGE_SELECT").is_some() {
-        let (item_budget, byte_budget) = fragment_budgets();
-        let byte_cap = env::var("ZVEC_RAG_SELECT_BYTE_CAP")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
+    // Every experiment switch and budget is resolved once here; the select
+    // helpers below receive the parsed values instead of re-reading the
+    // environment on each call (and, formerly, inside comparators).
+    let tuning = SearchTuning::from_env();
+    let items = if tuning.coverage_select {
+        let item_budget = tuning.item_budget_or(64);
+        let byte_budget = tuning.byte_budget_or(24 * 1024);
+        let byte_cap = tuning
+            .select_byte_cap()
             .unwrap_or(byte_budget)
             .min(byte_budget);
         coverage_budget_select(flat_items(), &request.display_query, item_budget, byte_cap)
-    } else if env::var_os("ZVEC_RAG_FRAGMENT_RELEVANCE").is_some()
-        || env::var_os("ZVEC_RAG_FRAGMENT_SELECT_V2").is_some()
-    {
+    } else if tuning.fragment_select {
         fragment_budget_select(flat_items(), &request.display_query)
-    } else if env::var_os("ZVEC_RAG_BUDGET_SELECT").is_some() {
+    } else if tuning.budget_select {
         rag_budget_select(group_items.iter().flatten().cloned().collect())
     } else {
         select_and_rank_context_items(
@@ -239,7 +240,7 @@ fn build_context_result(
         )
     };
     if let Ok(pack_path) = env::var("ZVEC_RAG_EVIDENCE_PACK_FILE") {
-        write_verified_pack(root, &items, &pack_path);
+        write_verified_pack(root, &items, &pack_path, &tuning);
     }
     super::pipeline::dump_stage(
         "context_selected",
@@ -367,7 +368,11 @@ fn search_plan_to_context_items(
                     .evidence
                     .first()
                     .map(|evidence| evidence.fragment.id.as_str().to_owned()),
-                file_sha256: hit.file.snapshot().content_hash.clone(),
+                file_sha256: hit
+                    .file
+                    .snapshot()
+                    .content_hash
+                    .map(|hash| crate::utils::bytes_to_hex(&hash)),
                 container: None,
                 trace: hit.trace.clone(),
                 query_groups: vec![ContextQueryGroupMatch {
@@ -533,20 +538,56 @@ fn clip_fragment_overlap(item: ContextItem, selected: &[ContextItem]) -> Vec<Con
     clipped
 }
 
-fn fragment_budgets() -> (usize, usize) {
-    let item_budget = env::var("ZVEC_RAG_ITEM_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(64);
-    let byte_budget = env::var("ZVEC_RAG_BYTE_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(24 * 1024);
-    (item_budget, byte_budget)
+/// RAG experiment switches and budgets, resolved once from the environment.
+///
+/// Env names and defaults are unchanged; the raw budget values stay optional
+/// because each consumer applies its own default (64 items for the fragment
+/// selectors, 10 for the plain budget select and the evidence pack).
+struct SearchTuning {
+    coverage_select: bool,
+    fragment_select: bool,
+    budget_select: bool,
+    fragment_flow: bool,
+    fragment_rank_only: bool,
+    item_budget: Option<usize>,
+    byte_budget: Option<usize>,
+    select_byte_cap: Option<usize>,
+}
+
+impl SearchTuning {
+    fn from_env() -> Self {
+        fn budget(name: &str) -> Option<usize> {
+            env::var(name).ok().and_then(|value| value.parse().ok())
+        }
+        Self {
+            coverage_select: env::var_os("ZVEC_RAG_QUERY_COVERAGE_SELECT").is_some(),
+            fragment_select: env::var_os("ZVEC_RAG_FRAGMENT_RELEVANCE").is_some()
+                || env::var_os("ZVEC_RAG_FRAGMENT_SELECT_V2").is_some(),
+            budget_select: env::var_os("ZVEC_RAG_BUDGET_SELECT").is_some(),
+            fragment_flow: env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some(),
+            fragment_rank_only: env::var_os("ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY").is_some(),
+            item_budget: budget("ZVEC_RAG_ITEM_BUDGET"),
+            byte_budget: budget("ZVEC_RAG_BYTE_BUDGET"),
+            select_byte_cap: budget("ZVEC_RAG_SELECT_BYTE_CAP"),
+        }
+    }
+
+    fn item_budget_or(&self, default: usize) -> usize {
+        self.item_budget.unwrap_or(default)
+    }
+
+    fn byte_budget_or(&self, default: usize) -> usize {
+        self.byte_budget.unwrap_or(default)
+    }
+
+    fn select_byte_cap(&self) -> Option<usize> {
+        self.select_byte_cap
+    }
 }
 
 fn fragment_budget_select(items: Vec<ContextItem>, query: &str) -> Vec<ContextItem> {
-    let (item_budget, byte_budget) = fragment_budgets();
+    let tuning = SearchTuning::from_env();
+    let (item_budget, byte_budget) = (tuning.item_budget_or(64), tuning.byte_budget_or(24 * 1024));
     let terms = {
         let mut terms = query
             .split(|c: char| !c.is_alphanumeric() && c != '_')
@@ -558,11 +599,11 @@ fn fragment_budget_select(items: Vec<ContextItem>, query: &str) -> Vec<ContextIt
         terms.truncate(24);
         terms
     };
-    let rank_only = env::var_os("ZVEC_RAG_FRAGMENT_SELECT_RANK_ONLY").is_some();
+    let rank_only = tuning.fragment_rank_only;
     let mut candidates = Vec::new();
     let mut seen = HashSet::new();
     for item in items {
-        if !seen.insert(context_item_dedupe_key(&item)) {
+        if !seen.insert(dedupe_key_with(&item, tuning.fragment_flow)) {
             continue;
         }
         if rank_only {
@@ -638,10 +679,12 @@ fn coverage_budget_select(
         terms.truncate(24);
         terms
     };
+    let fragment_flow = SearchTuning::from_env().fragment_flow;
     let mut candidates = Vec::new();
     let mut seen = HashSet::new();
     for item in items {
-        if !seen.insert(context_item_dedupe_key(&item)) {
+        let key = dedupe_key_with(&item, fragment_flow);
+        if !seen.insert(key.clone()) {
             continue;
         }
         let lower = item.content.to_lowercase();
@@ -654,18 +697,18 @@ fn coverage_budget_select(
                 .count() as f64
                 / terms.len() as f64
         };
-        candidates.push((item, coverage));
+        candidates.push((item, coverage, key));
     }
     candidates.sort_by(|left, right| {
         right
             .1
             .total_cmp(&left.1)
             .then_with(|| left.0.rank.cmp(&right.0.rank))
-            .then_with(|| context_item_dedupe_key(&left.0).cmp(&context_item_dedupe_key(&right.0)))
+            .then_with(|| left.2.cmp(&right.2))
     });
     let mut selected: Vec<ContextItem> = Vec::new();
     let mut used = 0usize;
-    for (mut item, _) in candidates {
+    for (mut item, _, _) in candidates {
         if selected.len() >= item_budget {
             break;
         }
@@ -688,19 +731,16 @@ fn coverage_budget_select(
 }
 
 fn rag_budget_select(items: Vec<ContextItem>) -> Vec<ContextItem> {
-    let item_budget = env::var("ZVEC_RAG_ITEM_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(10);
-    let byte_budget = env::var("ZVEC_RAG_BYTE_BUDGET")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(24 * 1024);
-    let mut ranked = items;
-    ranked.sort_by(compare_global_rank);
+    let tuning = SearchTuning::from_env();
+    let item_budget = tuning.item_budget_or(10);
+    let byte_budget = tuning.byte_budget_or(24 * 1024);
+    // Sort indices with every comparator field precomputed once, instead of
+    // rebuilding dedupe keys and RRF scores inside the sort comparator.
+    let order = global_rank_order(&items, tuning.fragment_flow);
     let mut selected: Vec<ContextItem> = Vec::new();
     let mut used = 0usize;
-    for mut item in ranked {
+    for index in order {
+        let mut item = items[index].clone();
         if selected.len() >= item_budget {
             break;
         }
@@ -744,7 +784,7 @@ fn range_overlap_ratio(left: &ContentRange, right: &ContentRange) -> f64 {
     }
 }
 
-fn write_verified_pack(root: &Path, items: &[ContextItem], path: &str) {
+fn write_verified_pack(root: &Path, items: &[ContextItem], path: &str, tuning: &SearchTuning) {
     let requests = items
         .iter()
         .filter_map(|item| {
@@ -774,24 +814,17 @@ fn write_verified_pack(root: &Path, items: &[ContextItem], path: &str) {
             })
         })
         .collect::<Vec<_>>();
-    let no_prune = env::var_os("ZVEC_RAG_FRAGMENT_RELEVANCE").is_some()
-        || env::var_os("ZVEC_RAG_FRAGMENT_SELECT_V2").is_some();
+    let no_prune = tuning.fragment_select;
     let budget = EvidenceBudget {
         max_bytes: if no_prune {
             usize::MAX
         } else {
-            env::var("ZVEC_RAG_BYTE_BUDGET")
-                .ok()
-                .and_then(|value| value.parse::<usize>().ok())
-                .unwrap_or(24 * 1024)
+            tuning.byte_budget_or(24 * 1024)
         },
         max_items: if no_prune {
             items.len().max(1)
         } else {
-            env::var("ZVEC_RAG_ITEM_BUDGET")
-                .ok()
-                .and_then(|value| value.parse::<usize>().ok())
-                .unwrap_or(10)
+            tuning.item_budget_or(10)
         },
     };
     if let Ok(pack) = assemble_evidence(root, &requests, budget) {
@@ -805,48 +838,71 @@ fn select_and_rank_context_items(
     items: Vec<ContextItem>,
     coverage_group_ids: &[String],
 ) -> Vec<ContextItem> {
+    let fragment_flow = SearchTuning::from_env().fragment_flow;
+    // Dedupe by hash map; `keys[i]` is the dedupe key of `deduped[i]`, kept
+    // parallel so later stages never rebuild it (the old linear scan rebuilt
+    // the key for every candidate on every comparison).
     let mut deduped: Vec<ContextItem> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
+    let mut index_by_key: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
     for item in items {
-        let key = context_item_dedupe_key(&item);
-        if let Some(existing) = deduped
-            .iter_mut()
-            .find(|candidate| context_item_dedupe_key(candidate) == key)
-        {
+        let key = dedupe_key_with(&item, fragment_flow);
+        if let Some(&index) = index_by_key.get(&key) {
+            let existing = &mut deduped[index];
             merge_query_group_matches(&mut existing.query_groups, &item.query_groups);
             existing.matched_by = merged_matched_by(&existing.query_groups);
         } else {
+            index_by_key.insert(key.clone(), deduped.len());
+            keys.push(key);
             deduped.push(item);
         }
     }
-    let mut globally_ranked = deduped.clone();
-    globally_ranked.sort_by(compare_global_rank);
-    let mut selected = HashSet::<String>::new();
+    // Global rank order over indices; only selected items are cloned.
+    let globally_ranked = global_rank_order_for(&deduped, &keys);
+    let global_position: std::collections::HashMap<usize, usize> = globally_ranked
+        .iter()
+        .enumerate()
+        .map(|(position, &index)| (index, position))
+        .collect();
+    let mut selected: HashSet<usize> = HashSet::new();
     let mut prioritized = Vec::new();
 
     for group_id in coverage_group_ids {
         if prioritized.len() >= DEFAULT_CONTEXT_PRIORITY_LIMIT {
             break;
         }
-        let mut candidates = deduped
+        let mut candidates: Vec<usize> = deduped
             .iter()
-            .filter(|item| !selected.contains(&context_item_dedupe_key(item)))
-            .filter(|item| query_group_match(item, group_id).is_some())
-            .cloned()
-            .collect::<Vec<_>>();
-        candidates.sort_by(|left, right| compare_group_rank(left, right, group_id));
-        if let Some(mut candidate) = candidates.into_iter().next() {
-            selected.insert(context_item_dedupe_key(&candidate));
+            .enumerate()
+            .filter(|(index, item)| {
+                !selected.contains(index) && query_group_match(item, group_id).is_some()
+            })
+            .map(|(index, _)| index)
+            .collect();
+        candidates.sort_by(|&left, &right| {
+            let left_rank =
+                query_group_match(&deduped[left], group_id).map_or(usize::MAX, |group| group.rank);
+            let right_rank =
+                query_group_match(&deduped[right], group_id).map_or(usize::MAX, |group| group.rank);
+            left_rank
+                .cmp(&right_rank)
+                .then_with(|| global_position[&left].cmp(&global_position[&right]))
+        });
+        if let Some(index) = candidates.into_iter().next() {
+            selected.insert(index);
+            let mut candidate = deduped[index].clone();
             candidate.selection_reason = Some(ContextSelectionReason::Coverage);
             candidate.coverage_group = Some(group_id.clone());
             prioritized.push(candidate);
         }
     }
-    for mut candidate in globally_ranked.iter().cloned() {
+    for &index in &globally_ranked {
         if prioritized.len() >= DEFAULT_CONTEXT_PRIORITY_LIMIT {
             break;
         }
-        let key = context_item_dedupe_key(&candidate);
-        if selected.insert(key) {
+        if selected.insert(index) {
+            let mut candidate = deduped[index].clone();
             candidate.selection_reason = Some(ContextSelectionReason::GlobalFill);
             candidate.coverage_group = None;
             prioritized.push(candidate);
@@ -855,12 +911,46 @@ fn select_and_rank_context_items(
     prioritized.extend(
         globally_ranked
             .into_iter()
-            .filter(|item| !selected.contains(&context_item_dedupe_key(item))),
+            .filter(|index| !selected.contains(index))
+            .map(|index| deduped[index].clone()),
     );
     for (index, item) in prioritized.iter_mut().enumerate() {
         item.rank = index + 1;
     }
     prioritized
+}
+
+/// Indices into `items`/`keys` in global rank order (RRF score desc, best
+/// group rank, first group number, dedupe key), with every comparator field
+/// precomputed once instead of rebuilt per comparison.
+fn global_rrf_score(item: &ContextItem) -> f64 {
+    item.query_groups
+        .iter()
+        .map(|group| 1.0 / (CONTEXT_GROUP_RRF_K + rank_as_f64(group.rank)))
+        .sum()
+}
+
+fn global_rank_order_for(items: &[ContextItem], keys: &[String]) -> Vec<usize> {
+    let scores: Vec<f64> = items.iter().map(global_rrf_score).collect();
+    let best_ranks: Vec<usize> = items.iter().map(best_group_rank).collect();
+    let first_groups: Vec<usize> = items.iter().map(first_group_number).collect();
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by(|&left, &right| {
+        scores[right]
+            .total_cmp(&scores[left])
+            .then_with(|| best_ranks[left].cmp(&best_ranks[right]))
+            .then_with(|| first_groups[left].cmp(&first_groups[right]))
+            .then_with(|| keys[left].cmp(&keys[right]))
+    });
+    order
+}
+
+fn global_rank_order(items: &[ContextItem], fragment_flow: bool) -> Vec<usize> {
+    let keys: Vec<String> = items
+        .iter()
+        .map(|item| dedupe_key_with(item, fragment_flow))
+        .collect();
+    global_rank_order_for(items, &keys)
 }
 
 fn merge_query_group_matches(
@@ -893,33 +983,6 @@ fn merged_matched_by(matches: &[ContextQueryGroupMatch]) -> MatchedBy {
     }
 }
 
-fn compare_global_rank(left: &ContextItem, right: &ContextItem) -> std::cmp::Ordering {
-    global_rrf_score(right)
-        .total_cmp(&global_rrf_score(left))
-        .then_with(|| best_group_rank(left).cmp(&best_group_rank(right)))
-        .then_with(|| first_group_number(left).cmp(&first_group_number(right)))
-        .then_with(|| context_item_dedupe_key(left).cmp(&context_item_dedupe_key(right)))
-}
-
-fn global_rrf_score(item: &ContextItem) -> f64 {
-    item.query_groups
-        .iter()
-        .map(|group| 1.0 / (CONTEXT_GROUP_RRF_K + rank_as_f64(group.rank)))
-        .sum()
-}
-
-fn compare_group_rank(
-    left: &ContextItem,
-    right: &ContextItem,
-    group_id: &str,
-) -> std::cmp::Ordering {
-    let left_rank = query_group_match(left, group_id).map_or(usize::MAX, |group| group.rank);
-    let right_rank = query_group_match(right, group_id).map_or(usize::MAX, |group| group.rank);
-    left_rank
-        .cmp(&right_rank)
-        .then_with(|| compare_global_rank(left, right))
-}
-
 fn query_group_match<'item>(
     item: &'item ContextItem,
     group_id: &str,
@@ -949,8 +1012,8 @@ fn context_group_number(id: &str) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-fn context_item_dedupe_key(item: &ContextItem) -> String {
-    if std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some() {
+fn dedupe_key_with(item: &ContextItem, fragment_flow: bool) -> String {
+    if fragment_flow {
         if let Some(fragment_id) = &item.fragment_id {
             return format!("fragment:{fragment_id}");
         }
@@ -1127,7 +1190,7 @@ pub(in crate::pipelines) fn file_freshness_status(
     if let Some(expected) = &file.snapshot().content_hash
         && let Ok(bytes) = fs::read(&absolute_path)
     {
-        return if sha256_hex(&bytes) == *expected {
+        return if crate::utils::sha256(&bytes) == *expected {
             ContextItemStatus::Fresh
         } else {
             ContextItemStatus::PossiblyStale
@@ -1174,7 +1237,7 @@ mod tests {
     };
 
     use super::{
-        clip_fragment_overlap, coverage_budget_select, fragment_budget_select, fragment_budgets,
+        SearchTuning, clip_fragment_overlap, coverage_budget_select, fragment_budget_select,
         normalize_context_request, select_and_rank_context_items,
     };
 
@@ -1372,8 +1435,7 @@ mod tests {
                 model::{EmbeddingMetric, EmbeddingModelInfo},
             },
             pipelines::indexed_search::pipeline::{SearchHit, SearchPlanResult},
-            utils::sha256_hex,
-        };
+                };
 
         let directory = tempfile::tempdir().expect("temporary directory");
         let base = directory.path().canonicalize().expect("source parent");
@@ -1388,7 +1450,7 @@ mod tests {
             FileSnapshot {
                 size_bytes: content.len() as u64,
                 modified_epoch_ms: None,
-                content_hash: Some(sha256_hex(content.as_bytes())),
+                content_hash: Some(crate::utils::sha256(content.as_bytes())),
             },
             FileIndexStatus::NotIndexed,
         )
@@ -1537,7 +1599,7 @@ mod tests {
             "missing index/mtime/hash proof is not evidence of an updated file"
         );
         file.set_snapshot(FileSnapshot {
-            content_hash: Some(crate::utils::sha256_hex(b"source contents")),
+            content_hash: Some(crate::utils::sha256(b"source contents")),
             ..file.snapshot().clone()
         })
         .expect("file snapshot");
@@ -2051,7 +2113,8 @@ mod tests {
         {
             return;
         }
-        let (items, bytes) = fragment_budgets();
+        let tuning = SearchTuning::from_env();
+        let (items, bytes) = (tuning.item_budget_or(64), tuning.byte_budget_or(24 * 1024));
         assert!(
             items >= 64,
             "item count must be a safeguard, not a delivery cutoff"

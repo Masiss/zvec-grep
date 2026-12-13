@@ -1,10 +1,13 @@
 //! Storage operations used by indexing, with a small seam for pipeline tests.
 
-use std::path::PathBuf;
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+};
 
 use crate::{
     EngineError, EngineResult,
-    domain::{Entity, FileGraphResult, FileId, FileRecord},
+    domain::{Entity, FileGraphResult, FileId, FileIndexStatus, FileRecord},
     storage::{
         IndexStore,
         types::{BulkIngestFile, IndexedFragment, ReusableVector},
@@ -18,6 +21,53 @@ pub(crate) trait IndexStorage: Send + Sync {
         false
     }
     fn list_files(&self) -> EngineResult<Vec<FileRecord>>;
+    /// `(id, relative path)` for every stored file, without loading records.
+    /// The default derives it from `list_files` for lightweight test storages.
+    fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
+        Ok(self
+            .list_files()?
+            .into_iter()
+            .map(|file| (file.id(), file.relative_path().as_path().to_path_buf()))
+            .collect())
+    }
+    /// Records for the given ids only, for scoped passes on large indexes.
+    /// The default derives it from `list_files`.
+    fn fetch_files(
+        &self,
+        ids: &[FileId],
+    ) -> EngineResult<HashMap<FileId, FileRecord>> {
+        let wanted: std::collections::HashSet<FileId> = ids.iter().copied().collect();
+        Ok(self
+            .list_files()?
+            .into_iter()
+            .filter(|file| wanted.contains(&file.id()))
+            .map(|file| (file.id(), file))
+            .collect())
+    }
+    /// Relative paths stored as NotIndexed or Deleting (interrupted writes a
+    /// scoped pass must repair). The default derives it from `list_files`.
+    fn unfinished_paths(&self) -> EngineResult<Vec<PathBuf>> {
+        Ok(self
+            .list_files()?
+            .into_iter()
+            .filter(|file| {
+                matches!(
+                    file.index_status(),
+                    FileIndexStatus::NotIndexed | FileIndexStatus::Deleting
+                )
+            })
+            .map(|file| file.relative_path().as_path().to_path_buf())
+            .collect())
+    }
+    /// Greatest indexed epoch across stored files. The default derives it
+    /// from `list_files`.
+    fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
+        Ok(self
+            .list_files()?
+            .iter()
+            .filter_map(|file| file.index_status().indexed_epoch_ms())
+            .max())
+    }
     fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>>;
     fn replace_file(
         &self,
@@ -66,6 +116,25 @@ impl IndexStorage for IndexStore {
 
     fn list_files(&self) -> EngineResult<Vec<FileRecord>> {
         self.list_files()
+    }
+
+    fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
+        self.list_file_paths()
+    }
+
+    fn fetch_files(
+        &self,
+        ids: &[FileId],
+    ) -> EngineResult<HashMap<FileId, FileRecord>> {
+        self.fetch_files(ids)
+    }
+
+    fn unfinished_paths(&self) -> EngineResult<Vec<PathBuf>> {
+        self.unfinished_file_paths()
+    }
+
+    fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
+        self.max_indexed_epoch_ms()
     }
 
     fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>> {

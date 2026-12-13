@@ -48,29 +48,10 @@ pub(crate) enum JobReason {
     Watch,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum JobState {
-    Queued,
-    Running,
-    Succeeded,
-    Failed,
-    Cancelled,
-}
-
-impl JobState {
-    /// No further transition is possible.
-    pub(crate) const fn is_terminal(self) -> bool {
-        matches!(self, Self::Succeeded | Self::Failed | Self::Cancelled)
-    }
-
-    /// A terminal state that promises [`JobView::result`] is populated.
-    ///
-    /// This is the invariant the two mutexes used to break: `Succeeded` with no
-    /// result was observable between the result write and the state write.
-    pub(crate) const fn promises_result(self) -> bool {
-        matches!(self, Self::Succeeded)
-    }
-}
+/// The scheduler's job state is the protocol's [`JobViewState`]: one
+/// definition for the scheduler, the wire protocol and the MCP transport,
+/// instead of a private copy converted back and forth variant by variant.
+pub(crate) use zg_daemon_protocol::JobViewState as JobState;
 
 impl JobView {
     /// The invariant every observer relies on, checked in one place.
@@ -470,13 +451,7 @@ impl IndexJobScheduler {
                         JobReason::Manual => zg_daemon_protocol::JobViewReason::Manual,
                         JobReason::Watch => zg_daemon_protocol::JobViewReason::Watch,
                     },
-                    state: match snapshot.state {
-                        JobState::Queued => zg_daemon_protocol::JobViewState::Queued,
-                        JobState::Running => zg_daemon_protocol::JobViewState::Running,
-                        JobState::Succeeded => zg_daemon_protocol::JobViewState::Succeeded,
-                        JobState::Failed => zg_daemon_protocol::JobViewState::Failed,
-                        JobState::Cancelled => zg_daemon_protocol::JobViewState::Cancelled,
-                    },
+                    state: snapshot.state,
                     phase: snapshot
                         .progress
                         .as_ref()

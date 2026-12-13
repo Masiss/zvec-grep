@@ -63,9 +63,7 @@ fn lock_backend_registry() -> BackendRegistryGuard {
     }
     #[cfg(not(feature = "cuda"))]
     {
-        LLAMA_BACKEND_ACCESS
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        crate::utils::lock_mutex(&LLAMA_BACKEND_ACCESS)
     }
 }
 
@@ -973,7 +971,7 @@ fn llama_batch_capacity(token_count: usize, context_size: u32) -> Result<u32, Mo
 }
 
 fn lock_llama_mutex<T>(mutex: &StdMutex<T>) -> StdMutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+    crate::utils::lock_mutex(&mutex)
 }
 
 fn format_text(text: &str, purpose: EmbeddingPurpose, format: &str) -> String {

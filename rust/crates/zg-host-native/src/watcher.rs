@@ -687,6 +687,46 @@ struct NativeWatcher {
 struct WatchAliases {
     directories: BTreeMap<PathBuf, PathBuf>,
     files: BTreeMap<PathBuf, BTreeSet<PathBuf>>,
+    /// Every alias value in `directories` / `files`, for O(log n) exact
+    /// alias lookups instead of scanning all values per event.
+    directory_values: BTreeSet<PathBuf>,
+    file_values: BTreeSet<PathBuf>,
+}
+
+impl WatchAliases {
+    fn insert_directory(&mut self, target: PathBuf, alias: PathBuf) {
+        self.directory_values.insert(alias.clone());
+        self.directories.insert(target, alias);
+    }
+
+    fn insert_file(&mut self, target: PathBuf, alias: &Path) {
+        self.file_values.insert(alias.to_path_buf());
+        self.files
+            .entry(target)
+            .or_default()
+            .insert(alias.to_path_buf());
+    }
+
+    /// Whether any registered target equals or sits under `path`. Targets
+    /// are map keys sorted component-wise, so the first key at or after
+    /// `path` decides: keys under `path` form one contiguous range.
+    fn has_directory_event(&self, path: &Path) -> bool {
+        self.directory_values.contains(path)
+            || self
+                .directories
+                .range(path.to_path_buf()..)
+                .next()
+                .is_some_and(|(target, _)| target.starts_with(path))
+    }
+
+    fn has_file_event(&self, path: &Path) -> bool {
+        self.file_values.contains(path)
+            || self
+                .files
+                .range(path.to_path_buf()..)
+                .next()
+                .is_some_and(|(target, _)| target.starts_with(path))
+    }
 }
 
 impl WatchAliases {
@@ -745,15 +785,22 @@ impl WatchAliases {
                 }
                 if is_topology_event(event.kind) {
                     // A missing target's ancestors are watched until its parent reappears.
-                    for (target, aliases) in &self.files {
-                        if target.starts_with(path) {
-                            paths.extend(aliases.iter().cloned());
-                        }
+                    // Targets under `path` are one contiguous key range.
+                    for aliases in self
+                        .files
+                        .range(path.clone()..)
+                        .take_while(|(target, _)| target.starts_with(path))
+                        .map(|(_, aliases)| aliases)
+                    {
+                        paths.extend(aliases.iter().cloned());
                     }
-                    for (target, alias) in &self.directories {
-                        if target.starts_with(path) {
-                            paths.insert(alias.clone());
-                        }
+                    for alias in self
+                        .directories
+                        .range(path.clone()..)
+                        .take_while(|(target, _)| target.starts_with(path))
+                        .map(|(_, alias)| alias)
+                    {
+                        paths.insert(alias.clone());
                     }
                 }
                 translated.paths = paths.into_iter().collect();
@@ -809,16 +856,8 @@ impl NativeWatcher {
         is_topology_event(event.kind)
             && event.paths.iter().any(|path| {
                 self.registrations.contains_key(path)
-                    || self
-                        .aliases
-                        .directories
-                        .iter()
-                        .any(|(target, alias)| target.starts_with(path) || alias == path)
-                    || self
-                        .aliases
-                        .files
-                        .iter()
-                        .any(|(target, aliases)| target.starts_with(path) || aliases.contains(path))
+                    || self.aliases.has_directory_event(path)
+                    || self.aliases.has_file_event(path)
             })
     }
 
@@ -929,11 +968,7 @@ fn control_watch_directories(
         && target != control
     {
         add_existing_parent(&target, &mut directories)?;
-        aliases
-            .files
-            .entry(target)
-            .or_default()
-            .insert(control.to_path_buf());
+        aliases.insert_file(target, control);
     }
     Ok(directories)
 }
@@ -976,9 +1011,7 @@ fn collect_watch_directories(
         return Ok(());
     }
     if canonical != path {
-        plan.aliases
-            .directories
-            .insert(canonical, path.to_path_buf());
+        plan.aliases.insert_directory(canonical, path.to_path_buf());
     }
     // Register before enumerating children so concurrent directory creation is queued.
     if plan.directories.insert(path.to_path_buf()) {
@@ -1050,11 +1083,7 @@ fn add_file_link(
     let Some(target) = resolve_watch_alias(alias)? else {
         return Ok(());
     };
-    plan.aliases
-        .files
-        .entry(target.clone())
-        .or_default()
-        .insert(alias.to_path_buf());
+    plan.aliases.insert_file(target.clone(), alias);
     let mut parents = BTreeSet::new();
     add_existing_parent(&target, &mut parents)?;
     for parent in parents {

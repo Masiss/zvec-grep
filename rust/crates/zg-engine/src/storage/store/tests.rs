@@ -692,7 +692,7 @@ fn fixture(
         FileSnapshot {
             size_bytes: text.len() as u64,
             modified_epoch_ms: Some(1),
-            content_hash: Some(crate::utils::sha256_hex(text.as_bytes())),
+            content_hash: Some(crate::utils::sha256(text.as_bytes())),
         },
         FileIndexStatus::NotIndexed,
     )
@@ -1932,7 +1932,7 @@ fn relocated_storage_preserves_identity_and_updates_only_the_snapshot() {
     let mut changed = refreshed.clone();
     changed
         .set_snapshot(FileSnapshot {
-            content_hash: Some("different content".into()),
+            content_hash: Some(crate::utils::sha256(b"different content")),
             ..changed.snapshot().clone()
         })
         .expect("different content");
@@ -3325,25 +3325,6 @@ fn gc_action_selection_covers_seal_build_evacuate_consolidate_and_drop() {
         )
         .is_none()
     );
-}
-
-#[test]
-fn gc_cursor_visits_every_dirty_collection_without_starvation() {
-    let mut cursor = 0_u8;
-    let order = [
-        DIRTY_FRAGMENTS,
-        DIRTY_ENTITIES,
-        DIRTY_FILES,
-        DIRTY_DIRECTORIES,
-    ];
-    for expected in order {
-        assert_eq!(next_gc_target(DIRTY_ALL, &mut cursor), expected);
-    }
-    // A partial dirty set skips clean collections and still advances.
-    assert_eq!(next_gc_target(DIRTY_FILES, &mut cursor), DIRTY_FILES);
-    assert_eq!(next_gc_target(DIRTY_FILES, &mut cursor), DIRTY_FILES);
-    assert_eq!(next_gc_target(DIRTY_ALL, &mut cursor), DIRTY_DIRECTORIES);
-    assert_eq!(next_gc_target(0, &mut cursor), 0);
 }
 
 #[test]

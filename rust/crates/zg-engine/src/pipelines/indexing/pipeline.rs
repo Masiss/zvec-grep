@@ -2,7 +2,7 @@ use std::{
     borrow::Cow,
     collections::HashMap,
     path::{Component, Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -57,7 +57,7 @@ use crate::{
         ModelRuntimeLease,
     },
     storage::types::{BULK_INGEST_NATIVE_ROW_LIMIT, BulkIngestFile, IndexedFragment},
-    utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256_hex},
+    utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256},
 };
 
 use super::budget::{
@@ -554,18 +554,40 @@ pub(crate) async fn plan_pass(
         Some(paths) => ChangeScope::Paths(paths.iter().map(|path| root.join(path)).collect()),
         None => ChangeScope::from_changes(root, changes)?,
     };
-    let all_stored = storage.list_files()?;
     // `workspace` already carries this pass's timestamp, so the comparison must
-    // use the manifest that is still published.
-    let published_state_current = published_ms.is_none_or(|published| {
-        all_stored.iter().all(|file| {
-            file.index_status()
-                .indexed_epoch_ms()
-                .is_none_or(|indexed| indexed <= published)
-        })
-    });
-    scope.include_unfinished(root, &all_stored);
-    let existing = scope.filter_stored(root, &all_stored);
+    // use the manifest that is still published. A scoped pass must not load
+    // every stored record just to answer this: one projected epoch scan.
+    let published_state_current = match published_ms {
+        None => true,
+        Some(published) => storage
+            .max_indexed_epoch_ms()?
+            .is_none_or(|latest| latest <= published),
+    };
+    if matches!(scope, ChangeScope::Paths(_)) {
+        let unfinished = storage.unfinished_paths()?;
+        scope.include_unfinished(root, &unfinished);
+    }
+    // Full passes need every record anyway; scoped passes fetch only the
+    // records inside their scope (plus unfinished repairs added above).
+    let existing = match &scope {
+        ChangeScope::All => storage.list_files()?,
+        ChangeScope::Paths(_) => {
+            let ids: Vec<FileId> = storage
+                .list_file_paths()?
+                .into_iter()
+                .filter(|(_, relative)| scope.contains(&root.join(relative)))
+                .map(|(id, _)| id)
+                .collect();
+            let mut records: Vec<FileRecord> =
+                storage.fetch_files(&ids)?.into_values().collect();
+            records.sort_by(|left, right| {
+                left.relative_path()
+                    .cmp(right.relative_path())
+                    .then_with(|| left.id().cmp(&right.id()))
+            });
+            records
+        }
+    };
     let scan_started = Instant::now();
     let control = task_control(signal.clone());
     let snapshot = scanner
@@ -579,8 +601,10 @@ pub(crate) async fn plan_pass(
         .await
         .map_err(map_host_error)?;
     let tree_digest = full_scope.then(|| super::freshness_probe::digest_of_slice(&snapshot.files));
+    // Scanned files are within scope by construction, so the scoped
+    // `existing` set above is a superset of what classification can look up.
     let (scan_result, classification_skips) =
-        classify_files(workspace, snapshot.files, &all_stored, &control).await?;
+        classify_files(workspace, snapshot.files, &existing, &control).await?;
     let (skipped, skipped_counts) = collect_skips(&snapshot.diagnostics, classification_skips);
     let mut scan_result = scope.filter_scanned(root, scan_result);
     if resolve_ids {
@@ -947,10 +971,10 @@ async fn resolve_status_modifications(
             continue;
         }
         let source = read_source(scanner, control, &candidate.scanned.discovered).await?;
-        let hash = sha256_hex(&source.bytes);
+        let hash = sha256(&source.bytes);
         if candidate.existing.as_ref().is_some_and(|existing| {
             existing.snapshot().size_bytes == candidate.scanned.discovered.size_bytes
-                && existing.snapshot().content_hash.as_deref() == Some(hash.as_str())
+                && existing.snapshot().content_hash == Some(hash)
         }) {
             same_content += 1;
         }
@@ -2230,7 +2254,7 @@ fn prepare_candidate_file(
         size_bytes: u64::try_from(source_bytes.len())
             .map_err(|_| EngineError::invalid_argument("source byte length exceeds u64"))?,
         modified_epoch_ms: file.snapshot().modified_epoch_ms,
-        content_hash: Some(sha256_hex(source_bytes)),
+        content_hash: Some(sha256(source_bytes)),
     })?;
     if candidate.kind == CandidateKind::Modified
         && candidate.existing.as_ref().is_some_and(|existing| {
@@ -3819,7 +3843,7 @@ impl EmbeddingScheduler {
     }
 
     fn lock_state(&self) -> MutexGuard<'_, SchedulerState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        crate::utils::lock_mutex(&self.state)
     }
 }
 
@@ -4206,19 +4230,11 @@ impl ChangeScope {
     }
 
     /// A scoped update also repairs interrupted writes from previous runs.
-    fn include_unfinished(&mut self, root: &Path, files: &[FileRecord]) {
+    /// `unfinished` holds their relative paths, read without loading every
+    /// stored record.
+    fn include_unfinished(&mut self, root: &Path, unfinished: &[PathBuf]) {
         if let Self::Paths(paths) = self {
-            paths.extend(
-                files
-                    .iter()
-                    .filter(|file| {
-                        matches!(
-                            file.index_status(),
-                            FileIndexStatus::NotIndexed | FileIndexStatus::Deleting
-                        )
-                    })
-                    .map(|file| root.join(file.relative_path())),
-            );
+            paths.extend(unfinished.iter().map(|relative| root.join(relative)));
             paths.sort();
             paths.dedup();
         }
@@ -4238,14 +4254,6 @@ impl ChangeScope {
             Self::All => Vec::new(),
             Self::Paths(paths) => paths.clone(),
         }
-    }
-
-    fn filter_stored(&self, workspace_root: &Path, files: &[FileRecord]) -> Vec<FileRecord> {
-        files
-            .iter()
-            .filter(|file| self.contains(&workspace_root.join(file.relative_path())))
-            .cloned()
-            .collect()
     }
 
     fn filter_scanned(&self, workspace_root: &Path, files: Vec<ScannedFile>) -> Vec<ScannedFile> {
@@ -4882,7 +4890,7 @@ mod tests {
                 FileSnapshot {
                     size_bytes: 18,
                     modified_epoch_ms: None,
-                    content_hash: Some(sha256_hex(bodies.concat().as_bytes())),
+                    content_hash: Some(crate::utils::sha256(bodies.concat().as_bytes())),
                 },
                 FileIndexStatus::NotIndexed,
             )
@@ -4969,9 +4977,7 @@ mod tests {
             &self,
             files: &[BulkIngestFile<'_>],
         ) -> EngineResult<Vec<Result<(), EngineError>>> {
-            self.bulk_batches
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            crate::utils::lock_mutex(&self.bulk_batches)
                 .push(files.iter().map(|file| file.file.id()).collect());
             let mut results = Vec::with_capacity(files.len());
             for file in files {
@@ -4991,10 +4997,8 @@ mod tests {
                 .lock()
                 .expect("record allocation")
                 .push(paths.to_vec());
-            let mut identities = self
-                .identities
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let mut identities = crate::utils::lock_mutex(&self
+                .identities);
             paths
                 .iter()
                 .map(|path| {
@@ -5009,10 +5013,8 @@ mod tests {
         }
 
         fn list_files(&self) -> EngineResult<Vec<FileRecord>> {
-            Ok(self
-                .files
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            Ok(crate::utils::lock_mutex(&self
+                .files)
                 .clone())
         }
 
@@ -5062,7 +5064,7 @@ mod tests {
                 );
             }
             drop(vectors);
-            let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut files = crate::utils::lock_mutex(&self.files);
             if let Some(existing) = files
                 .iter_mut()
                 .find(|existing| existing.id() == stored.id())
@@ -5103,7 +5105,7 @@ mod tests {
             stored.set_index_status(FileIndexStatus::Failed {
                 error: error.to_owned(),
             })?;
-            let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut files = crate::utils::lock_mutex(&self.files);
             if let Some(existing) = files
                 .iter_mut()
                 .find(|existing| existing.id() == stored.id())
@@ -5128,7 +5130,7 @@ mod tests {
             stored.set_index_status(FileIndexStatus::Skipped {
                 reason: reason.to_owned(),
             })?;
-            let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut files = crate::utils::lock_mutex(&self.files);
             if let Some(existing) = files
                 .iter_mut()
                 .find(|existing| existing.id() == stored.id())
@@ -5146,9 +5148,7 @@ mod tests {
                 .lock()
                 .expect("stored entries")
                 .remove(&file_id);
-            self.files
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            crate::utils::lock_mutex(&self.files)
                 .retain(|file| file.id() != file_id);
             Ok(())
         }
@@ -5211,9 +5211,7 @@ mod tests {
             request: &ScanRequest,
             control: &TaskControl,
         ) -> Result<ScanSnapshot, HostError> {
-            self.requests
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            crate::utils::lock_mutex(&self.requests)
                 .push(request.clone());
             self.inner.discover(request, control).await
         }
@@ -5880,7 +5878,7 @@ mod tests {
                 FileSnapshot {
                     size_bytes: 14,
                     modified_epoch_ms: Some(1),
-                    content_hash: Some(sha256_hex(b"unchanged text")),
+                    content_hash: Some(crate::utils::sha256(b"unchanged text")),
                 },
                 FileIndexStatus::Indexed {
                     indexed_epoch_ms: 1,
@@ -6459,7 +6457,7 @@ mod tests {
         let files = storage.list_files().expect("stored files");
         assert_eq!(files[0].snapshot().modified_epoch_ms, None);
         assert_eq!(files[0].snapshot().size_bytes, 5);
-        assert_eq!(files[0].snapshot().content_hash, Some(sha256_hex(b"bravo")));
+        assert_eq!(files[0].snapshot().content_hash, Some(sha256(b"bravo")));
         assert!(files[0].index_status().is_indexed());
 
         storage
@@ -6530,9 +6528,7 @@ mod tests {
         let captured = Arc::clone(&progress);
         let captured_storage = Arc::clone(&storage);
         let reporter = IndexProgressReporter::new(move |value| {
-            captured
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            crate::utils::lock_mutex(&captured)
                 .push((value, captured_storage.finalized.load(Ordering::Acquire)));
         });
         let context = IndexingContext {
@@ -6553,9 +6549,7 @@ mod tests {
         assert_eq!(storage.list_files().expect("stored files").len(), 4);
         assert_eq!(model.maximum_active.load(Ordering::Acquire), 2);
         assert_eq!(
-            progress
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            crate::utils::lock_mutex(&progress)
                 .iter()
                 .filter(|(item, _)| matches!(
                     item.phase,
@@ -6633,10 +6627,8 @@ mod tests {
         .await
         .expect("narrow index");
 
-        let requests = scanner
-            .requests
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let requests = crate::utils::lock_mutex(&scanner
+            .requests);
         assert!(requests[0].scope_paths.is_empty());
         assert_eq!(
             requests[1].scope_paths.as_slice(),
@@ -6649,11 +6641,8 @@ mod tests {
             .iter()
             .find(|file| file.relative_path().as_path() == Path::new("second.txt"))
             .expect("second stored file");
-        let changed_hash = sha256_hex(b"second changed");
-        assert_ne!(
-            untouched.snapshot().content_hash.as_deref(),
-            Some(changed_hash.as_str())
-        );
+        let changed_hash = sha256(b"second changed");
+        assert_ne!(untouched.snapshot().content_hash, Some(changed_hash));
     }
 
     #[tokio::test]
@@ -6858,7 +6847,7 @@ mod tests {
         let mut stored = scan.to_record().expect("registered source");
         stored
             .set_snapshot(FileSnapshot {
-                content_hash: Some("previous hash".to_owned()),
+                content_hash: Some(crate::utils::sha256(b"previous hash")),
                 ..stored.snapshot().clone()
             })
             .expect("file snapshot");
@@ -6915,7 +6904,7 @@ mod tests {
             FileSnapshot {
                 size_bytes: 4,
                 modified_epoch_ms: Some(1),
-                content_hash: Some("existing hash".to_owned()),
+                content_hash: Some(crate::utils::sha256(b"existing hash")),
             },
             FileIndexStatus::Indexed {
                 indexed_epoch_ms: 1,
@@ -6997,7 +6986,7 @@ mod tests {
             FileSnapshot {
                 size_bytes: discovered.size_bytes,
                 modified_epoch_ms: discovered.modified_epoch_ms,
-                content_hash: Some("existing hash".to_owned()),
+                content_hash: Some(crate::utils::sha256(b"existing hash")),
             },
             FileIndexStatus::Indexed {
                 indexed_epoch_ms: 1,
@@ -7071,7 +7060,7 @@ mod tests {
             FileSnapshot {
                 size_bytes: size,
                 modified_epoch_ms: Some(1),
-                content_hash: Some("existing hash".to_owned()),
+                content_hash: Some(crate::utils::sha256(b"existing hash")),
             },
             FileIndexStatus::Indexed {
                 indexed_epoch_ms: 1,

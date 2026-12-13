@@ -3,6 +3,7 @@ mod directories;
 mod entities;
 mod files;
 mod fragments;
+#[cfg(feature = "graph")]
 pub(crate) mod graph;
 pub(crate) mod health;
 mod path;

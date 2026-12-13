@@ -8,6 +8,24 @@ pub(crate) fn sha256_parts<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> [u8
     digest.finalize().into()
 }
 
+/// SHA-256 of a single byte slice as raw bytes (the in-memory form; hex is
+/// only needed at storage/output boundaries).
+pub(crate) fn sha256(bytes: &[u8]) -> [u8; 32] {
+    sha256_parts([bytes])
+}
+
+pub(crate) fn bytes_to_hex(bytes: &[u8]) -> String {
+    hex::encode(bytes)
+}
+
+/// Parses a stored hex digest back to bytes; `None` for anything that is not
+/// exactly one SHA-256 hex string (legacy/corrupt values fail soft to a
+/// missing hash, which rehashes the file on the next pass).
+pub(crate) fn hex_to_sha256(text: &str) -> Option<[u8; 32]> {
+    let decoded = hex::decode(text).ok()?;
+    decoded.try_into().ok()
+}
+
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     sha256_hex_parts([bytes])
 }

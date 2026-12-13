@@ -126,10 +126,7 @@ impl CacheLock {
     }
 
     pub(super) fn touch(&self) -> Result<(), ArtifactDownloadError> {
-        let mut last = self
-            .last_heartbeat
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut last = crate::utils::lock_mutex(&self.last_heartbeat);
         if SystemTime::now().duration_since(*last).unwrap_or_default() < LOCK_HEARTBEAT_INTERVAL {
             return Ok(());
         }
@@ -154,10 +151,7 @@ impl CacheLock {
 
     fn refresh_owner(&self) -> io::Result<()> {
         touch_owner(&self.owner_path)?;
-        *self
-            .last_heartbeat
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = SystemTime::now();
+        *crate::utils::lock_mutex(&self.last_heartbeat) = SystemTime::now();
         Ok(())
     }
 }

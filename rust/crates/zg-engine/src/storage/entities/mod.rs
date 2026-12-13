@@ -172,6 +172,7 @@ impl Entities {
     }
 
     /// Fetch endpoint identity and ownership without loading content or metadata.
+    #[cfg_attr(not(feature = "graph"), allow(dead_code))]
     pub(super) fn fetch_file_ids(
         &self,
         ids: &[EntityId],

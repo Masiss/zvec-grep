@@ -98,6 +98,8 @@ pub(super) fn rank_fragments(
         .map(|hit| route_score(hit, SearchRouteMode::Vector))
         .fold(0.0_f64, f64::max);
     let query_features = QueryFeatures::new(&query);
+    // Resolved once for the whole scoring pass instead of twice per hit.
+    let rrf_only = std::env::var_os("ZVEC_RAG_RANK_RRF_ONLY").is_some();
     let mut scored = hits
         .into_iter()
         .map(|hit| {
@@ -113,19 +115,18 @@ pub(super) fn rank_fragments(
                 0.0
             };
             let coverage = term_coverage(&terms, fragment_text(&hit));
-            let (symbol_match, symbol_bonus, definition_bonus) =
-                if std::env::var_os("ZVEC_RAG_RANK_RRF_ONLY").is_some() {
-                    ("none", 0.0, 0.0)
-                } else {
-                    match hit.entity.metadata() {
-                        Some(EntityMetadata::Code(code)) => {
-                            query_features.symbol_bonus_with(code, Policy::CURRENT)
-                        }
-                        _ => ("none", 0.0, 0.0),
+            let (symbol_match, symbol_bonus, definition_bonus) = if rrf_only {
+                ("none", 0.0, 0.0)
+            } else {
+                match hit.entity.metadata() {
+                    Some(EntityMetadata::Code(code)) => {
+                        query_features.symbol_bonus_with(code, Policy::CURRENT)
                     }
-                };
+                    _ => ("none", 0.0, 0.0),
+                }
+            };
             let metadata_bonus = (symbol_bonus + definition_bonus).min(0.08);
-            let relevance = if std::env::var_os("ZVEC_RAG_RANK_RRF_ONLY").is_some() {
+            let relevance = if rrf_only {
                 rrf + 0.02 * coverage + metadata_bonus
             } else {
                 0.45 * rrf + 0.25 * fts + 0.20 * vector + 0.10 * coverage + metadata_bonus

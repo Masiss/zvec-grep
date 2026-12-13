@@ -4,14 +4,23 @@
 //! write lock from the first reference/candidate read through the last writeback.
 //! Individual calls do not protect a resolution from intervening file updates.
 
-use std::collections::{HashMap, HashSet};
+#[cfg(feature = "graph")]
+use std::collections::HashMap;
+use std::collections::HashSet;
 
-use super::{IndexStore, StoreState, graph_disabled, graph_error};
+use super::IndexStore;
+#[cfg(feature = "graph")]
+use super::StoreState;
+#[cfg(feature = "graph")]
+use super::{graph_disabled, graph_error};
+#[cfg(feature = "graph")]
+use crate::storage::graph::{PendingRefPage, Resolution, ResolutionStats};
+#[cfg(feature = "graph")]
+use crate::domain::{EntityId, FileId};
 use crate::{
     EngineError, EngineResult,
-    domain::{EntityId, FileId, FileIndexStatus, SymbolType},
+    domain::{FileIndexStatus, SymbolType},
     storage::{
-        graph::{PendingRefPage, Resolution, ResolutionStats},
         types::{
             ResolutionCandidate, SymbolCursorKey, SymbolDeclaration, SymbolDeclarationPage,
             SymbolFileCoverage, normalized_relative_path,
@@ -25,6 +34,7 @@ impl IndexStore {
     /// Read one bounded page, hiding refs whose source file is not Indexed.
     /// A filtered-out page may be empty while `next_cursor` still advances.
     /// Requires writable storage and the outer workspace write lock.
+    #[cfg(feature = "graph")]
     pub(crate) fn list_pending_refs(
         &self,
         limit: usize,
@@ -230,6 +240,7 @@ impl IndexStore {
     /// Recheck current pending rows and both endpoints before one atomic graph writeback.
     /// This catches missing/hidden endpoints, not changes to name uniqueness: callers
     /// must retain the outer workspace write lock throughout lookup and computation.
+    #[cfg(feature = "graph")]
     pub(crate) fn apply_resolutions(
         &self,
         resolutions: &[Resolution],
@@ -274,6 +285,7 @@ impl IndexStore {
     }
 }
 
+#[cfg(feature = "graph")]
 fn visible_endpoints(state: &StoreState, ids: &[String]) -> EngineResult<HashMap<String, FileId>> {
     let entity_ids = ids
         .iter()

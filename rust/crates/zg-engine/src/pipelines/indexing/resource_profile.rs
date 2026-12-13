@@ -96,9 +96,7 @@ fn write_record(
         "details": details,
         "process": Value::Object(process()),
     });
-    let mut file = file
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut file = crate::utils::lock_mutex(&file);
     if serde_json::to_writer(&mut *file, &record).is_ok() && file.write_all(b"\n").is_ok() {
         let _ = file.flush();
     }

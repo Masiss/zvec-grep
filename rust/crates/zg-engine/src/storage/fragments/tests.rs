@@ -12,7 +12,7 @@ fn file(id: u32, path: impl Into<PathBuf>) -> FileRecord {
         FileSnapshot {
             size_bytes: 100,
             modified_epoch_ms: None,
-            content_hash: Some("fixture-hash".into()),
+            content_hash: Some(crate::utils::sha256(b"fixture-hash")),
         },
         FileIndexStatus::Indexed {
             indexed_epoch_ms: 1,

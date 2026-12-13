@@ -9,6 +9,9 @@ publish.workspace = true
 
 [features]
 default = []
+# SQLite graph extraction/resolution is not enabled in this release; the
+# storage/graph module and its tests only compile with this feature.
+graph = []
 # Matching CUDA builds reuse the pinned native SDK; custom CUDA/Vulkan
 # configurations require source toolchains. Runtime CPU fallback is unchanged.
 cuda = [
@@ -45,6 +48,7 @@ ort.workspace = true
 reqwest = { version = "0.13.4", default-features = false, features = ["rustls", "stream"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rayon = "1.11.0"
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -89,6 +93,7 @@ ort = { workspace = true, features = ["directml"] }
 sha2.workspace = true
 
 [dev-dependencies]
+zg-engine = { path = ".", features = ["graph"] }
 # Count SQLite VM instructions in graph query performance regression tests.
 rusqlite = { version = "0.37", features = ["hooks"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

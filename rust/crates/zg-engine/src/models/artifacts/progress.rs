@@ -117,10 +117,7 @@ impl ModelDownloadProgressReporter {
     }
 
     fn lock_artifacts(&self) -> MutexGuard<'_, HashMap<String, ArtifactDownloadProgress>> {
-        self.inner
-            .artifacts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        crate::utils::lock_mutex(&self.inner.artifacts)
     }
 }
 

@@ -24,7 +24,7 @@ fn source_file_projection_preserves_paths_and_directory_membership_for_all_statu
     let mut source = file(12, Path::new("src").join("nested").join("name.rs"));
     source
         .set_snapshot(FileSnapshot {
-            content_hash: Some("fixture-hash".into()),
+            content_hash: Some(crate::utils::sha256(b"fixture-hash")),
             ..source.snapshot().clone()
         })
         .expect("file snapshot");
@@ -226,7 +226,7 @@ fn deleting_preserves_file_projections_until_record_removal() {
     source
         .set_snapshot(FileSnapshot {
             modified_epoch_ms: Some(123),
-            content_hash: Some("content-hash".into()),
+            content_hash: Some(crate::utils::sha256(b"content-hash")),
             ..source.snapshot().clone()
         })
         .expect("file snapshot");

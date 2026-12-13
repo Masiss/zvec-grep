@@ -146,13 +146,96 @@ impl DetachedCompletion {
     }
 }
 
+/// Single-flight for status inspections: concurrent `info` calls on one
+/// workspace share the leader's observation instead of queueing behind the
+/// inspection mutex and each re-reading disk serially (the status-burst
+/// latency in ENGINE-PERF-20261202 §4). This is not a TTL cache: the leader
+/// still runs the full epoch/job-validated inspection, followers only join
+/// an inspection that is already in flight, and a failed inspection is
+/// never shared (followers contend to become the next leader).
+struct StatusFlight {
+    inner: Mutex<StatusFlightInner>,
+    changed: Notify,
+}
+
+#[derive(Default)]
+struct StatusFlightInner {
+    running: bool,
+    result: Option<InfoResult>,
+}
+
+struct StatusFlightGuard<'a> {
+    flight: &'a StatusFlight,
+}
+
+impl Drop for StatusFlightGuard<'_> {
+    fn drop(&mut self) {
+        // Also runs when the leader future is cancelled mid-inspection, so
+        // followers can never wait on a flight whose leader is gone.
+        lock(&self.flight.inner).running = false;
+        self.flight.changed.notify_waiters();
+    }
+}
+
+impl StatusFlight {
+    fn new() -> Self {
+        Self {
+            inner: Mutex::new(StatusFlightInner::default()),
+            changed: Notify::new(),
+        }
+    }
+
+    /// Claims leadership, or returns `None` when a flight is already running.
+    fn claim(&self) -> Option<StatusFlightGuard<'_>> {
+        let mut inner = lock(&self.inner);
+        if inner.running {
+            return None;
+        }
+        inner.running = true;
+        inner.result = None;
+        drop(inner);
+        Some(StatusFlightGuard { flight: self })
+    }
+
+    fn finish(&self, result: Option<&InfoResult>) {
+        lock(&self.inner).result = result.cloned();
+        self.changed.notify_waiters();
+    }
+
+    /// Waits for the running flight; `Some` is the shared observation,
+    /// `None` means the leader failed or vanished and the caller should
+    /// contend for leadership itself.
+    async fn join(&self) -> Option<InfoResult> {
+        // Only an observation whose flight was already running when this
+        // caller arrived may be shared; a result left over from a finished
+        // flight is stale and must trigger a fresh inspection instead.
+        let mut saw_running = false;
+        loop {
+            let notified = self.changed.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            {
+                let inner = lock(&self.inner);
+                if inner.running {
+                    saw_running = true;
+                } else if saw_running {
+                    return inner.result.clone();
+                } else {
+                    return None;
+                }
+            }
+            notified.await;
+        }
+    }
+}
+
 struct WorkspaceRuntime {
     lifecycle: Mutex<RuntimeLifecycle>,
     canonical_root: PathBuf,
     index_template: Mutex<IndexOptions>,
     pending_watcher_configuration: Mutex<Option<(uuid::Uuid, IndexOptions)>>,
     index_status: Mutex<CachedIndexStatus>,
-    status_inspection: tokio::sync::Mutex<()>,
+    status_flight: StatusFlight,
     watcher: tokio::sync::Mutex<Option<WatcherHandle>>,
     watcher_active: AtomicBool,
     dirty_revision: AtomicU64,
@@ -758,14 +841,36 @@ impl WorkspaceRuntimeManager {
                 ..IndexOptions::default()
             },
         )?;
-        let _inspection = runtime.status_inspection.lock().await;
+        loop {
+            if let Some(guard) = runtime.status_flight.claim() {
+                let result = self
+                    .inspect_status(&runtime, engine, metadata.root.clone())
+                    .await;
+                runtime.status_flight.finish(result.as_ref().ok());
+                drop(guard);
+                return result;
+            }
+            if let Some(shared) = runtime.status_flight.join().await {
+                return Ok(shared);
+            }
+            // The leader failed or was cancelled without a shareable
+            // result; contend for leadership and inspect ourselves.
+        }
+    }
+
+    async fn inspect_status(
+        &self,
+        runtime: &RuntimeActivity,
+        engine: &ZvecGrep,
+        root: PathBuf,
+    ) -> Result<InfoResult, EngineError> {
         let epoch = lock(&runtime.index_status).invalidate();
         let observed_job = self
             .job_for_root(&runtime.canonical_root)
             .map(|job| (job.id, job.state));
         let mut info = engine
             .info(InfoOptions {
-                root: Some(metadata.root),
+                root: Some(root),
                 include_status: true,
             })
             .await?;
@@ -946,7 +1051,7 @@ impl WorkspaceRuntimeManager {
                 index_template: Mutex::new(template),
                 pending_watcher_configuration: Mutex::new(None),
                 index_status: Mutex::new(CachedIndexStatus::default()),
-                status_inspection: tokio::sync::Mutex::new(()),
+                status_flight: StatusFlight::new(),
                 watcher: tokio::sync::Mutex::new(None),
                 watcher_active: AtomicBool::new(false),
                 dirty_revision: AtomicU64::new(1),
@@ -1200,7 +1305,7 @@ impl IndexOperationProvider for WorkspaceRuntimeManager {
         Ok(IndexOperationResult {
             root: submitted.job.canonical_root,
             job_id: submitted.job.id.to_string(),
-            state: operation_state(submitted.job.state),
+            state: submitted.job.state,
             reused: submitted.reused,
             error: submitted.job.error.map(|error| IndexOperationError {
                 report: error.report,
@@ -1361,7 +1466,7 @@ impl IndexOperationProvider for WorkspaceRuntimeManager {
             dirty_revision: snapshot.dirty_revision,
             indexed_revision: snapshot.indexed_revision,
             active_job_id: job.as_ref().map(|job| job.id.to_string()),
-            job_state: job.as_ref().map(|job| operation_state(job.state)),
+            job_state: job.as_ref().map(|job| job.state),
             progress: job.as_ref().and_then(|job| job.progress.clone()),
             error: job.and_then(|job| {
                 job.error.map(|error| IndexOperationError {
@@ -1550,7 +1655,7 @@ async fn watch_loop(
         let mut options = lock(&runtime.index_template).clone();
         options.root = Some(runtime.canonical_root.clone());
         options.trace_id = None;
-        options.changes = batch.changes.into_iter().map(map_change).collect();
+        options.changes = batch.changes;
         let change_count = options.changes.len();
         let rescan = options.changes.contains(&IndexChange::Rescan);
         if rescan {
@@ -1632,15 +1737,8 @@ fn index_template(options: &IndexOptions) -> IndexOptions {
     template
 }
 
-fn map_change(change: WorkspaceChange) -> IndexChange {
-    match change {
-        WorkspaceChange::Upsert(path) => IndexChange::Upsert(path),
-        WorkspaceChange::Delete(path) => IndexChange::Delete(path),
-        WorkspaceChange::RescanDirectory(path) => IndexChange::RescanDirectory(path),
-        WorkspaceChange::DeletePrefix(path) => IndexChange::DeletePrefix(path),
-        WorkspaceChange::Rescan => IndexChange::Rescan,
-    }
-}
+// Watch batches already carry the engine's `WorkspaceChange` type (one
+// shared definition in `zg-host-native`), so no per-variant mapping remains.
 
 fn map_host_error(error: HostError) -> EngineError {
     match error {
@@ -1676,16 +1774,6 @@ fn host_engine_error(error: EngineError, origin: HostErrorSite) -> EngineError {
         origin.line(),
         origin.column(),
     ))
-}
-
-const fn operation_state(state: JobState) -> IndexOperationState {
-    match state {
-        JobState::Queued => IndexOperationState::Queued,
-        JobState::Running => IndexOperationState::Running,
-        JobState::Succeeded => IndexOperationState::Succeeded,
-        JobState::Failed => IndexOperationState::Failed,
-        JobState::Cancelled => IndexOperationState::Cancelled,
-    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

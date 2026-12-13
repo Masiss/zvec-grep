@@ -90,7 +90,15 @@ pub(crate) fn jieba_dict_dir() -> EngineResult<Option<std::path::PathBuf>> {
 /// crash during maintenance; it carries no "corrupt"/"checksum" wording, so it
 /// has to be matched explicitly or the workspace fails every later pass.
 pub(crate) fn is_corruption(message: &str) -> bool {
-    let message = message.to_ascii_lowercase();
+    is_corruption_lowered(&message.to_ascii_lowercase())
+}
+
+/// Corruption check on an already-lowercased message; classify once at the
+/// native boundary instead of re-lowering per helper. The native library has
+/// no corruption status code (every shape arrives as `InternalError`), so the
+/// wording match cannot be replaced by `ErrorCode` alone — it stays, but in
+/// exactly one place.
+fn is_corruption_lowered(message: &str) -> bool {
     message.contains("checksum")
         || message.contains("corrupt")
         || message.contains("failed to open scalar indexer")
@@ -104,10 +112,10 @@ pub(crate) fn is_corruption(message: &str) -> bool {
 /// dictionary, missing path) are explicitly excluded so they do not trigger a
 /// rebuild.
 pub(crate) fn is_unusable_index(message: &str) -> bool {
-    if is_corruption(message) {
+    let message = message.to_ascii_lowercase();
+    if is_corruption_lowered(&message) {
         return true;
     }
-    let message = message.to_ascii_lowercase();
     if message.contains("permission denied")
         || message.contains("jieba")
         || message.contains("no such file")
@@ -123,12 +131,13 @@ pub(crate) fn is_unusable_index(message: &str) -> bool {
 
 fn actionable_storage_error(error: EngineError) -> EngineError {
     let message = error.to_string();
-    if is_corruption(&message) {
+    let lowered = message.to_ascii_lowercase();
+    if is_corruption_lowered(&lowered) {
         return error.with_help(
             "the workspace index is corrupt or unreadable; rebuild it with `zg --index --rebuild`",
         );
     }
-    if message.contains("jieba_dict_dir") || message.contains("dictionary") {
+    if lowered.contains("jieba_dict_dir") || lowered.contains("dictionary") {
         return error.with_help(
             "the FTS dictionary is missing; set ZVEC_JIEBA_DICT_DIR or install it at <ZVEC_GREP_HOME>/jieba_dict and rebuild if the stored path is gone",
         );
@@ -507,9 +516,15 @@ pub(super) fn native<T>(result: zvec_rust::Result<T>, operation: &str) -> Engine
 /// retry a busy storage operation by looking at the error code, never at the
 /// text.
 fn classify_native(error: zvec_rust::Error, operation: &str) -> EngineError {
-    let message = format!("zvec {operation}: {error}");
+    // Same text as `format!("zvec {operation}: {error}")` (Display for
+    // `zvec_rust::Error` is "zvec error {code}: {message}"), built from the
+    // fields so the message is stringified once, not twice.
+    let message = format!(
+        "zvec {operation}: zvec error {}: {}",
+        error.code, error.message
+    );
     if error
-        .to_string()
+        .message
         .to_ascii_lowercase()
         .contains(ITERATOR_EXCLUSION)
     {

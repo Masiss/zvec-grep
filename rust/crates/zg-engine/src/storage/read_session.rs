@@ -328,9 +328,7 @@ pub(crate) fn release_for_write(home: &Path) {
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    crate::utils::lock_mutex(&mutex)
 }
 
 #[cfg(test)]

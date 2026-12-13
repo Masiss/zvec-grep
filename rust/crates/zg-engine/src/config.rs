@@ -5,8 +5,10 @@ use crate::{
     domain::model::Device,
     utils::{atomic_write, sync_directory},
 };
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -31,53 +33,21 @@ pub(crate) fn read() -> Result<Value, EngineError> {
 /// # Errors
 /// Returns configuration I/O and validation errors.
 pub fn client_mode() -> Result<Option<String>, EngineError> {
-    Ok(string(&read()?, &["client", "mode"]))
+    Ok(GlobalConfig::load()?.client_mode().map(str::to_owned))
 }
 
 /// Resolves the configured loopback listen address with server defaults.
 /// # Errors
 /// Returns configuration I/O, validation, or non-loopback host errors.
 pub fn server_listen() -> Result<String, EngineError> {
-    listen_from_config(&read()?)
+    GlobalConfig::load()?.listen_address()
 }
 
 /// Resolves the configured MCP URL, preferring the explicit client URL.
 /// # Errors
 /// Returns configuration I/O, validation, or non-loopback host errors.
 pub fn configured_server_url() -> Result<String, EngineError> {
-    server_url_from_config(&read()?)
-}
-
-fn server_url_from_config(config: &Value) -> Result<String, EngineError> {
-    if let Some(url) = string(config, &["client", "serverUrl"]) {
-        return Ok(url);
-    }
-    Ok(format!("http://{}/mcp", listen_from_config(config)?))
-}
-
-fn listen_from_config(config: &Value) -> Result<String, EngineError> {
-    let host = string(config, &["server", "host"]).unwrap_or_else(|| "127.0.0.1".to_owned());
-    let unbracketed = host
-        .strip_prefix('[')
-        .and_then(|value| value.strip_suffix(']'))
-        .unwrap_or(&host);
-    let normalized = unbracketed.to_ascii_lowercase();
-    if !matches!(normalized.as_str(), "127.0.0.1" | "::1" | "localhost") {
-        return Err(EngineError::invalid_argument(
-            "Server listen host must be loopback",
-        ));
-    }
-    let host = if normalized == "localhost" {
-        &normalized
-    } else {
-        unbracketed
-    };
-    let port = config["server"]["port"].as_u64().unwrap_or(7999);
-    if host.contains(':') {
-        Ok(format!("[{host}]:{port}"))
-    } else {
-        Ok(format!("{host}:{port}"))
-    }
+    GlobalConfig::load()?.server_url()
 }
 
 fn read_at(path: &Path) -> Result<Value, EngineError> {
@@ -367,6 +337,184 @@ fn invalid_field(path: &str) -> EngineError {
     EngineError::invalid_argument(format!("Invalid global config field: {path}"))
 }
 
+/// Typed view of the validated, normalized global configuration.
+///
+/// The hand-written `parse_*` validators above remain the validation layer:
+/// they own the exact `Invalid global config field: ...` errors, trimming,
+/// range checks and section dropping. This struct is deserialized from their
+/// normalized output, so consumers read typed fields instead of walking a
+/// `serde_json::Value` tree by string path. The write path (`update_at`)
+/// still merges into the `Value` tree and re-validates through `parse_*`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct GlobalConfig {
+    #[allow(dead_code)]
+    version: u32,
+    defaults: Option<DefaultsConfig>,
+    providers: BTreeMap<String, ProviderConfig>,
+    models: BTreeMap<String, ModelEntryConfig>,
+    client: Option<ClientConfig>,
+    server: Option<ServerConfig>,
+    daemon: Option<DaemonSectionConfig>,
+    log: Option<LogConfig>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct DefaultsConfig {
+    embedding: Option<String>,
+    #[serde(rename = "modelCacheDir")]
+    model_cache_dir: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ProviderConfig {
+    #[serde(rename = "apiKey")]
+    api_key: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ModelEntryConfig {
+    endpoint: Option<String>,
+    device: Option<Device>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ClientConfig {
+    mode: Option<String>,
+    #[serde(rename = "serverUrl")]
+    server_url: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ServerConfig {
+    host: Option<String>,
+    port: Option<u64>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct DaemonSectionConfig {
+    scheduler: Option<SchedulerLimitsConfig>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SchedulerLimitsConfig {
+    manual_concurrency: Option<u64>,
+    watch_concurrency: Option<u64>,
+    queue_capacity: Option<u64>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct LogConfig {
+    #[serde(rename = "maxBytes")]
+    max_bytes: Option<u64>,
+    keep: Option<u64>,
+    level: Option<String>,
+}
+
+impl GlobalConfig {
+    /// Loads and validates the per-user global configuration.
+    ///
+    /// # Errors
+    /// Returns configuration I/O and validation errors.
+    pub(crate) fn load() -> Result<Self, EngineError> {
+        Self::from_normalized(read()?)
+    }
+
+    fn from_normalized(value: Value) -> Result<Self, EngineError> {
+        // The input has passed `parse_global_config`, which guarantees this
+        // shape; a mismatch here is an internal consistency bug, not user
+        // input to report field-by-field.
+        serde_json::from_value(value)
+            .map_err(|error| EngineError::internal(error.to_string()))
+    }
+
+    pub(crate) fn client_mode(&self) -> Option<&str> {
+        self.client.as_ref().and_then(|client| client.mode.as_deref())
+    }
+
+    pub(crate) fn client_server_url(&self) -> Option<&str> {
+        self.client
+            .as_ref()
+            .and_then(|client| client.server_url.as_deref())
+    }
+
+    pub(crate) fn default_embedding(&self) -> Option<&str> {
+        self.defaults
+            .as_ref()
+            .and_then(|defaults| defaults.embedding.as_deref())
+    }
+
+    pub(crate) fn model_cache_dir(&self) -> Option<&str> {
+        self.defaults
+            .as_ref()
+            .and_then(|defaults| defaults.model_cache_dir.as_deref())
+    }
+
+    pub(crate) fn provider_api_key(&self, provider: &str) -> Option<&str> {
+        self.providers
+            .get(provider)
+            .and_then(|entry| entry.api_key.as_deref())
+    }
+
+    pub(crate) fn model_endpoint(&self, reference: &str) -> Option<&str> {
+        self.models
+            .get(reference)
+            .and_then(|entry| entry.endpoint.as_deref())
+    }
+
+    pub(crate) fn has_model(&self, reference: &str) -> bool {
+        self.models.contains_key(reference)
+    }
+
+    pub(crate) fn model_device(&self, reference: &str) -> Option<Device> {
+        self.models.get(reference).and_then(|entry| entry.device)
+    }
+
+    fn server_url(&self) -> Result<String, EngineError> {
+        if let Some(url) = self.client_server_url() {
+            return Ok(url.to_owned());
+        }
+        Ok(format!("http://{}/mcp", self.listen_address()?))
+    }
+
+    fn listen_address(&self) -> Result<String, EngineError> {
+        let host = self
+            .server
+            .as_ref()
+            .and_then(|server| server.host.as_deref())
+            .unwrap_or("127.0.0.1");
+        let unbracketed = host
+            .strip_prefix('[')
+            .and_then(|value| value.strip_suffix(']'))
+            .unwrap_or(host);
+        let normalized = unbracketed.to_ascii_lowercase();
+        if !matches!(normalized.as_str(), "127.0.0.1" | "::1" | "localhost") {
+            return Err(EngineError::invalid_argument(
+                "Server listen host must be loopback",
+            ));
+        }
+        let host = if normalized == "localhost" {
+            &normalized
+        } else {
+            unbracketed
+        };
+        let port = self.server.as_ref().and_then(|server| server.port).unwrap_or(7999);
+        if host.contains(':') {
+            Ok(format!("[{host}]:{port}"))
+        } else {
+            Ok(format!("{host}:{port}"))
+        }
+    }
+}
+
 /// Daemon scheduler limits for manual and watcher index lanes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DaemonSchedulerOptions {
@@ -389,18 +537,30 @@ impl Default for DaemonSchedulerOptions {
 /// # Errors
 /// Returns configuration I/O and validation errors.
 pub fn daemon_scheduler_options() -> Result<DaemonSchedulerOptions, EngineError> {
-    let config = read()?;
-    let scheduler = &config["daemon"]["scheduler"];
+    let config = GlobalConfig::load()?;
     let defaults = DaemonSchedulerOptions::default();
-    let limit = |name: &str, default: usize| {
-        scheduler[name].as_u64().map_or(Ok(default), |value| {
+    let scheduler = config.daemon.and_then(|daemon| daemon.scheduler);
+    let limit = |value: Option<u64>, name: &str, default: usize| {
+        value.map_or(Ok(default), |value| {
             usize::try_from(value).map_err(|_| invalid_field(&format!("daemon.scheduler.{name}")))
         })
     };
     Ok(DaemonSchedulerOptions {
-        manual_concurrency: limit("manual_concurrency", defaults.manual_concurrency)?,
-        watch_concurrency: limit("watch_concurrency", defaults.watch_concurrency)?,
-        queue_capacity: limit("queue_capacity", defaults.queue_capacity)?,
+        manual_concurrency: limit(
+            scheduler.as_ref().and_then(|s| s.manual_concurrency),
+            "manual_concurrency",
+            defaults.manual_concurrency,
+        )?,
+        watch_concurrency: limit(
+            scheduler.as_ref().and_then(|s| s.watch_concurrency),
+            "watch_concurrency",
+            defaults.watch_concurrency,
+        )?,
+        queue_capacity: limit(
+            scheduler.and_then(|s| s.queue_capacity),
+            "queue_capacity",
+            defaults.queue_capacity,
+        )?,
     })
 }
 
@@ -416,29 +576,17 @@ pub struct DaemonLogOptions {
 /// # Errors
 /// Returns configuration I/O and validation errors.
 pub fn daemon_log_options() -> Result<DaemonLogOptions, EngineError> {
-    let config = read()?;
-    let log = &config["log"];
+    let config = GlobalConfig::load()?;
+    let log = config.log;
     Ok(DaemonLogOptions {
-        max_bytes: log["maxBytes"].as_u64().unwrap_or(10 * 1024 * 1024),
-        keep: log["keep"].as_u64().unwrap_or(5),
-        debug: log["level"] == "debug",
+        max_bytes: log.as_ref().and_then(|log| log.max_bytes).unwrap_or(10 * 1024 * 1024),
+        keep: log.as_ref().and_then(|log| log.keep).unwrap_or(5),
+        debug: log.and_then(|log| log.level).as_deref() == Some("debug"),
     })
 }
 
-pub(crate) fn string(value: &Value, path: &[&str]) -> Option<String> {
-    let mut current = value;
-    for key in path {
-        current = current.get(*key)?;
-    }
-    current.as_str().map(str::to_owned)
-}
-
-pub(crate) fn device(value: &Value, reference: &str) -> Option<Device> {
-    serde_json::from_value(value["models"][reference]["device"].clone()).ok()
-}
-
 pub(crate) fn runtime_device(
-    config: &Value,
+    config: &GlobalConfig,
     reference: &str,
     explicit: Option<Device>,
     workspace: Option<Device>,
@@ -451,7 +599,7 @@ pub(crate) fn runtime_device(
         .filter(|value| !value.trim().is_empty())
     else {
         return Ok(workspace
-            .or_else(|| device(config, reference))
+            .or_else(|| config.model_device(reference))
             .or_else(default_runtime_device));
     };
     serde_json::from_value(json!(value.trim().to_lowercase()))
@@ -472,14 +620,14 @@ pub(crate) const fn default_runtime_device() -> Option<Device> {
 }
 
 pub(crate) fn model_cache(
-    config: &Value,
+    config: &GlobalConfig,
     explicit: Option<PathBuf>,
     workspace: Option<PathBuf>,
 ) -> Option<PathBuf> {
     explicit
         .or_else(|| std::env::var_os("ZVEC_GREP_MODEL_CACHE").map(PathBuf::from))
         .or_else(|| workspace.filter(|path| path.is_absolute() && path.is_dir()))
-        .or_else(|| string(config, &["defaults", "modelCacheDir"]).map(PathBuf::from))
+        .or_else(|| config.model_cache_dir().map(PathBuf::from))
 }
 
 /// Saves provider credentials without displaying their value.
@@ -647,11 +795,11 @@ mod tests {
         let environment = std::env::var_os("ZVEC_GREP_MODEL_CACHE").map(PathBuf::from);
 
         assert_eq!(
-            model_cache(&config, Some(explicit.clone()), Some(existing.clone())),
+            model_cache(&GlobalConfig::from_normalized(config.clone()).expect("typed config"), Some(explicit.clone()), Some(existing.clone())),
             Some(explicit.clone())
         );
         assert_eq!(
-            model_cache(&config, None, Some(existing.clone())),
+            model_cache(&GlobalConfig::from_normalized(config.clone()).expect("typed config"), None, Some(existing.clone())),
             environment.clone().or(Some(existing.clone()))
         );
         for saved in [
@@ -660,10 +808,10 @@ mod tests {
             PathBuf::from("relative-models"),
         ] {
             assert_eq!(
-                model_cache(&config, None, Some(saved.clone())),
+                model_cache(&GlobalConfig::from_normalized(config.clone()).expect("typed config"), None, Some(saved.clone())),
                 environment.clone().or(Some(global.clone()))
             );
-            assert_eq!(model_cache(&json!({}), None, Some(saved)), environment);
+            assert_eq!(model_cache(&GlobalConfig::default(), None, Some(saved)), environment);
         }
         assert!(!explicit.exists());
         assert!(!global.exists());
@@ -917,19 +1065,19 @@ mod tests {
                 "server": {"host": "::1", "port": 8123}
             })
         );
-        assert_eq!(listen_from_config(&value).expect("listen"), "[::1]:8123");
-        assert_eq!(server_url_from_config(&value).expect("url"), "custom-url");
+        assert_eq!(GlobalConfig::from_normalized(value.clone()).expect("typed config").listen_address().expect("listen"), "[::1]:8123");
+        assert_eq!(GlobalConfig::from_normalized(value.clone()).expect("typed config").server_url().expect("url"), "custom-url");
     }
 
     #[test]
     fn configured_server_url_uses_listen_when_client_url_is_absent() {
         let defaults = parse_global_config(&json!({"version": 1})).expect("default config");
         assert_eq!(
-            listen_from_config(&defaults).expect("listen"),
+            GlobalConfig::from_normalized(defaults.clone()).expect("typed config").listen_address().expect("listen"),
             "127.0.0.1:7999"
         );
         assert_eq!(
-            server_url_from_config(&defaults).expect("url"),
+            GlobalConfig::from_normalized(defaults.clone()).expect("typed config").server_url().expect("url"),
             "http://127.0.0.1:7999/mcp"
         );
 
@@ -937,7 +1085,7 @@ mod tests {
             parse_global_config(&json!({"version": 1, "server": {"host": "::1", "port": 8123}}))
                 .expect("IPv6 config");
         assert_eq!(
-            server_url_from_config(&ipv6).expect("url"),
+            GlobalConfig::from_normalized(ipv6.clone()).expect("typed config").server_url().expect("url"),
             "http://[::1]:8123/mcp"
         );
 
@@ -945,11 +1093,11 @@ mod tests {
             parse_global_config(&json!({"version": 1, "server": {"host": "[::1]", "port": 8123}}))
                 .expect("bracketed IPv6 config");
         assert_eq!(
-            listen_from_config(&bracketed).expect("bracketed listen"),
+            GlobalConfig::from_normalized(bracketed.clone()).expect("typed config").listen_address().expect("bracketed listen"),
             "[::1]:8123"
         );
         assert_eq!(
-            server_url_from_config(&bracketed).expect("bracketed URL"),
+            GlobalConfig::from_normalized(bracketed.clone()).expect("typed config").server_url().expect("bracketed URL"),
             "http://[::1]:8123/mcp"
         );
 
@@ -958,17 +1106,17 @@ mod tests {
         )
         .expect("localhost config");
         assert_eq!(
-            listen_from_config(&localhost).expect("listen"),
+            GlobalConfig::from_normalized(localhost.clone()).expect("typed config").listen_address().expect("listen"),
             "localhost:8124"
         );
 
         let invalid = parse_global_config(&json!({"version": 1, "server": {"host": "0.0.0.0"}}))
             .expect("host passes schema validation");
-        assert!(listen_from_config(&invalid).is_err());
+        assert!(GlobalConfig::from_normalized(invalid.clone()).expect("typed config").listen_address().is_err());
         let explicit_url = parse_global_config(&json!({"version": 1, "client": {"serverUrl": "http://server.test/mcp"}, "server": {"host": "0.0.0.0"}}))
             .expect("client URL config");
         assert_eq!(
-            server_url_from_config(&explicit_url).expect("client URL"),
+            GlobalConfig::from_normalized(explicit_url.clone()).expect("typed config").server_url().expect("client URL"),
             "http://server.test/mcp"
         );
     }

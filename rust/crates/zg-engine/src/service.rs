@@ -70,11 +70,7 @@ impl EngineService {
         if options.rg {
             self.direct_search.context(options).await
         } else {
-            let cache = self
-                .read_sessions
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone();
+            let cache = crate::utils::lock_mutex(&self.read_sessions).clone();
             indexed_search::service::context(
                 &self.indexing,
                 &self.models,
@@ -117,11 +113,7 @@ impl EngineService {
         options: SymbolsOptions,
     ) -> Result<SymbolsResult, EngineError> {
         self.ensure_open()?;
-        let cache = self
-            .read_sessions
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
+        let cache = crate::utils::lock_mutex(&self.read_sessions).clone();
         crate::pipelines::symbol_lookup::symbols(
             &self.indexing,
             &self.models,
@@ -178,22 +170,14 @@ impl EngineService {
     /// Closes this service and rejects subsequent requests.
     pub(crate) fn close(&self) {
         self.closed.store(true, Ordering::Release);
-        if let Some(cache) = self
-            .read_sessions
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-        {
+        if let Some(cache) = crate::utils::lock_mutex(&self.read_sessions).as_ref() {
             cache.close();
         }
         self.models.close();
     }
 
     pub(crate) fn enable_read_session_cache(&self) -> Result<(), EngineError> {
-        let mut cache = self
-            .read_sessions
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut cache = crate::utils::lock_mutex(&self.read_sessions);
         self.ensure_open()?;
         if cache.is_none() {
             *cache = Some(

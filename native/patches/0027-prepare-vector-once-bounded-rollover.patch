@@ -1,0 +1,391 @@
+diff --git a/src/binding/c/c_api.cc b/src/binding/c/c_api.cc
+index 9b7827d..f5ea3c3 100644
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -910,7 +910,7 @@ static zvec_error_code_t build_write_results(
+   // Use ordered style: result index corresponds to input index.
+   // No need to store pk in result, caller can access by index.
+   for (size_t i = 0; i < *result_count; ++i) {
+-    const std::string message = statuses[i].message();
++    const std::string &message = statuses[i].message();
+     (*results)[i].message = copy_string(message);
+     (*results)[i].code = status_to_error_code(statuses[i]);
+   }
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index 0dad2e0..47a8090 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -349,6 +349,10 @@ class CollectionImpl : public Collection {
+   std::mutex rollover_build_mtx_;
+   std::condition_variable rollover_build_cv_;
+   std::deque<Segment::Ptr> rollover_build_queue_;
++  // Backpressure bound for the queue above: inserts wait for a pop once
++  // this many segments are queued, so a builder falling behind cannot
++  // accumulate unbounded rolled segments (each pins its source indexers).
++  static constexpr size_t kMaxQueuedRolloverBuilds = 8;
+   bool rollover_building_{false};
+   bool rollover_builder_stop_{false};
+   std::thread rollover_builder_;
+@@ -756,18 +760,18 @@ Status CollectionImpl::create_index(const std::string &column_name,
+   new_version.set_schema(*new_schema);
+ 
+   for (auto &task : tasks) {
+-    auto task_info = task->task_info();
++    auto &task_info = task->task_info();
+ 
+     if (std::holds_alternative<CreateVectorIndexTask>(task_info)) {
+-      auto create_index_task = std::get<CreateVectorIndexTask>(task_info);
++      const auto &create_index_task = std::get<CreateVectorIndexTask>(task_info);
+       s = new_version.update_persisted_segment_meta(
+           create_index_task.output_segment_meta_);
+     } else if (std::holds_alternative<CreateScalarIndexTask>(task_info)) {
+-      auto create_index_task = std::get<CreateScalarIndexTask>(task_info);
++      const auto &create_index_task = std::get<CreateScalarIndexTask>(task_info);
+       s = new_version.update_persisted_segment_meta(
+           create_index_task.output_segment_meta_);
+     } else if (std::holds_alternative<CreateFtsIndexTask>(task_info)) {
+-      auto fts_task = std::get<CreateFtsIndexTask>(task_info);
++      const auto &fts_task = std::get<CreateFtsIndexTask>(task_info);
+       s = new_version.update_persisted_segment_meta(
+           fts_task.output_segment_meta_);
+     }
+@@ -781,21 +785,21 @@ Status CollectionImpl::create_index(const std::string &column_name,
+ 
+   // 4. remove old segments or block
+   for (auto &task : tasks) {
+-    auto task_info = task->task_info();
++    auto &task_info = task->task_info();
+ 
+     if (std::holds_alternative<CreateVectorIndexTask>(task_info)) {
+-      auto create_index_task = std::get<CreateVectorIndexTask>(task_info);
++      const auto &create_index_task = std::get<CreateVectorIndexTask>(task_info);
+       s = create_index_task.input_segment_->reload_vector_index(
+           *new_schema, create_index_task.output_segment_meta_,
+           create_index_task.output_vector_indexers_,
+           create_index_task.output_quant_vector_indexers_);
+     } else if (std::holds_alternative<CreateScalarIndexTask>(task_info)) {
+-      auto create_index_task = std::get<CreateScalarIndexTask>(task_info);
++      const auto &create_index_task = std::get<CreateScalarIndexTask>(task_info);
+       s = create_index_task.input_segment_->reload_scalar_index(
+           *new_schema, create_index_task.output_segment_meta_,
+           create_index_task.output_scalar_indexer_);
+     } else if (std::holds_alternative<CreateFtsIndexTask>(task_info)) {
+-      auto fts_task = std::get<CreateFtsIndexTask>(task_info);
++      const auto &fts_task = std::get<CreateFtsIndexTask>(task_info);
+       s = fts_task.input_segment_->reload_fts_index(
+           *new_schema, fts_task.output_segment_meta_,
+           fts_task.output_fts_indexer_);
+@@ -928,18 +932,18 @@ Status CollectionImpl::drop_index(const std::string &column_name) {
+   new_version.set_schema(*new_schema);
+ 
+   for (auto &task : tasks) {
+-    auto task_info = task->task_info();
++    auto &task_info = task->task_info();
+ 
+     if (std::holds_alternative<DropVectorIndexTask>(task_info)) {
+-      auto drop_index_task = std::get<DropVectorIndexTask>(task_info);
++      const auto &drop_index_task = std::get<DropVectorIndexTask>(task_info);
+       s = new_version.update_persisted_segment_meta(
+           drop_index_task.output_segment_meta_);
+     } else if (std::holds_alternative<DropScalarIndexTask>(task_info)) {
+-      auto drop_index_task = std::get<DropScalarIndexTask>(task_info);
++      const auto &drop_index_task = std::get<DropScalarIndexTask>(task_info);
+       s = new_version.update_persisted_segment_meta(
+           drop_index_task.output_segment_meta_);
+     } else if (std::holds_alternative<DropFtsIndexTask>(task_info)) {
+-      auto fts_task = std::get<DropFtsIndexTask>(task_info);
++      const auto &fts_task = std::get<DropFtsIndexTask>(task_info);
+       s = new_version.update_persisted_segment_meta(
+           fts_task.output_segment_meta_);
+     }
+@@ -953,20 +957,20 @@ Status CollectionImpl::drop_index(const std::string &column_name) {
+ 
+   // 4. remove old segments or block
+   for (auto &task : tasks) {
+-    auto task_info = task->task_info();
++    auto &task_info = task->task_info();
+ 
+     if (std::holds_alternative<DropVectorIndexTask>(task_info)) {
+-      auto drop_index_task = std::get<DropVectorIndexTask>(task_info);
++      const auto &drop_index_task = std::get<DropVectorIndexTask>(task_info);
+       s = drop_index_task.input_segment_->reload_vector_index(
+           *new_schema, drop_index_task.output_segment_meta_,
+           drop_index_task.output_vector_indexers_);
+     } else if (std::holds_alternative<DropScalarIndexTask>(task_info)) {
+-      auto drop_index_task = std::get<DropScalarIndexTask>(task_info);
++      const auto &drop_index_task = std::get<DropScalarIndexTask>(task_info);
+       s = drop_index_task.input_segment_->reload_scalar_index(
+           *new_schema, drop_index_task.output_segment_meta_,
+           drop_index_task.output_scalar_indexer_);
+     } else if (std::holds_alternative<DropFtsIndexTask>(task_info)) {
+-      auto fts_task = std::get<DropFtsIndexTask>(task_info);
++      const auto &fts_task = std::get<DropFtsIndexTask>(task_info);
+       s = fts_task.input_segment_->reload_fts_index(
+           *new_schema, fts_task.output_segment_meta_,
+           fts_task.output_fts_indexer_);
+@@ -1082,11 +1086,11 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+     }
+   };
+   for (auto &task : tasks) {
+-    auto task_info = task->task_info();
++    auto &task_info = task->task_info();
+     if (!std::holds_alternative<CompactTask>(task_info)) {
+       continue;
+     }
+-    auto compact_task = std::get<CompactTask>(task_info);
++    const auto &compact_task = std::get<CompactTask>(task_info);
+     if (!compact_task.output_segment_meta_) {
+       continue;
+     }
+@@ -1131,10 +1135,10 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+     Version new_version = version_manager_->get_current_version();
+ 
+     for (auto &task : tasks) {
+-      auto task_info = task->task_info();
++      auto &task_info = task->task_info();
+ 
+       if (std::holds_alternative<CompactTask>(task_info)) {
+-        auto compact_task = std::get<CompactTask>(task_info);
++        const auto &compact_task = std::get<CompactTask>(task_info);
+ 
+         if (compact_task.output_segment_meta_) {
+           s = new_version.add_persisted_segment_meta(
+@@ -1148,7 +1152,7 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+           CHECK_RETURN_STATUS(s);
+         }
+       } else if (std::holds_alternative<CreateVectorIndexTask>(task_info)) {
+-        auto create_index_task = std::get<CreateVectorIndexTask>(task_info);
++        const auto &create_index_task = std::get<CreateVectorIndexTask>(task_info);
+         s = new_version.update_persisted_segment_meta(
+             create_index_task.output_segment_meta_);
+         CHECK_RETURN_STATUS(s);
+@@ -1165,10 +1169,10 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+     // vector indexes
+     size_t opened_index = 0;
+     for (auto &task : tasks) {
+-      auto task_info = task->task_info();
++      auto &task_info = task->task_info();
+ 
+       if (std::holds_alternative<CompactTask>(task_info)) {
+-        auto compact_task = std::get<CompactTask>(task_info);
++        const auto &compact_task = std::get<CompactTask>(task_info);
+ 
+         if (compact_task.output_segment_meta_) {
+           if (opened_index >= opened_segments.size()) {
+@@ -1183,7 +1187,7 @@ Status CollectionImpl::optimize(const OptimizeOptions &options) {
+           CHECK_RETURN_STATUS(s);
+         }
+       } else if (std::holds_alternative<CreateVectorIndexTask>(task_info)) {
+-        auto create_index_task = std::get<CreateVectorIndexTask>(task_info);
++        const auto &create_index_task = std::get<CreateVectorIndexTask>(task_info);
+ 
+         s = create_index_task.input_segment_->reload_vector_index(
+             *schema_, create_index_task.output_segment_meta_,
+@@ -2212,7 +2216,14 @@ void CollectionImpl::enqueue_rollover_build(const Segment::Ptr &segment) {
+     return;
+   }
+   {
+-    std::lock_guard lock(rollover_build_mtx_);
++    std::unique_lock lock(rollover_build_mtx_);
++    // Bound the backlog by waiting for the builder to pop. Popping needs
++    // only this mutex (never the collection write lock the inserter holds),
++    // so the wait cannot deadlock against the builder's cold publish.
++    rollover_build_cv_.wait(lock, [&] {
++      return rollover_builder_stop_ ||
++             rollover_build_queue_.size() < kMaxQueuedRolloverBuilds;
++    });
+     if (rollover_builder_stop_) {
+       return;
+     }
+@@ -2259,6 +2270,8 @@ void CollectionImpl::rollover_builder_loop() {
+       rollover_build_queue_.pop_front();
+       rollover_building_ = true;
+     }
++    // Wake a bounded-queue inserter now that a slot is free.
++    rollover_build_cv_.notify_all();
+     build_and_publish_rolled_segment(segment);
+     {
+       std::lock_guard lock(rollover_build_mtx_);
+@@ -2288,7 +2301,7 @@ Status CollectionImpl::build_and_publish_rolled_segment(
+     return Status::OK();
+   }
+   for (auto &task : tasks) {
+-    auto task_info = task->task_info();
++    auto &task_info = task->task_info();
+     if (!std::holds_alternative<CreateVectorIndexTask>(task_info)) {
+       continue;
+     }
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index b29bffc..88115a8 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -1028,7 +1028,10 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     std::FILE *file{nullptr};
+     std::string term;
+     BulkEntry entry{};
+-    std::vector<uint32_t> positions;
++    // Packed delta-varint positions, validated in place and passed through
++    // to RocksDB byte-identical (the spill v2 format is exactly what
++    // encode_positions produces), so no positions vector is materialized.
++    std::string packed_positions;
+     bool valid{false};
+ 
+     bool eof_seen{false};
+@@ -1084,24 +1087,25 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+         valid = false;
+         return false;
+       }
+-      std::string packed(pos_byte_len, '\0');
++      packed_positions.assign(pos_byte_len, '\0');
+       if (pos_byte_len > 0 &&
+-          std::fread(packed.data(), 1, pos_byte_len, file) != pos_byte_len) {
++          std::fread(packed_positions.data(), 1, pos_byte_len, file) !=
++              pos_byte_len) {
+         truncated = true;
+         valid = false;
+         return false;
+       }
+-      positions.clear();
+-      uint32_t current = 0;
++      // Validate the varint stream in place with the same completeness
++      // rules as the former decode (a varint must terminate within five
++      // bytes), counting positions without materializing them.
++      uint32_t pos_cnt = 0;
+       size_t offset = 0;
+-      while (offset < packed.size()) {
+-        uint32_t delta = 0;
++      while (offset < packed_positions.size()) {
+         int shift = 0;
+         bool complete = false;
+-        while (offset < packed.size()) {
++        while (offset < packed_positions.size()) {
+           const uint8_t byte =
+-              static_cast<uint8_t>(packed[offset++]);
+-          delta |= static_cast<uint32_t>(byte & 0x7Fu) << shift;
++              static_cast<uint8_t>(packed_positions[offset++]);
+           shift += 7;
+           if ((byte & 0x80u) == 0) {
+             complete = true;
+@@ -1116,10 +1120,9 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+           valid = false;
+           return false;
+         }
+-        current += delta;
+-        positions.push_back(current);
++        ++pos_cnt;
+       }
+-      entry.pos_cnt = static_cast<uint32_t>(positions.size());
++      entry.pos_cnt = pos_cnt;
+       --remaining_in_group;
+       valid = true;
+       return true;
+@@ -1191,9 +1194,8 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       tfs.push_back(reader.entry.tf);
+       doc_lens.push_back(reader.entry.doc_len);
+       batch.Put(positions_cf_, make_doc_term_key(term, reader.entry.doc_id),
+-                encode_positions(reader.positions));
+-      batch_bytes += term.size() +
+-                     reader.positions.size() * sizeof(uint32_t) + 64;
++                reader.packed_positions);
++      batch_bytes += term.size() + reader.packed_positions.size() + 64;
+       reader.advance();
+       if (reader.truncated) {
+         merge_ok = false;
+@@ -1224,12 +1226,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     }
+   }
+   if (!merge_ok) {
+-    for (auto &reader : readers) {
+-      if (reader.file) {
+-        std::fclose(reader.file);
+-        reader.file = nullptr;
+-      }
+-    }
++    // Readers were all closed and nulled above; nothing left to clean up.
+     return tl::make_unexpected(Status::InternalError(
+         "FtsColumnIndexer bulk_finish: merge/write failed. field=",
+         field_name_));
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index 35e256a..3ecc70f 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -441,6 +441,15 @@ class SegmentImpl : public Segment,
+   void fresh_persist_chunked_array();
+ 
+  private:
++  // Canonical vector prepared by prepare_doc_fingerprint() for the row now
++  // being inserted, consumed by insert_vector() under the same seg_mtx_
++  // hold, so a row is prepared once instead of once for its fingerprint
++  // and again for storage. Keyed by primary key: a stale slot (failed WAL
++  // append) can never be consumed by a different row, and the WAL-replay
++  // path leaves it empty and prepares inside insert_vector as before.
++  std::optional<std::pair<std::string, core_interface::PreparedDenseVector>>
++      prepared_vector_;
++
+   // scalar forward (uses segment-local doc ID)
+   MemForwardStore::Ptr memory_store_;
+   std::vector<BaseForwardStore::Ptr> persist_stores_;
+@@ -779,6 +788,23 @@ template <typename ValueType>
+ Status SegmentImpl::insert_vector(VectorColumnIndexer::Ptr &indexer,
+                                   const Doc &doc,
+                                   const FieldSchema::Ptr &field) {
++  // Fast path: prepare_doc_fingerprint() already prepared this row's
++  // canonical vector (and verified it against any WAL-carried fingerprint)
++  // before the WAL append. Consume it instead of copying the vector out of
++  // the doc and preparing it a second time.
++  if (field->data_type() == DataType::VECTOR_FP16 && prepared_vector_ &&
++      prepared_vector_->first == doc.pk_ref() &&
++      collection_schema_->has_field("canonical_vector_fingerprint")) {
++    auto prepared = std::move(prepared_vector_->second);
++    prepared_vector_.reset();
++    const auto expected = doc.get<std::string>("canonical_vector_fingerprint");
++    if (!expected || expected.value() != prepared.canonical_fingerprint) {
++      return Status::InvalidArgument(
++          "canonical vector fingerprint does not match prepared storage representation");
++    }
++    const auto &mem_block_meta = segment_meta_->writing_forward_block().value();
++    return indexer->insert_prepared_dense(prepared, mem_block_meta.doc_count_);
++  }
+   auto value = doc.get<ValueType>(field->name());
+   if (value.has_value()) {
+     vector_column_params::VectorData vector_data;
+@@ -910,14 +936,15 @@ Status SegmentImpl::insert_scalar_indexer(Doc &doc) {
+ 
+ Status SegmentImpl::prepare_doc_fingerprint(Doc &doc) {
+   constexpr uint32_t kFingerprintVersion = 1;
++  prepared_vector_.reset();
+   if (!collection_schema_->has_field("canonical_vector_fingerprint")) {
+     return Status::OK();
+   }
+-  if (collection_schema_->vector_fields().size() != 1) {
++  const auto vector_fields = collection_schema_->vector_fields();
++  if (vector_fields.size() != 1) {
+     return Status::InvalidArgument(
+         "canonical vector fingerprints require one vector field");
+   }
+-  const auto vector_fields = collection_schema_->vector_fields();
+   const auto field = vector_fields.front();
+   if (field->data_type() != DataType::VECTOR_FP16) {
+     return Status::InvalidArgument(
+@@ -938,8 +965,10 @@ Status SegmentImpl::prepare_doc_fingerprint(Doc &doc) {
+   if (version && version.value() != kFingerprintVersion) {
+     return Status::InvalidArgument("unsupported vector fingerprint version");
+   }
+-  auto vector = doc.get<std::vector<float16_t>>(field->name());
+-  if (!vector) {
++  const std::vector<float16_t> *vector = nullptr;
++  try {
++    vector = &doc.get_ref<std::vector<float16_t>>(field->name());
++  } catch (const std::exception &) {
+     return Status::InvalidArgument("missing vector for canonical fingerprint");
+   }
+   // The first write reaches fingerprint preparation before internal_insert()
+@@ -965,6 +994,8 @@ Status SegmentImpl::prepare_doc_fingerprint(Doc &doc) {
+     return Status::InvalidArgument(
+         "WAL canonical fingerprint does not match prepared vector representation");
+   }
++  // Hand the prepared vector to insert_vector() for this same row.
++  prepared_vector_ = std::make_pair(doc.pk_ref(), prepared.value());
+   doc.set("canonical_vector_fingerprint",
+           prepared.value().canonical_fingerprint);
+   doc.set("fingerprint_version", kFingerprintVersion);

@@ -208,12 +208,7 @@ impl ScanPolicy {
     }
 
     fn is_nested_repository(&self, directory: &Path) -> Result<bool, HostError> {
-        if let Some(nested) = self
-            .repositories
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(directory)
-        {
+        if let Some(nested) = crate::utils::lock_mutex(&self.repositories).get(directory) {
             return Ok(*nested);
         }
         let marker = directory.join(".git");
@@ -237,10 +232,7 @@ impl ScanPolicy {
         };
         if nested {
             // Keep one nonrecursive watch on the rejected root to detect removal of .git.
-            let mut controls = self
-                .control_paths
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut controls = crate::utils::lock_mutex(&self.control_paths);
             if !controls.contains(&marker) {
                 if controls.len() >= MAX_CACHED_IGNORE_FILES * 2 {
                     return Err(HostError::invalid_argument(
@@ -250,10 +242,7 @@ impl ScanPolicy {
                 controls.push(marker);
             }
         }
-        let mut repositories = self
-            .repositories
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut repositories = crate::utils::lock_mutex(&self.repositories);
         if repositories.len() >= MAX_CACHED_DIRECTORIES {
             repositories.clear();
         }
@@ -269,10 +258,7 @@ impl ScanPolicy {
     }
 
     fn rules(&self, path: &Path, explicit: bool) -> Result<Arc<Gitignore>, HostError> {
-        if let Some(value) = self
-            .cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        if let Some(value) = crate::utils::lock_mutex(&self.cache)
             .entries
             .get(path)
             .cloned()
@@ -336,10 +322,7 @@ impl ScanPolicy {
             HostError::invalid_argument(format!("invalid ignore file {}: {error}", path.display()))
         })?);
         if exists && std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink()) {
-            let mut controls = self
-                .control_paths
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut controls = crate::utils::lock_mutex(&self.control_paths);
             for path in std::iter::once(control_alias(path)).chain(std::fs::canonicalize(path).ok())
             {
                 if !controls.contains(&path) {
@@ -352,10 +335,7 @@ impl ScanPolicy {
                 }
             }
         }
-        let mut cache = self
-            .cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut cache = crate::utils::lock_mutex(&self.cache);
         if cache.entries.len() >= MAX_CACHED_IGNORE_FILES
             || cache.source_bytes + source_bytes > MAX_CACHED_IGNORE_BYTES
         {
@@ -434,25 +414,13 @@ impl PathPolicy for ScanPolicy {
     }
 
     fn control_paths(&self) -> Vec<PathBuf> {
-        self.control_paths
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        crate::utils::lock_mutex(&self.control_paths).clone()
     }
 
     fn invalidate(&self) -> Result<(), HostError> {
-        self.repositories
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clear();
-        *self
-            .cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = IgnoreCache::default();
-        *self
-            .control_paths
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = control_paths(
+        crate::utils::lock_mutex(&self.repositories).clear();
+        *crate::utils::lock_mutex(&self.cache) = IgnoreCache::default();
+        *crate::utils::lock_mutex(&self.control_paths) = control_paths(
             &self.root,
             self.options.use_default_ignores(),
             &self.ignore_files,

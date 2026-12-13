@@ -9,10 +9,10 @@ use crate::{
 };
 
 pub(crate) async fn index_setup(options: IndexSetupOptions) -> Result<IndexSetup, EngineError> {
-    let config = config::read()?;
+    let config = config::GlobalConfig::load()?;
     let default_model = resolve_embedding_reference(ResolveEmbeddingReferenceOptions {
         explicit: options.preferred_model,
-        global_default: config::string(&config, &["defaults", "embedding"]),
+        global_default: config.default_embedding().map(str::to_owned),
         ..Default::default()
     })
     .map_err(crate::models::ModelError::into_engine_error)?;
@@ -42,11 +42,12 @@ pub(crate) async fn index_setup(options: IndexSetupOptions) -> Result<IndexSetup
             reference: reference.to_owned(),
             local,
             downloaded: local && model_is_cached(entry, cache.as_deref()).await,
-            configured: config["models"].get(reference).is_some()
-                || config["defaults"]["embedding"].as_str() == Some(reference),
+            configured: config.has_model(reference)
+                || config.default_embedding() == Some(reference),
             credential_available: local
                 || options.credential_available
-                || config::string(&config, &["providers", provider, "apiKey"])
+                || config
+                    .provider_api_key(provider)
                     .is_some_and(|key| !key.trim().is_empty())
                 || super::service::environment_api_key().is_some(),
             download_bytes: download
