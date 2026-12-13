@@ -1,0 +1,49 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -355,6 +355,11 @@
+   static constexpr size_t kMaxQueuedRolloverBuilds = 8;
+   bool rollover_building_{false};
+   bool rollover_builder_stop_{false};
++  // Cold publishes applied since the last MANIFEST flush (builder thread
++  // only). Flushes coalesce: publish results are already durable as files
++  // and a reopen recovers through the previous meta plus the seal-time
++  // build, so persisting every publish is redundant work under write_mtx_.
++  size_t rollover_publishes_since_flush_{0};
+   std::thread rollover_builder_;
+ 
+   // writing segment
+@@ -2296,6 +2301,11 @@
+         return rollover_builder_stop_ || !rollover_build_queue_.empty();
+       });
+       if (rollover_build_queue_.empty()) {
++        // Shutdown: persist any coalesced cold publishes before leaving.
++        if (rollover_publishes_since_flush_ > 0 &&
++            version_manager_->flush().ok()) {
++          rollover_publishes_since_flush_ = 0;
++        }
+         return;
+       }
+       segment = rollover_build_queue_.front();
+@@ -2367,7 +2377,21 @@
+         s = version_manager_->apply(version);
+       }
+       if (s.ok()) {
+-        s = version_manager_->flush();
++        // Coalesce MANIFEST flushes across cold publishes (W5 step 1): the
++        // applied version is durable in memory and every publish's output
++        // files were flushed by the build helper, so a crash before the
++        // next flush reopens through the older persisted meta and rebuilds
++        // the missing vector indexes at seal time — the same recovery the
++        // persist-failure path above already relies on. Flush every eighth
++        // publish; the builder-stop flush in rollover_builder_loop and the
++        // optimize()-entry flush bound the unpublished tail.
++        ++rollover_publishes_since_flush_;
++        if (rollover_publishes_since_flush_ >= 8) {
++          s = version_manager_->flush();
++          if (s.ok()) {
++            rollover_publishes_since_flush_ = 0;
++          }
++        }
+       }
+       if (!s.ok()) {
+         LOG_WARN("rollover publish persist for segment %lld failed: %s",
