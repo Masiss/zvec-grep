@@ -62,7 +62,8 @@ use crate::{
 use super::budget::{Budget, PREPARED_FILE_BYTES, SOURCE_FILE_BYTES};
 #[cfg(test)]
 use crate::storage::types::BulkIngestFile;
-use super::{input_budget::index_chunk_options, model_progress, storage::IndexStorage};
+use super::storage::{FileCommit, FileStatusMark, IndexStorage, PlanScope};
+use super::{input_budget::index_chunk_options, model_progress};
 use super::commit_sink::{CommitMode, CommitSink};
 #[cfg(test)]
 use super::commit_sink::{bulk_commit_native_row_count, commit_incremental_file};
@@ -269,7 +270,7 @@ pub(crate) async fn index_workspace_with_digest(
     let finalize_started = Instant::now();
     let optimize_stages = context
         .storage
-        .finalize_writes_detailed()
+        .finalize()
         .map_err(|error| {
             if error.code() == EngineError::RESOURCE_BUSY {
                 error
@@ -335,7 +336,7 @@ pub(crate) async fn get_workspace_index_status(
     signal: Option<CancellationToken>,
     detailed: bool,
 ) -> Result<IndexStats, EngineError> {
-    let stored_files = Arc::new(storage.list_files()?);
+    let stored_files = Arc::new(storage.plan_read(PlanScope::Full)?.files);
     let control = task_control(signal);
     let snapshot = scanner
         .discover(
@@ -508,6 +509,9 @@ pub(crate) struct PlannedPass {
     /// A row newer than the manifest means a pass committed storage but died
     /// before publication, so publication is still owed.
     pub(crate) published_state_current: bool,
+    /// Whether the storage is a fresh bulk build (from the plan read), cached
+    /// here so push sites never re-ask the storage mid-pass.
+    pub(crate) fresh_build: bool,
     /// Freshness digest of the discovered tree, present only when this pass
     /// scanned the whole tree (no scoped changes, no retry subset). The
     /// service reuses it as the pre-pass side of the freshness bracket
@@ -555,40 +559,39 @@ pub(crate) async fn plan_pass(
         Some(paths) => ChangeScope::Paths(paths.iter().map(|path| root.join(path)).collect()),
         None => ChangeScope::from_changes(root, changes)?,
     };
-    // `workspace` already carries this pass's timestamp, so the comparison must
-    // use the manifest that is still published. A scoped pass must not load
-    // every stored record just to answer this: one projected epoch scan.
+    // One planning snapshot for the whole pass. Scoped passes fold
+    // unfinished repairs into the fetched set inside plan_read; the local
+    // scope below expands identically for scan filtering. `workspace`
+    // already carries this pass's timestamp, so the published comparison
+    // must use the manifest that is still published (the snapshot epoch).
+    let plan_scope = match &scope {
+        ChangeScope::All => PlanScope::Full,
+        ChangeScope::Paths(paths) => PlanScope::Scoped { root, paths },
+    };
+    let plan = storage.plan_read(plan_scope)?;
+    if plan.read_only {
+        return Err(EngineError::invalid_argument(
+            "indexing requires writable workspace storage",
+        ));
+    }
     let published_state_current = match published_ms {
         None => true,
-        Some(published) => storage
-            .max_indexed_epoch_ms()?
+        Some(published) => plan
+            .max_indexed_epoch_ms
             .is_none_or(|latest| latest <= published),
     };
     if matches!(scope, ChangeScope::Paths(_)) {
-        let unfinished = storage.unfinished_paths()?;
-        scope.include_unfinished(root, &unfinished);
+        scope.include_unfinished(root, &plan.unfinished_paths);
     }
-    // Full passes need every record anyway; scoped passes fetch only the
-    // records inside their scope (plus unfinished repairs added above).
-    let existing = match &scope {
-        ChangeScope::All => storage.list_files()?,
-        ChangeScope::Paths(_) => {
-            let ids: Vec<FileId> = storage
-                .list_file_paths()?
-                .into_iter()
-                .filter(|(_, relative)| scope.contains(&root.join(relative)))
-                .map(|(id, _)| id)
-                .collect();
-            let mut records: Vec<FileRecord> =
-                storage.fetch_files(&ids)?.into_values().collect();
-            records.sort_by(|left, right| {
-                left.relative_path()
-                    .cmp(right.relative_path())
-                    .then_with(|| left.id().cmp(&right.id()))
-            });
-            records
-        }
-    };
+    let mut existing = plan.files;
+    if matches!(scope, ChangeScope::Paths(_)) {
+        existing.sort_by(|left, right| {
+            left.relative_path()
+                .cmp(right.relative_path())
+                .then_with(|| left.id().cmp(&right.id()))
+        });
+    }
+    let fresh_build = plan.fresh_build;
     let existing = Arc::new(existing);
     let scan_started = Instant::now();
     let control = task_control(signal.clone());
@@ -630,6 +633,7 @@ pub(crate) async fn plan_pass(
         scan_elapsed,
         diff_elapsed,
         published_state_current,
+        fresh_build,
         tree_digest,
     })
 }
@@ -675,6 +679,7 @@ async fn run_index_pass(
     )
     .await?;
     metrics.record("index_scan", planned.scan_elapsed, planned.scanned_len);
+    let fresh_build = planned.fresh_build;
     let mut diff = planned.diff;
     metrics.record("index_diff", planned.diff_elapsed, diff.files_scanned);
     // Wall span for the whole plan phase (discover + classify + diff). The
@@ -727,6 +732,7 @@ async fn run_index_pass(
     let stats = index_candidates(
         context,
         &control,
+        fresh_build,
         &mut diff,
         metrics,
         progress_base,
@@ -768,12 +774,17 @@ fn delete_stale_files(
 ) -> Result<(), EngineError> {
     for file in deleted {
         throw_if_cancelled(context.signal.as_ref())?;
-        context.storage.delete_file(file.id()).map_err(|error| {
-            EngineError::storage_failure(format!(
-                "delete stale file {}: {error}",
-                file.relative_path().display()
-            ))
-        })?;
+        context
+            .storage
+            .commit_one(FileCommit::Delete {
+                file_id: file.id(),
+            })
+            .map_err(|error| {
+                EngineError::storage_failure(format!(
+                    "delete stale file {}: {error}",
+                    file.relative_path().display()
+                ))
+            })?;
     }
     Ok(())
 }
@@ -1118,6 +1129,7 @@ enum PreparedCandidate {
 async fn index_candidates(
     context: &IndexingContext<'_>,
     control: &TaskControl,
+    fresh_build: bool,
     diff: &mut DiffPlan,
     metrics: &mut Metrics,
     progress_base: Option<ProgressBase>,
@@ -1127,6 +1139,7 @@ async fn index_candidates(
     let result = index_candidates_inner(
         context,
         control,
+        fresh_build,
         diff,
         metrics,
         progress_base,
@@ -1166,6 +1179,9 @@ struct RunState<'a, 'context> {
     batch: Vec<PreparedFile>,
     batch_fragments: usize,
     model_prepared: &'a mut bool,
+    /// Cached at pass start from the plan read; push sites never re-ask
+    /// the storage whether this run is a fresh build.
+    fresh_build: bool,
 }
 
 impl<'a, 'context> RunState<'a, 'context> {
@@ -1244,7 +1260,7 @@ impl<'a, 'context> RunState<'a, 'context> {
             self.running,
             std::mem::take(&mut self.batch),
             self.context,
-            self.context.storage.is_fresh_build(),
+            self.fresh_build,
             Arc::clone(&self.scheduler),
         );
         self.batch_fragments = 0;
@@ -1378,7 +1394,7 @@ impl<'a, 'context> RunState<'a, 'context> {
                 self.running,
                 vec![prepared],
                 self.context,
-                self.context.storage.is_fresh_build(),
+                self.fresh_build,
                 Arc::clone(&self.scheduler),
             );
         } else {
@@ -1411,6 +1427,7 @@ impl<'a, 'context> RunState<'a, 'context> {
 async fn index_candidates_inner<'context>(
     context: &'context IndexingContext<'context>,
     control: &TaskControl,
+    fresh_build: bool,
     diff: &mut DiffPlan,
     metrics: &mut Metrics,
     progress_base: Option<ProgressBase>,
@@ -1429,9 +1446,10 @@ async fn index_candidates_inner<'context>(
         stats: IndexWriteStats::default(),
         budget: Budget::default(),
         sink: CommitSink::new(
-            CommitMode::of(context.storage),
+            CommitMode::of(fresh_build),
             context.commit_storage.clone(),
         ),
+        fresh_build,
         scheduler: Arc::clone(&scheduler),
         running,
         routes: None,
@@ -1508,7 +1526,9 @@ async fn run_candidate_loop(
         throw_if_cancelled(context.signal.as_ref())?;
         let prepared = match prepared {
             Ok(PreparedCandidate::Unchanged(file)) => {
-                context.storage.update_file_snapshot(&file)?;
+                context
+                    .storage
+                    .commit_one(FileCommit::Snapshot { file: &file })?;
                 state.diff.resolve_modified_as_unchanged();
                 continue;
             }
@@ -2448,7 +2468,7 @@ pub(super) fn mark_file_failed(
 ) -> Result<String, EngineError> {
     let reason = collapse_whitespace(&format!("{stage}: {error}"));
     storage
-        .mark_file_failed(file, &reason)
+        .record_status(file, FileStatusMark::Failed(reason.to_owned()))
         .map_err(|mark_error| {
             EngineError::storage_failure(format!(
                 "record failure for {}: {mark_error}; original={reason}",
@@ -2466,7 +2486,7 @@ fn mark_file_skipped(
     reason: &str,
 ) -> Result<(), EngineError> {
     storage
-        .mark_file_skipped(file, reason)
+        .record_status(file, FileStatusMark::Skipped(reason.to_owned()))
         .map_err(|mark_error| {
             EngineError::storage_failure(format!(
                 "record skip for {}: {mark_error}",
@@ -3056,11 +3076,7 @@ fn describe_files(files: &[PreparedFile]) -> String {
 }
 
 fn validate_context(context: &IndexingContext<'_>) -> Result<(), EngineError> {
-    if context.storage.is_read_only() {
-        return Err(EngineError::invalid_argument(
-            "indexing requires writable workspace storage",
-        ));
-    }
+    // Writability is checked against the plan snapshot in plan_pass.
     if !context.workspace.index_enabled() {
         return Err(EngineError::invalid_argument(
             "indexing requires an enabled workspace",
@@ -3650,6 +3666,7 @@ mod tests {
     use super::super::embedding_control::{
         EMBEDDING_TRANSIENT_MAX_RETRIES, resolve_embedding_policy,
     };
+    use super::super::storage::{PlanRead, scope_contains};
     use std::sync::Mutex;
     use tokio::sync::Notify;
 
@@ -4123,15 +4140,7 @@ mod tests {
         fail_vector_fetch: AtomicBool,
     }
 
-    impl IndexStorage for MemoryStorage {
-        fn is_read_only(&self) -> bool {
-            false
-        }
-
-        fn is_fresh_build(&self) -> bool {
-            self.bulk_ingestion.load(Ordering::Acquire)
-        }
-
+    impl MemoryStorage {
         fn bulk_ingest_files(
             &self,
             files: &[BulkIngestFile<'_>],
@@ -4342,6 +4351,98 @@ mod tests {
                 .lock()
                 .expect("reusable vectors")
                 .clone())
+        }
+    }
+
+    impl IndexStorage for MemoryStorage {
+        fn plan_read(&self, scope: PlanScope<'_>) -> EngineResult<PlanRead> {
+            let all = self.list_files()?;
+            let max_indexed_epoch_ms = all
+                .iter()
+                .filter_map(|file| file.index_status().indexed_epoch_ms())
+                .max();
+            let (files, unfinished_paths) = match &scope {
+                PlanScope::Full => (all, Vec::new()),
+                PlanScope::Scoped { root, paths } => {
+                    let unfinished_paths: Vec<PathBuf> = all
+                        .iter()
+                        .filter(|file| {
+                            matches!(
+                                file.index_status(),
+                                FileIndexStatus::NotIndexed | FileIndexStatus::Deleting
+                            )
+                        })
+                        .map(|file| file.relative_path().as_path().to_path_buf())
+                        .collect();
+                    let mut effective: Vec<PathBuf> = paths.to_vec();
+                    effective.extend(unfinished_paths.iter().map(|path| root.join(path)));
+                    let files = all
+                        .into_iter()
+                        .filter(|file| {
+                            scope_contains(root, &effective, file.relative_path().as_path())
+                        })
+                        .collect();
+                    (files, unfinished_paths)
+                }
+            };
+            Ok(PlanRead {
+                files,
+                unfinished_paths,
+                max_indexed_epoch_ms,
+                read_only: false,
+                fresh_build: self.bulk_ingestion.load(Ordering::Acquire),
+            })
+        }
+
+        fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>> {
+            self.resolve_file_ids(paths)
+        }
+
+        fn commit(
+            &self,
+            commits: Vec<FileCommit<'_>>,
+        ) -> EngineResult<Vec<Result<(), EngineError>>> {
+            let mut outcomes = Vec::new();
+            for commit in commits {
+                match commit {
+                    FileCommit::Replace {
+                        file,
+                        entities,
+                        entries,
+                        graph,
+                    } => outcomes.push(self.replace_file(file, entities, entries, graph)),
+                    FileCommit::Bulk(files) => {
+                        outcomes.extend(self.bulk_ingest_files(&files)?);
+                    }
+                    FileCommit::Snapshot { file } => {
+                        outcomes.push(self.update_file_snapshot(file));
+                    }
+                    FileCommit::Delete { file_id } => {
+                        outcomes.push(self.delete_file(file_id));
+                    }
+                }
+            }
+            Ok(outcomes)
+        }
+
+        fn record_status(&self, file: &FileRecord, mark: FileStatusMark) -> EngineResult<()> {
+            match mark {
+                FileStatusMark::Failed(error) => self.mark_file_failed(file, &error),
+                FileStatusMark::Skipped(reason) => self.mark_file_skipped(file, &reason),
+            }
+        }
+
+        fn finalize(&self) -> EngineResult<Vec<(String, std::time::Duration)>> {
+            self.finalize_writes()?;
+            Ok(Vec::new())
+        }
+
+        fn load_reusable_vectors(
+            &self,
+            file_id: FileId,
+            model: &str,
+        ) -> EngineResult<HashMap<String, ReusableVector>> {
+            self.load_reusable_vectors(file_id, model)
         }
     }
 

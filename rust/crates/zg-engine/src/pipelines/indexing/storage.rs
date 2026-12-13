@@ -1,111 +1,109 @@
 //! Storage operations used by indexing, with a small seam for pipeline tests.
 //!
-//! Narrowing note (Phase 4 inventory, 2026-12-13): this trait's 17 methods
-//! are 10 required operations, `is_fresh_build`, and 6 defaulted ones.
-//! `IndexStore` overrides every default with a direct native query, so the
-//! defaults (which derive some views from `list_files`) only serve the
-//! in-memory test double in `pipeline.rs` tests; removing them would churn
-//! that double without changing the production path. The required write
-//! operations (`replace_file`, `bulk_ingest_files`, `update_file_snapshot`,
-//! `mark_file_failed`, `mark_file_skipped`, `delete_file`) have distinct
-//! semantics and do not collapse into fewer operations without either
-//! widening payloads or losing per-file failure reporting. Until a caller
-//! can compute a view from the core ops without a full scan on the hot path,
-//! the trait stays as is; do not add new defaulted derived methods.
+//! Phase 4 narrowing (2026-12-13): the trait is four semantic groups —
+//! `plan_read`, `commit`, `record_status`, `finalize` — plus the two
+//! documented seams `resolve_file_ids` (post-scan id allocation) and
+//! `load_reusable_vectors` (prepare-time reuse reads). See the trait doc.
 
-use std::{
-    collections::HashMap,
-    path::PathBuf,
-};
+use std::path::PathBuf;
 
 use crate::{
     EngineError, EngineResult,
-    domain::{Entity, FileGraphResult, FileId, FileIndexStatus, FileRecord},
+    domain::{Entity, FileGraphResult, FileId, FileRecord},
     storage::{
         IndexStore,
         types::{BulkIngestFile, IndexedFragment, ReusableVector},
     },
 };
 
+/// Scope of a planning read. `Scoped` carries the pass's absolute scope
+/// paths plus the workspace root; unfinished (interrupted) rows inside the
+/// root are always folded into the effective scope by implementations.
+pub(crate) enum PlanScope<'a> {
+    Full,
+    Scoped {
+        root: &'a std::path::Path,
+        paths: &'a [PathBuf],
+    },
+}
+
+/// The planning snapshot for one indexing pass: every record the diff/classify
+/// stage may look up, plus the lightweight epoch/unfinished views the pass
+/// checks. `files` is every stored record for `Full`, or only the in-scope
+/// records for `Scoped` (already filtered inside the storage, so scoped
+/// passes never materialise the whole index). `unfinished_paths` is queried
+/// only for `Scoped` (full passes never used it).
+#[derive(Debug, Default)]
+pub(crate) struct PlanRead {
+    pub files: Vec<FileRecord>,
+    pub unfinished_paths: Vec<PathBuf>,
+    pub max_indexed_epoch_ms: Option<u64>,
+    pub read_only: bool,
+    pub fresh_build: bool,
+}
+
+/// Whether an absolute candidate path is inside any scope path (exact match
+/// or under a scoped directory), mirroring `ChangeScope::contains`.
+pub(crate) fn scope_contains(root: &std::path::Path, scopes: &[PathBuf], relative: &std::path::Path) -> bool {
+    let candidate = root.join(relative);
+    scopes
+        .iter()
+        .any(|scope| candidate == *scope || candidate.starts_with(scope))
+}
+
+/// One file's write, unified across the former replace/bulk/snapshot/delete
+/// entry points so the pipeline has a single commit seam. Outcomes are
+/// aligned with the flattened files in commit order (`Bulk` contributes one
+/// outcome per bundled file), preserving per-file failure reporting.
+pub(crate) enum FileCommit<'a> {
+    Replace {
+        file: &'a FileRecord,
+        entities: &'a [Entity],
+        entries: &'a [IndexedFragment],
+        graph: &'a FileGraphResult,
+    },
+    Bulk(Vec<BulkIngestFile<'a>>),
+    Snapshot {
+        file: &'a FileRecord,
+    },
+    Delete {
+        file_id: FileId,
+    },
+}
+
+/// A file status marker recorded without touching its content rows.
+pub(crate) enum FileStatusMark {
+    Failed(String),
+    Skipped(String),
+}
+
+/// Storage operations used by indexing (Phase 4 narrowing, 2026-12-13):
+/// four semantic groups — `plan_read` (planning snapshot reads),
+/// `commit` (all content writes), `record_status` (failed/skipped markers)
+/// and `finalize` (maintenance). Two seams stay separate on purpose and are
+/// not part of the snapshot: `resolve_file_ids` allocates identities after
+/// the scan (planning phase two; allocation stays distinct from `commit`,
+/// so allocating an id never invalidates the health trust record), and
+/// `load_reusable_vectors` reads vectors per file during prepare (folding it
+/// into `plan_read` would load every reusable vector up front).
 pub(crate) trait IndexStorage: Send + Sync {
-    fn is_read_only(&self) -> bool;
-    /// True only for an unpublished, empty generation built via bulk ingestion.
-    fn is_fresh_build(&self) -> bool {
-        false
-    }
-    fn list_files(&self) -> EngineResult<Vec<FileRecord>>;
-    /// `(id, relative path)` for every stored file, without loading records.
-    /// The default derives it from `list_files` for lightweight test storages.
-    fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
-        Ok(self
-            .list_files()?
-            .into_iter()
-            .map(|file| (file.id(), file.relative_path().as_path().to_path_buf()))
-            .collect())
-    }
-    /// Records for the given ids only, for scoped passes on large indexes.
-    /// The default derives it from `list_files`.
-    fn fetch_files(
-        &self,
-        ids: &[FileId],
-    ) -> EngineResult<HashMap<FileId, FileRecord>> {
-        let wanted: std::collections::HashSet<FileId> = ids.iter().copied().collect();
-        Ok(self
-            .list_files()?
-            .into_iter()
-            .filter(|file| wanted.contains(&file.id()))
-            .map(|file| (file.id(), file))
-            .collect())
-    }
-    /// Relative paths stored as NotIndexed or Deleting (interrupted writes a
-    /// scoped pass must repair). The default derives it from `list_files`.
-    fn unfinished_paths(&self) -> EngineResult<Vec<PathBuf>> {
-        Ok(self
-            .list_files()?
-            .into_iter()
-            .filter(|file| {
-                matches!(
-                    file.index_status(),
-                    FileIndexStatus::NotIndexed | FileIndexStatus::Deleting
-                )
-            })
-            .map(|file| file.relative_path().as_path().to_path_buf())
-            .collect())
-    }
-    /// Greatest indexed epoch across stored files. The default derives it
-    /// from `list_files`.
-    fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
-        Ok(self
-            .list_files()?
-            .iter()
-            .filter_map(|file| file.index_status().indexed_epoch_ms())
-            .max())
-    }
+    fn plan_read(&self, scope: PlanScope<'_>) -> EngineResult<PlanRead>;
     fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>>;
-    fn replace_file(
+    fn commit(
         &self,
-        file: &FileRecord,
-        entities: &[Entity],
-        entries: &[IndexedFragment],
-        graph: &FileGraphResult,
-    ) -> EngineResult<()>;
-    /// Insert a bounded set of files into an empty staged generation. The result
-    /// is aligned with `files`; invalid file payloads can fail independently,
-    /// while native/storage failures abort the batch.
-    fn bulk_ingest_files(
-        &self,
-        files: &[BulkIngestFile<'_>],
+        commits: Vec<FileCommit<'_>>,
     ) -> EngineResult<Vec<Result<(), EngineError>>>;
-    fn update_file_snapshot(&self, file: &FileRecord) -> EngineResult<()>;
-    fn mark_file_failed(&self, file: &FileRecord, error: &str) -> EngineResult<()>;
-    fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()>;
-    fn delete_file(&self, file_id: FileId) -> EngineResult<()>;
-    fn finalize_writes(&self) -> EngineResult<()>;
-    /// Per-stage maintenance wall durations for the last finalization. The
-    /// default keeps lightweight test storages from implementing telemetry.
-    fn finalize_writes_detailed(&self) -> EngineResult<Vec<(String, std::time::Duration)>> {
-        self.finalize_writes().map(|()| Vec::new())
+    /// Single-file convenience over `commit` for callers that write one file
+    /// at a time (incremental replace, snapshot refresh, stale delete).
+    fn commit_one(&self, commit: FileCommit<'_>) -> EngineResult<()> {
+        self.commit(vec![commit])?
+            .into_iter()
+            .next()
+            .ok_or_else(|| EngineError::internal("storage commit returned no outcome"))?
     }
+    fn record_status(&self, file: &FileRecord, mark: FileStatusMark) -> EngineResult<()>;
+    /// Finalize writes and return per-stage maintenance durations.
+    fn finalize(&self) -> EngineResult<Vec<(String, std::time::Duration)>>;
     /// Return fingerprinted vectors for one file. Implementations must enforce
     /// the file's Indexed completion marker before exposing reusable rows.
     /// The default keeps lightweight test storages from implementing reuse.
@@ -119,79 +117,71 @@ pub(crate) trait IndexStorage: Send + Sync {
 }
 
 impl IndexStorage for IndexStore {
-    fn is_read_only(&self) -> bool {
-        self.is_read_only()
-    }
-
-    fn is_fresh_build(&self) -> bool {
-        self.is_bulk_ingestion()
-    }
-
-    fn list_files(&self) -> EngineResult<Vec<FileRecord>> {
-        self.list_files()
-    }
-
-    fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
-        self.list_file_paths()
-    }
-
-    fn fetch_files(
-        &self,
-        ids: &[FileId],
-    ) -> EngineResult<HashMap<FileId, FileRecord>> {
-        self.fetch_files(ids)
-    }
-
-    fn unfinished_paths(&self) -> EngineResult<Vec<PathBuf>> {
-        self.unfinished_file_paths()
-    }
-
-    fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
-        self.max_indexed_epoch_ms()
+    fn plan_read(&self, scope: PlanScope<'_>) -> EngineResult<PlanRead> {
+        let (files, unfinished_paths) = match &scope {
+            PlanScope::Full => (self.list_files()?, Vec::new()),
+            PlanScope::Scoped { root, paths } => {
+                let unfinished_paths = self.unfinished_file_paths()?;
+                let mut effective: Vec<PathBuf> = paths.to_vec();
+                effective.extend(unfinished_paths.iter().map(|path| root.join(path)));
+                let ids: Vec<FileId> = self
+                    .list_file_paths()?
+                    .into_iter()
+                    .filter(|(_, relative)| scope_contains(root, &effective, relative))
+                    .map(|(id, _)| id)
+                    .collect();
+                let files = self.fetch_files(&ids)?.into_values().collect();
+                (files, unfinished_paths)
+            }
+        };
+        Ok(PlanRead {
+            files,
+            unfinished_paths,
+            max_indexed_epoch_ms: self.max_indexed_epoch_ms()?,
+            read_only: self.is_read_only(),
+            fresh_build: self.is_bulk_ingestion(),
+        })
     }
 
     fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>> {
         self.resolve_file_ids(paths)
     }
 
-    fn replace_file(
+    fn commit(
         &self,
-        file: &FileRecord,
-        entities: &[Entity],
-        entries: &[IndexedFragment],
-        graph: &FileGraphResult,
-    ) -> EngineResult<()> {
-        self.replace_file_with_graph(file, entities, entries, graph)
-    }
-
-    fn bulk_ingest_files(
-        &self,
-        files: &[BulkIngestFile<'_>],
+        commits: Vec<FileCommit<'_>>,
     ) -> EngineResult<Vec<Result<(), EngineError>>> {
-        self.bulk_ingest_files(files)
+        let mut outcomes = Vec::new();
+        for commit in commits {
+            match commit {
+                FileCommit::Replace {
+                    file,
+                    entities,
+                    entries,
+                    graph,
+                } => outcomes.push(self.replace_file_with_graph(file, entities, entries, graph)),
+                FileCommit::Bulk(files) => {
+                    outcomes.extend(self.bulk_ingest_files(&files)?);
+                }
+                FileCommit::Snapshot { file } => {
+                    outcomes.push(self.update_file_snapshot(file));
+                }
+                FileCommit::Delete { file_id } => {
+                    outcomes.push(self.delete_file(file_id));
+                }
+            }
+        }
+        Ok(outcomes)
     }
 
-    fn update_file_snapshot(&self, file: &FileRecord) -> EngineResult<()> {
-        self.update_file_snapshot(file)
+    fn record_status(&self, file: &FileRecord, mark: FileStatusMark) -> EngineResult<()> {
+        match mark {
+            FileStatusMark::Failed(error) => self.mark_file_failed(file, &error),
+            FileStatusMark::Skipped(reason) => self.mark_file_skipped(file, &reason),
+        }
     }
 
-    fn mark_file_failed(&self, file: &FileRecord, error: &str) -> EngineResult<()> {
-        self.mark_file_failed(file, error)
-    }
-
-    fn mark_file_skipped(&self, file: &FileRecord, reason: &str) -> EngineResult<()> {
-        self.mark_file_skipped(file, reason)
-    }
-
-    fn delete_file(&self, file_id: FileId) -> EngineResult<()> {
-        self.delete_file(file_id)
-    }
-
-    fn finalize_writes(&self) -> EngineResult<()> {
-        self.finalize_writes()
-    }
-
-    fn finalize_writes_detailed(&self) -> EngineResult<Vec<(String, std::time::Duration)>> {
+    fn finalize(&self) -> EngineResult<Vec<(String, std::time::Duration)>> {
         self.finalize_writes_detailed()
     }
 

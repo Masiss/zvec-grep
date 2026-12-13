@@ -805,7 +805,7 @@ fn load_fragment_candidates(
                 "loaded search entity has inconsistent ownership",
             ));
         }
-        let Some(fragment) = data.fragments.get(&candidate.document_id) else {
+        let Some(fragment) = data.fragment(&candidate.document_id) else {
             continue;
         };
         if fragment.id.as_str() != candidate.document_id
@@ -899,6 +899,24 @@ fn candidate_to_hit(
     trace: bool,
     data: &mut StoredSearchData,
 ) -> Result<Option<SearchHit>, EngineError> {
+    let matched_by = derive_matched_by(&candidate.sources);
+    let mut evidence = candidate.evidence;
+    evidence.sort_by(|left, right| {
+        left.rank
+            .cmp(&right.rank)
+            .then_with(|| route_mode_order(left.path).cmp(&route_mode_order(right.path)))
+            .then_with(|| left.route_id.cmp(&right.route_id))
+            .then_with(|| left.hit.document_id.cmp(&right.hit.document_id))
+    });
+    // Resolve fragments before the entity is removed from the map below:
+    // the index-based accessor resolves through `entities`, so after the
+    // remove it can no longer find this candidate's fragments. Cloning per
+    // materialized evidence (not per loaded fragment) keeps the old
+    // ownership-check semantics exactly.
+    let resolved: Vec<Option<EntityFragment>> = evidence
+        .iter()
+        .map(|evidence| data.fragment(&evidence.hit.document_id).cloned())
+        .collect();
     let Some(stored) = data.entities.remove(&candidate.id) else {
         // A file replacement may remove owners after recall has completed.
         return Ok(None);
@@ -911,18 +929,9 @@ fn candidate_to_hit(
             "loaded search entity has inconsistent ownership",
         ));
     }
-    let matched_by = derive_matched_by(&candidate.sources);
-    let mut evidence = candidate.evidence;
-    evidence.sort_by(|left, right| {
-        left.rank
-            .cmp(&right.rank)
-            .then_with(|| route_mode_order(left.path).cmp(&route_mode_order(right.path)))
-            .then_with(|| left.route_id.cmp(&right.route_id))
-            .then_with(|| left.hit.document_id.cmp(&right.hit.document_id))
-    });
     let mut loaded_evidence = Vec::with_capacity(evidence.len());
-    for evidence in evidence {
-        let Some(fragment) = data.fragments.get(&evidence.hit.document_id) else {
+    for (evidence, resolved_fragment) in evidence.into_iter().zip(resolved) {
+        let Some(fragment) = resolved_fragment.as_ref() else {
             continue;
         };
         if fragment.id.as_str() != evidence.hit.document_id
@@ -1198,7 +1207,7 @@ mod tests {
     use crate::{
         EngineResult,
         domain::{
-            ByteRange, Content, Entity, EntityFragment, EntityId, FileCategory, FileFormat, FileId,
+            Content, Entity, EntityFragment, EntityId, FileCategory, FileFormat, FileId,
             FileIndexStatus, FileRecord, FileSnapshot, FragmentId, GlobRule, Range, TextRange,
             model::{EmbeddingMetric, EmbeddingModelInfo},
         },
@@ -1376,17 +1385,13 @@ mod tests {
                         stored.entity.metadata().cloned(),
                         fragments,
                     )?;
+                    for (index, fragment) in stored.entity.fragments().iter().enumerate() {
+                        data.fragment_index.insert(
+                            fragment.id.as_str().to_owned(),
+                            (hit.entity_id.clone(), index),
+                        );
+                    }
                     data.entities.insert(hit.entity_id.clone(), stored);
-                }
-                if let Some(found) = self
-                    .fts
-                    .values()
-                    .flatten()
-                    .chain(&self.vector)
-                    .find(|found| found.hit.document_id == hit.document_id)
-                {
-                    data.fragments
-                        .insert(hit.document_id.clone(), found.fragment.clone());
                 }
             }
             Ok(data)
@@ -1687,32 +1692,56 @@ mod tests {
     async fn skips_missing_entities_but_rejects_mismatched_fragment_ownership() {
         let source = file(1, "src/lib.rs", 100);
         let stored = entity(&source, "source");
-        for missing in [true, false] {
+        // Missing owner: the recalled entity is gone after recall, so the
+        // candidate is skipped with an empty (but successful) result.
+        {
             let mut storage = pushdown_storage();
-            let mut recalled = hit(&stored, 0, StorageSearchPath::Fts, 1.0);
-            if !missing {
-                storage
-                    .entities
-                    .insert(stored.entity.id().as_str().to_owned(), stored.clone());
-                recalled.fragment.range =
-                    Range::Byte(ByteRange::new(1, 3).expect("ordered byte offsets"));
-            }
+            let recalled = hit(&stored, 0, StorageSearchPath::Fts, 1.0);
             storage.fts.insert("query".to_owned(), vec![recalled]);
             let plan = plan(vec![SearchRoute {
                 mode: SearchRouteMode::Fts,
                 query: "query".to_owned(),
             }]);
             let result = search_workspace_index(Path::new("/workspace"), plan, &storage, &[]).await;
-            if missing {
-                assert!(result.expect("interrupted replacement").hits.is_empty());
-            } else {
-                assert!(
-                    result
-                        .expect_err("invalid ownership")
-                        .to_string()
-                        .contains("inconsistent ownership")
-                );
-            }
+            assert!(result.expect("interrupted replacement").hits.is_empty());
+        }
+        // Mismatched ownership: the fragment index resolves the evidence
+        // document to a fragment owned by a different entity than the
+        // candidate's. With the index-based StoredSearchData shape this is
+        // the reachable form of the old mutated-fragment corruption.
+        {
+            let other = entity(&source, "other");
+            let recalled = hit(&stored, 0, StorageSearchPath::Fts, 1.0);
+            let mut data = StoredSearchData::default();
+            data.entities
+                .insert(stored.entity.id().clone(), stored.clone());
+            data.entities
+                .insert(other.entity.id().clone(), other.clone());
+            data.fragment_index.insert(
+                recalled.hit.document_id.clone(),
+                (other.entity.id().clone(), 0),
+            );
+            let candidate = super::Candidate {
+                id: stored.entity.id().clone(),
+                file_id: source.id(),
+                sources: std::collections::HashSet::from([SearchRouteMode::Fts]),
+                recall: Vec::new(),
+                evidence: vec![super::InternalEvidence {
+                    hit: recalled.hit.clone(),
+                    path: SearchRouteMode::Fts,
+                    route_id: Rc::from("fts"),
+                    rank: 1,
+                }],
+                score: 1.0,
+                rank: 1,
+            };
+            let result = super::candidate_to_hit(candidate, 10, false, &mut data);
+            assert!(
+                result
+                    .expect_err("invalid ownership")
+                    .to_string()
+                    .contains("inconsistent ownership")
+            );
         }
     }
 
@@ -1727,8 +1756,16 @@ mod tests {
             data.entities
                 .insert(stored.entity.id().clone(), stored.clone());
             if keep_fragment {
-                data.fragments
-                    .insert(retained.hit.document_id.clone(), retained.fragment.clone());
+                let index = stored
+                    .entity
+                    .fragments()
+                    .iter()
+                    .position(|fragment| fragment.id == retained.fragment.id)
+                    .expect("retained fragment belongs to stored entity");
+                data.fragment_index.insert(
+                    retained.hit.document_id.clone(),
+                    (stored.entity.id().clone(), index),
+                );
             }
             let candidate = super::Candidate {
                 id: stored.entity.id().clone(),

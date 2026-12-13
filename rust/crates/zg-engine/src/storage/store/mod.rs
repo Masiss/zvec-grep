@@ -2193,22 +2193,23 @@ fn load_search_hits(
         .map(|(id, file)| (id, Arc::new(file)))
         .collect::<HashMap<_, _>>();
     let mut entities = HashMap::new();
-    let mut fragments = HashMap::new();
+    let mut fragment_index = HashMap::new();
     for entity in stored_entities.into_values() {
         // A replacement or deletion can stop between collection writes.
         let Some(file) = files.get(&entity.file_id()) else {
             continue;
         };
-        for fragment in entity.fragments() {
-            if fragments
-                .insert(fragment.id.as_str().to_owned(), fragment.clone())
+        let entity_id = entity.id().clone();
+        for (index, fragment) in entity.fragments().iter().enumerate() {
+            if fragment_index
+                .insert(fragment.id.as_str().to_owned(), (entity_id.clone(), index))
                 .is_some()
             {
                 return Err(corrupt("duplicate canonical fragment identity"));
             }
         }
         entities.insert(
-            entity.id().clone(),
+            entity_id,
             StoredEntity {
                 entity,
                 file: Arc::clone(file),
@@ -2224,7 +2225,7 @@ fn load_search_hits(
     }
     Ok(StoredSearchData {
         entities,
-        fragments,
+        fragment_index,
     })
 }
 

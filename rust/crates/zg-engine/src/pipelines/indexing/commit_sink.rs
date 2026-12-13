@@ -15,7 +15,7 @@ use super::pipeline::{
     IndexWriteStats, IndexingContext, Metrics, PendingFileCommit, ProgressBase,
 };
 use super::resource_profile;
-use super::storage::IndexStorage;
+use super::storage::{FileCommit, IndexStorage};
 use crate::{
     domain::Entity,
     storage::types::{BulkIngestFile, IndexedFragment, BULK_INGEST_NATIVE_ROW_LIMIT},
@@ -96,8 +96,8 @@ pub(super) enum CommitMode {
 }
 
 impl CommitMode {
-    pub(super) fn of(storage: &dyn IndexStorage) -> Self {
-        if storage.is_fresh_build() {
+    pub(super) fn of(fresh_build: bool) -> Self {
+        if fresh_build {
             Self::Streaming
         } else {
             Self::Replacing
@@ -494,12 +494,12 @@ pub(super) fn commit_incremental_file(
     commit: &PendingFileCommit,
     stats: &mut IndexWriteStats,
 ) -> Result<String, EngineError> {
-    if let Err(error) = storage.replace_file(
-        &commit.file,
-        &commit.entities,
-        &commit.entries,
-        &commit.graph,
-    ) {
+    if let Err(error) = storage.commit_one(FileCommit::Replace {
+        file: &commit.file,
+        entities: &commit.entities,
+        entries: &commit.entries,
+        graph: &commit.graph,
+    }) {
         if error.code() == EngineError::INVALID_ARGUMENT {
             let (detail, delta) = record_invalid_commit(storage, commit, &error)?;
             apply_commit_delta(stats, &delta);
@@ -541,7 +541,7 @@ fn commit_bulk_files(
             graph: &commit.graph,
         })
         .collect::<Vec<_>>();
-    let results = storage.bulk_ingest_files(&inputs)?;
+    let results = storage.commit(vec![FileCommit::Bulk(inputs)])?;
     if results.len() != commits.len() {
         return Err(EngineError::internal(
             "bulk ingestion returned an incorrect result count",

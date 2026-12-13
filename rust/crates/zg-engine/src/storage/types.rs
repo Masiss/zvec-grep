@@ -206,7 +206,21 @@ pub(crate) struct StorageSearchHit {
 #[derive(Default)]
 pub(crate) struct StoredSearchData {
     pub entities: HashMap<EntityId, StoredEntity>,
-    pub fragments: HashMap<String, EntityFragment>,
+    /// Fragment id -> (owning entity id, index within that entity's
+    /// fragments). Index-based (F11 residual): fragments themselves stay
+    /// owned by their entities, so loading hits clones no fragment payload.
+    pub fragment_index: HashMap<String, (EntityId, usize)>,
+}
+
+impl StoredSearchData {
+    pub(crate) fn fragment(&self, fragment_id: &str) -> Option<&EntityFragment> {
+        let (entity_id, index) = self.fragment_index.get(fragment_id)?;
+        self.entities
+            .get(entity_id)?
+            .entity
+            .fragments()
+            .get(*index)
+    }
 }
 
 #[cfg(test)]

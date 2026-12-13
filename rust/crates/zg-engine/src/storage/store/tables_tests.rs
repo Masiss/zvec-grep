@@ -730,8 +730,8 @@ fn stores_shared_metadata_once_and_filters_windows_by_owner_fields() {
     assert_eq!(loaded.entities[owner.id()].entity, *owner);
     assert_eq!(*loaded.entities[owner.id()].file, source);
     assert_eq!(
-        loaded.fragments[entities[0].fragments()[1].id.as_str()],
-        entities[0].fragments()[1]
+        loaded.fragment(entities[0].fragments()[1].id.as_str()),
+        Some(&entities[0].fragments()[1])
     );
 
     for rejected in [
@@ -837,7 +837,7 @@ fn native_search_and_loading_preserve_compact_ids_without_reencoding() {
             .expect("load compact IDs");
         let owner = &entities[0];
         assert_eq!(loaded.entities[owner.id()].entity, *owner);
-        assert_eq!(loaded.fragments[window_id], owner.fragments()[1]);
+        assert_eq!(loaded.fragment(window_id), Some(&owner.fragments()[1]));
     }
     let entity_doc = entity_document(&store, entity_id.as_str());
     assert_eq!(
@@ -907,17 +907,17 @@ fn entity_content_is_canonical_and_fragments_have_one_model() {
     assert_eq!(hits.len(), 1);
     let loaded = store.load_search_hits(&hits).expect("canonical bundle");
     assert_eq!(
-        loaded.fragments.len(),
+        loaded.fragment_index.len(),
         2,
         "one owner read loads all its fragments"
     );
     assert_eq!(
-        loaded.fragments[entities[0].fragments()[0].id.as_str()],
-        entities[0].fragments()[0]
+        loaded.fragment(entities[0].fragments()[0].id.as_str()),
+        Some(&entities[0].fragments()[0])
     );
     assert_eq!(
-        loaded.fragments[entities[0].fragments()[1].id.as_str()],
-        entities[0].fragments()[1]
+        loaded.fragment(entities[0].fragments()[1].id.as_str()),
+        Some(&entities[0].fragments()[1])
     );
     store
         .read(|state| {
@@ -938,8 +938,8 @@ fn entity_content_is_canonical_and_fragments_have_one_model() {
         store
             .load_search_hits(&hits)
             .expect("canonical data survives")
-            .fragments,
-        loaded.fragments
+            .fragment_index,
+        loaded.fragment_index
     );
 }
 
@@ -1228,7 +1228,7 @@ fn result_loading_skips_missing_files_and_canonical_fragments() {
     let loaded = store
         .load_search_hits(&hits)
         .expect("missing canonical fragment is skipped");
-    assert!(!loaded.fragments.contains_key(&hits[0].document_id));
+    assert!(!loaded.fragment_index.contains_key(&hits[0].document_id));
 
     store
         .write(|state| state.files.delete(source.id()))
@@ -1237,7 +1237,7 @@ fn result_loading_skips_missing_files_and_canonical_fragments() {
         .load_search_hits(&hits)
         .expect("missing owner file is skipped");
     assert!(loaded.entities.is_empty());
-    assert!(loaded.fragments.is_empty());
+    assert!(loaded.fragment_index.is_empty());
 }
 
 #[test]

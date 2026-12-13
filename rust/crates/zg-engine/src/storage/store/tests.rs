@@ -765,8 +765,8 @@ fn persists_filters_and_replaces_complete_files() {
         assert_eq!(hits.len(), 1);
         let loaded = storage.load_search_hits(&hits).expect("FTS result details");
         assert_eq!(
-            loaded.fragments[&hits[0].document_id],
-            entry.entity.fragments()[0]
+            loaded.fragment(&hits[0].document_id),
+            Some(&entry.entity.fragments()[0])
         );
     }
     let hits = storage
@@ -786,8 +786,8 @@ fn persists_filters_and_replaces_complete_files() {
         .load_search_hits(&ranked)
         .expect("ranked result details");
     assert_eq!(
-        loaded.fragments[&ranked[0].document_id],
-        entry.entity.fragments()[0]
+        loaded.fragment(&ranked[0].document_id),
+        Some(&entry.entity.fragments()[0])
     );
     for rejected in [
         StorageSearchFilter {
@@ -1250,8 +1250,8 @@ fn writes_fragments_across_native_batch_boundaries() {
         .load_search_hits(&hits)
         .expect("last batch result details");
     assert_eq!(
-        loaded.fragments[&hits[0].document_id],
-        last.entity.fragments()[0]
+        loaded.fragment(&hits[0].document_id),
+        Some(&last.entity.fragments()[0])
     );
     storage
         .replace_fixture_file(&file, &[])
@@ -1724,7 +1724,7 @@ fn model_tables_partition_fragments_and_failed_files_clear_every_partition() {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].document_id, id);
         let loaded = reader.load_search_hits(&hits).expect("canonical fragment");
-        assert_eq!(loaded.fragments[id].id.as_str(), id);
+        assert_eq!(loaded.fragment(id).expect("fragment").id.as_str(), id);
     }
     assert!(
         reader
@@ -1771,7 +1771,7 @@ fn model_tables_partition_fragments_and_failed_files_clear_every_partition() {
         .load_search_hits(&hits)
         .expect("removed canonical entities are skipped");
     assert!(loaded.entities.is_empty());
-    assert!(loaded.fragments.is_empty());
+    assert!(loaded.fragment_index.is_empty());
 }
 
 #[test]
