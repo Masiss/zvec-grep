@@ -1,0 +1,130 @@
+diff --git a/src/db/index/storage/arrow_ipc_writer.cc b/src/db/index/storage/arrow_ipc_writer.cc
+index f37b869..747d5a5 100644
+--- a/src/db/index/storage/arrow_ipc_writer.cc
++++ b/src/db/index/storage/arrow_ipc_writer.cc
+@@ -16,6 +16,7 @@
+ #include <cstdint>
+ #include <iostream>
+ #include <arrow/compute/api_vector.h>
++#include <arrow/io/buffered.h>
+ 
+ namespace zvec {
+ 
+@@ -49,7 +50,13 @@ arrow::Status ArrowIpcWriter::insert(
+   if (!writer_) {
+     schema_ = incoming_schema;
+ 
+-    ARROW_ASSIGN_OR_RAISE(sink_, arrow::io::FileOutputStream::Open(filepath_));
++    // W3: FileOutputStream alone issues one write syscall per IPC buffer;
++    // wrap it in a 1 MiB buffered stream (file format unchanged).
++    ARROW_ASSIGN_OR_RAISE(auto raw_sink,
++                          arrow::io::FileOutputStream::Open(filepath_));
++    ARROW_ASSIGN_OR_RAISE(
++        sink_, arrow::io::BufferedOutputStream::Create(
++                   1 << 20, arrow::default_memory_pool(), std::move(raw_sink)));
+ 
+     auto writer = arrow::ipc::MakeFileWriter(sink_.get(), schema_);
+     if (!writer.ok()) {
+@@ -107,7 +114,13 @@ arrow::Status ArrowIpcWriter::insert_batch(
+   if (!writer_) {
+     schema_ = incoming_schema;
+ 
+-    ARROW_ASSIGN_OR_RAISE(sink_, arrow::io::FileOutputStream::Open(filepath_));
++    // W3: FileOutputStream alone issues one write syscall per IPC buffer;
++    // wrap it in a 1 MiB buffered stream (file format unchanged).
++    ARROW_ASSIGN_OR_RAISE(auto raw_sink,
++                          arrow::io::FileOutputStream::Open(filepath_));
++    ARROW_ASSIGN_OR_RAISE(
++        sink_, arrow::io::BufferedOutputStream::Create(
++                   1 << 20, arrow::default_memory_pool(), std::move(raw_sink)));
+ 
+     auto writer = arrow::ipc::MakeFileWriter(sink_.get(), schema_);
+     if (!writer.ok()) {
+diff --git a/src/db/index/storage/arrow_ipc_writer.h b/src/db/index/storage/arrow_ipc_writer.h
+index b9a51b6..2218fb1 100644
+--- a/src/db/index/storage/arrow_ipc_writer.h
++++ b/src/db/index/storage/arrow_ipc_writer.h
+@@ -46,7 +46,7 @@ class ArrowIpcWriter : public ForwardWriter {
+   std::string filepath_;
+   int64_t max_rows_per_batch_;
+ 
+-  std::shared_ptr<arrow::io::FileOutputStream> sink_;
++  std::shared_ptr<arrow::io::BufferedOutputStream> sink_;
+   std::shared_ptr<arrow::ipc::RecordBatchWriter> writer_;
+   std::shared_ptr<arrow::Schema> schema_;
+   bool finalized_;
+diff --git a/src/db/index/storage/chunked_file_writer.cc b/src/db/index/storage/chunked_file_writer.cc
+index 213d752..cce7ff8 100644
+--- a/src/db/index/storage/chunked_file_writer.cc
++++ b/src/db/index/storage/chunked_file_writer.cc
+@@ -14,6 +14,7 @@
+ 
+ #include "chunked_file_writer.h"
+ #include <fstream>
++#include <arrow/io/buffered.h>
+ #include <arrow/ipc/writer.h>
+ #include <parquet/arrow/writer.h>
+ #include <parquet/exception.h>
+@@ -26,8 +27,12 @@ class IpcChunkedWriter : public ChunkedFileWriter {
+  public:
+   static arrow::Result<std::unique_ptr<IpcChunkedWriter>> Make(
+       const std::string &path, const std::shared_ptr<arrow::Schema> &schema) {
+-    ARROW_ASSIGN_OR_RAISE(auto out_file,
++    ARROW_ASSIGN_OR_RAISE(auto raw_file,
+                           arrow::io::FileOutputStream::Open(path));
++    // W3: buffer the unbuffered FileOutputStream (format unchanged).
++    ARROW_ASSIGN_OR_RAISE(
++        auto out_file, arrow::io::BufferedOutputStream::Create(
++                           1 << 20, arrow::default_memory_pool(), raw_file));
+ 
+     std::shared_ptr<arrow::ipc::RecordBatchWriter> writer;
+     ARROW_ASSIGN_OR_RAISE(writer, arrow::ipc::MakeFileWriter(out_file, schema));
+@@ -37,7 +42,7 @@ class IpcChunkedWriter : public ChunkedFileWriter {
+   }
+ 
+   IpcChunkedWriter(std::shared_ptr<arrow::Schema> schema,
+-                   std::shared_ptr<arrow::io::FileOutputStream> out_file,
++                   std::shared_ptr<arrow::io::BufferedOutputStream> out_file,
+                    std::shared_ptr<arrow::ipc::RecordBatchWriter> writer)
+       : ChunkedFileWriter(std::move(schema)),
+         out_file_(std::move(out_file)),
+@@ -57,7 +62,7 @@ class IpcChunkedWriter : public ChunkedFileWriter {
+   }
+ 
+  private:
+-  std::shared_ptr<arrow::io::FileOutputStream> out_file_;
++  std::shared_ptr<arrow::io::BufferedOutputStream> out_file_;
+   std::shared_ptr<arrow::ipc::RecordBatchWriter> writer_;
+ };
+ 
+@@ -66,8 +71,11 @@ class ParquetChunkedWriter : public ChunkedFileWriter {
+  public:
+   static arrow::Result<std::unique_ptr<ParquetChunkedWriter>> Make(
+       const std::string &path, const std::shared_ptr<arrow::Schema> &schema) {
+-    ARROW_ASSIGN_OR_RAISE(auto out_file,
++    ARROW_ASSIGN_OR_RAISE(auto raw_file,
+                           arrow::io::FileOutputStream::Open(path));
++    ARROW_ASSIGN_OR_RAISE(
++        auto out_file, arrow::io::BufferedOutputStream::Create(
++                           1 << 20, arrow::default_memory_pool(), raw_file));
+ 
+     parquet::WriterProperties::Builder builder;
+     auto properties = builder.build();
+@@ -82,7 +90,7 @@ class ParquetChunkedWriter : public ChunkedFileWriter {
+   }
+ 
+   ParquetChunkedWriter(std::shared_ptr<arrow::Schema> schema,
+-                       std::shared_ptr<arrow::io::FileOutputStream> out_file,
++                       std::shared_ptr<arrow::io::BufferedOutputStream> out_file,
+                        std::shared_ptr<parquet::arrow::FileWriter> writer)
+       : ChunkedFileWriter(std::move(schema)),
+         out_file_(std::move(out_file)),
+@@ -102,7 +110,7 @@ class ParquetChunkedWriter : public ChunkedFileWriter {
+   }
+ 
+  private:
+-  std::shared_ptr<arrow::io::FileOutputStream> out_file_;
++  std::shared_ptr<arrow::io::BufferedOutputStream> out_file_;
+   std::shared_ptr<parquet::arrow::FileWriter> writer_;
+ };
+ 

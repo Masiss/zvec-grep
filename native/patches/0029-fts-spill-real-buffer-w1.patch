@@ -1,0 +1,45 @@
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 7b21e0f..e750e34 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -936,7 +936,16 @@ Result<void> FtsColumnIndexer::bulk_spill() {
+         "FtsColumnIndexer bulk spill: cannot open run file. field=",
+         field_name_, " path=", run_path));
+   }
+-  std::setvbuf(out, nullptr, _IOFBF, 1 << 20);
++  // W1: glibc takes the buffer size from st_blksize (4 KiB) when buf is
++  // NULL, ignoring the requested 1 MiB — pass a real buffer instead.
++  auto spill_buf = std::make_unique<char[]>(1 << 20);
++  if (std::setvbuf(out, spill_buf.get(), _IOFBF, 1 << 20) != 0) {
++    std::fclose(out);
++    std::remove(run_path.c_str());
++    return tl::make_unexpected(Status::InternalError(
++        "FtsColumnIndexer bulk spill: setvbuf failed. field=", field_name_,
++        " path=", run_path));
++  }
+ 
+   std::vector<const std::string *> terms;
+   terms.reserve(bulk_terms_.size());
+@@ -1026,6 +1035,8 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+ 
+   struct RunReader {
+     std::FILE *file{nullptr};
++    // W1: owning 1 MiB stdio buffer (see bulk_spill); must outlive `file`.
++    std::unique_ptr<char[]> buffer;
+     std::string term;
+     BulkEntry entry{};
+     // Packed delta-varint positions, validated in place and passed through
+@@ -1139,7 +1150,12 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       merge_ok = false;
+       break;
+     }
+-    std::setvbuf(reader.file, nullptr, _IOFBF, 1 << 20);
++    reader.buffer = std::make_unique<char[]>(1 << 20);
++    if (std::setvbuf(reader.file, reader.buffer.get(), _IOFBF, 1 << 20) != 0) {
++      std::fclose(reader.file);
++      merge_ok = false;
++      break;
++    }
+     reader.advance();
+     readers.push_back(std::move(reader));
+   }
