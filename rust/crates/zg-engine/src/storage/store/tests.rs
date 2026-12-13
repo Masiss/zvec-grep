@@ -3638,9 +3638,9 @@ fn gc_lease_is_exclusive_across_processes() {
     for (storage, path) in [(&first, &first_path), (&second, &second_path)] {
         storage
             .write(|state| {
-                state.needs_optimize = true;
-                state.dirty = DIRTY_ALL;
-                write_record(&state.optimize_marker, b"")
+                state.maintenance.needs_optimize = true;
+                state.maintenance.dirty = DIRTY_ALL;
+                write_record(&state.maintenance.marker, b"")
             })
             .expect("seed no-action debt");
         assert!(path.join("optimize.pending").exists());
@@ -3712,7 +3712,7 @@ fn gc_lease_is_exclusive_across_processes() {
     assert!(error.is_retryable());
     assert!(action_path.join("optimize.pending").exists());
     let (dirty, pending) = action
-        .read(|state| Ok((state.dirty, state.needs_optimize)))
+        .read(|state| Ok((state.maintenance.dirty, state.maintenance.needs_optimize)))
         .expect("deferred action state");
     assert_ne!(dirty & DIRTY_FRAGMENTS, 0);
     assert!(pending);
@@ -3744,9 +3744,9 @@ fn no_action_passes_settle_without_machine_lease() {
     for storage in [&first, &second] {
         storage
             .write(|state| {
-                state.needs_optimize = true;
-                state.dirty = DIRTY_ALL;
-                write_record(&state.optimize_marker, b"")
+                state.maintenance.needs_optimize = true;
+                state.maintenance.dirty = DIRTY_ALL;
+                write_record(&state.maintenance.marker, b"")
             })
             .expect("seed settled maintenance debt");
     }
@@ -3759,9 +3759,9 @@ fn no_action_passes_settle_without_machine_lease() {
         .expect("no-action second workspace should settle while lease is busy");
     assert!(!first_marker.exists(), "first marker should be settled");
     assert!(!second_marker.exists(), "second marker should be settled");
-    assert_eq!(first.read(|state| Ok(state.dirty)).expect("first state"), 0);
+    assert_eq!(first.read(|state| Ok(state.maintenance.dirty)).expect("first state"), 0);
     assert_eq!(
-        second.read(|state| Ok(state.dirty)).expect("second state"),
+        second.read(|state| Ok(state.maintenance.dirty)).expect("second state"),
         0
     );
     drop(_busy);
@@ -3807,7 +3807,7 @@ fn busy_action_flushes_and_retains_retryable_debt() {
         assert!(marker.exists(), "deferred action must retain its marker");
         assert_eq!(storage.list_files().expect("flushed file rows").len(), 2);
         let (dirty, needs_optimize, optimizing) = storage
-            .read(|state| Ok((state.dirty, state.needs_optimize, state.optimizing)))
+            .read(|state| Ok((state.maintenance.dirty, state.maintenance.needs_optimize, state.maintenance.running)))
             .expect("deferred state");
         assert_ne!(dirty & DIRTY_FRAGMENTS, 0, "acted collection stays dirty");
         assert!(needs_optimize, "retry intent remains set");

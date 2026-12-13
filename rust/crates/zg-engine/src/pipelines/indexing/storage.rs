@@ -1,4 +1,17 @@
 //! Storage operations used by indexing, with a small seam for pipeline tests.
+//!
+//! Narrowing note (Phase 4 inventory, 2026-12-13): this trait's 17 methods
+//! are 10 required operations, `is_fresh_build`, and 6 defaulted ones.
+//! `IndexStore` overrides every default with a direct native query, so the
+//! defaults (which derive some views from `list_files`) only serve the
+//! in-memory test double in `pipeline.rs` tests; removing them would churn
+//! that double without changing the production path. The required write
+//! operations (`replace_file`, `bulk_ingest_files`, `update_file_snapshot`,
+//! `mark_file_failed`, `mark_file_skipped`, `delete_file`) have distinct
+//! semantics and do not collapse into fewer operations without either
+//! widening payloads or losing per-file failure reporting. Until a caller
+//! can compute a view from the core ops without a full scan on the hot path,
+//! the trait stays as is; do not add new defaulted derived methods.
 
 use std::{
     collections::HashMap,

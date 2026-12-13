@@ -542,6 +542,14 @@ fn classify_native(error: zvec_rust::Error, operation: &str) -> EngineError {
 
 const ITERATOR_EXCLUSION: &str = "iterators are open";
 
+/// Whether `error` is the retryable native iterator exclusion classified by
+/// [`classify_native`] as `RESOURCE_BUSY`. This is the only store-visible
+/// classification: callers retry or defer on this predicate, never on the
+/// native message text.
+pub(super) fn is_iterator_exclusion(error: &EngineError) -> bool {
+    error.code() == EngineError::RESOURCE_BUSY
+}
+
 /// Read every distinct entity ID matching a scalar filter without a result cap.
 pub(super) fn collect_entity_ids(
     collection: &Collection,

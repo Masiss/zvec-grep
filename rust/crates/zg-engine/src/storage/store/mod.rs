@@ -118,7 +118,10 @@ use super::{
         StorageSearchHit, StoredEntity, StoredFileAttributes, StoredSearchData,
         WorkspaceIndexStorageOptions,
     },
-    zvec::{WAL_RECOVERY_REQUIRED, corrupt, initialize, recover_collection, write_docs},
+    zvec::{
+        WAL_RECOVERY_REQUIRED, corrupt, initialize, is_iterator_exclusion, recover_collection,
+        write_docs,
+    },
 };
 use crate::domain::{DirectoryId, FileGraphResult};
 use crate::domain::model::EmbeddingModelInfo;
@@ -164,22 +167,34 @@ struct StoreState {
     fragments: Arc<Fragments>,
     #[cfg(feature = "graph")]
     graph: Option<SqliteGraphStorage>,
-    optimize_marker: PathBuf,
-    needs_optimize: bool,
-    /// A full build must finish every dirty collection in this pass instead
-    /// of deferring under the bounded/one-action maintenance policy.
-    forced_maintenance: bool,
-    dirty: u8,
+    maintenance: MaintenanceState,
     maintenance_config: Option<MaintenanceConfig>,
     write_generation: u64,
     /// Number of accepted writes since the storage was opened. `close` uses it
     /// to skip the native flush for a session that changed nothing.
     writes: u64,
-    /// Round-robin cursor for sequential GC (one collection per cycle).
-    #[allow(dead_code)] // replaced by the plan cursor file
-    gc_cursor: u8,
-    optimizing: bool,
     closed: bool,
+}
+
+/// Maintenance debt and run state (F9). The fields legitimately coexist — a
+/// collection can be dirty, maintenance forced, and written to during a run —
+/// so this groups them without pretending they are one enum variant.
+///
+/// Invariants, all under the state lock:
+/// - `needs_optimize` mirrors the durable `marker` file: it is set when the
+///   marker is written and cleared only after the marker is removed, so a
+///   crash can only cause a safe extra retry, never lost maintenance.
+/// - `dirty` bits are per-collection debt, independent of the marker.
+/// - `forced` (a full build must finish every dirty collection this pass
+///   instead of deferring) implies `needs_optimize` once a run is claimed.
+/// - `running` is the re-entrancy guard: true only between claiming a run in
+///   `finalize_writes_detailed` and settling/clearing it.
+struct MaintenanceState {
+    marker: PathBuf,
+    needs_optimize: bool,
+    forced: bool,
+    dirty: u8,
+    running: bool,
 }
 
 pub(crate) struct IndexStore {
@@ -272,12 +287,7 @@ impl IndexStore {
     ) -> EngineResult<Self> {
         // Graph extraction and resolution are not enabled in this release.
         // Re-enabling graph indexing requires rebuilding any unmaintained graph.
-        Self::open_with_mode(
-            options,
-            false,
-            maintenance_config,
-            mode == StoreMode::BulkIngestion,
-        )
+        Self::open_with_mode(options, false, maintenance_config, mode)
     }
 
     pub(crate) const fn is_bulk_ingestion(&self) -> bool {
@@ -292,15 +302,16 @@ impl IndexStore {
         graph_enabled: bool,
         maintenance_config: Option<MaintenanceConfig>,
     ) -> EngineResult<Self> {
-        Self::open_with_mode(options, graph_enabled, maintenance_config, false)
+        Self::open_with_mode(options, graph_enabled, maintenance_config, StoreMode::Incremental)
     }
 
     fn open_with_mode(
         options: WorkspaceIndexStorageOptions,
         graph_enabled: bool,
         maintenance_config: Option<MaintenanceConfig>,
-        bulk_ingestion: bool,
+        mode: StoreMode,
     ) -> EngineResult<Self> {
+        let bulk_ingestion = mode == StoreMode::BulkIngestion;
         #[cfg(not(feature = "graph"))]
         let _ = graph_enabled;
         if let WorkspaceIndexStorageOptions::ReadWrite { embeddings, .. } = &options {
@@ -387,15 +398,16 @@ impl IndexStore {
                 fragments,
                 #[cfg(feature = "graph")]
                 graph,
-                optimize_marker,
-                needs_optimize,
-                forced_maintenance: false,
-                dirty: if needs_optimize { DIRTY_ALL } else { 0 },
+                maintenance: MaintenanceState {
+                    marker: optimize_marker,
+                    needs_optimize,
+                    forced: false,
+                    dirty: if needs_optimize { DIRTY_ALL } else { 0 },
+                    running: false,
+                },
                 maintenance_config,
                 write_generation: 0,
                 writes: 0,
-                gc_cursor: 0,
-                optimizing: false,
                 closed: false,
             }),
             schema,
@@ -826,8 +838,8 @@ impl IndexStore {
                     return Ok((results, Vec::new()));
                 }
 
-                state.needs_optimize = true;
-                state.dirty |= DIRTY_DIRECTORIES;
+                state.maintenance.needs_optimize = true;
+                state.maintenance.dirty |= DIRTY_DIRECTORIES;
                 let mut prepared = Vec::with_capacity(valid.len());
                 for (position, input) in valid {
                     let directories = state.directories.ensure(input.file.relative_path())?;
@@ -972,8 +984,8 @@ impl IndexStore {
             state.writes = state
                 .writes
                 .saturating_add(u64::try_from(prepared.len()).unwrap_or(u64::MAX));
-            state.needs_optimize = true;
-            state.dirty |= DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS | DIRTY_DIRECTORIES;
+            state.maintenance.needs_optimize = true;
+            state.maintenance.dirty |= DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS | DIRTY_DIRECTORIES;
             Ok(())
         })?;
 
@@ -1057,7 +1069,7 @@ impl IndexStore {
             let directories = state.directories.ensure(file.relative_path())?;
             state.write_generation = state.write_generation.wrapping_add(1);
             state.writes = state.writes.saturating_add(1);
-            state.dirty |= DIRTY_FILES;
+            state.maintenance.dirty |= DIRTY_FILES;
             state.files.put(file, &directories)
         })
     }
@@ -1066,8 +1078,8 @@ impl IndexStore {
         self.write(|state| {
             state.write_generation = state.write_generation.wrapping_add(1);
             state.writes = state.writes.saturating_add(1);
-            state.needs_optimize = true;
-            state.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
+            state.maintenance.needs_optimize = true;
+            state.maintenance.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
             let old_ids = invalidation_entity_ids(state, file_id)?;
             state.files.mark_deleting(file_id)?;
             #[cfg(feature = "graph")]
@@ -1105,7 +1117,7 @@ impl IndexStore {
     pub(crate) fn force_maintenance(&self) -> EngineResult<()> {
         self.write(|state| {
             state.write_generation = state.write_generation.wrapping_add(1);
-            state.forced_maintenance = true;
+            state.maintenance.forced = true;
             Ok(())
         })
     }
@@ -1122,20 +1134,20 @@ impl IndexStore {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let work = self.write(|state| {
-            if state.optimizing {
+            if state.maintenance.running {
                 return Ok(None);
             }
-            if state.needs_optimize || state.dirty != 0 || state.forced_maintenance {
-                state.needs_optimize = true;
-                state.optimizing = true;
-                write_record(&state.optimize_marker, b"")?;
+            if state.maintenance.needs_optimize || state.maintenance.dirty != 0 || state.maintenance.forced {
+                state.maintenance.needs_optimize = true;
+                state.maintenance.running = true;
+                write_record(&state.maintenance.marker, b"")?;
                 let fragments =
-                    (state.dirty & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
+                    (state.maintenance.dirty & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
                 return Ok(Some((
                     fragments,
-                    state.dirty,
+                    state.maintenance.dirty,
                     state.write_generation,
-                    state.forced_maintenance,
+                    state.maintenance.forced,
                 )));
             }
             Ok(None)
@@ -1148,33 +1160,33 @@ impl IndexStore {
             Ok(run) => (run.timings, run.acted, run.deferred),
             Err(error) => {
                 let _ = self.write(|state| {
-                    state.optimizing = false;
+                    state.maintenance.running = false;
                     Ok::<(), EngineError>(())
                 });
                 return Err(error);
             }
         };
         self.write(|state| {
-            state.optimizing = false;
+            state.maintenance.running = false;
             // The rules live in `maintenance::settle`, where the transition table
             // asserts them: a generation change preserves everything, a deferred
             // bit is re-ORed, and only a run with nothing left clears the marker.
             let settled = maintenance::settle(
-                state.dirty,
-                state.forced_maintenance,
+                state.maintenance.dirty,
+                state.maintenance.forced,
                 generation,
                 state.write_generation,
                 maintenance::RunOutcome { acted, deferred },
             );
-            state.dirty = settled.dirty;
-            state.forced_maintenance = settled.forced;
+            state.maintenance.dirty = settled.dirty;
+            state.maintenance.forced = settled.forced;
             if !settled.owes_work {
-                fs::remove_file(&state.optimize_marker).map_err(|error| {
-                    io_error("clear pending optimization", &state.optimize_marker, &error)
+                fs::remove_file(&state.maintenance.marker).map_err(|error| {
+                    io_error("clear pending optimization", &state.maintenance.marker, &error)
                 })?;
-                state.needs_optimize = false;
+                state.maintenance.needs_optimize = false;
             } else {
-                state.needs_optimize = true;
+                state.maintenance.needs_optimize = true;
             }
             Ok(())
         })?;
@@ -1352,7 +1364,7 @@ impl IndexStore {
         candidates.extend(scalars);
 
         let cursor_path =
-            self.write(|state| Ok(state.optimize_marker.with_file_name("gc.cursor")))?;
+            self.write(|state| Ok(state.maintenance.marker.with_file_name("gc.cursor")))?;
         let cursor = std::fs::read(&cursor_path)
             .ok()
             .and_then(|bytes| bytes.first().copied())
@@ -1528,18 +1540,18 @@ impl IndexStore {
         }
         self.write(|state| {
             // Also finish indexes created by versions that only flushed writes.
-            if state.needs_optimize || state.fragments.needs_optimize()? {
-                state.needs_optimize = true;
+            if state.maintenance.needs_optimize || state.fragments.needs_optimize()? {
+                state.maintenance.needs_optimize = true;
                 // Fragments can finish before another collection fails. Persist retry
                 // intent before starting any worker so reopening retains that work.
-                write_record(&state.optimize_marker, b"")?;
+                write_record(&state.maintenance.marker, b"")?;
                 optimize(state)?;
-                fs::remove_file(&state.optimize_marker).map_err(|error| {
-                    io_error("clear pending optimization", &state.optimize_marker, &error)
+                fs::remove_file(&state.maintenance.marker).map_err(|error| {
+                    io_error("clear pending optimization", &state.maintenance.marker, &error)
                 })?;
                 // A crash before this removal persists can only cause a safe extra retry.
-                state.needs_optimize = false;
-                state.dirty = 0;
+                state.maintenance.needs_optimize = false;
+                state.maintenance.dirty = 0;
             }
             Ok(())
         })
@@ -1569,7 +1581,7 @@ impl IndexStore {
         let mut state = lock_state(&shared)?;
         // Native fragment maintenance may be outside the state lock. Wait for it
         // before flushing or releasing the storage lease.
-        while state.optimizing {
+        while state.maintenance.running {
             drop(state);
             std::thread::yield_now();
             state = lock_state(&shared)?;
@@ -1593,10 +1605,10 @@ impl IndexStore {
         // A session that closes with pending maintenance must leave the debt
         // durable so a reopened store finishes the indexes instead of leaving
         // an unindexed writing segment forever.
-        if state.dirty != 0 || state.needs_optimize {
-            write_record(&state.optimize_marker, b"")?;
+        if state.maintenance.dirty != 0 || state.maintenance.needs_optimize {
+            write_record(&state.maintenance.marker, b"")?;
         }
-        let flush_result = if state.writes == 0 && state.dirty == 0 && !state.needs_optimize {
+        let flush_result = if state.writes == 0 && state.maintenance.dirty == 0 && !state.maintenance.needs_optimize {
             Ok(())
         } else {
             flush(&state)
@@ -1609,7 +1621,7 @@ impl IndexStore {
         #[cfg(not(feature = "graph"))]
         let graph_close: EngineResult<()> = Ok(());
         let result = flush_result.and(graph_close);
-        if result.is_ok() && !shared.read_only && (state.writes > 0 || state.dirty != 0) {
+        if result.is_ok() && !shared.read_only && (state.writes > 0 || state.maintenance.dirty != 0) {
             // Collections are already open, so this is the cheap half of the
             // probe (row reads plus the native handles the session just used).
             // Only a session that could have changed storage re-records trust.
@@ -1909,11 +1921,6 @@ fn lock_maintenance_file() -> Option<std::fs::File> {
     }
 }
 
-/// Retryable storage contention, classified once at the `zvec` boundary.
-fn is_iterator_exclusion(error: &EngineError) -> bool {
-    error.code() == EngineError::RESOURCE_BUSY
-}
-
 fn optimize_with_backoff(mut operation: impl FnMut() -> EngineResult<()>) -> EngineResult<()> {
     let mut delay = Duration::from_millis(25);
     loop {
@@ -2013,10 +2020,10 @@ fn replace_file(
     let path_changed = existing
         .as_ref()
         .is_none_or(|old| old.relative_path() != file.relative_path());
-    state.needs_optimize = true;
-    state.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
+    state.maintenance.needs_optimize = true;
+    state.maintenance.dirty = DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS;
     if existing.is_none() || path_changed {
-        state.dirty |= DIRTY_DIRECTORIES;
+        state.maintenance.dirty |= DIRTY_DIRECTORIES;
     }
     let directories = state.directories.ensure(file.relative_path())?;
     // Encode all replacements before changing any previous rows. Stable IDs let
