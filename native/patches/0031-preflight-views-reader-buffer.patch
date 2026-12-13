@@ -1,0 +1,184 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index ebff086..64ae73d 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -2097,18 +2097,19 @@ Result<WriteResults> CollectionImpl::write_impl(std::vector<Doc> &docs,
+   std::vector<char> prechecked;
+   if (mode == WriteMode::UPSERT && !options_.enable_wal_ &&
+       !options_.read_only_ && !docs.empty()) {
+-    std::vector<std::string> pks;
++    std::vector<std::string_view> pks;
+     pks.reserve(docs.size());
+     for (auto &doc : docs) {
+-      pks.push_back(doc.pk_ref());
++      pks.emplace_back(doc.pk_ref());
+     }
+     std::vector<uint64_t> found_ids;
+     if (id_map_->multi_get(pks, &found_ids).ok()) {
+       prechecked.assign(docs.size(), 0);
+-      std::unordered_set<std::string> seen_in_batch;
++      std::unordered_set<std::string_view, TransparentStringHash>
++          seen_in_batch;
+       for (size_t i = 0; i < docs.size(); ++i) {
+         const bool first_in_batch =
+-            seen_in_batch.insert(docs[i].pk_ref()).second;
++            seen_in_batch.insert(std::string_view(docs[i].pk_ref())).second;
+         prechecked[i] =
+             (found_ids[i] == INVALID_DOC_ID && first_in_batch) ? 1 : 0;
+       }
+@@ -2676,7 +2677,8 @@ Result<DocPtrMap> CollectionImpl::fetch(
+   }
+ 
+   std::vector<uint64_t> doc_ids;
+-  if (!id_map_->multi_get(pks, &doc_ids).ok()) {
++  std::vector<std::string_view> pk_views(pks.begin(), pks.end());
++  if (!id_map_->multi_get(pk_views, &doc_ids).ok()) {
+     // multi_get can only fail on non-NotFound RocksDB errors; has() treats
+     // every miss as absent. Fall back to per-key lookups to preserve that
+     // tolerance instead of failing the whole fetch.
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index e750e34..b4975d0 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -1150,8 +1150,10 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       merge_ok = false;
+       break;
+     }
+-    reader.buffer = std::make_unique<char[]>(1 << 20);
+-    if (std::setvbuf(reader.file, reader.buffer.get(), _IOFBF, 1 << 20) != 0) {
++    // G1: readers are all open at once during merge; 256 KiB each still
++    // amortizes the old 4 KiB syscalls 64x without 1 MiB x num_runs RSS.
++    reader.buffer = std::make_unique<char[]>(1 << 18);
++    if (std::setvbuf(reader.file, reader.buffer.get(), _IOFBF, 1 << 18) != 0) {
+       std::fclose(reader.file);
+       merge_ok = false;
+       break;
+diff --git a/src/db/index/common/id_map.cc b/src/db/index/common/id_map.cc
+index ea8bad4..5b963d2 100644
+--- a/src/db/index/common/id_map.cc
++++ b/src/db/index/common/id_map.cc
+@@ -184,14 +184,18 @@ bool IDMap::has(const std::string &key, uint64_t *doc_id) const {
+ }
+ 
+ 
+-Status IDMap::multi_get(const std::vector<std::string> &keys,
++Status IDMap::multi_get(const std::vector<std::string_view> &keys,
+                         std::vector<uint64_t> *doc_ids) const {
+   if (keys.empty()) {
+     doc_ids->clear();
+     return Status::InvalidArgument();
+   }
+ 
+-  std::vector<rocksdb::Slice> slice_keys(keys.begin(), keys.end());
++  std::vector<rocksdb::Slice> slice_keys;
++  slice_keys.reserve(keys.size());
++  for (const auto &key : keys) {
++    slice_keys.emplace_back(key.data(), key.size());
++  }
+   std::vector<rocksdb::PinnableSlice> pinnable_values;
+   pinnable_values.resize(keys.size());
+   std::vector<rocksdb::Status> statuses;
+@@ -211,8 +215,8 @@ Status IDMap::multi_get(const std::vector<std::string> &keys,
+       (*doc_ids)[i] = INVALID_DOC_ID;
+     } else {
+       LOG_ERROR("Failed to get key[%s] from IDMap[%s], code[%d], reason[%s]",
+-                keys[i].c_str(), working_dir_.c_str(), statuses[i].code(),
+-                statuses[i].ToString().c_str());
++                std::string(keys[i]).c_str(), working_dir_.c_str(),
++                statuses[i].code(), statuses[i].ToString().c_str());
+       return Status::InternalError();
+     }
+   }
+@@ -220,7 +224,9 @@ Status IDMap::multi_get(const std::vector<std::string> &keys,
+   if (bulk_mode_) {
+     std::lock_guard lock(pending_mtx_);
+     for (size_t i = 0; i < keys.size(); i++) {
+-      auto it = pending_.find(keys[i]);
++      // C++17 unordered_map has no heterogeneous find; the temporary
++      // string is SSO-cheap for typical pks and this path is bulk-only.
++      auto it = pending_.find(std::string(keys[i]));
+       if (it != pending_.end()) {
+         (*doc_ids)[i] = it->second;
+       }
+diff --git a/src/db/index/common/id_map.h b/src/db/index/common/id_map.h
+index 679490e..c871a6d 100644
+--- a/src/db/index/common/id_map.h
++++ b/src/db/index/common/id_map.h
+@@ -17,6 +17,7 @@
+ #include <memory>
+ #include <mutex>
+ #include <string>
++#include <string_view>
+ #include <unordered_map>
+ #include <vector>
+ #include <zvec/ailego/io/file.h>
+@@ -27,6 +28,18 @@
+ namespace zvec {
+ 
+ 
++// Hash for string keys that also accepts string_view lookups without
++// copying (heterogeneous lookup, C++14 transparent hashing).
++struct TransparentStringHash {
++  using is_transparent = void;
++  size_t operator()(std::string_view v) const noexcept {
++    return std::hash<std::string_view>{}(v);
++  }
++  size_t operator()(const std::string &v) const noexcept {
++    return std::hash<std::string_view>{}(v);
++  }
++};
++
+ class IDMap {
+  public:
+   using Ptr = std::shared_ptr<IDMap>;
+@@ -74,7 +87,7 @@ class IDMap {
+ 
+   bool has(const std::string &key, uint64_t *doc_id = nullptr) const;
+ 
+-  Status multi_get(const std::vector<std::string> &keys,
++  Status multi_get(const std::vector<std::string_view> &keys,
+                    std::vector<uint64_t> *doc_ids) const;
+ 
+   size_t storage_size_in_bytes();
+@@ -105,7 +118,7 @@ class IDMap {
+   static constexpr size_t kBulkPendingLimit = 262144;
+   Status commit_pending();
+   mutable std::mutex pending_mtx_;
+-  std::unordered_map<std::string, uint64_t> pending_;
++  std::unordered_map<std::string, uint64_t, TransparentStringHash> pending_;
+ };
+ 
+ 
+diff --git a/src/db/index/storage/arrow_ipc_writer.cc b/src/db/index/storage/arrow_ipc_writer.cc
+index 747d5a5..ab2d5e8 100644
+--- a/src/db/index/storage/arrow_ipc_writer.cc
++++ b/src/db/index/storage/arrow_ipc_writer.cc
+@@ -199,6 +199,8 @@ arrow::Status ArrowIpcWriter::finalize() {
+   ARROW_RETURN_NOT_OK(writer_->Close());
+   writer_.reset();
+ 
++  // BufferedOutputStream::Close() flushes pending bytes but does not close
++  // the underlying fd; it closes when sink_ is destroyed (reset below).
+   ARROW_RETURN_NOT_OK(sink_->Close());
+   sink_.reset();
+ 
+diff --git a/src/db/index/storage/chunked_file_writer.cc b/src/db/index/storage/chunked_file_writer.cc
+index cce7ff8..d31d800 100644
+--- a/src/db/index/storage/chunked_file_writer.cc
++++ b/src/db/index/storage/chunked_file_writer.cc
+@@ -58,6 +58,7 @@ class IpcChunkedWriter : public ChunkedFileWriter {
+ 
+   arrow::Status close() override {
+     ARROW_RETURN_NOT_OK(writer_->Close());
++    // Buffered Close() flushes; the fd closes when out_file_ is destroyed.
+     return out_file_->Close();
+   }
+ 
+@@ -106,6 +107,7 @@ class ParquetChunkedWriter : public ChunkedFileWriter {
+ 
+   arrow::Status close() override {
+     ARROW_RETURN_NOT_OK(writer_->Close());
++    // Buffered Close() flushes; the fd closes when out_file_ is destroyed.
+     return out_file_->Close();
+   }
+ 
