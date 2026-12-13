@@ -1,0 +1,214 @@
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -7670,6 +7670,127 @@
+       return error_code;)
+ }
+ 
++zvec_error_code_t zvec_collection_group_by_query(
++    const zvec_collection_t *collection,
++    const zvec_group_by_vector_query_t *query,
++    zvec_group_result_t **results, size_t *result_count) {
++  if (!collection || !query || !results || !result_count) {
++    set_last_error(
++        "Invalid arguments: collection, query, results and result_count "
++        "cannot be null");
++    return ZVEC_ERROR_INVALID_ARGUMENT;
++  }
++
++  ZVEC_TRY_RETURN_ERROR(
++      "Exception occurred",
++      auto coll_ptr =
++          reinterpret_cast<const std::shared_ptr<zvec::Collection> *>(
++              collection);
++
++      auto *internal_query =
++          reinterpret_cast<const zvec::GroupByVectorQuery *>(query);
++
++      auto result = (*coll_ptr)->group_by_query(*internal_query);
++      zvec_error_code_t error_code = handle_expected_result(result);
++
++      if (error_code != ZVEC_OK) {
++        *results = nullptr;
++        *result_count = 0;
++        return error_code;
++      }
++
++      const auto &groups = result.value();
++      *result_count = groups.size();
++      if (groups.empty()) {
++        *results = nullptr;
++        return ZVEC_OK;
++      }
++
++      auto *c_results = static_cast<zvec_group_result_t *>(
++          calloc(groups.size(), sizeof(zvec_group_result_t)));
++      if (!c_results) {
++        set_last_error("Failed to allocate memory for group results");
++        *result_count = 0;
++        return ZVEC_ERROR_INTERNAL_ERROR;
++      }
++
++      // On failure, release everything allocated so far. Groups before the
++      // current one are fully built; in the current group only the first
++      // `created_docs` wrappers exist.
++      auto cleanup_partial = [&](size_t built_groups, size_t current_group,
++                                 size_t created_docs) {
++        for (size_t i = 0; i < built_groups; ++i) {
++          for (size_t j = 0; j < c_results[i].doc_count; ++j) {
++            zvec_doc_destroy(c_results[i].docs[j]);
++          }
++          free(c_results[i].docs);
++          free(c_results[i].group_by_value);
++        }
++        if (current_group < groups.size()) {
++          auto &partial = c_results[current_group];
++          for (size_t j = 0; j < created_docs; ++j) {
++            zvec_doc_destroy(partial.docs[j]);
++          }
++          free(partial.docs);
++          free(partial.group_by_value);
++        }
++        free(c_results);
++        *results = nullptr;
++        *result_count = 0;
++      };
++
++      for (size_t i = 0; i < groups.size(); ++i) {
++        auto &c_group = c_results[i];
++        const auto &group = groups[i];
++        c_group.group_by_value = strdup(group.group_by_value_.c_str());
++        c_group.doc_count = group.docs_.size();
++        if (c_group.doc_count > 0) {
++          c_group.docs = static_cast<zvec_doc_t **>(
++              malloc(c_group.doc_count * sizeof(zvec_doc_t *)));
++        }
++        if (!c_group.group_by_value ||
++            (c_group.doc_count > 0 && !c_group.docs)) {
++          cleanup_partial(i, i, 0);
++          set_last_error("Failed to allocate memory for group results");
++          return ZVEC_ERROR_INTERNAL_ERROR;
++        }
++        for (size_t j = 0; j < c_group.doc_count; ++j) {
++          zvec_doc_t *c_doc = zvec_doc_create();
++          if (!c_doc) {
++            cleanup_partial(i, i, j);
++            set_last_error("Failed to create document wrapper");
++            return ZVEC_ERROR_INTERNAL_ERROR;
++          }
++          auto *doc_ptr = reinterpret_cast<zvec::Doc *>(c_doc);
++          *doc_ptr = group.docs_[j];
++          c_group.docs[j] = c_doc;
++        }
++      }
++
++      *results = c_results;
++      return ZVEC_OK;)
++}
++
++void zvec_group_results_free(zvec_group_result_t *results,
++                             size_t result_count) {
++  if (!results) {
++    return;
++  }
++  for (size_t i = 0; i < result_count; ++i) {
++    // Documents still referenced here are owned by the result array and
++    // destroyed with it. Callers that took ownership of the docs detach
++    // the array first (docs == nullptr), so nothing is double-destroyed.
++    if (results[i].docs) {
++      for (size_t j = 0; j < results[i].doc_count; ++j) {
++        zvec_doc_destroy(results[i].docs[j]);
++      }
++      free(results[i].docs);
++    }
++    free(results[i].group_by_value);
++  }
++  free(results);
++}
++
+ zvec_error_code_t zvec_collection_fetch(zvec_collection_t *collection,
+                                     const char *const *pks, size_t pk_count,
+                                     const char *const *output_fields,
+--- a/src/include/zvec/c_api.h
++++ b/src/include/zvec/c_api.h
+@@ -3866,6 +3866,45 @@
+     zvec_doc_t ***results, size_t *result_count);
+ 
+ /**
++ * @brief One group of grouped vector search results.
++ *
++ * Every member is owned by the result array it came from: release the whole
++ * array with zvec_group_results_free() and never free a member on its own.
++ * Callers that take ownership of the documents must first detach the docs
++ * array (set it to NULL after copying the pointers out), as the Rust
++ * bindings do.
++ */
++typedef struct zvec_group_result_t {
++  char *group_by_value;
++  zvec_doc_t **docs;
++  size_t doc_count;
++} zvec_group_result_t;
++
++/**
++ * @brief Grouped vector similarity search
++ * @param collection Collection handle
++ * @param query Group-by query parameters pointer
++ * @param[out] results Returned group result array (released with
++ * zvec_group_results_free)
++ * @param[out] result_count Number of returned groups
++ * @return zvec_error_code_t Error code
++ */
++ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_group_by_query(
++    const zvec_collection_t *collection,
++    const zvec_group_by_vector_query_t *query, zvec_group_result_t **results,
++    size_t *result_count);
++
++/**
++ * @brief Release a group result array from zvec_collection_group_by_query.
++ *
++ * Destroys any documents still referenced by the groups' docs arrays, then
++ * frees the docs arrays, the group_by_value strings and the array itself.
++ * NULL arrays and zero counts are accepted.
++ */
++ZVEC_EXPORT void ZVEC_CALL zvec_group_results_free(
++    zvec_group_result_t *results, size_t result_count);
++
++/**
+  * @brief Fetch documents by primary keys
+  * @param collection Collection handle
+  * @param primary_keys Primary key array
+--- a/src/binding/c/exported_symbols.lds
++++ b/src/binding/c/exported_symbols.lds
+@@ -26,6 +26,7 @@
+     zvec_collection_insert_with_results;
+     zvec_collection_maintenance_plan;
+     zvec_collection_multi_query;
++    zvec_collection_group_by_query;
+     zvec_collection_optimize_segments;
+     zvec_collection_seal;
+     zvec_collection_open;
+@@ -188,6 +189,7 @@
+     zvec_get_version_minor;
+     zvec_get_version_patch;
+     zvec_group_by_vector_query_create;
++    zvec_group_results_free;
+     zvec_group_by_vector_query_destroy;
+     zvec_group_by_vector_query_get_field_name;
+     zvec_group_by_vector_query_get_filter;
+--- a/src/binding/c/exported_symbols.txt
++++ b/src/binding/c/exported_symbols.txt
+@@ -23,6 +23,7 @@
+ _zvec_collection_insert
+ _zvec_collection_insert_with_results
+ _zvec_collection_multi_query
++_zvec_collection_group_by_query
+ _zvec_collection_open
+ _zvec_collection_optimize
+ _zvec_collection_options_create
+@@ -182,6 +183,7 @@
+ _zvec_get_version_minor
+ _zvec_get_version_patch
+ _zvec_group_by_vector_query_create
++_zvec_group_results_free
+ _zvec_group_by_vector_query_destroy
+ _zvec_group_by_vector_query_get_field_name
+ _zvec_group_by_vector_query_get_filter

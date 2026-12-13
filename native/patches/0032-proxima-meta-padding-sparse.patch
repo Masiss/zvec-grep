@@ -1,0 +1,30 @@
+--- a/src/core/framework/index_mapping.cc
++++ b/src/core/framework/index_mapping.cc
+@@ -43,19 +43,14 @@
+ }
+ 
+ static inline bool WritePadding(ailego::File &file, size_t size) {
+-  std::string padding(ailego::MemoryHelper::PageSize(), 0);
+-  for (size_t i = 0, count = size / padding.size(); i < count; ++i) {
+-    if (file.write(padding.data(), padding.size()) != padding.size()) {
+-      return false;
+-    }
+-  }
+-  padding.resize(size % padding.size());
+-  if (padding.size()) {
+-    if (file.write(padding.data(), padding.size()) != padding.size()) {
+-      return false;
+-    }
+-  }
+-  return true;
++  // Advance past the padding without writing zeroes: a sparse hole reads
++  // back as zeroes through both read() and mmap, so the on-disk content is
++  // byte-identical, but no zero pages are allocated or written. This runs
++  // once per index-file creation for the whole segment-meta capacity
++  // (1 MiB by default), which previously cost hundreds of 4 KiB writes of
++  // pure zeroes per index file (W2). The caller writes the footer right
++  // after this call, extending the file to its final size.
++  return file.seek(static_cast<ssize_t>(size), ailego::File::Origin::Current);
+ }
+ 
+ static inline int UnpackMappingSize(ailego::File &file, size_t *len) {
