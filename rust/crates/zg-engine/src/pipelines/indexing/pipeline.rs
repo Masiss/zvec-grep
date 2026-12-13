@@ -335,7 +335,7 @@ pub(crate) async fn get_workspace_index_status(
     signal: Option<CancellationToken>,
     detailed: bool,
 ) -> Result<IndexStats, EngineError> {
-    let stored_files = storage.list_files()?;
+    let stored_files = Arc::new(storage.list_files()?);
     let control = task_control(signal);
     let snapshot = scanner
         .discover(
@@ -347,8 +347,13 @@ pub(crate) async fn get_workspace_index_status(
         )
         .await
         .map_err(map_host_error)?;
-    let (discovered_files, _) =
-        classify_files(workspace, snapshot.files, &stored_files, &control).await?;
+    let (discovered_files, _) = classify_files_shared(
+        workspace,
+        snapshot.files,
+        Arc::clone(&stored_files),
+        &control,
+    )
+    .await?;
     let mut diff = compute_diff(discovered_files, &stored_files);
     if detailed {
         resolve_status_modifications(scanner, &control, &mut diff).await?;
@@ -584,6 +589,7 @@ pub(crate) async fn plan_pass(
             records
         }
     };
+    let existing = Arc::new(existing);
     let scan_started = Instant::now();
     let control = task_control(signal.clone());
     let snapshot = scanner
@@ -599,8 +605,13 @@ pub(crate) async fn plan_pass(
     let tree_digest = full_scope.then(|| super::freshness_probe::digest_of_slice(&snapshot.files));
     // Scanned files are within scope by construction, so the scoped
     // `existing` set above is a superset of what classification can look up.
-    let (scan_result, classification_skips) =
-        classify_files(workspace, snapshot.files, &existing, &control).await?;
+    let (scan_result, classification_skips) = classify_files_shared(
+        workspace,
+        snapshot.files,
+        Arc::clone(&existing),
+        &control,
+    )
+    .await?;
     let (skipped, skipped_counts) = collect_skips(&snapshot.diagnostics, classification_skips);
     let mut scan_result = scope.filter_scanned(root, scan_result);
     if resolve_ids {
@@ -3090,14 +3101,27 @@ pub(crate) fn host_root(workspace: &Workspace) -> Result<RootSpec, EngineError> 
     ScanPolicy::root_spec(workspace.source_root(), workspace.scan())
 }
 
+#[cfg(test)]
 async fn classify_files(
     workspace: &Workspace,
     files: Vec<DiscoveredFile>,
     stored: &[FileRecord],
     control: &TaskControl,
 ) -> Result<(Vec<ScannedFile>, Vec<SkippedFile>), EngineError> {
+    classify_files_shared(workspace, files, Arc::new(stored.to_vec()), control).await
+}
+
+/// F10: production callers hand ownership of the freshly listed stored-file
+/// table to the blocking task via `Arc` (cloning the handle for their own
+/// later diff/pending scans) instead of copying the whole table a second
+/// time purely to satisfy `spawn_blocking`'s `'static` bound.
+async fn classify_files_shared(
+    workspace: &Workspace,
+    files: Vec<DiscoveredFile>,
+    stored: Arc<Vec<FileRecord>>,
+    control: &TaskControl,
+) -> Result<(Vec<ScannedFile>, Vec<SkippedFile>), EngineError> {
     let workspace = workspace.clone();
-    let stored = stored.to_vec();
     let signal = control.cancellation.clone();
     tokio::task::spawn_blocking(move || {
         let mut skipped = Vec::new();

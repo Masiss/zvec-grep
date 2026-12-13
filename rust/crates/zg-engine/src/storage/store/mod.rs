@@ -2151,20 +2151,31 @@ fn load_search_hits(
     state: &StoreState,
     hits: &[StorageSearchHit],
 ) -> EngineResult<StoredSearchData> {
-    let entity_ids = hits
-        .iter()
-        .map(|hit| hit.entity_id.clone())
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    let file_ids = hits
-        .iter()
-        .map(|hit| hit.file_id)
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
+    // Dedup by borrowed identity first so a repeated hit entity costs no
+    // `EntityId` clone; only first sightings are owned for the fetch.
+    let mut seen_entities = HashSet::new();
+    let mut entity_ids = Vec::new();
+    for hit in hits {
+        if seen_entities.insert(&hit.entity_id) {
+            entity_ids.push(hit.entity_id.clone());
+        }
+    }
+    let mut seen_files = HashSet::new();
+    let mut file_ids = Vec::new();
+    for hit in hits {
+        if seen_files.insert(hit.file_id) {
+            file_ids.push(hit.file_id);
+        }
+    }
     let stored_entities = state.entities.fetch(&entity_ids)?;
-    let files = state.files.fetch(&file_ids)?;
+    // One shared `Arc<FileRecord>` per distinct file (F11), instead of a
+    // full clone for every entity that references the file.
+    let files = state
+        .files
+        .fetch(&file_ids)?
+        .into_iter()
+        .map(|(id, file)| (id, Arc::new(file)))
+        .collect::<HashMap<_, _>>();
     let mut entities = HashMap::new();
     let mut fragments = HashMap::new();
     for entity in stored_entities.into_values() {
@@ -2184,7 +2195,7 @@ fn load_search_hits(
             entity.id().clone(),
             StoredEntity {
                 entity,
-                file: file.clone(),
+                file: Arc::clone(file),
             },
         );
     }

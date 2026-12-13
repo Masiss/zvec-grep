@@ -1912,7 +1912,7 @@ fn relocated_storage_preserves_identity_and_updates_only_the_snapshot() {
     assert_eq!(hits.len(), 1);
     let stored = writer.load_search_hits(&hits).expect("entity");
     assert_eq!(stored.entities[entry.entity.id()].entity, entry.entity);
-    let mut refreshed = stored.entities[entry.entity.id()].file.clone();
+    let mut refreshed = (*stored.entities[entry.entity.id()].file).clone();
     refreshed
         .set_snapshot(FileSnapshot {
             modified_epoch_ms: Some(123_456),
@@ -1923,7 +1923,7 @@ fn relocated_storage_preserves_identity_and_updates_only_the_snapshot() {
         .update_file_snapshot(&refreshed)
         .expect("refresh timestamp");
     let updated = writer.load_search_hits(&hits).expect("preserved entity");
-    assert_eq!(updated.entities[entry.entity.id()].file, refreshed);
+    assert_eq!(*updated.entities[entry.entity.id()].file, refreshed);
     assert_eq!(updated.entities[entry.entity.id()].entity, entry.entity);
     assert_eq!(
         writer.list_file_attributes().expect("attributes")[0].modified_epoch_ms,
@@ -1946,7 +1946,7 @@ fn relocated_storage_preserves_identity_and_updates_only_the_snapshot() {
         .expect("different size");
     assert!(writer.update_file_snapshot(&changed).is_err());
     assert_eq!(
-        writer.load_search_hits(&hits).expect("unchanged").entities[entry.entity.id()].file,
+        *writer.load_search_hits(&hits).expect("unchanged").entities[entry.entity.id()].file,
         refreshed
     );
     let next = writer

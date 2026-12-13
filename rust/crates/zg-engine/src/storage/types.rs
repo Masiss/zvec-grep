@@ -3,6 +3,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use crate::domain::{
@@ -41,7 +42,10 @@ impl WorkspaceIndexStorageOptions {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct StoredEntity {
     pub entity: Entity,
-    pub file: FileRecord,
+    // Shared across every hit entity of the same file (F11): one
+    // `Arc::new` per distinct file in `load_search_hits` instead of a
+    // full `FileRecord` clone per entity.
+    pub file: Arc<FileRecord>,
 }
 
 /// Canonical definition metadata for resolution, without source bodies or fragments.

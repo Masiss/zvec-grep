@@ -821,7 +821,7 @@ fn load_fragment_candidates(
         }
         loaded.push(SearchHit {
             entity: stored.entity.clone(),
-            file: stored.file.clone(),
+            file: (*stored.file).clone(),
             evidence: vec![SearchEvidence {
                 fragment: fragment.clone(),
             }],
@@ -945,7 +945,7 @@ fn candidate_to_hit(
     }
     Ok(Some(SearchHit {
         entity: stored.entity,
-        file: stored.file,
+        file: (*stored.file).clone(),
         evidence: loaded_evidence,
         rank: candidate.rank,
         score: candidate.score,
@@ -2636,7 +2636,7 @@ mod tests {
         StoredEntity {
             entity: Entity::new(id, file.id(), source_range, content, None, vec![fragment])
                 .expect("entity"),
-            file: file.clone(),
+            file: Arc::new(file.clone()),
         }
     }
 

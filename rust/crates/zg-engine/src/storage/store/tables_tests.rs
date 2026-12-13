@@ -728,7 +728,7 @@ fn stores_shared_metadata_once_and_filters_windows_by_owner_fields() {
         .expect("selected window details");
     assert_eq!(loaded.entities.len(), 1);
     assert_eq!(loaded.entities[owner.id()].entity, *owner);
-    assert_eq!(loaded.entities[owner.id()].file, source);
+    assert_eq!(*loaded.entities[owner.id()].file, source);
     assert_eq!(
         loaded.fragments[entities[0].fragments()[1].id.as_str()],
         entities[0].fragments()[1]
