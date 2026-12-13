@@ -17,7 +17,6 @@ pub fn finalize_refresh(request: &mut ContextOptions, server: bool) {
     }
 }
 
-
 pub(crate) fn context_refresh_policy(
     mode: ClientMode,
     refresh: Option<RefreshMode>,
@@ -34,4 +33,3 @@ pub(crate) fn context_refresh_policy(
         _ => RefreshPolicy::Background,
     }
 }
-

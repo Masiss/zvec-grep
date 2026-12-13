@@ -2,6 +2,7 @@
 
 mod budget;
 mod clean_scan;
+mod embedding_control;
 mod freshness;
 mod freshness_probe;
 mod input_budget;
