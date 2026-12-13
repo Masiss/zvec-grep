@@ -3,7 +3,10 @@
 use super::*;
 
 impl CommitSink {
-    pub(in crate::pipelines::indexing) fn new(mode: CommitMode, storage_arc: Option<Arc<dyn IndexStorage>>) -> Self {
+    pub(in crate::pipelines::indexing) fn new(
+        mode: CommitMode,
+        storage_arc: Option<Arc<dyn IndexStorage>>,
+    ) -> Self {
         Self {
             mode,
             queue: Vec::new(),
@@ -136,9 +139,7 @@ impl CommitSink {
         if let Some(storage_arc) = &self.storage_arc {
             let storage_arc = Arc::clone(storage_arc);
             let handle =
-                tokio::task::spawn_blocking(move || {
-                    commit_bulk_files(&*storage_arc, commits)
-                });
+                tokio::task::spawn_blocking(move || commit_bulk_files(&*storage_arc, commits));
             self.in_flight.push_back(InFlightFlush {
                 handle,
                 files,
@@ -296,6 +297,4 @@ impl CommitSink {
         }
         Ok(())
     }
-
 }
-

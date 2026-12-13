@@ -9,7 +9,10 @@ use zg_host_native::{DiscoveredFile, TaskControl, WorkspaceScannerPort};
 use crate::domain::{FileFormat, FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath};
 use crate::{EngineError, utils::sha256};
 
-use super::pipeline::{IndexingContext, read_source, throw_if_cancelled};
+// Direct sources, not the `pipeline` coordinator re-exports: planning is a
+// lower layer than the pass coordinator, so it must not depend on it (G5).
+use super::entry::IndexingContext;
+use super::pipeline::helpers::{read_source, throw_if_cancelled};
 use super::storage::{FileCommit, IndexStorage};
 
 #[derive(Default)]
@@ -75,9 +78,7 @@ pub(super) fn delete_stale_files(
         throw_if_cancelled(context.signal.as_ref())?;
         context
             .storage
-            .commit_one(FileCommit::Delete {
-                file_id: file.id(),
-            })
+            .commit_one(FileCommit::Delete { file_id: file.id() })
             .map_err(|error| {
                 EngineError::storage_failure(format!(
                     "delete stale file {}: {error}",
@@ -226,9 +227,7 @@ mod tests {
 
     use zg_host_native::DiscoveredFile;
 
-    use crate::domain::{
-        FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath,
-    };
+    use crate::domain::{FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath};
 
     use super::{ScannedFile, compute_diff};
 

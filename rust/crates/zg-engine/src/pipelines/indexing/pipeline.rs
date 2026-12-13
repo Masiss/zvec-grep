@@ -1012,7 +1012,7 @@ pub(super) fn describe_files(files: &[PreparedFile]) -> String {
     }
 }
 
-mod helpers;
+pub(super) mod helpers;
 pub(crate) use helpers::*;
 
 #[cfg(test)]
