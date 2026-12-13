@@ -104,12 +104,16 @@ impl WorkspaceIndexService {
         if options.require_existing_index && !layout.has_manifest()? {
             return Err(missing_refresh_index(&requested_root));
         }
-        let home_lock = Arc::new(
+        let mut home_lock = Arc::new(
             LockWait::new(options.signal.as_ref(), options.lock_timeout_ms)?
                 .acquire(
                     &requested_root,
                     &layout,
-                    LockMode::Exclusive,
+                    if options.rebuild {
+                        LockMode::Rebuild
+                    } else {
+                        LockMode::Exclusive
+                    },
                     if options.rebuild {
                         "index.rebuild"
                     } else {
@@ -299,6 +303,17 @@ impl WorkspaceIndexService {
                 preflight_rebuild(layout.storage_dir(), active.layout().index_dir())?;
             }
             prepare_build(&workspace)?;
+            if options.rebuild {
+                // Staging is prepared: release the workspace/read-cache
+                // barrier so readers can keep reading the previously
+                // published generation while the new one builds (P2).
+                // Writer intent stays held exclusively (LockMode::Rebuild);
+                // the barrier is re-acquired before publication below.
+                let guard = Arc::get_mut(&mut home_lock).ok_or_else(|| {
+                    EngineError::internal("index home lock is unexpectedly shared before staging")
+                })?;
+                guard.release_workspace_barrier();
+            }
         }
         // Freshness sidecar: bracket the pass with metadata captures. The
         // sidecar is only renewed when the tree is identical on both sides,
@@ -354,13 +369,12 @@ impl WorkspaceIndexService {
         // skip its full-tree discovery entirely when that write cannot
         // happen (no pre-pass digest, or failed/pending files).
         let failed_or_pending = indexed.files_failed > 0 || indexed.files_pending > 0;
-        let freshness_after = if (plan_digest.is_some() || freshness_before.is_some())
-            && !failed_or_pending
-        {
-            freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await
-        } else {
-            None
-        };
+        let freshness_after =
+            if (plan_digest.is_some() || freshness_before.is_some()) && !failed_or_pending {
+                freshness_probe::capture(&self.scanner, &workspace, options.signal.clone()).await
+            } else {
+                None
+            };
         freshness_probe::write_if_settled(
             workspace.layout(),
             &workspace,
@@ -369,6 +383,18 @@ impl WorkspaceIndexService {
             freshness_after.as_ref(),
             failed_or_pending,
         );
+        // A rebuild released the workspace barrier for staging; re-acquire
+        // it before the publication swap so admitted readers drain first
+        // and no reader can observe a partially swapped index directory.
+        let _publish_barrier = if options.rebuild {
+            Some(
+                LockWait::new(options.signal.as_ref(), options.lock_timeout_ms)?
+                    .acquire_publish_barrier(&layout, "index.publish")
+                    .await?,
+            )
+        } else {
+            None
+        };
         publish_index_state(
             workspace,
             rebuilding,
@@ -523,7 +549,6 @@ impl WorkspaceIndexService {
             _ => Ok(()),
         }
     }
-
 }
 
 impl Default for WorkspaceIndexService {

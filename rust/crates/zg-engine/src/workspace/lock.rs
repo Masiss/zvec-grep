@@ -25,6 +25,14 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) enum LockMode {
     Shared,
     Exclusive,
+    /// A rebuild writer. Writer intent is held **exclusively** for the whole
+    /// pass so other writers (incremental, maintain, drop, a second rebuild)
+    /// queue on intent, but the workspace/read-cache barrier is held only
+    /// outside the staging phase and released while the new generation is
+    /// built in the staged directory. Readers are then admitted against the
+    /// previously published generation (see `try_acquire_workspace_read`),
+    /// and the barrier is re-acquired before publication swaps directories.
+    Rebuild,
 }
 
 #[derive(Debug)]
@@ -32,10 +40,26 @@ pub(crate) struct LockGuard {
     // Release the cache barrier before allowing new workspace readers.
     _read_cache: Option<File>,
     // Closing the file releases the lock. Keep its path in place so every
-    // process continues to lock the same file.
-    _file: File,
+    // process continues to lock the same file. Optional so a rebuild writer
+    // can release the workspace barrier during staging while keeping intent.
+    _file: Option<File>,
     // Keep writer intent until both residency and the workspace lock are released.
     _intent: Option<File>,
+}
+
+impl LockGuard {
+    /// Release the read-cache and workspace barriers, keeping writer intent.
+    ///
+    /// Release order mirrors guard drop order (cache barrier first). Used by
+    /// a rebuild writer once its staged build has been prepared: readers may
+    /// then be admitted against the previously published generation, while
+    /// other writers still queue on the exclusively held intent lock. The
+    /// barrier is re-acquired before publication via
+    /// [`LockWait::acquire_publish_barrier`].
+    pub(crate) fn release_workspace_barrier(&mut self) {
+        drop(self._read_cache.take());
+        drop(self._file.take());
+    }
 }
 
 pub(crate) fn try_acquire_file_lock(
@@ -46,7 +70,7 @@ pub(crate) fn try_acquire_file_lock(
     let file = open_lock_file(lock_path, operation)?;
     let result = match mode {
         LockMode::Shared => file.try_lock_shared(),
-        LockMode::Exclusive => file.try_lock(),
+        LockMode::Exclusive | LockMode::Rebuild => file.try_lock(),
     };
     result.map_err(|error| match error {
         TryLockError::WouldBlock => EngineError::resource_busy(format!(
@@ -62,7 +86,7 @@ pub(crate) fn try_acquire_file_lock(
         ),
     })?;
     Ok(LockGuard {
-        _file: file,
+        _file: Some(file),
         _read_cache: None,
         _intent: None,
     })
@@ -158,9 +182,17 @@ impl<'a> LockWait<'a> {
         check_workspace_parent(storage_dir, operation)?;
         // Writers share an intent lock while queued and while writing. Readers
         // need it exclusively only during admission, so active readers can drain
-        // without a stream of new readers overtaking a waiting writer.
+        // without a stream of new readers overtaking a waiting writer. A
+        // rebuild writer instead holds intent exclusively for the whole pass
+        // so it can drop the workspace barrier during staging (P2) without
+        // letting another writer slip into the published generation.
         let intent = open_lock_file(layout.write_intent_lock_path(), operation)?;
-        self.acquire_file(&intent, storage_dir, LockMode::Shared, operation)
+        let intent_mode = if mode == LockMode::Rebuild {
+            LockMode::Exclusive
+        } else {
+            LockMode::Shared
+        };
+        self.acquire_file(&intent, storage_dir, intent_mode, operation)
             .await?;
         let file = open_lock_file(layout.workspace_lock_path(), operation)?;
         self.acquire_file(&file, storage_dir, LockMode::Exclusive, operation)
@@ -172,8 +204,36 @@ impl<'a> LockWait<'a> {
             .await?;
         Ok(LockGuard {
             _read_cache: Some(residency),
-            _file: file,
+            _file: Some(file),
             _intent: Some(intent),
+        })
+    }
+
+    /// Re-acquire the workspace + read-cache barrier for the publication swap
+    /// of a rebuild pass that released it for staging. The caller must still
+    /// hold writer intent (exclusively, via [`LockMode::Rebuild`]) so no
+    /// other writer can enter between staging and publication. Active readers
+    /// admitted against the published generation drain first, exactly as at
+    /// pass start; the returned guard carries no intent of its own.
+    pub(crate) async fn acquire_publish_barrier(
+        &self,
+        layout: &WorkspaceLayout,
+        operation: &str,
+    ) -> Result<LockGuard, EngineError> {
+        let storage_dir = layout.storage_dir();
+        self.check_cancelled()?;
+        check_workspace_parent(storage_dir, operation)?;
+        let file = open_lock_file(layout.workspace_lock_path(), operation)?;
+        self.acquire_file(&file, storage_dir, LockMode::Exclusive, operation)
+            .await?;
+        crate::storage::read_session::release_for_write(layout.storage_dir());
+        let residency = open_lock_file(layout.read_cache_lock_path(), operation)?;
+        self.acquire_file(&residency, storage_dir, LockMode::Exclusive, operation)
+            .await?;
+        Ok(LockGuard {
+            _read_cache: Some(residency),
+            _file: Some(file),
+            _intent: None,
         })
     }
 
@@ -203,6 +263,24 @@ pub(crate) fn try_acquire_workspace_read(
     check_workspace_parent(layout.storage_dir(), operation)?;
     let intent = open_lock_file(layout.write_intent_lock_path(), operation)?;
     if !try_lock_handle(&intent, LockMode::Exclusive)? {
+        // A writer holds intent. If it is a rebuild still staging its new
+        // generation, the previously published generation is intact and
+        // readable: admit a shared workspace lock against it (P2). The
+        // rebuild writer re-acquires the workspace barrier exclusively
+        // before publishing, so admitted readers drain before any directory
+        // swap. Incremental writers hold the workspace lock exclusively for
+        // their whole pass, so this probe still fails for them, as does any
+        // state that is not a clean staging build.
+        if index::rebuild_staging_published(layout) {
+            let file = open_lock_file(layout.workspace_lock_path(), operation)?;
+            if try_lock_handle(&file, LockMode::Shared)? {
+                return Ok(Some(LockGuard {
+                    _read_cache: None,
+                    _file: Some(file),
+                    _intent: None,
+                }));
+            }
+        }
         return Ok(None);
     }
     let file = open_lock_file(layout.workspace_lock_path(), operation)?;
@@ -217,7 +295,7 @@ pub(crate) fn try_acquire_workspace_read(
     }
     Ok(Some(LockGuard {
         _read_cache: None,
-        _file: file,
+        _file: Some(file),
         _intent: None,
     }))
 }
@@ -265,7 +343,7 @@ fn try_recover_publication(
 fn try_lock_handle(file: &File, mode: LockMode) -> Result<bool, EngineError> {
     match match mode {
         LockMode::Shared => file.try_lock_shared(),
-        LockMode::Exclusive => file.try_lock(),
+        LockMode::Exclusive | LockMode::Rebuild => file.try_lock(),
     } {
         Ok(()) => Ok(true),
         Err(TryLockError::WouldBlock) => Ok(false),
@@ -344,7 +422,7 @@ pub(crate) fn acquire_workspace_lock(
 ) -> Result<LockGuard, EngineError> {
     check_workspace_parent(layout.storage_dir(), operation)?;
     let lock = try_acquire_file_lock(layout.workspace_lock_path(), mode, operation)?;
-    if matches!(mode, LockMode::Exclusive) {
+    if matches!(mode, LockMode::Exclusive | LockMode::Rebuild) {
         crate::storage::read_session::release_for_write(layout.storage_dir());
         let cache_path = layout.read_cache_lock_path();
         let cache_lock = open_lock_file(cache_path, operation)?;

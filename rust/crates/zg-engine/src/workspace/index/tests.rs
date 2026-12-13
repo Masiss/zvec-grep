@@ -201,6 +201,165 @@
         assert!(!active.layout().has_build_record().expect("build record"));
     }
 
+    #[tokio::test]
+    async fn readers_read_published_generation_while_rebuild_stages() {
+        use std::time::Duration;
+
+        use crate::workspace::lock::{LockMode, LockWait};
+
+        let directory = tempdir().expect("workspace");
+        let active = manifest(directory.path());
+        write_active(&active);
+        let build = stage(&active);
+        let layout = active.layout().clone();
+        let mut writer = LockWait::new(None, Some(5_000))
+            .expect("wait")
+            .acquire(
+                active.source_root(),
+                &layout,
+                LockMode::Rebuild,
+                "test.rebuild",
+            )
+            .await
+            .expect("rebuild writer");
+        // The workspace barrier is still exclusive before staging starts.
+        assert!(
+            crate::workspace::lock::try_acquire_workspace_read(
+                active.source_root(),
+                &layout,
+                "test.query",
+            )
+            .expect("probe")
+            .is_none()
+        );
+        writer.release_workspace_barrier();
+        let reader = crate::workspace::lock::try_acquire_workspace_read(
+            active.source_root(),
+            &layout,
+            "test.query",
+        )
+        .expect("probe")
+        .expect("staging reader admitted against the published generation");
+        assert!(layout.index_dir().join("old").exists());
+
+        // The publish barrier waits for the admitted reader to drain.
+        let barrier = tokio::spawn({
+            let layout = layout.clone();
+            async move {
+                LockWait::new(None, Some(5_000))
+                    .expect("wait")
+                    .acquire_publish_barrier(&layout, "test.publish")
+                    .await
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        assert!(
+            !barrier.is_finished(),
+            "publish barrier must wait for active readers"
+        );
+        drop(reader);
+        let _barrier = barrier
+            .await
+            .expect("barrier task")
+            .expect("publish barrier acquired after drain");
+        assert!(layout.index_dir().join("old").exists());
+        let _ = build;
+    }
+
+    #[tokio::test]
+    async fn readers_not_admitted_while_publishing_or_writing_incrementally() {
+        use crate::workspace::lock::{LockMode, LockWait};
+
+        // Publication in progress: the staging fallback must not admit.
+        {
+            let directory = tempdir().expect("workspace");
+            let active = manifest(directory.path());
+            write_active(&active);
+            let build = stage(&active);
+            begin_publication(&build).expect("commit marker");
+            let layout = active.layout().clone();
+            let mut writer = LockWait::new(None, Some(5_000))
+                .expect("wait")
+                .acquire(
+                    active.source_root(),
+                    &layout,
+                    LockMode::Rebuild,
+                    "test.rebuild",
+                )
+                .await
+                .expect("rebuild writer");
+            writer.release_workspace_barrier();
+            assert!(
+                crate::workspace::lock::try_acquire_workspace_read(
+                    active.source_root(),
+                    &layout,
+                    "test.query",
+                )
+                .expect("probe")
+                .is_none(),
+                "publishing must not admit staging readers"
+            );
+        }
+
+        // Incremental writer: full exclusive barrier even if a staging
+        // record happens to be present.
+        {
+            let directory = tempdir().expect("workspace");
+            let active = manifest(directory.path());
+            write_active(&active);
+            let _build = stage(&active);
+            let layout = active.layout().clone();
+            let _writer = LockWait::new(None, Some(5_000))
+                .expect("wait")
+                .acquire(
+                    active.source_root(),
+                    &layout,
+                    LockMode::Exclusive,
+                    "test.index",
+                )
+                .await
+                .expect("incremental writer");
+            assert!(
+                crate::workspace::lock::try_acquire_workspace_read(
+                    active.source_root(),
+                    &layout,
+                    "test.query",
+                )
+                .expect("probe")
+                .is_none()
+            );
+        }
+
+        // First build: no published generation to read.
+        {
+            let directory = tempdir().expect("workspace");
+            let active = manifest(directory.path());
+            let _build = stage(&active);
+            let layout = active.layout().clone();
+            let mut writer = LockWait::new(None, Some(5_000))
+                .expect("wait")
+                .acquire(
+                    active.source_root(),
+                    &layout,
+                    LockMode::Rebuild,
+                    "test.rebuild",
+                )
+                .await
+                .expect("rebuild writer");
+            writer.release_workspace_barrier();
+            assert!(
+                crate::workspace::lock::try_acquire_workspace_read(
+                    active.source_root(),
+                    &layout,
+                    "test.query",
+                )
+                .expect("probe")
+                .is_none(),
+                "first build has no published generation for readers"
+            );
+        }
+    }
+
     #[test]
     fn recovery_can_itself_be_interrupted_after_restoring_the_old_directory() {
         let directory = tempdir().expect("workspace");
