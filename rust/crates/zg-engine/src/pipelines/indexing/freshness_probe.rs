@@ -43,7 +43,11 @@ struct FreshnessSidecar {
 }
 
 /// The digest and count of one discovered tree, or `None` when the walk fails.
-pub(crate) type TreeDigest = (usize, String);
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct TreeDigest {
+    pub(super) file_count: usize,
+    pub(super) digest: String,
+}
 
 /// A stat-only walk of the workspace tree, reduced to the same three facts per
 /// file the diff compares. Discovery applies the workspace scan rules, so the
@@ -90,7 +94,10 @@ pub(crate) fn digest_of_slice(files: &[DiscoveredFile]) -> TreeDigest {
         canonical.push_str(&file.modified_epoch_ms.unwrap_or_default().to_string());
         canonical.push('\n');
     }
-    (files.len(), sha256_hex(canonical.as_bytes()))
+    TreeDigest {
+        file_count: files.len(),
+        digest: sha256_hex(canonical.as_bytes()),
+    }
 }
 
 fn scan_fingerprint(workspace: &Workspace) -> String {
@@ -130,8 +137,8 @@ pub(super) fn write_if_settled(
         storage_generation: workspace.storage_generation().map(ToOwned::to_owned),
         updated_time,
         scan_fingerprint: scan_fingerprint(workspace),
-        file_count: after.0,
-        digest: after.1.clone(),
+        file_count: after.file_count,
+        digest: after.digest.clone(),
     };
     let Ok(bytes) = serde_json::to_vec(&sidecar) else {
         return;
@@ -168,7 +175,7 @@ pub(super) async fn proves_unchanged(
         return false;
     }
     match capture(scanner, workspace, signal).await {
-        Some((count, digest)) => count == sidecar.file_count && digest == sidecar.digest,
+        Some(digest) => digest.file_count == sidecar.file_count && digest.digest == sidecar.digest,
         None => false,
     }
 }

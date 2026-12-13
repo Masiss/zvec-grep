@@ -12,7 +12,8 @@ use tokio_util::sync::CancellationToken;
 use zg_host_native::NativeScanner;
 
 use super::freshness::{
-    Action, Freshness, ManifestEvidence, PendingWork, Request, SourceEvidence, StorageEvidence,
+    Action, FreshnessEvidence, ManifestEvidence, PendingWork, Request, SourceEvidence,
+    StorageEvidence,
 };
 use super::freshness_probe;
 use super::resource_profile;
@@ -204,7 +205,7 @@ impl WorkspaceIndexService {
         // `pending` needs recovery to have run, and recovery is chosen below, so
         // the first decision leaves it unsettled. That cannot change the outcomes
         // it is used for: `Skip` and `RebuildThenPass` never read `pending`.
-        let freshness = Freshness {
+        let freshness = FreshnessEvidence {
             manifest,
             source: plan.source_evidence(),
             storage,
@@ -273,7 +274,7 @@ impl WorkspaceIndexService {
         } else {
             PendingWork::Settled
         };
-        let action = Freshness {
+        let action = FreshnessEvidence {
             pending,
             ..freshness
         }
@@ -1155,7 +1156,7 @@ fn begin_clean_scan(
             "indexing was cancelled before clean-scan verification",
         ));
     }
-    let eligible = clean_scan::eligible(options)
+    let eligible = clean_scan::eligible(options).eligible
         && existing.is_none_or(|workspace| !workspace.scan().follow_symlinks());
     let mut source_before = None;
     let mut source_checked = false;
@@ -2175,8 +2176,9 @@ mod tests {
         moved: &Path,
         before: &Workspace,
     ) -> (Workspace, bool) {
-        let clean_scan_supported = super::clean_scan::eligible(&IndexOptions::default())
-            && !before.scan().follow_symlinks();
+        let clean_scan_supported =
+            super::clean_scan::eligible(&IndexOptions::default()).eligible
+                && !before.scan().follow_symlinks();
         service
             .index(
                 models,

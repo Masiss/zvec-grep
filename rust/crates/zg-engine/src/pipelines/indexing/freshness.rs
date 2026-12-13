@@ -12,7 +12,7 @@
 ///
 /// There is no "incompatible" variant: an unusable manifest fails closed in
 /// workspace selection, before any freshness decision is taken, so it cannot
-/// reach [`Freshness::next_action`].
+/// reach [`FreshnessEvidence::next_action`].
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) enum ManifestEvidence {
     /// No manifest, or indexing is not enabled: nothing is published yet.
@@ -59,9 +59,12 @@ pub(super) enum PendingWork {
     Settled,
 }
 
-/// One run's four independent observations.
+/// One run's four independent observations: manifest, source, storage and
+/// pending work. Each field answers its own question (see the per-evidence
+/// docs above); the struct only carries them side by side so the single
+/// decision in [`FreshnessEvidence::next_action`] can consult each one.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(super) struct Freshness {
+pub(super) struct FreshnessEvidence {
     pub manifest: ManifestEvidence,
     pub source: SourceEvidence,
     pub storage: StorageEvidence,
@@ -88,7 +91,7 @@ pub(super) struct Request {
     pub rebuild: bool,
 }
 
-impl Freshness {
+impl FreshnessEvidence {
     /// The single decision. Order matters and is the contract:
     ///
     /// 1. A recognised corruption overrides everything except an explicit
@@ -126,8 +129,8 @@ impl Freshness {
 mod tests {
     use super::*;
 
-    fn current() -> Freshness {
-        Freshness {
+    fn current() -> FreshnessEvidence {
+        FreshnessEvidence {
             manifest: ManifestEvidence::Current,
             source: SourceEvidence::NotArmed,
             storage: StorageEvidence::Verified,
@@ -200,6 +203,161 @@ mod tests {
             current().next_action(Request { rebuild: true }),
             Action::RebuildThenPass
         );
+    }
+
+    /// The whole decision as a table over the four evidences. Each row pins
+    /// one evidence answering only its own question: a verified storage
+    /// never substitutes for a manifest, a clean-scan hit never substitutes
+    /// for verified storage, and settled pending work never substitutes for
+    /// an unchanged source.
+    #[test]
+    fn decision_table() {
+        use ManifestEvidence::{Current, Missing};
+        use PendingWork::{Owed, Settled};
+        use SourceEvidence::{Changed, NotArmed, Unchanged};
+        use StorageEvidence::{Even, Unusable, Verified};
+
+        let cases: [(&str, FreshnessEvidence, bool, Action); 12] = [
+            (
+                "verified storage does not prove a manifest exists",
+                FreshnessEvidence {
+                    manifest: Missing,
+                    source: NotArmed,
+                    storage: Verified,
+                    pending: Settled,
+                },
+                false,
+                Action::Pass,
+            ),
+            (
+                "a clean-scan hit does not prove the manifest is current",
+                FreshnessEvidence {
+                    manifest: Missing,
+                    source: Unchanged,
+                    storage: Verified,
+                    pending: Settled,
+                },
+                false,
+                Action::Pass,
+            ),
+            (
+                "a clean-scan hit skips even with work owed and storage unverified",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: Unchanged,
+                    storage: Even,
+                    pending: Owed,
+                },
+                false,
+                Action::Skip,
+            ),
+            (
+                "recognized corruption overrides a clean-scan hit",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: Unchanged,
+                    storage: Unusable("bad header".to_owned()),
+                    pending: Settled,
+                },
+                false,
+                Action::RebuildThenPass,
+            ),
+            (
+                "a changed source never attempts the no-op pass",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: Changed,
+                    storage: Verified,
+                    pending: Settled,
+                },
+                false,
+                Action::Pass,
+            ),
+            (
+                "current, settled and not armed may attempt the no-op pass",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: NotArmed,
+                    storage: Verified,
+                    pending: Settled,
+                },
+                false,
+                Action::TryNoopPass,
+            ),
+            (
+                "unverified storage does not block the no-op attempt itself",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: NotArmed,
+                    storage: Even,
+                    pending: Settled,
+                },
+                false,
+                Action::TryNoopPass,
+            ),
+            (
+                "owed work blocks the no-op pass, not the decision to rebuild",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: NotArmed,
+                    storage: Verified,
+                    pending: Owed,
+                },
+                false,
+                Action::Pass,
+            ),
+            (
+                "corruption rebuilds even when work is owed",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: NotArmed,
+                    storage: Unusable("bad header".to_owned()),
+                    pending: Owed,
+                },
+                false,
+                Action::RebuildThenPass,
+            ),
+            (
+                "an explicit rebuild overrides a clean-scan hit",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: Unchanged,
+                    storage: Verified,
+                    pending: Settled,
+                },
+                true,
+                Action::RebuildThenPass,
+            ),
+            (
+                "nothing current, nothing proven: plain pass",
+                FreshnessEvidence {
+                    manifest: Missing,
+                    source: Changed,
+                    storage: Even,
+                    pending: Owed,
+                },
+                false,
+                Action::Pass,
+            ),
+            (
+                "corruption rebuilds even when the source changed",
+                FreshnessEvidence {
+                    manifest: Current,
+                    source: Changed,
+                    storage: Unusable("bad header".to_owned()),
+                    pending: Settled,
+                },
+                false,
+                Action::RebuildThenPass,
+            ),
+        ];
+        for (name, evidence, rebuild, expected) in cases {
+            assert_eq!(
+                evidence.next_action(Request { rebuild }),
+                expected,
+                "{name} (rebuild={rebuild})"
+            );
+        }
     }
 
     #[test]

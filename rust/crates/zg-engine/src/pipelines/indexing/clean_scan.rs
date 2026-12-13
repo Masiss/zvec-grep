@@ -399,25 +399,123 @@ fn read(home: &Path) -> Option<Snapshot> {
     (snapshot.version == VERSION).then_some(snapshot)
 }
 
-pub(crate) fn eligible(options: &IndexOptions) -> bool {
-    cfg!(all(
+/// Why the clean-scan fast path is not applicable to a run. One variant per
+/// disqualifying condition in [`eligible`], in the order they are checked:
+/// the first failing condition is the reported reason.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum CleanScanIneligibility {
+    /// The platform cannot run the clean-scan comparison.
+    UnsupportedPlatform,
+    /// The run rebuilds from empty storage.
+    RebuildRequested,
+    /// The run resets saved scan rules.
+    ResetPathsRequested,
+    /// The run carries explicit watcher changes.
+    ExplicitChanges,
+    /// The run changes the scan rules.
+    CustomScanRules,
+    /// The run selects an embedding model.
+    EmbeddingConfigured,
+    /// The run overrides embedding concurrency.
+    EmbeddingConcurrencyConfigured,
+    /// The run allows remote embedding.
+    RemoteAllowed,
+    /// The run authorizes remote destinations.
+    AuthorizedRemoteDestinations,
+    /// The run saves a remote API key.
+    SavedApiKey,
+    /// The run supplies a runtime-only API key.
+    RuntimeApiKey,
+    /// The run selects a remote endpoint.
+    EndpointConfigured,
+    /// The run updates the saved device preference.
+    DeviceConfigured,
+    /// The run supplies a runtime-only device override.
+    RuntimeDeviceConfigured,
+    /// The run updates the saved model cache directory.
+    ModelCacheConfigured,
+    /// The run supplies a runtime-only model cache override.
+    RuntimeModelCacheConfigured,
+}
+
+/// Whether the clean-scan fast path may be trusted for a run, and if not, why.
+/// `reason` is `None` exactly when `eligible` is `true`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct CleanScanEligibility {
+    pub(crate) eligible: bool,
+    pub(crate) reason: Option<CleanScanIneligibility>,
+}
+
+impl CleanScanEligibility {
+    const fn ineligible(reason: CleanScanIneligibility) -> Self {
+        Self {
+            eligible: false,
+            reason: Some(reason),
+        }
+    }
+}
+
+/// The fast path is applicable only to a plain refresh: no per-run option set.
+/// Conditions are checked in the order the previous boolean conjunction
+/// evaluated them, and the first failure names the reason, so the decision
+/// itself is unchanged.
+pub(crate) fn eligible(options: &IndexOptions) -> CleanScanEligibility {
+    use CleanScanIneligibility::*;
+    if !cfg!(all(
         unix,
         not(any(target_os = "espidf", target_os = "horizon"))
-    )) && !options.rebuild
-        && !options.reset_paths
-        && options.changes.is_empty()
-        && options.scan == crate::api::index::options::ScanRulesUpdate::default()
-        && options.embedding.is_none()
-        && options.embedding_concurrency.is_none()
-        && !options.allow_remote
-        && options.authorized_remote.is_empty()
-        && options.api_key.is_none()
-        && options.runtime_api_key.is_none()
-        && options.endpoint.is_none()
-        && options.device.is_none()
-        && options.runtime_device.is_none()
-        && options.model_cache.is_none()
-        && options.runtime_model_cache.is_none()
+    )) {
+        return CleanScanEligibility::ineligible(UnsupportedPlatform);
+    }
+    if options.rebuild {
+        return CleanScanEligibility::ineligible(RebuildRequested);
+    }
+    if options.reset_paths {
+        return CleanScanEligibility::ineligible(ResetPathsRequested);
+    }
+    if !options.changes.is_empty() {
+        return CleanScanEligibility::ineligible(ExplicitChanges);
+    }
+    if options.scan != crate::api::index::options::ScanRulesUpdate::default() {
+        return CleanScanEligibility::ineligible(CustomScanRules);
+    }
+    if options.embedding.is_some() {
+        return CleanScanEligibility::ineligible(EmbeddingConfigured);
+    }
+    if options.embedding_concurrency.is_some() {
+        return CleanScanEligibility::ineligible(EmbeddingConcurrencyConfigured);
+    }
+    if options.allow_remote {
+        return CleanScanEligibility::ineligible(RemoteAllowed);
+    }
+    if !options.authorized_remote.is_empty() {
+        return CleanScanEligibility::ineligible(AuthorizedRemoteDestinations);
+    }
+    if options.api_key.is_some() {
+        return CleanScanEligibility::ineligible(SavedApiKey);
+    }
+    if options.runtime_api_key.is_some() {
+        return CleanScanEligibility::ineligible(RuntimeApiKey);
+    }
+    if options.endpoint.is_some() {
+        return CleanScanEligibility::ineligible(EndpointConfigured);
+    }
+    if options.device.is_some() {
+        return CleanScanEligibility::ineligible(DeviceConfigured);
+    }
+    if options.runtime_device.is_some() {
+        return CleanScanEligibility::ineligible(RuntimeDeviceConfigured);
+    }
+    if options.model_cache.is_some() {
+        return CleanScanEligibility::ineligible(ModelCacheConfigured);
+    }
+    if options.runtime_model_cache.is_some() {
+        return CleanScanEligibility::ineligible(RuntimeModelCacheConfigured);
+    }
+    CleanScanEligibility {
+        eligible: true,
+        reason: None,
+    }
 }
 
 fn optional_tree_hash(
@@ -549,6 +647,116 @@ pub(crate) fn publish(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each `IndexOptions` field that disqualifies the fast path, set on its
+    /// own, names its reason; a plain refresh is eligible with no reason.
+    #[cfg(all(unix, not(any(target_os = "espidf", target_os = "horizon"))))]
+    #[test]
+    fn eligibility_table_over_index_options() {
+        use crate::api::index::options::{Device, EmbeddingModelSpec, WorkspaceChange};
+        use crate::authorization::IndexAuthorization;
+
+        let cases: Vec<(&str, IndexOptions, Option<CleanScanIneligibility>)> = {
+            let mut cases = vec![("plain refresh", IndexOptions::default(), None)];
+            let mut add = |name, reason, mutate: &dyn Fn(&mut IndexOptions)| {
+                let mut options = IndexOptions::default();
+                mutate(&mut options);
+                cases.push((name, options, Some(reason)));
+            };
+            add("rebuild", CleanScanIneligibility::RebuildRequested, &|o| {
+                o.rebuild = true
+            });
+            add(
+                "reset paths",
+                CleanScanIneligibility::ResetPathsRequested,
+                &|o| o.reset_paths = true,
+            );
+            add(
+                "explicit changes",
+                CleanScanIneligibility::ExplicitChanges,
+                &|o| o.changes = vec![WorkspaceChange::Rescan],
+            );
+            add(
+                "custom scan rules",
+                CleanScanIneligibility::CustomScanRules,
+                &|o| o.scan.include_hidden = Some(true),
+            );
+            add(
+                "embedding model",
+                CleanScanIneligibility::EmbeddingConfigured,
+                &|o| {
+                    o.embedding = Some(EmbeddingModelSpec {
+                        reference: "model".to_owned(),
+                        revision: None,
+                        cache_dir: None,
+                        endpoint: None,
+                        device: Device::Cpu,
+                    });
+                },
+            );
+            add(
+                "embedding concurrency",
+                CleanScanIneligibility::EmbeddingConcurrencyConfigured,
+                &|o| o.embedding_concurrency = Some(1),
+            );
+            add(
+                "remote allowed",
+                CleanScanIneligibility::RemoteAllowed,
+                &|o| o.allow_remote = true,
+            );
+            add(
+                "authorized remote",
+                CleanScanIneligibility::AuthorizedRemoteDestinations,
+                &|o| {
+                    o.authorized_remote = vec![IndexAuthorization {
+                        root: PathBuf::from("/workspace"),
+                        workspace_roots: Vec::new(),
+                        model: String::new(),
+                        endpoint: String::new(),
+                        endpoint_host: String::new(),
+                    }];
+                },
+            );
+            add("saved api key", CleanScanIneligibility::SavedApiKey, &|o| {
+                o.api_key = Some("key".to_owned())
+            });
+            add(
+                "runtime api key",
+                CleanScanIneligibility::RuntimeApiKey,
+                &|o| o.runtime_api_key = Some("key".to_owned()),
+            );
+            add(
+                "endpoint",
+                CleanScanIneligibility::EndpointConfigured,
+                &|o| o.endpoint = Some("https://example.invalid".to_owned()),
+            );
+            add("device", CleanScanIneligibility::DeviceConfigured, &|o| {
+                o.device = Some(Device::Cpu)
+            });
+            add(
+                "runtime device",
+                CleanScanIneligibility::RuntimeDeviceConfigured,
+                &|o| o.runtime_device = Some(Device::Cpu),
+            );
+            add(
+                "model cache",
+                CleanScanIneligibility::ModelCacheConfigured,
+                &|o| o.model_cache = Some(PathBuf::from("/cache")),
+            );
+            add(
+                "runtime model cache",
+                CleanScanIneligibility::RuntimeModelCacheConfigured,
+                &|o| o.runtime_model_cache = Some(PathBuf::from("/cache")),
+            );
+            cases
+        };
+
+        for (name, options, reason) in cases {
+            let eligibility = eligible(&options);
+            assert_eq!(eligibility.reason, reason, "{name}");
+            assert_eq!(eligibility.eligible, reason.is_none(), "{name}");
+        }
+    }
 
     #[test]
     fn storage_health_receipt_does_not_change_the_storage_seal() {
