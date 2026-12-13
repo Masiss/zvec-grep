@@ -42,7 +42,7 @@ pub(super) struct IndexCandidate {
     pub(super) existing: Option<FileRecord>,
 }
 
-pub(super) struct ScannedFile {
+pub(crate) struct ScannedFile {
     pub(super) id: Option<FileId>,
     pub(super) relative_path: SourcePath,
     /// Runtime formats, absent when detection is skipped or fails.
