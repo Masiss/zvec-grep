@@ -1190,15 +1190,21 @@ with `blocked_by`, `options`, `pending_changes` and `result` inside the same
 
 ---
 
-## 3.9 Progress (updated 2026-12-09 night)
+## 3.9 Progress (updated 2026-12-13 night)
 
 | Phase | State |
 |---|---|
 | 0 — baseline | **done** (`20de9603`); native artifact rebuilt for the release target |
 | 1 — dead code | **done** (`958dfa4d`) |
 | 2 — telemetry split | **done** — F12 (`16c5270e`), F13 (`e3205289`), F28 (`2e6e7983`) |
-| 3 — pipeline restructure | **partial** — F16 `Budget` (`2e0b4da1`); `RunState`, `CommitSink`, fold collapse remain |
-| 4–8 | not started |
+| 3 — pipeline restructure | **done-ish** — F16 `Budget` (`2e0b4da1`); `RunState` already existed; `CommitSink` extracted (`2d13d2f2`); fold collapse landed (`5ecf43c4`, bypass-preserving). Remaining: none scoped |
+| 4 — store unification | **partial** (`119335bc`) — classification moved to `zvec.rs`, maintenance fields grouped into `MaintenanceState`, `StoreMode` replaces the bool; allocate_ids proven already distinct; `IndexStorage` narrowing to 4 ops blocked (inventory recorded in trait doc) |
+| 5 — freshness | **done** (`f16f21f8`) — `FreshnessEvidence` (renamed; four evidences stay independent), `CleanScanEligibility{eligible,reason}` with order-preserving checks, table tests |
+| 6 — daemon job state | **done** (`ba798a7c`) — transition table + tests on `JobView`, representation kept (single-cell publication already excludes illegal pairs), `merge_options` -> `IndexOptions::merge_from`, `redact_*` -> `zg-observability` |
+| 7 — testability/CLI | **partial** — CLI items already landed upstream (`25fa8762`, `622bf2b5`); engine hooks injection in progress; inventory in `refactor-phase7-statics-inventory-20261213.md` |
+| 8 — execution/copies | **done with receipt** (`c27fc1ab`) — F10/F11 done, F14/F15 already fixed, F17 not evidenced (receipt below) |
+
+Wave execution 2026-12-13: two subagent waves (wave 1: Phases 3-CommitSink/5/6/7-audit; wave 2: Phases 4/3-fold/8) in isolated worktrees, cherry-picked after per-diff review. Native waste-audit items N1-N7 and R1-R4 landed separately (0027/0028) — see `native-and-rust-waste-audit-20261213.md`.
 
 Details and environment traps: `refactor-checkpoint-20261209-night.md`.
 
@@ -1406,6 +1412,44 @@ The gate is instead:
   versus after — not throughput of the index itself.
 - **Gate**: measurement receipt before and after, with load/RSS/swap state
   recorded per the workspace benchmark convention.
+
+#### Phase 8 receipt (2026-12-13, from existing runs 5–19; no new benchmark run)
+
+Claim tested: search latency during a concurrent index job; starvation signal is
+tokio wake lateness (`runtime_starvation` harness, gate p99 < 250 ms) with query
+p50/p99 + empty count as user-visible latency. Entities exact 1,166,508 in every
+analyzed run; 20 workers. Sources: `/tmp/zgprof-e2e-run{5..19}/test.log`,
+`uptime-before/after.txt`, `sampler.tsv`, `out.jsonl`.
+
+| run | pass wall | queries | query p50 (µs) | query p99 (µs) | empty | wake samples / p50 / p99 / max (µs) | load before→after | sampler peak RSS |
+|---|---|---|---|---|---|---|---|---|
+| 5–12 (range) | — | 0 recorded | 0 | 0 | 0 | 106k–283k / 1081–1097 / 1272–2613 / 6302–17621 | not extracted per-run | not extracted |
+| 13 | — | 14 | 30,001,214 | 30,059,809 | 13 | 125,066 / 1104 / 2364 / 12,093 | not extracted | not extracted |
+| 14 | — | 12 | 30,001,565 | 40,213,588 | 11 | 114,823 / 1102 / 2534 / 11,062 | not extracted | not extracted |
+| 15 | 404.7 s | 14 | 30,000,906 | 33,407,069 | 13 | 128,307 / 1112 / 3103 / 11,793 | 5.90/10.09/15.91 → 9.42/10.25/13.58 | sampler unusable (stub pid) |
+| 16 | 433.9 s | 15 | 30,011,140 | 35,989,154 | 14 | 137,729 / 1107 / 3040 / 12,371 | 3.86/8.13/12.51 → 21.62/13.31/12.80 | 2236 MiB |
+| 17 | 381.0 s | 13 | 30,014,411 | 33,495,668 | 12 | 120,464 / 1111 / 3382 / 25,316 | 7.57/21.94/22.43 → 9.94/12.94/17.59 | 2085 MiB |
+| 18 | 469.5 s | 16 | 30,014,401 | 40,372,238 | 15 | 148,330 / 1096 / 3450 / 79,338 | 4.16/7.69/9.70 → 13.44/13.49/11.71 | 2340 MiB |
+| 19 | 470.1 s | 16 | 30,012,241 | 36,527,025 | 15 | 148,944 / 1096 / 3444 / 21,270 | 5.73/10.31/10.35 → 12.44/12.03/11.03 | 2193 MiB |
+
+Mitigation verified in code at `16f99309`: prepare on `spawn_blocking`, embedding
+via `spawn_blocking` + `Handle::block_on`, commit sink `spawn_blocking`
+(Dec-12 driver work).
+
+**Verdict: F17 worker starvation is NOT evidenced in any run.** Wake p99 never
+exceeds 3.45 ms across runs 5–19 (gate 250 ms; >70× margin), including
+pre-mitigation runs 5–12 (p99 ≤ 2.61 ms). Phase 8's blocking-pool change is
+therefore not justified by this data (and landed independently on 2026-12-12
+anyway). What IS evidenced is a different defect: from run 13 on, co-resident
+search queries sit at p50 ≈ 30.0 s (suspiciously exactly the 30 s floor) with
+11–15 of 12–16 queries returning 0 hits, while the runtime stays responsive
+(wake p99 ≈ 3 ms) — pointing at a wait inside the query path (storage lock
+acquisition or freshness probe), **not** scheduling starvation. That needs its
+own diagnosis; it is not F17. Evidence gaps: runs 5–12 recorded 0 completed
+queries (cannot distinguish skip-env from first-query-never-returned); no
+per-query wait attribution exists; run 15 sampler captured a stub pid; all runs
+under heavy co-resident load (loadavg up to ~22), one run per condition — wall
+deltas are load-confounded.
 
 ---
 
