@@ -48,3 +48,39 @@ No `static mut`, `LazyLock`, or `lazy_static` anywhere in `zg-engine/src`.
   that is an owner decision, not yet taken.
 - Phase 7's raw-mode TUI move (`cli/render/interactive.rs`) was outside the
   CLI-slice scope and remains open.
+
+## Production statics — decisions (2026-12-13)
+
+Reviewed one by one against current code; none is folded, each stays for the
+stated reason (folding would move the global, not remove it, while churning
+construction signatures across daemon/cli/tests):
+
+- `storage/zvec.rs` `INITIALIZED` — native library one-time init is
+  process-global by API design; there is exactly one native runtime per
+  process. Keep.
+- `models/backends/transformers/native_runtime.rs` `RUNTIME`/`ENVIRONMENT` —
+  ONNX Runtime's `Environment` is a process singleton in the upstream API;
+  a second create is neither allowed nor meaningful. Keep.
+- `models/backends/llama_cpp/model.rs` `LLAMA_BACKEND`/`LLAMA_BACKEND_ACCESS` —
+  llama.cpp backend init is process-global in the C library; multiple engine
+  instances must share the one initialized backend. Keep.
+- `models/runtime/compute.rs` `SHARED` — the process-wide compute thread pool
+  is intentionally shared across backends/runs (sized to cores, not to
+  requests). Keep.
+- `pipelines/indexing/resource_profile.rs` profiler statics + `profiling.rs`
+  `NEXT_OPERATION_ID` — opt-in diagnostic sink (env-gated JSONL). Threading a
+  profiler object through every snapshot/checkpoint call site (pipeline,
+  commit sink, service) is wide churn for a diagnostics-only feature with no
+  correctness or isolation requirement today. Keep; revisit only if a second
+  concurrent profiler consumer appears.
+- `storage/read_session.rs` `CACHES`, `storage/store/mod.rs` `STORES` —
+  in-process registries (weak cache registry / open-store dedup by path)
+  shared across engine handles in long-lived hosts (daemon). Injecting a
+  registry handle through Engine/Storage construction is a wide signature
+  change whose only gain is test isolation that current tests do not need
+  (registries are keyed by path and hold only `Weak` refs). Keep.
+- `storage/store/mod.rs` `MAINTENANCE_PROCESS_LEASE` — the guard token for
+  the machine-wide maintenance file lease; process-global by definition.
+  Keep.
+- `extraction/code.rs` `PARSER_POOL` thread_local — legitimate per-thread
+  parser cache. Keep (already justified).

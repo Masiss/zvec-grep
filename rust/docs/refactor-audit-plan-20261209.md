@@ -1445,7 +1445,21 @@ search queries sit at p50 ≈ 30.0 s (suspiciously exactly the 30 s floor) with
 11–15 of 12–16 queries returning 0 hits, while the runtime stays responsive
 (wake p99 ≈ 3 ms) — pointing at a wait inside the query path (storage lock
 acquisition or freshness probe), **not** scheduling starvation. That needs its
-own diagnosis; it is not F17. Evidence gaps: runs 5–12 recorded 0 completed
+own diagnosis; it is not F17.
+
+**Diagnosis of the 30 s wait (2026-12-13, from run19 profiles):** the wait is
+`workspace_search_lock_wait` = 30.005 s in `profile.workspace-search-2.jsonl`
+(-vs `workspace_search_lock_hold` 4.96 s in run19's other search). In
+`pipelines/indexed_search/service.rs` the context-query path retries
+`try_acquire_workspace_read` until `LockWait` hits `lock_timeout_ms` (30 s)
+because the indexing pass holds the workspace writer lock for its whole
+duration. The runtime stays responsive (wake p99 ≈ 3 ms), confirming this is
+lock exclusion by design — consistent-snapshot semantics owned by the
+workspace publication FSM (§3.3: keep unchanged), not worker starvation.
+Serving stale reads during indexing would be a product semantics change
+(RefreshPolicy::Wait exists to force waiting), so no code change is made
+here; if stale-during-index reads are ever wanted, that is the decision to
+revisit, with the read-session cache as the natural vehicle. Evidence gaps: runs 5–12 recorded 0 completed
 queries (cannot distinguish skip-env from first-query-never-returned); no
 per-query wait attribution exists; run 15 sampler captured a stub pid; all runs
 under heavy co-resident load (loadavg up to ~22), one run per condition — wall
