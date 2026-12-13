@@ -1,3 +1,7 @@
+use super::codex::uninstall_codex_from;
+use super::grok::{install_grok_into, uninstall_grok_from};
+use super::pi::is_windows_shell_path;
+
 #[test]
 fn grok_aliases_and_numeric_target_resolve() {
     let agents =

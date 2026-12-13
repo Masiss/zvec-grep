@@ -522,10 +522,16 @@ struct AgentInstallResult {
     config_note: Option<String>,
 }
 
+mod codex;
+mod grok;
+mod pi;
+
+use pi::resolve_pi_home;
+
 fn install_agent(agent: Agent, options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
     match agent {
         Agent::Claude => install_claude(options),
-        Agent::Codex => install_codex(options),
+        Agent::Codex => codex::install_codex(options),
         Agent::OpenCode => return install_opencode(options),
         Agent::Cursor => install_cursor(options),
         Agent::Qwen => install_qwen(options),
@@ -538,8 +544,8 @@ fn install_agent(agent: Agent, options: &AgentOptions) -> Result<AgentInstallRes
             });
         }
         Agent::VsCode => return install_vscode(options),
-        Agent::Grok => return install_grok(options),
-        Agent::Pi => return install_pi(options),
+        Agent::Grok => return grok::install_grok(options),
+        Agent::Pi => return pi::install_pi(options),
     }?;
     Ok(AgentInstallResult::default())
 }
@@ -547,359 +553,18 @@ fn install_agent(agent: Agent, options: &AgentOptions) -> Result<AgentInstallRes
 fn uninstall_agent(agent: Agent) -> Result<(), InstallError> {
     match agent {
         Agent::Claude => uninstall_claude(),
-        Agent::Codex => uninstall_codex(),
+        Agent::Codex => codex::uninstall_codex(),
         Agent::OpenCode => uninstall_opencode(),
         Agent::Cursor => uninstall_cursor(),
         Agent::Qwen => uninstall_qwen(),
         Agent::Qoder => uninstall_qoder(),
         Agent::Copilot => uninstall_copilot(),
         Agent::VsCode => uninstall_vscode(),
-        Agent::Grok => uninstall_grok(),
-        Agent::Pi => uninstall_pi(),
+        Agent::Grok => grok::uninstall_grok(),
+        Agent::Pi => pi::uninstall_pi(),
     }
 }
 
-fn resolve_pi_home() -> Result<PathBuf, InstallError> {
-    let Some(value) = env::var_os("PI_CODING_AGENT_DIR").filter(|value| !value.is_empty()) else {
-        return Ok(home_dir().join(".pi").join("agent"));
-    };
-    let Some(value) = value.to_str() else {
-        return Ok(absolute_path(PathBuf::from(value)));
-    };
-    if value.to_ascii_lowercase().starts_with("file://") {
-        return Err(InstallError::Message(
-            "PI_CODING_AGENT_DIR must use a native filesystem path, not a file:// URI".to_owned(),
-        ));
-    }
-    #[cfg(windows)]
-    if is_windows_shell_path(value) {
-        return Err(InstallError::Message(
-            "PI_CODING_AGENT_DIR must use a native Windows path, not a shell drive path".to_owned(),
-        ));
-    }
-    Ok(expand_home(value))
-}
-
-#[cfg(any(windows, test))]
-fn is_windows_shell_path(value: &str) -> bool {
-    let drive = value
-        .strip_prefix("/mnt/")
-        .or_else(|| value.strip_prefix("/cygdrive/"))
-        .or_else(|| value.strip_prefix('/'));
-    drive.is_some_and(|drive| {
-        let bytes = drive.as_bytes();
-        bytes.first().is_some_and(u8::is_ascii_alphabetic)
-            && (bytes.len() == 1 || bytes.get(1) == Some(&b'/'))
-    })
-}
-
-fn read_pi_file(path: &Path) -> Result<String, InstallError> {
-    read_if_exists(path)
-        .map_err(|error| InstallError::Message(format!("Cannot read {}: {error}", path.display())))
-}
-
-fn pi_context_file(home: &Path) -> Result<PathBuf, InstallError> {
-    for name in PI_CONTEXT_FILES {
-        let path = home.join(name);
-        if !path.is_file() {
-            continue;
-        }
-        match fs::read_to_string(&path) {
-            Ok(_) => return Ok(path),
-            // Refuse to rewrite an active file that cannot be decoded losslessly.
-            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
-                return Err(InstallError::Message(format!(
-                    "Cannot read {}: {error}",
-                    path.display()
-                )));
-            }
-            Err(_) => {}
-        }
-    }
-    Ok(home.join("AGENTS.md"))
-}
-
-fn remove_pi_context_file(path: &Path) -> Result<(), InstallError> {
-    match fs::metadata(path) {
-        Ok(metadata) if metadata.is_file() => {}
-        Ok(_) => return Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => {
-            return Err(InstallError::Message(format!(
-                "Cannot inspect {}: {error}",
-                path.display()
-            )));
-        }
-    }
-    let source = read_pi_file(path)?;
-    if source
-        .lines()
-        .any(|line| matches!(line.trim(), GUIDANCE_START | GUIDANCE_END))
-    {
-        remove_marked_file(path, GUIDANCE_START, GUIDANCE_END)?;
-    }
-    Ok(())
-}
-
-fn is_managed_pi_server(server: &Value) -> bool {
-    server.is_object() && server.get("description").and_then(Value::as_str) == Some(PI_DESCRIPTION)
-}
-
-fn pi_server(
-    existing: Option<&Value>,
-    options: &AgentOptions,
-    path: &Path,
-) -> Result<Value, InstallError> {
-    let existing = existing
-        .filter(|server| is_managed_pi_server(server))
-        .and_then(Value::as_object);
-    let mut server = existing.cloned().unwrap_or_default();
-    match options.transport {
-        McpInstallTransport::Stdio => {
-            for key in ["url", "headers", "oauth", "auth"] {
-                server.shift_remove(key);
-            }
-            server.insert("type".to_owned(), json!("stdio"));
-            server.insert("command".to_owned(), json!("zg"));
-            server.insert("args".to_owned(), json!(stdio_args(options.toolset)));
-        }
-        McpInstallTransport::Http => {
-            let url = resolve_server_url()?;
-            for key in ["command", "args", "env", "cwd"] {
-                server.shift_remove(key);
-            }
-            server.insert("type".to_owned(), json!("http"));
-            server.insert("url".to_owned(), json!(url));
-            if let Some(token) = &options.token_env {
-                let headers = object_field_mut(&mut server, "headers", false, path)?;
-                headers.retain(|key, _| !key.eq_ignore_ascii_case("Authorization"));
-                headers.insert(
-                    "Authorization".to_owned(),
-                    json!(format!("Bearer ${{{token}}}")),
-                );
-                // Explicit bearer authentication takes precedence over saved login providers.
-                server.shift_remove("oauth");
-                server.shift_remove("auth");
-            }
-        }
-    }
-    server.insert("timeout".to_owned(), json!(options.timeout_seconds));
-    // A missing exposure field on an existing entry selects the host's default mode.
-    if existing.is_none() {
-        server.insert("exposure".to_owned(), json!("direct"));
-    }
-    server.insert("description".to_owned(), json!(PI_DESCRIPTION));
-    Ok(Value::Object(server))
-}
-
-fn install_pi(options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
-    let home = resolve_pi_home()?;
-    let config = home.join("mcp.json");
-    let mut root = read_json_object(&config).map_err(|error| {
-        InstallError::Message(format!("Cannot read {}: {error}", config.display()))
-    })?;
-    let servers = object_field_mut(&mut root, "mcpServers", false, &config)?;
-    if servers.contains_key("zvec-grep") {
-        return Err(InstallError::Message(format!(
-            "Conflicting zvec-grep MCP server found in {}; remove or rename it before installing zvec_grep for Pi",
-            config.display()
-        )));
-    }
-    let existing = servers.get("zvec_grep");
-    if existing.is_some_and(|server| !is_managed_pi_server(server)) && !options.force {
-        return Err(InstallError::Message(format!(
-            "Existing unmanaged zvec_grep MCP server found in {}. Re-run with --force to replace it for Pi.",
-            config.display()
-        )));
-    }
-    let server = pi_server(existing, options, &config)?;
-    let guidance = pi_context_file(&home)?;
-    // Validate the default destination too when no readable context file exists.
-    read_pi_file(&guidance)?;
-    resolve_atomic_target(&config, &mut HashSet::new())?;
-    resolve_atomic_target(&guidance, &mut HashSet::new())?;
-    servers.insert("zvec_grep".to_owned(), server);
-    write_json_object(&config, &root)?;
-    write_marked_file(
-        &guidance,
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block(SEARCH_PERMISSION, RG_PERMISSION, false, pi_host_notes()),
-        true,
-        None,
-        None,
-    )?;
-    Ok(AgentInstallResult {
-        config_path: Some(config),
-        config_note: Some(format!(
-            "Guidance: {}. Use built-in MCP and /reload or a new session. Remote Embedding may require manual `zg --auth grant` authorization.",
-            guidance.display()
-        )),
-    })
-}
-
-fn uninstall_pi() -> Result<(), InstallError> {
-    let home = resolve_pi_home()?;
-    let config = home.join("mcp.json");
-    let source = read_pi_file(&config)?;
-    let mut root = if source.trim().is_empty() {
-        Map::new()
-    } else {
-        parse_json_object(&config, &source)?
-    };
-    if root
-        .get("mcpServers")
-        .is_some_and(|value| !value.is_object())
-    {
-        return Err(InstallError::Message(format!(
-            "Expected mcpServers in {} to be a JSON object",
-            config.display()
-        )));
-    }
-    if let Some(servers) = root.get_mut("mcpServers").and_then(Value::as_object_mut)
-        && servers.get("zvec_grep").is_some_and(is_managed_pi_server)
-    {
-        servers.shift_remove("zvec_grep");
-        if servers.is_empty() {
-            root.shift_remove("mcpServers");
-        }
-        write_json_object(&config, &root)?;
-    }
-    for name in PI_CONTEXT_FILES {
-        let path = home.join(name);
-        if let Err(error) = remove_pi_context_file(&path) {
-            install_warning(&format!(
-                "Could not clean guidance {}: {error}",
-                path.display()
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn pi_host_notes() -> &'static str {
-    "\n### Pi host notes\n- MCP tools use their complete `mcp__zvec_grep__*` names. With direct exposure, call them directly; with codemode or deferred exposure, discover them using the host's available codemode or tool-search tools.\n- The default agent toolset offers search only. When the managed rg tool is unavailable, use the host's available shell tool for exact lookup.\n- Built-in MCP currently lacks form elicitation and the newer authorization continuation protocol. If remote embedding reports that form elicitation is unsupported, explain the workspace, provider/endpoint and transmitted data, and ask the user to run `zg --auth grant \"<absolute-root>\" --capability embedding --scope workspace` in their terminal. Use the same root as the failed call; retry the original call once after the user confirms the grant. Do not grant silently, do not substitute `--allow-remote`, and do not request credentials to resolve a data-authorization error.\n- If the user explicitly chooses local FTS, retry search once with the original text in `fts`, omit `query`, `queries`, and `vector`, set `autoUpdate` to `false` and `freshness` to `eventual`, and preserve root, filters and limits. If the user cancels or a decision is unavailable, stop without granting access.\n"
-}
-
-fn install_codex(options: &AgentOptions) -> Result<(), InstallError> {
-    let home = env_path("CODEX_HOME").unwrap_or_else(|| home_dir().join(".codex"));
-    let config = home.join("config.toml");
-    let guidance = home.join("AGENTS.md");
-    write_marked_file(
-        &config,
-        CONFIG_START,
-        CONFIG_END,
-        &codex_block(options)?,
-        options.force,
-        Some(codex_conflict),
-        Some(remove_codex_conflict),
-    )?;
-    write_marked_file(
-        &guidance,
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block("zvec_grep_search", "zvec_grep_rg", false, ""),
-        true,
-        None,
-        None,
-    )
-}
-
-fn uninstall_codex() -> Result<(), InstallError> {
-    let home = env_path("CODEX_HOME").unwrap_or_else(|| home_dir().join(".codex"));
-    uninstall_codex_from(&home.join("config.toml"), &home.join("AGENTS.md"))
-}
-
-fn uninstall_codex_from(config: &Path, guidance: &Path) -> Result<(), InstallError> {
-    // The managed entry is removed whole: retaining the table header for
-    // user-added fields would leave an MCP entry without a transport.
-    remove_marked_file(config, CONFIG_START, CONFIG_END)?;
-    remove_marked_file(guidance, GUIDANCE_START, GUIDANCE_END)
-}
-
-fn install_grok(options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
-    let home = grok_home();
-    install_grok_into(
-        &home.join("config.toml"),
-        &home.join("rules").join("zvec-grep.md"),
-        options,
-        resolve_server_url,
-    )
-}
-
-fn install_grok_into(
-    config: &Path,
-    guidance: &Path,
-    options: &AgentOptions,
-    resolve_url: impl Fn() -> Result<String, InstallError>,
-) -> Result<AgentInstallResult, InstallError> {
-    // Resolve the server URL before any write: a broken global configuration
-    // must fail the install instead of persisting a fallback URL.
-    let block = grok_config_block(options, resolve_url)?;
-    write_marked_file(
-        config,
-        CONFIG_START,
-        CONFIG_END,
-        &block,
-        options.force,
-        Some(codex_conflict),
-        Some(remove_codex_conflict),
-    )?;
-    let existing = read_if_exists(config)?;
-    let note = if !existing.contains(GROK_PERMISSION_START) && has_grok_permission_table(&existing)
-    {
-        // TOML allows only one [permission] table and forbids extending an
-        // inline rules array, so user-owned permission config is never spliced.
-        Some(format!(
-            "{} already defines [permission]; add \"MCPTool(zvec_grep__*)\" to permission.allow to skip tool approval prompts.",
-            config.display()
-        ))
-    } else {
-        write_marked_file(
-            config,
-            GROK_PERMISSION_START,
-            GROK_PERMISSION_END,
-            &grok_permission_block(),
-            true,
-            None,
-            None,
-        )?;
-        None
-    };
-    write_marked_file(
-        guidance,
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block("zvec_grep_search", "zvec_grep_rg", false, grok_host_notes()),
-        true,
-        None,
-        None,
-    )?;
-    Ok(AgentInstallResult {
-        config_path: Some(config.to_path_buf()),
-        config_note: note,
-    })
-}
-
-fn uninstall_grok() -> Result<(), InstallError> {
-    let home = grok_home();
-    uninstall_grok_from(
-        &home.join("config.toml"),
-        &home.join("rules").join("zvec-grep.md"),
-    )
-}
-
-fn uninstall_grok_from(config: &Path, guidance: &Path) -> Result<(), InstallError> {
-    remove_marked_toml_block(config, GROK_PERMISSION_START, GROK_PERMISSION_END)?;
-    // The managed entry is removed whole: retaining the table header for
-    // user-added fields would leave an MCP entry without a transport.
-    remove_marked_file(config, CONFIG_START, CONFIG_END)?;
-    remove_marked_file(guidance, GUIDANCE_START, GUIDANCE_END)?;
-    if guidance.exists() && read_if_exists(guidance)?.trim().is_empty() {
-        fs::remove_file(guidance)?;
-    }
-    Ok(())
-}
 
 fn install_claude(options: &AgentOptions) -> Result<(), InstallError> {
     let directory = env_path("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home_dir().join(".claude"));
