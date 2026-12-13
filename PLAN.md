@@ -2,8 +2,10 @@
 
 ## Active plan — first refactor slice (2026-12-13)
 
-Baseline: `f2fa677a`. This revision updates the plan and architecture only;
-implementation is not part of this documentation change.
+Baseline: `f2fa677a`. Status update (2026-12-13): the first slice below has
+landed — `embedding_control` extraction (`8f9bc4e1`) and `CommitSink`
+extraction (`2d13d2f2`, follow-ups `03119b81`, `482fdc8b`). This revision
+originally updated the plan and architecture only.
 
 - **Keep** the crate graph and the engine's top-level folder boundaries. Fix
   the navigation map before moving code. See [where to start](rust/ARCHITECTURE.md#where-to-start).
@@ -14,7 +16,7 @@ implementation is not part of this documentation change.
   named test modules when helpful; do not create `helpers.rs` or widen visibility
   just to meet a count. Keep a cohesive coordinator intact if splitting it would
   hide lock, cancellation, or failure ordering.
-- **First code PR (proposed):** extract retry classification/backoff,
+- **First code PR (done, `8f9bc4e1`):** extract retry classification/backoff,
   cancellation-aware waits, scheduler and permit ownership from
   [`indexing/pipeline.rs`](rust/crates/zg-engine/src/pipelines/indexing/pipeline.rs#L3510)
   into a private `embedding_control.rs` under `indexing/`. The existing cluster
@@ -28,7 +30,7 @@ implementation is not part of this documentation change.
   *who drains on failure/cancel?* *what happens to other flushes when one fails?*
   Record correctness, files opened and whether the answer connects the entry
   point, failure branch and test. A smaller file count alone is not success.
-- **Next only after review:** consider extracting `CommitSink` with its queue,
+- **Next only after review (done, `2d13d2f2`):** extracting `CommitSink` with its queue,
   limits, ordered completion and drain together. No new crate, broad rename,
   SDK change, write batching or lock redesign in these code-move slices. Track
   performance work separately in [bottleneck design](rust/docs/bottleneck-design-rust.md).
