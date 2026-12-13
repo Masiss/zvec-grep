@@ -1310,6 +1310,91 @@ impl<'a, 'context> RunState<'a, 'context> {
         }
         Ok(())
     }
+
+    /// Window-drain push site: when the prepared window would overflow,
+    /// hand the filling batch to embedding and the commit queue to the
+    /// writer, then reset the window charge. Window boundary is a pacing
+    /// point, not a barrier: running embedding tasks keep their prepared
+    /// charges (released per outcome), and the permit bound in
+    /// `drain_one_if_full` still backpressures when tasks pile up.
+    async fn drain_window_if_needed(&mut self, next_source_bytes: u64) -> Result<(), EngineError> {
+        if self.budget.window_needs_drain(next_source_bytes) {
+            self.flush_batch().await?;
+            self.flush_commits("window_drain").await?;
+            self.budget.reset_source_window();
+        }
+        Ok(())
+    }
+
+    /// The single fold step for one prepared file: charge it to the budget,
+    /// then either submit it directly (no fragments/embeddings), push it as
+    /// an oversize single-file batch, or accumulate it into the filling
+    /// batch (flushing first on overflow, and at the exact-full boundary).
+    /// Returns `true` when the caller must hit the `drain_one_if_full`
+    /// backpressure point, `false` for the no-embedding path, which skips
+    /// the drain exactly as the loop's former `continue` did.
+    async fn fold_prepared(
+        &mut self,
+        prepared: PreparedFile,
+        max_batch_size: usize,
+    ) -> Result<bool, EngineError> {
+        if self
+            .budget
+            .prepared_file_exceeds(prepared.prepared_payload_bytes)
+        {
+            return Err(EngineError::resource_busy(format!(
+                "prepared data for {} exceeds the indexing pipeline's {} MiB per-file byte limit ({} bytes)",
+                prepared.file.relative_path().display(),
+                PREPARED_FILE_BYTES / (1024 * 1024),
+                prepared.prepared_payload_bytes,
+            )));
+        }
+        self.budget.admit_prepared(prepared.prepared_payload_bytes);
+
+        let pending_embeddings = prepared.pending_embedding_count();
+        if prepared.fragments.is_empty() || pending_embeddings == 0 {
+            let prepared_bytes = prepared.prepared_payload_bytes;
+            let commit = prepare_file_commit(prepared, Vec::new())?;
+            self.submit(commit).await?;
+            self.budget.release_prepared(prepared_bytes);
+            return Ok(false);
+        }
+
+        if pending_embeddings > max_batch_size {
+            self.flush_batch().await?;
+            ensure_model_prepared(self.context, self.model_prepared).await?;
+            push_embedding(
+                self.running,
+                vec![prepared],
+                self.context,
+                self.context.storage.is_fresh_build(),
+                Arc::clone(&self.scheduler),
+            );
+        } else {
+            if self.batch_fragments > 0
+                && self.batch_fragments + pending_embeddings > max_batch_size
+            {
+                self.flush_batch().await?;
+            }
+            self.batch_fragments += pending_embeddings;
+            self.batch.push(prepared);
+            if self.batch_fragments == max_batch_size {
+                self.flush_batch().await?;
+            }
+        }
+        Ok(true)
+    }
+
+    /// Pass-end push/drain site: flush the filling batch, wait for every
+    /// running embedding batch, flush queued commits, then honour a
+    /// cancellation requested during the drain.
+    async fn finish_pass(&mut self) -> Result<(), EngineError> {
+        self.flush_batch().await?;
+        self.drain_all().await?;
+        self.flush_commits("pass_end").await?;
+        throw_if_cancelled(self.context.signal.as_ref())?;
+        Ok(())
+    }
 }
 
 async fn index_candidates_inner<'context>(
@@ -1382,17 +1467,7 @@ async fn run_candidate_loop(
                 candidate.scanned.relative_path.display(),
             )));
         }
-        if state.budget.window_needs_drain(candidate_source_bytes) {
-            // Window boundary is a pacing point, not a barrier: hand the
-            // filling batch to embedding and the commit queue to the writer,
-            // then keep preparing. Running embedding tasks keep their
-            // prepared charges (released per outcome), and the permit bound
-            // in `drain_one_if_full` still backpressures when tasks pile up.
-            // The pass end still drains everything before returning.
-            state.flush_batch().await?;
-            state.flush_commits("window_drain").await?;
-            state.budget.reset_source_window();
-        }
+        state.drain_window_if_needed(candidate_source_bytes).await?;
         state.budget.admit_candidate(candidate_source_bytes);
         state.report(Some(format!(
             "reading {}",
@@ -1455,60 +1530,17 @@ async fn run_candidate_loop(
                 continue;
             }
         };
-        if state
-            .budget
-            .prepared_file_exceeds(prepared.prepared_payload_bytes)
-        {
-            return Err(EngineError::resource_busy(format!(
-                "prepared data for {} exceeds the indexing pipeline's {} MiB per-file byte limit ({} bytes)",
-                prepared.file.relative_path().display(),
-                PREPARED_FILE_BYTES / (1024 * 1024),
-                prepared.prepared_payload_bytes,
-            )));
+        // The fold step: no-embedding files submit and skip the drain;
+        // oversize and accumulated files push, then hit the backpressure
+        // point below. The concurrency bound is a real limit
+        // (`running.len() < scheduler.inflight_target()` in
+        // `drain_one_if_full`), so it stays explicit at this call site.
+        if state.fold_prepared(prepared, max_batch_size).await? {
+            state.drain_one_if_full().await?;
         }
-        state.budget.admit_prepared(prepared.prepared_payload_bytes);
-
-        let pending_embeddings = prepared.pending_embedding_count();
-        if prepared.fragments.is_empty() || pending_embeddings == 0 {
-            let prepared_bytes = prepared.prepared_payload_bytes;
-            let commit = prepare_file_commit(prepared, Vec::new())?;
-            state.submit(commit).await?;
-            state.budget.release_prepared(prepared_bytes);
-            continue;
-        }
-
-        if pending_embeddings > max_batch_size {
-            state.flush_batch().await?;
-            ensure_model_prepared(context, state.model_prepared).await?;
-            push_embedding(
-                state.running,
-                vec![prepared],
-                context,
-                context.storage.is_fresh_build(),
-                Arc::clone(&state.scheduler),
-            );
-        } else {
-            if state.batch_fragments > 0
-                && state.batch_fragments + pending_embeddings > max_batch_size
-            {
-                state.flush_batch().await?;
-            }
-            state.batch_fragments += pending_embeddings;
-            state.batch.push(prepared);
-            if state.batch_fragments == max_batch_size {
-                state.flush_batch().await?;
-            }
-        }
-
-        // The concurrency bound is a real limit, so it stays visible here.
-        state.drain_one_if_full().await?;
     }
 
-    state.flush_batch().await?;
-    state.drain_all().await?;
-    state.flush_commits("pass_end").await?;
-    throw_if_cancelled(context.signal.as_ref())?;
-    Ok(())
+    state.finish_pass().await
 }
 
 async fn ensure_model_prepared(
