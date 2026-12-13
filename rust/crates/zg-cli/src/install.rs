@@ -522,28 +522,38 @@ struct AgentInstallResult {
     config_note: Option<String>,
 }
 
+mod claude;
 mod codex;
+mod copilot;
+mod cursor;
 mod grok;
+mod opencode;
 mod pi;
+mod qoder;
+mod qwen;
+mod vscode;
 
 use pi::resolve_pi_home;
+use copilot::{copilot_config_path, trimmed_env_path};
+use opencode::resolve_opencode_config;
+use vscode::{vscode_config_paths, vscode_user_directories};
 
 fn install_agent(agent: Agent, options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
     match agent {
-        Agent::Claude => install_claude(options),
+        Agent::Claude => claude::install_claude(options),
         Agent::Codex => codex::install_codex(options),
-        Agent::OpenCode => return install_opencode(options),
-        Agent::Cursor => install_cursor(options),
-        Agent::Qwen => install_qwen(options),
-        Agent::Qoder => install_qoder(options),
+        Agent::OpenCode => return opencode::install_opencode(options),
+        Agent::Cursor => cursor::install_cursor(options),
+        Agent::Qwen => qwen::install_qwen(options),
+        Agent::Qoder => qoder::install_qoder(options),
         Agent::Copilot => {
-            install_copilot(options)?;
+            copilot::install_copilot(options)?;
             return Ok(AgentInstallResult {
                 config_path: Some(copilot_config_path()),
                 config_note: None,
             });
         }
-        Agent::VsCode => return install_vscode(options),
+        Agent::VsCode => return vscode::install_vscode(options),
         Agent::Grok => return grok::install_grok(options),
         Agent::Pi => return pi::install_pi(options),
     }?;
@@ -552,297 +562,19 @@ fn install_agent(agent: Agent, options: &AgentOptions) -> Result<AgentInstallRes
 
 fn uninstall_agent(agent: Agent) -> Result<(), InstallError> {
     match agent {
-        Agent::Claude => uninstall_claude(),
+        Agent::Claude => claude::uninstall_claude(),
         Agent::Codex => codex::uninstall_codex(),
-        Agent::OpenCode => uninstall_opencode(),
-        Agent::Cursor => uninstall_cursor(),
-        Agent::Qwen => uninstall_qwen(),
-        Agent::Qoder => uninstall_qoder(),
-        Agent::Copilot => uninstall_copilot(),
-        Agent::VsCode => uninstall_vscode(),
+        Agent::OpenCode => opencode::uninstall_opencode(),
+        Agent::Cursor => cursor::uninstall_cursor(),
+        Agent::Qwen => qwen::uninstall_qwen(),
+        Agent::Qoder => qoder::uninstall_qoder(),
+        Agent::Copilot => copilot::uninstall_copilot(),
+        Agent::VsCode => vscode::uninstall_vscode(),
         Agent::Grok => grok::uninstall_grok(),
         Agent::Pi => pi::uninstall_pi(),
     }
 }
 
-
-fn install_claude(options: &AgentOptions) -> Result<(), InstallError> {
-    let directory = env_path("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home_dir().join(".claude"));
-    let mcp_path = if env::var_os("CLAUDE_CONFIG_DIR").is_some() {
-        directory.join(".claude.json")
-    } else {
-        home_dir().join(".claude.json")
-    };
-    let mut root = read_json_object(&mcp_path)?;
-    let servers = object_field_mut(&mut root, "mcpServers", options.force, &mcp_path)?;
-    reject_unmanaged(
-        servers.get("zvec_grep"),
-        options.force,
-        &mcp_path,
-        "Claude Code",
-    )?;
-    let retained = servers
-        .get("zvec_grep")
-        .and_then(Value::as_object)
-        .map(|server| {
-            server
-                .iter()
-                .filter(|(key, _)| {
-                    !matches!(
-                        key.as_str(),
-                        "type" | "url" | "command" | "args" | "headers"
-                    )
-                })
-                .map(|(key, value)| (key.clone(), value.clone()))
-                .collect::<Map<_, _>>()
-        })
-        .unwrap_or_default();
-    let server = server_entry(options, SHAPE_CLAUDE, retained)?;
-    servers.insert("zvec_grep".to_owned(), Value::Object(server));
-    write_json_object(&mcp_path, &root)?;
-
-    let settings_path = directory.join("settings.json");
-    update_claude_permission(&settings_path, true)?;
-    write_marked_file(
-        &directory.join("CLAUDE.md"),
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block("zvec_grep_search", "zvec_grep_rg", false, ""),
-        true,
-        None,
-        None,
-    )
-}
-
-fn uninstall_claude() -> Result<(), InstallError> {
-    let directory = env_path("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home_dir().join(".claude"));
-    let mcp_path = if env::var_os("CLAUDE_CONFIG_DIR").is_some() {
-        directory.join(".claude.json")
-    } else {
-        home_dir().join(".claude.json")
-    };
-    remove_strict_json_server(&mcp_path, "mcpServers")?;
-    update_claude_permission(&directory.join("settings.json"), false)?;
-    remove_marked_file(&directory.join("CLAUDE.md"), GUIDANCE_START, GUIDANCE_END)
-}
-
-struct OpenCodeConfig {
-    path: PathBuf,
-    cleanup_paths: Vec<PathBuf>,
-    note: Option<String>,
-}
-
-fn resolve_opencode_config() -> OpenCodeConfig {
-    let trimmed_path = |name| non_empty_env(name).map(|value| absolute_path(value.trim()));
-    if let Some(path) = trimmed_path("OPENCODE_CONFIG") {
-        return OpenCodeConfig {
-            cleanup_paths: vec![path.clone()],
-            path,
-            note: None,
-        };
-    }
-    let directory = trimmed_path("XDG_CONFIG_HOME")
-        .unwrap_or_else(|| absolute_path(home_dir().join(".config")))
-        .join("opencode");
-    let jsonc = directory.join("opencode.jsonc");
-    let json = directory.join("opencode.json");
-    let has_jsonc = jsonc.exists();
-    OpenCodeConfig {
-        path: if has_jsonc {
-            jsonc.clone()
-        } else {
-            json.clone()
-        },
-        note: (has_jsonc && json.exists()).then(|| {
-            "both opencode.jsonc and opencode.json exist; selected opencode.jsonc".to_owned()
-        }),
-        cleanup_paths: vec![jsonc, json],
-    }
-}
-
-fn install_opencode(options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
-    let config = resolve_opencode_config();
-    let path = config.path;
-    let server = match options.transport {
-        McpInstallTransport::Stdio => json!({
-            "type": "local", "command": stdio_command(options.toolset), "enabled": true,
-            "timeout": options.timeout_seconds.saturating_mul(1000)
-        }),
-        McpInstallTransport::Http => {
-            let mut server = json!({
-                "type": "remote", "url": resolve_server_url()?, "enabled": true,
-                "timeout": options.timeout_seconds.saturating_mul(1000), "oauth": false
-            });
-            if let Some(token) = &options.token_env {
-                server["headers"] = json!({"Authorization": format!("Bearer {{env:{token}}}")});
-            }
-            server
-        }
-    };
-    update_jsonc_container(
-        &path,
-        &server,
-        options.force,
-        "OpenCode",
-        is_managed_json_server,
-        "mcp",
-        true,
-    )?;
-    write_marked_file(
-        &path
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join("AGENTS.md"),
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block(
-            "zvec_grep_zvec_grep_search",
-            "zvec_grep_zvec_grep_rg",
-            false,
-            "",
-        ),
-        true,
-        None,
-        None,
-    )?;
-    Ok(AgentInstallResult {
-        config_path: Some(path),
-        config_note: config.note,
-    })
-}
-
-fn uninstall_opencode() -> Result<(), InstallError> {
-    let config = resolve_opencode_config();
-    let path = config.path;
-    // Clean legacy managed entries from both global files; explicit overrides stay scoped.
-    for cleanup_path in config.cleanup_paths {
-        remove_jsonc_container(
-            &cleanup_path,
-            "OpenCode",
-            is_managed_json_server,
-            "mcp",
-            true,
-        )?;
-    }
-    remove_marked_file(
-        &path
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join("AGENTS.md"),
-        GUIDANCE_START,
-        GUIDANCE_END,
-    )
-}
-
-fn install_cursor(options: &AgentOptions) -> Result<(), InstallError> {
-    let path = env_path("CURSOR_CONFIG_DIR")
-        .unwrap_or_else(|| home_dir().join(".cursor"))
-        .join("mcp.json");
-    let server = shaped_server(options, SHAPE_CURSOR)?;
-    update_jsonc_server(
-        &path,
-        &server,
-        options.force,
-        "Cursor",
-        is_managed_json_server,
-    )
-}
-
-fn uninstall_cursor() -> Result<(), InstallError> {
-    let path = env_path("CURSOR_CONFIG_DIR")
-        .unwrap_or_else(|| home_dir().join(".cursor"))
-        .join("mcp.json");
-    remove_jsonc_server(&path, "Cursor", is_managed_json_server)
-}
-
-fn install_qwen(options: &AgentOptions) -> Result<(), InstallError> {
-    let home = resolve_qwen_home()?;
-    let path = home.join("settings.json");
-    let server = qwen_server(options)?;
-    update_jsonc_server(&path, &server, options.force, "Qwen Code", is_managed_qwen)?;
-    if let Some(warning) = context_warning(&path, "QWEN.md")? {
-        install_warning(&warning);
-    }
-    write_marked_file(
-        &home.join("QWEN.md"),
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block(SEARCH_PERMISSION, RG_PERMISSION, false, ""),
-        true,
-        None,
-        None,
-    )
-}
-
-fn uninstall_qwen() -> Result<(), InstallError> {
-    let home = resolve_qwen_home()?;
-    remove_jsonc_server(&home.join("settings.json"), "Qwen Code", is_managed_qwen)?;
-    remove_marked_file(&home.join("QWEN.md"), GUIDANCE_START, GUIDANCE_END)
-}
-
-fn install_qoder(options: &AgentOptions) -> Result<(), InstallError> {
-    let home = env_path_non_empty("QODER_CONFIG_DIR").unwrap_or_else(|| home_dir().join(".qoder"));
-    let settings = home.join("settings.json");
-    let ide = qoder_ide_path();
-    preflight_jsonc_server(
-        &settings,
-        options.force,
-        "Qoder CLI",
-        is_managed_json_server,
-    )?;
-    validate_qoder_permissions(&settings)?;
-    preflight_jsonc_server(&ide, options.force, "Qoder IDE", is_managed_qoder_ide)?;
-
-    update_qoder_cli(&settings, options)?;
-    update_jsonc_server(
-        &ide,
-        &qoder_ide_server(options)?,
-        options.force,
-        "Qoder IDE",
-        is_managed_qoder_ide,
-    )?;
-    if let Some(warning) = context_warning(&settings, "AGENTS.md")? {
-        install_warning(&warning);
-    }
-    write_marked_file(
-        &home.join("AGENTS.md"),
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block(SEARCH_PERMISSION, RG_PERMISSION, true, ""),
-        true,
-        None,
-        None,
-    )
-}
-
-fn uninstall_qoder() -> Result<(), InstallError> {
-    let home = env_path_non_empty("QODER_CONFIG_DIR").unwrap_or_else(|| home_dir().join(".qoder"));
-    remove_qoder_cli(&home.join("settings.json"))?;
-    remove_jsonc_server(&qoder_ide_path(), "Qoder IDE", is_managed_qoder_ide)?;
-    remove_marked_file(&home.join("AGENTS.md"), GUIDANCE_START, GUIDANCE_END)
-}
-
-fn copilot_home() -> PathBuf {
-    env_path_non_empty("COPILOT_HOME").unwrap_or_else(|| home_dir().join(".copilot"))
-}
-
-fn trimmed_env_path(name: &str) -> Option<PathBuf> {
-    non_empty_env(name).map(|value| absolute_path(value.trim()))
-}
-
-fn copilot_config_path() -> PathBuf {
-    copilot_home().join("mcp-config.json")
-}
-
-fn copilot_cli_guidance_path() -> PathBuf {
-    copilot_home().join("copilot-instructions.md")
-}
-
-fn vscode_guidance_path() -> PathBuf {
-    copilot_home()
-        .join("instructions")
-        .join(VSCODE_INSTRUCTIONS_FILE)
-}
 
 /// How one agent spells an MCP server entry.
 ///
@@ -1007,233 +739,6 @@ fn shaped_server(options: &AgentOptions, shape: ServerShape) -> Result<Value, In
 
 fn copilot_server(options: &AgentOptions) -> Result<Value, InstallError> {
     shaped_server(options, SHAPE_COPILOT)
-}
-
-fn install_copilot(options: &AgentOptions) -> Result<(), InstallError> {
-    install_strict_json_server(
-        &copilot_config_path(),
-        "mcpServers",
-        copilot_server(options)?,
-        options.force,
-        "GitHub Copilot",
-    )?;
-    write_marked_file(
-        &copilot_cli_guidance_path(),
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block("zvec_grep_search", "zvec_grep_rg", false, ""),
-        true,
-        None,
-        None,
-    )
-}
-
-fn uninstall_copilot() -> Result<(), InstallError> {
-    remove_marked_file(&copilot_cli_guidance_path(), GUIDANCE_START, GUIDANCE_END)?;
-    if !file_has_managed_block(&vscode_guidance_path())? {
-        remove_strict_json_server(&copilot_config_path(), "mcpServers")?;
-    }
-    Ok(())
-}
-
-fn vscode_appdata() -> PathBuf {
-    if let Some(path) = trimmed_env_path("VSCODE_APPDATA") {
-        return path;
-    }
-    #[cfg(windows)]
-    return trimmed_env_path("APPDATA").unwrap_or_else(|| home_dir().join("AppData/Roaming"));
-    #[cfg(target_os = "macos")]
-    return home_dir().join("Library/Application Support");
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    trimmed_env_path("XDG_CONFIG_HOME").unwrap_or_else(|| home_dir().join(".config"))
-}
-
-fn vscode_user_directories() -> Vec<PathBuf> {
-    if let Some(path) = trimmed_env_path("VSCODE_USER_DIR") {
-        return vec![path];
-    }
-    if let Some(path) = trimmed_env_path("VSCODE_PORTABLE") {
-        return vec![path.join("user-data/User")];
-    }
-    let appdata = vscode_appdata();
-    let channels = [("code", "Code"), ("code-insiders", "Code - Insiders")];
-    let detected = channels
-        .iter()
-        .filter_map(|(executable, product)| {
-            let path = appdata.join(product).join("User");
-            (executable_available(executable) || path.exists()).then_some(path)
-        })
-        .collect::<Vec<_>>();
-    if detected.is_empty() {
-        vec![appdata.join("Code/User")]
-    } else {
-        detected
-    }
-}
-
-fn vscode_config_paths() -> Vec<PathBuf> {
-    vscode_user_directories()
-        .into_iter()
-        .map(|path| path.join("mcp.json"))
-        .collect()
-}
-
-fn vscode_server(options: &AgentOptions) -> Result<Value, InstallError> {
-    shaped_server(options, SHAPE_VSCODE)
-}
-
-fn install_vscode(options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
-    let paths = vscode_config_paths();
-    let copilot_path = copilot_config_path();
-    let guidance_path = vscode_guidance_path();
-    for path in &paths {
-        preflight_jsonc_container(
-            path,
-            options.force,
-            "VS Code",
-            is_managed_json_server,
-            "servers",
-            true,
-        )?;
-    }
-    preflight_strict_json_server(&copilot_path, "mcpServers", options.force, "GitHub Copilot")?;
-    let existing_guidance = read_if_exists(&guidance_path)?;
-    let _ = instructions_with_apply_to_all(&existing_guidance, &guidance_path)?;
-
-    let server = vscode_server(options)?;
-    let shared_server = copilot_server(options)?;
-    for path in &paths {
-        update_jsonc_container(
-            path,
-            &server,
-            options.force,
-            "VS Code",
-            is_managed_json_server,
-            "servers",
-            true,
-        )?;
-    }
-    install_strict_json_server(
-        &copilot_path,
-        "mcpServers",
-        shared_server,
-        options.force,
-        "GitHub Copilot",
-    )?;
-    let frontmatter = instructions_with_apply_to_all(&existing_guidance, &guidance_path)?;
-    if frontmatter != existing_guidance {
-        atomic_write(&guidance_path, &frontmatter)?;
-    }
-    write_marked_file(
-        &guidance_path,
-        GUIDANCE_START,
-        GUIDANCE_END,
-        &guidance_block("zvec_grep_search", "zvec_grep_rg", false, ""),
-        true,
-        None,
-        None,
-    )?;
-    let note = (paths.len() > 1).then(|| {
-        format!(
-            "every detected VS Code profile: {}",
-            paths
-                .iter()
-                .map(|path| path.display().to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        )
-    });
-    Ok(AgentInstallResult {
-        config_path: paths.first().cloned(),
-        config_note: note,
-    })
-}
-
-fn uninstall_vscode() -> Result<(), InstallError> {
-    for path in vscode_config_paths() {
-        remove_jsonc_container(&path, "VS Code", is_managed_json_server, "servers", true)?;
-    }
-    remove_vscode_guidance(&vscode_guidance_path())?;
-    if !file_has_managed_block(&copilot_cli_guidance_path())? {
-        remove_strict_json_server(&copilot_config_path(), "mcpServers")?;
-    }
-    Ok(())
-}
-
-fn instructions_with_apply_to_all(source: &str, path: &Path) -> Result<String, InstallError> {
-    if source.trim().is_empty() {
-        return Ok(VSCODE_FRONTMATTER.to_owned());
-    }
-    let lines = source.lines().collect::<Vec<_>>();
-    if lines.first().is_none_or(|line| line.trim() != "---") {
-        return Ok(format!("{VSCODE_FRONTMATTER}\n{source}"));
-    }
-    let closing = lines
-        .iter()
-        .skip(1)
-        .position(|line| line.trim() == "---")
-        .map(|index| index + 1)
-        .ok_or_else(|| {
-            InstallError::Message(format!(
-                "Invalid instructions frontmatter in {}.",
-                path.display()
-            ))
-        })?;
-    if let Some(value) = lines.iter().skip(1).take(closing - 1).find_map(|line| {
-        let (key, value) = line.trim().split_once(':')?;
-        key.trim().eq_ignore_ascii_case("applyTo").then_some(value)
-    }) {
-        let covers_all = value
-            .trim()
-            .trim_start_matches('[')
-            .trim_end_matches(']')
-            .split(',')
-            .map(|entry| entry.trim().trim_matches(['\'', '"']))
-            .any(|entry| entry == "**" || entry == "**/*");
-        if !covers_all {
-            return Err(InstallError::Message(format!(
-                "{} scopes its instructions with applyTo:{value}. zvec-grep guidance must apply to every file; add ** to its applyTo globs or remove the file, then re-run.",
-                path.display()
-            )));
-        }
-        return Ok(source.to_owned());
-    }
-    let mut result = Vec::with_capacity(lines.len() + 1);
-    result.push(lines[0]);
-    result.push("applyTo: '**'");
-    result.extend_from_slice(&lines[1..]);
-    Ok(result.join("\n") + if source.ends_with('\n') { "\n" } else { "" })
-}
-
-fn remove_vscode_guidance(path: &Path) -> Result<(), InstallError> {
-    remove_marked_file(path, GUIDANCE_START, GUIDANCE_END)?;
-    let remaining = read_if_exists(path)?;
-    if remaining.is_empty() {
-        return Ok(());
-    }
-    let next = if let Some(rest) = remaining.strip_prefix(VSCODE_FRONTMATTER) {
-        rest.to_owned()
-    } else {
-        remaining.clone()
-    };
-    if next.trim().is_empty() {
-        fs::remove_file(path)?;
-    } else if next != remaining {
-        atomic_write(path, &next)?;
-    }
-    Ok(())
-}
-
-fn file_has_managed_block(path: &Path) -> Result<bool, InstallError> {
-    Ok(replace_marked_block(&read_if_exists(path)?, GUIDANCE_START, GUIDANCE_END, "").is_some())
-}
-
-fn qwen_server(options: &AgentOptions) -> Result<Value, InstallError> {
-    shaped_server(options, SHAPE_QWEN)
-}
-
-fn qoder_ide_server(options: &AgentOptions) -> Result<Value, InstallError> {
-    shaped_server(options, SHAPE_QODER)
 }
 
 fn stdio_args(toolset: Option<McpToolset>) -> Vec<&'static str> {
