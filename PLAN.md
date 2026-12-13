@@ -43,8 +43,10 @@ cargo invocation on the shared target dir; `native/build.sh` now installs
 the SDK atomically via rename. Remaining risk is operational: do not run
 concurrent cargo invocations on one `CARGO_TARGET_DIR`. See
 `rust/docs/unpushed-series-audit-20261213.md` §7); the residual F3 branches that cannot be
-exercised from Rust (preflight `multi_get`-failure `has()` fallback, FTS
-mid-term flush); a full e2e gate run on the current SDK was completed the same evening
+exercised from Rust (preflight `multi_get`-failure `has()` fallback and the
+RocksDB-write-failure FTS truncation path — both need native fault
+injection; the FTS mid-term flush itself is now covered, see the fix-session
+list below); a full e2e gate run on the current SDK was completed the same evening
 (run22 PASS on 0033; scope differs from run21, see bottleneck-design).
 W4 was
 rechecked on 2026-12-13 evening: 74 GB free (84% used, btrfs metadata 75.7%)
@@ -69,7 +71,15 @@ group-by entry points the pinned SDK lacks, `pub(crate)` builder fields for
 its unit tests, `tempfile` dev-dep resolves under the crate's own lockfile);
 0019–0022 experimental patches moved out of `native/patches/` (preserved
 under `~/.cache/zvec-grep/receipts-20261213/`, so `native/build.sh --check`
-passes — F9/G9 closed). The PQ quantizer-param API remains `NotSupported`
+passes — F9/G9 closed). Later the same evening: P2 (rebuild writers hold
+intent exclusively but release the workspace barrier during staging, so
+readers keep reading the published generation; publish barrier drains them
+before the swap), P1 (bulk-ingest writes coalesced across files into
+row/byte-bounded native windows; measured native write calls 4032 → 208 on
+the 4,032-file corpus), W5 step 1 (`0034-rollover-publish-flush-coalesce`,
+SDK restamped `81330b00…` / `2842e448…`), and the F3 mid-term-flush store
+test with a drop-batch mutation proof (revert-mutation is semantically
+invisible for a memory bound; see unpushed §7). The PQ quantizer-param API remains `NotSupported`
 on the pinned SDK by design (its `PqQuantizerParam` has no fast-scan/OPQ
 fields to map onto); not implemented in native patch form.
 

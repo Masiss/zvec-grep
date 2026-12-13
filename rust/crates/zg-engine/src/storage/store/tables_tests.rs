@@ -461,6 +461,131 @@ fn fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_l
 }
 
 #[test]
+#[ignore = "controlled F3 probe: one term occurring 2500x in each of 8000 fragments crosses the native 16 MiB bulk-merge batch mid-term (positions alone exceed the cap); run explicitly with --ignored"]
+fn f3_bulk_fts_midterm_flush_preserves_common_term_postings() {
+    let temporary = tempfile::tempdir().expect("temporary storage");
+    let store = IndexStore::open_with(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: temporary.path().to_path_buf(),
+            embeddings: vec![model()],
+        },
+        StoreMode::BulkIngestion,
+        None,
+    )
+    .expect("fresh-build store");
+    let file_id = store
+        .resolve_file_ids(&[PathBuf::from("common.rs")])
+        .expect("allocate file ID")[0];
+    let mut source = file(file_id.get(), "common.rs");
+    source
+        .set_index_status(FileIndexStatus::NotIndexed)
+        .expect("fresh file starts unindexed");
+    const DOCS: usize = 8_000;
+    const COMMON_REPEATS: usize = 2_500;
+    // Every fragment contributes ~2.5 KB of packed positions for the same
+    // term, so the bulk merge crosses its 16 MiB write-batch cap in the
+    // middle of this term's posting list (8,000 x ~2,574 B > 16 MiB even
+    // at the 1-byte-per-position delta-varint lower bound).
+    let common = "commonterm ".repeat(COMMON_REPEATS);
+    let mut entities = Vec::with_capacity(DOCS);
+    let mut entries = Vec::with_capacity(DOCS);
+    for ordinal in 0..DOCS {
+        let content = Content::Text(format!("common-term entity {ordinal}"));
+        let entity_id = EntityId::new(source.id(), &content, Range::Full).expect("entity ID");
+        let fragment = EntityFragment {
+            id: FragmentId::new(&entity_id, 0),
+            range: Range::Full,
+        };
+        entities.push(
+            Entity::new(
+                entity_id.clone(),
+                source.id(),
+                Range::Full,
+                content,
+                None,
+                vec![fragment.clone()],
+            )
+            .expect("entity"),
+        );
+        entries.push(IndexedFragment {
+            entity_id,
+            fragment_id: fragment.id,
+            model: "fixture/fixture".into(),
+            input_fingerprint: String::new(),
+            vector: vec![1.0, 0.0, 0.0],
+            fts_text: format!("{common}uniqmarker{ordinal}"),
+            vector_reused: false,
+        });
+    }
+    let graph = FileGraphResult::default();
+    let input = BulkIngestFile {
+        file: &source,
+        entities: &entities,
+        entries: &entries,
+        graph: &graph,
+    };
+    let result = store
+        .bulk_ingest_files(&[input])
+        .expect("ingest common-term fragments");
+    assert!(result[0].is_ok(), "bulk ingest: {:?}", result[0]);
+    // Fresh builds force-seal before querying (production contract); the
+    // seal runs the bulk merge this test targets.
+    store.force_maintenance().expect("force seal");
+    store.finalize_writes().expect("seal writing segment");
+    assert_eq!(
+        store
+            .search_fts("commonterm", DOCS + 1, None)
+            .expect("search common term after seal")
+            .len(),
+        DOCS,
+        "mid-term batch flush must not lose or duplicate postings"
+    );
+    assert_eq!(
+        store
+            .search_fts("uniqmarker4242", 10, None)
+            .expect("search unique term after seal")
+            .len(),
+        1,
+        "unique term postings survive the same merge"
+    );
+    // A phrase query reads the positions column family, unlike the term
+    // searches above: positions flushed mid-term must be complete, or
+    // adjacent occurrences stop matching.
+    let phrase_hits = store
+        .read(|state| {
+            let collection = state.fragments.collection("fixture/fixture")?;
+            let mut fts = native(zvec_rust::Fts::new(), "create phrase request")?;
+            native(
+                fts.set_query_string("\"commonterm commonterm\""),
+                "set phrase query",
+            )?;
+            let query = native(
+                SearchQuery::fts("text", &fts, DOCS as i32 + 1),
+                "create phrase query",
+            )?;
+            Ok(collection
+                .query(&query)
+                .map_err(|error| EngineError::storage_failure(format!("phrase search: {error}")))?)
+        })
+        .expect("phrase search after seal");
+    assert_eq!(
+        phrase_hits.len(),
+        DOCS,
+        "positions written by the mid-term flush must survive the merge"
+    );
+    store.close().expect("close build store");
+    // Reopen: the sealed marker must be present and the segment openable.
+    let reopened = metadata_store(temporary.path());
+    assert_eq!(
+        reopened
+            .search_fts("commonterm", DOCS + 1, None)
+            .expect("search common term after reopen")
+            .len(),
+        DOCS
+    );
+}
+
+#[test]
 fn fresh_build_bulk_ingestion_writes_multiple_files_without_replacement() {
     let temporary = tempfile::tempdir().expect("temporary storage");
     let store = IndexStore::open_with(
