@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::BTreeSet,
     env, fs,
     io::{self, IsTerminal, Write},
     path::{Path, PathBuf},
@@ -7,7 +7,6 @@ use std::{
 
 use serde_json::{Map, Value, json};
 use thiserror::Error;
-use uuid::Uuid;
 
 use crate::{
     ColorMode, InstallArgs, McpInstallTransport, McpToolset, MessageKind, UninstallArgs,
@@ -26,8 +25,7 @@ use io_helpers::{
     write_marked_file, remove_marked_file, remove_marked_toml_block, replace_marked_block,
     codex_conflict, remove_codex_conflict, home_dir, env_path,
     env_path_non_empty, non_empty_env, qoder_ide_path, resolve_qwen_home,
-    expand_home, context_warning, validate_qoder_permissions, qoder_allow_rules,
-    update_qoder_cli, remove_qoder_cli, qoder_owned_permissions, qoder_description,
+    expand_home, context_warning, validate_qoder_permissions, update_qoder_cli, remove_qoder_cli,
 };
 
 use json_server::{
