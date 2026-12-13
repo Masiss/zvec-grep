@@ -1459,7 +1459,23 @@ workspace publication FSM (§3.3: keep unchanged), not worker starvation.
 Serving stale reads during indexing would be a product semantics change
 (RefreshPolicy::Wait exists to force waiting), so no code change is made
 here; if stale-during-index reads are ever wanted, that is the decision to
-revisit, with the read-session cache as the natural vehicle. Evidence gaps: runs 5–12 recorded 0 completed
+revisit, with the read-session cache as the natural vehicle.
+
+**P3 A/B receipt (2026-12-13):** variant SDK with `enqueue_rollover_build`
+disabled (rolled segments build at seal only; release-on-seal contract kept),
+one build, e2e run20 vs run19 (builder+capped queue). Both gate PASS, entities
+exact 1,166,508. Run20 (no builder; load 15.3→17.0): pass 437.4 s, streaming
+327.7 s, commit 353.1 s, prepare 208.0 s, embedding 15.6 s, optimize 94.0 s
+(seal builds land here), sampler RSS peak 3,763 MiB. Run19 (builder; load
+5.7→12.4): pass 470.1 s, streaming 444.3 s, commit 497.5 s, prepare 288.1 s,
+embedding 32.7 s, optimize 6.9 s, RSS peak 2,193 MiB. The no-builder variant is
+faster on wall (builder thread otherwise competes for CPU during streaming;
+all seal work concentrates in optimize) despite running under higher load,
+but RSS peak rises 72% (+1.57 GiB) because rolled segments' source indexers
+stay resident until seal. Per P3's own criterion (drop the builder only if
+the simple version keeps the RAM ceiling), the decision is **keep builder +
+hard cap** (0026 + 0027 queue bound of 8). Variant dist was discarded; shipped
+SDK remains 0028 (`ab9c43a4`). Evidence gaps: runs 5–12 recorded 0 completed
 queries (cannot distinguish skip-env from first-query-never-returned); no
 per-query wait attribution exists; run 15 sampler captured a stub pid; all runs
 under heavy co-resident load (loadavg up to ~22), one run per condition — wall
