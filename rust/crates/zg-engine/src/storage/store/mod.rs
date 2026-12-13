@@ -117,9 +117,11 @@ impl StoreHooks {
         let env_mode = env_mode.as_deref().and_then(std::ffi::OsStr::to_str);
         // Tests bypass the real cross-process lease by default; `on`
         // exercises it (in-process mutex and file lock) without changing
-        // production behavior.
+        // production behavior. `off` is honored only in test builds: in
+        // production it is ignored so an ambient environment variable can
+        // never silently disable cross-process maintenance exclusion.
         let lease_mode = match env_mode {
-            Some("off") => MaintenanceLeaseMode::Bypass,
+            Some("off") if cfg!(test) => MaintenanceLeaseMode::Bypass,
             Some("on") => MaintenanceLeaseMode::Acquire,
             _ if cfg!(test) => MaintenanceLeaseMode::Bypass,
             _ => MaintenanceLeaseMode::Acquire,

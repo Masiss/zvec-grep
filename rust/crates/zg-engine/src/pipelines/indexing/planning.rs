@@ -219,3 +219,80 @@ pub(super) async fn resolve_status_modifications(
     diff.unchanged += same_content;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use zg_host_native::DiscoveredFile;
+
+    use crate::domain::{
+        FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath,
+    };
+
+    use super::{ScannedFile, compute_diff};
+
+    fn stored(id: u32, relative: &str, status: FileIndexStatus) -> FileRecord {
+        FileRecord::new(
+            FileId::new(id),
+            SourcePath::new(relative).expect("fixture path"),
+            FileSnapshot {
+                size_bytes: 10,
+                modified_epoch_ms: Some(100),
+                content_hash: Some([7u8; 32]),
+            },
+            status,
+        )
+        .expect("fixture record")
+    }
+
+    fn scanned(id: Option<u32>, relative: &str) -> ScannedFile {
+        ScannedFile {
+            id: id.map(FileId::new),
+            relative_path: SourcePath::new(relative).expect("fixture path"),
+            formats: None,
+            discovered: DiscoveredFile {
+                root: PathBuf::from("/"),
+                relative_path: PathBuf::from(relative),
+                size_bytes: 10,
+                modified_epoch_ms: Some(100),
+                source_fingerprint: String::new(),
+            },
+            detection_error: None,
+        }
+    }
+
+    #[test]
+    fn diff_classifies_added_pending_unchanged_and_deleted() {
+        let indexed = stored(
+            1,
+            "a.rs",
+            FileIndexStatus::Indexed {
+                indexed_epoch_ms: 1,
+                entity_count: 1,
+            },
+        );
+        let pending = stored(2, "b.rs", FileIndexStatus::NotIndexed);
+        let stale = stored(
+            3,
+            "gone.rs",
+            FileIndexStatus::Indexed {
+                indexed_epoch_ms: 1,
+                entity_count: 1,
+            },
+        );
+        let plan = compute_diff(
+            vec![
+                scanned(Some(1), "a.rs"),
+                scanned(Some(2), "b.rs"),
+                scanned(None, "new.rs"),
+            ],
+            &[indexed, pending, stale],
+        );
+        assert_eq!(plan.added, 1);
+        assert_eq!(plan.pending, 1);
+        assert_eq!(plan.unchanged, 1);
+        assert_eq!(plan.deleted.len(), 1);
+        assert_eq!(plan.pending_count(), 2);
+    }
+}

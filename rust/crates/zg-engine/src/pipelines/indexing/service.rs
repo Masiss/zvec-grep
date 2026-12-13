@@ -1156,7 +1156,14 @@ fn begin_clean_scan(
             "indexing was cancelled before clean-scan verification",
         ));
     }
-    let eligible = clean_scan::eligible(options).eligible
+    let eligibility = clean_scan::eligible(options);
+    if !eligibility.eligible {
+        tracing::debug!(
+            reason = ?eligibility.reason,
+            "clean-scan fast path not eligible for this run"
+        );
+    }
+    let eligible = eligibility.eligible
         && existing.is_none_or(|workspace| !workspace.scan().follow_symlinks());
     let mut source_before = None;
     let mut source_checked = false;

@@ -10,7 +10,7 @@ use crate::types::DataType;
 /// and reading data from collections.
 pub struct Doc {
     pub(crate) handle: *mut zvec_rust_sys::zvec_doc_t,
-    owned: bool,
+    pub(crate) owned: bool,
 }
 
 impl Doc {

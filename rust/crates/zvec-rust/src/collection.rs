@@ -11,6 +11,17 @@ use crate::schema::{CollectionSchema, FieldSchema, IndexParams};
 
 // Declared here rather than in zvec-rust-sys (registry-pinned upstream):
 // the symbol is provided by the workspace SDK (native patch 0028).
+// On Unix it is resolved lazily via dlsym so that linking/loading against an
+// older SDK fails with a clear error instead of an undefined-symbol abort.
+type UpsertOwnedFn = unsafe extern "C" fn(
+    *mut zvec_rust_sys::zvec_collection_t,
+    *mut *mut zvec_rust_sys::zvec_doc_t,
+    usize,
+    *mut *mut zvec_rust_sys::zvec_write_result_t,
+    *mut usize,
+) -> zvec_rust_sys::zvec_error_code_t;
+
+#[cfg(not(unix))]
 extern "C" {
     fn zvec_collection_upsert_owned(
         collection: *mut zvec_rust_sys::zvec_collection_t,
@@ -19,6 +30,45 @@ extern "C" {
         results: *mut *mut zvec_rust_sys::zvec_write_result_t,
         result_count: *mut usize,
     ) -> zvec_rust_sys::zvec_error_code_t;
+}
+
+#[cfg(unix)]
+fn resolve_upsert_owned() -> Option<UpsertOwnedFn> {
+    use std::sync::OnceLock;
+    extern "C" {
+        fn dlsym(
+            handle: *mut std::ffi::c_void,
+            symbol: *const std::ffi::c_char,
+        ) -> *mut std::ffi::c_void;
+    }
+    static RESOLVED: OnceLock<Option<usize>> = OnceLock::new();
+    let addr = *RESOLVED.get_or_init(|| {
+        // RTLD_DEFAULT ((void*)0): search the global symbol table, which
+        // includes the already-loaded native SDK library.
+        let sym = unsafe {
+            dlsym(
+                std::ptr::null_mut(),
+                c"zvec_collection_upsert_owned".as_ptr(),
+            )
+        };
+        (!sym.is_null()).then(|| sym as usize)
+    });
+    addr.map(|a| unsafe { std::mem::transmute::<usize, UpsertOwnedFn>(a) })
+}
+
+fn upsert_owned_entry() -> Result<UpsertOwnedFn> {
+    #[cfg(unix)]
+    {
+        resolve_upsert_owned().ok_or_else(|| Error {
+            code: ErrorCode::NotSupported,
+            message: "native SDK lacks zvec_collection_upsert_owned                       (requires zvec native >= patch 0028)"
+                .into(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(zvec_collection_upsert_owned as UpsertOwnedFn)
+    }
 }
 
 /// Options for creating or opening a collection.
@@ -346,6 +396,18 @@ impl Collection {
                 results: Vec::new(),
             });
         }
+        // Validate before the FFI boundary: native conversion rejects null
+        // entries *before* consuming anything, but destroys every Doc once
+        // conversion starts. Checking ownership/nullness here keeps that
+        // error path leak-free (the Vec still owns the Docs) and stops
+        // native from destroying borrowed handles it does not own.
+        if docs.iter().any(|doc| !doc.owned || doc.handle.is_null()) {
+            return Err(Error {
+                code: ErrorCode::InvalidArgument,
+                message: "upsert_owned requires non-null owning Docs".into(),
+            });
+        }
+        let entry = upsert_owned_entry()?;
         let mut ptrs: Vec<*mut zvec_rust_sys::zvec_doc_t> = docs
             .into_iter()
             .map(|doc| {
@@ -358,7 +420,7 @@ impl Collection {
         let mut result_count: usize = 0;
 
         check_error(unsafe {
-            zvec_collection_upsert_owned(
+            entry(
                 self.handle,
                 ptrs.as_mut_ptr(),
                 ptrs.len(),
