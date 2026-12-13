@@ -20,7 +20,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+mod redact;
 mod resource;
+
+pub use redact::redact_sensitive_text;
 
 pub const SCHEMA_VERSION: u32 = 1;
 pub const CAPABILITY_VERSION: u32 = 1;

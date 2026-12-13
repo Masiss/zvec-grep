@@ -25,7 +25,6 @@ use zg_engine::{
 };
 
 const MAX_PERSISTED_ERROR_CHARS: usize = 512;
-const REDACTED: &str = "[redacted]";
 // Finished jobs remain available for late waiters without growing resident history forever.
 const MAX_RETAINED_FINISHED_JOBS: usize = 256;
 
@@ -184,6 +183,47 @@ impl SchedulerState {
 /// for any observer reading between the two writes. Holding them together makes
 /// that pair inseparable: a terminal `state` is published only when the value it
 /// promises is already there.
+///
+/// # Job state-transition table
+///
+/// States are [`JobState`] (`Queued`, `Running`, `Succeeded`, `Failed`,
+/// `Cancelled`); the last three are terminal. Enforced by `submit`,
+/// `cancel_job`/`cancel_root`, `spawn_job`/`run_claimed_job`, `finish_job`,
+/// and `supersede_watch`/`finish_cancelled` in this module.
+///
+/// | From | Event | To | Effects in the same publication |
+/// |---|---|---|---|
+/// | — (submit, no active job) | admission | `Queued` | `result`/`error`/`progress` `None`, `options` `Some`, `blocked_by` `None`, `finished` false |
+/// | `Queued` | submit coalesces (incl. watch-lane queue merge and followup merge) | `Queued` | options + pending changes merged via `IndexOptions::merge_from`; reason may promote `Watch` → `Manual`; watch-coalescing window noted |
+/// | `Queued` | lane + global permits acquired (`spawn_job` claim) | `Running` | `started_at` set, `options` taken (`None`), progress may appear |
+/// | `Queued` | watch coalescing delay pending (`spawn_job_after`) | `Queued` | no change until debounce/max-wait elapses, promotion, or cancellation |
+/// | `Queued` | cancel of followup, `cancel_root`, or shutdown | `Cancelled` | `finish_cancelled`: `error` `Some`, `result` `None`; then `mark_finished` |
+/// | `Queued` | cancellation token fired (active job, closed scheduler, lane closed) | `Cancelled` | same as above, via the `spawn_job` cancelled branch |
+/// | `Queued` (watch) | manual submit supersedes a *running* watch (`supersede_watch`) | — | the running watch's token is cancelled (row below); a queued watch is merged/promoted instead, never superseded |
+/// | `Running` | executor returns `Ok` | `Succeeded` | `result` set to `Some` under this lock before/with the state; `error` stays `None` |
+/// | `Running` | executor returns a non-cancelled error | `Failed` | `error` `Some`, `result` `None` |
+/// | `Running` | executor returns a `CANCELLED`-code error | `Cancelled` | `error` `Some`, `result` `None` |
+/// | `Running` | cancel requested (`cancel_job` on active, `cancel_root`, shutdown, request signal on an unshared job) | `Running` → `Cancelled` | only the token is cancelled here; the transition happens when the executor returns (an `Ok` racing the token still yields `Succeeded`) |
+/// | terminal | any event | terminal | rejected: `cancel_job` returns `false`, no publication changes |
+///
+/// `finish_job`/`mark_finished` run after every terminal publication: the
+/// followup (if any) is promoted to active and spawned (after its coalescing
+/// delay), `options` are dropped, `finished` is set and waiters notified.
+/// Terminal jobs are retained until `MAX_RETAINED_FINISHED_JOBS` eviction or
+/// `forget_root`.
+///
+/// Invariants an observer may rely on: `Queued`/`Running` ⇒ `result` and
+/// `error` are `None`; `Succeeded` ⇒ `result` is `Some`; `Failed`/`Cancelled`
+/// ⇒ `error` is `Some` and `result` is `None`. Illegal: `Succeeded` with
+/// `result == None`, any transition out of a terminal state.
+///
+/// Representation: this table does not support collapsing the job into a
+/// single enum. `blocked_by`, `watch_coalescing`, and `pending_changes`
+/// legitimately coexist with `Queued`; `progress` with `Running`;
+/// `result`/`error` with the terminal states. The one illegal pair the
+/// audit called out is already unrepresentable because `state` and `result`
+/// are published from this one cell; the table test in `mod tests` pins the
+/// remaining rows.
 struct JobView {
     snapshot: IndexJobSnapshot,
     /// Set exactly once, by whichever path moved `snapshot.state` to a terminal
@@ -1043,186 +1083,14 @@ fn merge_changes(
 fn merge_job_options(job: &ScheduledJob, incoming: IndexOptions) {
     let incoming_changes = incoming.changes.clone();
     let full_scan = incoming.changes.is_empty();
-    merge_options(&mut lock(&job.options), incoming);
+    if let Some(current) = lock(&job.options).as_mut() {
+        current.merge_from(incoming);
+    }
     let mut pending = lock(&job.pending_changes);
     if full_scan {
         pending.clear();
     } else {
         merge_changes(&mut pending, incoming_changes);
-    }
-}
-
-fn merge_options(current: &mut Option<IndexOptions>, mut incoming: IndexOptions) {
-    let Some(current) = current.as_mut() else {
-        return;
-    };
-    let full_scan = current.changes.is_empty()
-        || incoming.changes.is_empty()
-        || has_selection_update(current)
-        || has_selection_update(&incoming);
-    // A later reset discards earlier pending selection changes. Otherwise every
-    // explicitly supplied field wins, including false, empty lists and null limits.
-    if incoming.reset_paths {
-        current.scan = ScanRulesUpdate::default();
-    }
-    current.reset_paths |= incoming.reset_paths;
-    current.rebuild |= incoming.rebuild;
-    merge_update(
-        &mut current.scan.included_formats,
-        incoming.scan.included_formats.take(),
-    );
-    merge_update(
-        &mut current.scan.excluded_formats,
-        incoming.scan.excluded_formats.take(),
-    );
-    if incoming.scan.globs.is_some() {
-        current.scan.sensitive_globs = None;
-        current.scan.insensitive_globs = None;
-    }
-    merge_update(&mut current.scan.globs, incoming.scan.globs.take());
-    merge_update(
-        &mut current.scan.sensitive_globs,
-        incoming.scan.sensitive_globs.take(),
-    );
-    merge_update(
-        &mut current.scan.insensitive_globs,
-        incoming.scan.insensitive_globs.take(),
-    );
-    merge_update(
-        &mut current.scan.include_hidden,
-        incoming.scan.include_hidden.take(),
-    );
-    merge_update(
-        &mut current.scan.use_default_ignores,
-        incoming.scan.use_default_ignores.take(),
-    );
-    merge_update(
-        &mut current.scan.follow_symlinks,
-        incoming.scan.follow_symlinks.take(),
-    );
-    merge_update(
-        &mut current.scan.nested_git,
-        incoming.scan.nested_git.take(),
-    );
-    merge_update(
-        &mut current.scan.ignore_files,
-        incoming.scan.ignore_files.take(),
-    );
-    merge_update(&mut current.scan.max_depth, incoming.scan.max_depth.take());
-    merge_update(
-        &mut current.scan.max_file_size_bytes,
-        incoming.scan.max_file_size_bytes.take(),
-    );
-    merge_runtime_options(current, &mut incoming);
-    if full_scan {
-        current.changes.clear();
-        return;
-    }
-    if incoming.changes.iter().any(|change| {
-        matches!(
-            change,
-            zg_engine::api::index::options::WorkspaceChange::Rescan
-        )
-    }) {
-        current.changes = vec![zg_engine::api::index::options::WorkspaceChange::Rescan];
-        return;
-    }
-    if current.changes.iter().any(|change| {
-        matches!(
-            change,
-            zg_engine::api::index::options::WorkspaceChange::Rescan
-        )
-    }) {
-        return;
-    }
-    for change in incoming.changes.drain(..) {
-        if let Some(path) = change_path(&change) {
-            current
-                .changes
-                .retain(|existing| change_path(existing) != Some(path));
-        }
-        current.changes.push(change);
-    }
-}
-
-fn merge_runtime_options(current: &mut IndexOptions, incoming: &mut IndexOptions) {
-    let destination_changed = incoming
-        .embedding
-        .as_ref()
-        .is_some_and(|model| current.embedding.as_ref() != Some(model))
-        || incoming
-            .endpoint
-            .as_ref()
-            .is_some_and(|endpoint| current.endpoint.as_ref() != Some(endpoint));
-    if destination_changed {
-        current.allow_remote = incoming.allow_remote;
-        current.authorized_remote.clear();
-        current.api_key = None;
-        current.runtime_api_key = None;
-        current.endpoint = None;
-    }
-    // A later saved setting replaces an earlier operation's temporary override.
-    // Incoming temporary values are merged below and still win within that request.
-    if incoming.api_key.is_some() {
-        current.runtime_api_key = None;
-    }
-    if incoming.device.is_some()
-        || (current.device.is_none()
-            && incoming
-                .embedding
-                .as_ref()
-                .is_some_and(|model| model.device != zg_engine::api::index::options::Device::Auto))
-    {
-        current.runtime_device = None;
-    }
-    if incoming.model_cache.is_some()
-        || (current.model_cache.is_none()
-            && incoming
-                .embedding
-                .as_ref()
-                .is_some_and(|model| model.cache_dir.is_some()))
-    {
-        current.runtime_model_cache = None;
-    }
-    // Runtime/model settings are explicit updates too. A filter-only request
-    // must not erase the model or credentials of an already queued manual job.
-    merge_update(&mut current.root, incoming.root.take());
-    merge_update(&mut current.embedding, incoming.embedding.take());
-    merge_update(&mut current.api_key, incoming.api_key.take());
-    merge_update(
-        &mut current.runtime_api_key,
-        incoming.runtime_api_key.take(),
-    );
-    merge_update(&mut current.endpoint, incoming.endpoint.take());
-    merge_update(&mut current.device, incoming.device.take());
-    merge_update(&mut current.runtime_device, incoming.runtime_device.take());
-    merge_update(&mut current.model_cache, incoming.model_cache.take());
-    merge_update(
-        &mut current.runtime_model_cache,
-        incoming.runtime_model_cache.take(),
-    );
-    merge_update(
-        &mut current.lock_timeout_ms,
-        incoming.lock_timeout_ms.take(),
-    );
-    merge_update(
-        &mut current.embedding_concurrency,
-        incoming.embedding_concurrency.take(),
-    );
-    merge_update(&mut current.signal, incoming.signal.take());
-    merge_update(&mut current.on_progress, incoming.on_progress.take());
-    // Consent is scoped to this coalesced job. Runtime watch templates clear it.
-    current.allow_remote |= incoming.allow_remote;
-    for target in incoming.authorized_remote.drain(..) {
-        if !current.authorized_remote.contains(&target) {
-            current.authorized_remote.push(target);
-        }
-    }
-}
-
-fn merge_update<T>(current: &mut Option<T>, incoming: Option<T>) {
-    if incoming.is_some() {
-        *current = incoming;
     }
 }
 
@@ -1255,258 +1123,16 @@ fn job_error(error: EngineError) -> JobError {
 }
 
 fn redact_job_error_text(message: &str) -> String {
-    let mut redacted = redact_url_userinfo(message);
-    redacted = redact_assigned_value(&redacted, "authorization", true);
-    for scheme in ["bearer", "basic"] {
-        redacted = redact_auth_scheme(&redacted, scheme);
-    }
-    for name in [
-        "access_token",
-        "access-token",
-        "access token",
-        "accesstoken",
-        "refresh_token",
-        "refresh-token",
-        "refresh token",
-        "refreshtoken",
-        "id_token",
-        "id-token",
-        "id token",
-        "idtoken",
-        "api_key",
-        "api-key",
-        "api key",
-        "apikey",
-        "password",
-        "secret",
-        "token",
-    ] {
-        redacted = redact_assigned_value(&redacted, name, false);
-    }
-    redacted = redact_openai_keys(&redacted);
+    let redacted = zg_observability::redact_sensitive_text(message);
     let mut characters = redacted.chars();
     let mut truncated = characters
         .by_ref()
         .take(MAX_PERSISTED_ERROR_CHARS)
         .collect::<String>();
     if characters.next().is_some() {
-        truncated.push('…');
+        truncated.push('\u{2026}');
     }
     truncated
-}
-
-fn redact_url_userinfo(message: &str) -> String {
-    let mut output = message.to_owned();
-    let mut cursor = 0;
-    loop {
-        let Some(relative_marker) = output[cursor..].find("://") else {
-            return output;
-        };
-        let marker = cursor + relative_marker;
-        let mut scheme_start = marker;
-        while scheme_start > 0
-            && (output.as_bytes()[scheme_start - 1].is_ascii_alphanumeric()
-                || matches!(output.as_bytes()[scheme_start - 1], b'+' | b'.' | b'-'))
-        {
-            scheme_start -= 1;
-        }
-        let valid_scheme =
-            scheme_start < marker && output.as_bytes()[scheme_start].is_ascii_alphabetic();
-        let authority_start = marker + 3;
-        let authority_end = output.as_bytes()[authority_start..]
-            .iter()
-            .position(|byte| byte.is_ascii_whitespace() || *byte == b'/')
-            .map_or(output.len(), |offset| authority_start + offset);
-        if valid_scheme && let Some(relative_at) = output[authority_start..authority_end].find('@')
-        {
-            let userinfo_end = authority_start + relative_at;
-            output.replace_range(authority_start..userinfo_end, REDACTED);
-            cursor = authority_start + REDACTED.len() + 1;
-        } else {
-            cursor = authority_start;
-        }
-    }
-}
-
-fn redact_auth_scheme(message: &str, scheme: &str) -> String {
-    let mut output = message.to_owned();
-    let mut cursor = 0;
-    loop {
-        let lowercase = output.to_ascii_lowercase();
-        let Some(relative_start) = lowercase[cursor..].find(scheme) else {
-            return output;
-        };
-        let marker_start = cursor + relative_start;
-        let marker_end = marker_start + scheme.len();
-        let before_is_word =
-            marker_start > 0 && is_identifier_byte(lowercase.as_bytes()[marker_start - 1]);
-        let after_is_space = lowercase
-            .as_bytes()
-            .get(marker_end)
-            .is_some_and(u8::is_ascii_whitespace);
-        if before_is_word || !after_is_space {
-            cursor = marker_end;
-            continue;
-        }
-        let value_start = skip_ascii_whitespace(output.as_bytes(), marker_end);
-        let value_end = quoted_or_token_end(output.as_bytes(), value_start);
-        if value_start == value_end {
-            cursor = marker_end;
-            continue;
-        }
-        output.replace_range(value_start..value_end, REDACTED);
-        cursor = value_start + REDACTED.len();
-    }
-}
-
-fn redact_assigned_value(message: &str, name: &str, allow_spaces: bool) -> String {
-    let mut output = message.to_owned();
-    let mut cursor = 0;
-    loop {
-        let lowercase = output.to_ascii_lowercase();
-        let Some(relative_start) = lowercase[cursor..].find(name) else {
-            return output;
-        };
-        let name_start = cursor + relative_start;
-        let name_end = name_start + name.len();
-        let before_is_word =
-            name_start > 0 && is_identifier_byte(lowercase.as_bytes()[name_start - 1]);
-        let after_is_word = lowercase
-            .as_bytes()
-            .get(name_end)
-            .copied()
-            .is_some_and(is_identifier_byte);
-        if before_is_word || after_is_word {
-            cursor = name_end;
-            continue;
-        }
-        let mut separator = name_end;
-        if output
-            .as_bytes()
-            .get(separator)
-            .is_some_and(|byte| matches!(byte, b'\'' | b'"'))
-        {
-            separator += 1;
-        }
-        separator = skip_ascii_whitespace(output.as_bytes(), separator);
-        if !output
-            .as_bytes()
-            .get(separator)
-            .is_some_and(|byte| matches!(byte, b'=' | b':'))
-        {
-            cursor = name_end;
-            continue;
-        }
-        let value_start = skip_ascii_whitespace(output.as_bytes(), separator + 1);
-        let value_end = if allow_spaces {
-            quoted_or_line_end(output.as_bytes(), value_start)
-        } else {
-            quoted_or_assigned_value_end(output.as_bytes(), value_start)
-        };
-        if value_start == value_end {
-            cursor = name_end;
-            continue;
-        }
-        output.replace_range(value_start..value_end, REDACTED);
-        cursor = value_start + REDACTED.len();
-    }
-}
-
-fn redact_openai_keys(message: &str) -> String {
-    let mut output = message.to_owned();
-    let mut cursor = 0;
-    loop {
-        let lowercase = output.to_ascii_lowercase();
-        let Some(relative_start) = lowercase[cursor..].find("sk-") else {
-            return output;
-        };
-        let start = cursor + relative_start;
-        if start > 0 && is_identifier_byte(lowercase.as_bytes()[start - 1]) {
-            cursor = start + 3;
-            continue;
-        }
-        let mut end = start + 3;
-        while output
-            .as_bytes()
-            .get(end)
-            .is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
-        {
-            end += 1;
-        }
-        if end - (start + 3) < 8 {
-            cursor = end;
-            continue;
-        }
-        output.replace_range(start..end, "sk-[redacted]");
-        cursor = start + "sk-[redacted]".len();
-    }
-}
-
-fn skip_ascii_whitespace(bytes: &[u8], mut cursor: usize) -> usize {
-    while bytes.get(cursor).is_some_and(u8::is_ascii_whitespace) {
-        cursor += 1;
-    }
-    cursor
-}
-
-fn quoted_or_token_end(bytes: &[u8], cursor: usize) -> usize {
-    quoted_end(bytes, cursor).unwrap_or_else(|| {
-        let mut end = cursor;
-        while bytes.get(end).is_some_and(|byte| {
-            !byte.is_ascii_whitespace() && !matches!(byte, b'"' | b'\'' | b',' | b';' | b'&')
-        }) {
-            end += 1;
-        }
-        end
-    })
-}
-
-fn quoted_or_assigned_value_end(bytes: &[u8], cursor: usize) -> usize {
-    quoted_end(bytes, cursor).unwrap_or_else(|| {
-        let mut end = cursor;
-        while bytes
-            .get(end)
-            .is_some_and(|byte| !byte.is_ascii_whitespace() && *byte != b'&')
-        {
-            end += 1;
-        }
-        end
-    })
-}
-
-fn quoted_or_line_end(bytes: &[u8], cursor: usize) -> usize {
-    quoted_end(bytes, cursor).unwrap_or_else(|| {
-        let mut end = cursor;
-        while bytes
-            .get(end)
-            .is_some_and(|byte| !matches!(byte, b'\r' | b'\n'))
-        {
-            end += 1;
-        }
-        end
-    })
-}
-
-fn quoted_end(bytes: &[u8], cursor: usize) -> Option<usize> {
-    let quote @ (b'\'' | b'"') = *bytes.get(cursor)? else {
-        return None;
-    };
-    let mut end = cursor + 1;
-    while let Some(byte) = bytes.get(end) {
-        if *byte == b'\\' {
-            end = (end + 2).min(bytes.len());
-        } else {
-            end += 1;
-            if *byte == quote {
-                break;
-            }
-        }
-    }
-    Some(end)
-}
-
-fn is_identifier_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
 async fn wait_for_job(
@@ -1678,6 +1304,7 @@ mod tests {
             from: JobState,
             to: JobState,
             result: Option<&'static str>,
+            error: bool,
             observer_may_conclude: &'static str,
         }
         let rows = [
@@ -1686,6 +1313,7 @@ mod tests {
                 from: JobState::Queued,
                 to: JobState::Queued,
                 result: None,
+                error: false,
                 observer_may_conclude: "no result is promised",
             },
             Row {
@@ -1693,6 +1321,7 @@ mod tests {
                 from: JobState::Queued,
                 to: JobState::Running,
                 result: None,
+                error: false,
                 observer_may_conclude: "still no result",
             },
             Row {
@@ -1700,6 +1329,7 @@ mod tests {
                 from: JobState::Running,
                 to: JobState::Succeeded,
                 result: Some("index result"),
+                error: false,
                 observer_may_conclude: "the result is present",
             },
             Row {
@@ -1707,6 +1337,7 @@ mod tests {
                 from: JobState::Running,
                 to: JobState::Failed,
                 result: None,
+                error: true,
                 observer_may_conclude: "the error is present, no result",
             },
             Row {
@@ -1714,6 +1345,7 @@ mod tests {
                 from: JobState::Queued,
                 to: JobState::Cancelled,
                 result: None,
+                error: true,
                 observer_may_conclude: "no result is promised",
             },
             Row {
@@ -1721,6 +1353,7 @@ mod tests {
                 from: JobState::Running,
                 to: JobState::Cancelled,
                 result: None,
+                error: true,
                 observer_may_conclude: "no result is promised",
             },
             Row {
@@ -1728,6 +1361,31 @@ mod tests {
                 from: JobState::Queued,
                 to: JobState::Cancelled,
                 result: None,
+                error: true,
+                observer_may_conclude: "no result is promised",
+            },
+            Row {
+                event: "executor cancelled error",
+                from: JobState::Running,
+                to: JobState::Cancelled,
+                result: None,
+                error: true,
+                observer_may_conclude: "the error is present, no result",
+            },
+            Row {
+                event: "scheduler closed while queued",
+                from: JobState::Queued,
+                to: JobState::Cancelled,
+                result: None,
+                error: true,
+                observer_may_conclude: "the error is present, no result",
+            },
+            Row {
+                event: "coalesce merge into queued job",
+                from: JobState::Queued,
+                to: JobState::Queued,
+                result: None,
+                error: false,
                 observer_may_conclude: "no result is promised",
             },
         ];
@@ -1755,6 +1413,9 @@ mod tests {
             if let Some(_value) = row.result {
                 view.result = Some(IndexResult::default());
             }
+            if row.error {
+                view.snapshot.error = Some(job_error(EngineError::internal("row error")));
+            }
             view.snapshot.state = row.to;
             assert!(
                 view.publication_is_consistent(),
@@ -1762,6 +1423,14 @@ mod tests {
                 row.event,
                 row.to,
                 row.observer_may_conclude
+            );
+            assert_eq!(
+                view.snapshot.error.is_some(),
+                row.error,
+                "{}: {:?} must {} carry an error",
+                row.event,
+                row.to,
+                if row.error { "" } else { "not" }
             );
             assert_eq!(
                 row.to.promises_result(),
@@ -1791,6 +1460,97 @@ mod tests {
         };
         assert!(!view.publication_is_consistent());
     }
+
+    /// The same rows, driven through the real scheduler transitions rather
+    /// than a hand-built cell: each terminal publication must carry exactly
+    /// the value its state promises, and a terminal job must reject cancel.
+    #[tokio::test]
+    async fn scheduler_publishes_each_terminal_row_with_its_value() {
+        let scheduler = IndexJobScheduler::new(
+            Arc::new(ImmediateExecutor),
+            SchedulerConfig {
+                concurrency: 1,
+                queue_capacity: 8,
+            },
+        );
+        for (name, state, has_result, has_error) in [
+            ("ok", JobState::Succeeded, true, false),
+            ("failed", JobState::Failed, false, true),
+            ("cancelled", JobState::Cancelled, false, true),
+        ] {
+            let root = PathBuf::from("/workspace").join(name);
+            let submitted = scheduler
+                .submit(
+                    root.clone(),
+                    IndexOptions {
+                        root: Some(root.clone()),
+                        ..IndexOptions::default()
+                    },
+                    JobReason::Manual,
+                )
+                .expect("job should be accepted");
+            let completed = scheduler
+                .wait(submitted.job.id)
+                .await
+                .expect("job should exist");
+            assert_eq!(completed.job.state, state, "{name}");
+            assert_eq!(completed.result.is_some(), has_result, "{name} result");
+            assert_eq!(
+                completed.job.error.is_some(),
+                has_error,
+                "{name} error"
+            );
+            assert!(
+                !scheduler.cancel_job(submitted.job.id),
+                "{name}: terminal jobs reject cancel"
+            );
+            assert_eq!(
+                scheduler.get_by_root(&root).expect("retained").state,
+                state,
+                "{name}: rejected cancel must not change state"
+            );
+        }
+        scheduler.shutdown().await;
+    }
+
+    /// Queued row: with every permit held the job stays `Queued` with no
+    /// result/error; cancelling it publishes `Cancelled` with an error.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancelling_a_queued_job_publishes_cancelled_with_an_error() {
+        let scheduler = IndexJobScheduler::new(
+            Arc::new(ImmediateExecutor),
+            SchedulerConfig {
+                concurrency: 1,
+                queue_capacity: 8,
+            },
+        );
+        let permits = scheduler
+            .inner
+            .permits
+            .acquire_many(1)
+            .await
+            .expect("permits");
+        let root = PathBuf::from("/workspace/queued");
+        let submitted = scheduler
+            .submit(root.clone(), IndexOptions::default(), JobReason::Watch)
+            .expect("job should be accepted");
+        assert_eq!(submitted.job.state, JobState::Queued);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(
+            scheduler.get_by_root(&root).expect("queued job").state,
+            JobState::Queued
+        );
+        assert!(scheduler.cancel_job(submitted.job.id));
+        let completed = scheduler
+            .wait(submitted.job.id)
+            .await
+            .expect("job should exist");
+        assert_eq!(completed.job.state, JobState::Cancelled);
+        assert!(completed.result.is_none());
+        assert!(completed.job.error.is_some());
+        drop(permits);
+        scheduler.shutdown().await;
+    }
     use std::{
         path::PathBuf,
         sync::{Arc, Mutex, atomic::Ordering},
@@ -1814,7 +1574,7 @@ mod tests {
 
     use super::{
         IndexExecutor, IndexJobScheduler, JobReason, JobState, SchedulerConfig, SchedulerError,
-        WATCH_COALESCE_DEBOUNCE, WATCH_COALESCE_MAX_WAIT, WatchCoalescing, redact_job_error_text,
+        WATCH_COALESCE_DEBOUNCE, WATCH_COALESCE_MAX_WAIT, WatchCoalescing,
     };
 
     struct GatedExecutor {
@@ -3338,27 +3098,21 @@ mod tests {
             },
             ..IndexOptions::default()
         });
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 scan: ScanRulesUpdate {
                     nested_git: Some(false),
                     ..ScanRulesUpdate::default()
                 },
                 ..IndexOptions::default()
-            },
-        );
-        super::merge_options(&mut pending, IndexOptions::default());
+            });
+        pending.as_mut().expect("pending options").merge_from(IndexOptions::default());
         let update = pending.as_ref().expect("pending configuration");
         assert_eq!(update.scan.nested_git, Some(false));
         assert!(super::has_selection_update(update));
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 reset_paths: true,
                 ..IndexOptions::default()
-            },
-        );
+            });
         let reset = pending.expect("pending reset");
         assert!(reset.reset_paths);
         assert_eq!(reset.scan.nested_git, None);
@@ -3397,7 +3151,7 @@ mod tests {
                     incoming.runtime_device = Some(Device::Auto);
                     incoming.runtime_model_cache = Some("new-temporary-cache".into());
                 }
-                super::merge_options(&mut pending, incoming);
+                pending.as_mut().expect("pending options").merge_from(incoming);
                 let merged = pending.expect("merged settings");
                 assert_eq!(merged.api_key.as_deref(), Some("new-saved-key"));
                 assert_eq!(
@@ -3439,9 +3193,7 @@ mod tests {
                 runtime_model_cache: Some("temporary-cache".into()),
                 ..IndexOptions::default()
             });
-            super::merge_options(
-                &mut pending,
-                IndexOptions {
+            pending.as_mut().expect("pending options").merge_from(IndexOptions {
                     embedding: Some(EmbeddingModelSpec {
                         reference: "local/potion-code-16m-v2".into(),
                         revision: None,
@@ -3454,8 +3206,7 @@ mod tests {
                         },
                     }),
                     ..IndexOptions::default()
-                },
-            );
+                });
             let merged = pending.expect("merged defaults");
             assert_eq!(merged.runtime_device, Some(Device::Cpu));
             assert_eq!(
@@ -3475,23 +3226,17 @@ mod tests {
             endpoint_host: "a.test".into(),
         };
         let mut pending = Some(IndexOptions::default());
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 authorized_remote: vec![target.clone()],
                 ..IndexOptions::default()
-            },
-        );
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+            });
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 authorized_remote: vec![target.clone()],
                 runtime_api_key: Some("temporary-key".into()),
                 runtime_device: Some(zg_engine::api::index::options::Device::Cpu),
                 runtime_model_cache: Some("temporary-cache".into()),
                 ..IndexOptions::default()
-            },
-        );
+            });
         let merged = pending.as_ref().expect("merged");
         assert_eq!(merged.authorized_remote, [target]);
         assert!(!merged.allow_remote);
@@ -3507,13 +3252,10 @@ mod tests {
             merged.runtime_device,
             Some(zg_engine::api::index::options::Device::Cpu)
         );
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 endpoint: Some("https://b.test/embeddings".into()),
                 ..IndexOptions::default()
-            },
-        );
+            });
         assert!(
             pending
                 .expect("new destination")
@@ -3550,7 +3292,7 @@ mod tests {
                     ..IndexOptions::default()
                 }
             };
-            super::merge_options(&mut pending, incoming);
+            pending.as_mut().expect("pending options").merge_from(incoming);
             let merged = pending.expect("merged destination");
             assert!(!merged.allow_remote);
             assert!(merged.api_key.is_none());
@@ -3590,9 +3332,7 @@ mod tests {
             }),
             ..IndexOptions::default()
         });
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 scan: ScanRulesUpdate {
                     globs: Some(Vec::new()),
                     ..ScanRulesUpdate::default()
@@ -3600,8 +3340,7 @@ mod tests {
                 embedding_concurrency: Some(8),
                 lock_timeout_ms: Some(2_000),
                 ..IndexOptions::default()
-            },
-        );
+            });
         let merged = pending.expect("merged request");
         assert!(merged.rebuild && merged.allow_remote);
         assert_eq!(
@@ -3635,9 +3374,7 @@ mod tests {
             },
             ..Default::default()
         });
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 scan: ScanRulesUpdate {
                     insensitive_globs: Some(vec![zg_engine::api::index::options::GlobRule {
                         pattern: "*.MD".into(),
@@ -3646,8 +3383,7 @@ mod tests {
                     ..Default::default()
                 },
                 ..Default::default()
-            },
-        );
+            });
         let scan = pending
             .expect("merged request")
             .scan
@@ -3672,16 +3408,13 @@ mod tests {
             },
             ..Default::default()
         });
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 scan: ScanRulesUpdate {
                     globs: Some(vec!["secret/**".into()]),
                     ..Default::default()
                 },
                 ..Default::default()
-            },
-        );
+            });
         let scan = pending
             .expect("merged request")
             .scan
@@ -3708,17 +3441,14 @@ mod tests {
             },
             ..Default::default()
         });
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 reset_paths: true,
                 scan: ScanRulesUpdate {
                     follow_symlinks: Some(false),
                     ..Default::default()
                 },
                 ..Default::default()
-            },
-        );
+            });
         let reset = pending.as_ref().expect("pending reset");
         assert!(reset.reset_paths);
         assert_eq!(reset.scan.included_formats, None);
@@ -3726,17 +3456,14 @@ mod tests {
         assert_eq!(reset.scan.globs, None);
         assert_eq!(reset.scan.include_hidden, None);
         assert_eq!(reset.scan.max_depth, None);
-        super::merge_options(
-            &mut pending,
-            IndexOptions {
+        pending.as_mut().expect("pending options").merge_from(IndexOptions {
                 scan: ScanRulesUpdate {
                     globs: Some(Vec::new()),
                     max_depth: Some(None),
                     ..Default::default()
                 },
                 ..Default::default()
-            },
-        );
+            });
         let update = pending.expect("pending update");
         assert!(update.reset_paths);
         assert_eq!(update.scan.globs, Some(Vec::new()));
@@ -4034,48 +3761,6 @@ mod tests {
                 .job
                 .state,
             JobState::Succeeded
-        );
-    }
-
-    #[test]
-    fn persisted_error_redaction_matches_node_credential_forms() {
-        let secret = "https://user:pass@example.test Basic basic-secret password='password secret' access-token=access-secret refresh_token=refresh-secret id token=id-secret secret=plain-secret sk-12345678";
-        let redacted = redact_job_error_text(secret);
-
-        for credential in [
-            "user:pass",
-            "basic-secret",
-            "password secret",
-            "access-secret",
-            "refresh-secret",
-            "id-secret",
-            "plain-secret",
-            "sk-12345678",
-        ] {
-            assert!(!redacted.contains(credential), "leaked {credential}");
-        }
-        assert_eq!(redacted.matches("[redacted]").count(), 8);
-    }
-
-    #[test]
-    fn assigned_credentials_include_punctuation_until_whitespace_or_ampersand() {
-        assert_eq!(
-            redact_job_error_text(
-                "password=abc,def;ghi status=401 api_key=jkl,mno;pqr&other=retained"
-            ),
-            "password=[redacted] status=401 api_key=[redacted]&other=retained"
-        );
-    }
-
-    #[test]
-    fn authorization_assignment_redacts_the_complete_line() {
-        assert_eq!(
-            redact_job_error_text("authorization: custom value with spaces\nvisible"),
-            "authorization: [redacted]\nvisible"
-        );
-        assert_eq!(
-            redact_job_error_text(r#"{"authorization": "Basic quoted secret", "safe": true}"#),
-            r#"{"authorization": [redacted], "safe": true}"#
         );
     }
 

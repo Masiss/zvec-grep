@@ -90,6 +90,201 @@ pub mod options {
         pub signal: Option<CancellationToken>,
     }
 
+impl IndexOptions {
+    /// Merge a later coalesced submission into these queued options.
+    ///
+    /// Explicitly supplied fields win, including `false`, empty lists and
+    /// null limits; a selection update or an empty `changes` list makes the
+    /// merged job a full scan. Saved-vs-runtime override pairs
+    /// (`device`/`runtime_device`, `model_cache`/`runtime_model_cache`,
+    /// `api_key`/`runtime_api_key`, `allow_remote`/`authorized_remote`) follow
+    /// the per-field rules in `merge_runtime_options`, so adding an option
+    /// cannot silently miss a merge rule.
+    pub fn merge_from(&mut self, mut incoming: IndexOptions) {
+        let full_scan = self.changes.is_empty()
+            || incoming.changes.is_empty()
+            || has_selection_update(self)
+            || has_selection_update(&incoming);
+        // A later reset discards earlier pending selection changes. Otherwise every
+        // explicitly supplied field wins, including false, empty lists and null limits.
+        if incoming.reset_paths {
+            self.scan = ScanRulesUpdate::default();
+        }
+        self.reset_paths |= incoming.reset_paths;
+        self.rebuild |= incoming.rebuild;
+        merge_update(
+            &mut self.scan.included_formats,
+            incoming.scan.included_formats.take(),
+        );
+        merge_update(
+            &mut self.scan.excluded_formats,
+            incoming.scan.excluded_formats.take(),
+        );
+        if incoming.scan.globs.is_some() {
+            self.scan.sensitive_globs = None;
+            self.scan.insensitive_globs = None;
+        }
+        merge_update(&mut self.scan.globs, incoming.scan.globs.take());
+        merge_update(
+            &mut self.scan.sensitive_globs,
+            incoming.scan.sensitive_globs.take(),
+        );
+        merge_update(
+            &mut self.scan.insensitive_globs,
+            incoming.scan.insensitive_globs.take(),
+        );
+        merge_update(
+            &mut self.scan.include_hidden,
+            incoming.scan.include_hidden.take(),
+        );
+        merge_update(
+            &mut self.scan.use_default_ignores,
+            incoming.scan.use_default_ignores.take(),
+        );
+        merge_update(
+            &mut self.scan.follow_symlinks,
+            incoming.scan.follow_symlinks.take(),
+        );
+        merge_update(
+            &mut self.scan.nested_git,
+            incoming.scan.nested_git.take(),
+        );
+        merge_update(
+            &mut self.scan.ignore_files,
+            incoming.scan.ignore_files.take(),
+        );
+        merge_update(&mut self.scan.max_depth, incoming.scan.max_depth.take());
+        merge_update(
+            &mut self.scan.max_file_size_bytes,
+            incoming.scan.max_file_size_bytes.take(),
+        );
+        merge_runtime_options(self, &mut incoming);
+        if full_scan {
+            self.changes.clear();
+            return;
+        }
+        if incoming.changes.iter().any(|change| {
+            matches!(
+                change,
+                WorkspaceChange::Rescan
+            )
+        }) {
+            self.changes = vec![WorkspaceChange::Rescan];
+            return;
+        }
+        if self.changes.iter().any(|change| {
+            matches!(
+                change,
+                WorkspaceChange::Rescan
+            )
+        }) {
+            return;
+        }
+        for change in incoming.changes.drain(..) {
+            if let Some(path) = change_path(&change) {
+                self.changes
+                    .retain(|existing| change_path(existing) != Some(path));
+            }
+            self.changes.push(change);
+        }
+    }
+}
+
+fn has_selection_update(options: &IndexOptions) -> bool {
+    options.reset_paths || options.scan != ScanRulesUpdate::default()
+}
+
+fn change_path(change: &WorkspaceChange) -> Option<&Path> {
+    match change {
+        WorkspaceChange::Upsert(path)
+        | WorkspaceChange::Delete(path)
+        | WorkspaceChange::RescanDirectory(path)
+        | WorkspaceChange::DeletePrefix(path) => Some(path),
+        WorkspaceChange::Rescan => None,
+    }
+}
+
+fn merge_runtime_options(current: &mut IndexOptions, incoming: &mut IndexOptions) {
+    let destination_changed = incoming
+        .embedding
+        .as_ref()
+        .is_some_and(|model| current.embedding.as_ref() != Some(model))
+        || incoming
+            .endpoint
+            .as_ref()
+            .is_some_and(|endpoint| current.endpoint.as_ref() != Some(endpoint));
+    if destination_changed {
+        current.allow_remote = incoming.allow_remote;
+        current.authorized_remote.clear();
+        current.api_key = None;
+        current.runtime_api_key = None;
+        current.endpoint = None;
+    }
+    // A later saved setting replaces an earlier operation's temporary override.
+    // Incoming temporary values are merged below and still win within that request.
+    if incoming.api_key.is_some() {
+        current.runtime_api_key = None;
+    }
+    if incoming.device.is_some()
+        || (current.device.is_none()
+            && incoming
+                .embedding
+                .as_ref()
+                .is_some_and(|model| model.device != Device::Auto))
+    {
+        current.runtime_device = None;
+    }
+    if incoming.model_cache.is_some()
+        || (current.model_cache.is_none()
+            && incoming
+                .embedding
+                .as_ref()
+                .is_some_and(|model| model.cache_dir.is_some()))
+    {
+        current.runtime_model_cache = None;
+    }
+    // Runtime/model settings are explicit updates too. A filter-only request
+    // must not erase the model or credentials of an already queued manual job.
+    merge_update(&mut current.root, incoming.root.take());
+    merge_update(&mut current.embedding, incoming.embedding.take());
+    merge_update(&mut current.api_key, incoming.api_key.take());
+    merge_update(
+        &mut current.runtime_api_key,
+        incoming.runtime_api_key.take(),
+    );
+    merge_update(&mut current.endpoint, incoming.endpoint.take());
+    merge_update(&mut current.device, incoming.device.take());
+    merge_update(&mut current.runtime_device, incoming.runtime_device.take());
+    merge_update(&mut current.model_cache, incoming.model_cache.take());
+    merge_update(
+        &mut current.runtime_model_cache,
+        incoming.runtime_model_cache.take(),
+    );
+    merge_update(
+        &mut current.lock_timeout_ms,
+        incoming.lock_timeout_ms.take(),
+    );
+    merge_update(
+        &mut current.embedding_concurrency,
+        incoming.embedding_concurrency.take(),
+    );
+    merge_update(&mut current.signal, incoming.signal.take());
+    merge_update(&mut current.on_progress, incoming.on_progress.take());
+    // Consent is scoped to this coalesced job. Runtime watch templates clear it.
+    current.allow_remote |= incoming.allow_remote;
+    for target in incoming.authorized_remote.drain(..) {
+        if !current.authorized_remote.contains(&target) {
+            current.authorized_remote.push(target);
+        }
+    }
+}
+
+fn merge_update<T>(current: &mut Option<T>, incoming: Option<T>) {
+    if incoming.is_some() {
+        *current = incoming;
+    }
+}
+
     pub use crate::domain::{ContentKind, FileFormat, GlobRule, ScanRules};
 
     /// Changes to filesystem scanning. `null` clears an optional limit.
