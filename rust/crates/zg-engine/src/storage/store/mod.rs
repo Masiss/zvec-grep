@@ -4,90 +4,134 @@ use std::{
     collections::{BTreeMap, HashMap, HashSet},
     fs::{self, File, OpenOptions},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock, Weak},
+    sync::{
+        Arc, Mutex, MutexGuard, OnceLock, RwLock, Weak,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-#[cfg(test)]
-use std::cell::Cell;
 
-#[cfg(test)]
-thread_local! {
-    static STATE_LOCK_WAIT_TELEMETRY: Cell<(u64, u64, u64)> = const { Cell::new((0, 0, 0)) };
+/// Cross-process maintenance lease policy, resolved once when a store is
+/// opened (the `ZVEC_GREP_MAINTENANCE_LEASE` environment read happens in
+/// [`StoreHooks::production`], never per acquire).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum MaintenanceLeaseMode {
+    /// No lease is taken; native maintenance proceeds locally.
+    #[default]
+    Bypass,
+    /// Take the machine-wide process/file lease before native maintenance.
+    Acquire,
+    /// Behave as if another owner holds the lease (test injection).
+    #[cfg(test)]
+    Busy,
 }
 
-#[cfg(test)]
-thread_local! {
-    static DIRTY_OPTIMIZE_TEST_HOOK: Cell<(u64, bool)> = const { Cell::new((0, false)) };
-}
-#[cfg(test)]
-static DIRTY_OPTIMIZE_TEST_ACTIVE: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-#[cfg(test)]
-static FINALIZE_TEST_PAUSE_AFTER_SNAPSHOT: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-#[cfg(test)]
-static FINALIZE_TEST_SNAPSHOT_REACHED: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-#[cfg(test)]
-static FINALIZE_TEST_SNAPSHOT_RELEASE: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-/// Arm the scalar optimize stage from tests. The hook is thread-local so tests
-/// running in parallel cannot inject delay/failure into another store.
-#[cfg(test)]
-pub(crate) fn set_dirty_optimize_test_hook(delay_ms: u64, fail: bool) {
-    DIRTY_OPTIMIZE_TEST_HOOK.with(|hook| hook.set((delay_ms, fail)));
+/// Gate that can pause a finalize pass right after it claims its snapshot of
+/// work. Production gates are never armed, so the pause is a no-op.
+#[derive(Debug, Default)]
+pub(crate) struct FinalizeGate {
+    pause_after_snapshot: AtomicBool,
+    snapshot_reached: AtomicBool,
+    snapshot_release: AtomicBool,
 }
 
-#[cfg(test)]
-pub(crate) fn dirty_optimize_active_for_test() -> bool {
-    DIRTY_OPTIMIZE_TEST_ACTIVE.load(std::sync::atomic::Ordering::Acquire)
+impl FinalizeGate {
+    #[cfg(test)]
+    pub(crate) fn arm(&self) {
+        self.snapshot_reached.store(false, Ordering::SeqCst);
+        self.snapshot_release.store(false, Ordering::SeqCst);
+        self.pause_after_snapshot.store(true, Ordering::SeqCst);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn snapshot_reached(&self) -> bool {
+        self.snapshot_reached.load(Ordering::Acquire)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn release(&self) {
+        self.snapshot_release.store(true, Ordering::SeqCst);
+    }
+
+    fn pause_after_snapshot(&self) {
+        if self.pause_after_snapshot.swap(false, Ordering::SeqCst) {
+            self.snapshot_reached.store(true, Ordering::SeqCst);
+            while !self.snapshot_release.load(Ordering::Acquire) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            self.snapshot_reached.store(false, Ordering::SeqCst);
+        }
+    }
 }
 
-#[cfg(test)]
-pub(crate) fn set_dirty_optimize_test_failure(fail: bool) {
-    DIRTY_OPTIMIZE_TEST_HOOK.with(|hook| {
-        let (delay, _) = hook.get();
-        hook.set((delay, fail));
-    });
+/// Count/total/max of state-lock waits, recorded on every state acquisition.
+#[derive(Debug, Default)]
+pub(crate) struct StateLockWaitTelemetry {
+    count: AtomicU64,
+    total_ns: AtomicU64,
+    max_ns: AtomicU64,
 }
 
-// These pause controls are retained for the blocked handle-based maintenance
-// regression; they have no production effect.
-#[cfg(test)]
-pub(crate) fn pause_finalize_after_snapshot_for_test() {
-    use std::sync::atomic::Ordering;
-    FINALIZE_TEST_SNAPSHOT_REACHED.store(false, Ordering::SeqCst);
-    FINALIZE_TEST_SNAPSHOT_RELEASE.store(false, Ordering::SeqCst);
-    FINALIZE_TEST_PAUSE_AFTER_SNAPSHOT.store(true, Ordering::SeqCst);
+impl StateLockWaitTelemetry {
+    pub(crate) fn record(&self, wait_ns: u64) {
+        self.count.fetch_add(1, Ordering::Relaxed);
+        self.total_ns.fetch_add(wait_ns, Ordering::Relaxed);
+        self.max_ns.fetch_max(wait_ns, Ordering::Relaxed);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take(&self) -> (u64, u64, u64) {
+        (
+            self.count.swap(0, Ordering::Relaxed),
+            self.total_ns.swap(0, Ordering::Relaxed),
+            self.max_ns.swap(0, Ordering::Relaxed),
+        )
+    }
 }
 
-#[cfg(test)]
-pub(crate) fn finalize_snapshot_reached_for_test() -> bool {
-    FINALIZE_TEST_SNAPSHOT_REACHED.load(std::sync::atomic::Ordering::Acquire)
+/// Per-store injected behavior: production values are inert except for the
+/// lease policy resolved from the environment at open. Tests construct a
+/// store with the hooks they need and keep `Arc` clones of the inner hook
+/// objects to drive/observe them. When the shared-store registry returns an
+/// already-open store, the existing store's hooks win.
+#[derive(Clone)]
+pub(crate) struct StoreHooks {
+    /// Test-only planner cap override; `0` means "use the persisted config".
+    pub(crate) segment_cap_override: u64,
+    pub(crate) lease_mode: MaintenanceLeaseMode,
+    pub(crate) optimize: Arc<super::fragments::OptimizeHook>,
+    pub(crate) finalize_gate: Arc<FinalizeGate>,
+    pub(crate) state_lock_wait: Arc<StateLockWaitTelemetry>,
 }
 
-#[cfg(test)]
-pub(crate) fn release_finalize_snapshot_for_test() {
-    FINALIZE_TEST_SNAPSHOT_RELEASE.store(true, std::sync::atomic::Ordering::SeqCst);
+impl Default for StoreHooks {
+    fn default() -> Self {
+        Self::production()
+    }
 }
 
-#[cfg(test)]
-fn record_state_lock_wait_for_test(wait_ns: u64) {
-    STATE_LOCK_WAIT_TELEMETRY.with(|telemetry| {
-        let (count, total_ns, max_ns) = telemetry.get();
-        telemetry.set((
-            count.saturating_add(1),
-            total_ns.saturating_add(wait_ns),
-            max_ns.max(wait_ns),
-        ));
-    });
-}
-
-#[cfg(test)]
-fn take_state_lock_wait_for_test() -> (u64, u64, u64) {
-    STATE_LOCK_WAIT_TELEMETRY.with(|telemetry| telemetry.replace((0, 0, 0)))
+impl StoreHooks {
+    pub(crate) fn production() -> Self {
+        let env_mode = std::env::var_os("ZVEC_GREP_MAINTENANCE_LEASE");
+        let env_mode = env_mode.as_deref().and_then(std::ffi::OsStr::to_str);
+        // Tests bypass the real cross-process lease by default; `on`
+        // exercises it (in-process mutex and file lock) without changing
+        // production behavior.
+        let lease_mode = match env_mode {
+            Some("off") => MaintenanceLeaseMode::Bypass,
+            Some("on") => MaintenanceLeaseMode::Acquire,
+            _ if cfg!(test) => MaintenanceLeaseMode::Bypass,
+            _ => MaintenanceLeaseMode::Acquire,
+        };
+        Self {
+            segment_cap_override: 0,
+            lease_mode,
+            optimize: Arc::new(super::fragments::OptimizeHook::default()),
+            finalize_gate: Arc::new(FinalizeGate::default()),
+            state_lock_wait: Arc::new(StateLockWaitTelemetry::default()),
+        }
+    }
 }
 
 use serde::{Deserialize, Serialize};
@@ -144,6 +188,7 @@ struct SharedStore {
     maintenance: RwLock<()>,
     schema: Vec<EmbeddingModelInfo>,
     read_only: bool,
+    hooks: StoreHooks,
     // The native handles must close before the operating-system lock is released.
     _lock: File,
 }
@@ -287,7 +332,17 @@ impl IndexStore {
     ) -> EngineResult<Self> {
         // Graph extraction and resolution are not enabled in this release.
         // Re-enabling graph indexing requires rebuilding any unmaintained graph.
-        Self::open_with_mode(options, false, maintenance_config, mode)
+        Self::open_with_mode(options, false, maintenance_config, mode, StoreHooks::production())
+    }
+
+    /// Opens with injected hooks (see [`StoreHooks`]); production callers use
+    /// [`Self::open`]/[`Self::open_with`], which resolve production hooks.
+    #[cfg(test)]
+    pub(crate) fn open_with_hooks(
+        options: WorkspaceIndexStorageOptions,
+        hooks: StoreHooks,
+    ) -> EngineResult<Self> {
+        Self::open_with_mode(options, false, None, StoreMode::Incremental, hooks)
     }
 
     pub(crate) const fn is_bulk_ingestion(&self) -> bool {
@@ -302,7 +357,13 @@ impl IndexStore {
         graph_enabled: bool,
         maintenance_config: Option<MaintenanceConfig>,
     ) -> EngineResult<Self> {
-        Self::open_with_mode(options, graph_enabled, maintenance_config, StoreMode::Incremental)
+        Self::open_with_mode(
+            options,
+            graph_enabled,
+            maintenance_config,
+            StoreMode::Incremental,
+            StoreHooks::production(),
+        )
     }
 
     fn open_with_mode(
@@ -310,6 +371,7 @@ impl IndexStore {
         graph_enabled: bool,
         maintenance_config: Option<MaintenanceConfig>,
         mode: StoreMode,
+        hooks: StoreHooks,
     ) -> EngineResult<Self> {
         let bulk_ingestion = mode == StoreMode::BulkIngestion;
         #[cfg(not(feature = "graph"))]
@@ -338,6 +400,8 @@ impl IndexStore {
             .map_err(|error| io_error("locate index directory", home, &error))?;
         let mut registry = registry()?;
         if let Some(shared) = registry.get(&path).and_then(Weak::upgrade) {
+            // The already-open store's hooks win; `hooks` applies only when
+            // this call creates the shared store.
             if read_only && shared.read_only {
                 return Ok(Self {
                     shared: Mutex::new(Some(shared)),
@@ -356,12 +420,12 @@ impl IndexStore {
             || MaintenanceConfig::default_for_new_index().segment_max_docs(),
             MaintenanceConfig::segment_max_docs,
         );
-        let tables = open_tables(&path, &schema, read_only, segment_max_docs, !bulk_ingestion);
+        let tables = open_tables(&path, &schema, read_only, segment_max_docs, !bulk_ingestion, &hooks);
         let (files, directories, entities, fragments) = match tables {
             Err(error) if read_only && error.code() == WAL_RECOVERY_REQUIRED => {
                 // open_tables drops every partial native reader before recovery.
                 (lock, schema) = recover_wal(&path, options, lock)?;
-                open_tables(&path, &schema, true, segment_max_docs, true)?
+                open_tables(&path, &schema, true, segment_max_docs, true, &hooks)?
             }
             result => result?,
         };
@@ -412,6 +476,7 @@ impl IndexStore {
             }),
             schema,
             read_only,
+            hooks,
             _lock: lock,
         });
         registry.insert(path, Arc::downgrade(&shared));
@@ -457,11 +522,9 @@ impl IndexStore {
 
     fn read<T>(&self, operation: impl FnOnce(&StoreState) -> EngineResult<T>) -> EngineResult<T> {
         let shared = self.shared()?;
-        #[cfg(test)]
         let lock_started = Instant::now();
         let state = lock_state(&shared)?;
-        #[cfg(test)]
-        record_state_lock_wait_for_test(
+        shared.hooks.state_lock_wait.record(
             u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
         );
         assert_usable(&state)?;
@@ -499,11 +562,9 @@ impl IndexStore {
             ));
         }
         let shared = self.shared()?;
-        #[cfg(test)]
         let lock_started = Instant::now();
         let mut state = lock_state(&shared)?;
-        #[cfg(test)]
-        record_state_lock_wait_for_test(
+        shared.hooks.state_lock_wait.record(
             u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
         );
         assert_usable(&state)?;
@@ -533,8 +594,12 @@ impl IndexStore {
     }
 
     #[cfg(test)]
-    pub(crate) fn take_state_lock_wait_telemetry_for_test() -> (u64, u64, u64) {
-        take_state_lock_wait_for_test()
+    pub(crate) fn take_state_lock_wait_telemetry_for_test(&self) -> (u64, u64, u64) {
+        self.shared()
+            .expect("storage state")
+            .hooks
+            .state_lock_wait
+            .take()
     }
 
     /// Clone the scalar collection handles for handle-lifetime and native
@@ -1155,6 +1220,7 @@ impl IndexStore {
         let Some((fragments, dirty, generation, forced)) = work else {
             return Ok(Vec::new());
         };
+        shared.hooks.finalize_gate.pause_after_snapshot();
         let run = self.run_maintenance(&fragments, dirty, forced);
         let (timings, acted, deferred) = match run {
             Ok(run) => (run.timings, run.acted, run.deferred),
@@ -1277,6 +1343,7 @@ impl IndexStore {
         dirty: u8,
         forced: bool,
     ) -> EngineResult<MaintenanceRun> {
+        let hooks = self.shared()?.hooks.clone();
         let mut timings: OptimizeStageTimings = Vec::new();
 
         if let Some(fragments) = fragments {
@@ -1317,7 +1384,7 @@ impl IndexStore {
                 candidates.push(PlanCandidate {
                     collection: CollectionRef::Fragments(name.clone()),
                     plan,
-                    segment_cap_docs: effective_segment_cap(actual_cap, config.as_ref(), &name)?,
+                    segment_cap_docs: effective_segment_cap(actual_cap, config.as_ref(), &name, hooks.segment_cap_override)?,
                 });
             }
         }
@@ -1332,6 +1399,7 @@ impl IndexStore {
                         actual_cap,
                         state.maintenance_config.as_ref(),
                         "entities",
+                        hooks.segment_cap_override,
                     )?,
                 });
             }
@@ -1344,6 +1412,7 @@ impl IndexStore {
                         actual_cap,
                         state.maintenance_config.as_ref(),
                         "files",
+                        hooks.segment_cap_override,
                     )?,
                 });
             }
@@ -1356,6 +1425,7 @@ impl IndexStore {
                         actual_cap,
                         state.maintenance_config.as_ref(),
                         "directories",
+                        hooks.segment_cap_override,
                     )?,
                 });
             }
@@ -1376,7 +1446,7 @@ impl IndexStore {
                 decide_maintenance_with_policy(
                     &candidate.plan,
                     candidate.segment_cap_docs,
-                    gc_policy(config.as_ref(), candidate.segment_cap_docs),
+                    gc_policy(config.as_ref(), candidate.segment_cap_docs, hooks.segment_cap_override),
                 )
             })
             .collect();
@@ -1423,7 +1493,7 @@ impl IndexStore {
         // The process-wide lease limits native maintenance actions only. Flush,
         // forced fresh-build sealing, and settling a no-action pass are local
         // correctness work and must not be skipped when another workspace acts.
-        let Some(_lease) = MaintenanceLease::try_acquire() else {
+        let Some(_lease) = MaintenanceLease::try_acquire(hooks.lease_mode) else {
             let retained = action.collection.bit();
             return Ok(MaintenanceRun {
                 timings,
@@ -1432,21 +1502,7 @@ impl IndexStore {
             });
         };
 
-        #[cfg(test)]
-        {
-            let (delay, fail) = DIRTY_OPTIMIZE_TEST_HOOK.with(Cell::get);
-            if delay > 0 {
-                DIRTY_OPTIMIZE_TEST_ACTIVE.store(true, std::sync::atomic::Ordering::Release);
-                std::thread::sleep(Duration::from_millis(delay));
-                DIRTY_OPTIMIZE_TEST_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-            }
-            if fail {
-                DIRTY_OPTIMIZE_TEST_HOOK.with(|hook| hook.set((0, false)));
-                return Err(EngineError::storage_failure(
-                    "injected dirty optimize failure",
-                ));
-            }
-        }
+        hooks.optimize.run("injected dirty optimize failure")?;
         let started = Instant::now();
         let result = match (&action.collection, &action.action) {
             (CollectionRef::Fragments(_name), MaintenanceAction::Seal) => fragments
@@ -1720,11 +1776,8 @@ struct GcPolicy {
     budget_docs: u64,
 }
 
-fn gc_policy(config: Option<&MaintenanceConfig>, cap: u64) -> GcPolicy {
-    #[cfg(test)]
-    let test_override = SEGMENT_CAP_TEST_OVERRIDE.load(std::sync::atomic::Ordering::Acquire) > 0;
-    #[cfg(not(test))]
-    let test_override = false;
+fn gc_policy(config: Option<&MaintenanceConfig>, cap: u64, test_override_cap: u64) -> GcPolicy {
+    let test_override = test_override_cap > 0;
     GcPolicy {
         min_garbage: config.map_or(0.40, MaintenanceConfig::gc_min_garbage),
         min_efficiency: config.map_or(0.50, MaintenanceConfig::gc_min_efficiency),
@@ -1740,13 +1793,10 @@ fn effective_segment_cap(
     actual_cap: u64,
     config: Option<&MaintenanceConfig>,
     collection: &str,
+    override_cap: u64,
 ) -> EngineResult<u64> {
-    #[cfg(test)]
-    {
-        let override_cap = SEGMENT_CAP_TEST_OVERRIDE.load(std::sync::atomic::Ordering::Acquire);
-        if override_cap > 0 {
-            return Ok(override_cap);
-        }
+    if override_cap > 0 {
+        return Ok(override_cap);
     }
     if let Some(config) = config
         && actual_cap != config.segment_max_docs()
@@ -1836,15 +1886,6 @@ fn dynamic_target(plan: &zg_zvec_fp16::MaintenancePlan, cap: u64) -> usize {
     (base + base.div_ceil(4).max(2)).clamp(2, 64)
 }
 
-#[cfg(test)]
-static SEGMENT_CAP_TEST_OVERRIDE: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
-
-#[cfg(test)]
-pub(crate) fn set_segment_cap_for_test(cap: u64) {
-    SEGMENT_CAP_TEST_OVERRIDE.store(cap, std::sync::atomic::Ordering::Release);
-}
-
 struct MaintenanceLease {
     _process: Option<std::sync::MutexGuard<'static, ()>>,
     _file: Option<std::fs::File>,
@@ -1853,45 +1894,18 @@ struct MaintenanceLease {
 static MAINTENANCE_PROCESS_LEASE: std::sync::OnceLock<std::sync::Mutex<()>> =
     std::sync::OnceLock::new();
 
-#[cfg(test)]
-static MAINTENANCE_LEASE_TEST_FORCE: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-#[cfg(test)]
-static MAINTENANCE_LEASE_TEST_BUSY: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-#[cfg(test)]
-pub(crate) fn set_maintenance_lease_test_force(force: bool) {
-    MAINTENANCE_LEASE_TEST_FORCE.store(force, std::sync::atomic::Ordering::Release);
-}
-
-#[cfg(test)]
-pub(crate) fn set_maintenance_lease_test_busy(busy: bool) {
-    MAINTENANCE_LEASE_TEST_BUSY.store(busy, std::sync::atomic::Ordering::Release);
-}
-
 impl MaintenanceLease {
-    fn try_acquire() -> Option<Self> {
-        #[cfg(test)]
-        if MAINTENANCE_LEASE_TEST_BUSY.load(std::sync::atomic::Ordering::Acquire) {
-            return None;
-        }
-        let mode = std::env::var_os("ZVEC_GREP_MAINTENANCE_LEASE");
-        let mode = mode.as_deref().and_then(std::ffi::OsStr::to_str);
-        // Tests bypass the real cross-process lease by default; setting the
-        // mode to `on` exercises it (including the in-process mutex and file
-        // lock) without changing production behavior.
-        #[cfg(test)]
-        let forced_in_test =
-            MAINTENANCE_LEASE_TEST_FORCE.load(std::sync::atomic::Ordering::Acquire);
-        #[cfg(not(test))]
-        let forced_in_test = false;
-        if (cfg!(test) && !forced_in_test && mode != Some("on")) || mode == Some("off") {
-            return Some(Self {
-                _process: None,
-                _file: None,
-            });
+    fn try_acquire(mode: MaintenanceLeaseMode) -> Option<Self> {
+        match mode {
+            #[cfg(test)]
+            MaintenanceLeaseMode::Busy => return None,
+            MaintenanceLeaseMode::Bypass => {
+                return Some(Self {
+                    _process: None,
+                    _file: None,
+                });
+            }
+            MaintenanceLeaseMode::Acquire => {}
         }
         let mutex = MAINTENANCE_PROCESS_LEASE.get_or_init(|| std::sync::Mutex::new(()));
         let process = mutex.try_lock().ok()?;
@@ -1941,6 +1955,7 @@ fn open_tables(
     read_only: bool,
     segment_max_docs: u64,
     enable_wal: bool,
+    hooks: &StoreHooks,
 ) -> EngineResult<(Files, Directories, Entities, Arc<Fragments>)> {
     Ok((
         Files::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal)?,
@@ -1952,6 +1967,7 @@ fn open_tables(
             read_only,
             segment_max_docs,
             enable_wal,
+            Arc::clone(&hooks.optimize),
         )?),
     ))
 }

@@ -7,23 +7,58 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-#[cfg(test)]
-use std::{
-    cell::Cell,
-    sync::atomic::{AtomicBool, Ordering},
-};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-#[cfg(test)]
-thread_local! {
-    static OPTIMIZE_TEST_HOOK: Cell<(u64, bool)> = const { Cell::new((0, false)) };
+/// Injected optimize-stage hook shared by the store and fragment tables.
+/// Production instances are inert (no delay, no failure); tests install a
+/// configured instance at construction and observe `active` through their
+/// own `Arc` clone.
+pub(crate) struct OptimizeHook {
+    delay_ms: AtomicU64,
+    fail: AtomicBool,
+    active: AtomicBool,
 }
 
-#[cfg(test)]
-pub(super) static OPTIMIZE_TEST_ACTIVE: AtomicBool = AtomicBool::new(false);
+impl Default for OptimizeHook {
+    fn default() -> Self {
+        Self::new(0, false)
+    }
+}
 
-#[cfg(test)]
-pub(super) fn set_optimize_test_hook(delay_ms: u64, fail: bool) {
-    OPTIMIZE_TEST_HOOK.with(|hook| hook.set((delay_ms, fail)));
+impl OptimizeHook {
+    pub(crate) fn new(delay_ms: u64, fail: bool) -> Self {
+        Self {
+            delay_ms: AtomicU64::new(delay_ms),
+            fail: AtomicBool::new(fail),
+            active: AtomicBool::new(false),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_active(&self) -> bool {
+        self.active.load(Ordering::Acquire)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_failure(&self, fail: bool) {
+        self.fail.store(fail, Ordering::Release);
+    }
+
+    /// Applies the configured delay/failure once. A triggered failure clears
+    /// both the delay and the failure flag, matching the former test hooks.
+    pub(crate) fn run(&self, failure_message: &str) -> EngineResult<()> {
+        let delay_ms = self.delay_ms.load(Ordering::Acquire);
+        if delay_ms > 0 {
+            self.active.store(true, Ordering::Release);
+            std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+            self.active.store(false, Ordering::Release);
+        }
+        if self.fail.swap(false, Ordering::AcqRel) {
+            self.delay_ms.store(0, Ordering::Release);
+            return Err(crate::EngineError::storage_failure(failure_message));
+        }
+        Ok(())
+    }
 }
 
 use zvec_rust::{
@@ -61,6 +96,7 @@ pub(super) struct Fragments {
     read_only: bool,
     segment_max_docs: u64,
     enable_wal: bool,
+    optimize_hook: Arc<OptimizeHook>,
     /// Native collections are opened on first use. A no-op indexing pass must
     /// not pay the vector/FTS index initialization cost (measured at ~330 ms
     /// cold on a 54 MB index, size-independent).
@@ -82,6 +118,7 @@ impl Fragments {
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
             true,
+            Arc::new(OptimizeHook::default()),
         )
     }
 
@@ -91,6 +128,7 @@ impl Fragments {
         read_only: bool,
         segment_max_docs: u64,
         enable_wal: bool,
+        optimize_hook: Arc<OptimizeHook>,
     ) -> EngineResult<Self> {
         let mut names = BTreeSet::new();
         for embedding in embeddings {
@@ -112,6 +150,7 @@ impl Fragments {
             read_only,
             segment_max_docs,
             enable_wal,
+            optimize_hook,
             indexes: OnceLock::new(),
         };
         // New storage must publish a complete layout immediately; existing
@@ -592,7 +631,7 @@ impl Fragments {
     /// fragments table is one logical collection with one native collection per
     /// model, and a recovery seal must finish all of them.
     pub(super) fn seal_all(&self) -> EngineResult<()> {
-        self.run_test_hook()?;
+        self.run_optimize_hook()?;
         for index in self.ensure_indexes()?.values() {
             native(zg_zvec_fp16::seal(index), "seal fragment collection")?;
         }
@@ -600,7 +639,7 @@ impl Fragments {
     }
 
     pub(super) fn build_indexes(&self) -> EngineResult<()> {
-        self.run_test_hook()?;
+        self.run_optimize_hook()?;
         for index in self.ensure_indexes()?.values() {
             native(
                 zg_zvec_fp16::build_indexes(index),
@@ -612,7 +651,7 @@ impl Fragments {
 
     #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
     pub(super) fn seal(&self, name: &str) -> EngineResult<()> {
-        self.run_test_hook()?;
+        self.run_optimize_hook()?;
         let indexes = self.ensure_indexes()?;
         let Some(index) = indexes.get(name) else {
             return Err(crate::EngineError::storage_failure(format!(
@@ -628,7 +667,7 @@ impl Fragments {
         ids: &[u64],
         target: u64,
     ) -> EngineResult<()> {
-        self.run_test_hook()?;
+        self.run_optimize_hook()?;
         let indexes = self.ensure_indexes()?;
         let Some(index) = indexes.get(name) else {
             return Err(crate::EngineError::storage_failure(format!(
@@ -641,28 +680,13 @@ impl Fragments {
         )
     }
 
-    fn run_test_hook(&self) -> EngineResult<()> {
-        #[cfg(test)]
-        {
-            let (delay, fail) = OPTIMIZE_TEST_HOOK.with(Cell::get);
-            if delay > 0 {
-                OPTIMIZE_TEST_ACTIVE.store(true, Ordering::Release);
-                std::thread::sleep(std::time::Duration::from_millis(delay));
-                OPTIMIZE_TEST_ACTIVE.store(false, Ordering::Release);
-            }
-            if fail {
-                OPTIMIZE_TEST_HOOK.with(|hook| hook.set((0, false)));
-                return Err(crate::EngineError::storage_failure(
-                    "injected fragment optimize failure",
-                ));
-            }
-        }
-        Ok(())
+    fn run_optimize_hook(&self) -> EngineResult<()> {
+        self.optimize_hook.run("injected fragment optimize failure")
     }
 
     #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
     pub(super) fn optimize(&self) -> EngineResult<()> {
-        self.run_test_hook()?;
+        self.run_optimize_hook()?;
         for index in self.ensure_indexes()?.values() {
             native(index.optimize(), "optimize fragment collection")?;
         }
