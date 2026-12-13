@@ -1,3 +1,12 @@
+#[cfg(test)]
+use async_trait::async_trait;
+
+#[cfg(test)]
+use crate::{
+    domain::model::EmbeddingResult,
+    models::{EmbeddingConcurrencyDefaults, EmbeddingOptions},
+};
+
 use std::{
     collections::HashMap,
     path::{Component, Path, PathBuf},
@@ -5,7 +14,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use async_trait::async_trait;
 use futures_util::{StreamExt, stream::FuturesUnordered};
 use tokio::task::JoinHandle;
 
@@ -32,24 +40,23 @@ use crate::{
         index::{
             options::WorkspaceChange,
             progress::{
-                DETAIL_FINALIZING_INDEX, DETAIL_INDEXING_COMPLETE, IndexEmbeddingProgress,
+                IndexEmbeddingProgress,
                 IndexProgress, IndexProgressPhase, IndexProgressReporter,
             },
-            result::{CounterEntry, IndexResult, SkippedFile, SkippedFileReason, TimingEntry},
+            result::{CounterEntry, SkippedFile, SkippedFileReason, TimingEntry},
         },
-        info::result::IndexStats,
+        
     },
     domain::{
         Content, ContentKind, Entity, EntityFragment, EntityMetadata, FileCategory,
         FileFormat, FileRecord, SourcePath, Workspace,
-        model::{EmbeddingModelInfo, EmbeddingResult},
     },
     extraction::{
         SourceKind, source_kind, },
     file_selection::ScanPolicy,
     models::{
-        EmbeddingConcurrencyDefaults, EmbeddingOptions, EmbeddingPrepareOptions, ModelError,
-        ModelRuntimeLease,
+        EmbeddingPrepareOptions, ModelError,
+        
     },
 };
 
@@ -57,13 +64,12 @@ use super::budget::{Budget, PREPARED_FILE_BYTES, SOURCE_FILE_BYTES};
 #[cfg(test)]
 use crate::storage::types::BulkIngestFile;
 use super::storage::{FileCommit, IndexStorage, PlanScope};
-use super::{model_progress};
 use super::commit_sink::{CommitMode, CommitSink};
 #[cfg(test)]
 use super::commit_sink::{bulk_commit_native_row_count, commit_incremental_file};
 pub(super) use super::planning::{
     DiffPlan, ScannedFile, compute_diff, delete_stale_files,
-    file_is_unchanged, resolve_scanned_identities, resolve_status_modifications,
+    file_is_unchanged, resolve_scanned_identities,
 };
 pub(super) use super::prepare::*;
 pub(crate) use super::entry::{
