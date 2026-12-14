@@ -170,6 +170,41 @@ pub(crate) async fn read_source(
         )));
     }
     let source = sources.remove(0);
+    validate_source_for(file, &source)?;
+    Ok(source)
+}
+
+/// One host `read_batch` call for a whole window of files, instead of one
+/// call per file. The native scanner serializes on a single slot and reads
+/// sequentially inside the batch (zg-host-native `read_batch_sync`), so
+/// batching does not parallelize I/O; it only removes the per-file host
+/// boundary (slot acquire, control check, blocking-task spawn). Sources are
+/// returned in request order. The host batch is all-or-nothing: one unreadable
+/// file fails the whole call, so callers that need per-file failure isolation
+/// fall back to per-file reads on batch error.
+pub(crate) async fn read_sources_batch(
+    scanner: &dyn WorkspaceScannerPort,
+    control: &TaskControl,
+    files: &[DiscoveredFile],
+) -> Result<Vec<HostSource>, EngineError> {
+    scanner
+        .read_batch(
+            &ReadBatchRequest {
+                files: files.to_vec(),
+            },
+            control,
+        )
+        .await
+        .map_err(map_host_error)
+}
+
+/// Identity + fingerprint + size validation of one read source against the
+/// discovered file it was requested for (the checks `read_source` has always
+/// applied to its single-file read).
+pub(crate) fn validate_source_for(
+    file: &DiscoveredFile,
+    source: &HostSource,
+) -> Result<(), EngineError> {
     if source.root != file.root || source.relative_path != file.relative_path {
         return Err(EngineError::internal(
             "native scanner returned bytes for a different source file",
@@ -183,7 +218,7 @@ pub(crate) async fn read_source(
             file.relative_path.display()
         )));
     }
-    Ok(source)
+    Ok(())
 }
 
 pub(crate) fn count_skips(

@@ -8,7 +8,7 @@ use crate::{
 };
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     path::{Component, Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant},
@@ -68,7 +68,7 @@ use super::commit_sink::{CommitMode, CommitSink};
 #[cfg(test)]
 use super::commit_sink::{bulk_commit_native_row_count, commit_incremental_file};
 pub(super) use super::planning::{
-    DiffPlan, ScannedFile, compute_diff, delete_stale_files,
+    DiffPlan, IndexCandidate, ScannedFile, compute_diff, delete_stale_files,
     file_is_unchanged, resolve_scanned_identities,
 };
 pub(super) use super::prepare::*;
@@ -785,6 +785,330 @@ async fn index_candidates_inner<'context>(
     }
 }
 
+/// Upper bound on files whose CPU preparation runs at once inside one
+/// window. The byte window (budget source/prepared charges) is the primary
+/// resident bound; this count additionally bounds simultaneous extraction
+/// transients (syntax trees/arenas are a multiple of source size) and the
+/// number of blocking-pool threads each holding a pooled parser. Four keeps
+/// parse/extract overlapped with the already-parallel embedding/commit
+/// stages without letting preparation dominate all cores.
+const MAX_INFLIGHT_PREPARES: usize = 4;
+
+/// Apply one candidate's prepare outcome exactly as the former sequential
+/// driver did: snapshot-commit unchanged files, fold changed files into the
+/// embedding/commit flow, mark skipped/failed files, and propagate
+/// cancellation (and hard fold errors) out of the pass.
+async fn handle_prepare_outcome(
+    state: &mut RunState<'_, '_>,
+    candidate_path: &SourcePath,
+    error_record: Result<FileRecord, EngineError>,
+    prepared: Result<PreparedCandidate, EngineError>,
+    max_batch_size: usize,
+) -> Result<(), EngineError> {
+    let context = state.context;
+    match prepared {
+        Ok(PreparedCandidate::Unchanged(file)) => {
+            context
+                .storage
+                .commit_one(FileCommit::Snapshot { file: &file })?;
+            state.diff.resolve_modified_as_unchanged();
+            Ok(())
+        }
+        Ok(PreparedCandidate::File(prepared)) => {
+            // The fold step: no-embedding files submit and skip the drain;
+            // oversize and accumulated files push, then hit the backpressure
+            // point. Completion order does not matter here: embedding
+            // batches already complete unordered and commits are per-file
+            // independent (see `push_embedding`).
+            if state.fold_prepared(*prepared, max_batch_size).await? {
+                state.drain_one_if_full().await?;
+            }
+            Ok(())
+        }
+        Ok(PreparedCandidate::Skipped(file)) => {
+            mark_file_skipped(context.storage, &file, "binary")?;
+            state.stats.skipped_files.push(SkippedFile {
+                path: file.relative_path().to_path_buf(),
+                reason: SkippedFileReason::Binary,
+                size_bytes: Some(file.snapshot().size_bytes),
+                limit_bytes: None,
+            });
+            state.report(Some(format!("skipped {}", candidate_path.display())));
+            Ok(())
+        }
+        Err(error) if error.code() == EngineError::CANCELLED => Err(error),
+        Err(error) => {
+            let file = error_record?;
+            let reason = mark_file_failed(context.storage, &file, "prepare", &error)?;
+            record_file_failed(&mut state.stats, &file, &reason);
+            state.report(Some(format!("failed {}", candidate_path.display())));
+            Ok(())
+        }
+    }
+}
+
+/// Sequential per-file preparation of one window: the pre-existing path,
+/// used when the context has no owned storage handle (unit tests run the
+/// CPU stage inline) and as the per-file-isolation fallback when a batched
+/// host read fails (the host batch is all-or-nothing).
+async fn process_window_sequential(
+    state: &mut RunState<'_, '_>,
+    control: &TaskControl,
+    window: Vec<IndexCandidate>,
+    routes: &Arc<HashMap<ContentKind, String>>,
+    max_batch_size: usize,
+) -> Result<(), EngineError> {
+    for candidate in window {
+        throw_if_cancelled(state.context.signal.as_ref())?;
+        let candidate_path = candidate.scanned.relative_path.clone();
+        let error_record = candidate.scanned.to_record();
+        state.report(Some(format!("reading {}", candidate_path.display())));
+        let prepare_started = Instant::now();
+        let context = state.context;
+        let prepared =
+            prepare_candidate(context, control, candidate, routes, &mut *state.metrics).await;
+        state
+            .metrics
+            .record("index_prepare", prepare_started.elapsed(), 1);
+        throw_if_cancelled(state.context.signal.as_ref())?;
+        handle_prepare_outcome(
+            state,
+            &candidate_path,
+            error_record,
+            prepared,
+            max_batch_size,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Prepare one budget window: batch-read its sources through a single host
+/// `read_batch` call, then run CPU preparation for up to
+/// `MAX_INFLIGHT_PREPARES` files concurrently on the blocking pool, folding
+/// each outcome into the existing embed/commit flow as it completes.
+///
+/// RAM: the window was admitted under the existing budget before this call
+/// (source bytes sum to at most `SOURCE_FILE_BYTES`, the same pacing window
+/// as before), so all sources of the window resident at once add at most
+/// that one window over the sequential path's single in-flight source.
+/// Prepared payloads still enter through `fold_prepared`'s existing budget
+/// charges, batching and queue bounds unchanged. No budget constant grows.
+///
+/// Cancellation is checked before dispatch and at each fold. In-flight CPU
+/// prepares are not interruptible; on cancellation the remaining tasks are
+/// awaited to completion and their results discarded, bounded by the
+/// per-file source-size limit already enforced by the caller.
+async fn process_prepare_window(
+    state: &mut RunState<'_, '_>,
+    control: &TaskControl,
+    window: Vec<IndexCandidate>,
+    max_batch_size: usize,
+) -> Result<(), EngineError> {
+    let routes = match &state.routes {
+        Some(routes) => Arc::clone(routes),
+        None => {
+            let routes = Arc::new(embedding_routes(state.context)?);
+            state.routes = Some(Arc::clone(&routes));
+            routes
+        }
+    };
+    // Without owned storage handles the CPU stage runs inline (unit tests);
+    // keep the exact sequential path there.
+    if state.context.commit_storage.is_none() {
+        return process_window_sequential(state, control, window, &routes, max_batch_size).await;
+    }
+    throw_if_cancelled(state.context.signal.as_ref())?;
+    if window.len() > 1 {
+        state.report(Some(format!(
+            "reading {} (+{} in window)",
+            window[0].scanned.relative_path.display(),
+            window.len() - 1
+        )));
+    }
+    let files: Vec<DiscoveredFile> = window
+        .iter()
+        .map(|candidate| candidate.scanned.discovered.clone())
+        .collect();
+    let read_started = Instant::now();
+    let sources = match read_sources_batch(state.context.scanner, control, &files).await {
+        Ok(sources) => sources,
+        Err(error) if error.code() == EngineError::CANCELLED => return Err(error),
+        Err(_) => {
+            // Host batch read is all-or-nothing; re-read per file so one bad
+            // source fails only its own file, as before.
+            return process_window_sequential(state, control, window, &routes, max_batch_size)
+                .await;
+        }
+    };
+    // One batch read elapsed for the window, charged once with the file
+    // count: the host reads sequentially inside the batch, so this total is
+    // comparable to the former sum of per-file read calls.
+    state.metrics.record(
+        "index_prepare_read_source",
+        read_started.elapsed(),
+        files.len(),
+    );
+    let mut by_key: HashMap<(PathBuf, PathBuf), HostSource> = HashMap::with_capacity(sources.len());
+    for source in sources {
+        by_key.insert((source.root.clone(), source.relative_path.clone()), source);
+    }
+
+    struct PendingPrepare {
+        candidate: IndexCandidate,
+        file: FileRecord,
+        source_bytes: Vec<u8>,
+        candidate_path: SourcePath,
+        error_record: Result<FileRecord, EngineError>,
+    }
+    let mut pending: VecDeque<PendingPrepare> = VecDeque::new();
+    for candidate in window {
+        let candidate_path = candidate.scanned.relative_path.clone();
+        let error_record = candidate.scanned.to_record();
+        let discovered = &candidate.scanned.discovered;
+        let key = (discovered.root.clone(), discovered.relative_path.clone());
+        match by_key.remove(&key) {
+            None => {
+                state.metrics.record(
+                    "index_prepare",
+                    read_started.elapsed() / (files.len() as u32).max(1),
+                    1,
+                );
+                handle_prepare_outcome(
+                    state,
+                    &candidate_path,
+                    error_record,
+                    Err(EngineError::internal(format!(
+                        "native scanner returned no source for {}",
+                        candidate_path.display()
+                    ))),
+                    max_batch_size,
+                )
+                .await?;
+            }
+            Some(source) => match validate_source_for(discovered, &source) {
+                Err(error) => {
+                    state.metrics.record(
+                        "index_prepare",
+                        read_started.elapsed() / (files.len() as u32).max(1),
+                        1,
+                    );
+                    handle_prepare_outcome(
+                        state,
+                        &candidate_path,
+                        error_record,
+                        Err(error),
+                        max_batch_size,
+                    )
+                    .await?;
+                }
+                Ok(()) => match prepare_candidate_file(&candidate, &source.bytes) {
+                    Err(error) => {
+                        state.metrics.record(
+                            "index_prepare",
+                            read_started.elapsed() / (files.len() as u32).max(1),
+                            1,
+                        );
+                        handle_prepare_outcome(
+                            state,
+                            &candidate_path,
+                            error_record,
+                            Err(error),
+                            max_batch_size,
+                        )
+                        .await?;
+                    }
+                    Ok(CandidateFileState::Unchanged(file)) => {
+                        state.metrics.record(
+                            "index_prepare",
+                            read_started.elapsed() / (files.len() as u32).max(1),
+                            1,
+                        );
+                        handle_prepare_outcome(
+                            state,
+                            &candidate_path,
+                            error_record,
+                            Ok(PreparedCandidate::Unchanged(file)),
+                            max_batch_size,
+                        )
+                        .await?;
+                    }
+                    Ok(CandidateFileState::Changed(file)) => {
+                        pending.push_back(PendingPrepare {
+                            candidate,
+                            file,
+                            source_bytes: source.bytes,
+                            candidate_path,
+                            error_record,
+                        });
+                    }
+                },
+            },
+        }
+    }
+
+    let storage_arc = Arc::clone(state.context.commit_storage.as_ref().expect("checked above"));
+    let embedding_models = Arc::clone(&state.context.embedding_models);
+    let mut running = FuturesUnordered::new();
+    while !pending.is_empty() || !running.is_empty() {
+        while running.len() < MAX_INFLIGHT_PREPARES {
+            let Some(item) = pending.pop_front() else { break };
+            if let Err(error) = throw_if_cancelled(state.context.signal.as_ref()) {
+                while running.next().await.is_some() {}
+                return Err(error);
+            }
+            let PendingPrepare {
+                candidate,
+                file,
+                source_bytes,
+                candidate_path,
+                error_record,
+            } = item;
+            let started = Instant::now();
+            let handle = spawn_prepare_candidate_cpu(
+                Arc::clone(&storage_arc),
+                Arc::clone(&embedding_models),
+                Arc::clone(&routes),
+                candidate,
+                file,
+                source_bytes,
+            );
+            running.push(async move {
+                let joined = handle.await.map_err(|error| {
+                    EngineError::internal(format!("prepare task failed to join: {error}"))
+                });
+                (candidate_path, error_record, joined, started)
+            });
+        }
+        let Some((candidate_path, error_record, joined, started)) = running.next().await else {
+            break;
+        };
+        let prepared = match joined {
+            Ok((result, scratch)) => {
+                state.metrics.merge(scratch);
+                state
+                    .metrics
+                    .record("index_prepare", started.elapsed(), 1);
+                result
+            }
+            Err(error) => Err(error),
+        };
+        if let Err(error) = throw_if_cancelled(state.context.signal.as_ref()) {
+            while running.next().await.is_some() {}
+            return Err(error);
+        }
+        handle_prepare_outcome(
+            state,
+            &candidate_path,
+            error_record,
+            prepared,
+            max_batch_size,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 async fn run_candidate_loop(
     state: &mut RunState<'_, '_>,
     control: &TaskControl,
@@ -801,7 +1125,8 @@ async fn run_candidate_loop(
         None,
         Some(scheduler.snapshot()),
     );
-    for mut candidate in candidates {
+    let mut candidates = candidates.into_iter().peekable();
+    while let Some(mut candidate) = candidates.next() {
         throw_if_cancelled(context.signal.as_ref())?;
         let candidate_source_bytes = candidate.scanned.discovered.size_bytes.max(1);
         if state.budget.source_file_exceeds(candidate_source_bytes) {
@@ -811,79 +1136,57 @@ async fn run_candidate_loop(
                 candidate.scanned.relative_path.display(),
             )));
         }
-        state.drain_window_if_needed(candidate_source_bytes).await?;
-        state.budget.admit_candidate(candidate_source_bytes);
-        state.report(Some(format!(
-            "reading {}",
-            candidate.scanned.relative_path.display()
-        )));
-        let prepare_started = Instant::now();
-        // Captured before the candidate moves into preparation: the error
-        // arms below report against the record/path without it.
-        let candidate_path = candidate.scanned.relative_path.clone();
-        let error_record = candidate.scanned.to_record();
-        let prepared = if let Some(error) = candidate.scanned.detection_error.take() {
-            Err(error)
-        } else {
-            let routes = match &state.routes {
-                Some(routes) => Arc::clone(routes),
-                None => {
-                    let routes = Arc::new(embedding_routes(context)?);
-                    state.routes = Some(Arc::clone(&routes));
-                    routes
-                }
-            };
-            prepare_candidate(context, control, candidate, &routes, &mut *state.metrics).await
-        };
-        state
-            .metrics
-            .record("index_prepare", prepare_started.elapsed(), 1);
-        throw_if_cancelled(context.signal.as_ref())?;
-        let prepared = match prepared {
-            Ok(PreparedCandidate::Unchanged(file)) => {
-                context
-                    .storage
-                    .commit_one(FileCommit::Snapshot { file: &file })?;
-                state.diff.resolve_modified_as_unchanged();
-                continue;
-            }
-            Ok(PreparedCandidate::File(prepared)) => *prepared,
-            Ok(PreparedCandidate::Skipped(file)) => {
-                mark_file_skipped(context.storage, &file, "binary")?;
-                state.stats.skipped_files.push(SkippedFile {
-                    path: file.relative_path().to_path_buf(),
-                    reason: SkippedFileReason::Binary,
-                    size_bytes: Some(file.snapshot().size_bytes),
-                    limit_bytes: None,
-                });
-                state.report(Some(format!(
-                    "skipped {}",
-                    candidate_path.display()
-                )));
-                continue;
-            }
-            Err(error) if error.code() == EngineError::CANCELLED => {
-                return Err(error);
-            }
-            Err(error) => {
-                let file = error_record?;
-                let reason = mark_file_failed(context.storage, &file, "prepare", &error)?;
-                record_file_failed(&mut state.stats, &file, &reason);
-                state.report(Some(format!(
-                    "failed {}",
-                    candidate_path.display()
-                )));
-                continue;
-            }
-        };
-        // The fold step: no-embedding files submit and skip the drain;
-        // oversize and accumulated files push, then hit the backpressure
-        // point below. The concurrency bound is a real limit
-        // (`running.len() < scheduler.inflight_target()` in
-        // `drain_one_if_full`), so it stays explicit at this call site.
-        if state.fold_prepared(prepared, max_batch_size).await? {
-            state.drain_one_if_full().await?;
+        // Detection failures never read or prepare; handle them singly with
+        // the same prologue (drain/admit/report) as before.
+        if candidate.scanned.detection_error.is_some() {
+            state.drain_window_if_needed(candidate_source_bytes).await?;
+            state.budget.admit_candidate(candidate_source_bytes);
+            let candidate_path = candidate.scanned.relative_path.clone();
+            let error_record = candidate.scanned.to_record();
+            state.report(Some(format!("reading {}", candidate_path.display())));
+            let prepare_started = Instant::now();
+            let error = candidate
+                .scanned
+                .detection_error
+                .take()
+                .expect("detection error checked above");
+            state
+                .metrics
+                .record("index_prepare", prepare_started.elapsed(), 1);
+            throw_if_cancelled(context.signal.as_ref())?;
+            handle_prepare_outcome(state, &candidate_path, error_record, Err(error), max_batch_size)
+                .await?;
+            continue;
         }
+        // Admit a window under the existing budget: at most the source-byte
+        // window (plus the first file after a drain), exactly the pacing the
+        // sequential loop applied per candidate. A window that starts with
+        // a drain holds one file, mirroring the per-candidate drain checks
+        // that follow it in the sequential loop.
+        let mut window = Vec::new();
+        if state.budget.window_needs_drain(candidate_source_bytes) {
+            state.drain_window_if_needed(candidate_source_bytes).await?;
+            state.budget.admit_candidate(candidate_source_bytes);
+            window.push(candidate);
+        } else {
+            state.budget.admit_candidate(candidate_source_bytes);
+            window.push(candidate);
+            while let Some(next) = candidates.peek() {
+                if next.scanned.detection_error.is_some() {
+                    break;
+                }
+                let next_bytes = next.scanned.discovered.size_bytes.max(1);
+                if state.budget.source_file_exceeds(next_bytes)
+                    || state.budget.window_needs_drain(next_bytes)
+                {
+                    break;
+                }
+                throw_if_cancelled(context.signal.as_ref())?;
+                state.budget.admit_candidate(next_bytes);
+                window.push(candidates.next().expect("peeked candidate"));
+            }
+        }
+        process_prepare_window(state, control, window, max_batch_size).await?;
     }
 
     state.finish_pass().await

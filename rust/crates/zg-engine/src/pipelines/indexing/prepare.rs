@@ -331,29 +331,20 @@ pub(super) async fn prepare_candidate(
     // the blocking pool when the context carries owned storage/scanner
     // handles (production). The driver task suspends while it runs, so
     // Tokio runtime workers stay available for embedding tasks instead of
-    // burning a worker on parse/walk. Preparation remains strictly
-    // sequential: the driver awaits each file before preparing the next.
-    // Without owned handles (unit tests) it runs inline as before.
+    // burning a worker on parse/walk. The candidate-loop driver may run
+    // several of these tasks concurrently within one byte-budget window
+    // (see `process_prepare_window`); this single-file entry point remains
+    // for sequential callers and error fallbacks. Without owned handles
+    // (unit tests) it runs inline as before.
     if let Some(storage_arc) = &context.commit_storage {
-        let routes = Arc::clone(routes);
-        let embedding_models = Arc::clone(&context.embedding_models);
-        let storage = Arc::clone(storage_arc);
-        let (result, scratch) = tokio::task::spawn_blocking(move || {
-            let mut scratch = Metrics {
-                timings: Vec::new(),
-                counters: Vec::new(),
-            };
-            let result = prepare_candidate_cpu(
-                &candidate,
-                file,
-                source_bytes,
-                &embedding_models,
-                &routes,
-                &*storage,
-                &mut scratch,
-            );
-            (result, scratch)
-        })
+        let (result, scratch) = spawn_prepare_candidate_cpu(
+            Arc::clone(storage_arc),
+            Arc::clone(&context.embedding_models),
+            Arc::clone(routes),
+            candidate,
+            file,
+            source_bytes,
+        )
         .await
         .map_err(|error| {
             EngineError::internal(format!("prepare task failed to join: {error}"))
@@ -370,6 +361,44 @@ pub(super) async fn prepare_candidate(
         context.storage,
         metrics,
     )
+}
+
+/// Spawn one file's CPU preparation on the blocking pool.
+///
+/// Concurrency safety (audited for the windowed driver): the candidate,
+/// file record and source bytes are owned by the task; `routes` and
+/// `embedding_models` are shared read-only `Arc`s (the CPU stage only reads
+/// model metadata via `model_for_kind`, inference stays in the embedding
+/// stage); `storage` is `Arc<dyn IndexStorage>` (`Send + Sync`) whose only
+/// CPU-stage entry is `load_reusable_vectors`, serialized internally by the
+/// store's state lock; pooled tree-sitter parsers are `thread_local`
+/// (extraction/code.rs `PARSER_POOL`), so concurrent tasks on different
+/// blocking threads never share a parser. Metrics are per-task scratch,
+/// merged by the driver on completion.
+pub(super) fn spawn_prepare_candidate_cpu(
+    storage: Arc<dyn IndexStorage>,
+    embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]>,
+    routes: Arc<HashMap<ContentKind, String>>,
+    candidate: IndexCandidate,
+    file: FileRecord,
+    source_bytes: Vec<u8>,
+) -> tokio::task::JoinHandle<(Result<PreparedCandidate, EngineError>, Metrics)> {
+    tokio::task::spawn_blocking(move || {
+        let mut scratch = Metrics {
+            timings: Vec::new(),
+            counters: Vec::new(),
+        };
+        let result = prepare_candidate_cpu(
+            &candidate,
+            file,
+            source_bytes,
+            &embedding_models,
+            &routes,
+            &*storage,
+            &mut scratch,
+        );
+        (result, scratch)
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
