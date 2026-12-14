@@ -241,6 +241,10 @@ impl Arena {
         id
     }
 
+    fn kind_id_of(&self, kind: &str) -> u16 {
+        self.kind_map.get(kind).copied().unwrap_or(0)
+    }
+
     fn field_id_of(&self, field: &str) -> u16 {
         self.field_map.get(field).copied().unwrap_or(0)
     }
@@ -387,118 +391,6 @@ impl Arena {
         arena.id_function_expression = arena.intern_kind("function_expression");
         arena.id_call_expression = arena.intern_kind("call_expression");
         arena.id_arguments = arena.intern_kind("arguments");
-        arena.id_abstract_class_declaration = arena.intern_kind("abstract_class_declaration");
-        arena.id_abstract_method_signature = arena.intern_kind("abstract_method_signature");
-        arena.id_accessor_list = arena.intern_kind("accessor_list");
-        arena.id_alias_declaration = arena.intern_kind("alias_declaration");
-        arena.id_ambient_declaration = arena.intern_kind("ambient_declaration");
-        arena.id_annotation = arena.intern_kind("annotation");
-        arena.id_annotation_type_declaration = arena.intern_kind("annotation_type_declaration");
-        arena.id_array_declarator = arena.intern_kind("array_declarator");
-        arena.id_attribute = arena.intern_kind("attribute");
-        arena.id_attribute_declaration = arena.intern_kind("attribute_declaration");
-        arena.id_attribute_item = arena.intern_kind("attribute_item");
-        arena.id_attribute_list = arena.intern_kind("attribute_list");
-        arena.id_attribute_specifier = arena.intern_kind("attribute_specifier");
-        arena.id_block = arena.intern_kind("block");
-        arena.id_block_comment = arena.intern_kind("block_comment");
-        arena.id_class_declaration = arena.intern_kind("class_declaration");
-        arena.id_class_definition = arena.intern_kind("class_definition");
-        arena.id_class_specifier = arena.intern_kind("class_specifier");
-        arena.id_comment = arena.intern_kind("comment");
-        arena.id_compilation_unit = arena.intern_kind("compilation_unit");
-        arena.id_compound_statement = arena.intern_kind("compound_statement");
-        arena.id_const_item = arena.intern_kind("const_item");
-        arena.id_constant_declaration = arena.intern_kind("constant_declaration");
-        arena.id_constructor_declaration = arena.intern_kind("constructor_declaration");
-        arena.id_constructor_initializer = arena.intern_kind("constructor_initializer");
-        arena.id_conversion_operator_declaration =
-            arena.intern_kind("conversion_operator_declaration");
-        arena.id_declaration = arena.intern_kind("declaration");
-        arena.id_declaration_list = arena.intern_kind("declaration_list");
-        arena.id_decorated_definition = arena.intern_kind("decorated_definition");
-        arena.id_decorator = arena.intern_kind("decorator");
-        arena.id_delegate_declaration = arena.intern_kind("delegate_declaration");
-        arena.id_destructor_declaration = arena.intern_kind("destructor_declaration");
-        arena.id_destructor_name = arena.intern_kind("destructor_name");
-        arena.id_documentation_comment = arena.intern_kind("documentation_comment");
-        arena.id_enum_declaration = arena.intern_kind("enum_declaration");
-        arena.id_enum_item = arena.intern_kind("enum_item");
-        arena.id_enum_member_declaration = arena.intern_kind("enum_member_declaration");
-        arena.id_enum_specifier = arena.intern_kind("enum_specifier");
-        arena.id_event_declaration = arena.intern_kind("event_declaration");
-        arena.id_event_field_declaration = arena.intern_kind("event_field_declaration");
-        arena.id_export_statement = arena.intern_kind("export_statement");
-        arena.id_field_declaration = arena.intern_kind("field_declaration");
-        arena.id_field_declaration_list = arena.intern_kind("field_declaration_list");
-        arena.id_field_definition = arena.intern_kind("field_definition");
-        arena.id_file_scoped_namespace_declaration =
-            arena.intern_kind("file_scoped_namespace_declaration");
-        arena.id_function_declaration = arena.intern_kind("function_declaration");
-        arena.id_function_definition = arena.intern_kind("function_definition");
-        arena.id_function_item = arena.intern_kind("function_item");
-        arena.id_function_signature = arena.intern_kind("function_signature");
-        arena.id_function_signature_item = arena.intern_kind("function_signature_item");
-        arena.id_generator_function = arena.intern_kind("generator_function");
-        arena.id_generator_function_declaration =
-            arena.intern_kind("generator_function_declaration");
-        arena.id_identifier = arena.intern_kind("identifier");
-        arena.id_impl_item = arena.intern_kind("impl_item");
-        arena.id_indexer_declaration = arena.intern_kind("indexer_declaration");
-        arena.id_init_declarator = arena.intern_kind("init_declarator");
-        arena.id_inner_attribute_item = arena.intern_kind("inner_attribute_item");
-        arena.id_interface_declaration = arena.intern_kind("interface_declaration");
-        arena.id_interface_type = arena.intern_kind("interface_type");
-        arena.id_internal_module = arena.intern_kind("internal_module");
-        arena.id_lexical_declaration = arena.intern_kind("lexical_declaration");
-        arena.id_line_comment = arena.intern_kind("line_comment");
-        arena.id_local_function_statement = arena.intern_kind("local_function_statement");
-        arena.id_macro_type_specifier = arena.intern_kind("macro_type_specifier");
-        arena.id_marker_annotation = arena.intern_kind("marker_annotation");
-        arena.id_method_declaration = arena.intern_kind("method_declaration");
-        arena.id_method_definition = arena.intern_kind("method_definition");
-        arena.id_method_elem = arena.intern_kind("method_elem");
-        arena.id_method_signature = arena.intern_kind("method_signature");
-        arena.id_method_spec = arena.intern_kind("method_spec");
-        arena.id_mod_item = arena.intern_kind("mod_item");
-        arena.id_modifier = arena.intern_kind("modifier");
-        arena.id_module = arena.intern_kind("module");
-        arena.id_namespace_declaration = arena.intern_kind("namespace_declaration");
-        arena.id_namespace_definition = arena.intern_kind("namespace_definition");
-        arena.id_object = arena.intern_kind("object");
-        arena.id_object_expression = arena.intern_kind("object_expression");
-        arena.id_operator_declaration = arena.intern_kind("operator_declaration");
-        arena.id_operator_name = arena.intern_kind("operator_name");
-        arena.id_pair = arena.intern_kind("pair");
-        arena.id_parenthesized_declarator = arena.intern_kind("parenthesized_declarator");
-        arena.id_pointer_declarator = arena.intern_kind("pointer_declarator");
-        arena.id_property_declaration = arena.intern_kind("property_declaration");
-        arena.id_property_identifier = arena.intern_kind("property_identifier");
-        arena.id_property_signature = arena.intern_kind("property_signature");
-        arena.id_public_field_definition = arena.intern_kind("public_field_definition");
-        arena.id_qualified_name = arena.intern_kind("qualified_name");
-        arena.id_raw_string_literal = arena.intern_kind("raw_string_literal");
-        arena.id_record_declaration = arena.intern_kind("record_declaration");
-        arena.id_reference_declarator = arena.intern_kind("reference_declarator");
-        arena.id_source_file = arena.intern_kind("source_file");
-        arena.id_statement_block = arena.intern_kind("statement_block");
-        arena.id_static_item = arena.intern_kind("static_item");
-        arena.id_string_literal = arena.intern_kind("string_literal");
-        arena.id_struct_declaration = arena.intern_kind("struct_declaration");
-        arena.id_struct_item = arena.intern_kind("struct_item");
-        arena.id_struct_specifier = arena.intern_kind("struct_specifier");
-        arena.id_struct_type = arena.intern_kind("struct_type");
-        arena.id_trait_item = arena.intern_kind("trait_item");
-        arena.id_type_alias = arena.intern_kind("type_alias");
-        arena.id_type_alias_declaration = arena.intern_kind("type_alias_declaration");
-        arena.id_type_declaration = arena.intern_kind("type_declaration");
-        arena.id_type_definition = arena.intern_kind("type_definition");
-        arena.id_type_identifier = arena.intern_kind("type_identifier");
-        arena.id_type_item = arena.intern_kind("type_item");
-        arena.id_type_spec = arena.intern_kind("type_spec");
-        arena.id_union_specifier = arena.intern_kind("union_specifier");
-        arena.id_variable_declaration = arena.intern_kind("variable_declaration");
-        arena.id_variable_declarator = arena.intern_kind("variable_declarator");
         let id_error = arena.intern_kind("ERROR");
 
         // Single preorder tree-cursor pass over all nodes; unnamed leaves
@@ -602,6 +494,119 @@ impl Arena {
                 break;
             }
         }
+
+        arena.id_abstract_class_declaration = arena.kind_id_of("abstract_class_declaration");
+        arena.id_abstract_method_signature = arena.kind_id_of("abstract_method_signature");
+        arena.id_accessor_list = arena.kind_id_of("accessor_list");
+        arena.id_alias_declaration = arena.kind_id_of("alias_declaration");
+        arena.id_ambient_declaration = arena.kind_id_of("ambient_declaration");
+        arena.id_annotation = arena.kind_id_of("annotation");
+        arena.id_annotation_type_declaration = arena.kind_id_of("annotation_type_declaration");
+        arena.id_array_declarator = arena.kind_id_of("array_declarator");
+        arena.id_attribute = arena.kind_id_of("attribute");
+        arena.id_attribute_declaration = arena.kind_id_of("attribute_declaration");
+        arena.id_attribute_item = arena.kind_id_of("attribute_item");
+        arena.id_attribute_list = arena.kind_id_of("attribute_list");
+        arena.id_attribute_specifier = arena.kind_id_of("attribute_specifier");
+        arena.id_block = arena.kind_id_of("block");
+        arena.id_block_comment = arena.kind_id_of("block_comment");
+        arena.id_class_declaration = arena.kind_id_of("class_declaration");
+        arena.id_class_definition = arena.kind_id_of("class_definition");
+        arena.id_class_specifier = arena.kind_id_of("class_specifier");
+        arena.id_comment = arena.kind_id_of("comment");
+        arena.id_compilation_unit = arena.kind_id_of("compilation_unit");
+        arena.id_compound_statement = arena.kind_id_of("compound_statement");
+        arena.id_const_item = arena.kind_id_of("const_item");
+        arena.id_constant_declaration = arena.kind_id_of("constant_declaration");
+        arena.id_constructor_declaration = arena.kind_id_of("constructor_declaration");
+        arena.id_constructor_initializer = arena.kind_id_of("constructor_initializer");
+        arena.id_conversion_operator_declaration =
+            arena.kind_id_of("conversion_operator_declaration");
+        arena.id_declaration = arena.kind_id_of("declaration");
+        arena.id_declaration_list = arena.kind_id_of("declaration_list");
+        arena.id_decorated_definition = arena.kind_id_of("decorated_definition");
+        arena.id_decorator = arena.kind_id_of("decorator");
+        arena.id_delegate_declaration = arena.kind_id_of("delegate_declaration");
+        arena.id_destructor_declaration = arena.kind_id_of("destructor_declaration");
+        arena.id_destructor_name = arena.kind_id_of("destructor_name");
+        arena.id_documentation_comment = arena.kind_id_of("documentation_comment");
+        arena.id_enum_declaration = arena.kind_id_of("enum_declaration");
+        arena.id_enum_item = arena.kind_id_of("enum_item");
+        arena.id_enum_member_declaration = arena.kind_id_of("enum_member_declaration");
+        arena.id_enum_specifier = arena.kind_id_of("enum_specifier");
+        arena.id_event_declaration = arena.kind_id_of("event_declaration");
+        arena.id_event_field_declaration = arena.kind_id_of("event_field_declaration");
+        arena.id_export_statement = arena.kind_id_of("export_statement");
+        arena.id_field_declaration = arena.kind_id_of("field_declaration");
+        arena.id_field_declaration_list = arena.kind_id_of("field_declaration_list");
+        arena.id_field_definition = arena.kind_id_of("field_definition");
+        arena.id_file_scoped_namespace_declaration =
+            arena.kind_id_of("file_scoped_namespace_declaration");
+        arena.id_function_declaration = arena.kind_id_of("function_declaration");
+        arena.id_function_definition = arena.kind_id_of("function_definition");
+        arena.id_function_item = arena.kind_id_of("function_item");
+        arena.id_function_signature = arena.kind_id_of("function_signature");
+        arena.id_function_signature_item = arena.kind_id_of("function_signature_item");
+        arena.id_generator_function = arena.kind_id_of("generator_function");
+        arena.id_generator_function_declaration =
+            arena.kind_id_of("generator_function_declaration");
+        arena.id_identifier = arena.kind_id_of("identifier");
+        arena.id_impl_item = arena.kind_id_of("impl_item");
+        arena.id_indexer_declaration = arena.kind_id_of("indexer_declaration");
+        arena.id_init_declarator = arena.kind_id_of("init_declarator");
+        arena.id_inner_attribute_item = arena.kind_id_of("inner_attribute_item");
+        arena.id_interface_declaration = arena.kind_id_of("interface_declaration");
+        arena.id_interface_type = arena.kind_id_of("interface_type");
+        arena.id_internal_module = arena.kind_id_of("internal_module");
+        arena.id_lexical_declaration = arena.kind_id_of("lexical_declaration");
+        arena.id_line_comment = arena.kind_id_of("line_comment");
+        arena.id_local_function_statement = arena.kind_id_of("local_function_statement");
+        arena.id_macro_type_specifier = arena.kind_id_of("macro_type_specifier");
+        arena.id_marker_annotation = arena.kind_id_of("marker_annotation");
+        arena.id_method_declaration = arena.kind_id_of("method_declaration");
+        arena.id_method_definition = arena.kind_id_of("method_definition");
+        arena.id_method_elem = arena.kind_id_of("method_elem");
+        arena.id_method_signature = arena.kind_id_of("method_signature");
+        arena.id_method_spec = arena.kind_id_of("method_spec");
+        arena.id_mod_item = arena.kind_id_of("mod_item");
+        arena.id_modifier = arena.kind_id_of("modifier");
+        arena.id_module = arena.kind_id_of("module");
+        arena.id_namespace_declaration = arena.kind_id_of("namespace_declaration");
+        arena.id_namespace_definition = arena.kind_id_of("namespace_definition");
+        arena.id_object = arena.kind_id_of("object");
+        arena.id_object_expression = arena.kind_id_of("object_expression");
+        arena.id_operator_declaration = arena.kind_id_of("operator_declaration");
+        arena.id_operator_name = arena.kind_id_of("operator_name");
+        arena.id_pair = arena.kind_id_of("pair");
+        arena.id_parenthesized_declarator = arena.kind_id_of("parenthesized_declarator");
+        arena.id_pointer_declarator = arena.kind_id_of("pointer_declarator");
+        arena.id_property_declaration = arena.kind_id_of("property_declaration");
+        arena.id_property_identifier = arena.kind_id_of("property_identifier");
+        arena.id_property_signature = arena.kind_id_of("property_signature");
+        arena.id_public_field_definition = arena.kind_id_of("public_field_definition");
+        arena.id_qualified_name = arena.kind_id_of("qualified_name");
+        arena.id_raw_string_literal = arena.kind_id_of("raw_string_literal");
+        arena.id_record_declaration = arena.kind_id_of("record_declaration");
+        arena.id_reference_declarator = arena.kind_id_of("reference_declarator");
+        arena.id_source_file = arena.kind_id_of("source_file");
+        arena.id_statement_block = arena.kind_id_of("statement_block");
+        arena.id_static_item = arena.kind_id_of("static_item");
+        arena.id_string_literal = arena.kind_id_of("string_literal");
+        arena.id_struct_declaration = arena.kind_id_of("struct_declaration");
+        arena.id_struct_item = arena.kind_id_of("struct_item");
+        arena.id_struct_specifier = arena.kind_id_of("struct_specifier");
+        arena.id_struct_type = arena.kind_id_of("struct_type");
+        arena.id_trait_item = arena.kind_id_of("trait_item");
+        arena.id_type_alias = arena.kind_id_of("type_alias");
+        arena.id_type_alias_declaration = arena.kind_id_of("type_alias_declaration");
+        arena.id_type_declaration = arena.kind_id_of("type_declaration");
+        arena.id_type_definition = arena.kind_id_of("type_definition");
+        arena.id_type_identifier = arena.kind_id_of("type_identifier");
+        arena.id_type_item = arena.kind_id_of("type_item");
+        arena.id_type_spec = arena.kind_id_of("type_spec");
+        arena.id_union_specifier = arena.kind_id_of("union_specifier");
+        arena.id_variable_declaration = arena.kind_id_of("variable_declaration");
+        arena.id_variable_declarator = arena.kind_id_of("variable_declarator");
 
         for (id, kind) in arena.kind_strs.iter().enumerate() {
             if kind == "identifier"
