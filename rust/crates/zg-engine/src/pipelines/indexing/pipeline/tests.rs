@@ -38,7 +38,7 @@ use tokio::sync::Notify;
 fn lexical_text_reserves_the_trailing_separator_with_large_fragments() {
     for text in ["a".repeat(1024), "dữ liệu 🦀\n".repeat(128)] {
         for content in [Content::Text(text.clone()), Content::Code(text.clone())] {
-            let output = lexical_text(&content, None);
+            let output = crate::extraction::lexical_text(&content, None);
             assert_eq!(output, format!("{text}\n"));
             assert!(
                 output.capacity() <= output.len() + output.len() / 8 + 16,
@@ -53,7 +53,7 @@ fn lexical_text_reserves_the_trailing_separator_with_large_fragments() {
 #[test]
 fn lexical_append_preserves_existing_prefix_and_content_separators() {
     let mut output = "heading\n".to_owned();
-    append_contents(
+    crate::extraction::append_contents(
         &mut output,
         &[
             Content::Text("alpha\n".to_owned()),
@@ -125,7 +125,7 @@ fn declaration_documentation_reaches_lexical_and_embedding_inputs() {
                 &entity.fragments()[item.fragment_ordinal as usize];
             let content =
                 slice_fragment_content(entity, entity_fragment).expect("slice");
-            let fts_text = lexical_text(&content, entity.metadata());
+            let fts_text = crate::extraction::lexical_text(&content, entity.metadata());
             assert!(fts_text.contains("recallneedle"), "{format:?}");
             let contents = embedding_contents_for(
                 entity,
@@ -513,7 +513,7 @@ fn prepared_content_and_fts_stay_with_their_fragment_vectors_at_commit() {
         let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
         let content = slice_fragment_content(entity, entity_fragment).expect("slice");
         assert_eq!(
-            lexical_text(&content, entity.metadata()),
+            crate::extraction::lexical_text(&content, entity.metadata()),
             format!("Heading\nParent\n{body}\n")
         );
         let contents = prepared
@@ -537,7 +537,7 @@ fn prepared_content_and_fts_stay_with_their_fragment_vectors_at_commit() {
         graph
     );
     let entries = storage.entries.lock().expect("stored entries");
-    for (((entry, body), vector), ordinal) in entries[&file_id]
+    for (((entry, _body), vector), ordinal) in entries[&file_id]
         .iter()
         .zip(bodies)
         .zip(vectors)
@@ -547,7 +547,8 @@ fn prepared_content_and_fts_stay_with_their_fragment_vectors_at_commit() {
         assert_eq!(entry.fragment_id, FragmentId::new(&entity_id, ordinal));
         assert_eq!(entry.model, "fixture/model");
         assert_eq!(entry.vector, vector);
-        assert_eq!(entry.fts_text, format!("Heading\nParent\n{body}\n"));
+        // Entries no longer carry lexical text; the entities retained by
+        // the commit derive exactly this text (asserted above).
     }
 }
 

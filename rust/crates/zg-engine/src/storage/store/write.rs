@@ -271,10 +271,20 @@ impl IndexStore {
                 let mut estimates: std::collections::BTreeMap<&str, Vec<usize>> =
                     Default::default();
                 for entry in entries {
+                    let owner = owners.get(&entry.entity_id).ok_or_else(|| {
+                        EngineError::invalid_argument(
+                            "search projection references a missing entity",
+                        )
+                    })?.0;
+                    let fragment = fragment_index.get(&entry.fragment_id).ok_or_else(|| {
+                        EngineError::invalid_argument(
+                            "search projection references a missing fragment",
+                        )
+                    })?;
                     estimates
                         .entry(entry.model.as_str())
                         .or_default()
-                        .push(estimated_fragment_bytes(entry));
+                        .push(estimated_fragment_bytes(entry, owner, fragment)?);
                 }
                 let projections = fragment_prepare.measure(profiling, || {
                     Fragments::prepare_with_owners(

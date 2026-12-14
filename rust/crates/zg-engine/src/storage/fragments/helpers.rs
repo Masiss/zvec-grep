@@ -425,6 +425,19 @@ pub(in crate::storage) fn index_text(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// Lexical (FTS) text for one fragment, resolved at commit-prepare time
+/// from the owning entity: the fragment's content slice (via its range)
+/// plus the entity metadata prefix. Byte-identical to the text the
+/// pipeline used to materialize into `IndexedFragment::fts_text`
+/// (`crate::extraction::lexical_text` is the single shared implementation).
+pub(in crate::storage) fn fragment_lexical_text(
+    owner: &Entity,
+    fragment: &EntityFragment,
+) -> EngineResult<String> {
+    let content = crate::extraction::slice_fragment_content(owner, fragment)?;
+    Ok(crate::extraction::lexical_text(&content, owner.metadata()))
+}
+
 pub(in crate::storage) fn reject_foreign_ids(
     collection: &Collection,
     keys: &[String],

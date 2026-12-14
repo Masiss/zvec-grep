@@ -270,60 +270,6 @@ pub(in crate::pipelines::indexing) fn validate_fragment_slice(
     }
 }
 
-pub(in crate::pipelines::indexing) fn lexical_text(content: &Content, metadata: Option<&EntityMetadata>) -> String {
-    let mut output = String::new();
-    if let Some(metadata) = metadata {
-        match metadata {
-            EntityMetadata::Code(code) => {
-                let scope = if code.language == Some(Language::CSharp) {
-                    None
-                } else {
-                    code.scope.as_ref()
-                };
-                for value in [
-                    code.symbol_name.as_ref(),
-                    scope,
-                    code.signature.as_ref(),
-                    code.documentation.as_ref(),
-                ]
-                .into_iter()
-                .flatten()
-                {
-                    output.push_str(value);
-                    output.push('\n');
-                }
-            }
-            EntityMetadata::Markdown(markdown) => {
-                for value in [&markdown.heading, &markdown.scope].into_iter().flatten() {
-                    output.push_str(value);
-                    output.push('\n');
-                }
-            }
-        }
-    }
-    append_contents(&mut output, std::slice::from_ref(content));
-    output
-}
-
-pub(in crate::pipelines::indexing) fn append_contents(output: &mut String, contents: &[Content]) {
-    for content in contents {
-        match content {
-            Content::Text(text) | Content::Code(text) => {
-                // Reserve the separator too: pushing it after an exact-fit text
-                // would otherwise double the capacity of large FTS fragments.
-                output.reserve(text.len().saturating_add(1));
-                output.push_str(text);
-            }
-            Content::Image(image) => {
-                output.push_str("[image:");
-                output.push_str(image.format().as_str());
-                output.push(']');
-            }
-        }
-        output.push('\n');
-    }
-}
-
 pub(in crate::pipelines::indexing) fn bind_entities(
     file_id: FileId,
     extracted: Vec<ExtractedEntity>,

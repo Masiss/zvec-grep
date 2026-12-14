@@ -183,7 +183,6 @@ fn write_unclosed_text(
                 model: schema().model().reference(),
                 input_fingerprint: String::new(),
                 vector: vec![1.0, 0.0, 0.0],
-                fts_text: text.into(),
                 vector_reused: false,
             }],
         )

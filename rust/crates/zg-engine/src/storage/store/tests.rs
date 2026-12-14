@@ -58,7 +58,6 @@ struct FixtureEntity {
     entity: Entity,
     model: String,
     vector: Vec<f32>,
-    fts_text: String,
 }
 
 fn fixture_records(
@@ -81,7 +80,6 @@ fn fixture_records(
                     model: fixture.model.clone(),
                     input_fingerprint: crate::utils::sha256_hex(fragment.id.as_str().as_bytes()),
                     vector: fixture.vector.clone(),
-                    fts_text: fixture.fts_text.clone(),
                     vector_reused: false,
                 })
         })
@@ -694,7 +692,6 @@ fn fixture(
     .expect("file record");
     let content = Content::Text(text.to_owned());
     let entry = FixtureEntity {
-        fts_text: format!("quoted'\\name\0suffix\n{text}\n"),
         model: "fixture/fixture-model".into(),
         entity: fixture_entity(
             id,
@@ -1218,7 +1215,6 @@ fn writes_fragments_across_native_batch_boundaries() {
                 model: "fixture/fixture-model".into(),
                 entity,
                 vector: prototype.vector.clone(),
-                fts_text: prototype.fts_text.clone(),
             }
         })
         .collect::<Vec<_>>();
@@ -1402,7 +1398,6 @@ fn multi_model_file(storage: &IndexStore) -> (FileRecord, Vec<FixtureEntity>) {
             .expect("image"),
     );
     image.entity = fixture_entity(file.id(), content, image.entity.metadata().cloned());
-    image.fts_text = "quoted'\\name\0suffix\n[image:png]\n".into();
     (file, vec![text, image])
 }
 

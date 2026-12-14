@@ -71,11 +71,12 @@ impl Fragments {
                 EngineError::invalid_argument("search projection references a missing fragment")
             })?;
             let mut doc = fragment_doc(owner, fragment, file, directories, fields)?;
+            let lexical_text = fragment_lexical_text(owner, fragment)?;
             native(
                 zg_zvec_fp16::add_string_bytes(
                     &mut doc,
                     "text",
-                    index_text(&entry.fts_text).as_bytes(),
+                    index_text(&lexical_text).as_bytes(),
                 ),
                 "encode searchable text",
             )?;

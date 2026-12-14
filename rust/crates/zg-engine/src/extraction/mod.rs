@@ -30,7 +30,11 @@ use crate::{
 };
 
 // Shared implementation helpers used by the format-specific extractors.
-pub(crate) use service::vector_metadata_text_for;
+pub(crate) use service::{
+    lexical_text, lexical_text_len, slice_fragment_content, vector_metadata_text_for,
+};
+#[cfg(test)]
+pub(crate) use service::append_contents;
 
 use service::{chunk_options_for_metadata, validate_formats};
 

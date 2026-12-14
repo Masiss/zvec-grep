@@ -15,8 +15,8 @@ use zg_host_native::{TaskControl};
 use crate::{
     EngineError,
     domain::{
-        Content, ContentKind, Entity, EntityFragment, EntityId, EntityMetadata, FileGraphResult, FileId, FileIndexStatus, FileRecord, FileSnapshot,
-        FragmentId, Language, Range,
+        Content, ContentKind, Entity, EntityFragment, EntityId, FileGraphResult, FileId, FileIndexStatus, FileRecord, FileSnapshot,
+        FragmentId, Range,
         },
     extraction::{
         ExtractedEntity, ExtractionProfile, SourceKind, TextSource, extract_for_indexing,
@@ -25,6 +25,8 @@ use crate::{
     storage::types::IndexedFragment,
     utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256},
 };
+
+pub(super) use crate::extraction::slice_fragment_content;
 
 use super::input_budget::index_chunk_options;
 use super::pipeline::{
@@ -50,33 +52,6 @@ pub(super) struct PreparedFragment {
     pub(super) reusable_vector: Option<Vec<f32>>,
     /// Set only when that verified vector came from this exact fragment key.
     pub(super) reusable_same_identity: bool,
-}
-
-/// The fragment's slice of its entity content, borrowed for Full ranges and
-/// owned for byte ranges (which are a minority of fragments).
-pub(super) fn slice_fragment_content<'a>(
-    entity: &'a Entity,
-    fragment: &EntityFragment,
-) -> Result<Cow<'a, Content>, EngineError> {
-    match (fragment.range, entity.content()) {
-        (Range::Full, content) => Ok(Cow::Borrowed(content)),
-        (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
-            let start = usize::try_from(range.start_offset()).map_err(|_| {
-                EngineError::invalid_argument("fragment start offset exceeds platform limits")
-            })?;
-            let end = usize::try_from(range.end_offset()).map_err(|_| {
-                EngineError::invalid_argument("fragment end offset exceeds platform limits")
-            })?;
-            let selected = crate::utils::slice_text(text, start, end)?.to_owned();
-            Ok(Cow::Owned(match entity.content() {
-                Content::Code(_) => Content::Code(selected),
-                _ => Content::Text(selected),
-            }))
-        }
-        _ => Err(EngineError::invalid_argument(
-            "fragments use Full or entity-relative byte ranges for text and code; images require Full",
-        )),
-    }
 }
 
 /// Effective embedding input for one entity fragment (metadata-prefixed
@@ -185,8 +160,6 @@ pub(super) fn prepare_file_commit(
         let entity = &entities[fragment.entity_index as usize];
         let entity_id = entity.id().clone();
         let fragment_id = FragmentId::new(&entity_id, fragment.fragment_ordinal);
-        let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
-        let content = slice_fragment_content(entity, entity_fragment)?;
         let vector_reused = fragment.reusable_same_identity;
         let vector = match fragment.reusable_vector {
             Some(vector) => vector,
@@ -198,7 +171,6 @@ pub(super) fn prepare_file_commit(
             model: fragment.model.to_string(),
             entity_id,
             fragment_id,
-            fts_text: lexical_text(&content, entity.metadata()),
             input_fingerprint: fragment.embedding_fingerprint,
             vector,
             vector_reused,

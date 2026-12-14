@@ -8,15 +8,15 @@ use super::{
 };
 use std::time::Instant;
 
-#[cfg(test)]
 use std::borrow::Cow;
 
 use crate::{
     EngineError,
     domain::{
-        CodeMetadata, Content, EntityMetadata, FileCategory, FileFormat, MarkdownMetadata, Range,
+        CodeMetadata, Content, Entity, EntityFragment, EntityMetadata, FileCategory, FileFormat,
+        Language, MarkdownMetadata, Range,
     },
-    utils::{collapse_whitespace, take_utf16, utf16_len},
+    utils::{collapse_whitespace, slice_text, take_utf16, utf16_len},
 };
 
 pub(super) fn extract<'source>(
@@ -221,6 +221,139 @@ pub(crate) fn vector_metadata_text_for(
     max_chars: Option<usize>,
 ) -> String {
     vector_metadata_text(metadata, metadata_budget(max_chars))
+}
+
+/// Raw lexical (FTS) projection of one fragment: metadata values verbatim,
+/// one per line, followed by the fragment content and a trailing newline.
+/// This is the single implementation shared by the indexing pipeline tests
+/// and the storage commit-prepare path, which derives the text from the
+/// owning entity (content slice via the fragment range + metadata) instead
+/// of carrying an owned copy per fragment. Note this differs from
+/// `vector_metadata_text`: no labels, no whitespace collapsing, no budget.
+pub(crate) fn lexical_text(content: &Content, metadata: Option<&EntityMetadata>) -> String {
+    let mut output = String::new();
+    if let Some(metadata) = metadata {
+        match metadata {
+            EntityMetadata::Code(code) => {
+                let scope = if code.language == Some(Language::CSharp) {
+                    None
+                } else {
+                    code.scope.as_ref()
+                };
+                for value in [
+                    code.symbol_name.as_ref(),
+                    scope,
+                    code.signature.as_ref(),
+                    code.documentation.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    output.push_str(value);
+                    output.push('\n');
+                }
+            }
+            EntityMetadata::Markdown(markdown) => {
+                for value in [&markdown.heading, &markdown.scope].into_iter().flatten() {
+                    output.push_str(value);
+                    output.push('\n');
+                }
+            }
+        }
+    }
+    append_contents(&mut output, std::slice::from_ref(content));
+    output
+}
+
+/// Length of [`lexical_text`] for the same inputs, without materializing it.
+/// Kept in lockstep by an equivalence test covering every metadata shape.
+pub(crate) fn lexical_text_len(content: &Content, metadata: Option<&EntityMetadata>) -> usize {
+    let mut len = 0usize;
+    if let Some(metadata) = metadata {
+        match metadata {
+            EntityMetadata::Code(code) => {
+                let scope = if code.language == Some(Language::CSharp) {
+                    None
+                } else {
+                    code.scope.as_ref()
+                };
+                for value in [
+                    code.symbol_name.as_ref(),
+                    scope,
+                    code.signature.as_ref(),
+                    code.documentation.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    len = len.saturating_add(value.len()).saturating_add(1);
+                }
+            }
+            EntityMetadata::Markdown(markdown) => {
+                for value in [&markdown.heading, &markdown.scope].into_iter().flatten() {
+                    len = len.saturating_add(value.len()).saturating_add(1);
+                }
+            }
+        }
+    }
+    match content {
+        Content::Text(text) | Content::Code(text) => {
+            len = len.saturating_add(text.len()).saturating_add(1);
+        }
+        Content::Image(image) => {
+            len = len
+                .saturating_add("[image:]".len())
+                .saturating_add(image.format().as_str().len())
+                .saturating_add(1);
+        }
+    }
+    len
+}
+
+pub(crate) fn append_contents(output: &mut String, contents: &[Content]) {
+    for content in contents {
+        match content {
+            Content::Text(text) | Content::Code(text) => {
+                // Reserve the separator too: pushing it after an exact-fit text
+                // would otherwise double the capacity of large FTS fragments.
+                output.reserve(text.len().saturating_add(1));
+                output.push_str(text);
+            }
+            Content::Image(image) => {
+                output.push_str("[image:");
+                output.push_str(image.format().as_str());
+                output.push(']');
+            }
+        }
+        output.push('\n');
+    }
+}
+
+/// The fragment's slice of its entity content, borrowed for Full ranges and
+/// owned for byte ranges (which are a minority of fragments).
+pub(crate) fn slice_fragment_content<'a>(
+    entity: &'a Entity,
+    fragment: &EntityFragment,
+) -> Result<Cow<'a, Content>, EngineError> {
+    match (fragment.range, entity.content()) {
+        (Range::Full, content) => Ok(Cow::Borrowed(content)),
+        (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
+            let start = usize::try_from(range.start_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment start offset exceeds platform limits")
+            })?;
+            let end = usize::try_from(range.end_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment end offset exceeds platform limits")
+            })?;
+            let selected = slice_text(text, start, end)?.to_owned();
+            Ok(Cow::Owned(match entity.content() {
+                Content::Code(_) => Content::Code(selected),
+                _ => Content::Text(selected),
+            }))
+        }
+        _ => Err(EngineError::invalid_argument(
+            "fragments use Full or entity-relative byte ranges for text and code; images require Full",
+        )),
+    }
 }
 
 pub(super) fn validate_formats(formats: &[FileFormat]) -> Result<(), EngineError> {

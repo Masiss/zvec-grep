@@ -160,12 +160,8 @@ fn metadata_fragments(
     let entries = owner
         .fragments()
         .iter()
-        .zip([
-            (vec![0.0, 1.0, 0.0], "Harvest outline\n"),
-            (vec![1.0, 0.0, 0.0], "orchard fruit        \n"),
-        ])
-        .map(|(fragment, (vector, text))| IndexedFragment {
-            fts_text: format!("harvest 春'\\crop\nGarden\npub async fn harvest() -> Crop\nProduces the seasonal crop.\n{text}"),
+        .zip([vec![0.0, 1.0, 0.0], vec![1.0, 0.0, 0.0]])
+        .map(|(fragment, vector)| IndexedFragment {
             model: "fixture/fixture".into(),
             entity_id: owner.id().clone(),
             fragment_id: fragment.id.clone(),
@@ -284,13 +280,12 @@ fn probe_bulk_writer_batch_sizes() {
                 let entries = fragments
                     .into_iter()
                     .enumerate()
-                    .map(|(ordinal, fragment)| IndexedFragment {
+                    .map(|(_ordinal, fragment)| IndexedFragment {
                         entity_id: entity_id.clone(),
                         fragment_id: fragment.id,
                         model: "fixture/fixture".into(),
                         input_fingerprint: String::new(),
                         vector: vec![0.0, 1.0, 0.0],
-                        fts_text: format!("probe file {index:05} fragment {ordinal:02}"),
                         vector_reused: false,
                     })
                     .collect::<Vec<_>>();
@@ -402,7 +397,7 @@ fn fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_l
     let mut entities = Vec::with_capacity(row_count);
     let mut entries = Vec::with_capacity(row_count);
     for ordinal in 0..row_count {
-        let content = Content::Text(format!("bounded entity {ordinal}"));
+        let content = Content::Text(format!("boundedmarker {ordinal}"));
         let entity_id = EntityId::new(source.id(), &content, Range::Full).expect("entity ID");
         let fragment = EntityFragment {
             id: FragmentId::new(&entity_id, 0),
@@ -425,7 +420,6 @@ fn fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_l
             model: "fixture/fixture".into(),
             input_fingerprint: String::new(),
             vector: vec![0.0, 1.0, 0.0],
-            fts_text: format!("boundedmarker {ordinal}"),
             vector_reused: false,
         });
     }
@@ -490,7 +484,7 @@ fn f3_bulk_fts_midterm_flush_preserves_common_term_postings() {
     let mut entities = Vec::with_capacity(DOCS);
     let mut entries = Vec::with_capacity(DOCS);
     for ordinal in 0..DOCS {
-        let content = Content::Text(format!("common-term entity {ordinal}"));
+        let content = Content::Text(format!("{common}uniqmarker{ordinal}"));
         let entity_id = EntityId::new(source.id(), &content, Range::Full).expect("entity ID");
         let fragment = EntityFragment {
             id: FragmentId::new(&entity_id, 0),
@@ -513,7 +507,6 @@ fn f3_bulk_fts_midterm_flush_preserves_common_term_postings() {
             model: "fixture/fixture".into(),
             input_fingerprint: String::new(),
             vector: vec![1.0, 0.0, 0.0],
-            fts_text: format!("{common}uniqmarker{ordinal}"),
             vector_reused: false,
         });
     }
@@ -638,7 +631,6 @@ fn fresh_build_bulk_ingestion_writes_multiple_files_without_replacement() {
             } else {
                 vec![1.0, 0.0, 0.0]
             },
-            fts_text: format!("bulk source {id}"),
             vector_reused: false,
         };
         rows.push((source, vec![entity], vec![entry]));
@@ -709,7 +701,7 @@ fn bulk_rollover_builds_first_segment_and_lazy_loads_on_search() {
     let mut entities = Vec::with_capacity(row_count);
     let mut entries = Vec::with_capacity(row_count);
     for ordinal in 0..row_count {
-        let content = Content::Text(format!("rollover entity {ordinal}"));
+        let content = Content::Text(format!("rollovermarker {ordinal}"));
         let entity_id = EntityId::new(source.id(), &content, Range::Full).expect("entity ID");
         let fragment = EntityFragment {
             id: FragmentId::new(&entity_id, 0),
@@ -736,7 +728,6 @@ fn bulk_rollover_builds_first_segment_and_lazy_loads_on_search() {
             } else {
                 vec![0.0, 1.0, 0.0]
             },
-            fts_text: format!("rollovermarker {ordinal}"),
             vector_reused: false,
         });
     }
@@ -764,12 +755,23 @@ fn bulk_rollover_builds_first_segment_and_lazy_loads_on_search() {
     store.close().expect("close build store");
 }
 
-fn assert_projection(store: &IndexStore, entry: &IndexedFragment) {
+fn assert_projection(store: &IndexStore, entities: &[Entity], entry: &IndexedFragment) {
     let id = entry.fragment_id.as_str();
     let doc = fragment_document(store, "fixture/fixture", id);
+    let owner = entities
+        .iter()
+        .find(|entity| entity.id() == &entry.entity_id)
+        .expect("owning entity");
+    let fragment = owner
+        .fragments()
+        .iter()
+        .find(|fragment| fragment.id == entry.fragment_id)
+        .expect("owning fragment");
     assert_eq!(
         string_field(&doc, "text").expect("prepared searchable text"),
-        entry.fts_text.replace('\0', " "),
+        crate::storage::fragments::fragment_lexical_text(owner, fragment)
+            .expect("lexical text")
+            .replace('\0', " "),
     );
     assert!(
         !doc.has_field("payload"),
@@ -796,8 +798,7 @@ fn assert_projection(store: &IndexStore, entry: &IndexedFragment) {
 fn stores_shared_metadata_once_and_filters_windows_by_owner_fields() {
     let temporary = tempfile::tempdir().expect("temporary storage");
     let store = metadata_store(temporary.path());
-    let (source, entities, mut entries) = metadata_fragments(0, "owner");
-    entries[0].fts_text = "prepared\0projection\n".into();
+    let (source, entities, entries) = metadata_fragments(0, "owner");
     store
         .apply_fixture_records(&source, &entities, &entries)
         .expect("write file");
@@ -826,7 +827,7 @@ fn stores_shared_metadata_once_and_filters_windows_by_owner_fields() {
         0
     );
     for entry in &entries {
-        assert_projection(&store, entry);
+        assert_projection(&store, &entities, entry);
     }
 
     let filter = StorageSearchFilter {
@@ -1242,12 +1243,13 @@ fn delta_write_set_skips_only_verified_identical_fragment_projections() {
         .apply_fixture_records(&source, &entities, &entries)
         .expect("initial file");
 
-    let inspect_write_set = |entries: &[super::super::types::IndexedFragment]| {
+    let inspect_write_set = |entities: &[Entity],
+                             entries: &[super::super::types::IndexedFragment]| {
         store
             .write(|state| {
                 let directories = state.directories.ensure(source.relative_path())?;
                 let mut projections =
-                    super::Fragments::prepare(&source, &entities, entries, &directories)?;
+                    super::Fragments::prepare(&source, entities, entries, &directories)?;
                 let reusable = entries.iter().filter(|entry| entry.vector_reused).fold(
                     std::collections::BTreeMap::<String, std::collections::HashSet<String>>::new(),
                     |mut by_model, entry| {
@@ -1270,14 +1272,31 @@ fn delta_write_set_skips_only_verified_identical_fragment_projections() {
     for entry in &mut reused {
         entry.vector_reused = true;
     }
-    assert_eq!(inspect_write_set(&reused), 0);
+    assert_eq!(inspect_write_set(&entities, &reused), 0);
 
-    reused[0].fts_text.push_str(" changed");
-    assert_eq!(inspect_write_set(&reused), 1);
+    // Same identities, changed content inside fragment 0's byte range: the
+    // derived lexical text changes, so the verified-reused row is rewritten.
+    let changed_owner = &entities[0];
+    let Content::Text(text) = changed_owner.content() else {
+        panic!("text fixture");
+    };
+    let mut changed_text = text.clone();
+    changed_text.replace_range(0..15, "Changed outline");
+    let changed_entities = vec![
+        Entity::new(
+            changed_owner.id().clone(),
+            changed_owner.file_id(),
+            changed_owner.source_range(),
+            Content::Text(changed_text),
+            changed_owner.metadata().cloned(),
+            changed_owner.fragments().to_vec(),
+        )
+        .expect("changed entity"),
+    ];
+    assert_eq!(inspect_write_set(&changed_entities, &reused), 1);
 
-    reused[0].fts_text = entries[0].fts_text.clone();
     reused[0].vector_reused = false;
-    assert_eq!(inspect_write_set(&reused), 1);
+    assert_eq!(inspect_write_set(&entities, &reused), 1);
 }
 
 #[test]
