@@ -1,29 +1,32 @@
 use super::*;
 
-pub(in crate::extraction::code) fn is_c_function_type(kind: &str) -> bool {
-    matches!(
-        kind,
-        "declaration" | "field_declaration" | "function_definition" | "macro_type_specifier"
+pub(in crate::extraction::code) fn is_c_function_type(arena: &Arena, idx: u32) -> bool {
+    arena.kind_is_any(
+        idx,
+        &[
+            arena.id_declaration,
+            arena.id_field_declaration,
+            arena.id_function_definition,
+            arena.id_macro_type_specifier,
+        ],
     )
 }
 
 pub(in crate::extraction::code) fn find_identifier_leaf(arena: &Arena, mut idx: u32) -> Option<u32> {
     for _ in 0..16 {
-        let kind = arena.kind_str(idx);
-        if kind == "identifier"
-            || kind.ends_with("_identifier")
-            || matches!(kind, "destructor_name" | "operator_name")
-        {
+        if arena.is_identifier_like(idx) {
             return Some(idx);
         }
-        if matches!(
-            kind,
-            "array_declarator"
-                | "function_declarator"
-                | "init_declarator"
-                | "parenthesized_declarator"
-                | "pointer_declarator"
-                | "reference_declarator"
+        if arena.kind_is_any(
+            idx,
+            &[
+                arena.id_array_declarator,
+                arena.id_function_declarator,
+                arena.id_init_declarator,
+                arena.id_parenthesized_declarator,
+                arena.id_pointer_declarator,
+                arena.id_reference_declarator,
+            ],
         ) {
             idx = arena.by_field(idx, "declarator")?;
         } else {
@@ -56,7 +59,7 @@ pub(in crate::extraction::code) fn extract_raw_c_function_name(
 }
 
 pub(in crate::extraction::code) fn extract_c_family_name(arena: &Arena, idx: u32, source: &[u8]) -> Option<String> {
-    if is_c_function_type(arena.kind_str(idx)) {
+    if is_c_function_type(arena, idx) {
         return extract_raw_c_function_name(arena, idx, source)
             .map(|name| name.rsplit("::").next().unwrap_or(&name).to_owned());
     }
@@ -67,7 +70,7 @@ pub(in crate::extraction::code) fn extract_c_family_name(arena: &Arena, idx: u32
                 .to_owned(),
         );
     }
-    if arena.kind_is(idx, "type_definition") {
+    if arena.kind_is_id(idx, arena.id_type_definition) {
         return arena
             .by_field(idx, "declarator")
             .and_then(|item| find_identifier_leaf(arena, item))
@@ -82,7 +85,14 @@ pub(in crate::extraction::code) fn name_field(arena: &Arena, idx: u32, source: &
         .map(|child| arena.text(child, source).to_owned())
         .or_else(|| {
             arena
-                .first_by_kinds(idx, &["identifier", "property_identifier", "type_identifier"])
+                .first_by_kinds(
+                    idx,
+                    &[
+                        arena.id_identifier,
+                        arena.id_property_identifier,
+                        arena.id_type_identifier,
+                    ],
+                )
                 .map(|child| arena.text(child, source).to_owned())
         })
 }
@@ -96,27 +106,29 @@ pub(in crate::extraction::code) fn field_text(arena: &Arena, idx: u32, field: &s
 pub(in crate::extraction::code) fn has_function_value(arena: &Arena, idx: u32) -> bool {
     let value = arena
         .by_field(idx, "value")
-        .or_else(|| arena.first_by_kinds(idx, &["arrow_function", "function_expression"]));
+        .or_else(|| {
+            arena.first_by_kinds(idx, &[arena.id_arrow_function, arena.id_function_expression])
+        });
     value.is_some_and(|item| arena.contains_function_value(item))
 }
 
 pub(in crate::extraction::code) fn exported_object_function_entities(arena: &Arena, idx: u32) -> Vec<u32> {
-    if !arena.kind_is(idx, "variable_declarator")
-        || arena.closest_ancestor(idx, "export_statement").is_none()
+    if !arena.kind_is_id(idx, arena.id_variable_declarator)
+        || arena.closest_ancestor(idx, arena.id_export_statement).is_none()
     {
         return Vec::new();
     }
     let Some(value) = arena.by_field(idx, "value") else {
         return Vec::new();
     };
-    if !matches!(arena.kind_str(value), "object" | "object_expression") {
+    if !arena.kind_is_any(value, &[arena.id_object, arena.id_object_expression]) {
         return Vec::new();
     }
     let mut out = Vec::new();
     let mut child = arena.first_named_child(value);
     while child != MAX_IDX {
-        if (arena.kind_is(child, "pair") && has_function_value(arena, child))
-            || arena.kind_is(child, "method_definition")
+        if (arena.kind_is_id(child, arena.id_pair) && has_function_value(arena, child))
+            || arena.kind_is_id(child, arena.id_method_definition)
         {
             out.push(child);
         }
@@ -135,10 +147,10 @@ pub(in crate::extraction::code) fn exported_object_entities(
 }
 
 pub(in crate::extraction::code) fn inner_python_definition(arena: &Arena, idx: u32) -> Option<u32> {
-    if !arena.kind_is(idx, "decorated_definition") {
+    if !arena.kind_is_id(idx, arena.id_decorated_definition) {
         return None;
     }
-    arena.first_by_kinds(idx, &["function_definition", "class_definition"])
+    arena.first_by_kinds(idx, &[arena.id_function_definition, arena.id_class_definition])
 }
 
 pub(in crate::extraction::code) fn should_index_entity(
@@ -151,7 +163,7 @@ pub(in crate::extraction::code) fn should_index_entity(
 ) -> bool {
     match adapter.language() {
         Language::C | Language::Cpp => {
-            if matches!(arena.kind_str(idx), "declaration" | "field_declaration") {
+            if arena.kind_is_any(idx, &[arena.id_declaration, arena.id_field_declaration]) {
                 arena.has_function_declarator(idx)
             } else {
                 true
@@ -167,12 +179,12 @@ pub(in crate::extraction::code) fn should_index_entity(
             )
         }
         Language::Java
-            if matches!(
-                arena.kind_str(idx),
-                "field_declaration" | "constant_declaration"
+            if arena.kind_is_any(
+                idx,
+                &[arena.id_field_declaration, arena.id_constant_declaration],
             ) =>
         {
-            arena.count_kind(idx, "variable_declarator") == 1 && !arena.has_class_body(idx)
+            arena.count_kind(idx, arena.id_variable_declarator) == 1 && !arena.has_class_body(idx)
         }
         _ => true,
     }
@@ -185,43 +197,53 @@ pub(in crate::extraction::code) fn should_index_javascript_typescript_entity(
     exported_nonempty: bool,
     in_exported_object: bool,
 ) -> bool {
-    if arena.kind_is(idx, "method_definition")
+    if arena.kind_is_id(idx, arena.id_method_definition)
         && arena
             .parent(idx)
-            .is_some_and(|parent| matches!(arena.kind_str(parent), "object" | "object_expression"))
+            .is_some_and(|parent| {
+                arena.kind_is_any(parent, &[arena.id_object, arena.id_object_expression])
+            })
     {
         return false;
     }
-    if arena.kind_is(idx, "pair") {
+    if arena.kind_is_id(idx, arena.id_pair) {
         return has_function && in_exported_object;
     }
-    if !matches!(
-        arena.kind_str(idx),
-        "field_definition" | "public_field_definition" | "variable_declarator"
+    if !arena.kind_is_any(
+        idx,
+        &[
+            arena.id_field_definition,
+            arena.id_public_field_definition,
+            arena.id_variable_declarator,
+        ],
     ) {
         return true;
     }
-    if arena.kind_is(idx, "variable_declarator") && exported_nonempty {
+    if arena.kind_is_id(idx, arena.id_variable_declarator) && exported_nonempty {
         return true;
     }
     if !has_function && arena.has_class_body(idx) {
         return false;
     }
-    if arena.kind_is(idx, "variable_declarator") {
+    if arena.kind_is_id(idx, arena.id_variable_declarator) {
         return arena
             .by_field(idx, "name")
-            .is_some_and(|name| arena.kind_is(name, "identifier"));
+            .is_some_and(|name| arena.kind_is_id(name, arena.id_identifier));
     }
     true
 }
 
 pub(in crate::extraction::code) fn should_enter_scope(adapter: &LanguageAdapter, arena: &Arena, idx: u32) -> bool {
     match adapter.language() {
-        Language::Go if arena.kind_is(idx, "type_spec") => arena
+        Language::Go if arena.kind_is_id(idx, arena.id_type_spec) => arena
             .by_field(idx, "type")
-            .is_some_and(|kind| matches!(arena.kind_str(kind), "interface_type" | "struct_type")),
-        Language::Python if arena.kind_is(idx, "decorated_definition") => inner_python_definition(arena, idx)
-            .is_some_and(|inner| arena.kind_is(inner, "class_definition")),
+            .is_some_and(|kind| {
+                arena.kind_is_any(kind, &[arena.id_interface_type, arena.id_struct_type])
+            }),
+        Language::Python if arena.kind_is_id(idx, arena.id_decorated_definition) => {
+            inner_python_definition(arena, idx)
+                .is_some_and(|inner| arena.kind_is_id(inner, arena.id_class_definition))
+        }
         _ => true,
     }
 }
@@ -258,23 +280,23 @@ pub(in crate::extraction::code) fn resolve_entities(
     if matches!(
         adapter.language(),
         Language::JavaScript | Language::TypeScript
-    ) && arena.kind_is(idx, "variable_declarator")
+    ) && arena.kind_is_id(idx, arena.id_variable_declarator)
         && !exported.is_empty()
     {
         return exported.to_vec();
     }
     if adapter.language() == Language::CSharp {
-        if matches!(
-            arena.kind_str(idx),
-            "namespace_declaration" | "file_scoped_namespace_declaration"
+        if arena.kind_is_any(
+            idx,
+            &[arena.id_namespace_declaration, arena.id_file_scoped_namespace_declaration],
         ) {
             return arena
                 .by_field(idx, "name")
                 .map_or_else(|| vec![idx], |name| vec![name]);
         }
-        if matches!(
-            arena.kind_str(idx),
-            "field_declaration" | "event_field_declaration"
+        if arena.kind_is_any(
+            idx,
+            &[arena.id_field_declaration, arena.id_event_field_declaration],
         ) {
             let declarators = arena.field_declarators(idx);
             if !declarators.is_empty() {
@@ -288,9 +310,9 @@ pub(in crate::extraction::code) fn resolve_entities(
 pub(in crate::extraction::code) fn enter_scope_node(adapter: &LanguageAdapter, arena: &Arena, idx: u32) -> u32 {
     match adapter.language() {
         Language::Go => arena.by_field(idx, "type").unwrap_or(idx),
-        Language::Python if arena.kind_is(idx, "decorated_definition") => {
+        Language::Python if arena.kind_is_id(idx, arena.id_decorated_definition) => {
             inner_python_definition(arena, idx)
-                .filter(|inner| arena.kind_is(*inner, "class_definition"))
+                .filter(|inner| arena.kind_is_id(*inner, arena.id_class_definition))
                 .unwrap_or(idx)
         }
         _ => idx,
@@ -299,7 +321,7 @@ pub(in crate::extraction::code) fn enter_scope_node(adapter: &LanguageAdapter, a
 
 pub(in crate::extraction::code) fn entity_descent_node(adapter: &LanguageAdapter, arena: &Arena, idx: u32) -> u32 {
     match adapter.language() {
-        Language::Python if arena.kind_is(idx, "decorated_definition") => {
+        Language::Python if arena.kind_is_id(idx, arena.id_decorated_definition) => {
             inner_python_definition(arena, idx).unwrap_or(idx)
         }
         _ => idx,
@@ -319,9 +341,9 @@ pub(in crate::extraction::code) fn extract_name(
             .by_field(idx, "name")
             .map(|child| arena.text(child, source).to_owned()),
         Language::Java
-            if matches!(
-                arena.kind_str(idx),
-                "field_declaration" | "constant_declaration"
+            if arena.kind_is_any(
+                idx,
+                &[arena.id_field_declaration, arena.id_constant_declaration],
             ) =>
         {
             arena
@@ -330,7 +352,7 @@ pub(in crate::extraction::code) fn extract_name(
         }
         Language::Java => name_field(arena, idx, source),
         Language::JavaScript | Language::TypeScript => {
-            if arena.kind_is(idx, "pair") {
+            if arena.kind_is_id(idx, arena.id_pair) {
                 arena
                     .by_field(idx, "key")
                     .map(|child| arena.text(child, source).trim_matches(['\'', '"', '`']).to_owned())
@@ -339,7 +361,7 @@ pub(in crate::extraction::code) fn extract_name(
             }
         }
         Language::Python => {
-            if arena.kind_is(idx, "decorated_definition") {
+            if arena.kind_is_id(idx, arena.id_decorated_definition) {
                 inner_python_definition(arena, idx)
                     .and_then(|inner| field_text(arena, inner, "name", source))
             } else {
@@ -349,7 +371,7 @@ pub(in crate::extraction::code) fn extract_name(
             }
         }
         Language::Rust => {
-            if arena.kind_is(idx, "impl_item") {
+            if arena.kind_is_id(idx, arena.id_impl_item) {
                 arena
                     .by_field(idx, "type")
                     .map(|child| arena.text(child, source).to_owned())

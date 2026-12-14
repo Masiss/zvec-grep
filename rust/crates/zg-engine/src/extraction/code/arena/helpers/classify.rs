@@ -1,27 +1,32 @@
 use super::*;
 
 pub(in crate::extraction::code) fn extract_csharp_name(arena: &Arena, idx: u32, source: &[u8]) -> Option<String> {
-    match arena.kind_str(idx) {
-        "identifier" | "qualified_name"
-            if arena.parent(idx).is_some_and(|parent| {
-                matches!(
-                    arena.kind_str(parent),
-                    "namespace_declaration" | "file_scoped_namespace_declaration"
-                )
-            }) =>
-        {
-            Some(arena.text(idx, source).trim().to_owned())
-        }
-        "operator_declaration" => arena
+    if arena.kind_is_any(idx, &[arena.id_identifier, arena.id_qualified_name])
+        && arena.parent(idx).is_some_and(|parent| {
+            arena.kind_is_any(
+                parent,
+                &[
+                    arena.id_namespace_declaration,
+                    arena.id_file_scoped_namespace_declaration,
+                ],
+            )
+        })
+    {
+        Some(arena.text(idx, source).trim().to_owned())
+    } else if arena.kind_is_id(idx, arena.id_operator_declaration) {
+        arena
             .by_field(idx, "operator")
-            .map(|operator| format!("operator{}", arena.text(operator, source))),
-        "conversion_operator_declaration" => arena
+            .map(|operator| format!("operator{}", arena.text(operator, source)))
+    } else if arena.kind_is_id(idx, arena.id_conversion_operator_declaration) {
+        arena
             .by_field(idx, "type")
-            .map(|target| format!("operator {}", arena.text(target, source).trim())),
-        "indexer_declaration" => Some("this".to_owned()),
-        _ => arena
+            .map(|target| format!("operator {}", arena.text(target, source).trim()))
+    } else if arena.kind_is_id(idx, arena.id_indexer_declaration) {
+        Some("this".to_owned())
+    } else {
+        arena
             .by_field(idx, "name")
-            .map(|child| arena.text(child, source).to_owned()),
+            .map(|child| arena.text(child, source).to_owned())
     }
 }
 
@@ -34,7 +39,7 @@ pub(in crate::extraction::code) fn scope_suffix(
     exported_name: Option<&str>,
 ) -> Vec<String> {
     match adapter.language() {
-        Language::C | Language::Cpp if is_c_function_type(arena.kind_str(idx)) => {
+        Language::C | Language::Cpp if is_c_function_type(arena, idx) => {
             let Some(name) = extract_raw_c_function_name(arena, idx, source) else {
                 return Vec::new();
             };
@@ -52,7 +57,7 @@ pub(in crate::extraction::code) fn scope_suffix(
             }
             qualifier
         }
-        Language::Go if arena.kind_is(idx, "method_declaration") => {
+        Language::Go if arena.kind_is_id(idx, arena.id_method_declaration) => {
             let Some(receiver) = arena.by_field(idx, "receiver") else {
                 return Vec::new();
             };
@@ -82,14 +87,19 @@ pub(in crate::extraction::code) fn classify(
         Language::C | Language::Cpp => classify_c_family(arena, idx),
         Language::CSharp => classify_csharp(arena, idx),
         Language::Go => classify_go(arena, idx),
-        Language::Java if arena.kind_is(idx, "field_declaration") => Some(SymbolType::Value),
+        Language::Java if arena.kind_is_id(idx, arena.id_field_declaration) => {
+            Some(SymbolType::Value)
+        }
         Language::JavaScript | Language::TypeScript => {
-            if arena.kind_is(idx, "pair")
-                || matches!(
-                    arena.kind_str(idx),
-                    "field_definition" | "public_field_definition" | "variable_declarator"
-                )
-            {
+            if arena.kind_is_any(
+                idx,
+                &[
+                    arena.id_pair,
+                    arena.id_field_definition,
+                    arena.id_public_field_definition,
+                    arena.id_variable_declarator,
+                ],
+            ) {
                 return Some(if has_function {
                     SymbolType::Function
                 } else {
@@ -103,116 +113,190 @@ pub(in crate::extraction::code) fn classify(
 }
 
 pub(in crate::extraction::code) fn classify_c_family(arena: &Arena, idx: u32) -> Option<SymbolType> {
-    match arena.kind_str(idx) {
-        "type_definition" => {
-            let definition = arena
-                .by_field(idx, "type")
-                .filter(|item| arena.by_field(*item, "body").is_some());
-            match definition.map(|item| arena.kind_str(item)) {
-                Some("struct_specifier") => Some(SymbolType::Class),
-                Some("enum_specifier") => Some(SymbolType::Enum),
-                Some("union_specifier") => None,
-                _ => Some(SymbolType::Alias),
-            }
+    if arena.kind_is_id(idx, arena.id_type_definition) {
+        let definition = arena
+            .by_field(idx, "type")
+            .filter(|item| arena.by_field(*item, "body").is_some());
+        match definition.map(|item| arena.kind_id(item)) {
+            Some(kind) if kind == arena.id_struct_specifier => Some(SymbolType::Class),
+            Some(kind) if kind == arena.id_enum_specifier => Some(SymbolType::Enum),
+            Some(kind) if kind == arena.id_union_specifier => None,
+            _ => Some(SymbolType::Alias),
         }
-        "alias_declaration" => Some(SymbolType::Alias),
-        "declaration" | "field_declaration" if arena.has_function_declarator(idx) => {
-            Some(SymbolType::Function)
-        }
-        _ => classify_code_node(arena, idx),
+    } else if arena.kind_is_id(idx, arena.id_alias_declaration) {
+        Some(SymbolType::Alias)
+    } else if arena.kind_is_any(idx, &[arena.id_declaration, arena.id_field_declaration])
+        && arena.has_function_declarator(idx)
+    {
+        Some(SymbolType::Function)
+    } else {
+        classify_code_node(arena, idx)
     }
 }
 
 pub(in crate::extraction::code) fn classify_go(arena: &Arena, idx: u32) -> Option<SymbolType> {
-    match arena.kind_str(idx) {
-        "type_alias" => Some(SymbolType::Alias),
-        "type_spec" => match arena.by_field(idx, "type").map(|item| arena.kind_str(item)) {
-            Some("interface_type") => Some(SymbolType::Interface),
-            Some("struct_type") => Some(SymbolType::Class),
+    if arena.kind_is_id(idx, arena.id_type_alias) {
+        Some(SymbolType::Alias)
+    } else if arena.kind_is_id(idx, arena.id_type_spec) {
+        match arena.by_field(idx, "type").map(|item| arena.kind_id(item)) {
+            Some(kind) if kind == arena.id_interface_type => Some(SymbolType::Interface),
+            Some(kind) if kind == arena.id_struct_type => Some(SymbolType::Class),
             _ => None,
-        },
-        "method_elem" | "method_spec" => Some(SymbolType::Function),
-        _ => classify_code_node(arena, idx),
+        }
+    } else if arena.kind_is_any(idx, &[arena.id_method_elem, arena.id_method_spec]) {
+        Some(SymbolType::Function)
+    } else {
+        classify_code_node(arena, idx)
     }
 }
 
 pub(in crate::extraction::code) fn classify_csharp(arena: &Arena, idx: u32) -> Option<SymbolType> {
-    if matches!(arena.kind_str(idx), "identifier" | "qualified_name")
+    if arena.kind_is_any(idx, &[arena.id_identifier, arena.id_qualified_name])
         && arena.parent(idx).is_some_and(|parent| {
-            matches!(
-                arena.kind_str(parent),
-                "namespace_declaration" | "file_scoped_namespace_declaration"
+            arena.kind_is_any(
+                parent,
+                &[
+                    arena.id_namespace_declaration,
+                    arena.id_file_scoped_namespace_declaration,
+                ],
             )
         })
     {
         return Some(SymbolType::Module);
     }
-    Some(match arena.kind_str(idx) {
-        "class_declaration"
-        | "delegate_declaration"
-        | "record_declaration"
-        | "struct_declaration" => SymbolType::Class,
-        "interface_declaration" => SymbolType::Interface,
-        "enum_declaration" => SymbolType::Enum,
-        "namespace_declaration" | "file_scoped_namespace_declaration" => SymbolType::Module,
-        "constructor_declaration"
-        | "conversion_operator_declaration"
-        | "destructor_declaration"
-        | "local_function_statement"
-        | "method_declaration"
-        | "operator_declaration" => SymbolType::Function,
-        "enum_member_declaration"
-        | "event_declaration"
-        | "event_field_declaration"
-        | "field_declaration"
-        | "indexer_declaration"
-        | "property_declaration"
-        | "variable_declarator" => SymbolType::Value,
-        _ => return classify_code_node(arena, idx),
-    })
+    if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_class_declaration,
+            arena.id_delegate_declaration,
+            arena.id_record_declaration,
+            arena.id_struct_declaration,
+        ],
+    ) {
+        Some(SymbolType::Class)
+    } else if arena.kind_is_id(idx, arena.id_interface_declaration) {
+        Some(SymbolType::Interface)
+    } else if arena.kind_is_id(idx, arena.id_enum_declaration) {
+        Some(SymbolType::Enum)
+    } else if arena.kind_is_any(
+        idx,
+        &[arena.id_namespace_declaration, arena.id_file_scoped_namespace_declaration],
+    ) {
+        Some(SymbolType::Module)
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_constructor_declaration,
+            arena.id_conversion_operator_declaration,
+            arena.id_destructor_declaration,
+            arena.id_local_function_statement,
+            arena.id_method_declaration,
+            arena.id_operator_declaration,
+        ],
+    ) {
+        Some(SymbolType::Function)
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_enum_member_declaration,
+            arena.id_event_declaration,
+            arena.id_event_field_declaration,
+            arena.id_field_declaration,
+            arena.id_indexer_declaration,
+            arena.id_property_declaration,
+            arena.id_variable_declarator,
+        ],
+    ) {
+        Some(SymbolType::Value)
+    } else {
+        classify_code_node(arena, idx)
+    }
 }
 
 // Nodes without a matching symbol category remain unclassified.
 pub(in crate::extraction::code) fn classify_code_node(arena: &Arena, idx: u32) -> Option<SymbolType> {
-    Some(match arena.kind_str(idx) {
-        "decorated_definition" => {
-            return inner_python_definition(arena, idx)
-                .and_then(|inner| classify_code_node(arena, inner));
-        }
-        "alias_declaration" | "type_alias" | "type_alias_declaration" | "type_item" => {
-            SymbolType::Alias
-        }
-        "abstract_class_declaration"
-        | "class_declaration"
-        | "class_definition"
-        | "class_specifier"
-        | "impl_item"
-        | "record_declaration"
-        | "struct_item"
-        | "struct_specifier" => SymbolType::Class,
-        "enum_declaration" | "enum_item" | "enum_specifier" => SymbolType::Enum,
-        "abstract_method_signature"
-        | "constructor_declaration"
-        | "function_declaration"
-        | "function_definition"
-        | "function_item"
-        | "function_signature"
-        | "function_signature_item"
-        | "generator_function_declaration"
-        | "macro_type_specifier"
-        | "method_declaration"
-        | "method_definition"
-        | "method_elem"
-        | "method_signature"
-        | "method_spec" => SymbolType::Function,
-        "annotation_type_declaration" | "interface_declaration" | "trait_item" => {
-            SymbolType::Interface
-        }
-        "internal_module" | "mod_item" | "module" | "namespace_definition" => SymbolType::Module,
-        "const_item" | "constant_declaration" | "property_signature" | "static_item" => {
-            SymbolType::Value
-        }
-        _ => return None,
-    })
+    if arena.kind_is_id(idx, arena.id_decorated_definition) {
+        inner_python_definition(arena, idx)
+            .and_then(|inner| classify_code_node(arena, inner))
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_alias_declaration,
+            arena.id_type_alias,
+            arena.id_type_alias_declaration,
+            arena.id_type_item,
+        ],
+    ) {
+        Some(SymbolType::Alias)
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_abstract_class_declaration,
+            arena.id_class_declaration,
+            arena.id_class_definition,
+            arena.id_class_specifier,
+            arena.id_impl_item,
+            arena.id_record_declaration,
+            arena.id_struct_item,
+            arena.id_struct_specifier,
+        ],
+    ) {
+        Some(SymbolType::Class)
+    } else if arena.kind_is_any(
+        idx,
+        &[arena.id_enum_declaration, arena.id_enum_item, arena.id_enum_specifier],
+    ) {
+        Some(SymbolType::Enum)
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_abstract_method_signature,
+            arena.id_constructor_declaration,
+            arena.id_function_declaration,
+            arena.id_function_definition,
+            arena.id_function_item,
+            arena.id_function_signature,
+            arena.id_function_signature_item,
+            arena.id_generator_function_declaration,
+            arena.id_macro_type_specifier,
+            arena.id_method_declaration,
+            arena.id_method_definition,
+            arena.id_method_elem,
+            arena.id_method_signature,
+            arena.id_method_spec,
+        ],
+    ) {
+        Some(SymbolType::Function)
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_annotation_type_declaration,
+            arena.id_interface_declaration,
+            arena.id_trait_item,
+        ],
+    ) {
+        Some(SymbolType::Interface)
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_internal_module,
+            arena.id_mod_item,
+            arena.id_module,
+            arena.id_namespace_definition,
+        ],
+    ) {
+        Some(SymbolType::Module)
+    } else if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_const_item,
+            arena.id_constant_declaration,
+            arena.id_property_signature,
+            arena.id_static_item,
+        ],
+    ) {
+        Some(SymbolType::Value)
+    } else {
+        None
+    }
 }
-

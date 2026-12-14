@@ -41,7 +41,7 @@ pub(super) fn walk_arena(
 
         // The file-scoped namespace declaration itself keeps the ambient
         // breadcrumb; restore the file stack when this child finishes.
-        if arena.kind_is(child, "file_scoped_namespace_declaration") {
+        if arena.kind_is_id(child, arena.id_file_scoped_namespace_declaration) {
             let saved_snapshot = stack.last().and_then(|frame| frame.saved_breadcrumb.clone());
             if let Some(saved) = saved_snapshot {
                 let file_stack = std::mem::take(breadcrumb);
@@ -65,14 +65,21 @@ pub(super) fn walk_arena(
             crate::domain::Language::JavaScript | crate::domain::Language::TypeScript
         ) && scan_needed
         {
-            let exported = if arena.kind_is(child, "variable_declarator") && ctx.in_export {
+            let exported = if arena.kind_is_id(child, arena.id_variable_declarator)
+                && ctx.in_export
+            {
                 arena::exported_object_entities(adapter, arena, child)
             } else {
                 Vec::new()
             };
-            let has_function = matches!(
-                arena.kind_str(child),
-                "pair" | "field_definition" | "public_field_definition" | "variable_declarator"
+            let has_function = arena.kind_is_any(
+                child,
+                &[
+                    arena.id_pair,
+                    arena.id_field_definition,
+                    arena.id_public_field_definition,
+                    arena.id_variable_declarator,
+                ],
             ) && arena::has_function_value(arena, child);
             (has_function, exported)
         } else {
@@ -279,11 +286,14 @@ pub(super) fn csharp_coverage_ranges(entities: &[CodeEntity], arena: &Arena) -> 
                 let node = arena.node(node_idx);
                 (node.start_byte as usize, node.end_byte as usize)
             };
-            if matches!(arena.kind_str(idx), "identifier" | "qualified_name")
+            if arena.kind_is_any(idx, &[arena.id_identifier, arena.id_qualified_name])
                 && arena.parent(idx).is_some_and(|parent| {
-                    matches!(
-                        arena.kind_str(parent),
-                        "namespace_declaration" | "file_scoped_namespace_declaration"
+                    arena.kind_is_any(
+                        parent,
+                        &[
+                            arena.id_namespace_declaration,
+                            arena.id_file_scoped_namespace_declaration,
+                        ],
                     )
                 })
             {
@@ -293,7 +303,7 @@ pub(super) fn csharp_coverage_ranges(entities: &[CodeEntity], arena: &Arena) -> 
                 return arena.parent(idx).map_or_else(
                     || range_of(idx),
                     |parent| {
-                        if arena.kind_is(parent, "namespace_declaration") {
+                        if arena.kind_is_id(parent, arena.id_namespace_declaration) {
                             let end = arena
                                 .by_field(parent, "body")
                                 .map_or_else(|| range_of(parent).1, |body| range_of(body).0);
@@ -304,14 +314,14 @@ pub(super) fn csharp_coverage_ranges(entities: &[CodeEntity], arena: &Arena) -> 
                     },
                 );
             }
-            let node_idx = if arena.kind_is(idx, "variable_declarator") {
+            let node_idx = if arena.kind_is_id(idx, arena.id_variable_declarator) {
                 arena
                     .parent(idx)
                     .and_then(|declaration| arena.parent(declaration))
                     .filter(|holder| {
-                        matches!(
-                            arena.kind_str(*holder),
-                            "field_declaration" | "event_field_declaration"
+                        arena.kind_is_any(
+                            *holder,
+                            &[arena.id_field_declaration, arena.id_event_field_declaration],
                         )
                     })
                     .or_else(|| arena.parent(idx))

@@ -319,12 +319,12 @@ fn enter_child_ctx(
     target: u32,
 ) -> SavedWalkCtx {
     let saved_in_export = ctx.in_export;
-    if arena.kind_is(node, "export_statement") {
+    if arena.kind_is_id(node, arena.id_export_statement) {
         ctx.in_export = true;
     }
     let mut saved_exported = None;
-    if matches!(arena.kind_str(target), "object" | "object_expression") {
-        let new_val = if ctx.in_export && arena.kind_is(node, "variable_declarator") {
+    if arena.kind_is_any(target, &[arena.id_object, arena.id_object_expression]) {
+        let new_val = if ctx.in_export && arena.kind_is_id(node, arena.id_variable_declarator) {
             arena::extract_name(adapter, arena, node, source)
         } else {
             None
@@ -382,12 +382,12 @@ fn push_walk_frame(
     // compilation unit, not to its own children (the grammar keeps the
     // declaration standalone).
     let file_namespace = (adapter.language() == crate::domain::Language::CSharp
-        && arena.kind_is(target, "compilation_unit"))
+        && arena.kind_is_id(target, arena.id_compilation_unit))
         .then(|| {
             let mut found = None;
             let mut child = arena.first_named_child(target);
             while child != MAX_IDX {
-                if arena.kind_is(child, "file_scoped_namespace_declaration") {
+                if arena.kind_is_id(child, arena.id_file_scoped_namespace_declaration) {
                     if let Some(name) = arena.by_field(child, "name") {
                         found = Some(arena.text(name, source).trim().to_owned());
                         break;

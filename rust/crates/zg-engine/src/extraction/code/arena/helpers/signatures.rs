@@ -24,47 +24,52 @@ pub(in crate::extraction::code) fn extract_signature(
 }
 
 pub(in crate::extraction::code) fn extract_csharp_signature(arena: &Arena, idx: u32, source: &[u8]) -> Option<String> {
-    if matches!(arena.kind_str(idx), "identifier" | "qualified_name")
+    if arena.kind_is_any(idx, &[arena.id_identifier, arena.id_qualified_name])
         && arena.parent(idx).is_some_and(|parent| {
-            matches!(
-                arena.kind_str(parent),
-                "namespace_declaration" | "file_scoped_namespace_declaration"
+            arena.kind_is_any(
+                parent,
+                &[
+                    arena.id_namespace_declaration,
+                    arena.id_file_scoped_namespace_declaration,
+                ],
             )
         })
     {
         return Some(format!("namespace {}", arena.text(idx, source).trim()));
     }
-    match arena.kind_str(idx) {
-        "variable_declarator" => extract_csharp_field_signature(arena, idx, source),
-        "enum_member_declaration" => arena
+    if arena.kind_is_id(idx, arena.id_variable_declarator) {
+        extract_csharp_field_signature(arena, idx, source)
+    } else if arena.kind_is_id(idx, arena.id_enum_member_declaration) {
+        arena
             .by_field(idx, "name")
-            .map(|child| arena.text(child, source).to_owned()),
-        _ => extract_generic_signature(arena, idx, source, true),
+            .map(|child| arena.text(child, source).to_owned())
+    } else {
+        extract_generic_signature(arena, idx, source, true)
     }
 }
 
 pub(in crate::extraction::code) fn extract_csharp_field_signature(arena: &Arena, idx: u32, source: &[u8]) -> Option<String> {
     let name = field_text(arena, idx, "name", source)?;
     let declaration = arena.parent(idx)?;
-    if !arena.kind_is(declaration, "variable_declaration") {
+    if !arena.kind_is_id(declaration, arena.id_variable_declaration) {
         return Some(name);
     }
     let type_name = field_text(arena, declaration, "type", source)?;
     let holder = arena.parent(declaration)?;
     let mut signature = String::new();
-    if matches!(
-        arena.kind_str(holder),
-        "field_declaration" | "event_field_declaration"
+    if arena.kind_is_any(
+        holder,
+        &[arena.id_field_declaration, arena.id_event_field_declaration],
     ) {
         let mut child = arena.first_named_child(holder);
         while child != MAX_IDX {
-            if arena.kind_is(child, "modifier") {
+            if arena.kind_is_id(child, arena.id_modifier) {
                 signature.push_str(arena.text(child, source).trim());
                 signature.push(' ');
             }
             child = arena.next_named_sibling(child);
         }
-        if arena.kind_is(holder, "event_field_declaration") {
+        if arena.kind_is_id(holder, arena.id_event_field_declaration) {
             signature.push_str("event ");
         }
     }
@@ -74,21 +79,15 @@ pub(in crate::extraction::code) fn extract_csharp_field_signature(arena: &Arena,
     Some(signature)
 }
 
-const SIGNATURE_BODY_KINDS: &[&str] = &[
-    "statement_block",
-    "compound_statement",
-    "block",
-    "class_body",
-    "declaration_list",
-    "field_declaration_list",
-    "accessor_list",
-];
-
 pub(in crate::extraction::code) fn extract_javascript_signature(arena: &Arena, idx: u32, source: &[u8]) -> Option<String> {
     let mut signature = if let Some(value) = arena.by_field(idx, "value").filter(|value| {
-        matches!(
-            arena.kind_str(*value),
-            "arrow_function" | "function_expression" | "generator_function"
+        arena.kind_is_any(
+            *value,
+            &[
+                arena.id_arrow_function,
+                arena.id_function_expression,
+                arena.id_generator_function,
+            ],
         )
     }) {
         let prefix = extract_signature_prefix(arena, idx, source, arena.node(value).start_byte as usize);
@@ -102,10 +101,10 @@ pub(in crate::extraction::code) fn extract_javascript_signature(arena: &Arena, i
     };
     let mut declaration = idx;
     if let Some(parent) = arena.parent(idx).filter(|parent| {
-        arena.kind_is(idx, "variable_declarator")
-            && matches!(
-                arena.kind_str(*parent),
-                "lexical_declaration" | "variable_declaration"
+        arena.kind_is_id(idx, arena.id_variable_declarator)
+            && arena.kind_is_any(
+                *parent,
+                &[arena.id_lexical_declaration, arena.id_variable_declaration],
             )
     }) {
         // Legacy used `child_by_field_name("kind")` or the first child
@@ -129,10 +128,7 @@ pub(in crate::extraction::code) fn extract_javascript_signature(arena: &Arena, i
         declaration = parent;
     }
     while let Some(wrapper) = arena.parent(declaration).filter(|parent| {
-        matches!(
-            arena.kind_str(*parent),
-            "ambient_declaration" | "export_statement"
-        )
+        arena.kind_is_any(*parent, &[arena.id_ambient_declaration, arena.id_export_statement])
     }) {
         let prefix = extract_signature_prefix(
             arena,
@@ -155,7 +151,20 @@ pub(in crate::extraction::code) fn extract_generic_signature(
     let known_body = has_scan.then(|| {
         arena
             .by_field(idx, "body")
-            .or_else(|| arena.first_by_kinds(idx, SIGNATURE_BODY_KINDS))
+            .or_else(|| {
+                arena.first_by_kinds(
+                    idx,
+                    &[
+                        arena.id_statement_block,
+                        arena.id_compound_statement,
+                        arena.id_block,
+                        arena.id_class_body,
+                        arena.id_declaration_list,
+                        arena.id_field_declaration_list,
+                        arena.id_accessor_list,
+                    ],
+                )
+            })
     });
     let known_body = known_body.flatten();
     let mut raw = String::new();
@@ -193,21 +202,23 @@ pub(in crate::extraction::code) fn append_signature(
     out: &mut String,
     known_body: Option<u32>,
 ) {
-    if matches!(
-        arena.kind_str(idx),
-        "comment"
-            | "line_comment"
-            | "block_comment"
-            | "documentation_comment"
-            | "attribute_item"
-            | "attribute_list"
-            | "inner_attribute_item"
-            | "attribute_specifier"
-            | "attribute_declaration"
-            | "annotation"
-            | "marker_annotation"
-            | "decorator"
-            | "constructor_initializer"
+    if arena.kind_is_any(
+        idx,
+        &[
+            arena.id_comment,
+            arena.id_line_comment,
+            arena.id_block_comment,
+            arena.id_documentation_comment,
+            arena.id_attribute_item,
+            arena.id_attribute_list,
+            arena.id_inner_attribute_item,
+            arena.id_attribute_specifier,
+            arena.id_attribute_declaration,
+            arena.id_annotation,
+            arena.id_marker_annotation,
+            arena.id_decorator,
+            arena.id_constructor_initializer,
+        ],
     ) {
         out.push(' ');
         return;
@@ -215,13 +226,23 @@ pub(in crate::extraction::code) fn append_signature(
     let body = known_body.or_else(|| {
         arena
             .by_field(idx, "body")
-            .or_else(|| arena.first_by_kinds(idx, SIGNATURE_BODY_KINDS))
+            .or_else(|| {
+                arena.first_by_kinds(
+                    idx,
+                    &[
+                        arena.id_statement_block,
+                        arena.id_compound_statement,
+                        arena.id_block,
+                        arena.id_class_body,
+                        arena.id_declaration_list,
+                        arena.id_field_declaration_list,
+                        arena.id_accessor_list,
+                    ],
+                )
+            })
     });
     let body = body.or_else(|| {
-        matches!(
-            arena.kind_str(idx),
-            "property_declaration" | "indexer_declaration"
-        )
+        arena.kind_is_any(idx, &[arena.id_property_declaration, arena.id_indexer_declaration])
         .then(|| arena.by_field(idx, "value"))
         .flatten()
     });
@@ -241,10 +262,14 @@ pub(in crate::extraction::code) fn append_signature(
                 return;
             }
             out.push_str("{}");
-        } else if matches!(arena.kind_str(child), "object" | "object_expression")
-            && matches!(
-                arena.kind_str(idx),
-                "field_definition" | "public_field_definition" | "variable_declarator"
+        } else if arena.kind_is_any(child, &[arena.id_object, arena.id_object_expression])
+            && arena.kind_is_any(
+                idx,
+                &[
+                    arena.id_field_definition,
+                    arena.id_public_field_definition,
+                    arena.id_variable_declarator,
+                ],
             )
             && arena.by_field(idx, "value") == Some(child)
         {
@@ -271,10 +296,15 @@ pub(in crate::extraction::code) fn preceding_doc(
     }
 }
 
-pub(in crate::extraction::code) fn is_comment_kind(kind: &str) -> bool {
-    matches!(
-        kind,
-        "comment" | "line_comment" | "block_comment" | "documentation_comment"
+pub(in crate::extraction::code) fn is_comment_kind(arena: &Arena, idx: u32) -> bool {
+    arena.kind_is_any(
+        idx,
+        &[
+            arena.id_comment,
+            arena.id_line_comment,
+            arena.id_block_comment,
+            arena.id_documentation_comment,
+        ],
     )
 }
 
@@ -282,7 +312,7 @@ pub(in crate::extraction::code) fn extract_preceding_csharp_doc(arena: &Arena, i
     let mut comments = Vec::new();
     let mut sibling = arena.prev_named_sibling(idx);
     while sibling != MAX_IDX {
-        if !is_comment_kind(arena.kind_str(sibling)) {
+        if !is_comment_kind(arena, sibling) {
             break;
         }
         let raw = arena.text(sibling, source).trim_start();
@@ -303,9 +333,9 @@ pub(in crate::extraction::code) fn extract_preceding_doc(arena: &Arena, idx: u32
     while sibling != MAX_IDX {
         let file_level = arena
             .parent(sibling)
-            .is_some_and(|parent| arena.kind_is(parent, "source_file"));
-        if arena.kind_is(sibling, "attribute_item")
-            || (file_level && arena.kind_is(sibling, "inner_attribute_item"))
+            .is_some_and(|parent| arena.kind_is_id(parent, arena.id_source_file));
+        if arena.kind_is_id(sibling, arena.id_attribute_item)
+            || (file_level && arena.kind_is_id(sibling, arena.id_inner_attribute_item))
         {
             if let Some(doc) = extract_rust_doc_attribute(arena, sibling, source) {
                 comments.push(doc);
@@ -313,7 +343,7 @@ pub(in crate::extraction::code) fn extract_preceding_doc(arena: &Arena, idx: u32
             sibling = arena.prev_named_sibling(sibling);
             continue;
         }
-        if !is_comment_kind(arena.kind_str(sibling))
+        if !is_comment_kind(arena, sibling)
             || (!file_level && arena.by_field(sibling, "inner").is_some())
         {
             break;
@@ -331,11 +361,11 @@ pub(in crate::extraction::code) fn extract_rust_inner_doc(arena: &Arena, idx: u3
     let mut comments = Vec::new();
     let mut child = arena.first_named_child(body);
     while child != MAX_IDX {
-        if arena.kind_is(child, "inner_attribute_item") {
+        if arena.kind_is_id(child, arena.id_inner_attribute_item) {
             if let Some(doc) = extract_rust_doc_attribute(arena, child, source) {
                 comments.push(doc);
             }
-        } else if is_comment_kind(arena.kind_str(child)) {
+        } else if is_comment_kind(arena, child) {
             if arena.by_field(child, "inner").is_some() {
                 comments.push(clean_comment_text(arena.text(child, source)));
             }
@@ -353,7 +383,7 @@ pub(in crate::extraction::code) fn extract_rust_doc_attribute(arena: &Arena, idx
         let mut child = arena.first_named_child(idx);
         let mut found = None;
         while child != MAX_IDX {
-            if arena.kind_is(child, "attribute") {
+            if arena.kind_is_id(child, arena.id_attribute) {
                 found = Some(child);
                 break;
             }
@@ -365,7 +395,7 @@ pub(in crate::extraction::code) fn extract_rust_doc_attribute(arena: &Arena, idx
         let mut child = arena.first_named_child(attribute);
         let mut found = None;
         while child != MAX_IDX {
-            if !is_comment_kind(arena.kind_str(child)) {
+            if !is_comment_kind(arena, child) {
                 found = Some(child);
                 break;
             }
@@ -373,11 +403,11 @@ pub(in crate::extraction::code) fn extract_rust_doc_attribute(arena: &Arena, idx
         }
         found?
     };
-    if !arena.kind_is(name, "identifier") || arena.text(name, source) != "doc" {
+    if !arena.kind_is_id(name, arena.id_identifier) || arena.text(name, source) != "doc" {
         return None;
     }
     let value = arena.by_field(attribute, "value")?;
-    let literal = if arena.has_error(attribute) && arena.kind_is(value, "string_literal") {
+    let literal = if arena.has_error(attribute) && arena.kind_is_id(value, arena.id_string_literal) {
         // Legacy found the unnamed "=" child; over named nodes the "="
         // byte between the name and the value is located in the source.
         let range_start = arena.node(name).end_byte as usize;
@@ -393,15 +423,15 @@ pub(in crate::extraction::code) fn extract_rust_doc_attribute(arena: &Arena, idx
     } else {
         arena.text(value, source).to_owned()
     };
-    match arena.kind_str(value) {
-        "raw_string_literal" => {
+    match arena.kind_id(value) {
+        kind if kind == arena.id_raw_string_literal => {
             let (hashes, rest) = literal.strip_prefix('r')?.split_once('"')?;
             if !hashes.chars().all(|ch| ch == '#') {
                 return None;
             }
             rest.strip_suffix(&format!("\"{hashes}")).map(str::to_owned)
         }
-        "string_literal" => decode_rust_string(&literal),
+        kind if kind == arena.id_string_literal => decode_rust_string(&literal),
         _ => None,
     }
 }
@@ -460,20 +490,25 @@ pub(in crate::extraction::code) fn adapter_is_doc_wrapper(
     arena: &Arena,
     idx: u32,
 ) -> bool {
-    let kind = arena.kind_str(idx);
     match adapter.language() {
-        Language::JavaScript | Language::TypeScript => matches!(
-            kind,
-            "export_statement"
-                | "ambient_declaration"
-                | "lexical_declaration"
-                | "variable_declaration"
+        Language::JavaScript | Language::TypeScript => arena.kind_is_any(
+            idx,
+            &[
+                arena.id_export_statement,
+                arena.id_ambient_declaration,
+                arena.id_lexical_declaration,
+                arena.id_variable_declaration,
+            ],
         ),
-        Language::CSharp => matches!(
-            kind,
-            "variable_declaration" | "field_declaration" | "event_field_declaration"
+        Language::CSharp => arena.kind_is_any(
+            idx,
+            &[
+                arena.id_variable_declaration,
+                arena.id_field_declaration,
+                arena.id_event_field_declaration,
+            ],
         ),
-        Language::Go => kind == "type_declaration",
+        Language::Go => arena.kind_is_id(idx, arena.id_type_declaration),
         _ => false,
     }
 }

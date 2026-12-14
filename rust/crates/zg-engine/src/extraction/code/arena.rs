@@ -60,19 +60,138 @@ pub(super) struct Arena {
     // Grammar numeric id -> arena id: the collect hot loop keys these by
     // tree-sitter's u16 kind/field ids instead of hashing names per node.
     // Arena ids and string tables are assigned in the same encounter
-    // order as the name-keyed maps, so outputs are identical.
-    kind_id_map: HashMap<u16, u16>,
+    // order as the name-keyed maps, so outputs are identical. Indexed by
+    // grammar id (grow-on-demand); arena id 0 is the reserved empty-string
+    // sentinel never assigned to a real kind/field, so 0 marks a miss.
+    kind_id_map: Vec<u16>,
     field_strs: Vec<String>,
     field_map: HashMap<String, u16>,
-    field_id_map: HashMap<u16, u16>,
+    field_id_map: Vec<u16>,
     entity_ids: HashSet<u16>,
     scope_ids: HashSet<u16>,
-    id_function_declarator: u16,
-    id_class_body: u16,
-    id_arrow_function: u16,
-    id_function_expression: u16,
-    id_call_expression: u16,
-    id_arguments: u16,
+    // Arena ids whose kind ends in `_identifier` (plus `identifier`,
+    // `destructor_name`, `operator_name`), built once at the end of
+    // collect from the interned kind strings.
+    identifier_like_ids: HashSet<u16>,
+    pub(super) id_function_declarator: u16,
+    pub(super) id_class_body: u16,
+    pub(super) id_arrow_function: u16,
+    pub(super) id_function_expression: u16,
+    pub(super) id_call_expression: u16,
+    pub(super) id_arguments: u16,
+    // Pre-interned arena ids for every literal kind compared on the
+    // walk/arena hot path (walk frames, classify, names, signatures);
+    // comparisons against these are u16 equality, never string compares.
+    // A kind absent from this file's grammar simply never matches.
+    pub(super) id_abstract_class_declaration: u16,
+    pub(super) id_abstract_method_signature: u16,
+    pub(super) id_accessor_list: u16,
+    pub(super) id_alias_declaration: u16,
+    pub(super) id_ambient_declaration: u16,
+    pub(super) id_annotation: u16,
+    pub(super) id_annotation_type_declaration: u16,
+    pub(super) id_array_declarator: u16,
+    pub(super) id_attribute: u16,
+    pub(super) id_attribute_declaration: u16,
+    pub(super) id_attribute_item: u16,
+    pub(super) id_attribute_list: u16,
+    pub(super) id_attribute_specifier: u16,
+    pub(super) id_block: u16,
+    pub(super) id_block_comment: u16,
+    pub(super) id_class_declaration: u16,
+    pub(super) id_class_definition: u16,
+    pub(super) id_class_specifier: u16,
+    pub(super) id_comment: u16,
+    pub(super) id_compilation_unit: u16,
+    pub(super) id_compound_statement: u16,
+    pub(super) id_const_item: u16,
+    pub(super) id_constant_declaration: u16,
+    pub(super) id_constructor_declaration: u16,
+    pub(super) id_constructor_initializer: u16,
+    pub(super) id_conversion_operator_declaration: u16,
+    pub(super) id_declaration: u16,
+    pub(super) id_declaration_list: u16,
+    pub(super) id_decorated_definition: u16,
+    pub(super) id_decorator: u16,
+    pub(super) id_delegate_declaration: u16,
+    pub(super) id_destructor_declaration: u16,
+    pub(super) id_destructor_name: u16,
+    pub(super) id_documentation_comment: u16,
+    pub(super) id_enum_declaration: u16,
+    pub(super) id_enum_item: u16,
+    pub(super) id_enum_member_declaration: u16,
+    pub(super) id_enum_specifier: u16,
+    pub(super) id_event_declaration: u16,
+    pub(super) id_event_field_declaration: u16,
+    pub(super) id_export_statement: u16,
+    pub(super) id_field_declaration: u16,
+    pub(super) id_field_declaration_list: u16,
+    pub(super) id_field_definition: u16,
+    pub(super) id_file_scoped_namespace_declaration: u16,
+    pub(super) id_function_declaration: u16,
+    pub(super) id_function_definition: u16,
+    pub(super) id_function_item: u16,
+    pub(super) id_function_signature: u16,
+    pub(super) id_function_signature_item: u16,
+    pub(super) id_generator_function: u16,
+    pub(super) id_generator_function_declaration: u16,
+    pub(super) id_identifier: u16,
+    pub(super) id_impl_item: u16,
+    pub(super) id_indexer_declaration: u16,
+    pub(super) id_init_declarator: u16,
+    pub(super) id_inner_attribute_item: u16,
+    pub(super) id_interface_declaration: u16,
+    pub(super) id_interface_type: u16,
+    pub(super) id_internal_module: u16,
+    pub(super) id_lexical_declaration: u16,
+    pub(super) id_line_comment: u16,
+    pub(super) id_local_function_statement: u16,
+    pub(super) id_macro_type_specifier: u16,
+    pub(super) id_marker_annotation: u16,
+    pub(super) id_method_declaration: u16,
+    pub(super) id_method_definition: u16,
+    pub(super) id_method_elem: u16,
+    pub(super) id_method_signature: u16,
+    pub(super) id_method_spec: u16,
+    pub(super) id_mod_item: u16,
+    pub(super) id_modifier: u16,
+    pub(super) id_module: u16,
+    pub(super) id_namespace_declaration: u16,
+    pub(super) id_namespace_definition: u16,
+    pub(super) id_object: u16,
+    pub(super) id_object_expression: u16,
+    pub(super) id_operator_declaration: u16,
+    pub(super) id_operator_name: u16,
+    pub(super) id_pair: u16,
+    pub(super) id_parenthesized_declarator: u16,
+    pub(super) id_pointer_declarator: u16,
+    pub(super) id_property_declaration: u16,
+    pub(super) id_property_identifier: u16,
+    pub(super) id_property_signature: u16,
+    pub(super) id_public_field_definition: u16,
+    pub(super) id_qualified_name: u16,
+    pub(super) id_raw_string_literal: u16,
+    pub(super) id_record_declaration: u16,
+    pub(super) id_reference_declarator: u16,
+    pub(super) id_source_file: u16,
+    pub(super) id_statement_block: u16,
+    pub(super) id_static_item: u16,
+    pub(super) id_string_literal: u16,
+    pub(super) id_struct_declaration: u16,
+    pub(super) id_struct_item: u16,
+    pub(super) id_struct_specifier: u16,
+    pub(super) id_struct_type: u16,
+    pub(super) id_trait_item: u16,
+    pub(super) id_type_alias: u16,
+    pub(super) id_type_alias_declaration: u16,
+    pub(super) id_type_declaration: u16,
+    pub(super) id_type_definition: u16,
+    pub(super) id_type_identifier: u16,
+    pub(super) id_type_item: u16,
+    pub(super) id_type_spec: u16,
+    pub(super) id_union_specifier: u16,
+    pub(super) id_variable_declaration: u16,
+    pub(super) id_variable_declarator: u16,
 }
 
 impl Arena {
@@ -97,20 +216,28 @@ impl Arena {
     }
 
     fn intern_kind_by_grammar_id(&mut self, grammar_id: u16, kind: &str) -> u16 {
-        if let Some(&id) = self.kind_id_map.get(&grammar_id) {
-            return id;
+        let index = grammar_id as usize;
+        if index < self.kind_id_map.len() && self.kind_id_map[index] != 0 {
+            return self.kind_id_map[index];
+        }
+        if index >= self.kind_id_map.len() {
+            self.kind_id_map.resize(index + 1, 0);
         }
         let id = self.intern_kind(kind);
-        self.kind_id_map.insert(grammar_id, id);
+        self.kind_id_map[index] = id;
         id
     }
 
     fn intern_field_by_grammar_id(&mut self, grammar_id: u16, field: &str) -> u16 {
-        if let Some(&id) = self.field_id_map.get(&grammar_id) {
-            return id;
+        let index = grammar_id as usize;
+        if index < self.field_id_map.len() && self.field_id_map[index] != 0 {
+            return self.field_id_map[index];
+        }
+        if index >= self.field_id_map.len() {
+            self.field_id_map.resize(index + 1, 0);
         }
         let id = self.intern_field(field);
-        self.field_id_map.insert(grammar_id, id);
+        self.field_id_map[index] = id;
         id
     }
 
@@ -123,18 +250,128 @@ impl Arena {
             nodes: Vec::new(),
             kind_strs: vec![String::new()],
             kind_map: HashMap::new(),
-            kind_id_map: HashMap::new(),
+            kind_id_map: Vec::new(),
             field_strs: vec![String::new()],
             field_map: HashMap::new(),
-            field_id_map: HashMap::new(),
+            field_id_map: Vec::new(),
             entity_ids: HashSet::new(),
             scope_ids: HashSet::new(),
+            identifier_like_ids: HashSet::new(),
             id_function_declarator: 0,
             id_class_body: 0,
             id_arrow_function: 0,
             id_function_expression: 0,
             id_call_expression: 0,
             id_arguments: 0,
+            id_abstract_class_declaration: 0,
+            id_abstract_method_signature: 0,
+            id_accessor_list: 0,
+            id_alias_declaration: 0,
+            id_ambient_declaration: 0,
+            id_annotation: 0,
+            id_annotation_type_declaration: 0,
+            id_array_declarator: 0,
+            id_attribute: 0,
+            id_attribute_declaration: 0,
+            id_attribute_item: 0,
+            id_attribute_list: 0,
+            id_attribute_specifier: 0,
+            id_block: 0,
+            id_block_comment: 0,
+            id_class_declaration: 0,
+            id_class_definition: 0,
+            id_class_specifier: 0,
+            id_comment: 0,
+            id_compilation_unit: 0,
+            id_compound_statement: 0,
+            id_const_item: 0,
+            id_constant_declaration: 0,
+            id_constructor_declaration: 0,
+            id_constructor_initializer: 0,
+            id_conversion_operator_declaration: 0,
+            id_declaration: 0,
+            id_declaration_list: 0,
+            id_decorated_definition: 0,
+            id_decorator: 0,
+            id_delegate_declaration: 0,
+            id_destructor_declaration: 0,
+            id_destructor_name: 0,
+            id_documentation_comment: 0,
+            id_enum_declaration: 0,
+            id_enum_item: 0,
+            id_enum_member_declaration: 0,
+            id_enum_specifier: 0,
+            id_event_declaration: 0,
+            id_event_field_declaration: 0,
+            id_export_statement: 0,
+            id_field_declaration: 0,
+            id_field_declaration_list: 0,
+            id_field_definition: 0,
+            id_file_scoped_namespace_declaration: 0,
+            id_function_declaration: 0,
+            id_function_definition: 0,
+            id_function_item: 0,
+            id_function_signature: 0,
+            id_function_signature_item: 0,
+            id_generator_function: 0,
+            id_generator_function_declaration: 0,
+            id_identifier: 0,
+            id_impl_item: 0,
+            id_indexer_declaration: 0,
+            id_init_declarator: 0,
+            id_inner_attribute_item: 0,
+            id_interface_declaration: 0,
+            id_interface_type: 0,
+            id_internal_module: 0,
+            id_lexical_declaration: 0,
+            id_line_comment: 0,
+            id_local_function_statement: 0,
+            id_macro_type_specifier: 0,
+            id_marker_annotation: 0,
+            id_method_declaration: 0,
+            id_method_definition: 0,
+            id_method_elem: 0,
+            id_method_signature: 0,
+            id_method_spec: 0,
+            id_mod_item: 0,
+            id_modifier: 0,
+            id_module: 0,
+            id_namespace_declaration: 0,
+            id_namespace_definition: 0,
+            id_object: 0,
+            id_object_expression: 0,
+            id_operator_declaration: 0,
+            id_operator_name: 0,
+            id_pair: 0,
+            id_parenthesized_declarator: 0,
+            id_pointer_declarator: 0,
+            id_property_declaration: 0,
+            id_property_identifier: 0,
+            id_property_signature: 0,
+            id_public_field_definition: 0,
+            id_qualified_name: 0,
+            id_raw_string_literal: 0,
+            id_record_declaration: 0,
+            id_reference_declarator: 0,
+            id_source_file: 0,
+            id_statement_block: 0,
+            id_static_item: 0,
+            id_string_literal: 0,
+            id_struct_declaration: 0,
+            id_struct_item: 0,
+            id_struct_specifier: 0,
+            id_struct_type: 0,
+            id_trait_item: 0,
+            id_type_alias: 0,
+            id_type_alias_declaration: 0,
+            id_type_declaration: 0,
+            id_type_definition: 0,
+            id_type_identifier: 0,
+            id_type_item: 0,
+            id_type_spec: 0,
+            id_union_specifier: 0,
+            id_variable_declaration: 0,
+            id_variable_declarator: 0,
         };
         for kind in adapter.entity_type_kinds() {
             let id = arena.intern_kind(kind);
@@ -150,6 +387,118 @@ impl Arena {
         arena.id_function_expression = arena.intern_kind("function_expression");
         arena.id_call_expression = arena.intern_kind("call_expression");
         arena.id_arguments = arena.intern_kind("arguments");
+        arena.id_abstract_class_declaration = arena.intern_kind("abstract_class_declaration");
+        arena.id_abstract_method_signature = arena.intern_kind("abstract_method_signature");
+        arena.id_accessor_list = arena.intern_kind("accessor_list");
+        arena.id_alias_declaration = arena.intern_kind("alias_declaration");
+        arena.id_ambient_declaration = arena.intern_kind("ambient_declaration");
+        arena.id_annotation = arena.intern_kind("annotation");
+        arena.id_annotation_type_declaration = arena.intern_kind("annotation_type_declaration");
+        arena.id_array_declarator = arena.intern_kind("array_declarator");
+        arena.id_attribute = arena.intern_kind("attribute");
+        arena.id_attribute_declaration = arena.intern_kind("attribute_declaration");
+        arena.id_attribute_item = arena.intern_kind("attribute_item");
+        arena.id_attribute_list = arena.intern_kind("attribute_list");
+        arena.id_attribute_specifier = arena.intern_kind("attribute_specifier");
+        arena.id_block = arena.intern_kind("block");
+        arena.id_block_comment = arena.intern_kind("block_comment");
+        arena.id_class_declaration = arena.intern_kind("class_declaration");
+        arena.id_class_definition = arena.intern_kind("class_definition");
+        arena.id_class_specifier = arena.intern_kind("class_specifier");
+        arena.id_comment = arena.intern_kind("comment");
+        arena.id_compilation_unit = arena.intern_kind("compilation_unit");
+        arena.id_compound_statement = arena.intern_kind("compound_statement");
+        arena.id_const_item = arena.intern_kind("const_item");
+        arena.id_constant_declaration = arena.intern_kind("constant_declaration");
+        arena.id_constructor_declaration = arena.intern_kind("constructor_declaration");
+        arena.id_constructor_initializer = arena.intern_kind("constructor_initializer");
+        arena.id_conversion_operator_declaration =
+            arena.intern_kind("conversion_operator_declaration");
+        arena.id_declaration = arena.intern_kind("declaration");
+        arena.id_declaration_list = arena.intern_kind("declaration_list");
+        arena.id_decorated_definition = arena.intern_kind("decorated_definition");
+        arena.id_decorator = arena.intern_kind("decorator");
+        arena.id_delegate_declaration = arena.intern_kind("delegate_declaration");
+        arena.id_destructor_declaration = arena.intern_kind("destructor_declaration");
+        arena.id_destructor_name = arena.intern_kind("destructor_name");
+        arena.id_documentation_comment = arena.intern_kind("documentation_comment");
+        arena.id_enum_declaration = arena.intern_kind("enum_declaration");
+        arena.id_enum_item = arena.intern_kind("enum_item");
+        arena.id_enum_member_declaration = arena.intern_kind("enum_member_declaration");
+        arena.id_enum_specifier = arena.intern_kind("enum_specifier");
+        arena.id_event_declaration = arena.intern_kind("event_declaration");
+        arena.id_event_field_declaration = arena.intern_kind("event_field_declaration");
+        arena.id_export_statement = arena.intern_kind("export_statement");
+        arena.id_field_declaration = arena.intern_kind("field_declaration");
+        arena.id_field_declaration_list = arena.intern_kind("field_declaration_list");
+        arena.id_field_definition = arena.intern_kind("field_definition");
+        arena.id_file_scoped_namespace_declaration =
+            arena.intern_kind("file_scoped_namespace_declaration");
+        arena.id_function_declaration = arena.intern_kind("function_declaration");
+        arena.id_function_definition = arena.intern_kind("function_definition");
+        arena.id_function_item = arena.intern_kind("function_item");
+        arena.id_function_signature = arena.intern_kind("function_signature");
+        arena.id_function_signature_item = arena.intern_kind("function_signature_item");
+        arena.id_generator_function = arena.intern_kind("generator_function");
+        arena.id_generator_function_declaration =
+            arena.intern_kind("generator_function_declaration");
+        arena.id_identifier = arena.intern_kind("identifier");
+        arena.id_impl_item = arena.intern_kind("impl_item");
+        arena.id_indexer_declaration = arena.intern_kind("indexer_declaration");
+        arena.id_init_declarator = arena.intern_kind("init_declarator");
+        arena.id_inner_attribute_item = arena.intern_kind("inner_attribute_item");
+        arena.id_interface_declaration = arena.intern_kind("interface_declaration");
+        arena.id_interface_type = arena.intern_kind("interface_type");
+        arena.id_internal_module = arena.intern_kind("internal_module");
+        arena.id_lexical_declaration = arena.intern_kind("lexical_declaration");
+        arena.id_line_comment = arena.intern_kind("line_comment");
+        arena.id_local_function_statement = arena.intern_kind("local_function_statement");
+        arena.id_macro_type_specifier = arena.intern_kind("macro_type_specifier");
+        arena.id_marker_annotation = arena.intern_kind("marker_annotation");
+        arena.id_method_declaration = arena.intern_kind("method_declaration");
+        arena.id_method_definition = arena.intern_kind("method_definition");
+        arena.id_method_elem = arena.intern_kind("method_elem");
+        arena.id_method_signature = arena.intern_kind("method_signature");
+        arena.id_method_spec = arena.intern_kind("method_spec");
+        arena.id_mod_item = arena.intern_kind("mod_item");
+        arena.id_modifier = arena.intern_kind("modifier");
+        arena.id_module = arena.intern_kind("module");
+        arena.id_namespace_declaration = arena.intern_kind("namespace_declaration");
+        arena.id_namespace_definition = arena.intern_kind("namespace_definition");
+        arena.id_object = arena.intern_kind("object");
+        arena.id_object_expression = arena.intern_kind("object_expression");
+        arena.id_operator_declaration = arena.intern_kind("operator_declaration");
+        arena.id_operator_name = arena.intern_kind("operator_name");
+        arena.id_pair = arena.intern_kind("pair");
+        arena.id_parenthesized_declarator = arena.intern_kind("parenthesized_declarator");
+        arena.id_pointer_declarator = arena.intern_kind("pointer_declarator");
+        arena.id_property_declaration = arena.intern_kind("property_declaration");
+        arena.id_property_identifier = arena.intern_kind("property_identifier");
+        arena.id_property_signature = arena.intern_kind("property_signature");
+        arena.id_public_field_definition = arena.intern_kind("public_field_definition");
+        arena.id_qualified_name = arena.intern_kind("qualified_name");
+        arena.id_raw_string_literal = arena.intern_kind("raw_string_literal");
+        arena.id_record_declaration = arena.intern_kind("record_declaration");
+        arena.id_reference_declarator = arena.intern_kind("reference_declarator");
+        arena.id_source_file = arena.intern_kind("source_file");
+        arena.id_statement_block = arena.intern_kind("statement_block");
+        arena.id_static_item = arena.intern_kind("static_item");
+        arena.id_string_literal = arena.intern_kind("string_literal");
+        arena.id_struct_declaration = arena.intern_kind("struct_declaration");
+        arena.id_struct_item = arena.intern_kind("struct_item");
+        arena.id_struct_specifier = arena.intern_kind("struct_specifier");
+        arena.id_struct_type = arena.intern_kind("struct_type");
+        arena.id_trait_item = arena.intern_kind("trait_item");
+        arena.id_type_alias = arena.intern_kind("type_alias");
+        arena.id_type_alias_declaration = arena.intern_kind("type_alias_declaration");
+        arena.id_type_declaration = arena.intern_kind("type_declaration");
+        arena.id_type_definition = arena.intern_kind("type_definition");
+        arena.id_type_identifier = arena.intern_kind("type_identifier");
+        arena.id_type_item = arena.intern_kind("type_item");
+        arena.id_type_spec = arena.intern_kind("type_spec");
+        arena.id_union_specifier = arena.intern_kind("union_specifier");
+        arena.id_variable_declaration = arena.intern_kind("variable_declaration");
+        arena.id_variable_declarator = arena.intern_kind("variable_declarator");
         let id_error = arena.intern_kind("ERROR");
 
         // Single preorder tree-cursor pass over all nodes; unnamed leaves
@@ -254,6 +603,15 @@ impl Arena {
             }
         }
 
+        for (id, kind) in arena.kind_strs.iter().enumerate() {
+            if kind == "identifier"
+                || kind.ends_with("_identifier")
+                || kind == "destructor_name"
+                || kind == "operator_name"
+            {
+                arena.identifier_like_ids.insert(id as u16);
+            }
+        }
         arena.compute_dp();
         Ok(arena)
     }
@@ -303,13 +661,23 @@ impl Arena {
     }
 
     #[inline]
-    pub(super) fn kind_str(&self, idx: u32) -> &str {
-        &self.kind_strs[self.nodes[idx as usize].kind as usize]
+    pub(super) fn kind_id(&self, idx: u32) -> u16 {
+        self.nodes[idx as usize].kind
     }
 
     #[inline]
-    pub(super) fn kind_is(&self, idx: u32, kind: &str) -> bool {
-        self.kind_str(idx) == kind
+    pub(super) fn kind_is_id(&self, idx: u32, kind: u16) -> bool {
+        self.kind_id(idx) == kind
+    }
+
+    #[inline]
+    pub(super) fn kind_is_any(&self, idx: u32, kinds: &[u16]) -> bool {
+        kinds.contains(&self.kind_id(idx))
+    }
+
+    #[inline]
+    pub(super) fn is_identifier_like(&self, idx: u32) -> bool {
+        self.identifier_like_ids.contains(&self.kind_id(idx))
     }
 
     #[inline]
@@ -376,10 +744,10 @@ impl Arena {
         None
     }
 
-    pub(super) fn first_by_kinds(&self, idx: u32, kinds: &[&str]) -> Option<u32> {
+    pub(super) fn first_by_kinds(&self, idx: u32, kinds: &[u16]) -> Option<u32> {
         let mut child = self.nodes[idx as usize].first_child;
         while child != MAX_IDX {
-            if kinds.contains(&self.kind_str(child)) {
+            if kinds.contains(&self.kind_id(child)) {
                 return Some(child);
             }
             child = self.nodes[child as usize].next_sibling;
@@ -387,11 +755,11 @@ impl Arena {
         None
     }
 
-    pub(super) fn count_kind(&self, idx: u32, kind: &str) -> usize {
+    pub(super) fn count_kind(&self, idx: u32, kind: u16) -> usize {
         let mut count = 0;
         let mut child = self.nodes[idx as usize].first_child;
         while child != MAX_IDX {
-            if self.kind_is(child, kind) {
+            if self.kind_is_id(child, kind) {
                 count += 1;
             }
             child = self.nodes[child as usize].next_sibling;
@@ -406,10 +774,10 @@ impl Arena {
         let mut out = Vec::new();
         let mut child = self.nodes[idx as usize].first_child;
         while child != MAX_IDX {
-            if self.kind_is(child, "variable_declaration") {
+            if self.kind_is_id(child, self.id_variable_declaration) {
                 let mut inner = self.nodes[child as usize].first_child;
                 while inner != MAX_IDX {
-                    if self.kind_is(inner, "variable_declarator") {
+                    if self.kind_is_id(inner, self.id_variable_declarator) {
                         out.push(inner);
                     }
                     inner = self.nodes[inner as usize].next_sibling;
@@ -427,9 +795,9 @@ impl Arena {
         (idx..=end).find(|&candidate| self.nodes[candidate as usize].kind == kind_id)
     }
 
-    pub(super) fn closest_ancestor(&self, mut idx: u32, kind: &str) -> Option<u32> {
+    pub(super) fn closest_ancestor(&self, mut idx: u32, kind: u16) -> Option<u32> {
         while let Some(parent) = self.parent(idx) {
-            if self.kind_is(parent, kind) {
+            if self.kind_is_id(parent, kind) {
                 return Some(parent);
             }
             idx = parent;
