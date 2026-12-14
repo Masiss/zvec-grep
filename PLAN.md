@@ -47,7 +47,7 @@ exercised from Rust (preflight `multi_get`-failure `has()` fallback and the
 RocksDB-write-failure FTS truncation path — both need native fault
 injection; the FTS mid-term flush itself is now covered, see the fix-session
 list below); a full e2e gate run on the current SDK was completed the same evening
-(run22 PASS on 0033; run23 PASS on 0034 with the same 13,912-file / 398,412-entity scope as run22 but under heavier co-resident host load from another session's cargo checks — see bottleneck-design).
+(run22 PASS on 0033; run23 PASS on 0034 same scope; run24 PASS on 0035, pass wall 275.0s -> 221.1s at the same 13,912-file / 398,412-entity scope, single runs under differing host load — see bottleneck-design).
 W4 was
 rechecked on 2026-12-13 evening: 74 GB free (84% used, btrfs metadata 75.7%)
 — better than the 96% at run18, still fairly full; operational only.
@@ -77,7 +77,15 @@ readers keep reading the published generation; publish barrier drains them
 before the swap), P1 (bulk-ingest writes coalesced across files into
 row/byte-bounded native windows; measured native write calls 4032 → 208 on
 the 4,032-file corpus), W5 step 1 (`0034-rollover-publish-flush-coalesce`,
-SDK restamped `81330b00…` / `2842e448…`), and the F3 mid-term-flush store
+SDK restamped `81330b00…` / `2842e448…`), W5 step 2 (`0035-deferred-scalar-fts-seal`:
+rollover dump_forward + builder/lazy seal with pending-seal sentinel and
+reseal-from-forward recovery; SDK restamped `04c82f87…` / `718a051b…` after an
+isolated-worktree implementation reviewed before integration — crash-reseal path
+code-verified but not yet exercised end-to-end, see io-audit §6), lane B
+prepare-path clone elimination (fingerprint/utf16 fast paths; targeted timers
+only, no wall claim), lane C native commit-cost audit (negative measured result:
+directory batching A/B showed no benefit and was reverted; commit path already
+coalesced to the native batch quantum), and the F3 mid-term-flush store
 test with a drop-batch mutation proof (revert-mutation is semantically
 invisible for a memory bound; see unpushed §7). The PQ quantizer-param API remains `NotSupported`
 on the pinned SDK by design (its `PqQuantizerParam` has no fast-scan/OPQ
