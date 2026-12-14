@@ -28,15 +28,22 @@ splitting is cosmetic. Full detail, phase receipts and deviations:
 `tests.rs` modules per the guideline above; the largest files overall are now
 test files, which is expected.
 
-**Still open for a follow-up session (not refactor):** W5 (version flush /
-seal inside `write_mtx_` — semantic change needing crash-recovery design and
-tests); W6 residual (RocksDB parameters other than
-`min_write_buffer_number_to_merge`: the 1→4 candidate was measured on a
-69,608-entity workload — wall/SST/index-size unchanged — and rejected,
-not landed); P1/P2 from
-`rust/docs/bottleneck-design-rust.md`, including the harness query 30 s
-timeouts under load (query-path locking, diagnosed as by-design contention
-but not fixed — generation-pinned reads not implemented); F6 residual discipline (root cause classified from existing
+**Still open for a follow-up session (not refactor):** W5 residuals after
+steps 1-2 landed (crash-reseal path implemented but not yet exercised
+end-to-end — needs native fault-injection; lazy-seal failure swallowed with
+LOG_ERROR; switch-path MANIFEST flush still per-rollover by design);
+prepare-path deeper cost (run23 timers: read_source + extract dominate
+cumulative prepare time; lane B took only the evidenced micro-wins — no
+deeper single-read/parse-reuse design yet); native per-row insert/FTS-merge
+CPU at scale (no symbol-level profile yet); incremental `replace_file`
+commit cost (lane C measured only the fresh-bulk path); W6 residual
+(RocksDB parameters other than `min_write_buffer_number_to_merge`: the 1→4
+candidate was measured on a 69,608-entity workload — wall/SST/index-size
+unchanged — and rejected, not landed; other parameters untouched); the
+query-30s wait-refresh policy decision (P1/P2 landed — off/background
+admission reads the published generation during staging, but wait-refresh
+keeps its freshness contract and can still wait out a rebuild; whether to
+change that policy is an owner decision, no design chosen); F6 residual discipline (root cause classified from existing
 coredumps: SIGBUS/BUS_ADRERR at an instruction fetch inside the cargo
 target-dir copy of `libzvec_c_api.so` being recopied by a concurrent
 cargo invocation on the shared target dir; `native/build.sh` now installs
