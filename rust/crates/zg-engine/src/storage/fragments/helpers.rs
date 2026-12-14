@@ -93,7 +93,53 @@ pub(in crate::storage) fn fragments_schema(dimension: u32, metric: MetricType) -
     Ok(schema)
 }
 
-pub(in crate::storage) fn identity_doc(entity: &Entity, fragment: &EntityFragment) -> EngineResult<Doc> {
+/// Field-name CStrings created once per encode batch instead of per row,
+/// mirroring the entity path's `EntityFieldNames`. The borrowed add API is
+/// length-delimited and the C API copies the value bytes during the call,
+/// so stored bytes are identical to the former `add_string(&str, &str)`;
+/// only the per-call name/value `CString` copies are gone.
+pub(in crate::storage) struct FragmentFieldNames {
+    pub(in crate::storage) entity_id: std::ffi::CString,
+    pub(in crate::storage) document_id: std::ffi::CString,
+    pub(in crate::storage) text: std::ffi::CString,
+    metadata: Vec<(IndexField, std::ffi::CString)>,
+}
+
+impl FragmentFieldNames {
+    pub(in crate::storage) fn new() -> EngineResult<Self> {
+        fn name(value: &str) -> EngineResult<std::ffi::CString> {
+            std::ffi::CString::new(value)
+                .map_err(|_| corrupt("field name contains null byte"))
+        }
+        Ok(Self {
+            entity_id: name("entity_id")?,
+            document_id: name("document_id")?,
+            text: name("text")?,
+            metadata: EntityMetadata::index_schema()
+                .map(|field| Ok((field, name(field.name())?)))
+                .collect::<EngineResult<Vec<_>>>()?,
+        })
+    }
+
+    fn metadata_name(&self, field: IndexField) -> EngineResult<&std::ffi::CStr> {
+        self.metadata
+            .iter()
+            .find(|(known, _)| *known == field)
+            .map(|(_, name)| name.as_c_str())
+            .ok_or_else(|| {
+                EngineError::invalid_argument(format!(
+                    "metadata index field {:?} has no cached field name",
+                    field.name()
+                ))
+            })
+    }
+}
+
+pub(in crate::storage) fn identity_doc(
+    entity: &Entity,
+    fragment: &EntityFragment,
+    names: &FragmentFieldNames,
+) -> EngineResult<Doc> {
     let mut doc = native(Doc::new(), "create fragment record")?;
     doc.set_pk(fragment.id.as_str());
     native(
@@ -101,11 +147,11 @@ pub(in crate::storage) fn identity_doc(entity: &Entity, fragment: &EntityFragmen
         "encode source identity",
     )?;
     native(
-        doc.add_string("entity_id", entity.id().as_str()),
+        doc.add_string_borrowed(&names.entity_id, entity.id().as_str()),
         "encode entity identity",
     )?;
     native(
-        doc.add_string("document_id", fragment.id.as_str()),
+        doc.add_string_borrowed(&names.document_id, fragment.id.as_str()),
         "encode document identity",
     )?;
     Ok(doc)
@@ -117,12 +163,13 @@ pub(in crate::storage) fn fragment_doc(
     file: &FileRecord,
     directories: &[DirectoryId],
     fields: &[(IndexField, String)],
+    names: &FragmentFieldNames,
 ) -> EngineResult<Doc> {
-    let mut doc = identity_doc(entity, fragment)?;
+    let mut doc = identity_doc(entity, fragment, names)?;
     file_membership_doc(&mut doc, file, directories)?;
     for (field, value) in fields {
         native(
-            doc.add_string(field.name(), value),
+            doc.add_string_borrowed(names.metadata_name(*field)?, value),
             "encode metadata index field",
         )?;
     }

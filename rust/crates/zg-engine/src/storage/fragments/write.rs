@@ -62,6 +62,7 @@ impl Fragments {
         // buffer are reused for every row instead of allocating per entry.
         let embedding_name = std::ffi::CString::new("embedding")
             .map_err(|_| EngineError::internal("field name contains null byte"))?;
+        let field_names = FragmentFieldNames::new()?;
         let mut embedding_scratch = zg_zvec_fp16::EmbeddingScratch::new();
         for entry in entries {
             let (owner, fields) = owners.get(&entry.entity_id).ok_or_else(|| {
@@ -70,14 +71,10 @@ impl Fragments {
             let fragment = fragments.get(&entry.fragment_id).ok_or_else(|| {
                 EngineError::invalid_argument("search projection references a missing fragment")
             })?;
-            let mut doc = fragment_doc(owner, fragment, file, directories, fields)?;
+            let mut doc = fragment_doc(owner, fragment, file, directories, fields, &field_names)?;
             let lexical_text = fragment_lexical_text(owner, fragment)?;
             native(
-                zg_zvec_fp16::add_string_bytes(
-                    &mut doc,
-                    "text",
-                    index_text(&lexical_text).as_bytes(),
-                ),
+                doc.add_string_borrowed(&field_names.text, &index_text(&lexical_text)),
                 "encode searchable text",
             )?;
             native(
