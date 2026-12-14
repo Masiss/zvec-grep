@@ -140,19 +140,72 @@ pub(in crate::pipelines::indexing) fn embedding_fingerprint_prefix(
 /// content part contributes its own SHA-256 (see `Content::fingerprint`), so
 /// the cost is one pass over the text bytes with no serialization allocs.
 pub(in crate::pipelines::indexing) fn embedding_input_fingerprint_with_prefix(prefix: &[u8; 32], input: &[Content]) -> String {
+    let part_fingerprints: Vec<[u8; 32]> = input.iter().map(Content::fingerprint).collect();
+    fingerprint_with_part_hashes(prefix, &part_fingerprints)
+}
+
+fn fingerprint_with_part_hashes(prefix: &[u8; 32], part_fingerprints: &[[u8; 32]]) -> String {
     let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
-    let count = u64::try_from(input.len()).unwrap_or(u64::MAX).to_le_bytes();
-    let mut parts: Vec<&[u8]> = Vec::with_capacity(3 + input.len());
+    let count = u64::try_from(part_fingerprints.len())
+        .unwrap_or(u64::MAX)
+        .to_le_bytes();
+    let mut parts: Vec<&[u8]> = Vec::with_capacity(3 + part_fingerprints.len());
     parts.push(version.as_slice());
     parts.push(prefix.as_slice());
     parts.push(count.as_slice());
-    let part_fingerprints: Vec<[u8; 32]> = input.iter().map(Content::fingerprint).collect();
     parts.extend(
         part_fingerprints
             .iter()
             .map(|fingerprint| fingerprint.as_slice()),
     );
     hex::encode(crate::utils::sha256_parts(parts))
+}
+
+/// Clone-free form of `embedding_input_fingerprint_with_prefix` over
+/// `embedding_contents_for(entity, fragment, max_chars)`: hashes the
+/// borrowed fragment text (and the metadata prefix the embedding input
+/// would carry) in place instead of materializing a cloned `Content`
+/// per fragment just to hash it. Falls back to the materializing path
+/// for image content, which the text prepare pipeline never produces.
+pub(in crate::pipelines::indexing) fn embedding_fingerprint_for_fragment(
+    prefix: &[u8; 32],
+    entity: &Entity,
+    fragment: &EntityFragment,
+    max_chars: Option<usize>,
+) -> Result<String, EngineError> {
+    let (tag, text): (&[u8], &str) = match (fragment.range, entity.content()) {
+        (Range::Full, Content::Text(text)) => (b"text", text.as_str()),
+        (Range::Full, Content::Code(text)) => (b"code", text.as_str()),
+        (Range::Byte(range), Content::Text(text)) => {
+            (b"text", byte_range_text(text, range)?)
+        }
+        (Range::Byte(range), Content::Code(text)) => {
+            (b"code", byte_range_text(text, range)?)
+        }
+        _ => {
+            let contents = embedding_contents_for(entity, fragment, max_chars)?;
+            return Ok(embedding_input_fingerprint_with_prefix(prefix, &contents));
+        }
+    };
+    let metadata = crate::extraction::vector_metadata_text_for(entity.metadata(), max_chars);
+    // `sha256_parts` updates sequentially, so hashing the tag, metadata
+    // and text as separate parts equals hashing the combined string the
+    // materializing path builds (kind tag included, per
+    // `Content::fingerprint`).
+    let part = if metadata.is_empty() {
+        crate::utils::sha256_parts([tag, text.as_bytes()])
+    } else {
+        crate::utils::sha256_parts([tag, metadata.as_bytes(), b"\n", text.as_bytes()])
+    };
+    Ok(fingerprint_with_part_hashes(prefix, &[part]))
+}
+
+fn byte_range_text(text: &str, range: crate::domain::ByteRange) -> Result<&str, EngineError> {
+    let start = usize::try_from(range.start_offset())
+        .map_err(|_| EngineError::invalid_argument("fragment start offset exceeds platform limits"))?;
+    let end = usize::try_from(range.end_offset())
+        .map_err(|_| EngineError::invalid_argument("fragment end offset exceeds platform limits"))?;
+    crate::utils::slice_text(text, start, end)
 }
 
 /// One-shot fingerprint for callers without a hot loop (tests). The indexing

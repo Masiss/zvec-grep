@@ -240,15 +240,20 @@ pub(super) fn prepare_candidate_cpu(
                 computed
             }
         };
-        // Transient materialization for hashing only; the fragment itself
-        // retains no text copies (see PreparedFragment).
+        // Hash the borrowed fragment text in place: materializing the
+        // embedding input here cloned every fragment's text only to
+        // hash the clone (the embed stage materializes its own copy).
         let entity = &entities[fragment.entity_index as usize];
         let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
-        let contents =
-            embedding_contents_for(entity, entity_fragment, chunk_options.max_chunk_chars)?;
-        fragment.embedding_fingerprint = prefix.map_or_else(String::new, |prefix| {
-            embedding_input_fingerprint_with_prefix(&prefix, &contents)
-        });
+        fragment.embedding_fingerprint = match prefix {
+            None => String::new(),
+            Some(prefix) => embedding_fingerprint_for_fragment(
+                &prefix,
+                entity,
+                entity_fragment,
+                chunk_options.max_chunk_chars,
+            )?,
+        };
     }
     metrics.record(
         "index_prepare_fingerprint",

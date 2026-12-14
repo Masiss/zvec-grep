@@ -4,7 +4,14 @@ use crate::{
 };
 
 pub(crate) fn utf16_len(value: &str) -> usize {
-    value.encode_utf16().count()
+    // ASCII is one UTF-16 unit per byte; `is_ascii` is a single optimized
+    // std pass, while encoding+counting walks every char in our code.
+    // Chunking calls this for every entity.
+    if value.is_ascii() {
+        value.len()
+    } else {
+        value.encode_utf16().count()
+    }
 }
 
 /// Takes at most `count` UTF-16 units without splitting a character.

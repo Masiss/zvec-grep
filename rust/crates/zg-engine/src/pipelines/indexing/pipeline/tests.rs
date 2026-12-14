@@ -301,6 +301,71 @@ fn embedding_fingerprint_binds_function_identity_and_input() {
 }
 
 #[test]
+fn fragment_fingerprint_matches_materialized_embedding_input() {
+    // The clone-free fingerprint (hashing borrowed fragment text) must
+    // equal hashing the materialized embedding input exactly, across
+    // metadata present/absent and Full/Byte fragment ranges: persisted
+    // fingerprints authorize vector reuse, so any drift would silently
+    // miss (or wrongly hit) the reuse cache.
+    let prefix = [7u8; 32];
+    let long_rust =
+        "/// recallneedle docs\npub fn service() -> u32 { let mut total = 0; for value in 0..64 { total += value; } total }\n"
+            .to_string();
+    let fixtures: [(Vec<FileFormat>, &str, String, Option<usize>); 4] = [
+        // Code metadata + Full range.
+        (vec![FileFormat::Rust], "a.rs", long_rust.clone(), None),
+        // Code metadata + Byte ranges (forced chunking).
+        (vec![FileFormat::Rust], "a.rs", long_rust, Some(48)),
+        // No metadata + Byte ranges (plain-text chunking).
+        (
+            vec![FileFormat::Text],
+            "a.txt",
+            "alpha beta gamma delta epsilon zeta eta theta ".repeat(8),
+            Some(48),
+        ),
+        // No metadata + Full range, Unicode text.
+        (
+            vec![FileFormat::Text],
+            "a.txt",
+            "dữ liệu 🦀 recallneedle".to_owned(),
+            None,
+        ),
+    ];
+    for (formats, path, text, max_chunk_chars) in fixtures {
+        let format = formats[0];
+        let source = TextSource {
+            relative_path: SourcePath::new(path).expect("source path"),
+            formats,
+            text: std::borrow::Cow::Borrowed(&text),
+        };
+        let options = crate::extraction::ChunkOptions {
+            max_chunk_chars,
+            chunk_overlap_chars: Some(0),
+        };
+        let extracted =
+            extract_for_indexing(&source, options, &mut ExtractionProfile::default())
+                .expect("extract");
+        let entities = bind_entities(FileId::new(42), extracted.fragments).expect("bind");
+        assert!(!entities.is_empty(), "{format:?} fixture produced no entities");
+        for entity in &entities {
+            for fragment in entity.fragments() {
+                for max in [max_chunk_chars, None] {
+                    let contents =
+                        embedding_contents_for(entity, fragment, max).expect("contents");
+                    let materialized =
+                        embedding_input_fingerprint_with_prefix(&prefix, &contents);
+                    let borrowed = embedding_fingerprint_for_fragment(
+                        &prefix, entity, fragment, max,
+                    )
+                    .expect("fragment fingerprint");
+                    assert_eq!(borrowed, materialized, "{format:?} max={max:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn dedup_shares_vectors_without_merging_canonical_identity_or_fts() {
     // Both files carry the same persisted fingerprint (helper default),
     // so their inputs embed once while entity identities stay distinct.

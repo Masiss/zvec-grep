@@ -191,22 +191,36 @@ pub(super) fn vector_content_for_fragment(
     metadata: Option<&EntityMetadata>,
     max_chars: Option<usize>,
 ) -> Vec<Content> {
-    let mut contents = vec![content.clone()];
     let metadata = vector_metadata_text(metadata, metadata_budget(max_chars));
-    if !metadata.is_empty() {
-        if let Some(Content::Text(text) | Content::Code(text)) = contents.first_mut() {
-            // Build the combined string once at exact capacity instead of
-            // cloning the text into a fresh allocation via format!.
+    if metadata.is_empty() {
+        return vec![content.clone()];
+    }
+    match content {
+        Content::Text(text) | Content::Code(text) => {
+            // Build the combined string once at exact capacity, straight
+            // from the borrowed text: cloning the content first and then
+            // rebuilding it here copied every fragment's text twice.
             let mut combined = String::with_capacity(metadata.len() + 1 + text.len());
             combined.push_str(&metadata);
             combined.push('\n');
             combined.push_str(text);
-            *text = combined;
-        } else {
-            contents.insert(0, Content::Text(metadata));
+            vec![match content {
+                Content::Text(_) => Content::Text(combined),
+                _ => Content::Code(combined),
+            }]
         }
+        Content::Image(_) => vec![Content::Text(metadata), content.clone()],
     }
-    contents
+}
+
+/// The metadata prefix `vector_content_for_fragment` would prepend,
+/// exposed so fingerprinting can hash it in place without materializing
+/// the combined embedding input.
+pub(crate) fn vector_metadata_text_for(
+    metadata: Option<&EntityMetadata>,
+    max_chars: Option<usize>,
+) -> String {
+    vector_metadata_text(metadata, metadata_budget(max_chars))
 }
 
 pub(super) fn validate_formats(formats: &[FileFormat]) -> Result<(), EngineError> {
