@@ -1,0 +1,152 @@
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+--- a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
++++ b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+@@ -14,6 +14,9 @@
+ 
+ 
+ #include <algorithm>
++#include <atomic>
++#include <cerrno>
++#include <cstdlib>
+ #include <memory>
+ #include <string_view>
+ #include <ailego/pattern/defer.h>
+@@ -26,6 +29,42 @@
+ namespace zvec {
+ 
+ namespace {
++bool should_inject_scalar_write_failure() {
++  static std::atomic<unsigned long> write_calls{0};
++  const char *raw = std::getenv("ZVEC_TEST_SCALAR_WRITE_FAIL_AT");
++  if (!raw || !*raw) {
++    write_calls.store(0, std::memory_order_relaxed);
++    return false;
++  }
++  errno = 0;
++  char *end = nullptr;
++  const unsigned long target = std::strtoul(raw, &end, 10);
++  if (errno != 0 || end == raw || *end != '\0' || target == 0) {
++    return false;
++  }
++  return write_calls.fetch_add(1, std::memory_order_relaxed) + 1 == target;
++}
++
++rocksdb::Status write_scalar_batch(rocksdb::DB *db,
++                                  const rocksdb::WriteOptions &options,
++                                  rocksdb::WriteBatch *batch) {
++  if (should_inject_scalar_write_failure()) {
++    return rocksdb::Status::IOError("injected scalar batch write failure");
++  }
++  return db->Write(options, batch);
++}
++
++rocksdb::Status merge_scalar_batch(rocksdb::DB *db,
++                                   const rocksdb::WriteOptions &options,
++                                   rocksdb::ColumnFamilyHandle *cf,
++                                   const rocksdb::Slice &key,
++                                   const rocksdb::Slice &value) {
++  if (should_inject_scalar_write_failure()) {
++    return rocksdb::Status::IOError("injected scalar batch write failure");
++  }
++  return db->Merge(options, cf, key, value);
++}
++
+ constexpr size_t kBulkBufferEntries = 1024;
+ using PostingBitmap =
+     std::unique_ptr<roaring_bitmap_t, decltype(&roaring_bitmap_free)>;
+@@ -135,7 +174,7 @@
+         return Status::InternalError();
+       }
+     }
+-    if (s = ctx_.db_->Write(ctx_.write_opts_, &write_batch); !s.ok()) {
++    if (s = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &write_batch); !s.ok()) {
+       return Status::InternalError();
+     }
+     if (s = index_array_len(id, encoded_values.size()); !s.ok()) {
+@@ -165,12 +204,12 @@
+     return Status::OK();
+   } else {
+     std::string encoded_value = encode(value);
+-    s = ctx_.db_->Merge(ctx_.write_opts_, cf_terms_, encoded_value, encoded_id);
++    s = merge_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, cf_terms_, encoded_value, encoded_id);
+     if (!s.ok()) {
+       return Status::InternalError();
+     }
+     if (cf_reversed_terms_) {
+-      s = ctx_.db_->Merge(ctx_.write_opts_, cf_reversed_terms_,
++      s = merge_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, cf_reversed_terms_,
+                           encode_reversed(value), encoded_id);
+       if (!s.ok()) {
+         return Status::InternalError();
+@@ -213,7 +252,7 @@
+       return Status::InternalError();
+     }
+   }
+-  s = ctx_.db_->Write(ctx_.write_opts_, &write_batch);
++  s = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &write_batch);
+   if (s.ok()) {
+     update_max_id(id);
+     return Status::OK();
+@@ -260,7 +299,7 @@
+     if (ids[i] > batch_max_id) batch_max_id = ids[i];
+   }
+ 
+-  s = ctx_.db_->Write(ctx_.write_opts_, &batch);
++  s = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &batch);
+   if (!s.ok()) {
+     LOG_ERROR("insert_batch Write failed reason[%s]", s.ToString().c_str());
+     return Status::InternalError();
+@@ -371,7 +410,7 @@
+             native_write_profile::Stage::kScalarBatchWrite);
+         native_write_profile::add(
+             native_write_profile::Counter::kScalarBatchWriteCalls);
+-        write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++        write_status = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &batch);
+       }
+       if (!write_status.ok()) {
+         const auto error = Status::InternalError();
+@@ -495,7 +534,7 @@
+           native_write_profile::Stage::kScalarBatchWrite);
+       native_write_profile::add(
+           native_write_profile::Counter::kScalarBatchWriteCalls);
+-      write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++      write_status = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &batch);
+     }
+     if (!write_status.ok()) {
+       const auto error = Status::InternalError();
+@@ -603,7 +642,7 @@
+   std::string encoded_value = encode(value);
+ 
+   auto s =
+-      ctx_.db_->Merge(ctx_.write_opts_, cf_terms_, encoded_value, encoded_id);
++      merge_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, cf_terms_, encoded_value, encoded_id);
+   if (s.ok()) {
+     update_max_id(id);
+     return Status::OK();
+@@ -647,7 +686,7 @@
+   if (has_false) {
+     write_batch.Merge(cf_terms_, encode(false), encoded_id);
+   }
+-  rs = ctx_.db_->Write(ctx_.write_opts_, &write_batch);
++  rs = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &write_batch);
+   if (rs.ok()) {
+     update_max_id(id);
+     return Status::OK();
+@@ -724,7 +763,7 @@
+         native_write_profile::Stage::kScalarBatchWrite);
+     native_write_profile::add(
+         native_write_profile::Counter::kScalarBatchWriteCalls);
+-    write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++    write_status = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &batch);
+   }
+   if (!write_status.ok()) {
+     LOG_ERROR("Failed to flush bulk scalar buffer for %s, code[%d], reason[%s]",
+@@ -789,7 +828,7 @@
+   std::string encoded_len = InvertedIndexCodec::Encode(
+       std::string((char *)&len, sizeof(uint32_t)), DataType::UINT32);
+ 
+-  return ctx_.db_->Merge(ctx_.write_opts_, cf_array_len_, encoded_len,
++  return merge_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, cf_array_len_, encoded_len,
+                          encoded_id);
+ }
+ 
