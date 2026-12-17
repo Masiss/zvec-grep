@@ -1,0 +1,87 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index 936a1aa..fa7fbbc 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -2871,14 +2871,26 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+   // Preflight generation-wide IDs once under the write lock. New keys keep the
+   // no-copy owned insert path; a key written by an earlier call uses ordinary
+   // upsert semantics so the indexer's retry/reconcile pass can replace its
+-  // staged row. Batch-local duplicates remain invalid above.
++  // staged row. Batch-local duplicates remain invalid above. Use the map's
++  // MultiGet path so RocksDB performs one batched lookup instead of one Get per
++  // key; it overlays pending bulk-mode writes before returning.
+   std::vector<bool> replace_existing;
+   replace_existing.reserve(docs.size());
+-  {
++  if (!docs.empty()) {
+     native_write_profile::Timer timer(
+         native_write_profile::Stage::kStagingIdPreflight);
++    std::vector<std::string_view> keys;
++    keys.reserve(docs.size());
+     for (const auto &doc : docs) {
+-      replace_existing.push_back(id_map_->has(doc.pk_ref()));
++      keys.emplace_back(doc.pk_ref());
++    }
++    std::vector<uint64_t> existing_doc_ids;
++    const auto status = id_map_->multi_get(keys, &existing_doc_ids);
++    if (!status.ok()) {
++      return tl::make_unexpected(status);
++    }
++    for (const auto doc_id : existing_doc_ids) {
++      replace_existing.push_back(doc_id != INVALID_DOC_ID);
+     }
+   }
+   WriteResults results;
+@@ -2889,7 +2901,6 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+     size_t i = 0;
+     while (i < docs.size()) {
+       if (need_switch_to_new_segment()) {
+-        auto rolled_segment = writing_segment_;
+         native_write_profile::Timer rollover_timer(
+             native_write_profile::Stage::kSegmentRollover);
+         auto status = switch_to_new_segment_for_writing();
+@@ -2900,7 +2911,6 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+         }
+         native_write_profile::add(
+             native_write_profile::Counter::kSegmentRollovers);
+-        enqueue_rollover_build(rolled_segment);
+       }
+ 
+       if (replace_existing[i]) {
+@@ -3065,12 +3075,8 @@ Result<WriteResults> CollectionImpl::write_impl(std::vector<Doc> &docs,
+   size_t doc_index = 0;
+   for (auto &&doc : docs) {
+     if (need_switch_to_new_segment()) {
+-      auto rolled_segment = writing_segment_;
+       auto s = switch_to_new_segment_for_writing();
+       CHECK_RETURN_STATUS_EXPECTED(s);
+-      // Off the write path: the builder thread builds and cold-publishes
+-      // this segment while inserts continue into the new writer.
+-      enqueue_rollover_build(rolled_segment);
+     }
+ 
+     Status s;
+diff --git a/tests/c/c_api_test.c b/tests/c/c_api_test.c
+index b5aab5e..4937d2d 100644
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -1974,6 +1974,19 @@ void test_fresh_staging_publish_gate(void) {
+     TEST_ASSERT(result_count == 1 && results && results[0].code == ZVEC_OK);
+     zvec_write_results_free(results, result_count);
+ 
++    // A second call with the same key must see IDMap's pending bulk write via
++    // MultiGet and take the replacement path before the map buffer is flushed.
++    zvec_doc_t *pending_replacement = zvec_test_create_doc(6, schema, NULL);
++    zvec_doc_set_pk(pending_replacement, "pk_1");
++    zvec_doc_t *pending_docs[] = {pending_replacement};
++    results = NULL;
++    result_count = 0;
++    TEST_ASSERT(zvec_collection_upsert_staging_owned(
++                    collection, pending_docs, 1, &results, &result_count) ==
++                ZVEC_OK);
++    TEST_ASSERT(result_count == 1 && results && results[0].code == ZVEC_OK);
++    zvec_write_results_free(results, result_count);
++
+     // The C API must preserve staging options when reopening a writable stage.
+     zvec_collection_close(collection);
+     collection = NULL;

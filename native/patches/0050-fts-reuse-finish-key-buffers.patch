@@ -1,0 +1,31 @@
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -1674,9 +1674,11 @@
+   std::vector<uint32_t> doc_ids;
+   std::vector<uint32_t> tfs;
+   std::vector<uint32_t> doc_lens;
++  std::string term;
++  std::string doc_term_key;
+   uint64_t merge_postings = 0;
+   while (merge_ok && !heap.empty()) {
+-    const std::string term = readers[heap.top()].term;
++    term.assign(readers[heap.top()].term);
+     doc_ids.clear();
+     tfs.clear();
+     doc_lens.clear();
+@@ -1689,9 +1691,12 @@
+       ++merge_postings;
+       tfs.push_back(reader.entry.tf);
+       doc_lens.push_back(reader.entry.doc_len);
+-      batch.Put(positions_cf_, make_doc_term_key(term, reader.entry.doc_id),
+-                reader.packed_positions);
+-      batch_bytes += term.size() + reader.packed_positions.size() + 64;
++      // Reuse the term buffer and the term+doc_id key buffer across postings;
++      // WriteBatch copies the slice before the buffer is reused.
++      doc_term_key.clear();
++      append_doc_term_key(term, reader.entry.doc_id, &doc_term_key);
++      batch.Put(positions_cf_, doc_term_key, reader.packed_positions);
++      batch_bytes += doc_term_key.size() + reader.packed_positions.size() + 64;
+       reader.advance();
+       if (reader.truncated) {
+         term_truncated = true;

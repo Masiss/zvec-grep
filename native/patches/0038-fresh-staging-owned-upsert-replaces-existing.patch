@@ -1,0 +1,92 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index b529a1c..ad3f557 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -2194,18 +2194,19 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+     return tl::make_unexpected(Status::FailedPrecondition(
+         "fresh staging collection has a prior write failure"));
+   }
+-  // Fresh staging has no replacement semantics. Check both batch-local and
+-  // generation-wide uniqueness before mutating any index; this uses the native
+-  // ID map and avoids the ordinary multi_get/Doc snapshot path.
++  // Preflight generation-wide IDs once under the write lock. New keys keep the
++  // no-copy owned insert path; a key written by an earlier call uses ordinary
++  // upsert semantics so the indexer's retry/reconcile pass can replace its
++  // staged row. Batch-local duplicates remain invalid above.
++  std::vector<bool> replace_existing;
++  replace_existing.reserve(docs.size());
+   for (const auto &doc : docs) {
+-    if (id_map_->has(doc.pk_ref())) {
+-      return tl::make_unexpected(Status::AlreadyExists(
+-          "fresh staging primary key already exists: ", doc.pk_ref()));
+-    }
++    replace_existing.push_back(id_map_->has(doc.pk_ref()));
+   }
+   WriteResults results;
+   results.reserve(docs.size());
+-  for (auto &doc : docs) {
++  for (size_t i = 0; i < docs.size(); ++i) {
++    auto &doc = docs[i];
+     if (need_switch_to_new_segment()) {
+       auto rolled_segment = writing_segment_;
+       auto status = switch_to_new_segment_for_writing();
+@@ -2215,7 +2216,12 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+       }
+       enqueue_rollover_build(rolled_segment);
+     }
+-    auto status = writing_segment_->upsert_prechecked_owned(std::move(doc));
++    // Replacements are rare (e.g. a failed file retried within this fresh
++    // build). Keep the owned, insert-only fast path for new keys; the existing
++    // segment upsert handles prior keys and invalidates their old doc IDs.
++    auto status = replace_existing[i]
++                      ? writing_segment_->upsert(doc)
++                      : writing_segment_->upsert_prechecked_owned(std::move(doc));
+     if (!status.ok()) {
+       staging_failed_.store(true, std::memory_order_release);
+     }
+diff --git a/src/include/zvec/c_api.h b/src/include/zvec/c_api.h
+index ff003e9..968f69c 100644
+--- a/src/include/zvec/c_api.h
++++ b/src/include/zvec/c_api.h
+@@ -3794,8 +3794,9 @@ ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_upsert_owned(
+     zvec_write_result_t **results, size_t *result_count);
+ 
+ /**
+- * Fresh-staging-only owned upsert. Primary keys must be globally unique for
+- * the generation; duplicates within this call are rejected before writes.
++ * Fresh-staging-only owned upsert. Keys within this call must be unique and
++ * are rejected before writes; a key written by an earlier call replaces its
++ * previous document in the private generation.
+  */
+ ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_collection_upsert_staging_owned(
+     zvec_collection_t *collection, zvec_doc_t **docs, size_t doc_count,
+diff --git a/tests/c/c_api_test.c b/tests/c/c_api_test.c
+index f6ecd32..4337ede 100644
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -1997,9 +1997,12 @@ void test_fresh_staging_publish_gate(void) {
+     zvec_doc_t *already_present = zvec_test_create_doc(4, schema, NULL);
+     zvec_doc_set_pk(already_present, "pk_1");
+     zvec_doc_t *reused[] = {already_present};
++    results = NULL;
++    result_count = 0;
+     TEST_ASSERT(zvec_collection_upsert_staging_owned(
+-                    collection, reused, 1, &results, &result_count) ==
+-                ZVEC_ERROR_ALREADY_EXISTS);
++                    collection, reused, 1, &results, &result_count) == ZVEC_OK);
++    TEST_ASSERT(result_count == 1 && results && results[0].code == ZVEC_OK);
++    zvec_write_results_free(results, result_count);
+     TEST_ASSERT(zvec_collection_finish_staging(collection) == ZVEC_OK);
+     TEST_ASSERT(zvec_collection_finish_staging(collection) == ZVEC_OK);
+     zvec_doc_t *late = zvec_test_create_doc(5, schema, NULL);
+@@ -2033,8 +2036,8 @@ void test_fresh_staging_publish_gate(void) {
+       TEST_ASSERT(zvec_doc_get_field_value_copy(
+                       fetched[0], "name", ZVEC_DATA_TYPE_STRING,
+                       &value, &value_size) == ZVEC_OK);
+-      TEST_ASSERT(value_size == strlen("value_1"));
+-      TEST_ASSERT(value && memcmp(value, "value_1", value_size) == 0);
++      TEST_ASSERT(value_size == strlen("value_4"));
++      TEST_ASSERT(value && memcmp(value, "value_4", value_size) == 0);
+       zvec_free(value);
+     }
+     zvec_docs_free(fetched, found);

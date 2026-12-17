@@ -1,0 +1,11 @@
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.h
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.h
+@@ -169,7 +169,7 @@
+   mutable std::mt19937 mt_{};
+   std::vector<double> level_probas_{};
+ 
+-  mutable ailego::SpinMutex spin_lock_{};  // global spin lock
++  mutable std::mutex spin_lock_{};  // global entry-point/level lock
+   std::mutex mutex_{};                     // global mutex
+   // TODO: spin lock?
+   std::vector<std::mutex> lock_pool_{};

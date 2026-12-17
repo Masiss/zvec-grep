@@ -1,0 +1,141 @@
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+index 5a7ffd6..8a6a889 100644
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+@@ -33,9 +33,11 @@ namespace core {
+ 
+ constexpr uint32_t kLockCount = 4096;
+ constexpr uint32_t kLockMask = kLockCount - 1;
+-constexpr uint32_t kL0GlobalLinks = 4;
+-constexpr uint32_t kL0LocalTarget = 48;
+-constexpr uint32_t kUpperGlobalLinks = 4;
++constexpr uint32_t kL0LocalNumerator = 24;
++constexpr uint32_t kL0LocalDenominator = 25;
++constexpr uint32_t kGlobalLinkDivisor = 12;
++constexpr float kFillRelaxScale1 = 0.5f;
++constexpr float kFillRelaxScale2 = 0.25f;
+ constexpr float kL0PruneAlpha = 1.0f;
+ constexpr float kPruneAlpha = 0.8f;
+ constexpr uint32_t kPoolCap = 512;
+@@ -150,6 +152,29 @@ struct HnswBulkGraphBuilder::Impl {
+     return dist != nullptr;
+   }
+ 
++  // Bulk graph degree budgets are derived from the configured M
++  // (upper_max_neighbors), not fixed corpus-independent constants.
++  uint32_t LocalTarget() const {
++    uint64_t target =
++        (static_cast<uint64_t>(upper_max_neighbors) * kL0LocalNumerator) /
++        kL0LocalDenominator;
++    if (target < min_neighbors) {
++      target = min_neighbors;
++    }
++    if (target > l0_max_neighbors) {
++      target = l0_max_neighbors;
++    }
++    return target > 0 ? static_cast<uint32_t>(target) : 1U;
++  }
++
++  uint32_t GlobalLinks(uint32_t cap) const {
++    uint32_t links = upper_max_neighbors / kGlobalLinkDivisor;
++    if (links == 0) {
++      links = 1;
++    }
++    return std::min(links, cap);
++  }
++
+   template <typename Fn>
+   void RunParallel(Fn &&fn) {
+     uint32_t workers = std::min<uint32_t>(concurrency, node_cnt);
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+index a70720f..5e8fd78 100644
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+@@ -253,10 +253,11 @@ int HnswBulkGraphBuilder::Impl::BuildLevel0() {
+                 [&pool](const Candidate &a, const Candidate &b) {
+                   return CandidateLess(a, b, pool);
+                 });
+-      const uint32_t local_cap =
+-          std::min<uint32_t>(l0_max_neighbors, kL0LocalTarget);
++      const uint32_t local_cap = LocalTarget();
++      const uint32_t global_links =
++          GlobalLinks(l0_max_neighbors - local_cap);
+       const uint32_t target_degree = std::min<uint32_t>(
+-          l0_max_neighbors, local_cap + kL0GlobalLinks);
++          l0_max_neighbors, local_cap + global_links);
+       sc.selected.clear();
+       sc.selected_idx.clear();
+       sc.chosen.assign(pool.size(), 0);
+@@ -283,19 +284,40 @@ int HnswBulkGraphBuilder::Impl::BuildLevel0() {
+           sc.selected.push_back(pool[cand.idx]);
+         }
+       }
+-      for (const auto &cand : sc.cands) {
++      // Fill remaining local budget under progressively relaxed diversity
++      // thresholds instead of blindly appending rejected candidates. This
++      // keeps the graph degree adaptive and preserves the diversity ordering.
++      for (float relax : {kFillRelaxScale1, kFillRelaxScale2}) {
+         if (sc.selected.size() >= local_cap) break;
+-        if (sc.chosen[cand.idx]) continue;
+-        sc.chosen[cand.idx] = 1;
+-        sc.selected_idx.push_back(cand.idx);
+-        sc.selected.push_back(pool[cand.idx]);
++        const float alpha = kL0PruneAlpha * relax;
++        for (const auto &cand : sc.cands) {
++          if (sc.selected.size() >= local_cap) break;
++          if (sc.chosen[cand.idx]) continue;
++          bool good = true;
++          const void *lhs = At(sc, cand.idx);
++          for (uint32_t sel : sc.selected_idx) {
++            float pair_dist = 0.0f;
++            dist(lhs, At(sc, sel), dim, &pair_dist);
++            wc.prune_pairs += 1;
++            hnsw_t0::add_pairs(1);
++            if (pair_dist <= cand.dist * alpha) {
++              good = false;
++              break;
++            }
++          }
++          if (good) {
++            sc.chosen[cand.idx] = 1;
++            sc.selected_idx.push_back(cand.idx);
++            sc.selected.push_back(pool[cand.idx]);
++          }
++        }
+       }
+       const uint32_t global_limit = std::min<uint32_t>(
+           l0_max_neighbors,
+-          static_cast<uint32_t>(sc.selected.size()) + kL0GlobalLinks);
++          static_cast<uint32_t>(sc.selected.size()) + global_links);
+       const uint64_t global_salt = Seed(0x1234abcdULL, u, 0x5555ULL);
+       for (uint32_t attempt = 0;
+-           attempt < kL0GlobalLinks * 8 + 64 &&
++           attempt < global_links * 8 + 64 &&
+            sc.selected.size() < global_limit;
+            ++attempt) {
+         const node_id_t v = static_cast<node_id_t>(
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+index 7254288..7facd86 100644
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+@@ -78,10 +78,8 @@ int HnswBulkGraphBuilder::Impl::BuildUpperNode(level_t level, node_id_t u,
+             [&pool](const Candidate &a, const Candidate &b) {
+               return CandidateLess(a, b, pool);
+             });
+-  const uint32_t local_cap =
+-      upper_max_neighbors > kUpperGlobalLinks
+-          ? upper_max_neighbors - kUpperGlobalLinks
+-          : upper_max_neighbors;
++  const uint32_t global_want = GlobalLinks(upper_max_neighbors);
++  const uint32_t local_cap = upper_max_neighbors - global_want;
+   sc.selected.clear();
+   sc.selected_idx.clear();
+   sc.selected.reserve(upper_max_neighbors);
+@@ -114,7 +112,6 @@ int HnswBulkGraphBuilder::Impl::BuildUpperNode(level_t level, node_id_t u,
+     }
+   }
+   const uint64_t global_salt = Seed(0x5678abcdULL, u, level);
+-  const uint32_t global_want = upper_max_neighbors - local_cap;
+   for (uint32_t attempt = 0;
+        attempt < global_want * 8 + 64 &&
+        sc.selected.size() < upper_max_neighbors;

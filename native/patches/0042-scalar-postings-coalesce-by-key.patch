@@ -1,0 +1,676 @@
+diff --git a/src/db/common/native_write_profile.h b/src/db/common/native_write_profile.h
+index c2400ecae86883bb9715a980dde24949cc16506c..76dc97a2c444d897a8be487938c6d21043137a5b 100644
+--- a/src/db/common/native_write_profile.h
++++ b/src/db/common/native_write_profile.h
+@@ -55,6 +55,9 @@ enum class Stage : std::size_t {
+   kFtsFinish,
+   kIdMapBatch,
+   kScalarBatch,
++  kScalarPostingGroup,
++  kScalarPostingEncode,
++  kScalarBatchWrite,
+   kFtsBatch,
+   kVectorBatch,
+   kForwardBatch,
+@@ -85,6 +88,10 @@ enum class Counter : std::size_t {
+   kIdMapBatchRows,
+   kScalarBatchCalls,
+   kScalarBatchRows,
++  kScalarInputMergeOps,
++  kScalarGroupedMergeOps,
++  kScalarBatchWriteCalls,
++  kScalarBatchPayloadBytes,
+   kFtsBatchCalls,
+   kFtsBatchRows,
+   kVectorBatchCalls,
+@@ -126,6 +133,9 @@ inline constexpr std::array<const char *,
+                    "fts_finish",
+                    "idmap_batch",
+                    "scalar_batch",
++                   "scalar_posting_group",
++                   "scalar_posting_encode",
++                   "scalar_batch_write",
+                    "fts_batch",
+                    "vector_batch",
+                    "forward_batch"};
+@@ -155,6 +165,10 @@ inline constexpr std::array<const char *,
+                      "idmap_batch_rows",
+                      "scalar_batch_calls",
+                      "scalar_batch_rows",
++                     "scalar_input_merge_ops",
++                     "scalar_grouped_merge_ops",
++                     "scalar_batch_write_calls",
++                     "scalar_batch_payload_bytes",
+                      "fts_batch_calls",
+                      "fts_batch_rows",
+                      "vector_batch_calls",
+@@ -316,6 +330,9 @@ enum class Stage : std::size_t {
+   kFtsFinish,
+   kIdMapBatch,
+   kScalarBatch,
++  kScalarPostingGroup,
++  kScalarPostingEncode,
++  kScalarBatchWrite,
+   kFtsBatch,
+   kVectorBatch,
+   kForwardBatch
+@@ -344,6 +361,10 @@ enum class Counter : std::size_t {
+   kIdMapBatchRows,
+   kScalarBatchCalls,
+   kScalarBatchRows,
++  kScalarInputMergeOps,
++  kScalarGroupedMergeOps,
++  kScalarBatchWriteCalls,
++  kScalarBatchPayloadBytes,
+   kFtsBatchCalls,
+   kFtsBatchRows,
+   kVectorBatchCalls,
+diff --git a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+index 26982332e5682ccd55a56d74512f3ecc6f584d10..1d56178d0185501a0b008da3f8fe140c2b5abfd3 100644
+--- a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
++++ b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+@@ -13,8 +13,12 @@
+ // limitations under the License.
+ 
+ 
++#include <algorithm>
++#include <memory>
++#include <string_view>
+ #include <ailego/pattern/defer.h>
+ #include <zvec/ailego/encoding/json.h>
++#include "db/common/native_write_profile.h"
+ #include "inverted_codec.h"
+ #include "inverted_column_indexer.h"
+ 
+@@ -23,8 +27,86 @@ namespace zvec {
+ 
+ namespace {
+ constexpr size_t kBulkBufferEntries = 1024;
+-}  // namespace
++using PostingBitmap =
++    std::unique_ptr<roaring_bitmap_t, decltype(&roaring_bitmap_free)>;
++
++// Borrowed keys stay alive until the bounded batch has been encoded. Sorting
++// lets us emit one merge operand per distinct key; Roaring OR preserves the
++// inverted posting-set semantics.
++struct PostingInput {
++  std::string_view key;
++  uint32_t id;
++};
++
++Status append_grouped_postings(std::vector<PostingInput> &postings,
++                               rocksdb::ColumnFamilyHandle *cf,
++                               rocksdb::WriteBatch *batch,
++                               size_t *payload_bytes, size_t *grouped_ops) {
++  if (!cf || !batch || !payload_bytes || !grouped_ops) {
++    return Status::InvalidArgument("invalid grouped posting destination");
++  }
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kScalarPostingGroup);
++    std::sort(postings.begin(), postings.end(),
++              [](const PostingInput &left, const PostingInput &right) {
++                if (left.key != right.key) {
++                  return left.key < right.key;
++                }
++                return left.id < right.id;
++              });
++  }
++
++  native_write_profile::Timer encode_timer(
++      native_write_profile::Stage::kScalarPostingEncode);
++  for (size_t begin = 0; begin < postings.size();) {
++    size_t end = begin + 1;
++    while (end < postings.size() && postings[end].key == postings[begin].key) {
++      ++end;
++    }
++
++    size_t unique_ids = 0;
++    for (size_t i = begin; i < end; ++i) {
++      if (i == begin || postings[i].id != postings[i - 1].id) {
++        ++unique_ids;
++      }
++    }
++
++    std::string operand;
++    if (unique_ids == 1) {
++      const uint32_t id = postings[begin].id;
++      operand = std::string{1}.append(reinterpret_cast<const char *>(&id),
++                                      sizeof(id));
++    } else {
++      PostingBitmap bitmap(roaring_bitmap_create(), &roaring_bitmap_free);
++      if (!bitmap) {
++        return Status::InternalError(
++            "failed to allocate scalar posting bitmap");
++      }
++      for (size_t i = begin; i < end; ++i) {
++        if (i == begin || postings[i].id != postings[i - 1].id) {
++          roaring_bitmap_add(bitmap.get(), postings[i].id);
++        }
++      }
++      auto status = InvertedIndexCodec::Serialize(bitmap.get(), &operand);
++      if (!status.ok()) {
++        return status;
++      }
++    }
+ 
++    const rocksdb::Slice key(postings[begin].key.data(),
++                             postings[begin].key.size());
++    const auto status = batch->Merge(cf, key, operand);
++    if (!status.ok()) {
++      return Status::InternalError(status.ToString());
++    }
++    *payload_bytes += key.size() + operand.size();
++    ++*grouped_ops;
++    begin = end;
++  }
++  return Status::OK();
++}
++}  // namespace
+ 
+ 
+ Status InvertedColumnIndexer::insert(uint32_t id, const std::string &value) {
+@@ -239,9 +321,142 @@ std::vector<Status> InvertedColumnIndexer::insert_prepared_batch(
+     return results;
+   }
+ 
+-  constexpr size_t kArrayBatchOps = 1024;
+-  constexpr size_t kArrayBatchBytes = 4U * 1024U * 1024U;
+-  rocksdb::WriteBatch batch;
++  constexpr size_t kGroupedBatchOps = 1024;
++  constexpr size_t kGroupedBatchBytes = 4U * 1024U * 1024U;
++
++  if (!field_.is_array_type()) {
++    std::vector<PostingInput> term_postings;
++    std::vector<PostingInput> reversed_postings;
++    std::vector<std::string> reversed_keys;
++    reversed_keys.reserve(kGroupedBatchOps);
++    term_postings.reserve(kGroupedBatchOps);
++    reversed_postings.reserve(kGroupedBatchOps);
++    std::vector<size_t> pending_rows;
++    size_t pending_ops = 0;
++    size_t pending_bytes = 0;
++    uint32_t batch_max_id = 0;
++    bool have_batch_max_id = false;
++
++    auto flush = [&]() -> Status {
++      if (pending_rows.empty()) {
++        return Status::OK();
++      }
++      rocksdb::WriteBatch batch;
++      size_t payload_bytes = 0;
++      size_t grouped_ops = 0;
++      auto build_status = append_grouped_postings(
++          term_postings, cf_terms_, &batch, &payload_bytes, &grouped_ops);
++      if (build_status.ok() && cf_reversed_terms_) {
++        build_status =
++            append_grouped_postings(reversed_postings, cf_reversed_terms_,
++                                    &batch, &payload_bytes, &grouped_ops);
++      }
++      native_write_profile::add(
++          native_write_profile::Counter::kScalarInputMergeOps, pending_ops);
++      native_write_profile::add(
++          native_write_profile::Counter::kScalarGroupedMergeOps, grouped_ops);
++      native_write_profile::add(
++          native_write_profile::Counter::kScalarBatchPayloadBytes,
++          payload_bytes);
++      if (!build_status.ok()) {
++        for (const size_t row : pending_rows) {
++          results[row] = build_status;
++        }
++        return build_status;
++      }
++
++      rocksdb::Status write_status;
++      {
++        native_write_profile::Timer timer(
++            native_write_profile::Stage::kScalarBatchWrite);
++        native_write_profile::add(
++            native_write_profile::Counter::kScalarBatchWriteCalls);
++        write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++      }
++      if (!write_status.ok()) {
++        const auto error = Status::InternalError();
++        for (const size_t row : pending_rows) {
++          results[row] = error;
++        }
++        return error;
++      }
++      if (have_batch_max_id) {
++        update_max_id(batch_max_id);
++      }
++      term_postings.clear();
++      reversed_postings.clear();
++      reversed_keys.clear();
++      pending_rows.clear();
++      pending_ops = 0;
++      pending_bytes = 0;
++      batch_max_id = 0;
++      have_batch_max_id = false;
++      return Status::OK();
++    };
++
++    for (size_t i = 0; i < ids.size(); ++i) {
++      const auto &value = *values[i];
++      if (!value.has_value) {
++        const auto status = flush();
++        if (!status.ok()) {
++          std::fill(results.begin() + i, results.end(), status);
++          return results;
++        }
++        results[i] = insert_null(ids[i]);
++        continue;
++      }
++      if (value.terms.size() != 1) {
++        results[i] = Status::InvalidArgument(
++            "prepared scalar must contain exactly one term");
++        continue;
++      }
++      const auto &term = value.terms.front();
++      const size_t row_ops = cf_reversed_terms_ ? 2 : 1;
++      const size_t row_bytes = row_ops * (term.size() + 1 + sizeof(uint32_t));
++      if (!pending_rows.empty() &&
++          (pending_ops + row_ops > kGroupedBatchOps ||
++           pending_bytes + row_bytes > kGroupedBatchBytes)) {
++        const auto status = flush();
++        if (!status.ok()) {
++          std::fill(results.begin() + i, results.end(), status);
++          return results;
++        }
++      }
++
++      term_postings.push_back({term, ids[i]});
++      if (cf_reversed_terms_) {
++        reversed_keys.push_back(encode_reversed(term));
++        reversed_postings.push_back({reversed_keys.back(), ids[i]});
++      }
++      pending_rows.push_back(i);
++      pending_ops += row_ops;
++      pending_bytes += row_bytes;
++      if (!have_batch_max_id || ids[i] > batch_max_id) {
++        batch_max_id = ids[i];
++        have_batch_max_id = true;
++      }
++      if (pending_ops >= kGroupedBatchOps ||
++          pending_bytes >= kGroupedBatchBytes) {
++        const auto status = flush();
++        if (!status.ok()) {
++          std::fill(results.begin() + i + 1, results.end(), status);
++          return results;
++        }
++      }
++    }
++    const auto status = flush();
++    if (!status.ok()) {
++      return results;
++    }
++    return results;
++  }
++
++  std::vector<PostingInput> term_postings;
++  std::vector<PostingInput> length_postings;
++  std::vector<std::string> length_keys;
++  term_postings.reserve(kGroupedBatchOps);
++  length_postings.reserve(kGroupedBatchOps);
++  length_keys.reserve(kGroupedBatchOps);
+   std::vector<size_t> pending_rows;
+   size_t pending_ops = 0;
+   size_t pending_bytes = 0;
+@@ -252,10 +467,39 @@ std::vector<Status> InvertedColumnIndexer::insert_prepared_batch(
+     if (pending_rows.empty()) {
+       return Status::OK();
+     }
+-    const auto status = ctx_.db_->Write(ctx_.write_opts_, &batch);
+-    if (!status.ok()) {
++    rocksdb::WriteBatch batch;
++    size_t payload_bytes = 0;
++    size_t grouped_ops = 0;
++    auto build_status = append_grouped_postings(
++        term_postings, cf_terms_, &batch, &payload_bytes, &grouped_ops);
++    if (build_status.ok()) {
++      build_status = append_grouped_postings(
++          length_postings, cf_array_len_, &batch, &payload_bytes, &grouped_ops);
++    }
++    native_write_profile::add(
++        native_write_profile::Counter::kScalarInputMergeOps, pending_ops);
++    native_write_profile::add(
++        native_write_profile::Counter::kScalarGroupedMergeOps, grouped_ops);
++    native_write_profile::add(
++        native_write_profile::Counter::kScalarBatchPayloadBytes, payload_bytes);
++    if (!build_status.ok()) {
++      for (const size_t row : pending_rows) {
++        results[row] = build_status;
++      }
++      return build_status;
++    }
++
++    rocksdb::Status write_status;
++    {
++      native_write_profile::Timer timer(
++          native_write_profile::Stage::kScalarBatchWrite);
++      native_write_profile::add(
++          native_write_profile::Counter::kScalarBatchWriteCalls);
++      write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++    }
++    if (!write_status.ok()) {
+       const auto error = Status::InternalError();
+-      for (size_t row : pending_rows) {
++      for (const size_t row : pending_rows) {
+         results[row] = error;
+       }
+       return error;
+@@ -263,7 +507,9 @@ std::vector<Status> InvertedColumnIndexer::insert_prepared_batch(
+     if (have_batch_max_id) {
+       update_max_id(batch_max_id);
+     }
+-    batch.Clear();
++    term_postings.clear();
++    length_postings.clear();
++    length_keys.clear();
+     pending_rows.clear();
+     pending_ops = 0;
+     pending_bytes = 0;
+@@ -275,7 +521,7 @@ std::vector<Status> InvertedColumnIndexer::insert_prepared_batch(
+   for (size_t i = 0; i < ids.size(); ++i) {
+     const auto &value = *values[i];
+     if (!value.has_value) {
+-      auto status = flush();
++      const auto status = flush();
+       if (!status.ok()) {
+         std::fill(results.begin() + i, results.end(), status);
+         return results;
+@@ -283,130 +529,56 @@ std::vector<Status> InvertedColumnIndexer::insert_prepared_batch(
+       results[i] = insert_null(ids[i]);
+       continue;
+     }
+-    if (!field_.is_array_type()) {
+-      if (value.terms.size() != 1) {
+-        results[i] = Status::InvalidArgument(
+-            "prepared scalar must contain exactly one term");
+-        continue;
+-      }
+-      const std::string encoded_id = std::string{1}.append(
+-          reinterpret_cast<const char *>(&ids[i]), sizeof(uint32_t));
+-      batch.SetSavePoint();
+-      auto status = batch.Merge(cf_terms_, value.terms.front(), encoded_id);
+-      if (!status.ok()) {
+-        const auto rollback = batch.RollbackToSavePoint();
+-        if (!rollback.ok()) {
+-          const auto error = Status::InternalError(
+-              "scalar batch rollback failed: ", rollback.ToString());
+-          for (const size_t row : pending_rows) {
+-            results[row] = error;
+-          }
+-          std::fill(results.begin() + i, results.end(), error);
+-          return results;
+-        }
+-        results[i] = Status::InternalError();
+-        continue;
+-      }
+-      size_t row_ops = 1;
+-      size_t row_bytes = value.terms.front().size() + encoded_id.size();
+-      if (cf_reversed_terms_) {
+-        status = batch.Merge(cf_reversed_terms_,
+-                             encode_reversed(value.terms.front()), encoded_id);
+-        if (!status.ok()) {
+-          const auto rollback = batch.RollbackToSavePoint();
+-          if (!rollback.ok()) {
+-            const auto error = Status::InternalError(
+-                "scalar batch rollback failed: ", rollback.ToString());
+-            for (const size_t row : pending_rows) {
+-              results[row] = error;
+-            }
+-            std::fill(results.begin() + i, results.end(), error);
+-            return results;
+-          }
+-          results[i] = Status::InternalError();
+-          continue;
+-        }
+-        ++row_ops;
+-        row_bytes += value.terms.front().size() + encoded_id.size();
+-      }
+-      batch.PopSavePoint();
+-      pending_ops += row_ops;
+-      pending_bytes += row_bytes;
+-      pending_rows.push_back(i);
+-    } else {
+-      if (!cf_array_len_) {
+-        results[i] = Status::InternalError(
+-            "array length index is unavailable for ", field_.name());
+-        continue;
+-      }
+-      size_t row_ops = value.terms.size() + 1;
+-      size_t row_bytes = 0;
+-      for (const auto &term : value.terms) {
+-        row_bytes += term.size();
+-      }
+-      const size_t encoded_id_size = 1 + sizeof(uint32_t);
+-      row_bytes += row_ops * encoded_id_size + sizeof(uint32_t);
+-      if (!pending_rows.empty() &&
+-          (pending_ops + row_ops > kArrayBatchOps ||
+-           pending_bytes + row_bytes > kArrayBatchBytes)) {
+-        auto status = flush();
+-        if (!status.ok()) {
+-          std::fill(results.begin() + i, results.end(), status);
+-          return results;
+-        }
+-      }
++    if (!cf_array_len_) {
++      results[i] = Status::InternalError(
++          "array length index is unavailable for ", field_.name());
++      continue;
++    }
+ 
+-      const std::string encoded_id = std::string{1}.append(
+-          reinterpret_cast<const char *>(&ids[i]), sizeof(uint32_t));
+-      batch.SetSavePoint();
+-      bool row_ok = true;
+-      for (const auto &term : value.terms) {
+-        const auto status = batch.Merge(cf_terms_, term, encoded_id);
+-        if (!status.ok()) {
+-          row_ok = false;
+-          break;
+-        }
+-      }
+-      const uint32_t length = value.array_length;
+-      const std::string encoded_length = InvertedIndexCodec::Encode(
+-          std::string_view(reinterpret_cast<const char *>(&length),
+-                           sizeof(length)),
+-          DataType::UINT32);
+-      if (row_ok) {
+-        row_ok = batch.Merge(cf_array_len_, encoded_length, encoded_id).ok();
+-      }
+-      if (!row_ok) {
+-        const auto rollback = batch.RollbackToSavePoint();
+-        if (!rollback.ok()) {
+-          const auto error = Status::InternalError(
+-              "array batch rollback failed: ", rollback.ToString());
+-          for (const size_t row : pending_rows) {
+-            results[row] = error;
+-          }
+-          std::fill(results.begin() + i, results.end(), error);
+-          return results;
+-        }
+-        results[i] = Status::InternalError();
+-        continue;
++    size_t row_ops = value.terms.size() + 1;
++    size_t row_bytes = 0;
++    for (const auto &term : value.terms) {
++      row_bytes += term.size();
++    }
++    const size_t encoded_id_size = 1 + sizeof(uint32_t);
++    row_bytes += row_ops * encoded_id_size + sizeof(uint32_t);
++    if (!pending_rows.empty() &&
++        (pending_ops + row_ops > kGroupedBatchOps ||
++         pending_bytes + row_bytes > kGroupedBatchBytes)) {
++      const auto status = flush();
++      if (!status.ok()) {
++        std::fill(results.begin() + i, results.end(), status);
++        return results;
+       }
+-      batch.PopSavePoint();
+-      pending_rows.push_back(i);
+-      pending_ops += row_ops;
+-      pending_bytes += row_bytes;
+     }
+-    if (ids[i] > batch_max_id || !have_batch_max_id) {
++
++    const uint32_t length = value.array_length;
++    const std::string encoded_length = InvertedIndexCodec::Encode(
++        std::string_view(reinterpret_cast<const char *>(&length),
++                         sizeof(length)),
++        DataType::UINT32);
++    for (const auto &term : value.terms) {
++      term_postings.push_back({term, ids[i]});
++    }
++    length_keys.push_back(encoded_length);
++    length_postings.push_back({length_keys.back(), ids[i]});
++    pending_rows.push_back(i);
++    pending_ops += row_ops;
++    pending_bytes += row_bytes;
++    if (!have_batch_max_id || ids[i] > batch_max_id) {
+       batch_max_id = ids[i];
+       have_batch_max_id = true;
+     }
+-    if (pending_ops >= kArrayBatchOps || pending_bytes >= kArrayBatchBytes) {
+-      auto status = flush();
++    if (pending_ops >= kGroupedBatchOps ||
++        pending_bytes >= kGroupedBatchBytes) {
++      const auto status = flush();
+       if (!status.ok()) {
+         std::fill(results.begin() + i + 1, results.end(), status);
+         return results;
+       }
+     }
+   }
+-  auto status = flush();
++  const auto status = flush();
+   if (!status.ok()) {
+     return results;
+   }
+@@ -501,25 +673,59 @@ Status InvertedColumnIndexer::flush_bulk_buffer() {
+   if (bulk_terms_.empty() && bulk_reversed_.empty()) {
+     return Status::OK();
+   }
+-  rocksdb::WriteBatch batch;
++
++  std::vector<PostingInput> term_postings;
++  std::vector<PostingInput> reversed_postings;
++  std::vector<std::string> reversed_keys;
++  term_postings.reserve(bulk_terms_.size());
++  reversed_postings.reserve(bulk_reversed_.size());
++  reversed_keys.reserve(bulk_reversed_.size());
+   uint32_t batch_max_id = 0;
+-  const auto put_merges = [&](const std::vector<std::pair<uint32_t, std::string>> &entries,
+-                              rocksdb::ColumnFamilyHandle *cf, bool reversed) {
+-    for (const auto &[entry_id, entry_value] : entries) {
+-      std::string encoded_id = std::string{1}.append(
+-          reinterpret_cast<const char *>(&entry_id), sizeof(uint32_t));
+-      batch.Merge(cf, reversed ? encode_reversed(entry_value) : entry_value,
+-                  encoded_id);
++  for (const auto &[entry_id, entry_value] : bulk_terms_) {
++    term_postings.push_back({entry_value, entry_id});
++    if (entry_id > batch_max_id) {
++      batch_max_id = entry_id;
++    }
++  }
++  if (cf_reversed_terms_) {
++    for (const auto &[entry_id, entry_value] : bulk_reversed_) {
++      reversed_keys.push_back(encode_reversed(entry_value));
++      reversed_postings.push_back({reversed_keys.back(), entry_id});
+       if (entry_id > batch_max_id) {
+         batch_max_id = entry_id;
+       }
+     }
+-  };
+-  put_merges(bulk_terms_, cf_terms_, false);
+-  if (cf_reversed_terms_) {
+-    put_merges(bulk_reversed_, cf_reversed_terms_, true);
+   }
+-  auto write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++
++  rocksdb::WriteBatch batch;
++  size_t payload_bytes = 0;
++  size_t grouped_ops = 0;
++  auto build_status = append_grouped_postings(term_postings, cf_terms_, &batch,
++                                              &payload_bytes, &grouped_ops);
++  if (build_status.ok() && cf_reversed_terms_) {
++    build_status =
++        append_grouped_postings(reversed_postings, cf_reversed_terms_, &batch,
++                                &payload_bytes, &grouped_ops);
++  }
++  const size_t input_ops = bulk_terms_.size() + bulk_reversed_.size();
++  native_write_profile::add(native_write_profile::Counter::kScalarInputMergeOps,
++                            input_ops);
++  native_write_profile::add(
++      native_write_profile::Counter::kScalarGroupedMergeOps, grouped_ops);
++  native_write_profile::add(
++      native_write_profile::Counter::kScalarBatchPayloadBytes, payload_bytes);
++  if (!build_status.ok()) {
++    return build_status;
++  }
++
++  rocksdb::Status write_status;
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kScalarBatchWrite);
++    native_write_profile::add(
++        native_write_profile::Counter::kScalarBatchWriteCalls);
++    write_status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++  }
+   if (!write_status.ok()) {
+     LOG_ERROR("Failed to flush bulk scalar buffer for %s, code[%d], reason[%s]",
+               id().c_str(), static_cast<int>(write_status.code()),
+diff --git a/tests/c/c_api_test.c b/tests/c/c_api_test.c
+index 96b340282ce5c3855e47108519cf41addc1f5323..b5aab5e4a7b8f5995f10ac3a1513af7a993105f2 100644
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -2153,7 +2153,7 @@ void test_fresh_staging_fts_memory_merge(void) {
+       int64_t id = i + 1;
+       zvec_doc_add_field_by_value(docs[i], "id", ZVEC_DATA_TYPE_INT64, &id,
+                                   sizeof(id));
+-      const int32_t tags[] = {i + 1, 99};
++      const int32_t tags[] = {i + 1, 99, 99};
+       zvec_doc_add_field_by_value(docs[i], "array_tags",
+                                   ZVEC_DATA_TYPE_ARRAY_INT32, tags,
+                                   sizeof(tags));
+@@ -2208,7 +2208,7 @@ void test_fresh_staging_fts_memory_merge(void) {
+       int64_t id = i + 1;
+       zvec_doc_add_field_by_value(ordinary_docs[i], "id", ZVEC_DATA_TYPE_INT64,
+                                   &id, sizeof(id));
+-      const int32_t tags[] = {i + 1, 99};
++      const int32_t tags[] = {i + 1, 99, 99};
+       zvec_doc_add_field_by_value(ordinary_docs[i], "array_tags",
+                                   ZVEC_DATA_TYPE_ARRAY_INT32, tags,
+                                   sizeof(tags));
+@@ -2349,6 +2349,30 @@ void test_fresh_staging_fts_memory_merge(void) {
+     zvec_docs_free(results, result_count);
+     zvec_vector_query_destroy(array_query);
+ 
++    // Repeated terms across rows and duplicate values within a row must still
++    // produce one posting per document after scalar posting coalescing.
++    zvec_vector_query_t *shared_array_query = zvec_vector_query_create();
++    TEST_ASSERT(shared_array_query != NULL);
++    zvec_vector_query_set_field_name(shared_array_query, "embedding");
++    zvec_vector_query_set_query_vector(shared_array_query, query_vector,
++                                       sizeof(query_vector));
++    zvec_vector_query_set_topk(shared_array_query, 10);
++    zvec_vector_query_set_filter(shared_array_query,
++                                 "array_tags contain_any (99)");
++    results = NULL;
++    result_count = 0;
++    TEST_ASSERT(zvec_collection_query(published, shared_array_query, &results,
++                                      &result_count) == ZVEC_OK);
++    TEST_ASSERT(result_count == 3);
++    zvec_docs_free(results, result_count);
++    results = NULL;
++    result_count = 0;
++    TEST_ASSERT(zvec_collection_query(ordinary, shared_array_query, &results,
++                                      &result_count) == ZVEC_OK);
++    TEST_ASSERT(result_count == 3);
++    zvec_docs_free(results, result_count);
++    zvec_vector_query_destroy(shared_array_query);
++
+     const char *keys[] = {"fts_pk_1", "fts_pk_2", "fts_pk_3"};
+     zvec_doc_t **fetched = NULL;
+     size_t fetched_count = 0;

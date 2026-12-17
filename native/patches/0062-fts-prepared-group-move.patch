@@ -1,0 +1,89 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -191,10 +191,10 @@
+   };
+   std::sort(refs.begin(), refs.end(),
+             [&](const TermRef &left, const TermRef &right) {
+-              const auto &left_term = term_for(left);
+-              const auto &right_term = term_for(right);
+-              if (left_term != right_term) {
+-                return left_term < right_term;
++              const int term_order =
++                  term_for(left).compare(term_for(right));
++              if (term_order != 0) {
++                return term_order < 0;
+               }
+               if (left.row_index != right.row_index) {
+                 return left.row_index < right.row_index;
+@@ -499,8 +499,10 @@
+         }
+         std::sort(order.begin(), order.end(),
+                   [&tokens](uint32_t a, uint32_t b) {
+-                    if (tokens[a].text != tokens[b].text) {
+-                      return tokens[a].text < tokens[b].text;
++                    const int term_order =
++                        tokens[a].text.compare(tokens[b].text);
++                    if (term_order != 0) {
++                      return term_order < 0;
+                     }
+                     return tokens[a].position < tokens[b].position;
+                   });
+@@ -544,6 +546,25 @@
+         grouped.doc_length = static_cast<uint32_t>(tokens.size());
+         grouped.terms.reserve(group_count);
+         grouped.positions.reserve(tokens.size());
++        // Moving the first token's term out of each group transfers its
++        // allocation instead of copying the term for the grouped row. Check
++        // the budget before mutating tokens so the token-fallback path still
++        // observes the original strings.
++        const size_t grouped_bytes =
++            grouped.terms.capacity() * sizeof(fts::PreparedFtsTerm) +
++            grouped.positions.capacity() * sizeof(uint32_t) +
++            group_term_bytes;
++        if (exceeds_preparation_budget(prepared_bytes, actual_scratch_bytes) ||
++            exceeds_preparation_budget(prepared_bytes + actual_scratch_bytes,
++                                       grouped_bytes)) {
++          row.doc_length = static_cast<uint32_t>(tokens.size());
++          row.tokens = std::move(tokens);
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsTokenFallbackRows);
++          row.prepared = true;
++          prepared_bytes += token_bytes;
++          continue;
++        }
+         for (size_t begin = 0; begin < order.size();) {
+           size_t end = begin + 1;
+           while (end < order.size() &&
+@@ -551,7 +572,7 @@
+             ++end;
+           }
+           fts::PreparedFtsTerm term;
+-          term.term = tokens[order[begin]].text;
++          term.term = std::move(tokens[order[begin]].text);
+           term.position_offset =
+               static_cast<uint32_t>(grouped.positions.size());
+           term.position_count = static_cast<uint32_t>(end - begin);
+@@ -561,23 +582,6 @@
+           grouped.terms.emplace_back(std::move(term));
+           begin = end;
+         }
+-        size_t grouped_bytes =
+-            grouped.terms.capacity() * sizeof(fts::PreparedFtsTerm) +
+-            grouped.positions.capacity() * sizeof(uint32_t);
+-        for (const auto &term : grouped.terms) {
+-          grouped_bytes += term.term.capacity();
+-        }
+-        if (exceeds_preparation_budget(prepared_bytes, actual_scratch_bytes) ||
+-            exceeds_preparation_budget(prepared_bytes + actual_scratch_bytes,
+-                                       grouped_bytes)) {
+-          row.doc_length = static_cast<uint32_t>(tokens.size());
+-          row.tokens = std::move(tokens);
+-          native_write_profile::add(
+-              native_write_profile::Counter::kFtsTokenFallbackRows);
+-          row.prepared = true;
+-          prepared_bytes += token_bytes;
+-          continue;
+-        }
+         row = std::move(grouped);
+         native_write_profile::add(
+             native_write_profile::Counter::kFtsGroupedRows);

@@ -1,0 +1,53 @@
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.h
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.h
+@@ -107,6 +107,8 @@
+   //! Generate a random level
+   //! return graph level
+   uint32_t get_random_level() const override {
++    // Parallel construction shares this generator across workers.
++    std::lock_guard<std::mutex> lock(spin_lock_);
+     // gen rand float (0, 1)
+     double f = mt_() / static_cast<float>(mt_.max());
+     for (size_t level = 0; level < level_probas_.size(); level++) {
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.cc
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+@@ -39,13 +39,14 @@
+   }
+   spin_lock_.unlock();
+ 
++  std::unique_lock<std::mutex> level_lock(mutex_, std::defer_lock);
+   if (ailego_unlikely(level > cur_max_level)) {
+-    mutex_.lock();
++    level_lock.lock();
+     // re-check max level
+     cur_max_level = entity_.cur_max_level();
+     entry_point = entity_.entry_point();
+     if (level <= cur_max_level) {
+-      mutex_.unlock();
++      level_lock.unlock();
+     }
+   }
+ 
+@@ -71,7 +72,7 @@
+     spin_lock_.lock();
+     entity_.update_ep_and_level(id, level);
+     spin_lock_.unlock();
+-    mutex_.unlock();
++    level_lock.unlock();
+   }
+ 
+   return 0;
+@@ -209,7 +210,12 @@
+ 
+   HnswDistCalculator &dc = ctx->dist_calculator();
+ 
+-  update_neighbors(dc, id, level, topk_heap, ctx);
++  {
++    // Serialize the forward write on this node's stripe with reverse updates
++    // and other writers on the same node.
++    std::lock_guard<std::mutex> node_lock(lock_pool_[id & kLockMask]);
++    update_neighbors(dc, id, level, topk_heap, ctx);
++  }
+ 
+   // reverse update neighbors
+   for (size_t i = 0; i < topk_heap.size(); ++i) {

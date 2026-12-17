@@ -1,0 +1,287 @@
+--- a/src/db/index/column/fts_column/posting/bitpacked_posting_list.h
++++ b/src/db/index/column/fts_column/posting/bitpacked_posting_list.h
+@@ -72,6 +72,12 @@
+                             const uint32_t *doc_lens, size_t count, uint64_t df,
+                             const BM25Scorer &scorer);
+ 
++  /// Encode into a reusable caller-owned buffer. Output is byte-identical to
++  /// encode(); reusing *out avoids one allocation per posting list.
++  static void encode_into(const uint32_t *doc_ids, const uint32_t *tfs,
++                          const uint32_t *doc_lens, size_t count, uint64_t df,
++                          const BM25Scorer &scorer, std::string *out);
++
+   /// Check if raw data starts with the BitPacked magic number.
+   static bool is_bitpacked_format(const char *data, size_t size) {
+     if (size < sizeof(uint32_t)) return false;
+--- a/src/db/index/column/fts_column/posting/bitpacked_posting_list.cc
++++ b/src/db/index/column/fts_column/posting/bitpacked_posting_list.cc
+@@ -50,12 +50,21 @@
+ /// Allocate 16-byte-aligned memory for \p count uint32_t values, returned as
+ /// a unique_ptr with a custom deleter.
+ inline auto make_aligned_uint32_array(size_t count) {
+-  const size_t num_bytes = align_up(count * sizeof(uint32_t), 16);
+ #ifdef _MSC_VER
++  if (count == 0) {
++    return std::unique_ptr<uint32_t[], decltype(&_aligned_free)>(nullptr,
++                                                                 _aligned_free);
++  }
++  const size_t num_bytes = align_up(count * sizeof(uint32_t), 16);
+   auto *ptr = static_cast<uint32_t *>(_aligned_malloc(num_bytes, 16));
+   return std::unique_ptr<uint32_t[], decltype(&_aligned_free)>(ptr,
+                                                                _aligned_free);
+ #else
++  if (count == 0) {
++    return std::unique_ptr<uint32_t[], decltype(&std::free)>(nullptr,
++                                                             std::free);
++  }
++  const size_t num_bytes = align_up(count * sizeof(uint32_t), 16);
+   auto *ptr = static_cast<uint32_t *>(std::aligned_alloc(16, num_bytes));
+   return std::unique_ptr<uint32_t[], decltype(&std::free)>(ptr, std::free);
+ #endif
+@@ -157,6 +166,16 @@
+                                          const uint32_t *doc_lens, size_t count,
+                                          uint64_t df,
+                                          const BM25Scorer &scorer) {
++  std::string result;
++  encode_into(doc_ids, tfs, doc_lens, count, df, scorer, &result);
++  return result;
++}
++
++void BitPackedPostingList::encode_into(const uint32_t *doc_ids,
++                                       const uint32_t *tfs,
++                                       const uint32_t *doc_lens, size_t count,
++                                       uint64_t df, const BM25Scorer &scorer,
++                                       std::string *out) {
+   if (count == 0) {
+     // Encode an empty posting list (just the header)
+     Header hdr{};
+@@ -164,17 +183,21 @@
+     hdr.version = VERSION;
+     hdr.num_docs = 0;
+     hdr.num_blocks = 0;
+-    std::string result(HEADER_SIZE, '\0');
+-    std::memcpy(result.data(), &hdr, HEADER_SIZE);
+-    return result;
++    out->assign(HEADER_SIZE, '\0');
++    std::memcpy(out->data(), &hdr, HEADER_SIZE);
++    return;
+   }
+ 
+   const uint32_t num_blocks =
+       static_cast<uint32_t>((count + DOCS_PER_BLOCK - 1) / DOCS_PER_BLOCK);
+ 
+   // ---- Phase 1: Compute delta-encoded doc_ids ----
+-  // Use 16-byte-aligned allocation so SIMD pack/max paths can use aligned loads
+-  auto deltas = make_aligned_uint32_array(count);
++  // Single-block postings (the common case) stay on the stack; larger lists
++  // use a 16-byte-aligned heap allocation so SIMD paths keep aligned loads.
++  alignas(16) uint32_t deltas_stack[DOCS_PER_BLOCK];
++  auto deltas_heap =
++      make_aligned_uint32_array(count > DOCS_PER_BLOCK ? count : 0);
++  uint32_t *deltas = deltas_heap ? deltas_heap.get() : deltas_stack;
+   deltas[0] = doc_ids[0];
+   for (size_t i = 1; i < count; ++i) {
+     deltas[i] = doc_ids[i] - doc_ids[i - 1];
+@@ -188,10 +211,17 @@
+     uint8_t bw_tf;       // bitwidth for tfs
+     uint8_t bw_dl;       // bitwidth for doc_lens
+     float max_score;     // block max BM25 score
+-    size_t packed_size;  // total packed data size for this block
++    size_t packed_size;    // total packed data size for this block
++    uint32_t block_offset; // byte offset of this block in the output
+   };
+ 
+-  std::vector<BlockInfo> blocks(num_blocks);
++  BlockInfo single_block{};
++  std::vector<BlockInfo> blocks_heap;
++  BlockInfo *blocks = &single_block;
++  if (num_blocks > 1) {
++    blocks_heap.resize(num_blocks);
++    blocks = blocks_heap.data();
++  }
+ 
+   for (uint32_t b = 0; b < num_blocks; ++b) {
+     const size_t start = static_cast<size_t>(b) * DOCS_PER_BLOCK;
+@@ -204,7 +234,7 @@
+ 
+     if (num_docs == DOCS_PER_BLOCK) {
+       // Dispatch max for full blocks (SSE4.1 or scalar fallback)
+-      simd::get_dispatch().max_128(deltas.get(), tfs, doc_lens, start,
++      simd::get_dispatch().max_128(deltas, tfs, doc_lens, start,
+                                    DOCS_PER_BLOCK, max_delta, max_tf, max_dl);
+       // block_max_score still needs scalar loop (float BM25 scoring)
+       for (uint32_t i = 0; i < DOCS_PER_BLOCK; ++i) {
+@@ -247,9 +277,8 @@
+   // Compute block offsets, aligning each block start to a 16-byte boundary
+   // so that SIMD decode paths can use aligned loads on the packed data.
+   size_t current_offset = align_up(HEADER_SIZE + skip_list_size, 16);
+-  std::vector<uint32_t> block_offsets(num_blocks);
+   for (uint32_t b = 0; b < num_blocks; ++b) {
+-    block_offsets[b] = static_cast<uint32_t>(current_offset);
++    blocks[b].block_offset = static_cast<uint32_t>(current_offset);
+     current_offset = align_up(
+         current_offset + block_header_size + blocks[b].packed_size, 16);
+   }
+@@ -257,8 +286,8 @@
+   const size_t total_size = current_offset;
+ 
+   // ---- Phase 4: Serialize ----
+-  std::string result(total_size, '\0');
+-  char *buf = result.data();
++  out->assign(total_size, '\0');
++  char *buf = out->data();
+ 
+   // File Header
+   Header hdr{};
+@@ -273,13 +302,13 @@
+   for (uint32_t b = 0; b < num_blocks; ++b) {
+     const size_t last_idx = blocks[b].start + blocks[b].num_docs - 1;
+     skip[b].max_doc_id = doc_ids[last_idx];
+-    skip[b].block_offset = block_offsets[b];
++    skip[b].block_offset = blocks[b].block_offset;
+     skip[b].block_max_score = blocks[b].max_score;
+   }
+ 
+   // Blocks
+   for (uint32_t b = 0; b < num_blocks; ++b) {
+-    char *block_ptr = buf + block_offsets[b];
++    char *block_ptr = buf + blocks[b].block_offset;
+ 
+     // Block Header
+     BlockHeader bhdr{};
+@@ -316,8 +345,6 @@
+     pack_uint32(&doc_lens[blocks[b].start], blocks[b].bw_dl, blocks[b].num_docs,
+                 packed_ptr);
+   }
+-
+-  return result;
+ }
+ 
+ // ============================================================
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -1620,38 +1620,48 @@
+   std::vector<uint32_t> doc_lens;
+   std::string term;
+   std::string doc_term_key;
++  std::string packed;
+   uint64_t merge_postings = 0;
+ 
+   if (spill_run_count == 0 && merge_final_in_memory) {
+     // The final in-memory run is the only source. Iterate its sorted keys once
+     // and emit postings/positions directly, avoiding the single-cursor merge
+     // heap, repeated term copies, and a second hash lookup per posting.
+-    std::vector<const std::string *> keys;
++    struct TermCursor {
++      const std::string *term;
++      const std::vector<BulkEntry> *entries;
++    };
++    std::vector<TermCursor> keys;
+     keys.reserve(bulk_terms_.size());
+     {
+       native_write_profile::Timer sort_timer(
+           native_write_profile::Stage::kFtsFinishSort);
+       for (const auto &[key_term, entries] : bulk_terms_) {
+-        (void)entries;
+-        keys.push_back(&key_term);
++        keys.push_back(TermCursor{&key_term, &entries});
+       }
+       std::sort(keys.begin(), keys.end(),
+-                [](const std::string *left, const std::string *right) {
+-                  return *left < *right;
++                [](const TermCursor &left, const TermCursor &right) {
++                  return *left.term < *right.term;
+                 });
+     }
+     std::string packed_positions;
+-    for (const std::string *key : keys) {
+-      auto found = bulk_terms_.find(*key);
+-      if (found == bulk_terms_.end() || found->second.empty()) {
++    for (const TermCursor &cursor : keys) {
++      const std::string *key = cursor.term;
++      const auto &entries = *cursor.entries;
++      if (entries.empty()) {
+         merge_ok = false;
+         break;
+       }
+-      const auto &entries = found->second;
+       const size_t count = entries.size();
+       doc_ids.resize(count);
+       tfs.resize(count);
+       doc_lens.resize(count);
++      // Build the term prefix once; only the trailing big-endian doc_id
++      // changes per posting. WriteBatch copies the slice before reuse.
++      doc_term_key.assign(*key);
++      doc_term_key.push_back('\0');
++      doc_term_key.append(sizeof(uint32_t), '\0');
++      const size_t doc_id_offset = key->size() + 1;
+       for (size_t idx = 0; idx < count; ++idx) {
+         const BulkEntry &entry = entries[idx];
+         doc_ids[idx] = entry.doc_id;
+@@ -1671,8 +1681,13 @@
+           }
+           packed_positions.push_back(static_cast<char>(value));
+         }
+-        doc_term_key.clear();
+-        append_doc_term_key(*key, entry.doc_id, &doc_term_key);
++        const uint32_t doc_id = entry.doc_id;
++        doc_term_key[doc_id_offset] = static_cast<char>((doc_id >> 24) & 0xFF);
++        doc_term_key[doc_id_offset + 1] =
++            static_cast<char>((doc_id >> 16) & 0xFF);
++        doc_term_key[doc_id_offset + 2] =
++            static_cast<char>((doc_id >> 8) & 0xFF);
++        doc_term_key[doc_id_offset + 3] = static_cast<char>(doc_id & 0xFF);
+         batch.Put(positions_cf_, doc_term_key, packed_positions);
+         batch_bytes +=
+             doc_term_key.size() + packed_positions.size() + 64;
+@@ -1684,9 +1699,9 @@
+       if (!merge_ok) {
+         break;
+       }
+-      std::string packed = BitPackedPostingList::encode(
++      BitPackedPostingList::encode_into(
+           doc_ids.data(), tfs.data(), doc_lens.data(), doc_ids.size(),
+-          doc_ids.size(), *scorer_);
++          doc_ids.size(), *scorer_, &packed);
+       batch.Put(postings_cf_, *key, packed);
+       batch_bytes += packed.size() + key->size();
+       if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
+@@ -1759,6 +1774,10 @@
+       tfs.clear();
+       doc_lens.clear();
+       bool term_truncated = false;
++      doc_term_key.assign(term);
++      doc_term_key.push_back('\0');
++      doc_term_key.append(sizeof(uint32_t), '\0');
++      const size_t doc_id_offset = term.size() + 1;
+       while (!heap.empty() && readers[heap.top()].term == term) {
+         const size_t src = heap.top();
+         heap.pop();
+@@ -1769,8 +1788,13 @@
+         doc_lens.push_back(reader.entry.doc_len);
+         // Reuse the term buffer and the term+doc_id key buffer across postings;
+         // WriteBatch copies the slice before the buffer is reused.
+-        doc_term_key.clear();
+-        append_doc_term_key(term, reader.entry.doc_id, &doc_term_key);
++        const uint32_t doc_id = reader.entry.doc_id;
++        doc_term_key[doc_id_offset] = static_cast<char>((doc_id >> 24) & 0xFF);
++        doc_term_key[doc_id_offset + 1] =
++            static_cast<char>((doc_id >> 16) & 0xFF);
++        doc_term_key[doc_id_offset + 2] =
++            static_cast<char>((doc_id >> 8) & 0xFF);
++        doc_term_key[doc_id_offset + 3] = static_cast<char>(doc_id & 0xFF);
+         batch.Put(positions_cf_, doc_term_key, reader.packed_positions);
+         batch_bytes +=
+             doc_term_key.size() + reader.packed_positions.size() + 64;
+@@ -1797,9 +1821,9 @@
+       if (term_truncated) {
+         break;
+       }
+-      std::string packed = BitPackedPostingList::encode(
++      BitPackedPostingList::encode_into(
+           doc_ids.data(), tfs.data(), doc_lens.data(), doc_ids.size(),
+-          doc_ids.size(), *scorer_);
++          doc_ids.size(), *scorer_, &packed);
+       batch.Put(postings_cf_, term, packed);
+       batch_bytes += packed.size() + term.size();
+       if (batch_bytes > kBulkBatchBytes && !flush_batch()) {

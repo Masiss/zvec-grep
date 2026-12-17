@@ -1,0 +1,1085 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index b7339d3..3a135fc 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -118,6 +118,167 @@ bool exceeds_preparation_budget(size_t used, size_t additional) {
+          additional > kStagingPreparedBytesLimit - used;
+ }
+ 
++bool build_prepared_fts_sorted_runs(PreparedFtsFieldBatch *batch,
++                                    size_t *prepared_bytes) {
++  struct TermRef {
++    uint32_t row_index;
++    uint32_t term_index;
++  };
++
++  if (batch->rows.size() > std::numeric_limits<uint32_t>::max()) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsRunBuildFallbacks);
++    return false;
++  }
++
++  size_t term_count = 0;
++  size_t old_term_bytes = 0;
++  for (const auto &row : batch->rows) {
++    if (!row.prepared || (row.has_value && !row.grouped) ||
++        (!row.has_value && !row.terms.empty())) {
++      native_write_profile::add(
++          native_write_profile::Counter::kFtsRunBuildFallbacks);
++      return false;
++    }
++    if (!row.has_value) {
++      continue;
++    }
++    if (row.terms.size() > std::numeric_limits<uint32_t>::max() - term_count) {
++      native_write_profile::add(
++          native_write_profile::Counter::kFtsRunBuildFallbacks);
++      return false;
++    }
++    term_count += row.terms.size();
++    old_term_bytes += row.terms.capacity() * sizeof(fts::PreparedFtsTerm);
++    for (const auto &term : row.terms) {
++      old_term_bytes += term.term.capacity();
++    }
++  }
++  if (term_count == 0) {
++    batch->sorted_runs_ready = true;
++    return true;
++  }
++  if (*prepared_bytes < old_term_bytes) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsRunBuildFallbacks);
++    return false;
++  }
++  if (term_count > std::numeric_limits<size_t>::max() / sizeof(TermRef) ||
++      term_count > std::numeric_limits<size_t>::max() /
++                       sizeof(fts::PreparedFtsPostingRef)) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsRunBuildFallbacks);
++    return false;
++  }
++
++  const size_t ref_bytes = term_count * sizeof(TermRef);
++  if (exceeds_preparation_budget(*prepared_bytes, ref_bytes)) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsRunBuildFallbacks);
++    return false;
++  }
++  std::vector<TermRef> refs(term_count);
++  size_t ref_index = 0;
++  for (size_t row_index = 0; row_index < batch->rows.size(); ++row_index) {
++    const auto &row = batch->rows[row_index];
++    for (size_t term_index = 0; term_index < row.terms.size(); ++term_index) {
++      refs[ref_index++] = {static_cast<uint32_t>(row_index),
++                           static_cast<uint32_t>(term_index)};
++    }
++  }
++  const auto term_for = [batch](const TermRef &ref) -> const std::string & {
++    return batch->rows[ref.row_index].terms[ref.term_index].term;
++  };
++  std::sort(refs.begin(), refs.end(),
++            [&](const TermRef &left, const TermRef &right) {
++              const auto &left_term = term_for(left);
++              const auto &right_term = term_for(right);
++              if (left_term != right_term) {
++                return left_term < right_term;
++              }
++              if (left.row_index != right.row_index) {
++                return left.row_index < right.row_index;
++              }
++              return left.term_index < right.term_index;
++            });
++
++  size_t run_count = 1;
++  for (size_t i = 1; i < refs.size(); ++i) {
++    if (term_for(refs[i - 1]) != term_for(refs[i])) {
++      ++run_count;
++    }
++  }
++  if (run_count >
++      std::numeric_limits<size_t>::max() / sizeof(fts::PreparedFtsTermRun)) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsRunBuildFallbacks);
++    return false;
++  }
++  const size_t posting_bytes = term_count * sizeof(fts::PreparedFtsPostingRef);
++  const size_t run_bytes = run_count * sizeof(fts::PreparedFtsTermRun);
++  const size_t max_size = std::numeric_limits<size_t>::max();
++  if (ref_bytes > max_size - posting_bytes ||
++      ref_bytes + posting_bytes > max_size - run_bytes ||
++      exceeds_preparation_budget(*prepared_bytes,
++                                 ref_bytes + posting_bytes + run_bytes)) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsRunBuildFallbacks);
++    return false;
++  }
++
++  std::vector<fts::PreparedFtsPostingRef> postings(term_count);
++  std::vector<fts::PreparedFtsTermRun> runs;
++  runs.reserve(run_count);
++  size_t begin = 0;
++  while (begin < refs.size()) {
++    size_t end = begin + 1;
++    while (end < refs.size() && term_for(refs[end]) == term_for(refs[begin])) {
++      ++end;
++    }
++
++    const auto first_ref = refs[begin];
++    auto &first_term =
++        batch->rows[first_ref.row_index].terms[first_ref.term_index];
++    fts::PreparedFtsTermRun run;
++    run.term = std::move(first_term.term);
++    run.posting_offset = begin;
++    run.posting_count = end - begin;
++    runs.emplace_back(std::move(run));
++
++    for (size_t i = begin; i < end; ++i) {
++      const auto &ref = refs[i];
++      const auto &term = batch->rows[ref.row_index].terms[ref.term_index];
++      postings[i] = {ref.row_index, term.position_offset, term.position_count};
++    }
++    begin = end;
++  }
++
++  size_t run_term_bytes = 0;
++  for (const auto &run : runs) {
++    run_term_bytes += run.term.capacity();
++  }
++  for (auto &row : batch->rows) {
++    std::vector<fts::PreparedFtsTerm>().swap(row.terms);
++  }
++
++  const size_t old_metadata_bytes = old_term_bytes;
++  const size_t new_metadata_bytes =
++      postings.capacity() * sizeof(fts::PreparedFtsPostingRef) +
++      runs.capacity() * sizeof(fts::PreparedFtsTermRun) + run_term_bytes;
++  *prepared_bytes = *prepared_bytes - old_metadata_bytes + new_metadata_bytes;
++  batch->sorted_postings = std::move(postings);
++  batch->sorted_runs = std::move(runs);
++  batch->sorted_runs_ready = true;
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsPreparedRunTermGroups, run_count);
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsPreparedRunPostings, term_count);
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsPreparedRunMetadataBytes,
++      new_metadata_bytes);
++  return true;
++}
++
+ template <typename T>
+ void prepare_scalar_column_values(const std::vector<Doc> &docs,
+                                   const FieldSchema::Ptr &field,
+@@ -232,6 +393,8 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+   PreparedStagingBatch prepared;
+   prepared.input_count = docs.size();
+   size_t prepared_bytes = 0;
++  native_write_profile::Timer fts_prepare_timer(
++      native_write_profile::Stage::kFtsPrepare);
+ 
+   for (const auto &field : schema->fts_fields()) {
+     std::shared_ptr<fts::TokenizerPipeline> pipeline;
+@@ -261,6 +424,8 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+         }
+         row.has_value = true;
+         if (text->size() > kStagingFtsMaxTextBytes) {
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsUnpreparedRows);
+           continue;
+         }
+         // The conservative source-size estimate reserves room for tokenization,
+@@ -273,14 +438,25 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+         if (exceeds_preparation_budget(prepared_bytes, scratch_bytes) ||
+             exceeds_preparation_budget(prepared_bytes + scratch_bytes,
+                                        estimate)) {
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsUnpreparedRows);
+           continue;
+         }
+ 
+-        auto tokens = pipeline->process(*text);
++        std::vector<fts::Token> tokens;
++        {
++          native_write_profile::Timer timer(
++              native_write_profile::Stage::kFtsTokenize);
++          tokens = pipeline->process(*text);
++        }
++        native_write_profile::add(
++            native_write_profile::Counter::kFtsPreparedTokens, tokens.size());
+         const size_t token_bytes = estimate_prepared_fts_bytes(tokens);
+         if (exceeds_preparation_budget(prepared_bytes, scratch_bytes) ||
+             exceeds_preparation_budget(prepared_bytes + scratch_bytes,
+                                        token_bytes)) {
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsUnpreparedRows);
+           continue;
+         }
+         if (tokens.size() > order.capacity()) {
+@@ -289,6 +465,8 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+                                          scratch_bytes + requested_scratch)) {
+             row.doc_length = static_cast<uint32_t>(tokens.size());
+             row.tokens = std::move(tokens);
++            native_write_profile::add(
++                native_write_profile::Counter::kFtsTokenFallbackRows);
+             row.prepared = true;
+             prepared_bytes += token_bytes;
+             continue;
+@@ -298,6 +476,8 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+         order.resize(tokens.size());
+         const size_t actual_scratch_bytes = order.capacity() * sizeof(uint32_t);
+         if (exceeds_preparation_budget(prepared_bytes, token_bytes)) {
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsUnpreparedRows);
+           continue;
+         }
+         if (exceeds_preparation_budget(prepared_bytes + token_bytes,
+@@ -305,10 +485,14 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+           std::vector<uint32_t>().swap(order);
+           row.doc_length = static_cast<uint32_t>(tokens.size());
+           row.tokens = std::move(tokens);
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsTokenFallbackRows);
+           row.prepared = true;
+           prepared_bytes += token_bytes;
+           continue;
+         }
++        native_write_profile::Timer group_timer(
++            native_write_profile::Stage::kFtsGroup);
+         for (uint32_t token_index = 0; token_index < tokens.size();
+              ++token_index) {
+           order[token_index] = token_index;
+@@ -333,6 +517,8 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+           group_term_bytes += tokens[order[begin]].text.capacity();
+           begin = end;
+         }
++        native_write_profile::add(
++            native_write_profile::Counter::kFtsPreparedTerms, group_count);
+         const size_t group_estimate =
+             group_count * sizeof(fts::PreparedFtsTerm) +
+             tokens.size() * sizeof(uint32_t) + group_term_bytes;
+@@ -344,6 +530,8 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+                 group_estimate)) {
+           row.doc_length = static_cast<uint32_t>(tokens.size());
+           row.tokens = std::move(tokens);
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsTokenFallbackRows);
+           row.prepared = true;
+           prepared_bytes += token_bytes;
+           continue;
+@@ -384,16 +572,32 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+                                        grouped_bytes)) {
+           row.doc_length = static_cast<uint32_t>(tokens.size());
+           row.tokens = std::move(tokens);
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsTokenFallbackRows);
+           row.prepared = true;
+           prepared_bytes += token_bytes;
+           continue;
+         }
+         row = std::move(grouped);
++        native_write_profile::add(
++            native_write_profile::Counter::kFtsGroupedRows);
+         prepared_bytes += grouped_bytes;
+       }
++      std::vector<uint32_t>().swap(order);
++      {
++        native_write_profile::Timer timer(
++            native_write_profile::Stage::kFtsPrepareRuns);
++        build_prepared_fts_sorted_runs(&field_batch, &prepared_bytes);
++      }
+       prepared.fts_fields.emplace_back(std::move(field_batch));
++    } else {
++      native_write_profile::add(
++          native_write_profile::Counter::kFtsUnpreparedRows, docs.size());
+     }
+   }
++  fts_prepare_timer.finish();
++  native_write_profile::Timer scalar_prepare_timer(
++      native_write_profile::Stage::kScalarPrepare);
+ 
+   for (const auto &field : schema->forward_fields()) {
+     if (docs.size() > (kStagingPreparedBytesLimit - prepared_bytes) /
+@@ -475,7 +679,10 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+         break;
+     }
+     prepared.scalar_fields.emplace_back(std::move(field_batch));
++    native_write_profile::add(
++        native_write_profile::Counter::kScalarPreparedRows, docs.size());
+   }
++  scalar_prepare_timer.finish();
+   return prepared;
+ }
+ 
+diff --git a/src/db/common/native_write_profile.h b/src/db/common/native_write_profile.h
+index 76dc97a..6aab33d 100644
+--- a/src/db/common/native_write_profile.h
++++ b/src/db/common/native_write_profile.h
+@@ -33,6 +33,10 @@ enum class Stage : std::size_t {
+   kStagingValidate,
+   kStagingDuplicateCheck,
+   kStagingPrepare,
++  kFtsPrepare,
++  kFtsTokenize,
++  kFtsGroup,
++  kScalarPrepare,
+   kCollectionLockWait,
+   kCollectionLockHeld,
+   kStagingIdPreflight,
+@@ -53,6 +57,14 @@ enum class Stage : std::size_t {
+   kForwardArrowWrite,
+   kFtsSpill,
+   kFtsFinish,
++  kFtsAccumulate,
++  kFtsPositionAppend,
++  kFtsPrepareRuns,
++  kFtsSpillSort,
++  kFtsSpillSerializeWrite,
++  kFtsFinishSort,
++  kFtsFinishMerge,
++  kFtsFinishBatchWrite,
+   kIdMapBatch,
+   kScalarBatch,
+   kScalarPostingGroup,
+@@ -84,6 +96,24 @@ enum class Counter : std::size_t {
+   kFtsSpillRuns,
+   kFtsFinalBufferEstimatedBytes,
+   kFtsMergeBytesRead,
++  kFtsPreparedTokens,
++  kFtsPreparedTerms,
++  kFtsGroupedRows,
++  kFtsTokenFallbackRows,
++  kFtsUnpreparedRows,
++  kScalarPreparedRows,
++  kFtsPreparedRunCalls,
++  kFtsPreparedRunTermGroups,
++  kFtsPreparedRunPostings,
++  kFtsRunBuildFallbacks,
++  kFtsPreparedRunMetadataBytes,
++  kFtsInputPostings,
++  kFtsInputPositions,
++  kFtsOrderedDocIdFastpathRuns,
++  kFtsPostingGroupSorts,
++  kFtsMergePostings,
++  kFtsFinishBatchWriteCalls,
++  kFtsFinishBatchWriteBytes,
+   kIdMapBatchCalls,
+   kIdMapBatchRows,
+   kScalarBatchCalls,
+@@ -111,6 +141,10 @@ inline constexpr std::array<const char *,
+                    "staging_validate",
+                    "staging_duplicate_check",
+                    "staging_prepare",
++                   "fts_prepare",
++                   "fts_tokenize",
++                   "fts_group",
++                   "scalar_prepare",
+                    "collection_lock_wait",
+                    "collection_lock_held",
+                    "staging_id_preflight",
+@@ -131,6 +165,14 @@ inline constexpr std::array<const char *,
+                    "forward_arrow_write",
+                    "fts_spill",
+                    "fts_finish",
++                   "fts_accumulate",
++                   "fts_position_append",
++                   "fts_prepare_runs",
++                   "fts_spill_sort",
++                   "fts_spill_serialize_write",
++                   "fts_finish_sort",
++                   "fts_finish_merge",
++                   "fts_finish_batch_write",
+                    "idmap_batch",
+                    "scalar_batch",
+                    "scalar_posting_group",
+@@ -161,6 +203,24 @@ inline constexpr std::array<const char *,
+                      "fts_spill_runs",
+                      "fts_final_buffer_estimated_bytes",
+                      "fts_merge_bytes_read",
++                     "fts_prepared_tokens",
++                     "fts_prepared_terms",
++                     "fts_grouped_rows",
++                     "fts_token_fallback_rows",
++                     "fts_unprepared_rows",
++                     "scalar_prepared_rows",
++                     "fts_prepared_run_calls",
++                     "fts_prepared_run_term_groups",
++                     "fts_prepared_run_postings",
++                     "fts_run_build_fallbacks",
++                     "fts_prepared_run_metadata_bytes",
++                     "fts_input_postings",
++                     "fts_input_positions",
++                     "fts_ordered_docid_fastpath_runs",
++                     "fts_posting_group_sorts",
++                     "fts_merge_postings",
++                     "fts_finish_batch_write_calls",
++                     "fts_finish_batch_write_bytes",
+                      "idmap_batch_calls",
+                      "idmap_batch_rows",
+                      "scalar_batch_calls",
+@@ -308,6 +368,10 @@ enum class Stage : std::size_t {
+   kStagingValidate,
+   kStagingDuplicateCheck,
+   kStagingPrepare,
++  kFtsPrepare,
++  kFtsTokenize,
++  kFtsGroup,
++  kScalarPrepare,
+   kCollectionLockWait,
+   kCollectionLockHeld,
+   kStagingIdPreflight,
+@@ -328,6 +392,14 @@ enum class Stage : std::size_t {
+   kForwardArrowWrite,
+   kFtsSpill,
+   kFtsFinish,
++  kFtsAccumulate,
++  kFtsPositionAppend,
++  kFtsPrepareRuns,
++  kFtsSpillSort,
++  kFtsSpillSerializeWrite,
++  kFtsFinishSort,
++  kFtsFinishMerge,
++  kFtsFinishBatchWrite,
+   kIdMapBatch,
+   kScalarBatch,
+   kScalarPostingGroup,
+@@ -357,6 +429,24 @@ enum class Counter : std::size_t {
+   kFtsSpillRuns,
+   kFtsFinalBufferEstimatedBytes,
+   kFtsMergeBytesRead,
++  kFtsPreparedTokens,
++  kFtsPreparedTerms,
++  kFtsGroupedRows,
++  kFtsTokenFallbackRows,
++  kFtsUnpreparedRows,
++  kScalarPreparedRows,
++  kFtsPreparedRunCalls,
++  kFtsPreparedRunTermGroups,
++  kFtsPreparedRunPostings,
++  kFtsRunBuildFallbacks,
++  kFtsPreparedRunMetadataBytes,
++  kFtsInputPostings,
++  kFtsInputPositions,
++  kFtsOrderedDocIdFastpathRuns,
++  kFtsPostingGroupSorts,
++  kFtsMergePostings,
++  kFtsFinishBatchWriteCalls,
++  kFtsFinishBatchWriteBytes,
+   kIdMapBatchCalls,
+   kIdMapBatchRows,
+   kScalarBatchCalls,
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 549f442..84b3d94 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -159,6 +159,9 @@ Result<void> FtsColumnIndexer::open(FieldSchema::Ptr field_meta,
+   }
+ 
+   bulk_mode_ = bulk_mode;
++  bulk_doc_ids_ordered_ = true;
++  bulk_has_last_doc_id_ = false;
++  bulk_last_doc_id_ = 0;
+   field_meta_ = std::move(field_meta);
+ 
+   tokenizer_pipeline_ = std::move(pipeline_result.value());
+@@ -856,6 +859,16 @@ std::vector<Status> FtsColumnIndexer::insert_bulk_batch(
+     const std::vector<uint64_t> &seg_doc_ids,
+     const std::vector<std::string_view> &texts,
+     const std::vector<const PreparedFtsValue *> &prepared_values) {
++  return insert_bulk_batch(seg_doc_ids, texts, prepared_values, nullptr, 0,
++                           nullptr);
++}
++
++std::vector<Status> FtsColumnIndexer::insert_bulk_batch(
++    const std::vector<uint64_t> &seg_doc_ids,
++    const std::vector<std::string_view> &texts,
++    const std::vector<const PreparedFtsValue *> &prepared_values,
++    const PreparedFtsFieldBatch *prepared_field, size_t prepared_input_offset,
++    const std::vector<uint64_t> *prepared_row_doc_ids) {
+   if (seg_doc_ids.size() != texts.size() ||
+       seg_doc_ids.size() != prepared_values.size()) {
+     return {Status::InvalidArgument(
+@@ -885,13 +898,64 @@ std::vector<Status> FtsColumnIndexer::insert_bulk_batch(
+   } bulk_guard{insert_bulk_active};
+   insert_bulk_active = true;
+ #endif
++  if (prepared_field && prepared_field->sorted_runs_ready) {
++    Status mapping_error;
++    size_t doc_index = 0;
++    if (!prepared_row_doc_ids ||
++        prepared_input_offset > prepared_field->rows.size() ||
++        prepared_row_doc_ids->size() >
++            prepared_field->rows.size() - prepared_input_offset) {
++      mapping_error = Status::InternalError(
++          "FTS sorted runs have invalid row-to-doc mapping. field=",
++          field_name_);
++    } else {
++      const uint64_t missing_doc_id = std::numeric_limits<uint64_t>::max();
++      for (size_t row_index = 0;
++           row_index < prepared_row_doc_ids->size() && mapping_error.ok();
++           ++row_index) {
++        const uint64_t doc_id = (*prepared_row_doc_ids)[row_index];
++        if (doc_id == missing_doc_id) {
++          continue;
++        }
++        const size_t prepared_index = prepared_input_offset + row_index;
++        const auto *expected = &prepared_field->rows[prepared_index];
++        if (doc_index >= seg_doc_ids.size() ||
++            seg_doc_ids[doc_index] != doc_id ||
++            prepared_values[doc_index] != expected || !expected->prepared ||
++            !expected->grouped || !expected->has_value) {
++          mapping_error = Status::InternalError(
++              "FTS sorted runs do not match prepared rows. field=",
++              field_name_);
++          break;
++        }
++        ++doc_index;
++      }
++      if (mapping_error.ok() && doc_index != seg_doc_ids.size()) {
++        mapping_error = Status::InternalError(
++            "FTS sorted runs row mapping cardinality mismatch. field=",
++            field_name_);
++      }
++    }
++    if (!mapping_error.ok()) {
++      results.assign(seg_doc_ids.size(), mapping_error);
++      return results;
++    }
++    auto status = insert_bulk_sorted_runs(
++        *prepared_field, prepared_input_offset, *prepared_row_doc_ids);
++    results.assign(seg_doc_ids.size(), status ? Status::OK() : status.error());
++    return results;
++  }
+   std::vector<uint32_t> order;
+   std::vector<Token> local_tokens;
+   for (size_t i = 0; i < seg_doc_ids.size(); ++i) {
+     const auto *prepared = prepared_values[i];
+     Result<void> status;
+     if (!prepared || !prepared->prepared) {
+-      local_tokens = tokenizer_pipeline_->process(std::string(texts[i]));
++      {
++        native_write_profile::Timer timer(
++            native_write_profile::Stage::kFtsTokenize);
++        local_tokens = tokenizer_pipeline_->process(std::string(texts[i]));
++      }
+       status = insert_bulk_one(seg_doc_ids[i], local_tokens, order);
+     } else if (prepared->grouped) {
+       status = insert_bulk_grouped_one(seg_doc_ids[i], *prepared);
+@@ -906,6 +970,8 @@ std::vector<Status> FtsColumnIndexer::insert_bulk_batch(
+ Result<void> FtsColumnIndexer::insert_bulk_one(uint64_t seg_doc_id,
+                                                const std::vector<Token> &tokens,
+                                                std::vector<uint32_t> &order) {
++  native_write_profile::Timer timer(
++      native_write_profile::Stage::kFtsAccumulate);
+   const uint32_t doc_len = static_cast<uint32_t>(tokens.size());
+ 
+   // Tokenization may be prepared outside the collection lock. Reuse this
+@@ -924,6 +990,8 @@ Result<void> FtsColumnIndexer::insert_bulk_one(uint64_t seg_doc_id,
+   });
+ 
+   const uint32_t doc_id_32 = static_cast<uint32_t>(seg_doc_id);
++  note_bulk_doc_id(doc_id_32);
++  size_t input_postings = 0;
+   for (size_t begin = 0; begin < order.size();) {
+     size_t end = begin + 1;
+     while (end < order.size() &&
+@@ -945,14 +1013,21 @@ Result<void> FtsColumnIndexer::insert_bulk_one(uint64_t seg_doc_id,
+     entries.push_back(entry);
+     bulk_est_bytes_ += term.size() + sizeof(BulkEntry) + tf * sizeof(uint32_t) +
+                        (entries.size() == 1 ? 64 : 0);
++    ++input_postings;
+     begin = end;
+   }
+-
++  native_write_profile::add(native_write_profile::Counter::kFtsInputPostings,
++                            input_postings);
++  native_write_profile::add(native_write_profile::Counter::kFtsInputPositions,
++                            tokens.size());
++  timer.finish();
+   return finish_bulk_doc(doc_len);
+ }
+ 
+ Result<void> FtsColumnIndexer::insert_bulk_grouped_one(
+     uint64_t seg_doc_id, const PreparedFtsValue &value) {
++  native_write_profile::Timer timer(
++      native_write_profile::Stage::kFtsAccumulate);
+   for (const auto &term : value.terms) {
+     if (term.position_count == 0 ||
+         term.position_offset > value.positions.size() ||
+@@ -963,6 +1038,7 @@ Result<void> FtsColumnIndexer::insert_bulk_grouped_one(
+   }
+ 
+   const uint32_t doc_id_32 = static_cast<uint32_t>(seg_doc_id);
++  note_bulk_doc_id(doc_id_32);
+   for (const auto &term : value.terms) {
+     auto &entries = bulk_terms_[term.term];
+     BulkEntry entry;
+@@ -982,6 +1058,151 @@ Result<void> FtsColumnIndexer::insert_bulk_grouped_one(
+   return finish_bulk_doc(value.doc_length);
+ }
+ 
++Result<void> FtsColumnIndexer::insert_bulk_sorted_runs(
++    const PreparedFtsFieldBatch &prepared_field, size_t prepared_input_offset,
++    const std::vector<uint64_t> &prepared_row_doc_ids) {
++  if (prepared_input_offset > prepared_field.rows.size() ||
++      prepared_row_doc_ids.size() >
++          prepared_field.rows.size() - prepared_input_offset) {
++    return tl::make_unexpected(Status::InternalError(
++        "FTS sorted-run input range is invalid. field=", field_name_));
++  }
++
++  constexpr uint64_t kMissingDocId = std::numeric_limits<uint64_t>::max();
++  std::vector<uint32_t> position_bases(prepared_row_doc_ids.size(), 0);
++  size_t added_positions = 0;
++  for (size_t row_index = 0; row_index < prepared_row_doc_ids.size();
++       ++row_index) {
++    const uint64_t doc_id = prepared_row_doc_ids[row_index];
++    if (doc_id == kMissingDocId) {
++      continue;
++    }
++    if (doc_id > std::numeric_limits<uint32_t>::max()) {
++      return tl::make_unexpected(Status::InternalError(
++          "FTS segment doc id exceeds posting format. field=", field_name_));
++    }
++    const auto &row = prepared_field.rows[prepared_input_offset + row_index];
++    if (!row.prepared || !row.grouped || !row.has_value) {
++      return tl::make_unexpected(Status::InternalError(
++          "FTS sorted-run row is not grouped. field=", field_name_));
++    }
++    if (row.positions.size() >
++        std::numeric_limits<size_t>::max() - added_positions) {
++      return tl::make_unexpected(Status::InternalError(
++          "FTS sorted-run positions size overflow. field=", field_name_));
++    }
++    added_positions += row.positions.size();
++  }
++  if (bulk_positions_.size() > std::numeric_limits<uint32_t>::max() ||
++      added_positions >
++          std::numeric_limits<uint32_t>::max() - bulk_positions_.size()) {
++    return tl::make_unexpected(Status::InternalError(
++        "FTS position buffer exceeds posting offset range. field=",
++        field_name_));
++  }
++
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kFtsPositionAppend);
++    bulk_positions_.reserve(bulk_positions_.size() + added_positions);
++    for (size_t row_index = 0; row_index < prepared_row_doc_ids.size();
++         ++row_index) {
++      const uint64_t doc_id = prepared_row_doc_ids[row_index];
++      if (doc_id == kMissingDocId) {
++        continue;
++      }
++      const auto &row = prepared_field.rows[prepared_input_offset + row_index];
++      note_bulk_doc_id(static_cast<uint32_t>(doc_id));
++      position_bases[row_index] = static_cast<uint32_t>(bulk_positions_.size());
++      bulk_positions_.insert(bulk_positions_.end(), row.positions.begin(),
++                             row.positions.end());
++    }
++  }
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsPreparedRunCalls);
++  native_write_profile::add(native_write_profile::Counter::kFtsInputPositions,
++                            added_positions);
++
++  size_t input_postings = 0;
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kFtsAccumulate);
++    const size_t input_end =
++        prepared_input_offset + prepared_row_doc_ids.size();
++    for (const auto &run : prepared_field.sorted_runs) {
++      if (run.posting_offset > prepared_field.sorted_postings.size() ||
++          run.posting_count >
++              prepared_field.sorted_postings.size() - run.posting_offset) {
++        return tl::make_unexpected(Status::InternalError(
++            "FTS sorted-run posting range is invalid. field=", field_name_));
++      }
++      const auto run_begin =
++          prepared_field.sorted_postings.begin() + run.posting_offset;
++      const auto run_end = run_begin + run.posting_count;
++      const auto first = std::lower_bound(
++          run_begin, run_end, prepared_input_offset,
++          [](const PreparedFtsPostingRef &posting, size_t row_index) {
++            return posting.row_index < row_index;
++          });
++      const auto last = std::lower_bound(
++          first, run_end, input_end,
++          [](const PreparedFtsPostingRef &posting, size_t row_index) {
++            return posting.row_index < row_index;
++          });
++      if (first == last) {
++        continue;
++      }
++
++      auto &entries = bulk_terms_[run.term];
++      for (auto posting = first; posting != last; ++posting) {
++        const size_t local_row = posting->row_index - prepared_input_offset;
++        if (local_row >= prepared_row_doc_ids.size()) {
++          return tl::make_unexpected(Status::InternalError(
++              "FTS sorted-run row index is out of range. field=", field_name_));
++        }
++        const uint64_t doc_id = prepared_row_doc_ids[local_row];
++        if (doc_id == kMissingDocId) {
++          continue;
++        }
++        const auto &row = prepared_field.rows[posting->row_index];
++        if (posting->position_offset > row.positions.size() ||
++            posting->position_count >
++                row.positions.size() - posting->position_offset) {
++          return tl::make_unexpected(Status::InternalError(
++              "FTS sorted-run positions range is invalid. field=",
++              field_name_));
++        }
++        BulkEntry entry;
++        entry.doc_id = static_cast<uint32_t>(doc_id);
++        entry.tf = posting->position_count;
++        entry.doc_len = row.doc_length;
++        entry.pos_off = position_bases[local_row] + posting->position_offset;
++        entry.pos_cnt = posting->position_count;
++        entries.push_back(entry);
++        bulk_est_bytes_ += run.term.size() + sizeof(BulkEntry) +
++                           posting->position_count * sizeof(uint32_t) +
++                           (entries.size() == 1 ? 64 : 0);
++        ++input_postings;
++      }
++    }
++  }
++  native_write_profile::add(native_write_profile::Counter::kFtsInputPostings,
++                            input_postings);
++
++  for (size_t row_index = 0; row_index < prepared_row_doc_ids.size();
++       ++row_index) {
++    if (prepared_row_doc_ids[row_index] == kMissingDocId) {
++      continue;
++    }
++    auto result = finish_bulk_doc(
++        prepared_field.rows[prepared_input_offset + row_index].doc_length);
++    if (!result) {
++      return tl::make_unexpected(result.error());
++    }
++  }
++  return {};
++}
++
+ Result<void> FtsColumnIndexer::finish_bulk_doc(uint32_t doc_len) {
+   const uint64_t new_total_docs =
+       total_docs_.fetch_add(1, std::memory_order_relaxed) + 1;
+@@ -1040,18 +1261,37 @@ Result<void> FtsColumnIndexer::bulk_spill() {
+     (void)entries;
+     terms.push_back(&term);
+   }
+-  std::sort(terms.begin(), terms.end(),
+-            [](const std::string *left, const std::string *right) {
+-              return *left < *right;
+-            });
++  size_t posting_group_sorts = 0;
++  {
++    native_write_profile::Timer sort_timer(
++        native_write_profile::Stage::kFtsSpillSort);
++    std::sort(terms.begin(), terms.end(),
++              [](const std::string *left, const std::string *right) {
++                return *left < *right;
++              });
++    if (bulk_doc_ids_ordered_) {
++      native_write_profile::add(
++          native_write_profile::Counter::kFtsOrderedDocIdFastpathRuns);
++    } else {
++      for (const std::string *term_ptr : terms) {
++        auto &entries = bulk_terms_[*term_ptr];
++        std::sort(entries.begin(), entries.end(),
++                  [](const BulkEntry &left, const BulkEntry &right) {
++                    return left.doc_id < right.doc_id;
++                  });
++        ++posting_group_sorts;
++      }
++    }
++  }
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsPostingGroupSorts,
++      posting_group_sorts);
+ 
+   bool ok = true;
++  native_write_profile::Timer serialize_timer(
++      native_write_profile::Stage::kFtsSpillSerializeWrite);
+   for (const std::string *term_ptr : terms) {
+     auto &entries = bulk_terms_[*term_ptr];
+-    std::sort(entries.begin(), entries.end(),
+-              [](const BulkEntry &left, const BulkEntry &right) {
+-                return left.doc_id < right.doc_id;
+-              });
+     // Spill format v2 (stage K): the term is written once per group with an
+     // entry count, and positions are delta-varint encoded (the same encoding
+     // encode_positions produces at finish) instead of raw u32. Run files are
+@@ -1089,6 +1329,7 @@ Result<void> FtsColumnIndexer::bulk_spill() {
+   if (std::fclose(out) != 0) {
+     ok = false;
+   }
++  serialize_timer.finish();
+   if (!ok) {
+     std::remove(run_path.c_str());
+     return tl::make_unexpected(Status::InternalError(
+@@ -1106,6 +1347,7 @@ Result<void> FtsColumnIndexer::bulk_spill() {
+   bulk_terms_.clear();
+   bulk_positions_.clear();
+   bulk_est_bytes_ = 0;
++  bulk_doc_ids_ordered_ = true;
+   return {};
+ }
+ 
+@@ -1120,6 +1362,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+         "FtsColumnIndexer bulk_finish: not opened. field=", field_name_));
+   }
+   const uint64_t final_buffer_bytes = bulk_est_bytes_;
++  size_t posting_group_sorts = 0;
+   native_write_profile::add(
+       native_write_profile::Counter::kFtsFinalBufferEstimatedBytes,
+       final_buffer_bytes);
+@@ -1158,14 +1401,25 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       return spill_ret;
+     }
+   } else if (merge_final_in_memory) {
+-    for (auto &[term, entries] : bulk_terms_) {
+-      (void)term;
+-      std::sort(entries.begin(), entries.end(),
+-                [](const BulkEntry &left, const BulkEntry &right) {
+-                  return left.doc_id < right.doc_id;
+-                });
++    native_write_profile::Timer sort_timer(
++        native_write_profile::Stage::kFtsFinishSort);
++    if (bulk_doc_ids_ordered_) {
++      native_write_profile::add(
++          native_write_profile::Counter::kFtsOrderedDocIdFastpathRuns);
++    } else {
++      for (auto &[term, entries] : bulk_terms_) {
++        (void)term;
++        std::sort(entries.begin(), entries.end(),
++                  [](const BulkEntry &left, const BulkEntry &right) {
++                    return left.doc_id < right.doc_id;
++                  });
++        ++posting_group_sorts;
++      }
+     }
+   }
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsPostingGroupSorts,
++      posting_group_sorts);
+ 
+   const uint64_t total_docs = total_docs_.load(std::memory_order_relaxed);
+   const uint64_t total_tokens = total_tokens_.load(std::memory_order_relaxed);
+@@ -1329,6 +1583,8 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     }
+   };
+ 
++  native_write_profile::Timer merge_timer(
++      native_write_profile::Stage::kFtsFinishMerge);
+   const size_t spill_run_count = bulk_runs_.size();
+   std::vector<RunReader> readers;
+   readers.reserve(bulk_runs_.size() + (merge_final_in_memory ? 1 : 0));
+@@ -1360,6 +1616,8 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     reader.memory_terms = &bulk_terms_;
+     reader.memory_positions = &bulk_positions_;
+     reader.memory_keys.reserve(bulk_terms_.size());
++    native_write_profile::Timer sort_timer(
++        native_write_profile::Stage::kFtsFinishSort);
+     for (const auto &[term, entries] : bulk_terms_) {
+       (void)entries;
+       reader.memory_keys.push_back(&term);
+@@ -1368,6 +1626,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+               [](const std::string *left, const std::string *right) {
+                 return *left < *right;
+               });
++    sort_timer.finish();
+     reader.advance();
+     readers.push_back(std::move(reader));
+   }
+@@ -1378,8 +1637,14 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     if (batch.Count() == 0) {
+       return true;
+     }
+-    const bool ok =
+-        ctx_->db_->Write(ctx_->write_opts_, &batch).ok();
++    native_write_profile::Timer write_timer(
++        native_write_profile::Stage::kFtsFinishBatchWrite);
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsFinishBatchWriteCalls);
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsFinishBatchWriteBytes, batch_bytes);
++    const bool ok = ctx_->db_->Write(ctx_->write_opts_, &batch).ok();
++    write_timer.finish();
+     if (ok) {
+       batch.Clear();
+       batch_bytes = 0;
+@@ -1409,6 +1674,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+   std::vector<uint32_t> doc_ids;
+   std::vector<uint32_t> tfs;
+   std::vector<uint32_t> doc_lens;
++  uint64_t merge_postings = 0;
+   while (merge_ok && !heap.empty()) {
+     const std::string term = readers[heap.top()].term;
+     doc_ids.clear();
+@@ -1420,6 +1686,7 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       heap.pop();
+       RunReader &reader = readers[src];
+       doc_ids.push_back(reader.entry.doc_id);
++      ++merge_postings;
+       tfs.push_back(reader.entry.tf);
+       doc_lens.push_back(reader.entry.doc_len);
+       batch.Put(positions_cf_, make_doc_term_key(term, reader.entry.doc_id),
+@@ -1461,6 +1728,9 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+   if (merge_ok && !flush_batch()) {
+     merge_ok = false;
+   }
++  merge_timer.finish();
++  native_write_profile::add(native_write_profile::Counter::kFtsMergePostings,
++                            merge_postings);
+ 
+   uint64_t merge_bytes_read = 0;
+   for (auto &reader : readers) {
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.h b/src/db/index/column/fts_column/fts_column_indexer.h
+index e1abfe7..3fa4253 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -177,6 +177,12 @@ class FtsColumnIndexer {
+       const std::vector<uint64_t> &seg_doc_ids,
+       const std::vector<std::string_view> &texts,
+       const std::vector<const PreparedFtsValue *> &prepared_values);
++  std::vector<Status> insert_bulk_batch(
++      const std::vector<uint64_t> &seg_doc_ids,
++      const std::vector<std::string_view> &texts,
++      const std::vector<const PreparedFtsValue *> &prepared_values,
++      const PreparedFtsFieldBatch *prepared_field, size_t prepared_input_offset,
++      const std::vector<uint64_t> *prepared_row_doc_ids);
+ 
+   /*! Flush in-memory statistics to RocksDB (called before segment dump)
+    *  \return Result<void> on success, or Status on failure
+@@ -248,7 +254,17 @@ class FtsColumnIndexer {
+                                std::vector<uint32_t> &order);
+   Result<void> insert_bulk_grouped_one(uint64_t seg_doc_id,
+                                        const PreparedFtsValue &value);
++  Result<void> insert_bulk_sorted_runs(
++      const PreparedFtsFieldBatch &prepared_field, size_t prepared_input_offset,
++      const std::vector<uint64_t> &prepared_row_doc_ids);
+   Result<void> finish_bulk_doc(uint32_t doc_len);
++  void note_bulk_doc_id(uint32_t doc_id) noexcept {
++    if (bulk_has_last_doc_id_ && doc_id < bulk_last_doc_id_) {
++      bulk_doc_ids_ordered_ = false;
++    }
++    bulk_last_doc_id_ = doc_id;
++    bulk_has_last_doc_id_ = true;
++  }
+ 
+   struct BulkEntry {
+     uint32_t doc_id;
+@@ -300,6 +316,9 @@ class FtsColumnIndexer {
+   bool allow_interrupted_seal_{false};
+   std::unordered_map<std::string, std::vector<BulkEntry>> bulk_terms_;
+   std::vector<uint32_t> bulk_positions_;
++  bool bulk_doc_ids_ordered_{true};
++  bool bulk_has_last_doc_id_{false};
++  uint32_t bulk_last_doc_id_{0};
+   size_t bulk_est_bytes_{0};
+   std::string bulk_spill_dir_;
+   std::vector<std::string> bulk_runs_;
+diff --git a/src/db/index/column/fts_column/fts_prepared.h b/src/db/index/column/fts_column/fts_prepared.h
+index 36c958d..55adf7a 100644
+--- a/src/db/index/column/fts_column/fts_prepared.h
++++ b/src/db/index/column/fts_column/fts_prepared.h
+@@ -14,6 +14,7 @@
+ 
+ #pragma once
+ 
++#include <cstddef>
+ #include <cstdint>
+ #include <string>
+ #include <vector>
+@@ -39,4 +40,24 @@ struct PreparedFtsValue {
+   std::vector<uint32_t> positions;
+ };
+ 
++struct PreparedFtsPostingRef {
++  uint32_t row_index{0};
++  uint32_t position_offset{0};
++  uint32_t position_count{0};
++};
++
++struct PreparedFtsTermRun {
++  std::string term;
++  size_t posting_offset{0};
++  size_t posting_count{0};
++};
++
++struct PreparedFtsFieldBatch {
++  std::string field_name;
++  std::vector<PreparedFtsValue> rows;
++  std::vector<PreparedFtsPostingRef> sorted_postings;
++  std::vector<PreparedFtsTermRun> sorted_runs;
++  bool sorted_runs_ready{false};
++};
++
+ }  // namespace zvec::fts
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index f4cb68d..042f116 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -1630,6 +1630,7 @@ std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
+       std::vector<std::string_view> texts;
+       std::vector<const fts::PreparedFtsValue *> prepared_values;
+       std::vector<const Row *> field_rows;
++      std::vector<uint64_t> prepared_row_doc_ids;
+       segment_doc_ids.reserve(fts_rows.size());
+       texts.reserve(fts_rows.size());
+       prepared_values.reserve(fts_rows.size());
+@@ -1645,6 +1646,14 @@ std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
+           }
+         }
+       }
++      const bool use_sorted_runs =
++          prepared_field && prepared_field->sorted_runs_ready &&
++          input_offset <= prepared_field->rows.size() &&
++          docs.size() <= prepared_field->rows.size() - input_offset;
++      if (use_sorted_runs) {
++        prepared_row_doc_ids.assign(docs.size(),
++                                    std::numeric_limits<uint64_t>::max());
++      }
+ 
+       for (const auto *row : fts_rows) {
+         if (!results[row->input_index].ok()) {
+@@ -1664,6 +1673,9 @@ std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
+           continue;
+         }
+         segment_doc_ids.push_back(row->segment_doc_id);
++        if (use_sorted_runs) {
++          prepared_row_doc_ids[row->input_index] = row->segment_doc_id;
++        }
+         texts.emplace_back(
+             text && (!prepared_value || !prepared_value->prepared)
+                 ? std::string_view(*text)
+@@ -1690,8 +1702,9 @@ std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
+       native_write_profile::add(native_write_profile::Counter::kFtsBatchCalls);
+       native_write_profile::add(native_write_profile::Counter::kFtsBatchRows,
+                                 texts.size());
+-      auto lane_results =
+-          indexer->insert_bulk_batch(segment_doc_ids, texts, prepared_values);
++      auto lane_results = indexer->insert_bulk_batch(
++          segment_doc_ids, texts, prepared_values, prepared_field, input_offset,
++          use_sorted_runs ? &prepared_row_doc_ids : nullptr);
+       if (lane_results.size() != field_rows.size()) {
+         const auto error = Status::InternalError(
+             "FTS batch result cardinality mismatch: ", field->name());
+diff --git a/src/db/index/segment/staging_prepared.h b/src/db/index/segment/staging_prepared.h
+index c9c6de5..fbbd242 100644
+--- a/src/db/index/segment/staging_prepared.h
++++ b/src/db/index/segment/staging_prepared.h
+@@ -25,10 +25,7 @@ namespace zvec {
+ // Values prepared before taking CollectionImpl::write_mtx_. A row can be
+ // unprepared when the bounded preparation budget is exhausted; the segment
+ // then uses its existing synchronous path for that value.
+-struct PreparedFtsFieldBatch {
+-  std::string field_name;
+-  std::vector<fts::PreparedFtsValue> rows;
+-};
++using PreparedFtsFieldBatch = fts::PreparedFtsFieldBatch;
+ 
+ struct PreparedScalarValue {
+   bool has_value{false};

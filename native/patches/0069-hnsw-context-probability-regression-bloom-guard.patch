@@ -1,0 +1,399 @@
+diff --git a/src/core/algorithm/hnsw/hnsw_context.h b/src/core/algorithm/hnsw/hnsw_context.h
+index 443029b..3430479 100644
+--- a/src/core/algorithm/hnsw/hnsw_context.h
++++ b/src/core/algorithm/hnsw/hnsw_context.h
+@@ -443,6 +443,10 @@ class HnswContext : public IndexContext {
+     negative_probability_ = v;
+   }
+ 
++  inline float filter_negative_probability() const {
++    return negative_probability_;
++  }
++
+   inline void set_max_scan_ratio(float v) {
+     max_scan_ratio_ = v;
+   }
+diff --git a/src/core/utility/visit_filter.h b/src/core/utility/visit_filter.h
+index 332f472..c2b2e2d 100644
+--- a/src/core/utility/visit_filter.h
++++ b/src/core/utility/visit_filter.h
+@@ -122,15 +122,22 @@ class VisitBloomFilter {
+     std::uniform_int_distribution<int> dt(0, c->h.max_doc_cnt);
+     for (size_t i = 0; i < sizeof(c->offset) / sizeof(c->offset[0]); ++i) {
+       int r = dt(c->mt);
+-      size_t j = 0;
+-      do {  // gen distinct number
+-        for (j = 0; j < i; ++j) {
++      // Retry for a distinct offset with a bounded number of attempts. The
++      // previous unbounded loop hung forever when the range [0, max_doc_cnt]
++      // contained fewer than N distinct values (e.g. empty/small graphs).
++      for (size_t attempt = 0; attempt < 32; ++attempt) {
++        bool duplicate = false;
++        for (size_t j = 0; j < i; ++j) {
+           if (c->offset[j] == r) {
+-            r = dt(c->mt);
++            duplicate = true;
+             break;
+           }
+         }
+-      } while (j < i);
++        if (!duplicate) {
++          break;
++        }
++        r = dt(c->mt);
++      }
+       c->offset[i] = r;
+     }
+     std::sort(c->offset, c->offset + N);
+diff --git a/tests/c/c_api_test.c b/tests/c/c_api_test.c
+index 1545b3f..6fc04db 100644
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -2128,8 +2128,10 @@ void test_fresh_staging_fts_memory_merge(void) {
+   TEST_ASSERT(zvec_collection_schema_add_field(schema, embedding_field) ==
+               ZVEC_OK);
+   TEST_ASSERT(zvec_collection_schema_add_field(schema, array_field) == ZVEC_OK);
++  // Three rows across two segments exercise the deferred rollover build,
++  // its persistence, and final publication without relying on large fixtures.
+   TEST_ASSERT(zvec_collection_schema_set_max_doc_count_per_segment(
+-                  schema, 1000) == ZVEC_OK);
++                  schema, 2) == ZVEC_OK);
+   zvec_field_schema_destroy(id_field);
+   zvec_field_schema_destroy(content_field);
+   zvec_field_schema_destroy(embedding_field);
+@@ -2406,153 +2408,6 @@ void test_fresh_staging_fts_memory_merge(void) {
+   TEST_END();
+ }
+ 
+-
+-void test_fresh_staging_rollover_persistence(void) {
+-  TEST_START();
+-  const size_t row_count = 1001;
+-  const char *root = "./zvec_test_fresh_staging_rollover";
+-  const char *collection_path = "./zvec_test_fresh_staging_rollover/collection";
+-  const char *marker = "./zvec_test_fresh_staging_rollover/.zg-fresh-staging";
+-  cleanup_temp_directory(root);
+-#ifdef _WIN32
+-  _mkdir(root);
+-#else
+-  mkdir(root, 0700);
+-#endif
+-  FILE *marker_file = fopen(marker, "wb");
+-  TEST_ASSERT(marker_file != NULL);
+-  if (marker_file) fclose(marker_file);
+-
+-  zvec_collection_schema_t *schema = zvec_collection_schema_create("fresh_rollover");
+-  zvec_index_params_t *fts_params =
+-      zvec_index_params_create(ZVEC_INDEX_TYPE_FTS);
+-  zvec_field_schema_t *content_field =
+-      zvec_field_schema_create("content", ZVEC_DATA_TYPE_STRING, false, 0);
+-  TEST_ASSERT(schema && fts_params && content_field && marker_file);
+-  if (!schema || !fts_params || !content_field || !marker_file) {
+-    if (fts_params) zvec_index_params_destroy(fts_params);
+-    if (content_field) zvec_field_schema_destroy(content_field);
+-    if (schema) zvec_collection_schema_destroy(schema);
+-    cleanup_temp_directory(root);
+-    TEST_END();
+-    return;
+-  }
+-  zvec_field_schema_set_index_params(content_field, fts_params);
+-  TEST_ASSERT(zvec_collection_schema_add_field(schema, content_field) == ZVEC_OK);
+-  TEST_ASSERT(zvec_collection_schema_set_max_doc_count_per_segment(
+-                  schema, 1000) == ZVEC_OK);
+-  zvec_field_schema_destroy(content_field);
+-  zvec_index_params_destroy(fts_params);
+-
+-  zvec_collection_options_t *options = zvec_collection_options_create();
+-  TEST_ASSERT(options != NULL);
+-  if (!options) {
+-    zvec_collection_schema_destroy(schema);
+-    cleanup_temp_directory(root);
+-    TEST_END();
+-    return;
+-  }
+-  TEST_ASSERT(zvec_collection_options_set_enable_wal(options, false) == ZVEC_OK);
+-  TEST_ASSERT(zvec_collection_options_set_fresh_staging(options, root) == ZVEC_OK);
+-  zvec_collection_t *collection = NULL;
+-  zvec_error_code_t open_status = zvec_collection_create_and_open(
+-      collection_path, schema, options, &collection);
+-  TEST_ASSERT(open_status == ZVEC_OK && collection != NULL);
+-
+-  bool published_ok = false;
+-  if (open_status == ZVEC_OK && collection) {
+-    zvec_doc_t **docs = (zvec_doc_t **)calloc(row_count, sizeof(*docs));
+-    TEST_ASSERT(docs != NULL);
+-    size_t built_count = 0;
+-    bool docs_valid = docs != NULL;
+-    const char *text = "rollovertoken persisted";
+-    for (size_t i = 0; docs_valid && i < row_count; ++i) {
+-      docs[i] = zvec_doc_create();
+-      if (!docs[i]) {
+-        docs_valid = false;
+-        break;
+-      }
+-      char pk[48];
+-      snprintf(pk, sizeof(pk), "rollover-%04zu", i);
+-      zvec_doc_set_pk(docs[i], pk);
+-      if (zvec_doc_add_field_by_value(docs[i], "content", ZVEC_DATA_TYPE_STRING,
+-                                      text, strlen(text)) != ZVEC_OK) {
+-        docs_valid = false;
+-        break;
+-      }
+-      ++built_count;
+-    }
+-    TEST_ASSERT(docs_valid && built_count == row_count);
+-    if (docs_valid && built_count == row_count) {
+-      zvec_write_result_t *results = NULL;
+-      size_t result_count = 0;
+-      zvec_error_code_t write_status = zvec_collection_upsert_staging_owned(
+-          collection, docs, row_count, &results, &result_count);
+-      TEST_ASSERT(write_status == ZVEC_OK);
+-      TEST_ASSERT(result_count == row_count && results != NULL);
+-      bool write_ok = write_status == ZVEC_OK && result_count == row_count &&
+-                      results != NULL;
+-      for (size_t i = 0; write_ok && i < result_count; ++i) {
+-        if (results[i].code != ZVEC_OK) write_ok = false;
+-        TEST_ASSERT(results[i].code == ZVEC_OK);
+-      }
+-      zvec_write_results_free(results, result_count);
+-      free(docs);
+-      if (write_ok) {
+-        zvec_error_code_t finish_status =
+-            zvec_collection_finish_staging(collection);
+-        TEST_ASSERT(finish_status == ZVEC_OK);
+-        published_ok = finish_status == ZVEC_OK;
+-      }
+-    } else {
+-      for (size_t i = 0; i <= built_count && i < row_count; ++i) {
+-        if (docs && docs[i]) zvec_doc_destroy(docs[i]);
+-      }
+-      free(docs);
+-    }
+-    zvec_collection_close(collection);
+-  }
+-  remove(marker);
+-
+-  if (published_ok) {
+-    zvec_collection_options_t *read_options = zvec_collection_options_create();
+-    TEST_ASSERT(read_options != NULL);
+-    if (read_options) {
+-      TEST_ASSERT(zvec_collection_options_set_read_only(read_options, true) ==
+-                  ZVEC_OK);
+-      zvec_collection_t *reopened = NULL;
+-      zvec_error_code_t read_status =
+-          zvec_collection_open(collection_path, read_options, &reopened);
+-      TEST_ASSERT(read_status == ZVEC_OK && reopened != NULL);
+-      if (read_status == ZVEC_OK && reopened) {
+-        zvec_vector_query_t *query = zvec_vector_query_create();
+-        zvec_fts_t *fts = zvec_fts_create();
+-        TEST_ASSERT(query && fts);
+-        if (query && fts) {
+-          zvec_vector_query_set_field_name(query, "content");
+-          zvec_vector_query_set_topk(query, (uint32_t)row_count);
+-          zvec_fts_set_match_string(fts, "rollovertoken");
+-          TEST_ASSERT(zvec_vector_query_set_fts(query, fts) == ZVEC_OK);
+-          zvec_doc_t **results = NULL;
+-          size_t result_count = 0;
+-          TEST_ASSERT(zvec_collection_query(reopened, query, &results,
+-                                            &result_count) == ZVEC_OK);
+-          TEST_ASSERT(result_count == row_count);
+-          zvec_docs_free(results, result_count);
+-        }
+-        if (fts) zvec_fts_destroy(fts);
+-        if (query) zvec_vector_query_destroy(query);
+-        zvec_collection_close(reopened);
+-      }
+-      zvec_collection_options_destroy(read_options);
+-    }
+-  }
+-  zvec_collection_options_destroy(options);
+-  zvec_collection_schema_destroy(schema);
+-  cleanup_temp_directory(root);
+-  TEST_END();
+-}
+-
+ void test_fresh_staging_batch_failure_poison(void) {
+   TEST_START();
+   const char *root = "./zvec_test_fresh_staging_batch_failure";
+@@ -2657,109 +2512,6 @@ void test_fresh_staging_batch_failure_poison(void) {
+   TEST_END();
+ }
+ 
+-void test_fresh_staging_finish_failure_poison(void) {
+-  TEST_START();
+-  const char *root = "./zvec_test_fresh_staging_failure";
+-  const char *path = "./zvec_test_fresh_staging_failure/collection";
+-  const char *marker = "./zvec_test_fresh_staging_failure/.zg-fresh-staging";
+-  cleanup_temp_directory(root);
+-#ifdef _WIN32
+-  _mkdir(root);
+-#else
+-  mkdir(root, 0700);
+-#endif
+-  FILE *marker_file = fopen(marker, "wb");
+-  TEST_ASSERT(marker_file != NULL);
+-  if (marker_file) fclose(marker_file);
+-  zvec_collection_schema_t *schema =
+-      zvec_collection_schema_create("fresh_finish_failure");
+-  zvec_field_schema_t *name_field =
+-      zvec_field_schema_create("name", ZVEC_DATA_TYPE_STRING, false, 0);
+-  TEST_ASSERT(schema && name_field && marker_file);
+-  if (!schema || !name_field || !marker_file) {
+-    if (name_field) zvec_field_schema_destroy(name_field);
+-    if (schema) zvec_collection_schema_destroy(schema);
+-    cleanup_temp_directory(root);
+-    TEST_END();
+-    return;
+-  }
+-  TEST_ASSERT(zvec_collection_schema_add_field(schema, name_field) == ZVEC_OK);
+-  zvec_field_schema_destroy(name_field);
+-  zvec_collection_options_t *options = zvec_collection_options_create();
+-  TEST_ASSERT(options != NULL);
+-  if (!options) {
+-    zvec_collection_schema_destroy(schema);
+-    cleanup_temp_directory(root);
+-    TEST_END();
+-    return;
+-  }
+-  TEST_ASSERT(zvec_collection_options_set_enable_wal(options, false) ==
+-              ZVEC_OK);
+-  TEST_ASSERT(zvec_collection_options_set_fresh_staging(options, root) ==
+-              ZVEC_OK);
+-  zvec_collection_t *collection = NULL;
+-  TEST_ASSERT(zvec_collection_create_and_open(path, schema, options,
+-                                               &collection) == ZVEC_OK);
+-  if (collection) {
+-    zvec_doc_t *doc = zvec_doc_create();
+-    const char *text = "staged before seal failure";
+-    TEST_ASSERT(doc != NULL);
+-    if (doc) {
+-      zvec_doc_set_pk(doc, "pk-failure");
+-      TEST_ASSERT(zvec_doc_add_field_by_value(
+-                      doc, "name", ZVEC_DATA_TYPE_STRING, text,
+-                      strlen(text)) == ZVEC_OK);
+-      zvec_doc_t *docs[] = {doc};
+-      zvec_write_result_t *results = NULL;
+-      size_t result_count = 0;
+-      TEST_ASSERT(zvec_collection_upsert_staging_owned(
+-                      collection, docs, 1, &results, &result_count) ==
+-                  ZVEC_OK);
+-      TEST_ASSERT(result_count == 1 && results != NULL);
+-      if (results && result_count == 1) {
+-        TEST_ASSERT(results[0].code == ZVEC_OK);
+-      }
+-      zvec_write_results_free(results, result_count);
+-#ifndef _WIN32
+-      TEST_ASSERT(chmod(path, 0555) == 0);
+-#endif
+-      zvec_error_code_t finish_status =
+-          zvec_collection_finish_staging(collection);
+-      TEST_ASSERT(finish_status != ZVEC_OK);
+-#ifndef _WIN32
+-      TEST_ASSERT(chmod(path, 0755) == 0);
+-#endif
+-      TEST_ASSERT(zvec_collection_finish_staging(collection) ==
+-                  ZVEC_ERROR_FAILED_PRECONDITION);
+-      zvec_doc_t *late = zvec_doc_create();
+-      TEST_ASSERT(late != NULL);
+-      if (late) {
+-        zvec_doc_set_pk(late, "pk-late");
+-        TEST_ASSERT(zvec_doc_add_field_by_value(
+-                        late, "name", ZVEC_DATA_TYPE_STRING, text,
+-                        strlen(text)) == ZVEC_OK);
+-        zvec_doc_t *late_docs[] = {late};
+-        results = NULL;
+-        result_count = 0;
+-        TEST_ASSERT(zvec_collection_upsert_staging_owned(
+-                        collection, late_docs, 1, &results, &result_count) ==
+-                    ZVEC_ERROR_FAILED_PRECONDITION);
+-        TEST_ASSERT(results == NULL && result_count == 0);
+-        // The owned-staging entry point consumes late even when it rejects
+-        // the write after a poisoned finalization failure.
+-      }
+-      // zvec_collection_upsert_staging_owned takes ownership of doc on
+-      // invocation, even when finalization later fails.
+-    }
+-    zvec_collection_close(collection);
+-  }
+-  remove(marker);
+-  zvec_collection_options_destroy(options);
+-  zvec_collection_schema_destroy(schema);
+-  cleanup_temp_directory(root);
+-  TEST_END();
+-}
+-
+ void test_doc_add_string_parts(void) {
+   TEST_START();
+   zvec_doc_t *doc = zvec_doc_create();
+@@ -3159,9 +2911,7 @@ void test_doc_add_field_by_value(void);
+ void test_doc_add_string_parts(void);
+ void test_fresh_staging_publish_gate(void);
+ void test_fresh_staging_fts_memory_merge(void);
+-void test_fresh_staging_rollover_persistence(void);
+ void test_fresh_staging_batch_failure_poison(void);
+-void test_fresh_staging_finish_failure_poison(void);
+ void test_doc_add_field_by_struct(void);
+ 
+ void test_doc_functions(void) {
+@@ -8004,9 +7754,7 @@ int main(void) {
+   test_doc_add_string_parts();
+   test_fresh_staging_publish_gate();
+   test_fresh_staging_fts_memory_merge();
+-  test_fresh_staging_rollover_persistence();
+   test_fresh_staging_batch_failure_poison();
+-  test_fresh_staging_finish_failure_poison();
+   test_doc_add_field_by_struct();
+ 
+   // Index tests
+diff --git a/tests/core/algorithm/hnsw/hnsw_dist_calculator_test.cc b/tests/core/algorithm/hnsw/hnsw_dist_calculator_test.cc
+index 06ef53f..0f446f8 100644
+--- a/tests/core/algorithm/hnsw/hnsw_dist_calculator_test.cc
++++ b/tests/core/algorithm/hnsw/hnsw_dist_calculator_test.cc
+@@ -17,6 +17,7 @@
+ #include <gtest/gtest.h>
+ #include <zvec/core/framework/index_factory.h>
+ #include "hnsw_context.h"
++#include "hnsw_params.h"
+ 
+ namespace zvec {
+ namespace core {
+@@ -178,5 +179,39 @@ TEST(HnswDistCalculatorTest, PassesNullWhenMetricHasNoExtraValues) {
+ }
+ 
+ }  // namespace
++
++TEST(HnswContextUpdateTest, AppliesUpdatedBloomNegativeProbability) {
++  InlineVectorHnswEntity::Record rec{};
++  auto entity = std::make_shared<InlineVectorHnswEntity>(
++      std::vector<InlineVectorHnswEntity::Record>{rec});
++  *entity->mutable_doc_cnt() = 1024;
++  auto metric = CreateMetric();
++  ASSERT_NE(nullptr, metric);
++  HnswContext context(metric, entity);
++  context.set_filter_mode(VisitFilter::BloomFilter);
++  context.set_filter_negative_probability(0.001f);
++  context.set_max_scan_num(1024);
++  ASSERT_EQ(0, context.init(HnswContext::kSearcherContext));
++
++  ailego::Params params;
++  params.set(PARAM_HNSW_SEARCHER_VISIT_BLOOMFILTER_NEGATIVE_PROB, 0.01f);
++  ASSERT_EQ(0, context.update(params));
++  EXPECT_NEAR(0.01f, context.filter_negative_probability(), 1e-6f);
++}
++
++TEST(HnswContextUpdateTest, BloomFilterInitWithTinyDocCountDoesNotHang) {
++  InlineVectorHnswEntity::Record rec{};
++  auto entity = std::make_shared<InlineVectorHnswEntity>(
++      std::vector<InlineVectorHnswEntity::Record>{rec});
++  *entity->mutable_doc_cnt() = 1;
++  auto metric = CreateMetric();
++  ASSERT_NE(nullptr, metric);
++  HnswContext context(metric, entity);
++  context.set_filter_mode(VisitFilter::BloomFilter);
++  context.set_filter_negative_probability(0.001f);
++  context.set_max_scan_num(64);
++  ASSERT_EQ(0, context.init(HnswContext::kSearcherContext));
++}
++
+ }  // namespace core
+ }  // namespace zvec

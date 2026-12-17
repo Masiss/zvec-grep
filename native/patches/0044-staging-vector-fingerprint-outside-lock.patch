@@ -1,0 +1,216 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -2742,6 +2742,13 @@
+         "fresh staging finalization is already in progress");
+   }
+ 
++  // Drain pre-lock preparation before optimize seals the writing segment. Drop
++  // this gate before optimize takes schema_handle_mtx_ exclusively: writers
++  // acquire the schema lock before staging_prepare_mtx_.
++  {
++    std::lock_guard preparation_barrier(staging_prepare_mtx_);
++  }
++
+   OptimizeOptions options;
+   options.merge_segments_ = false;
+   options.seal_only_ = true;
+@@ -2834,6 +2841,16 @@
+     native_write_profile::Timer timer(
+         native_write_profile::Stage::kStagingPrepare);
+     prepared = prepare_staging_batch(schema_, docs);
++    Segment::Ptr preparation_segment;
++    {
++      std::shared_lock segment_snapshot_lock(write_mtx_);
++      preparation_segment = writing_segment_;
++    }
++    if (preparation_segment) {
++      native_write_profile::Timer vector_timer(
++          native_write_profile::Stage::kStagingVectorPrepare);
++      preparation_segment->prepare_staging_fingerprints(docs, &prepared);
++    }
+   }
+ 
+   native_write_profile::Timer lock_wait_timer(
+diff --git a/src/db/common/native_write_profile.h b/src/db/common/native_write_profile.h
+--- a/src/db/common/native_write_profile.h
++++ b/src/db/common/native_write_profile.h
+@@ -33,6 +33,7 @@
+   kStagingValidate,
+   kStagingDuplicateCheck,
+   kStagingPrepare,
++  kStagingVectorPrepare,
+   kFtsPrepare,
+   kFtsTokenize,
+   kFtsGroup,
+@@ -141,6 +142,7 @@
+                    "staging_validate",
+                    "staging_duplicate_check",
+                    "staging_prepare",
++                   "staging_vector_prepare",
+                    "fts_prepare",
+                    "fts_tokenize",
+                    "fts_group",
+@@ -368,6 +370,7 @@
+   kStagingValidate,
+   kStagingDuplicateCheck,
+   kStagingPrepare,
++  kStagingVectorPrepare,
+   kFtsPrepare,
+   kFtsTokenize,
+   kFtsGroup,
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -207,10 +207,12 @@
+   Status upsert(Doc &doc) override;
+   Status upsert_prechecked(Doc &doc) override;
+   Status upsert_prechecked_owned(Doc &&doc) override;
++  void prepare_staging_fingerprints(std::vector<Doc> &docs,
++                                    PreparedStagingBatch *prepared) override;
+   std::vector<Status> upsert_prechecked_owned_batch(
+       std::vector<Doc> &docs) override;
+   std::vector<Status> upsert_prechecked_owned_batch(
+-      std::vector<Doc> &docs, const PreparedStagingBatch *prepared,
++      std::vector<Doc> &docs, PreparedStagingBatch *prepared,
+       size_t input_offset) override;
+ 
+   Status Delete(const std::string &pk) override;
+@@ -1367,13 +1369,59 @@
+   return internal_insert(doc, true);
+ }
+ 
++void SegmentImpl::prepare_staging_fingerprints(std::vector<Doc> &docs,
++                                               PreparedStagingBatch *prepared) {
++  if (prepared == nullptr || docs.empty() || !options_.fresh_staging_ ||
++      options_.enable_wal_ ||
++      !collection_schema_->has_field("canonical_vector_fingerprint")) {
++    return;
++  }
++
++  std::lock_guard lock(seg_mtx_);
++  // A snapshotted writer may have rolled while staging preparation ran. Do not
++  // initialize or prepare vectors against a sealed segment; the actual writer
++  // will use its normal path if the segment changed.
++  if (!segment_meta_->has_writing_forward_block()) {
++    return;
++  }
++
++  constexpr size_t kMaxPreparedVectorBytes = 16U * 1024U * 1024U;
++  size_t prepared_bytes = 0;
++  prepared->vector_segment_id = static_cast<uint64_t>(id());
++  prepared->prepared_vectors.resize(docs.size());
++  for (size_t i = 0;
++       i < docs.size() && prepared_bytes < kMaxPreparedVectorBytes; ++i) {
++    Status status;
++    {
++      native_write_profile::Timer timer(
++          native_write_profile::Stage::kFingerprint);
++      status = prepare_doc_fingerprint(docs[i]);
++    }
++    if (!status.ok() || !prepared_vector_) {
++      prepared_vector_.reset();
++      continue;
++    }
++    const auto row_bytes =
++        sizeof(*prepared_vector_) + prepared_vector_->first.capacity() +
++        prepared_vector_->second.storage_data.capacity() +
++        prepared_vector_->second.canonical_fingerprint.capacity();
++    if (row_bytes > kMaxPreparedVectorBytes - prepared_bytes) {
++      prepared_vector_.reset();
++      continue;
++    }
++    prepared_bytes += row_bytes;
++    prepared->prepared_vectors[i] = std::move(prepared_vector_);
++    prepared->has_prepared_vectors = true;
++  }
++}
++
+ std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
+     std::vector<Doc> &docs) {
+   return upsert_prechecked_owned_batch(docs, nullptr, 0);
+ }
+ 
+ std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
+-    std::vector<Doc> &docs, const PreparedStagingBatch *prepared,
++    std::vector<Doc> &docs, PreparedStagingBatch *prepared,
+     size_t input_offset) {
+   std::vector<Status> results(docs.size(), Status::OK());
+   if (docs.empty()) {
+@@ -1408,7 +1456,20 @@
+     auto &doc = docs[i];
+     doc.set_operator(Operator::UPSERT);
+     Status status;
+-    {
++    const size_t prepared_vector_index = input_offset + i;
++    const bool can_consume_prepared_vector =
++        prepared != nullptr && prepared->has_prepared_vectors &&
++        prepared->vector_segment_id == static_cast<uint64_t>(id()) &&
++        prepared_vector_index < prepared->prepared_vectors.size() &&
++        prepared->prepared_vectors[prepared_vector_index].has_value() &&
++        prepared->prepared_vectors[prepared_vector_index]->first ==
++            doc.pk_ref();
++    if (can_consume_prepared_vector) {
++      prepared_vector_.reset();
++      prepared_vector_ =
++          std::move(prepared->prepared_vectors[prepared_vector_index]);
++      status = Status::OK();
++    } else {
+       native_write_profile::Timer timer(
+           native_write_profile::Stage::kFingerprint);
+       status = prepare_doc_fingerprint(doc);
+diff --git a/src/db/index/segment/segment.h b/src/db/index/segment/segment.h
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -181,10 +181,18 @@
+   virtual std::vector<Status> upsert_prechecked_owned_batch(
+       std::vector<Doc> &docs) = 0;
+ 
++  // Prepare fingerprinted dense vectors before the collection write lock.
++  // Implementations without this optimization leave the batch untouched.
++  virtual void prepare_staging_fingerprints(std::vector<Doc> &docs,
++                                            PreparedStagingBatch *prepared) {
++    (void)docs;
++    (void)prepared;
++  }
++
+   // Prepared values are optional; implementations that do not support the
+   // fresh-staging fast path retain the legacy batch behavior.
+   virtual std::vector<Status> upsert_prechecked_owned_batch(
+-      std::vector<Doc> &docs, const PreparedStagingBatch *prepared,
++      std::vector<Doc> &docs, PreparedStagingBatch *prepared,
+       size_t input_offset) {
+     (void)prepared;
+     (void)input_offset;
+diff --git a/src/db/index/segment/staging_prepared.h b/src/db/index/segment/staging_prepared.h
+--- a/src/db/index/segment/staging_prepared.h
++++ b/src/db/index/segment/staging_prepared.h
+@@ -16,8 +16,11 @@
+ 
+ #include <cstddef>
+ #include <cstdint>
++#include <optional>
+ #include <string>
++#include <utility>
+ #include <vector>
++#include <zvec/core/interface/index.h>
+ #include "db/index/column/fts_column/fts_prepared.h"
+ 
+ namespace zvec {
+@@ -44,6 +47,16 @@
+   size_t input_count{0};
+   std::vector<PreparedFtsFieldBatch> fts_fields;
+   std::vector<PreparedScalarFieldBatch> scalar_fields;
++
++  // Fingerprint and canonical vector work prepared against this segment's
++  // vector indexer before CollectionImpl::write_mtx_. Entries are moved into
++  // the matching segment insert; a segment mismatch falls back to preparation
++  // under the existing write path.
++  uint64_t vector_segment_id{0};
++  bool has_prepared_vectors{false};
++  std::vector<std::optional<
++      std::pair<std::string, core_interface::PreparedDenseVector>>>
++      prepared_vectors;
+ };
+ 
+ }  // namespace zvec

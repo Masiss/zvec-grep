@@ -1,0 +1,111 @@
+--- a/src/core/algorithm/hnsw/hnsw_streamer_entity.h
++++ b/src/core/algorithm/hnsw/hnsw_streamer_entity.h
+@@ -187,6 +187,12 @@
+     }
+   }
+ 
++  //! Thread-safe snapshot of doc_cnt for callers that do not hold mutex_.
++  inline node_id_t doc_cnt_snapshot() const {
++    std::lock_guard<std::mutex> lock(mutex_);
++    return HnswEntity::doc_cnt();
++  }
++
+   void print_key_map() const {
+     std::cout << "key map begins" << std::endl;
+ 
+--- a/src/core/algorithm/hnsw/hnsw_streamer.cc
++++ b/src/core/algorithm/hnsw/hnsw_streamer.cc
+@@ -586,7 +586,7 @@
+ int HnswStreamer::close() {
+   LOG_INFO("HnswStreamer close");
+ 
+-  hnsw_t0::log_snapshot("hnsw_close", entity_ ? entity_->doc_cnt() : 0);
++  hnsw_t0::log_snapshot("hnsw_close", entity_ ? entity_->doc_cnt_snapshot() : 0);
+   stats_.clear();
+   if (metric_) {
+     meta_.set_metric(metric_->name(), 0, metric_->params());
+@@ -609,7 +609,7 @@
+   }
+   entity_->set_index_meta(meta_);
+   int ret = entity_->flush(checkpoint);
+-  hnsw_t0::log_snapshot("hnsw_flush", entity_->doc_cnt());
++  hnsw_t0::log_snapshot("hnsw_flush", entity_->doc_cnt_snapshot());
+   return ret;
+ }
+ 
+@@ -663,12 +663,13 @@
+     return Context::Pointer();
+   }
+   uint32_t estimate_doc_count = 0;
++  const node_id_t doc_cnt_snapshot = entity_->doc_cnt_snapshot();
+   if (meta_.streamer_params().get(PARAM_HNSW_STREAMER_ESTIMATE_DOC_COUNT,
+                                   &estimate_doc_count)) {
+     LOG_DEBUG("HnswStreamer doc_count[%zu] estimate[%zu]",
+-              (size_t)entity_->doc_cnt(), (size_t)estimate_doc_count);
++              (size_t)doc_cnt_snapshot, (size_t)estimate_doc_count);
+   }
+-  ctx->check_need_adjuct_ctx(std::max(entity_->doc_cnt(), estimate_doc_count));
++  ctx->check_need_adjuct_ctx(std::max(doc_cnt_snapshot, estimate_doc_count));
+ 
+   return Context::Pointer(ctx);
+ }
+@@ -740,15 +741,16 @@
+     }
+   }
+ 
+-  if (ailego_unlikely(entity_->doc_cnt() >= docs_soft_limit_)) {
+-    if (entity_->doc_cnt() >= docs_hard_limit_) {
+-      LOG_ERROR("Current docs %u exceed [%s]", entity_->doc_cnt(),
++  const node_id_t doc_cnt_snapshot = entity_->doc_cnt_snapshot();
++  if (ailego_unlikely(doc_cnt_snapshot >= docs_soft_limit_)) {
++    if (doc_cnt_snapshot >= docs_hard_limit_) {
++      LOG_ERROR("Current docs %u exceed [%s]", doc_cnt_snapshot,
+                 PARAM_HNSW_STREAMER_DOCS_HARD_LIMIT.c_str());
+       const std::lock_guard<std::mutex> lk(mutex_);
+       (*stats_.mutable_discarded_count())++;
+       return IndexError_IndexFull;
+     } else {
+-      LOG_WARN("Current docs %u exceed [%s]", entity_->doc_cnt(),
++      LOG_WARN("Current docs %u exceed [%s]", doc_cnt_snapshot,
+                PARAM_HNSW_STREAMER_DOCS_SOFT_LIMIT.c_str());
+     }
+   }
+@@ -761,7 +763,7 @@
+ 
+   ctx->clear();
+   bind_add_dist_space(ctx);
+-  ctx->check_need_adjuct_ctx(entity_->doc_cnt());
++  ctx->check_need_adjuct_ctx(doc_cnt_snapshot);
+ 
+   //! use the original vector from provider as the build query, fetched
+   //! before mutating the entity so a missing vector cannot leave an
+@@ -842,15 +844,16 @@
+     }
+   }
+ 
+-  if (ailego_unlikely(entity_->doc_cnt() >= docs_soft_limit_)) {
+-    if (entity_->doc_cnt() >= docs_hard_limit_) {
+-      LOG_ERROR("Current docs %u exceed [%s]", entity_->doc_cnt(),
++  const node_id_t doc_cnt_snapshot = entity_->doc_cnt_snapshot();
++  if (ailego_unlikely(doc_cnt_snapshot >= docs_soft_limit_)) {
++    if (doc_cnt_snapshot >= docs_hard_limit_) {
++      LOG_ERROR("Current docs %u exceed [%s]", doc_cnt_snapshot,
+                 PARAM_HNSW_STREAMER_DOCS_HARD_LIMIT.c_str());
+       const std::lock_guard<std::mutex> lk(mutex_);
+       (*stats_.mutable_discarded_count())++;
+       return IndexError_IndexFull;
+     } else {
+-      LOG_WARN("Current docs %u exceed [%s]", entity_->doc_cnt(),
++      LOG_WARN("Current docs %u exceed [%s]", doc_cnt_snapshot,
+                PARAM_HNSW_STREAMER_DOCS_SOFT_LIMIT.c_str());
+     }
+   }
+@@ -863,7 +866,7 @@
+ 
+   ctx->clear();
+   bind_add_dist_space(ctx);
+-  ctx->check_need_adjuct_ctx(entity_->doc_cnt());
++  ctx->check_need_adjuct_ctx(doc_cnt_snapshot);
+ 
+   //! use the original vector from provider as the build query
+   IndexStorage::MemoryBlock original_query_block;

@@ -1,0 +1,1784 @@
+--- a/src/db/common/native_write_profile.h
++++ b/src/db/common/native_write_profile.h
+@@ -32,6 +32,7 @@
+   kStagingWriteTotal,
+   kStagingValidate,
+   kStagingDuplicateCheck,
++  kStagingPrepare,
+   kCollectionLockWait,
+   kCollectionLockHeld,
+   kStagingIdPreflight,
+@@ -102,6 +103,7 @@
+                    "staging_write_total",
+                    "staging_validate",
+                    "staging_duplicate_check",
++                   "staging_prepare",
+                    "collection_lock_wait",
+                    "collection_lock_held",
+                    "staging_id_preflight",
+@@ -291,6 +293,7 @@
+   kStagingWriteTotal,
+   kStagingValidate,
+   kStagingDuplicateCheck,
++  kStagingPrepare,
+   kCollectionLockWait,
+   kCollectionLockHeld,
+   kStagingIdPreflight,
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -24,6 +24,8 @@
+ #include <mutex>
+ #include <shared_mutex>
+ #include <string>
++#include <string_view>
++#include <type_traits>
+ #include <thread>
+ #if defined(__GLIBC__)
+ #include <malloc.h>
+@@ -59,7 +61,11 @@
+ #include "db/index/common/index_filter.h"
+ #include "db/index/common/type_helper.h"
+ #include "db/index/common/version_manager.h"
++#include "db/index/column/fts_column/fts_pipeline.h"
++#include "db/index/column/fts_column/tokenizer/tokenizer_factory.h"
++#include "db/index/column/inverted_column/inverted_codec.h"
+ #include "db/index/segment/segment.h"
++#include "db/index/segment/staging_prepared.h"
+ #include "db/index/segment/segment_helper.h"
+ #include "db/index/segment/segment_manager.h"
+ #include "db/sqlengine/sqlengine.h"
+@@ -81,6 +87,400 @@
+   return (std::filesystem::path(root) / kFreshStagingMarker).string();
+ }
+ 
++namespace {
++
++constexpr size_t kStagingPreparedBytesLimit = 64U * 1024U * 1024U;
++constexpr size_t kStagingFtsMaxTextBytes = 256U * 1024U;
++
++size_t estimate_prepared_fts_bytes(const std::vector<fts::Token> &tokens) {
++  size_t bytes = tokens.capacity() * sizeof(fts::Token);
++  for (const auto &token : tokens) {
++    bytes += token.text.capacity();
++  }
++  return bytes;
++}
++
++template <typename T>
++std::string encode_staging_scalar(const T &value, DataType data_type) {
++  if constexpr (std::is_same_v<T, bool>) {
++    return InvertedIndexCodec::Encode(value);
++  } else if constexpr (std::is_same_v<T, std::string>) {
++    return InvertedIndexCodec::Encode(std::string_view(value), data_type);
++  } else {
++    return InvertedIndexCodec::Encode(
++        std::string_view(reinterpret_cast<const char *>(&value), sizeof(T)),
++        data_type);
++  }
++}
++
++bool exceeds_preparation_budget(size_t used, size_t additional) {
++  return used > kStagingPreparedBytesLimit ||
++         additional > kStagingPreparedBytesLimit - used;
++}
++
++template <typename T>
++void prepare_scalar_column_values(const std::vector<Doc> &docs,
++                                  const FieldSchema::Ptr &field,
++                                  size_t *prepared_bytes,
++                                  PreparedScalarFieldBatch *batch) {
++  const auto type = field->element_data_type();
++  for (size_t i = 0; i < docs.size(); ++i) {
++    auto &row = batch->rows[i];
++    const T *value = docs[i].get_ref_ptr<T>(field->name());
++    if (!value) {
++      row.prepared = true;
++      continue;
++    }
++    row.has_value = true;
++    size_t raw_size = sizeof(T);
++    if constexpr (std::is_same_v<T, std::string>) {
++      raw_size = value->size();
++    }
++    const size_t estimate = sizeof(std::string) + raw_size;
++    if (exceeds_preparation_budget(*prepared_bytes, estimate)) {
++      continue;
++    }
++    row.terms.emplace_back(encode_staging_scalar(*value, type));
++    const size_t actual = sizeof(std::string) + row.terms.back().capacity();
++    if (exceeds_preparation_budget(*prepared_bytes, actual)) {
++      row.terms.clear();
++      continue;
++    }
++    row.prepared = true;
++    *prepared_bytes += actual;
++  }
++}
++
++template <typename T>
++void prepare_scalar_array_values(const std::vector<Doc> &docs,
++                                 const FieldSchema::Ptr &field,
++                                 size_t *prepared_bytes,
++                                 PreparedScalarFieldBatch *batch) {
++  const auto type = field->element_data_type();
++  for (size_t i = 0; i < docs.size(); ++i) {
++    auto &row = batch->rows[i];
++    const auto *values = docs[i].get_ref_ptr<std::vector<T>>(field->name());
++    if (!values) {
++      row.prepared = true;
++      continue;
++    }
++    row.has_value = true;
++    row.array_length = static_cast<uint32_t>(values->size());
++    std::vector<std::string> terms;
++    terms.reserve(std::min<size_t>(values->size(), 1024));
++    size_t row_bytes = 0;
++    bool has_true = false;
++    bool has_false = false;
++    bool fits = true;
++    const auto append_element = [&](const auto &value) {
++      if constexpr (std::is_same_v<T, bool>) {
++        const bool normalized = static_cast<bool>(value);
++        if ((normalized && has_true) || (!normalized && has_false)) {
++          return true;
++        }
++        has_true = has_true || normalized;
++        has_false = has_false || !normalized;
++      }
++      size_t raw_size = sizeof(T);
++      if constexpr (std::is_same_v<T, std::string>) {
++        raw_size = value.size();
++      }
++      const size_t estimate = sizeof(std::string) + raw_size;
++      if (exceeds_preparation_budget(*prepared_bytes, row_bytes) ||
++          exceeds_preparation_budget(*prepared_bytes + row_bytes, estimate)) {
++        return false;
++      }
++      terms.emplace_back(encode_staging_scalar(value, type));
++      const size_t actual = sizeof(std::string) + terms.back().capacity();
++      if (exceeds_preparation_budget(*prepared_bytes, row_bytes + actual)) {
++        terms.pop_back();
++        return false;
++      }
++      row_bytes += actual;
++      return true;
++    };
++    for (const auto &element : *values) {
++      if constexpr (std::is_same_v<T, bool>) {
++        if (!append_element(static_cast<bool>(element))) {
++          fits = false;
++          break;
++        }
++      } else if (!append_element(element)) {
++        fits = false;
++        break;
++      }
++    }
++    if (!fits) {
++      continue;
++    }
++    const size_t unused_capacity = terms.capacity() - terms.size();
++    const size_t extra_capacity_bytes = unused_capacity * sizeof(std::string);
++    if (exceeds_preparation_budget(*prepared_bytes,
++                                   row_bytes + extra_capacity_bytes)) {
++      continue;
++    }
++    row_bytes += extra_capacity_bytes;
++    std::sort(terms.begin(), terms.end());
++    row.terms = std::move(terms);
++    row.prepared = true;
++    *prepared_bytes += row_bytes;
++  }
++}
++
++PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
++                                           const std::vector<Doc> &docs) {
++  PreparedStagingBatch prepared;
++  prepared.input_count = docs.size();
++  size_t prepared_bytes = 0;
++
++  for (const auto &field : schema->fts_fields()) {
++    std::shared_ptr<fts::TokenizerPipeline> pipeline;
++    auto params =
++        std::dynamic_pointer_cast<FtsIndexParams>(field->index_params());
++    if (params) {
++      auto result = detail::AcquireFtsPipeline(*params);
++      if (result) {
++        pipeline = result.value();
++      }
++    }
++    if (pipeline &&
++        docs.size() <= (kStagingPreparedBytesLimit - prepared_bytes) /
++                           sizeof(fts::PreparedFtsValue)) {
++      PreparedFtsFieldBatch field_batch;
++      field_batch.field_name = field->name();
++      field_batch.rows.resize(docs.size());
++      prepared_bytes += docs.size() * sizeof(fts::PreparedFtsValue);
++      std::vector<uint32_t> order;
++      for (size_t i = 0; i < docs.size(); ++i) {
++        auto &row = field_batch.rows[i];
++        const std::string *text =
++            docs[i].get_ref_ptr<std::string>(field->name());
++        if (!text) {
++          row.prepared = true;
++          continue;
++        }
++        row.has_value = true;
++        if (text->size() > kStagingFtsMaxTextBytes) {
++          continue;
++        }
++        // The conservative source-size estimate reserves room for tokenization,
++        // sorting scratch, and the grouped term/position representation.
++        constexpr size_t kFtsWorkingBytesPerInputByte =
++            sizeof(fts::Token) + sizeof(fts::PreparedFtsTerm) +
++            sizeof(uint32_t) * 5U + 32U;
++        const size_t estimate = text->size() * kFtsWorkingBytesPerInputByte;
++        const size_t scratch_bytes = order.capacity() * sizeof(uint32_t);
++        if (exceeds_preparation_budget(prepared_bytes, scratch_bytes) ||
++            exceeds_preparation_budget(prepared_bytes + scratch_bytes,
++                                       estimate)) {
++          continue;
++        }
++
++        auto tokens = pipeline->process(*text);
++        const size_t token_bytes = estimate_prepared_fts_bytes(tokens);
++        if (exceeds_preparation_budget(prepared_bytes, scratch_bytes) ||
++            exceeds_preparation_budget(prepared_bytes + scratch_bytes,
++                                       token_bytes)) {
++          continue;
++        }
++        if (tokens.size() > order.capacity()) {
++          const size_t requested_scratch = tokens.size() * sizeof(uint32_t);
++          if (exceeds_preparation_budget(prepared_bytes + token_bytes,
++                                         scratch_bytes + requested_scratch)) {
++            row.doc_length = static_cast<uint32_t>(tokens.size());
++            row.tokens = std::move(tokens);
++            row.prepared = true;
++            prepared_bytes += token_bytes;
++            continue;
++          }
++          order.reserve(tokens.size());
++        }
++        order.resize(tokens.size());
++        const size_t actual_scratch_bytes = order.capacity() * sizeof(uint32_t);
++        if (exceeds_preparation_budget(prepared_bytes, token_bytes)) {
++          continue;
++        }
++        if (exceeds_preparation_budget(prepared_bytes + token_bytes,
++                                       actual_scratch_bytes)) {
++          std::vector<uint32_t>().swap(order);
++          row.doc_length = static_cast<uint32_t>(tokens.size());
++          row.tokens = std::move(tokens);
++          row.prepared = true;
++          prepared_bytes += token_bytes;
++          continue;
++        }
++        for (uint32_t token_index = 0; token_index < tokens.size();
++             ++token_index) {
++          order[token_index] = token_index;
++        }
++        std::sort(order.begin(), order.end(),
++                  [&tokens](uint32_t a, uint32_t b) {
++                    if (tokens[a].text != tokens[b].text) {
++                      return tokens[a].text < tokens[b].text;
++                    }
++                    return tokens[a].position < tokens[b].position;
++                  });
++
++        size_t group_count = 0;
++        size_t group_term_bytes = 0;
++        for (size_t begin = 0; begin < order.size();) {
++          size_t end = begin + 1;
++          while (end < order.size() &&
++                 tokens[order[end]].text == tokens[order[begin]].text) {
++            ++end;
++          }
++          ++group_count;
++          group_term_bytes += tokens[order[begin]].text.capacity();
++          begin = end;
++        }
++        const size_t group_estimate =
++            group_count * sizeof(fts::PreparedFtsTerm) +
++            tokens.size() * sizeof(uint32_t) + group_term_bytes;
++        if (exceeds_preparation_budget(prepared_bytes, token_bytes) ||
++            exceeds_preparation_budget(prepared_bytes + token_bytes,
++                                       actual_scratch_bytes) ||
++            exceeds_preparation_budget(
++                prepared_bytes + token_bytes + actual_scratch_bytes,
++                group_estimate)) {
++          row.doc_length = static_cast<uint32_t>(tokens.size());
++          row.tokens = std::move(tokens);
++          row.prepared = true;
++          prepared_bytes += token_bytes;
++          continue;
++        }
++
++        fts::PreparedFtsValue grouped;
++        grouped.has_value = true;
++        grouped.prepared = true;
++        grouped.grouped = true;
++        grouped.doc_length = static_cast<uint32_t>(tokens.size());
++        grouped.terms.reserve(group_count);
++        grouped.positions.reserve(tokens.size());
++        for (size_t begin = 0; begin < order.size();) {
++          size_t end = begin + 1;
++          while (end < order.size() &&
++                 tokens[order[end]].text == tokens[order[begin]].text) {
++            ++end;
++          }
++          fts::PreparedFtsTerm term;
++          term.term = tokens[order[begin]].text;
++          term.position_offset =
++              static_cast<uint32_t>(grouped.positions.size());
++          term.position_count = static_cast<uint32_t>(end - begin);
++          for (size_t position = begin; position < end; ++position) {
++            grouped.positions.push_back(tokens[order[position]].position);
++          }
++          grouped.terms.emplace_back(std::move(term));
++          begin = end;
++        }
++        size_t grouped_bytes =
++            grouped.terms.capacity() * sizeof(fts::PreparedFtsTerm) +
++            grouped.positions.capacity() * sizeof(uint32_t);
++        for (const auto &term : grouped.terms) {
++          grouped_bytes += term.term.capacity();
++        }
++        if (exceeds_preparation_budget(prepared_bytes, actual_scratch_bytes) ||
++            exceeds_preparation_budget(prepared_bytes + actual_scratch_bytes,
++                                       grouped_bytes)) {
++          row.doc_length = static_cast<uint32_t>(tokens.size());
++          row.tokens = std::move(tokens);
++          row.prepared = true;
++          prepared_bytes += token_bytes;
++          continue;
++        }
++        row = std::move(grouped);
++        prepared_bytes += grouped_bytes;
++      }
++      prepared.fts_fields.emplace_back(std::move(field_batch));
++    }
++  }
++
++  for (const auto &field : schema->forward_fields()) {
++    if (docs.size() > (kStagingPreparedBytesLimit - prepared_bytes) /
++                          sizeof(PreparedScalarValue)) {
++      continue;
++    }
++    PreparedScalarFieldBatch field_batch;
++    field_batch.field_name = field->name();
++    field_batch.rows.resize(docs.size());
++    prepared_bytes += docs.size() * sizeof(PreparedScalarValue);
++    switch (field->data_type()) {
++      case DataType::BOOL:
++        prepare_scalar_column_values<bool>(docs, field, &prepared_bytes,
++                                           &field_batch);
++        break;
++      case DataType::INT32:
++        prepare_scalar_column_values<int32_t>(docs, field, &prepared_bytes,
++                                              &field_batch);
++        break;
++      case DataType::INT64:
++        prepare_scalar_column_values<int64_t>(docs, field, &prepared_bytes,
++                                              &field_batch);
++        break;
++      case DataType::UINT32:
++        prepare_scalar_column_values<uint32_t>(docs, field, &prepared_bytes,
++                                               &field_batch);
++        break;
++      case DataType::UINT64:
++        prepare_scalar_column_values<uint64_t>(docs, field, &prepared_bytes,
++                                               &field_batch);
++        break;
++      case DataType::FLOAT:
++        prepare_scalar_column_values<float>(docs, field, &prepared_bytes,
++                                            &field_batch);
++        break;
++      case DataType::DOUBLE:
++        prepare_scalar_column_values<double>(docs, field, &prepared_bytes,
++                                             &field_batch);
++        break;
++      case DataType::STRING:
++      case DataType::BINARY:
++        prepare_scalar_column_values<std::string>(docs, field, &prepared_bytes,
++                                                  &field_batch);
++        break;
++      case DataType::ARRAY_BOOL:
++        prepare_scalar_array_values<bool>(docs, field, &prepared_bytes,
++                                          &field_batch);
++        break;
++      case DataType::ARRAY_INT32:
++        prepare_scalar_array_values<int32_t>(docs, field, &prepared_bytes,
++                                             &field_batch);
++        break;
++      case DataType::ARRAY_INT64:
++        prepare_scalar_array_values<int64_t>(docs, field, &prepared_bytes,
++                                             &field_batch);
++        break;
++      case DataType::ARRAY_UINT32:
++        prepare_scalar_array_values<uint32_t>(docs, field, &prepared_bytes,
++                                              &field_batch);
++        break;
++      case DataType::ARRAY_UINT64:
++        prepare_scalar_array_values<uint64_t>(docs, field, &prepared_bytes,
++                                              &field_batch);
++        break;
++      case DataType::ARRAY_FLOAT:
++        prepare_scalar_array_values<float>(docs, field, &prepared_bytes,
++                                           &field_batch);
++        break;
++      case DataType::ARRAY_DOUBLE:
++        prepare_scalar_array_values<double>(docs, field, &prepared_bytes,
++                                            &field_batch);
++        break;
++      case DataType::ARRAY_STRING:
++      case DataType::ARRAY_BINARY:
++        prepare_scalar_array_values<std::string>(docs, field, &prepared_bytes,
++                                                 &field_batch);
++        break;
++      default:
++        break;
++    }
++    prepared.scalar_fields.emplace_back(std::move(field_batch));
++  }
++  return prepared;
++}
++
++}  // namespace
++
+ bool has_fresh_staging_marker_ancestor(const std::string &path) {
+   auto current = std::filesystem::path(path).lexically_normal();
+   while (!current.empty()) {
+@@ -97,11 +497,11 @@
+ }
+ 
+ bool is_descendant_path(const std::string &path, const std::string &root) {
+-  const auto relative = std::filesystem::path(path)
+-                            .lexically_normal()
+-                            .lexically_relative(
+-                                std::filesystem::path(root).lexically_normal());
+-  return !relative.empty() && *relative.begin() != ".." && !relative.is_absolute();
++  const auto relative =
++      std::filesystem::path(path).lexically_normal().lexically_relative(
++          std::filesystem::path(root).lexically_normal());
++  return !relative.empty() && *relative.begin() != ".." &&
++         !relative.is_absolute();
+ }
+ 
+ Collection::~Collection() = default;
+@@ -366,6 +766,7 @@
+   int active_iterators_{0};
+   // Signalled when the count reaches zero; close_internal waits on it.
+   std::condition_variable_any iterator_cv_;
++  mutable std::mutex staging_prepare_mtx_;
+   mutable std::shared_mutex write_mtx_;
+   // Serializes maintenance operations (optimize, schema DDL, close and
+   // destroy) without holding schema_handle_mtx_, so a maintenance
+@@ -2127,9 +2528,9 @@
+         "fresh staging marker is missing; generation is no longer private");
+   }
+   bool expected = false;
+-  if (!staging_finishing_.compare_exchange_strong(
+-          expected, true, std::memory_order_acq_rel,
+-          std::memory_order_acquire)) {
++  if (!staging_finishing_.compare_exchange_strong(expected, true,
++                                                  std::memory_order_acq_rel,
++                                                  std::memory_order_acquire)) {
+     return Status::FailedPrecondition(
+         "fresh staging finalization is already in progress");
+   }
+@@ -2163,8 +2564,8 @@
+   native_write_profile::add(native_write_profile::Counter::kStagingBatches);
+   native_write_profile::add(native_write_profile::Counter::kStagingDocs,
+                             docs.size());
+-  if (!options_.fresh_staging_ || options_.enable_wal_ ||
+-      options_.read_only_ || options_.staging_root_.empty() ||
++  if (!options_.fresh_staging_ || options_.enable_wal_ || options_.read_only_ ||
++      options_.staging_root_.empty() ||
+       !FileHelper::FileExists(fresh_staging_marker(options_.staging_root_))) {
+     return tl::make_unexpected(Status::FailedPrecondition(
+         "owned insert requires an active WAL-free fresh staging generation"));
+@@ -2196,6 +2597,36 @@
+             "duplicate primary key in fresh staging batch: ", doc.pk_ref()));
+       }
+     }
++  }
++
++  if (staging_finishing_.load(std::memory_order_acquire) ||
++      staging_finished_.load(std::memory_order_acquire)) {
++    return tl::make_unexpected(Status::FailedPrecondition(
++        "fresh staging collection is finalizing or already finalized"));
++  }
++  if (staging_failed_.load(std::memory_order_acquire)) {
++    return tl::make_unexpected(Status::FailedPrecondition(
++        "fresh staging collection has a prior write failure"));
++  }
++
++  PreparedStagingBatch prepared;
++  {
++    // Keep prepared-token memory bounded to one API batch per collection.
++    // This gate is deliberately separate from write_mtx_ so reads and segment
++    // publication do not wait for preprocessing.
++    std::lock_guard preparation_lock(staging_prepare_mtx_);
++    if (staging_finishing_.load(std::memory_order_acquire) ||
++        staging_finished_.load(std::memory_order_acquire)) {
++      return tl::make_unexpected(Status::FailedPrecondition(
++          "fresh staging collection is finalizing or already finalized"));
++    }
++    if (staging_failed_.load(std::memory_order_acquire)) {
++      return tl::make_unexpected(Status::FailedPrecondition(
++          "fresh staging collection has a prior write failure"));
++    }
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kStagingPrepare);
++    prepared = prepare_staging_batch(schema_, docs);
+   }
+ 
+   native_write_profile::Timer lock_wait_timer(
+@@ -2286,7 +2717,8 @@
+       native_write_profile::add(
+           native_write_profile::Counter::kOwnedInsertDocs, count);
+       auto batch_results =
+-          writing_segment_->upsert_prechecked_owned_batch(owned_batch);
++          writing_segment_->upsert_prechecked_owned_batch(owned_batch,
++                                                          &prepared, i);
+       if (batch_results.size() != count) {
+         staging_failed_.store(true, std::memory_order_release);
+         return tl::make_unexpected(Status::InternalError(
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -36,6 +36,7 @@
+ #include "db/index/common/meta.h"
+ #include "db/index/common/version_manager.h"
+ #include "db/index/storage/base_forward_store.h"
++#include "db/index/segment/staging_prepared.h"
+ 
+ namespace zvec {
+ 
+@@ -179,6 +180,16 @@
+   // range. Results retain the input order.
+   virtual std::vector<Status> upsert_prechecked_owned_batch(
+       std::vector<Doc> &docs) = 0;
++
++  // Prepared values are optional; implementations that do not support the
++  // fresh-staging fast path retain the legacy batch behavior.
++  virtual std::vector<Status> upsert_prechecked_owned_batch(
++      std::vector<Doc> &docs, const PreparedStagingBatch *prepared,
++      size_t input_offset) {
++    (void)prepared;
++    (void)input_offset;
++    return upsert_prechecked_owned_batch(docs);
++  }
+ 
+   virtual Status update(Doc &doc) = 0;
+ 
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -209,6 +209,9 @@
+   Status upsert_prechecked_owned(Doc &&doc) override;
+   std::vector<Status> upsert_prechecked_owned_batch(
+       std::vector<Doc> &docs) override;
++  std::vector<Status> upsert_prechecked_owned_batch(
++      std::vector<Doc> &docs, const PreparedStagingBatch *prepared,
++      size_t input_offset) override;
+ 
+   Status Delete(const std::string &pk) override;
+ 
+@@ -786,34 +789,29 @@
+                                   const Doc &doc,
+                                   const FieldSchema::Ptr &field,
+                                   uint32_t segment_doc_id) {
+-  auto value = doc.get<ValueType>(field->name());
+-  if (value.has_value()) {
++  const ValueType *value = doc.get_ref_ptr<ValueType>(field->name());
++  if (value) {
+     if constexpr (std::is_same_v<ValueType, std::vector<bool>>) {
+-      return indexer->insert(segment_doc_id, value.value());
++      return indexer->insert(segment_doc_id, *value);
+     } else if constexpr (std::is_same_v<ValueType, std::vector<std::string>>) {
+-      return indexer->insert(segment_doc_id, value.value());
++      return indexer->insert(segment_doc_id, *value);
+     } else if constexpr (IsVector<ValueType>::value) {
+-      const auto &vec = value.value();
++      const auto &vec = *value;
+       std::string value_str(
+           reinterpret_cast<const char *>(vec.data()),
+           vec.size() * sizeof(typename ValueType::value_type));
+       return indexer->insert(segment_doc_id, value_str);
+     } else if constexpr (std::is_same_v<ValueType, std::string>) {
+-      const ValueType &val = value.value();
+-      return indexer->insert(segment_doc_id, val);
++      return indexer->insert(segment_doc_id, *value);
+     } else if constexpr (std::is_same_v<ValueType, bool>) {
+-      const ValueType &val = value.value();
+-      return indexer->insert(segment_doc_id, val);
++      return indexer->insert(segment_doc_id, *value);
+     } else {
+-      const ValueType &val = value.value();
+-      std::string value_str(reinterpret_cast<const char *>(&val),
++      std::string value_str(reinterpret_cast<const char *>(value),
+                             sizeof(ValueType));
+       return indexer->insert(segment_doc_id, value_str);
+     }
+-  } else {
+-    return indexer->insert_null(segment_doc_id);
+-  }
+-  return Status::OK();
++  }
++  return indexer->insert_null(segment_doc_id);
+ }
+ 
+ template <typename ValueType>
+@@ -1371,6 +1369,12 @@
+ 
+ std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
+     std::vector<Doc> &docs) {
++  return upsert_prechecked_owned_batch(docs, nullptr, 0);
++}
++
++std::vector<Status> SegmentImpl::upsert_prechecked_owned_batch(
++    std::vector<Doc> &docs, const PreparedStagingBatch *prepared,
++    size_t input_offset) {
+   std::vector<Status> results(docs.size(), Status::OK());
+   if (docs.empty()) {
+     return results;
+@@ -1380,8 +1384,10 @@
+   std::lock_guard lock(seg_mtx_);
+   lock_wait_timer.finish();
+   if (!options_.fresh_staging_ || options_.enable_wal_) {
+-    std::fill(results.begin(), results.end(), Status::FailedPrecondition(
+-        "owned batch upsert requires a WAL-free fresh staging segment"));
++    std::fill(
++        results.begin(), results.end(),
++        Status::FailedPrecondition(
++            "owned batch upsert requires a WAL-free fresh staging segment"));
+     return results;
+   }
+ 
+@@ -1389,8 +1395,8 @@
+     size_t input_index;
+     uint32_t segment_doc_id;
+     uint32_t block_doc_id;
+-    std::optional<std::pair<std::string,
+-                            core_interface::PreparedDenseVector>> prepared;
++    std::optional<std::pair<std::string, core_interface::PreparedDenseVector>>
++        prepared;
+   };
+   std::vector<Row> rows;
+   rows.reserve(docs.size());
+@@ -1413,7 +1419,7 @@
+           native_write_profile::Counter::kStagingBatchErrors);
+       continue;
+     }
+-    auto prepared = std::move(prepared_vector_);
++    auto prepared_vector = std::move(prepared_vector_);
+     prepared_vector_.reset();
+ 
+     // Segment block boundaries remain row-ordered. WAL-free forward-store
+@@ -1448,7 +1454,8 @@
+           native_write_profile::Counter::kStagingBatchErrors);
+       continue;
+     }
+-    rows.push_back(Row{i, segment_doc_id, block_doc_id, std::move(prepared)});
++    rows.push_back(
++        Row{i, segment_doc_id, block_doc_id, std::move(prepared_vector)});
+   }
+ 
+   if (rows.empty()) {
+@@ -1458,12 +1465,10 @@
+   // IDMap is a true batch mutation: key ownership is copied while one pending
+   // map lock is held, and its existing bounded commit threshold is preserved.
+   {
+-    native_write_profile::Timer timer(
+-        native_write_profile::Stage::kIdMapBatch);
+-    native_write_profile::add(
+-        native_write_profile::Counter::kIdMapBatchCalls);
+-    native_write_profile::add(
+-        native_write_profile::Counter::kIdMapBatchRows, rows.size());
++    native_write_profile::Timer timer(native_write_profile::Stage::kIdMapBatch);
++    native_write_profile::add(native_write_profile::Counter::kIdMapBatchCalls);
++    native_write_profile::add(native_write_profile::Counter::kIdMapBatchRows,
++                              rows.size());
+     std::vector<std::string_view> keys;
+     std::vector<uint64_t> doc_ids;
+     keys.reserve(rows.size());
+@@ -1474,8 +1479,8 @@
+     }
+     auto lane_results = id_map_->upsert_batch(keys, doc_ids);
+     if (lane_results.size() != rows.size()) {
+-      const auto error = Status::InternalError(
+-          "IDMap batch result cardinality mismatch");
++      const auto error =
++          Status::InternalError("IDMap batch result cardinality mismatch");
+       for (const auto &row : rows) {
+         results[row.input_index] = error;
+       }
+@@ -1492,14 +1497,12 @@
+     }
+   }
+ 
+-  // Scalar dispatch is field-typed; serialization/null handling remains in
+-  // the existing scalar indexers, whose WAL-free buffers are sealed in bulk.
++  // Prepared scalar encodings are built before the collection write lock.
++  // The indexer still owns RocksDB mutation and preserves its bounded buffers.
+   {
+     native_write_profile::Timer timer(
+         native_write_profile::Stage::kScalarBatch);
+     size_t scalar_rows = 0;
+-    // Traverse columns first, then rows. This avoids repeating schema/indexer
+-    // lookup for every Doc while retaining each field's exact typed encoding.
+     for (const auto &field : collection_schema_->forward_fields()) {
+       if (field->index_type() != IndexType::INVERT) {
+         continue;
+@@ -1517,19 +1520,89 @@
+         }
+         continue;
+       }
++
++      const PreparedScalarFieldBatch *prepared_field = nullptr;
++      if (prepared && input_offset <= prepared->input_count &&
++          docs.size() <= prepared->input_count - input_offset) {
++        for (const auto &candidate : prepared->scalar_fields) {
++          if (candidate.field_name == field->name()) {
++            prepared_field = &candidate;
++            break;
++          }
++        }
++      }
++
+       size_t field_rows = 0;
+-      for (const auto &row : rows) {
++      size_t row_index = 0;
++      while (row_index < rows.size()) {
++        const auto &row = rows[row_index];
+         if (!results[row.input_index].ok()) {
++          ++row_index;
+           continue;
+         }
+-        ++field_rows;
+-        auto status = insert_scalar_field(
+-            docs[row.input_index], field, indexer, row.segment_doc_id);
+-        if (!status.ok() && status.code() != StatusCode::ALREADY_EXISTS) {
+-          results[row.input_index] = status;
+-          native_write_profile::add(
+-              native_write_profile::Counter::kStagingBatchErrors);
+-        }
++        const PreparedScalarValue *prepared_value = nullptr;
++        const size_t prepared_index = input_offset + row.input_index;
++        if (prepared_field && prepared_index < prepared_field->rows.size() &&
++            prepared_field->rows[prepared_index].prepared) {
++          prepared_value = &prepared_field->rows[prepared_index];
++        }
++
++        if (!prepared_value) {
++          auto status = insert_scalar_field(docs[row.input_index], field,
++                                            indexer, row.segment_doc_id);
++          if (!status.ok() && status.code() != StatusCode::ALREADY_EXISTS) {
++            results[row.input_index] = status;
++            native_write_profile::add(
++                native_write_profile::Counter::kStagingBatchErrors);
++          }
++          ++field_rows;
++          ++row_index;
++          continue;
++        }
++
++        std::vector<uint32_t> ids;
++        std::vector<const PreparedScalarValue *> values;
++        std::vector<const Row *> batch_rows;
++        size_t next = row_index;
++        while (next < rows.size()) {
++          const auto &candidate_row = rows[next];
++          if (!results[candidate_row.input_index].ok()) {
++            break;
++          }
++          const size_t candidate_index =
++              input_offset + candidate_row.input_index;
++          if (!prepared_field ||
++              candidate_index >= prepared_field->rows.size() ||
++              !prepared_field->rows[candidate_index].prepared) {
++            break;
++          }
++          ids.push_back(candidate_row.segment_doc_id);
++          values.push_back(&prepared_field->rows[candidate_index]);
++          batch_rows.push_back(&candidate_row);
++          ++next;
++        }
++        auto lane_results = indexer->insert_prepared_batch(ids, values);
++        field_rows += batch_rows.size();
++        if (lane_results.size() != batch_rows.size()) {
++          const auto error = Status::InternalError(
++              "scalar prepared batch result cardinality mismatch: ",
++              field->name());
++          for (const auto *batch_row : batch_rows) {
++            results[batch_row->input_index] = error;
++            native_write_profile::add(
++                native_write_profile::Counter::kStagingBatchErrors);
++          }
++        } else {
++          for (size_t i = 0; i < lane_results.size(); ++i) {
++            if (!lane_results[i].ok() &&
++                lane_results[i].code() != StatusCode::ALREADY_EXISTS) {
++              results[batch_rows[i]->input_index] = lane_results[i];
++              native_write_profile::add(
++                  native_write_profile::Counter::kStagingBatchErrors);
++            }
++          }
++        }
++        row_index = next;
+       }
+       if (field_rows != 0) {
+         native_write_profile::add(
+@@ -1537,12 +1610,13 @@
+         scalar_rows += field_rows;
+       }
+     }
+-    native_write_profile::add(
+-        native_write_profile::Counter::kScalarBatchRows, scalar_rows);
+-  }
+-
+-  // FTS tokenization remains inherently serial, but each field receives one
+-  // structured batch and mutates its bulk term/position state under one guard.
++    native_write_profile::add(native_write_profile::Counter::kScalarBatchRows,
++                              scalar_rows);
++  }
++
++  // Tokenization and scalar canonical encoding are prepared outside the
++  // collection lock. Only bounded FTS term/position accumulation stays under
++  // the segment's single-writer guard.
+   std::vector<const Row *> fts_rows;
+   for (const auto &row : rows) {
+     if (results[row.input_index].ok()) {
+@@ -1550,33 +1624,57 @@
+     }
+   }
+   if (has_fts_ && !fts_rows.empty()) {
+-    native_write_profile::Timer timer(
+-        native_write_profile::Stage::kFtsBatch);
++    native_write_profile::Timer timer(native_write_profile::Stage::kFtsBatch);
+     for (const auto &field : collection_schema_->fts_fields()) {
+       std::vector<uint64_t> segment_doc_ids;
+-      std::vector<std::string> text_storage;
+       std::vector<std::string_view> texts;
++      std::vector<const fts::PreparedFtsValue *> prepared_values;
+       std::vector<const Row *> field_rows;
+       segment_doc_ids.reserve(fts_rows.size());
+-      text_storage.reserve(fts_rows.size());
++      texts.reserve(fts_rows.size());
++      prepared_values.reserve(fts_rows.size());
+       field_rows.reserve(fts_rows.size());
++
++      const PreparedFtsFieldBatch *prepared_field = nullptr;
++      if (prepared && input_offset <= prepared->input_count &&
++          docs.size() <= prepared->input_count - input_offset) {
++        for (const auto &candidate : prepared->fts_fields) {
++          if (candidate.field_name == field->name()) {
++            prepared_field = &candidate;
++            break;
++          }
++        }
++      }
++
+       for (const auto *row : fts_rows) {
+         if (!results[row->input_index].ok()) {
+           continue;
+         }
+-        auto value = docs[row->input_index].get<std::string>(field->name());
+-        if (value.has_value()) {
+-          segment_doc_ids.push_back(row->segment_doc_id);
+-          text_storage.emplace_back(std::move(value.value()));
+-          field_rows.push_back(row);
+-        }
+-      }
+-      if (text_storage.empty()) {
++        const size_t prepared_index = input_offset + row->input_index;
++        const fts::PreparedFtsValue *prepared_value = nullptr;
++        if (prepared_field && prepared_index < prepared_field->rows.size()) {
++          prepared_value = &prepared_field->rows[prepared_index];
++          if (prepared_value->prepared && !prepared_value->has_value) {
++            continue;
++          }
++        }
++        const std::string *text =
++            docs[row->input_index].get_ref_ptr<std::string>(field->name());
++        if ((!prepared_value || !prepared_value->prepared) && !text) {
++          continue;
++        }
++        segment_doc_ids.push_back(row->segment_doc_id);
++        texts.emplace_back(
++            text && (!prepared_value || !prepared_value->prepared)
++                ? std::string_view(*text)
++                : std::string_view{});
++        prepared_values.push_back(prepared_value && prepared_value->prepared
++                                      ? prepared_value
++                                      : nullptr);
++        field_rows.push_back(row);
++      }
++      if (segment_doc_ids.empty()) {
+         continue;
+-      }
+-      texts.reserve(text_storage.size());
+-      for (const auto &text : text_storage) {
+-        texts.emplace_back(text);
+       }
+       auto indexer = fts_indexer_->get(field->name());
+       if (!indexer) {
+@@ -1589,11 +1687,11 @@
+             native_write_profile::Counter::kStagingBatchErrors);
+         break;
+       }
+-      native_write_profile::add(
+-          native_write_profile::Counter::kFtsBatchCalls);
+-      native_write_profile::add(
+-          native_write_profile::Counter::kFtsBatchRows, texts.size());
+-      auto lane_results = indexer->insert_bulk_batch(segment_doc_ids, texts);
++      native_write_profile::add(native_write_profile::Counter::kFtsBatchCalls);
++      native_write_profile::add(native_write_profile::Counter::kFtsBatchRows,
++                                texts.size());
++      auto lane_results =
++          indexer->insert_bulk_batch(segment_doc_ids, texts, prepared_values);
+       if (lane_results.size() != field_rows.size()) {
+         const auto error = Status::InternalError(
+             "FTS batch result cardinality mismatch: ", field->name());
+@@ -1615,9 +1713,9 @@
+   }
+ 
+   // Structured vector dispatch is column-major and bounded. The current core
+-  // Index contract accepts one VectorData/doc_id, so backend adds remain serial;
+-  // the batch timer/counters make that limitation measurable rather than
+-  // implying vector math itself was vectorized.
++  // Index contract accepts one VectorData/doc_id, so backend adds remain
++  // serial; the batch timer/counters make that limitation measurable rather
++  // than implying vector math itself was vectorized.
+   {
+     native_write_profile::Timer timer(
+         native_write_profile::Stage::kVectorBatch);
+--- /dev/null
++++ b/src/db/index/segment/staging_prepared.h
+@@ -0,0 +1,52 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include <string>
++#include <vector>
++#include "db/index/column/fts_column/fts_prepared.h"
++
++namespace zvec {
++
++// Values prepared before taking CollectionImpl::write_mtx_. A row can be
++// unprepared when the bounded preparation budget is exhausted; the segment
++// then uses its existing synchronous path for that value.
++struct PreparedFtsFieldBatch {
++  std::string field_name;
++  std::vector<fts::PreparedFtsValue> rows;
++};
++
++struct PreparedScalarValue {
++  bool has_value{false};
++  bool prepared{false};
++  uint32_t array_length{0};
++  // Encoded scalar term, or encoded terms for an array value.
++  std::vector<std::string> terms;
++};
++
++struct PreparedScalarFieldBatch {
++  std::string field_name;
++  std::vector<PreparedScalarValue> rows;
++};
++
++struct PreparedStagingBatch {
++  size_t input_count{0};
++  std::vector<PreparedFtsFieldBatch> fts_fields;
++  std::vector<PreparedScalarFieldBatch> scalar_fields;
++};
++
++}  // namespace zvec
+--- /dev/null
++++ b/src/db/index/column/fts_column/fts_prepared.h
+@@ -0,0 +1,42 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++#pragma once
++
++#include <cstdint>
++#include <string>
++#include <vector>
++#include "db/index/column/fts_column/tokenizer/tokenizer.h"
++
++namespace zvec::fts {
++
++struct PreparedFtsTerm {
++  std::string term;
++  uint32_t position_offset{0};
++  uint32_t position_count{0};
++};
++
++struct PreparedFtsValue {
++  bool has_value{false};
++  bool prepared{false};
++  bool grouped{false};
++  uint32_t doc_length{0};
++  // Non-grouped prepared tokens are used when the batch memory budget is too
++  // small to retain both the tokens and grouped term/position representation.
++  std::vector<Token> tokens;
++  std::vector<PreparedFtsTerm> terms;
++  std::vector<uint32_t> positions;
++};
++
++}  // namespace zvec::fts
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -25,6 +25,7 @@
+ #include <zvec/db/schema.h>
+ #include <zvec/db/status.h>
+ #include "db/common/rocksdb_context.h"
++#include "db/index/column/fts_column/fts_prepared.h"
+ #include "db/index/column/fts_column/fts_types.h"
+ #include "iterator/fts_doc_iterator.h"
+ #include "tokenizer/tokenizer_factory.h"
+@@ -164,11 +165,18 @@
+    */
+   Result<void> insert(uint64_t seg_doc_id, const std::string &text);
+ 
+-  // Tokenizes and accumulates a bounded ordered fresh-build batch in one
+-  // single-writer entry; tokenization remains serial.
++  // Accumulates a bounded fresh-build batch in one single-writer entry. The
++  // direct overload tokenizes serially; staged callers can pass prepared
++  // groups.
+   std::vector<Status> insert_bulk_batch(
+       const std::vector<uint64_t> &seg_doc_ids,
+       const std::vector<std::string_view> &texts);
++
++  // Prepared values are aligned with ids; nullptr entries use the text input.
++  std::vector<Status> insert_bulk_batch(
++      const std::vector<uint64_t> &seg_doc_ids,
++      const std::vector<std::string_view> &texts,
++      const std::vector<const PreparedFtsValue *> &prepared_values);
+ 
+   /*! Flush in-memory statistics to RocksDB (called before segment dump)
+    *  \return Result<void> on success, or Status on failure
+@@ -236,7 +244,11 @@
+   Result<void> bulk_finish();
+ 
+   Result<void> insert_bulk_one(uint64_t seg_doc_id,
+-                               const std::string &text);
++                               const std::vector<Token> &tokens,
++                               std::vector<uint32_t> &order);
++  Result<void> insert_bulk_grouped_one(uint64_t seg_doc_id,
++                                       const PreparedFtsValue &value);
++  Result<void> finish_bulk_doc(uint32_t doc_len);
+ 
+   struct BulkEntry {
+     uint32_t doc_id;
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -847,10 +847,20 @@
+ std::vector<Status> FtsColumnIndexer::insert_bulk_batch(
+     const std::vector<uint64_t> &seg_doc_ids,
+     const std::vector<std::string_view> &texts) {
+-  if (seg_doc_ids.size() != texts.size()) {
+-    return {Status::InvalidArgument("FTS bulk batch size mismatch: ids=",
+-                                    seg_doc_ids.size(), " texts=",
+-                                    texts.size())};
++  std::vector<const PreparedFtsValue *> prepared_values(seg_doc_ids.size(),
++                                                        nullptr);
++  return insert_bulk_batch(seg_doc_ids, texts, prepared_values);
++}
++
++std::vector<Status> FtsColumnIndexer::insert_bulk_batch(
++    const std::vector<uint64_t> &seg_doc_ids,
++    const std::vector<std::string_view> &texts,
++    const std::vector<const PreparedFtsValue *> &prepared_values) {
++  if (seg_doc_ids.size() != texts.size() ||
++      seg_doc_ids.size() != prepared_values.size()) {
++    return {Status::InvalidArgument(
++        "FTS bulk batch size mismatch: ids=", seg_doc_ids.size(),
++        " texts=", texts.size(), " prepared=", prepared_values.size())};
+   }
+   std::vector<Status> results;
+   results.reserve(seg_doc_ids.size());
+@@ -859,34 +869,48 @@
+   // unsynchronized bulk accumulators. Guard the whole structured lane call.
+   static thread_local bool insert_bulk_active = false;
+   if (insert_bulk_active) {
+-    results.assign(seg_doc_ids.size(), Status::InternalError(
+-        "FtsColumnIndexer::insert_bulk_batch re-entered concurrently "
+-        "(single-writer contract violated). field=", field_name_));
++    results.assign(
++        seg_doc_ids.size(),
++        Status::InternalError(
++            "FtsColumnIndexer::insert_bulk_batch re-entered concurrently "
++            "(single-writer contract violated). field=",
++            field_name_));
+     return results;
+   }
+   struct BulkGuard {
+     bool &flag;
+-    ~BulkGuard() { flag = false; }
++    ~BulkGuard() {
++      flag = false;
++    }
+   } bulk_guard{insert_bulk_active};
+   insert_bulk_active = true;
+ #endif
++  std::vector<uint32_t> order;
++  std::vector<Token> local_tokens;
+   for (size_t i = 0; i < seg_doc_ids.size(); ++i) {
+-    std::string text(texts[i]);
+-    auto status = insert_bulk_one(seg_doc_ids[i], text);
++    const auto *prepared = prepared_values[i];
++    Result<void> status;
++    if (!prepared || !prepared->prepared) {
++      local_tokens = tokenizer_pipeline_->process(std::string(texts[i]));
++      status = insert_bulk_one(seg_doc_ids[i], local_tokens, order);
++    } else if (prepared->grouped) {
++      status = insert_bulk_grouped_one(seg_doc_ids[i], *prepared);
++    } else {
++      status = insert_bulk_one(seg_doc_ids[i], prepared->tokens, order);
++    }
+     results.push_back(status ? Status::OK() : status.error());
+   }
+   return results;
+ }
+ 
+ Result<void> FtsColumnIndexer::insert_bulk_one(uint64_t seg_doc_id,
+-                                               const std::string &text) {
+-  std::vector<Token> tokens = tokenizer_pipeline_->process(text);
++                                               const std::vector<Token> &tokens,
++                                               std::vector<uint32_t> &order) {
+   const uint32_t doc_len = static_cast<uint32_t>(tokens.size());
+ 
+-  // Tokenization is inherently per document; term accumulation below mutates
+-  // the shared lane state directly under insert_bulk_batch's single-writer
+-  // guard rather than re-entering the single-row API.
+-  std::vector<uint32_t> order(tokens.size());
++  // Tokenization may be prepared outside the collection lock. Reuse this
++  // batch-local order buffer so term grouping does not allocate per document.
++  order.resize(tokens.size());
+   for (uint32_t i = 0; i < tokens.size(); ++i) {
+     order[i] = i;
+   }
+@@ -919,11 +943,46 @@
+       bulk_positions_.push_back(tokens[order[k]].position);
+     }
+     entries.push_back(entry);
+-    bulk_est_bytes_ += term.size() + sizeof(BulkEntry) +
+-                       tf * sizeof(uint32_t) + (entries.size() == 1 ? 64 : 0);
++    bulk_est_bytes_ += term.size() + sizeof(BulkEntry) + tf * sizeof(uint32_t) +
++                       (entries.size() == 1 ? 64 : 0);
+     begin = end;
+   }
+ 
++  return finish_bulk_doc(doc_len);
++}
++
++Result<void> FtsColumnIndexer::insert_bulk_grouped_one(
++    uint64_t seg_doc_id, const PreparedFtsValue &value) {
++  for (const auto &term : value.terms) {
++    if (term.position_count == 0 ||
++        term.position_offset > value.positions.size() ||
++        term.position_count > value.positions.size() - term.position_offset) {
++      return tl::make_unexpected(Status::InternalError(
++          "invalid prepared FTS position range. field=", field_name_));
++    }
++  }
++
++  const uint32_t doc_id_32 = static_cast<uint32_t>(seg_doc_id);
++  for (const auto &term : value.terms) {
++    auto &entries = bulk_terms_[term.term];
++    BulkEntry entry;
++    entry.doc_id = doc_id_32;
++    entry.tf = term.position_count;
++    entry.doc_len = value.doc_length;
++    entry.pos_off = static_cast<uint32_t>(bulk_positions_.size());
++    entry.pos_cnt = term.position_count;
++    const auto first = value.positions.begin() + term.position_offset;
++    const auto last = first + term.position_count;
++    bulk_positions_.insert(bulk_positions_.end(), first, last);
++    entries.push_back(entry);
++    bulk_est_bytes_ += term.term.size() + sizeof(BulkEntry) +
++                       term.position_count * sizeof(uint32_t) +
++                       (entries.size() == 1 ? 64 : 0);
++  }
++  return finish_bulk_doc(value.doc_length);
++}
++
++Result<void> FtsColumnIndexer::finish_bulk_doc(uint32_t doc_len) {
+   const uint64_t new_total_docs =
+       total_docs_.fetch_add(1, std::memory_order_relaxed) + 1;
+   const uint64_t new_total_tokens =
+@@ -933,12 +992,10 @@
+   }
+   if (doc_len > 0) {
+     uint32_t cur = min_doc_len_.load(std::memory_order_relaxed);
+-    while (doc_len < cur &&
+-           !min_doc_len_.compare_exchange_weak(cur, doc_len,
+-                                               std::memory_order_relaxed)) {
+-    }
+-  }
+-
++    while (doc_len < cur && !min_doc_len_.compare_exchange_weak(
++                                cur, doc_len, std::memory_order_relaxed)) {
++    }
++  }
+   if (bulk_est_bytes_ > kBulkBudgetBytes) {
+     return bulk_spill();
+   }
+@@ -949,8 +1006,7 @@
+   if (bulk_terms_.empty()) {
+     return {};
+   }
+-  native_write_profile::Timer timer(
+-      native_write_profile::Stage::kFtsSpill);
++  native_write_profile::Timer timer(native_write_profile::Stage::kFtsSpill);
+   native_write_profile::add(native_write_profile::Counter::kFtsSpillCalls);
+   std::error_code ec;
+   std::filesystem::create_directories(bulk_spill_dir_, ec);
+@@ -959,8 +1015,8 @@
+         "FtsColumnIndexer bulk spill: cannot create run dir. field=",
+         field_name_, " err=", ec.message()));
+   }
+-  const std::string run_path = bulk_spill_dir_ + "/run_" +
+-                               std::to_string(bulk_run_seq_++) + ".bin";
++  const std::string run_path =
++      bulk_spill_dir_ + "/run_" + std::to_string(bulk_run_seq_++) + ".bin";
+   std::FILE *out = std::fopen(run_path.c_str(), "wb");
+   if (!out) {
+     return tl::make_unexpected(Status::InternalError(
+--- a/src/db/index/column/inverted_column/inverted_column_indexer.h
++++ b/src/db/index/column/inverted_column/inverted_column_indexer.h
+@@ -22,6 +22,7 @@
+ #include "db/common/rocksdb_context.h"
+ #include "inverted_codec.h"
+ #include "inverted_doc_range.h"
++#include "db/index/segment/staging_prepared.h"
+ #include "inverted_search_result.h"
+ 
+ 
+@@ -149,9 +150,16 @@
+    */
+   Status insert(uint32_t id, const std::string &value);
+   // Batch variant used by the reduce path: same Merge operands/order as
+-  // repeated `insert(id, value)`, written in a single WriteBatch. Research-only.
++  // repeated `insert(id, value)`, written in a single WriteBatch.
++  // Research-only.
+   Status insert_batch(const std::vector<uint32_t> &ids,
+                       const std::vector<std::string> &values);
++
++  // Fresh-staging batch of already encoded scalar or array values. Array terms
++  // and lengths are committed together in bounded WriteBatches.
++  std::vector<Status> insert_prepared_batch(
++      const std::vector<uint32_t> &ids,
++      const std::vector<const PreparedScalarValue *> &values);
+ 
+ 
+   /*!
+--- a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
++++ b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+@@ -188,6 +188,231 @@
+ }
+ 
+ 
++std::vector<Status> InvertedColumnIndexer::insert_prepared_batch(
++    const std::vector<uint32_t> &ids,
++    const std::vector<const PreparedScalarValue *> &values) {
++  if (ids.size() != values.size()) {
++    return {Status::InvalidArgument("prepared insert batch size mismatch")};
++  }
++  std::vector<Status> results(ids.size(), Status::OK());
++  if (read_only_) {
++    std::fill(results.begin(), results.end(), Status::PermissionDenied());
++    return results;
++  }
++  if (ids.empty()) {
++    return results;
++  }
++  for (const auto *value : values) {
++    if (!value || !value->prepared) {
++      std::fill(
++          results.begin(), results.end(),
++          Status::InvalidArgument("prepared insert batch has fallback value"));
++      return results;
++    }
++  }
++
++  if (!field_.is_array_type() && bulk_buffering_) {
++    for (size_t i = 0; i < ids.size(); ++i) {
++      const auto &value = *values[i];
++      if (!value.has_value) {
++        auto status = flush_bulk_buffer();
++        if (!status.ok()) {
++          std::fill(results.begin() + i, results.end(), status);
++          return results;
++        }
++        results[i] = insert_null(ids[i]);
++        continue;
++      }
++      if (value.terms.size() != 1) {
++        results[i] = Status::InvalidArgument(
++            "prepared scalar must contain exactly one term");
++        continue;
++      }
++      bulk_terms_.emplace_back(ids[i], value.terms.front());
++      if (cf_reversed_terms_) {
++        bulk_reversed_.emplace_back(ids[i], value.terms.front());
++      }
++      if (bulk_terms_.size() >= kBulkBufferEntries) {
++        results[i] = flush_bulk_buffer();
++      }
++    }
++    return results;
++  }
++
++  constexpr size_t kArrayBatchOps = 1024;
++  constexpr size_t kArrayBatchBytes = 4U * 1024U * 1024U;
++  rocksdb::WriteBatch batch;
++  std::vector<size_t> pending_rows;
++  size_t pending_ops = 0;
++  size_t pending_bytes = 0;
++  uint32_t batch_max_id = 0;
++  bool have_batch_max_id = false;
++
++  auto flush = [&]() -> Status {
++    if (pending_rows.empty()) {
++      return Status::OK();
++    }
++    const auto status = ctx_.db_->Write(ctx_.write_opts_, &batch);
++    if (!status.ok()) {
++      const auto error = Status::InternalError();
++      for (size_t row : pending_rows) {
++        results[row] = error;
++      }
++      return error;
++    }
++    if (have_batch_max_id) {
++      update_max_id(batch_max_id);
++    }
++    batch.Clear();
++    pending_rows.clear();
++    pending_ops = 0;
++    pending_bytes = 0;
++    batch_max_id = 0;
++    have_batch_max_id = false;
++    return Status::OK();
++  };
++
++  for (size_t i = 0; i < ids.size(); ++i) {
++    const auto &value = *values[i];
++    if (!value.has_value) {
++      auto status = flush();
++      if (!status.ok()) {
++        std::fill(results.begin() + i, results.end(), status);
++        return results;
++      }
++      results[i] = insert_null(ids[i]);
++      continue;
++    }
++    if (!field_.is_array_type()) {
++      if (value.terms.size() != 1) {
++        results[i] = Status::InvalidArgument(
++            "prepared scalar must contain exactly one term");
++        continue;
++      }
++      const std::string encoded_id = std::string{1}.append(
++          reinterpret_cast<const char *>(&ids[i]), sizeof(uint32_t));
++      batch.SetSavePoint();
++      auto status = batch.Merge(cf_terms_, value.terms.front(), encoded_id);
++      if (!status.ok()) {
++        const auto rollback = batch.RollbackToSavePoint();
++        if (!rollback.ok()) {
++          const auto error = Status::InternalError(
++              "scalar batch rollback failed: ", rollback.ToString());
++          for (const size_t row : pending_rows) {
++            results[row] = error;
++          }
++          std::fill(results.begin() + i, results.end(), error);
++          return results;
++        }
++        results[i] = Status::InternalError();
++        continue;
++      }
++      size_t row_ops = 1;
++      size_t row_bytes = value.terms.front().size() + encoded_id.size();
++      if (cf_reversed_terms_) {
++        status = batch.Merge(cf_reversed_terms_,
++                             encode_reversed(value.terms.front()), encoded_id);
++        if (!status.ok()) {
++          const auto rollback = batch.RollbackToSavePoint();
++          if (!rollback.ok()) {
++            const auto error = Status::InternalError(
++                "scalar batch rollback failed: ", rollback.ToString());
++            for (const size_t row : pending_rows) {
++              results[row] = error;
++            }
++            std::fill(results.begin() + i, results.end(), error);
++            return results;
++          }
++          results[i] = Status::InternalError();
++          continue;
++        }
++        ++row_ops;
++        row_bytes += value.terms.front().size() + encoded_id.size();
++      }
++      batch.PopSavePoint();
++      pending_ops += row_ops;
++      pending_bytes += row_bytes;
++      pending_rows.push_back(i);
++    } else {
++      if (!cf_array_len_) {
++        results[i] = Status::InternalError(
++            "array length index is unavailable for ", field_.name());
++        continue;
++      }
++      size_t row_ops = value.terms.size() + 1;
++      size_t row_bytes = 0;
++      for (const auto &term : value.terms) {
++        row_bytes += term.size();
++      }
++      const size_t encoded_id_size = 1 + sizeof(uint32_t);
++      row_bytes += row_ops * encoded_id_size + sizeof(uint32_t);
++      if (!pending_rows.empty() &&
++          (pending_ops + row_ops > kArrayBatchOps ||
++           pending_bytes + row_bytes > kArrayBatchBytes)) {
++        auto status = flush();
++        if (!status.ok()) {
++          std::fill(results.begin() + i, results.end(), status);
++          return results;
++        }
++      }
++
++      const std::string encoded_id = std::string{1}.append(
++          reinterpret_cast<const char *>(&ids[i]), sizeof(uint32_t));
++      batch.SetSavePoint();
++      bool row_ok = true;
++      for (const auto &term : value.terms) {
++        const auto status = batch.Merge(cf_terms_, term, encoded_id);
++        if (!status.ok()) {
++          row_ok = false;
++          break;
++        }
++      }
++      const uint32_t length = value.array_length;
++      const std::string encoded_length = InvertedIndexCodec::Encode(
++          std::string_view(reinterpret_cast<const char *>(&length),
++                           sizeof(length)),
++          DataType::UINT32);
++      if (row_ok) {
++        row_ok = batch.Merge(cf_array_len_, encoded_length, encoded_id).ok();
++      }
++      if (!row_ok) {
++        const auto rollback = batch.RollbackToSavePoint();
++        if (!rollback.ok()) {
++          const auto error = Status::InternalError(
++              "array batch rollback failed: ", rollback.ToString());
++          for (const size_t row : pending_rows) {
++            results[row] = error;
++          }
++          std::fill(results.begin() + i, results.end(), error);
++          return results;
++        }
++        results[i] = Status::InternalError();
++        continue;
++      }
++      batch.PopSavePoint();
++      pending_rows.push_back(i);
++      pending_ops += row_ops;
++      pending_bytes += row_bytes;
++    }
++    if (ids[i] > batch_max_id || !have_batch_max_id) {
++      batch_max_id = ids[i];
++      have_batch_max_id = true;
++    }
++    if (pending_ops >= kArrayBatchOps || pending_bytes >= kArrayBatchBytes) {
++      auto status = flush();
++      if (!status.ok()) {
++        std::fill(results.begin() + i + 1, results.end(), status);
++        return results;
++      }
++    }
++  }
++  auto status = flush();
++  if (!status.ok()) {
++    return results;
++  }
++  return results;
++}
++
+ Status InvertedColumnIndexer::insert(uint32_t id, bool value) {
+   if (read_only_) {
+     return Status::PermissionDenied();
+--- a/src/include/zvec/db/doc.h
++++ b/src/include/zvec/db/doc.h
+@@ -254,6 +254,15 @@
+     } catch (const std::bad_variant_access &) {
+       throw std::runtime_error("Field '" + field_name + "' type mismatch");
+     }
++  }
++
++  // Non-throwing lookup for hot paths that can treat absent, null, or
++  // mismatched values uniformly. Unlike get(), this does not copy containers.
++  template <typename T>
++  const T *get_ref_ptr(const std::string &field_name) const {
++    static_assert(is_valid_type_v<T>, "Unsupported type");
++    auto it = fields_.find(field_name);
++    return it == fields_.end() ? nullptr : std::get_if<T>(&it->second);
+   }
+ 
+   void remove(const std::string &field_name) {
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -2083,19 +2083,21 @@
+       zvec_field_schema_create("id", ZVEC_DATA_TYPE_INT64, false, 0);
+   zvec_field_schema_t *content_field =
+       zvec_field_schema_create("content", ZVEC_DATA_TYPE_STRING, false, 0);
+-  zvec_field_schema_t *embedding_field =
+-      zvec_field_schema_create("embedding", ZVEC_DATA_TYPE_VECTOR_FP32,
+-                               false, 4);
++  zvec_field_schema_t *embedding_field = zvec_field_schema_create(
++      "embedding", ZVEC_DATA_TYPE_VECTOR_FP32, false, 4);
++  zvec_field_schema_t *array_field = zvec_field_schema_create(
++      "array_tags", ZVEC_DATA_TYPE_ARRAY_INT32, false, 0);
+   TEST_ASSERT(schema && fts_params && scalar_params && hnsw_params &&
+-              id_field && content_field && embedding_field);
++              id_field && content_field && embedding_field && array_field);
+   if (!schema || !fts_params || !scalar_params || !hnsw_params || !id_field ||
+-      !content_field || !embedding_field || !marker_file) {
++      !content_field || !embedding_field || !array_field || !marker_file) {
+     if (fts_params) zvec_index_params_destroy(fts_params);
+     if (scalar_params) zvec_index_params_destroy(scalar_params);
+     if (hnsw_params) zvec_index_params_destroy(hnsw_params);
+     if (id_field) zvec_field_schema_destroy(id_field);
+     if (content_field) zvec_field_schema_destroy(content_field);
+     if (embedding_field) zvec_field_schema_destroy(embedding_field);
++    if (array_field) zvec_field_schema_destroy(array_field);
+     if (schema) zvec_collection_schema_destroy(schema);
+     cleanup_temp_directory(root);
+     TEST_END();
+@@ -2105,26 +2107,33 @@
+   zvec_index_params_set_hnsw_params(hnsw_params, 16, 100);
+   zvec_field_schema_set_index_params(content_field, fts_params);
+   zvec_field_schema_set_index_params(id_field, scalar_params);
++  zvec_field_schema_set_index_params(array_field, scalar_params);
+   zvec_field_schema_set_index_params(embedding_field, hnsw_params);
+   TEST_ASSERT(zvec_collection_schema_add_field(schema, id_field) == ZVEC_OK);
+-  TEST_ASSERT(zvec_collection_schema_add_field(schema, content_field) == ZVEC_OK);
+-  TEST_ASSERT(zvec_collection_schema_add_field(schema, embedding_field) == ZVEC_OK);
+-  TEST_ASSERT(zvec_collection_schema_set_max_doc_count_per_segment(schema, 1000) ==
++  TEST_ASSERT(zvec_collection_schema_add_field(schema, content_field) ==
+               ZVEC_OK);
++  TEST_ASSERT(zvec_collection_schema_add_field(schema, embedding_field) ==
++              ZVEC_OK);
++  TEST_ASSERT(zvec_collection_schema_add_field(schema, array_field) == ZVEC_OK);
++  TEST_ASSERT(zvec_collection_schema_set_max_doc_count_per_segment(
++                  schema, 1000) == ZVEC_OK);
+   zvec_field_schema_destroy(id_field);
+   zvec_field_schema_destroy(content_field);
+   zvec_field_schema_destroy(embedding_field);
++  zvec_field_schema_destroy(array_field);
+   zvec_index_params_destroy(fts_params);
+   zvec_index_params_destroy(scalar_params);
+   zvec_index_params_destroy(hnsw_params);
+ 
+   zvec_collection_options_t *options = zvec_collection_options_create();
+   TEST_ASSERT(options != NULL);
+-  TEST_ASSERT(zvec_collection_options_set_enable_wal(options, false) == ZVEC_OK);
+-  TEST_ASSERT(zvec_collection_options_set_fresh_staging(options, root) == ZVEC_OK);
++  TEST_ASSERT(zvec_collection_options_set_enable_wal(options, false) ==
++              ZVEC_OK);
++  TEST_ASSERT(zvec_collection_options_set_fresh_staging(options, root) ==
++              ZVEC_OK);
+   zvec_collection_t *collection = NULL;
+   TEST_ASSERT(zvec_collection_create_and_open(collection_path, schema, options,
+-                                               &collection) == ZVEC_OK);
++                                              &collection) == ZVEC_OK);
+   TEST_ASSERT(collection != NULL);
+   if (collection) {
+     const char *texts[] = {
+@@ -2138,11 +2147,16 @@
+     zvec_doc_t *docs[3];
+     for (int i = 0; i < 3; ++i) {
+       docs[i] = zvec_doc_create();
+-      zvec_doc_set_pk(docs[i], i == 0 ? "fts_pk_1" :
+-                                      i == 1 ? "fts_pk_2" : "fts_pk_3");
++      zvec_doc_set_pk(docs[i], i == 0   ? "fts_pk_1"
++                               : i == 1 ? "fts_pk_2"
++                                        : "fts_pk_3");
+       int64_t id = i + 1;
+       zvec_doc_add_field_by_value(docs[i], "id", ZVEC_DATA_TYPE_INT64, &id,
+                                   sizeof(id));
++      const int32_t tags[] = {i + 1, 99};
++      zvec_doc_add_field_by_value(docs[i], "array_tags",
++                                  ZVEC_DATA_TYPE_ARRAY_INT32, tags,
++                                  sizeof(tags));
+       zvec_doc_add_field_by_value(docs[i], "content", ZVEC_DATA_TYPE_STRING,
+                                   texts[i], strlen(texts[i]));
+       zvec_doc_add_field_by_value(docs[i], "embedding",
+@@ -2173,7 +2187,7 @@
+   cleanup_temp_directory(ordinary_path);
+   zvec_collection_t *ordinary_writer = NULL;
+   TEST_ASSERT(zvec_collection_create_and_open(ordinary_path, schema, NULL,
+-                                               &ordinary_writer) == ZVEC_OK);
++                                              &ordinary_writer) == ZVEC_OK);
+   if (ordinary_writer) {
+     const char *ordinary_texts[] = {
+         "machine learning is fun",
+@@ -2188,24 +2202,27 @@
+     zvec_doc_t *ordinary_docs[3];
+     for (int i = 0; i < 3; ++i) {
+       ordinary_docs[i] = zvec_doc_create();
+-      zvec_doc_set_pk(ordinary_docs[i], i == 0 ? "fts_pk_1" :
+-                                                i == 1 ? "fts_pk_2" : "fts_pk_3");
++      zvec_doc_set_pk(ordinary_docs[i], i == 0   ? "fts_pk_1"
++                                        : i == 1 ? "fts_pk_2"
++                                                 : "fts_pk_3");
+       int64_t id = i + 1;
+       zvec_doc_add_field_by_value(ordinary_docs[i], "id", ZVEC_DATA_TYPE_INT64,
+                                   &id, sizeof(id));
++      const int32_t tags[] = {i + 1, 99};
++      zvec_doc_add_field_by_value(ordinary_docs[i], "array_tags",
++                                  ZVEC_DATA_TYPE_ARRAY_INT32, tags,
++                                  sizeof(tags));
+       zvec_doc_add_field_by_value(ordinary_docs[i], "content",
+                                   ZVEC_DATA_TYPE_STRING, ordinary_texts[i],
+                                   strlen(ordinary_texts[i]));
+-      zvec_doc_add_field_by_value(ordinary_docs[i], "embedding",
+-                                  ZVEC_DATA_TYPE_VECTOR_FP32,
+-                                  ordinary_vectors[i],
+-                                  sizeof(ordinary_vectors[i]));
++      zvec_doc_add_field_by_value(
++          ordinary_docs[i], "embedding", ZVEC_DATA_TYPE_VECTOR_FP32,
++          ordinary_vectors[i], sizeof(ordinary_vectors[i]));
+     }
+     size_t ordinary_success = 0;
+     size_t ordinary_errors = 0;
+     TEST_ASSERT(zvec_collection_insert(
+-                    ordinary_writer,
+-                    (const zvec_doc_t **)ordinary_docs, 3,
++                    ordinary_writer, (const zvec_doc_t **)ordinary_docs, 3,
+                     &ordinary_success, &ordinary_errors) == ZVEC_OK);
+     TEST_ASSERT(ordinary_success == 3 && ordinary_errors == 0);
+     TEST_ASSERT(zvec_collection_flush(ordinary_writer) == ZVEC_OK);
+@@ -2217,7 +2234,8 @@
+ 
+   zvec_collection_options_t *read_options = zvec_collection_options_create();
+   TEST_ASSERT(read_options != NULL);
+-  TEST_ASSERT(zvec_collection_options_set_read_only(read_options, true) == ZVEC_OK);
++  TEST_ASSERT(zvec_collection_options_set_read_only(read_options, true) ==
++              ZVEC_OK);
+   zvec_collection_t *published = NULL;
+   zvec_collection_t *ordinary = NULL;
+   TEST_ASSERT(zvec_collection_open(collection_path, read_options, &published) ==
+@@ -2236,8 +2254,8 @@
+     zvec_fts_destroy(fts);
+     zvec_doc_t **results = NULL;
+     size_t result_count = 0;
+-    TEST_ASSERT(zvec_collection_query(published, query, &results, &result_count) ==
+-                ZVEC_OK);
++    TEST_ASSERT(zvec_collection_query(published, query, &results,
++                                      &result_count) == ZVEC_OK);
+     TEST_ASSERT(result_count == 2);
+     const size_t staged_fts_count = result_count;
+     zvec_docs_free(results, result_count);
+@@ -2248,6 +2266,28 @@
+     TEST_ASSERT(result_count == staged_fts_count);
+     zvec_docs_free(results, result_count);
+     zvec_vector_query_destroy(query);
++
++    zvec_vector_query_t *phrase_query = zvec_vector_query_create();
++    TEST_ASSERT(phrase_query != NULL);
++    zvec_vector_query_set_field_name(phrase_query, "content");
++    zvec_vector_query_set_topk(phrase_query, 10);
++    zvec_fts_t *phrase_fts = zvec_fts_create();
++    zvec_fts_set_query_string(phrase_fts, "\"machine learning\"");
++    TEST_ASSERT(zvec_vector_query_set_fts(phrase_query, phrase_fts) == ZVEC_OK);
++    zvec_fts_destroy(phrase_fts);
++    results = NULL;
++    result_count = 0;
++    TEST_ASSERT(zvec_collection_query(published, phrase_query, &results,
++                                      &result_count) == ZVEC_OK);
++    TEST_ASSERT(result_count == 1);
++    zvec_docs_free(results, result_count);
++    results = NULL;
++    result_count = 0;
++    TEST_ASSERT(zvec_collection_query(ordinary, phrase_query, &results,
++                                      &result_count) == ZVEC_OK);
++    TEST_ASSERT(result_count == 1);
++    zvec_docs_free(results, result_count);
++    zvec_vector_query_destroy(phrase_query);
+ 
+     // Structured batch parity covers scalar filtering and vector lookup after
+     // the staged FTS seal.
+@@ -2267,9 +2307,9 @@
+     const size_t staged_vector_count = result_count;
+     for (size_t i = 0; i < result_count; ++i) {
+       int64_t id = 0;
+-      TEST_ASSERT(zvec_doc_get_field_value_basic(
+-                      results[i], "id", ZVEC_DATA_TYPE_INT64, &id,
+-                      sizeof(id)) == ZVEC_OK);
++      TEST_ASSERT(zvec_doc_get_field_value_basic(results[i], "id",
++                                                 ZVEC_DATA_TYPE_INT64, &id,
++                                                 sizeof(id)) == ZVEC_OK);
+       TEST_ASSERT(id > 1);
+     }
+     zvec_docs_free(results, result_count);
+@@ -2280,6 +2320,34 @@
+     TEST_ASSERT(result_count == staged_vector_count);
+     zvec_docs_free(results, result_count);
+     zvec_vector_query_destroy(vector_query);
++
++    zvec_vector_query_t *array_query = zvec_vector_query_create();
++    TEST_ASSERT(array_query != NULL);
++    zvec_vector_query_set_field_name(array_query, "embedding");
++    zvec_vector_query_set_query_vector(array_query, query_vector,
++                                       sizeof(query_vector));
++    zvec_vector_query_set_topk(array_query, 10);
++    zvec_vector_query_set_filter(array_query, "array_tags contain_any (2)");
++    results = NULL;
++    result_count = 0;
++    TEST_ASSERT(zvec_collection_query(published, array_query, &results,
++                                      &result_count) == ZVEC_OK);
++    TEST_ASSERT(result_count == 1);
++    if (result_count == 1) {
++      int64_t id = 0;
++      TEST_ASSERT(zvec_doc_get_field_value_basic(results[0], "id",
++                                                 ZVEC_DATA_TYPE_INT64, &id,
++                                                 sizeof(id)) == ZVEC_OK);
++      TEST_ASSERT(id == 2);
++    }
++    zvec_docs_free(results, result_count);
++    results = NULL;
++    result_count = 0;
++    TEST_ASSERT(zvec_collection_query(ordinary, array_query, &results,
++                                      &result_count) == ZVEC_OK);
++    TEST_ASSERT(result_count == 1);
++    zvec_docs_free(results, result_count);
++    zvec_vector_query_destroy(array_query);
+ 
+     const char *keys[] = {"fts_pk_1", "fts_pk_2", "fts_pk_3"};
+     zvec_doc_t **fetched = NULL;
