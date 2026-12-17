@@ -1,0 +1,17 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index a04b91c..a393afe 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -604,6 +604,12 @@ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+       native_write_profile::Stage::kScalarPrepare);
+ 
+   for (const auto &field : schema->forward_fields()) {
++    // Only scalar fields with an INVERT index consume prepared scalar
++    // encodings in staging dispatch. Preparing forward-only/FTS/vector
++    // metadata fields here encoded values that were never used.
++    if (field->index_type() != IndexType::INVERT) {
++      continue;
++    }
+     if (docs.size() > (kStagingPreparedBytesLimit - prepared_bytes) /
+                           sizeof(PreparedScalarValue)) {
+       continue;
