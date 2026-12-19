@@ -21,7 +21,7 @@ import time
 import traceback
 
 ROOT = pathlib.Path(__file__).resolve().parents[4]
-BIN = ROOT / "rust/target/release/zg"
+BIN = ROOT / "target/release/zg"
 OPS = ROOT / "benchmarks/harness-v2/operations/index-finalize"
 WORK = ROOT / ".tmp/ifq"
 BASE = WORK / "base"

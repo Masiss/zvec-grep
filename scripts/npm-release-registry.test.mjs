@@ -27,7 +27,7 @@ const entry = {
   version: "0.0.1",
   integrity: "sha512-verified-tarball",
 };
-const projectLicense = await readFile(new URL("../../LICENSE", import.meta.url), "utf8");
+const projectLicense = await readFile(new URL("../LICENSE", import.meta.url), "utf8");
 
 test("release fixtures do not write to an inherited Actions summary", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "zg-release-summary-"));

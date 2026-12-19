@@ -4,7 +4,7 @@
 # three incremental GC passes, and compares the top-5 paths before/after.
 #
 # Usage:
-#   ZG_BIN=/path/to/zg rust/scripts/gc-real-corpus-parity.sh <workspace> [workdir]
+#   ZG_BIN=/path/to/zg scripts/gc-real-corpus-parity.sh <workspace> [workdir]
 #
 # The script is a local acceptance check, not part of the default CI matrix.
 set -euo pipefail

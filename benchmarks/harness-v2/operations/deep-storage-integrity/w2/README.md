@@ -4,7 +4,7 @@ Verdict: **PARTIAL**. RocksDB `VerifyChecksum` detects SST/metadata corruption.
 The current Proxima mmap writer leaves HNSW data segments with zero CRC and
 `content_crc=0`, so HNSW bit flips and tail truncation are not detected.
 
-See `rust/docs/deep-storage-integrity-w2.md` for the full result and W3 gate.
+See `docs/deep-storage-integrity-w2.md` for the full result and W3 gate.
 
 ## Build
 

@@ -52,7 +52,7 @@ def check_provenance(repo: Path) -> dict:
         fail(f"missing required commits: {missing}")
     source = "\n".join(
         path.read_text(errors="replace")
-        for path in (repo / "rust/crates/zg-engine/src").rglob("*.rs")
+        for path in (repo / "crates/zg-engine/src").rglob("*.rs")
     )
     if "ZVEC_GREP_E7_" in source:
         fail("E7 experiment environment hooks leak into production source")

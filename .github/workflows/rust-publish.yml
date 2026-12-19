@@ -108,7 +108,7 @@ jobs:
           NODE
       - name: Validate the manifest and release ref
         id: version
-        working-directory: rust
+        working-directory: .
         env:
           PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
           RELEASE_REF: ${{ github.ref }}
@@ -129,7 +129,7 @@ jobs:
             fi
           fi
       - name: Test package selection and installation
-        working-directory: rust
+        working-directory: .
         env:
           CARGO_HOME: ${{ runner.temp }}/cargo-home
         run: node --test scripts/npm-*.test.mjs npm/meta/install.test.cjs
@@ -191,18 +191,18 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          & rust/scripts/cuda/prepare-windows.ps1 -DriverOnly
+          & scripts/cuda/prepare-windows.ps1 -DriverOnly
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Download the native package built by this run
         uses: actions/download-artifact@v8
         with:
           name: rust-native-${{ matrix.target }}
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Download the collected meta package and release inventory
         uses: actions/download-artifact@v8
         with:
           name: rust-verification-${{ needs.source.outputs.version }}
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Verify CPU bootstrap, npm rebuild and GGUF/ONNX CUDA inference
         uses: ./.github/actions/cuda-cli-e2e
         with:
@@ -217,7 +217,7 @@ jobs:
       contents: read
     defaults:
       run:
-        working-directory: rust
+        working-directory: .
     steps:
       - uses: actions/checkout@v6
         with:
@@ -229,7 +229,7 @@ jobs:
         with:
           pattern: rust-native-*
           merge-multiple: true
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Pack the exact-version meta package and verify selected artifacts
         env:
           BUILD_TARGETS: ${{ needs.source.outputs.targets }}
@@ -245,14 +245,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.source.outputs.artifact_name }}
-          path: rust/dist/npm/release/tarballs/
+          path: dist/npm/release/tarballs/
           if-no-files-found: error
           retention-days: 14
       - name: Upload shared verification inputs without duplicating native payloads
         uses: actions/upload-artifact@v7
         with:
           name: rust-verification-${{ needs.source.outputs.version }}
-          path: rust/dist/npm/release/verification/
+          path: dist/npm/release/verification/
           if-no-files-found: error
           retention-days: 14
 
@@ -271,7 +271,7 @@ jobs:
       matrix: ${{ fromJSON(needs.source.outputs.cpu_matrix) }}
     defaults:
       run:
-        working-directory: rust
+        working-directory: .
     steps:
       - uses: actions/checkout@v6
         with:
@@ -290,17 +290,17 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: rust-native-${{ matrix.target }}
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - uses: actions/download-artifact@v8
         with:
           name: rust-verification-${{ needs.source.outputs.version }}
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Restore the real model cache
         if: matrix.cuda_package
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/zvec-grep-model-cache
-          key: cuda-cli-models-v1-${{ runner.os }}-${{ hashFiles('rust/crates/zg-engine/src/models/catalog/**', 'rust/scripts/cuda/e2e.py') }}
+          key: cuda-cli-models-v1-${{ runner.os }}-${{ hashFiles('crates/zg-engine/src/models/catalog/**', 'scripts/cuda/e2e.py') }}
       - name: Install and exercise Linux artifacts on Ubuntu 24.04 without CUDA libraries
         if: runner.os == 'Linux'
         shell: bash
@@ -361,8 +361,8 @@ jobs:
           name: cpu-artifact-evidence-${{ matrix.target }}
           path: |
             cpu-logs/
-            rust/dist/npm/release/artifact-smoke/installation.json
-            rust/dist/npm/release/artifact-smoke/cpu-downloads.json
+            dist/npm/release/artifact-smoke/installation.json
+            dist/npm/release/artifact-smoke/cpu-downloads.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -394,13 +394,13 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: rust-release-${{ needs.source.outputs.version }}
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Record the registry version used for update and rollback
         id: baseline
-        working-directory: rust
+        working-directory: .
         run: node scripts/npm-release.mjs rollback-version
       - name: Publish native packages first and the meta package last
-        working-directory: rust
+        working-directory: .
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm run release:publish
@@ -443,14 +443,14 @@ jobs:
         with:
           # Registry smoke installs from npm; only release.json is read locally.
           name: rust-verification-${{ needs.source.outputs.version }}
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Restore verified model downloads
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/zvec-grep-model-cache
-          key: registry-models-${{ matrix.target }}-${{ hashFiles('rust/crates/zg-engine/src/models/catalog/entries.rs') }}
+          key: registry-models-${{ matrix.target }}-${{ hashFiles('crates/zg-engine/src/models/catalog/entries.rs') }}
       - name: Wait for npm metadata, then test installed commands and real models
-        working-directory: rust
+        working-directory: .
         env:
           NPM_ROLLBACK_VERSION: ${{ needs.publish.outputs.baseline }}
           ZG_RELEASE_MODEL_CACHE: ${{ runner.temp }}/zvec-grep-model-cache
@@ -461,16 +461,16 @@ jobs:
         with:
           name: registry-smoke-evidence-${{ matrix.target }}
           path: |
-            rust/dist/npm/release/registry-smoke/results.json
-            rust/dist/npm/release/registry-smoke/installation.json
-            rust/dist/npm/release/registry-smoke/update-installation.json
-            rust/dist/npm/release/registry-smoke/cpu-downloads.json
-            rust/dist/npm/release/registry-smoke/cache/_logs/
-            rust/dist/npm/release/registry-smoke/cuda-cache/_logs/
-            rust/dist/npm/release/registry-smoke/*-workspace/logs/
-            rust/dist/npm/release/registry-smoke/*-models/results.json
-            rust/dist/npm/release/registry-smoke/*-models/*/logs/
-            rust/dist/npm/release/registry-smoke/*-models/*/home/daemon/logs/
+            dist/npm/release/registry-smoke/results.json
+            dist/npm/release/registry-smoke/installation.json
+            dist/npm/release/registry-smoke/update-installation.json
+            dist/npm/release/registry-smoke/cpu-downloads.json
+            dist/npm/release/registry-smoke/cache/_logs/
+            dist/npm/release/registry-smoke/cuda-cache/_logs/
+            dist/npm/release/registry-smoke/*-workspace/logs/
+            dist/npm/release/registry-smoke/*-models/results.json
+            dist/npm/release/registry-smoke/*-models/*/logs/
+            dist/npm/release/registry-smoke/*-models/*/home/daemon/logs/
           if-no-files-found: warn
           retention-days: 7
 
@@ -500,9 +500,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: rust-release-${{ needs.source.outputs.version }}
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Move native latest tags first and the meta latest tag last
-        working-directory: rust
+        working-directory: .
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm run release:promote

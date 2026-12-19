@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { run, workspaceDir } from "./npm-package-core.mjs";
 
-const INSTALLER = resolve(workspaceDir, "..", "install.sh");
+const INSTALLER = resolve(workspaceDir, "install.sh");
 const ARCHIVE_NAME = (version, target) => `zg-${version}-${target}.tar.gz`;
 
 function parseArguments(argv) {

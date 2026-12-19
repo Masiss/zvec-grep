@@ -1,7 +1,7 @@
 //! Workspace-local consent shared by direct, daemon, and MCP operations.
 //!
 //! Consent preflight and grant-file management are the explicit exception to
-//! the `ZvecGrep` operation boundary described in `rust/CONTRIBUTING.md`.
+//! the `ZvecGrep` operation boundary described in `CONTRIBUTING.md`.
 //! They operate before engine work and never load models or send remote data.
 
 use crate::{

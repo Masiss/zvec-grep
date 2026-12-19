@@ -6,16 +6,16 @@ override the root repository policy.
 
 ## Scope
 
-- This guidance applies to `rust/` and its crates.
+- This guidance applies to the repository root Rust workspace and its crates.
 - The canonical development branch is `main`, based on the locally promoted
   `rust-v0.3.0-rc.3` (`6cd4bde`) and the RC3 handoff. The main worktree is
   `/home/masis/src/zvec-grep`; the dogfood worktree
   `/home/masis/src/zvec-grep-core-20261124` is detached at canonical `main`.
-  Read `rust/docs/continuation-20261125-rc3-promotion.md` first for current
+  Read `docs/continuation-20261125-rc3-promotion.md` first for current
   runtime, index, rollback and next-session state. Historical release tags and
   upstream comparison refs stay unchanged.
-- Read `rust/docs/branch-recovery-status.md` for active recovery state. Documents
-  under `rust/docs/archive/v1/` describe the retired 0.7.2-era fork; their PASS,
+- Read `docs/branch-recovery-status.md` for active recovery state. Documents
+  under `docs/archive/v1/` describe the retired 0.7.2-era fork; their PASS,
   installed-state and next-action statements do not qualify this 0.8.0 runtime.
 - Do not change production defaults, storage format, zvec pin, dependency lock,
   benchmark authorization, or release policy without explicit authorization.
@@ -94,22 +94,22 @@ cargo build -p zg --release
   change a benchmark policy without explicit authorization.
 - Preserve historical receipts and policy v1 fields. New harness code must use a
   versioned reader for old receipts; never rewrite evidence in place.
-- Harness plans and development tracks live in `rust/docs/`, not repository-root
-  `docs/` (that tree is upstream product documentation) and not in a per-crate
+- Harness plans and development tracks live in `docs/`, not repository-root
+  `docs/rag/` and `docs/release/` (research/release records) and not in a per-crate
   `MEMORY.md`.
 - M4-specific policy and evidence stay under `research/m4-native/`; follow its
   nested `AGENTS.md` there.
 
 ## Documentation placement
 
-- Implementation/refactor plans: `rust/docs/`.
-- Track index: `rust/docs/development-tracks.md`.
+- Implementation/refactor plans: `docs/`.
+- Track index: `docs/development-tracks.md`.
 - M4 policy/evidence: `research/m4-native/docs/` and
   `research/m4-native/results/`.
 - Historical RC gates/evidence: `docs/release/`. New recovery verification:
-  `rust/docs/branch-recovery-status.md`; do not overwrite historical receipts.
+  `docs/branch-recovery-status.md`; do not overwrite historical receipts.
 - Current continuation and operational state:
-  `rust/docs/continuation-20261125-rc3-promotion.md`.
+  `docs/continuation-20261125-rc3-promotion.md`.
 - Do not create new root-level handoff or plan files for this workstream.
 
 ## Reporting

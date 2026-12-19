@@ -5,9 +5,11 @@ node_modules/
 .pnpm-store/
 
 # Build and test outputs
+/target/
 dist/
 build/
 coverage/
+*.profraw
 *.log
 *.tgz
 __pycache__/

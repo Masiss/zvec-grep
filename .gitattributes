@@ -7,4 +7,4 @@ research/m4-native/patches/*.patch -text -whitespace
 # Raw historical receipts must not be normalized or reformatted during recovery.
 research/m4-native/results/** -text -whitespace
 benchmarks/harness-v2/**/results/** -text -whitespace
-rust/docs/archive/v1/** -whitespace
+docs/archive/v1/** -whitespace

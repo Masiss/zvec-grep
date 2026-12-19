@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, dev/rust]
     paths:
-      - "rust/**"
+      - "**"
       - "native/**"
       - ".github/workflows/bin.yml"
       - ".github/workflows/native.yml"
@@ -15,7 +15,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
-      - "rust/**"
+      - "**"
       - "native/**"
       - ".github/workflows/bin.yml"
       - ".github/workflows/native.yml"
@@ -52,7 +52,7 @@ concurrency:
 
 defaults:
   run:
-    working-directory: rust
+    working-directory: .
 
 env:
   CARGO_TERM_COLOR: always
@@ -208,7 +208,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/ort-catalog-models
-          key: ort-catalog-v1-${{ hashFiles('rust/crates/zg-engine/src/models/catalog/**') }}
+          key: ort-catalog-v1-${{ hashFiles('crates/zg-engine/src/models/catalog/**') }}
       - name: Build one release test binary for both runtimes
         run: |
           mkdir -p target
@@ -234,8 +234,8 @@ jobs:
         with:
           name: ort-model-validation-${{ matrix.target }}
           path: |
-            rust/target/ort-model-validation/*.log
-            rust/target/ort-model-validation/results.json
+            target/ort-model-validation/*.log
+            target/ort-model-validation/results.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -358,19 +358,19 @@ jobs:
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/registry/
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/git/
             ${{ env.LLAMA_CPP_RUNTIME_CACHE }}/
-            rust/target/
-            !rust/target/cuda-tests.tgz
-            !rust/target/cuda-tests/
-            !rust/target/cargo-cli.tgz
-            !rust/target/cargo-cli/
-          key: rust-ci-v3-test-cuda-${{ matrix.platform }}-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/scripts/cuda/cuda-builder.Dockerfile', '.github/workflows/bin.yml') }}-${{ needs.source.outputs.sha }}
+            target/
+            !target/cuda-tests.tgz
+            !target/cuda-tests/
+            !target/cargo-cli.tgz
+            !target/cargo-cli/
+          key: rust-ci-v3-test-cuda-${{ matrix.platform }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/cuda/cuda-builder.Dockerfile', '.github/workflows/bin.yml') }}-${{ needs.source.outputs.sha }}
           restore-keys: |
-            rust-ci-v3-test-cuda-${{ matrix.platform }}-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/scripts/cuda/cuda-builder.Dockerfile', '.github/workflows/bin.yml') }}-
+            rust-ci-v3-test-cuda-${{ matrix.platform }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/cuda/cuda-builder.Dockerfile', '.github/workflows/bin.yml') }}-
       - name: Restore the three real models
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/zvec-grep-model-cache
-          key: rust-real-models-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/crates/zg-engine/src/models/catalog/**', 'rust/Cargo.lock') }}
+          key: rust-real-models-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/zg-engine/src/models/catalog/**', 'Cargo.lock') }}
           restore-keys: |
             rust-real-models-v2-${{ runner.os }}-${{ runner.arch }}-
       - name: Compile and run Linux CUDA workspace tests
@@ -380,10 +380,10 @@ jobs:
         run: |
           # Keep the shared log parent runner-owned: the container writes a
           # subdirectory, then later host-side tee writes sibling CPU logs.
-          mkdir -p rust/target rust/model-logs "$HOME/.cargo/registry" "$HOME/.cargo/git" "$ZVEC_GREP_MODEL_CACHE"
-          docker build --platform linux/amd64 --file rust/scripts/cuda/cuda-builder.Dockerfile \
+          mkdir -p target model-logs "$HOME/.cargo/registry" "$HOME/.cargo/git" "$ZVEC_GREP_MODEL_CACHE"
+          docker build --platform linux/amd64 --file scripts/cuda/cuda-builder.Dockerfile \
             --build-arg CUDA_IMAGE=ubuntu:24.04 \
-            --build-arg RUST_VERSION="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust/rust-toolchain.toml)" \
+            --build-arg RUST_VERSION="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" \
             --tag zvec-grep-cuda-ci .
           docker run --rm --platform linux/amd64 \
             --volume "${GITHUB_WORKSPACE}:/work" \
@@ -393,7 +393,7 @@ jobs:
             --volume "$(command -v cargo-nextest):/usr/local/bin/cargo-nextest:ro" \
             --env CARGO_INCREMENTAL --env CARGO_PROFILE_DEV_DEBUG --env CARGO_PROFILE_TEST_DEBUG \
             --env CARGO_BUILD_JOBS --env CMAKE_BUILD_PARALLEL_LEVEL \
-            --env LLAMA_CPP_BUILD_MODE=prebuilt --env LLAMA_CPP_RUNTIME_CACHE=/work/rust/target/llama-runtimes \
+            --env LLAMA_CPP_BUILD_MODE=prebuilt --env LLAMA_CPP_RUNTIME_CACHE=/work/target/llama-runtimes \
             --env RUST_BACKTRACE --env CARGO_TERM_COLOR --env SOURCE_SHA \
             zvec-grep-cuda-ci bash -euo pipefail -c '
               cargo nextest --version
@@ -410,9 +410,9 @@ jobs:
               python3 scripts/cuda/runtime.py --cargo-messages target/ci-tests.json --destination target/debug
               python3 scripts/prepare-onnxruntime.py --target x86_64-unknown-linux-gnu --cuda \
                 --cache-dir target/ort-prebuilt --destination target/debug
-              native_dirs="$(find /work/rust/target/debug -name "*.so*" -printf "%h\n" | sort -u | paste -sd :)"
+              native_dirs="$(find /work/target/debug -name "*.so*" -printf "%h\n" | sort -u | paste -sd :)"
               export LD_LIBRARY_PATH="${native_dirs}:${LD_LIBRARY_PATH:-}"
-              export ORT_DYLIB_PATH=/work/rust/target/debug/libonnxruntime.so.1
+              export ORT_DYLIB_PATH=/work/target/debug/libonnxruntime.so.1
               cargo nextest run --locked --workspace --all-targets --features zg/cuda --no-fail-fast
               ./target/debug/zg --rg "zvec-grep Rust workspace" README.md
             '
@@ -537,7 +537,7 @@ jobs:
           if os.environ["CUDA_VERIFY"] == "true":
               # Run the exact transferable test payload, not the original OUT_DIR.
               binaries = ([str(pathlib.Path("target/cuda-tests/bin/zg_engine.exe").resolve())]
-                          if os.name == "nt" else ["/work/rust/target/cuda-tests/bin/zg_engine"])
+                          if os.name == "nt" else ["/work/target/cuda-tests/bin/zg_engine"])
           else:
               binaries = [record["executable"] for record in records
                           if record.get("reason") == "compiler-artifact"
@@ -628,7 +628,7 @@ jobs:
         env:
           MODEL_TEST_BINARY: ${{ steps.model-test.outputs.path }}
         run: |
-          mkdir -p rust/model-logs "$ZVEC_GREP_MODEL_CACHE"
+          mkdir -p model-logs "$ZVEC_GREP_MODEL_CACHE"
           failed=0
           for spec in \
             'cpu|model2vec|local/potion-code-16m-v2|zvec-grep-cuda-ci' \
@@ -647,15 +647,15 @@ jobs:
               --env ZVEC_GREP_MODEL_CACHE=/model-cache --env ZVEC_GREP_SMOKE_MODEL="$model" \
               --env ZVEC_GREP_TEST_MODEL_CACHE=/model-cache --env MODEL_TEST_NAME="$test_name" \
               --env ORT_LOG=verbose --env RUST_BACKTRACE --env MODEL_TEST_BINARY \
-              --env ZVEC_GREP_NATIVE_LIB_DIR=/work/rust/target/cuda-tests/lib \
-              --env ORT_DYLIB_PATH=/work/rust/target/cuda-tests/lib/libonnxruntime.so.1 \
+              --env ZVEC_GREP_NATIVE_LIB_DIR=/work/target/cuda-tests/lib \
+              --env ORT_DYLIB_PATH=/work/target/cuda-tests/lib/libonnxruntime.so.1 \
               "$runtime_image" bash -euo pipefail -c '
-                export LD_LIBRARY_PATH="/work/rust/target/cuda-tests/lib:${LD_LIBRARY_PATH:-}"
+                export LD_LIBRARY_PATH="/work/target/cuda-tests/lib:${LD_LIBRARY_PATH:-}"
                 timeout 900 "$MODEL_TEST_BINARY" "$MODEL_TEST_NAME" \
                   --ignored --exact --nocapture
-              ' 2>&1 | tee "rust/model-logs/${device}-${backend}.log"; then
+              ' 2>&1 | tee "model-logs/${device}-${backend}.log"; then
               failed=1
-            elif ! grep -Eq 'test result: ok\. 1 passed; 0 failed;' "rust/model-logs/${device}-${backend}.log"; then
+            elif ! grep -Eq 'test result: ok\. 1 passed; 0 failed;' "model-logs/${device}-${backend}.log"; then
               echo "${device}-${backend}: Expected exactly one passing test, not an empty or skipped selection" >&2
               failed=1
             fi
@@ -666,7 +666,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: rust-cuda-tests-${{ matrix.platform }}
-          path: rust/target/cuda-tests.tgz
+          path: target/cuda-tests.tgz
           compression-level: 0
           if-no-files-found: error
           retention-days: 3
@@ -675,7 +675,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: rust-cargo-cli-${{ matrix.platform }}
-          path: rust/target/cargo-cli.tgz
+          path: target/cargo-cli.tgz
           compression-level: 0
           if-no-files-found: error
           retention-days: 3
@@ -694,7 +694,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: real-model-evidence-${{ matrix.platform }}-${{ matrix.cuda && 'cuda' || 'default' }}
-          path: rust/model-logs/
+          path: model-logs/
           if-no-files-found: warn
           retention-days: 7
 
@@ -775,7 +775,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: rust-cuda-tests-${{ matrix.platform }}
-          path: rust/target
+          path: target
       - name: Extract and verify the CPU-built test bundle at its new path
         shell: python
         run: |
@@ -795,14 +795,14 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/zvec-grep-model-cache
-          key: rust-real-models-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/crates/zg-engine/src/models/catalog/**', 'rust/Cargo.lock') }}
+          key: rust-real-models-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/zg-engine/src/models/catalog/**', 'Cargo.lock') }}
           restore-keys: |
             rust-real-models-v2-${{ runner.os }}-${{ runner.arch }}-
       - name: Download the original Cargo CLI output
         uses: actions/download-artifact@v8
         with:
           name: rust-cargo-cli-${{ matrix.platform }}
-          path: rust/target
+          path: target
       - name: Verify original Cargo CLI CPU and CUDA index/query without library overrides
         shell: python
         run: |
@@ -838,7 +838,7 @@ jobs:
                       'apt_options=(-o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any -o Acquire::Retries=3); '
                       'apt-get "${apt_options[@]}" update -qq; '
                       'apt-get "${apt_options[@]}" install --yes --no-install-recommends python3 ca-certificates >/dev/null; '
-                      'exec python3 /work/rust/scripts/cuda/e2e.py --cargo-binary /work/rust/target/debug/zg '
+                      'exec python3 /work/scripts/cuda/e2e.py --cargo-binary /work/target/debug/zg '
                       '--model-cache /model-cache --logs "/logs/cargo-cli-gpu-$1" --backend "$1" --expected-gguf-cuda 13.1',
                       "cargo-cli", backend]
                   result = subprocess.run(command, check=False)
@@ -942,6 +942,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: real-model-evidence-${{ matrix.platform }}-gpu
-          path: rust/model-logs/
+          path: model-logs/
           if-no-files-found: warn
           retention-days: 7

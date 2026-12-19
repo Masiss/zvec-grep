@@ -168,7 +168,7 @@ new research track. The active user request still controls scope.
 - Put Cargo targets, temporary directories, indexes, model caches, and raw
   receipts for an experiment under a task-specific external directory, e.g.
   `/home/masis/.cache/zvec-grep/<task-id>/`. Do not put large build or index
-  artifacts in the repository, `rust/target`, or a directory that workspace
+  artifacts in the repository, `target`, or a directory that workspace
   discovery can walk.
 - Before a build/download/index, check `df -h` and `free -h`; state the expected
   model/artifact size and an abort threshold. A 300M GGUF plus a full index can

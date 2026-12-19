@@ -2,7 +2,7 @@
 
 Status: **PASS for W3 acceptance.** W4 remains a draft scope pending owner
 decisions. Design and results:
-[`rust/docs/deep-storage-integrity-w3.md`](../../../../../rust/docs/deep-storage-integrity-w3.md).
+[`docs/deep-storage-integrity-w3.md`](../../../../../docs/deep-storage-integrity-w3.md).
 
 ## Contents
 

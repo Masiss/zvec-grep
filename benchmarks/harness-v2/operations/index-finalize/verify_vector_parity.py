@@ -16,7 +16,7 @@ import socket
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[4]
-BIN = ROOT / "rust/target/release/zg"
+BIN = ROOT / "target/release/zg"
 PATH_PATTERN = re.compile(
     r"(?:^|\s)((?:src/)?[A-Za-z0-9_./-]+\.(?:rs|txt))(?::|$)",
     re.MULTILINE,

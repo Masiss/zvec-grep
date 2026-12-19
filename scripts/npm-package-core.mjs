@@ -381,7 +381,7 @@ export async function stageZvecRuntime(sourceDir, libDir, platform, options = {}
     }
   }
   const dictDir = options.dictDir === undefined
-    ? resolve(workspaceDir, "..", "native", "prebuilt", "jieba-dict")
+    ? resolve(workspaceDir, "native", "prebuilt", "jieba-dict")
     : options.dictDir;
   await stageJiebaDictionary(dictDir, libDir, files);
   return files.map((file) => `lib/${file}`);

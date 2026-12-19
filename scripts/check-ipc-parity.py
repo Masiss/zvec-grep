@@ -6,7 +6,7 @@ generated ``*.ipc`` files pairwise:
 
     <zg> --index <corpus-a> ...
     <zg> --index <corpus-b> ...
-    python3 rust/scripts/check-ipc-parity.py <root-a> <root-b>
+    python3 scripts/check-ipc-parity.py <root-a> <root-b>
 
 Files are matched first by path relative to each root, then (for leftovers)
 by basename + size in sorted order. A pair passes when the sizes match and
@@ -28,7 +28,7 @@ byte parity is therefore refuted as a gate: commit/row order is not
 deterministic across runs. Use this script to quantify differences (writer
 regressions show up as large structural diffs), not as a pass/fail oracle
 between independent builds. See G4 in
-``rust/docs/post-snapshot-audit-20261213.md`` §6.
+``docs/post-snapshot-audit-20261213.md`` §6.
 """
 
 import argparse

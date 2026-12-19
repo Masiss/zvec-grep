@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: ${{ (inputs.target == 'darwin-x64' || inputs.target == 'linux-x64-gnu' || inputs.target == 'win32-x64-msvc' || inputs.target == 'win32-arm64-msvc') && 180 || 90 }}
     defaults:
       run:
-        working-directory: rust
+        working-directory: .
     steps:
       - uses: actions/checkout@v6
         with:
@@ -135,15 +135,15 @@ jobs:
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/registry/cache/
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/registry/src/
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/git/db/
-            rust/target/release/
+            target/release/
           # Per-commit keys would exhaust the 10 GB repository cache quota and evict Rust CI caches.
           # Isolate Ubuntu 20.04 output from older host/container build caches.
-          key: rust-release-${{ runner.os == 'Linux' && 'v5-ubuntu20.04' || 'v3' }}-${{ inputs.target }}-${{ inputs.runner }}-${{ hashFiles('rust/Cargo.lock', 'rust/rust-toolchain.toml') }}
+          key: rust-release-${{ runner.os == 'Linux' && 'v5-ubuntu20.04' || 'v3' }}-${{ inputs.target }}-${{ inputs.runner }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - name: Cache the pinned llama native SDK
         uses: actions/cache@v5
         with:
-          path: rust/target/llama-runtimes/
-          key: llama-sdk-v1-${{ inputs.target }}-${{ hashFiles('rust/Cargo.lock') }}
+          path: target/llama-runtimes/
+          key: llama-sdk-v1-${{ inputs.target }}-${{ hashFiles('Cargo.lock') }}
       - name: Configure the native SDK cache
         shell: python
         run: |
@@ -153,8 +153,8 @@ jobs:
       - name: Cache official ONNX Runtime archives
         uses: actions/cache@v5
         with:
-          path: rust/target/ort-prebuilt/
-          key: rust-ort-1.21-${{ inputs.target }}-${{ hashFiles('rust/scripts/onnxruntime-distributions.json') }}
+          path: target/ort-prebuilt/
+          key: rust-ort-1.21-${{ inputs.target }}-${{ hashFiles('scripts/onnxruntime-distributions.json') }}
       - name: Preserve the Intel macOS deployment target
         if: inputs.target == 'darwin-x64'
         run: echo "MACOSX_DEPLOYMENT_TARGET=14.0" >> "$GITHUB_ENV"
@@ -163,7 +163,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: >-
           docker build --platform ${{ inputs.target == 'linux-arm64-gnu' && 'linux/arm64' || 'linux/amd64' }}
-          --file rust/scripts/cuda/cuda-builder.Dockerfile
+          --file scripts/cuda/cuda-builder.Dockerfile
           --build-arg CUDA_IMAGE=ubuntu:24.04
           --build-arg RUST_VERSION=${{ steps.rust-version.outputs.channel }}
           --tag zvec-grep-cuda-builder .
@@ -176,7 +176,7 @@ jobs:
             --volume "${GITHUB_WORKSPACE}:/work:ro" \
             --volume "${GITHUB_WORKSPACE}/dist/native/linux-x86_64:/sdk:ro" \
             --env ZVEC_LIB_DIR=/sdk \
-            --volume "${GITHUB_WORKSPACE}/rust/target:/work-target" \
+            --volume "${GITHUB_WORKSPACE}/target:/work-target" \
             --volume "$HOME/.cargo/registry:/root/.cargo/registry" \
             --volume "$HOME/.cargo/git:/root/.cargo/git" \
             --env CARGO_TARGET_DIR=/work-target \
@@ -199,7 +199,7 @@ jobs:
             --volume "${GITHUB_WORKSPACE}:/work:ro" \
             --volume "${GITHUB_WORKSPACE}/dist/native/linux-x86_64:/sdk:ro" \
             --env ZVEC_LIB_DIR=/sdk \
-            --volume "${GITHUB_WORKSPACE}/rust/target:/work-target" \
+            --volume "${GITHUB_WORKSPACE}/target:/work-target" \
             --volume "$HOME/.cargo/registry:/root/.cargo/registry" \
             --volume "$HOME/.cargo/git:/root/.cargo/git" \
             --env CARGO_TARGET_DIR=/work-target \
@@ -223,7 +223,7 @@ jobs:
         run: |
           docker run --rm --platform linux/amd64 \
             --volume "${GITHUB_WORKSPACE}:/work:ro" \
-            --volume "${GITHUB_WORKSPACE}/rust/target:/work-target" \
+            --volume "${GITHUB_WORKSPACE}/target:/work-target" \
             zvec-grep-cuda-builder bash -euo pipefail -c '
               bash scripts/cuda/check.sh /work-target/release/zg-cuda-staging
               python3 scripts/check-glibc.py /work-target/release/zg-cuda-staging --max 2.39
@@ -243,13 +243,13 @@ jobs:
         run: |
           docker run --rm --platform linux/amd64 \
             --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
-            --volume "${GITHUB_WORKSPACE}/rust/target/release/zg-cuda-staging:/opt/zg:ro" \
+            --volume "${GITHUB_WORKSPACE}/target/release/zg-cuda-staging:/opt/zg:ro" \
             ubuntu:24.04 bash -euo pipefail -c '
               apt-get update >/dev/null
               apt-get install --yes --no-install-recommends libstdc++6 >/dev/null
               ldd /opt/zg/lib/libggml-cuda.so | grep -Eq "lib(cuda|cudart|cublas).*not found"
               /opt/zg/bin/zg --help >/dev/null
-              /opt/zg/bin/zg --rg -F "zvec-grep Rust workspace" /workspace/rust/README.md >/dev/null
+              /opt/zg/bin/zg --rg -F "zvec-grep Rust workspace" /workspace/README.md >/dev/null
             '
       - name: Build the Windows CPU/CUDA bundle
         if: inputs.target == 'win32-x64-msvc' && inputs.variant != 'cpu'
@@ -268,7 +268,7 @@ jobs:
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/registry/cache/
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/registry/src/
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/git/db/
-            rust/target/release/
+            target/release/
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Audit the Windows CPU/CUDA bundle
         if: inputs.target == 'win32-x64-msvc' && inputs.variant != 'cpu'
@@ -291,7 +291,7 @@ jobs:
           ORT_DYLIB_PATH: ${{ github.workspace }}/native/prebuilt/onnxruntime/linux-x86_64/libonnxruntime.so.1
         run: >-
           npm run release:platform -- --no-build --target ${{ inputs.target }} --cpu-only
-          --binary "$GITHUB_WORKSPACE/rust/target/release/zg"
+          --binary "$GITHUB_WORKSPACE/target/release/zg"
           --lib-dir "$GITHUB_WORKSPACE/dist/native/linux-x86_64"
       - name: Package the native target
         if: ${{ !(inputs.variant == 'cpu' && inputs.target == 'linux-x64-gnu') }}
@@ -303,6 +303,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: rust-native-${{ inputs.target }}
-          path: rust/dist/npm/release/tarballs/*.tgz
+          path: dist/npm/release/tarballs/*.tgz
           if-no-files-found: error
           retention-days: 14

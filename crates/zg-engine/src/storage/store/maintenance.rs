@@ -9,7 +9,7 @@
 //!
 //! The rules that *are* decision-shaped — what the run leaves behind — are
 //! extracted here so they can be table-tested without native storage. The
-//! transition table is in `rust/docs/store-maintenance-state-20261210.md`.
+//! transition table is in `docs/store-maintenance-state-20261210.md`.
 //!
 //! The maintenance planning, GC policy, lease, and table-opening helpers used
 //! by `IndexStore` live below the settle rules.

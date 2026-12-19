@@ -1,5 +1,5 @@
 // Render captured production text as annotated review sheets, not fabricated terminal output.
-// node rust/scripts/render-cli-style.mjs fixtures.json output-dir [capture.json ...]
+// node scripts/render-cli-style.mjs fixtures.json output-dir [capture.json ...]
 // Screenshot the generated HTML at viewport width 1120; catalog.md indexes every card.
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

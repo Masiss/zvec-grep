@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as temporary, ExitStack() as cleanup:
                 'profile': {'test': False}, 'features': ['cuda'], 'executable': str(binary)}]
     messages = root / 'messages.json'
     messages.write_text(json.dumps(records[0]) + '\n')
-    sdk_root = ('C:/zg-ci-runtimes/' if windows else '/work/rust/target/llama-runtimes/') + 'a' * 64 + '/bundle'
+    sdk_root = ('C:/zg-ci-runtimes/' if windows else '/work/target/llama-runtimes/') + 'a' * 64 + '/bundle'
     runtime.checked_cargo_sdk_root(sdk_root, windows)
     for invalid in ('/tmp/sdk', 'C:/Windows', sdk_root + '/../escape'):
         try:
@@ -104,16 +104,16 @@ with tempfile.TemporaryDirectory() as temporary, ExitStack() as cleanup:
     # A fresh GPU checkout has neither nested mountpoint. Prepare empty host
     # directories before mounting /work read-only, never repair the payload.
     workspace = root / 'gpu workspace'
-    linux_sdk = '/work/rust/target/llama-runtimes/' + 'a' * 64 + '/bundle'
+    linux_sdk = '/work/target/llama-runtimes/' + 'a' * 64 + '/bundle'
     linux_receipt = {**receipt, 'platform': 'linux', 'sdk_root': linux_sdk}
-    mountpoints = [workspace / 'rust/target/debug',
+    mountpoints = [workspace / 'target/debug',
                    workspace / PurePosixPath(linux_sdk).relative_to('/work')]
     assert not any(path.exists() for path in mountpoints)
     before = {p.relative_to(bundle): runtime.digest(p) for p in bundle.rglob('*') if p.is_file()}
     inherited_environment = dict(os.environ)
     mounts = runtime.cargo_cli_linux_mounts(workspace, bundle, linux_receipt)
     assert mounts == [f'{workspace}:/work:ro',
-                      str(bundle / 'profile') + ':/work/rust/target/debug:ro',
+                      str(bundle / 'profile') + ':/work/target/debug:ro',
                       str(bundle / 'sdk') + f':{linux_sdk}:ro']
     assert all(path.is_dir() and not list(path.iterdir()) for path in mountpoints)
     assert runtime.cargo_cli_linux_mounts(workspace, bundle, linux_receipt) == mounts

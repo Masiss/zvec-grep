@@ -58,7 +58,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: rust-native-linux-x64-gnu
-          path: rust/dist/npm/release/tarballs
+          path: dist/npm/release/tarballs
       - name: Resolve the release tag and version
         id: release
         env:
@@ -69,18 +69,18 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       - name: Build the release archive and checksums
-        working-directory: rust
+        working-directory: .
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           node scripts/release-archive.mjs \
             --tarball "dist/npm/release/tarballs/zvec-zvec-grep-linux-x64-gnu-${VERSION}.tgz" \
             --version "$VERSION" --target linux-x64-gnu --out dist/release
-          cp ../install.sh dist/release/install.sh
+          cp install.sh dist/release/install.sh
           (cd dist/release && sha256sum install.sh >> SHA256SUMS && sort -k2 -o SHA256SUMS SHA256SUMS)
           ls -l dist/release
       - name: Install from the archive exactly as a user would
-        working-directory: rust
+        working-directory: .
         env:
           VERSION: ${{ steps.release.outputs.version }}
           RUNNER_TEMP: ${{ runner.temp }}
@@ -99,7 +99,7 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
           DRAFT: ${{ inputs.draft }}
         run: |
-          notes="rust/docs/release-notes-${VERSION}.md"
+          notes="docs/release-notes-${VERSION}.md"
           common=(--title "zg ${VERSION}")
           if [[ -f "$notes" ]]; then common+=(--notes-file "$notes"); else common+=(--generate-notes); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -114,7 +114,7 @@ jobs:
             gh release create "$TAG" "${create[@]}" "${common[@]}"
           fi
           gh release upload "$TAG" --clobber \
-            "rust/dist/release/zg-${VERSION}-linux-x64-gnu.tar.gz" \
-            "rust/dist/release/SHA256SUMS" \
-            "rust/dist/release/install.sh"
+            "dist/release/zg-${VERSION}-linux-x64-gnu.tar.gz" \
+            "dist/release/SHA256SUMS" \
+            "dist/release/install.sh"
           gh release view "$TAG" --json assets --jq '.assets[].name'

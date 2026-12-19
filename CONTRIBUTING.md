@@ -1,8 +1,8 @@
 # Rust contributor guide
 
-The Rust workspace lives in `rust/`. Run the commands in this guide from that
-directory. The repository root retains the legacy TypeScript implementation and
-its separate checks. User documentation lives in
+The Rust workspace lives at the repository root. Run the commands in this guide
+from the repository root. The retired TypeScript implementation is preserved in
+`docs/archive/typescript-legacy/`. User documentation lives in
 [zvec-web](https://github.com/zvec-ai/zvec-web/tree/main/content/docs), published
 on [zvec.org](https://zvec.org/en/docs/zvec-grep/).
 
@@ -11,7 +11,6 @@ on [zvec.org](https://zvec.org/en/docs/zvec-grep/).
 From the repository root:
 
 ```sh
-cd rust
 bash scripts/check.sh
 cargo run -p zg -- --rg needle .
 ```

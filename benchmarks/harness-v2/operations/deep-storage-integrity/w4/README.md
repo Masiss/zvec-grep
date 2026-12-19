@@ -3,7 +3,7 @@
 Status: **PASS; installed locally.**
 
 Design and results:
-[`rust/docs/deep-storage-integrity-w4.md`](../../../../../rust/docs/deep-storage-integrity-w4.md).
+[`docs/deep-storage-integrity-w4.md`](../../../../../docs/deep-storage-integrity-w4.md).
 
 ## Contents
 

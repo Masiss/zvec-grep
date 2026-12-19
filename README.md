@@ -1,14 +1,14 @@
 # zvec-grep Rust workspace
 
-This directory contains the native zvec-grep CLI, engine, daemon, and MCP
-transport. Start with the [main README](../README.md) or the
-[user documentation](https://zvec.org/en/docs/zvec-grep/) for installation and
-everyday use. This page covers implementation behavior, native builds, and
-packaging. The repository root retains the legacy TypeScript implementation and
-its separate checks.
+This repository contains the native zvec-grep CLI, engine, daemon, and MCP
+transport. Start with the [user documentation](https://zvec.org/en/docs/zvec-grep/)
+for installation and everyday use. This page covers implementation behavior,
+native builds, and packaging. The repository is the Rust workspace; the retired
+TypeScript implementation is historical only (see
+[`docs/archive/typescript-legacy/`](docs/archive/typescript-legacy/)).
 
-Run the development commands below from `rust/` (`cd rust` from the repository
-root). See the [contributor guide](CONTRIBUTING.md) for checks and conventions.
+Run the development commands below from the repository root. See the
+[contributor guide](CONTRIBUTING.md) for checks and conventions.
 
 The Rust CLI joins positional words into one hybrid query:
 `zg connection pool timeout` is equivalent to `zg "connection pool timeout"`.
@@ -640,7 +640,7 @@ rebuilds llama.cpp. `LLAMA_CPP_RUNTIME_CACHE` controls the verified SDK cache
 be populated. These are **build-time** controls, unrelated to npm's runtime
 plugin installation. No local path patch or extra Cargo wrapper is required.
 
-Run commands below from `rust/`. The shared npm build/pack/install entry points
+Run commands below from the repository root. The shared npm build/pack/install entry points
 prefer CUDA on Linux x64 and Windows x64. In default `auto` mode, with no `nvcc` on PATH they build a
 CPU-only package; `--cpu-only` selects that behavior explicitly. Other release
 targets keep their existing non-CUDA backends. Plain Cargo builds remain
@@ -1030,7 +1030,7 @@ Apple Silicon; no ORT source checkout, CMake build or dedicated build cache is n
 Like the other targets, it lets `zvec-rust-sys` select the prebuilt zvec SDK from
 its locked crate version and Cargo `TARGET`, retaining the upstream source-build
 fallback if SDK acquisition fails. The SDK cache lives under Cargo `OUT_DIR`
-and is covered by the existing `rust/target/release` cache. ONNX Runtime is
+and is covered by the existing `target/release` cache. ONNX Runtime is
 cached separately; both shared libraries are included in the npm payload.
 The Intel release targets macOS 14 and later.
 

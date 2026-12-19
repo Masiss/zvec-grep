@@ -173,7 +173,7 @@ Every result now records `run.measurement_contract`: declared/normalized/actual
 route, route modes, group count, duplicate contributions, filters, limit, corpus
 bounds, dataset hash, index-model identity and per-query result presence. A
 route-only request that executes an extra vector/FTS group fails closed. See
-`rust/docs/e6-benchmark-integrity-20261114.md`.
+`docs/e6-benchmark-integrity-20261114.md`.
 
 ## 6. Scope and limitations
 
@@ -284,5 +284,5 @@ Explicit query devices are honored independently of write devices through the
 same environment variable. Record the requested device, resolved backend,
 receipts, and command in every run manifest.
 
-See `rust/docs/handoff-e8p2-20261115.md` for the integrated write/query contract,
+See `docs/handoff-e8p2-20261115.md` for the integrated write/query contract,
 owned limitations and rollback plan.

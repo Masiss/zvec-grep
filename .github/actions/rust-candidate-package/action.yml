@@ -5,7 +5,7 @@ inputs:
     description: Repository containing the selected Rust source ref.
     required: true
   candidate_ref:
-    description: Branch, tag, or commit containing rust/.
+    description: Branch, tag, or commit containing the Rust workspace at repository root.
     required: true
   cache_namespace:
     description: Benchmark-specific cache prefix.
@@ -47,12 +47,12 @@ runs:
     - name: Install the candidate's pinned Rust toolchain
       if: steps.rust-package-cache.outputs.cache-hit != 'true'
       shell: bash
-      working-directory: candidate/rust
+      working-directory: candidate
       run: rustup show active-toolchain
     - name: Build and pack the selected Rust candidate
       if: steps.rust-package-cache.outputs.cache-hit != 'true'
       shell: bash
-      working-directory: candidate/rust
+      working-directory: candidate
       run: |
         npm ci
         npm run pack:local
@@ -62,7 +62,7 @@ runs:
           exit 1
         fi
         node "$GITHUB_WORKSPACE/benchmarks/shared/rust-package-cache.mjs" create \
-          --source .. \
+          --source . \
           --package "${packages[0]}" \
           --output "$RUNNER_TEMP/rust-package-cache"
     - name: Verify the cached package belongs to the selected commit

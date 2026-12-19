@@ -6,7 +6,7 @@ inputs:
     required: true
   package_directory:
     description: Workspace-relative directory containing release.json, meta, platform and component tarballs.
-    default: rust/dist/npm/release/tarballs
+    default: dist/npm/release/tarballs
 runs:
   using: composite
   steps:
@@ -25,7 +25,7 @@ runs:
       uses: actions/cache@v5
       with:
         path: ${{ runner.temp }}/zvec-grep-model-cache
-        key: cuda-cli-models-v1-${{ runner.os }}-${{ hashFiles('rust/crates/zg-engine/src/models/catalog/**', 'rust/scripts/cuda/e2e.py') }}
+        key: cuda-cli-models-v1-${{ runner.os }}-${{ hashFiles('crates/zg-engine/src/models/catalog/**', 'scripts/cuda/e2e.py') }}
     - name: Install Windows CUDA runtime libraries (not the compiler)
       if: runner.os == 'Windows'
       uses: Jimver/cuda-toolkit@b8bf9c6c28f8a92fbb04dcfcaee872e60c57462d # v0.2.36
@@ -41,7 +41,7 @@ runs:
       working-directory: ${{ github.workspace }}
       run: |
         import os, pathlib, sys
-        sys.path.insert(0, "rust/scripts/cuda")
+        sys.path.insert(0, "scripts/cuda")
         from e2e import configure_windows_cuda_paths
         configure_windows_cuda_paths(pathlib.Path(os.environ["CUDA_PATH"]))
     - name: Install pinned Windows cuDNN
@@ -49,7 +49,7 @@ runs:
       shell: powershell
       working-directory: ${{ github.workspace }}
       run: |
-        python -m pip install --no-deps --require-hashes -r rust/scripts/cuda/windows-runtime-requirements.txt
+        python -m pip install --no-deps --require-hashes -r scripts/cuda/windows-runtime-requirements.txt
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         $site = python -c "import sysconfig; print(sysconfig.get_path('purelib'))"
         Get-ChildItem "$site/nvidia" -Filter *.dll -Recurse |
@@ -69,19 +69,19 @@ runs:
         python -c "import os,pathlib; assert not any((pathlib.Path(p)/'cublas64_13.dll').is_file() for p in os.environ['PATH'].split(os.pathsep) if p), 'CUDA 13 must be hidden for the fallback test'"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         New-Item -ItemType Directory -Force gpu-logs | Out-Null
-        node rust/scripts/npm-release.mjs install-artifacts --target "${{ inputs.target }}" --tarball-dir "${{ inputs.package_directory }}" --prefix-root "$env:RUNNER_TEMP/zg-icpu" --accelerator cpu
+        node scripts/npm-release.mjs install-artifacts --target "${{ inputs.target }}" --tarball-dir "${{ inputs.package_directory }}" --prefix-root "$env:RUNNER_TEMP/zg-icpu" --accelerator cpu
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        python rust/scripts/cuda/e2e.py --explicit-cpu --bundle "$env:RUNNER_TEMP/zg-icpu/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/cpu-base
+        python scripts/cuda/e2e.py --explicit-cpu --bundle "$env:RUNNER_TEMP/zg-icpu/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/cpu-base
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        node rust/scripts/npm-release.mjs rebuild-artifacts --target "${{ inputs.target }}" --tarball-dir "${{ inputs.package_directory }}" --prefix-root "$env:RUNNER_TEMP/zg-icpu"
+        node scripts/npm-release.mjs rebuild-artifacts --target "${{ inputs.target }}" --tarball-dir "${{ inputs.package_directory }}" --prefix-root "$env:RUNNER_TEMP/zg-icpu"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        python rust/scripts/cuda/e2e.py --bundle "$env:RUNNER_TEMP/zg-icpu/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/cuda12 --expected-gguf-cuda 12.4
+        python scripts/cuda/e2e.py --bundle "$env:RUNNER_TEMP/zg-icpu/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/cuda12 --expected-gguf-cuda 12.4
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         # Verify fresh Auto installation AND omitted-device GPU inference.
-        node rust/scripts/npm-release.mjs install-artifacts --target "${{ inputs.target }}" --tarball-dir "${{ inputs.package_directory }}" --prefix-root "$env:RUNNER_TEMP/zg-i12" --accelerator auto --expect-cuda
+        node scripts/npm-release.mjs install-artifacts --target "${{ inputs.target }}" --tarball-dir "${{ inputs.package_directory }}" --prefix-root "$env:RUNNER_TEMP/zg-i12" --accelerator auto --expect-cuda
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Copy-Item "$env:RUNNER_TEMP/zg-i12/installation.json" gpu-logs/cuda12-installation.json
-        python rust/scripts/cuda/e2e.py --auto-only --bundle "$env:RUNNER_TEMP/zg-i12/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/auto-cuda12 --expected-gguf-cuda 12.4
+        python scripts/cuda/e2e.py --auto-only --bundle "$env:RUNNER_TEMP/zg-i12/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/auto-cuda12 --expected-gguf-cuda 12.4
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     - name: Install Windows CUDA 13.1 runtime alongside CUDA 12
       if: runner.os == 'Windows'
@@ -97,7 +97,7 @@ runs:
       working-directory: ${{ github.workspace }}
       run: |
         import os, pathlib, sys
-        sys.path.insert(0, "rust/scripts/cuda")
+        sys.path.insert(0, "scripts/cuda")
         from e2e import configure_windows_cuda_paths
         configure_windows_cuda_paths(pathlib.Path(os.environ["CUDA_PATH"]))
     - name: Run Windows GGUF primary with ONNX still on CUDA 12
@@ -105,9 +105,9 @@ runs:
       shell: powershell
       working-directory: ${{ github.workspace }}
       run: |
-        python rust/scripts/cuda/e2e.py --bundle "$env:RUNNER_TEMP/zg-icpu/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/cuda13 --expected-gguf-cuda 13.1
+        python scripts/cuda/e2e.py --bundle "$env:RUNNER_TEMP/zg-icpu/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/cuda13 --expected-gguf-cuda 13.1
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        python rust/scripts/cuda/e2e.py --auto-only --bundle "$env:RUNNER_TEMP/zg-i12/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/auto-cuda13 --expected-gguf-cuda 13.1
+        python scripts/cuda/e2e.py --auto-only --bundle "$env:RUNNER_TEMP/zg-i12/prefix/node_modules/@zvec/zvec-grep" --model-cache "$env:RUNNER_TEMP/zvec-grep-model-cache" --logs gpu-logs/auto-cuda13 --expected-gguf-cuda 13.1
     - name: Rebuild the Linux CPU installation for GGUF and ONNX CUDA 12
       if: runner.os == 'Linux'
       shell: bash
@@ -130,11 +130,11 @@ runs:
             apt_options=(-o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any -o Acquire::Retries=3)
             apt-get "${apt_options[@]}" update -qq
             apt-get "${apt_options[@]}" install --yes --no-install-recommends python3 ca-certificates >/dev/null
-            cd /work/rust
+            cd /work
             node scripts/npm-release.mjs install-artifacts --target "${{ inputs.target }}" --tarball-dir "/work/${{ inputs.package_directory }}" --prefix-root /tmp/zg-install/install --accelerator cpu
             python3 scripts/cuda/e2e.py --explicit-cpu --bundle /tmp/zg-install/install/prefix/lib/node_modules/@zvec/zvec-grep --model-cache /model-cache --logs /logs/cpu-base
             node scripts/npm-release.mjs rebuild-artifacts --target "${{ inputs.target }}" --tarball-dir "/work/${{ inputs.package_directory }}" --prefix-root /tmp/zg-install/install
-            python3 /work/rust/scripts/cuda/e2e.py \
+            python3 /work/scripts/cuda/e2e.py \
               --bundle /tmp/zg-install/install/prefix/lib/node_modules/@zvec/zvec-grep \
               --model-cache /model-cache --logs /logs/cuda12 --expected-gguf-cuda 12.4
             # Keep this fresh Auto prefix for both runtime environments.
@@ -163,11 +163,11 @@ runs:
             apt_options=(-o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any -o Acquire::Retries=3)
             apt-get "${apt_options[@]}" update -qq
             apt-get "${apt_options[@]}" install --yes --no-install-recommends python3 ca-certificates >/dev/null
-            cd /work/rust
-            python3 /work/rust/scripts/cuda/e2e.py \
+            cd /work
+            python3 /work/scripts/cuda/e2e.py \
               --bundle /tmp/zg-install/install/prefix/lib/node_modules/@zvec/zvec-grep \
               --model-cache /model-cache --logs /logs/cuda13 --backend gguf --expected-gguf-cuda 13.1
-            python3 /work/rust/scripts/cuda/e2e.py --auto-only \
+            python3 /work/scripts/cuda/e2e.py --auto-only \
               --bundle /tmp/zg-install/auto/prefix/lib/node_modules/@zvec/zvec-grep \
               --model-cache /model-cache --logs /logs/auto-cuda13 --backend gguf --expected-gguf-cuda 13.1
           '
@@ -200,6 +200,6 @@ runs:
         name: cuda-cli-evidence-${{ inputs.target }}
         path: |
           gpu-logs/
-          rust/dist/npm/release/artifact-smoke/installation.json
+          dist/npm/release/artifact-smoke/installation.json
         if-no-files-found: warn
         retention-days: 7

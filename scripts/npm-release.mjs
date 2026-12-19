@@ -171,7 +171,7 @@ async function checksumManifest(root, target) {
 }
 
 async function packDirectory(packageDirectory) {
-  await copyFile(join(workspaceDir, "..", "LICENSE"), join(packageDirectory, "LICENSE"));
+  await copyFile(join(workspaceDir, "LICENSE"), join(packageDirectory, "LICENSE"));
   await mkdir(tarballRoot, { recursive: true });
   const stdout = run(
     "npm",

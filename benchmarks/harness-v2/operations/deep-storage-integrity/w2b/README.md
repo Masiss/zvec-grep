@@ -1,8 +1,8 @@
 # W2b native checksum writer
 
 Status: checksum-writer acceptance **PASS**. Generation crash atomicity is
-resolved by W2c (`d366692`). See `rust/docs/deep-storage-integrity-w2b.md` and
-`rust/docs/deep-storage-integrity-w2c.md`.
+resolved by W2c (`d366692`). See `docs/deep-storage-integrity-w2b.md` and
+`docs/deep-storage-integrity-w2c.md`.
 
 ## Patch/build
 
@@ -16,7 +16,7 @@ cmake --build .local/native/zvec-native-build --target zvec_c_api -j 8
 cp .local/native/zvec-native-build/lib/libzvec_c_api.so <scratch>/libzvec_c_api.so
 ```
 
-Do not overwrite the installed `rust/target/release/libzvec_c_api.so`. Use a
+Do not overwrite the installed `target/release/libzvec_c_api.so`. Use a
 scratch copy of `zg` with the custom `.so` in `$ORIGIN`. Restore the source and
 the local build `.so` afterward.
 

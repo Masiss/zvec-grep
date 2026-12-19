@@ -12,17 +12,17 @@ Status: **R0 FROZEN; official B0 measured; candidate/Discovery remains NO-GO. Ta
   anchors, then parent-validated against hashes, spans and snippets. Reviewer
   was given excluded-topic themes to prevent overlap, so it was independent of
   candidate tuning but not blind to all dev topics.
-- R1 is implemented in `rust/crates/zg-engine/src/api/evidence.rs`. The focused
+- R1 is implemented in `crates/zg-engine/src/api/evidence.rs`. The focused
   8-test contract suite passes. A real-source pack for D02/D07 and negative
   twins D04/D06/D12 passed assembly and revalidation; receipt:
   `results/r1-pilot-slice.json`.
 - R0 is frozen: owner targets, the B0 corpus, all 16 development cases and the
   official B0 receipt are recorded. D13–D16 fixture shapes are validated; their
   engine behavior is pending R2/R4. Candidate measurement is not yet run.
-- R2 bounded C# facts are implemented (`rust/docs/rag-r2-csharp-facts.md`);
+- R2 bounded C# facts are implemented (`docs/rag-r2-csharp-facts.md`);
   synthetic and real-case C# fact gates PASS. R3 SQL facts PASS the selected-anchor
   gate. R4 candidate pilot **FAILED** the frozen benefit targets; no candidate
-  GO, keep the R1 lightweight mode (`rust/docs/rag-r4-candidate-pilot.md`).
+  GO, keep the R1 lightweight mode (`docs/rag-r4-candidate-pilot.md`).
 - Official B0 (`results/b0-official.md`): dev recall@10 0.4722, held-out 0.3958,
   search p95 63.4 ms, idle PSS 571,800 KiB, peak PSS 769,113 KiB, 0
   RESOURCE_BUSY, cold index median 6.31 s. Read the limitations before reusing
@@ -71,8 +71,8 @@ peak RSS. H7 E1R replaced full ProjectFacts with a compact declaration index and
 anchor-only facts: coverage stayed 23/25, independent sets 5/5, deterministic;
 peak RSS fell to 74,028 KiB and PSS to 69,387 KiB, still above the fixed 64 MiB
 gate. E2 is not run; no gate change or cap tuning. H7 E1 remains historical
-NO-GO. See `rust/docs/rag-v1-handoff-20261108.md` and
-`rust/docs/rag-discovery-h7-resource-results.md`.
+NO-GO. See `docs/rag-v1-handoff-20261108.md` and
+`docs/rag-discovery-h7-resource-results.md`.
 
 Do not use `NewSolution` or an unselected `_old` SQL definition as authority.
 No database, MSBuild/restore, code execution or live deployment inference.

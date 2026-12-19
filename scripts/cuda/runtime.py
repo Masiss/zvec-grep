@@ -215,7 +215,7 @@ def reset_cargo_cli(profile):
 def checked_cargo_sdk_root(root, windows):
     # The compiled-in SDK path must survive transfer from a CPU to a GPU runner.
     # Bound restoration to our dedicated CI cache, never an arbitrary artifact path.
-    prefix = "C:/zg-ci-runtimes/" if windows else "/work/rust/target/llama-runtimes/"
+    prefix = "C:/zg-ci-runtimes/" if windows else "/work/target/llama-runtimes/"
     normalized = str(root).replace("\\", "/")
     if not re.fullmatch(re.escape(prefix) + r"[0-9a-f]{64}/bundle", normalized, re.IGNORECASE if windows else 0):
         raise RuntimeError(f"Unexpected Cargo CI SDK cache location: {root}")
@@ -299,7 +299,7 @@ def cargo_cli_linux_mounts(workspace, bundle, manifest):
         raise RuntimeError("Linux Cargo CLI mounts require a Linux snapshot")
     sdk_root = checked_cargo_sdk_root(manifest["sdk_root"], False)
     workspace = Path(workspace).resolve()
-    mounts = [(bundle / "profile", PurePosixPath("/work/rust/target/debug")),
+    mounts = [(bundle / "profile", PurePosixPath("/work/target/debug")),
               (bundle / "sdk", PurePosixPath(sdk_root))]
     for _, destination in mounts:
         (workspace / destination.relative_to("/work")).mkdir(parents=True, exist_ok=True)
