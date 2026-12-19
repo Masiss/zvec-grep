@@ -60,7 +60,7 @@ fn embedding_backend_build_identity(manifest: &Path) -> String {
 
 fn main() {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest.join("../../../");
+    let repo_root = manifest.join("../../");
     println!("cargo:rerun-if-env-changed=ZG_GIT_COMMIT");
     let commit = std::env::var("ZG_GIT_COMMIT").ok().or_else(|| {
         std::process::Command::new("git")

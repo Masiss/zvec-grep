@@ -488,11 +488,11 @@ mod tests {
 
     impl IndexStorage for FakeStorage {
         fn plan_read(&self, _scope: PlanScope<'_>) -> EngineResult<PlanRead> {
-            unimplemented!("commit sink tests do not plan reads")
+            unreachable!("commit sink tests do not plan reads")
         }
 
         fn resolve_file_ids(&self, _paths: &[PathBuf]) -> EngineResult<Vec<FileId>> {
-            unimplemented!("commit sink tests do not resolve ids")
+            unreachable!("commit sink tests do not resolve ids")
         }
 
         fn commit(
@@ -534,7 +534,7 @@ mod tests {
         }
 
         fn finalize(&self) -> EngineResult<Vec<(String, Duration)>> {
-            unimplemented!("commit sink tests do not finalize")
+            unreachable!("commit sink tests do not finalize")
         }
     }
 

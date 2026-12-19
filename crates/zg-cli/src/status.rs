@@ -280,7 +280,7 @@ mod tests {
                     metric: "cosine".into(),
                 }),
                 fts: Some(WorkspaceIndexFts {
-                    tokenizer: "jieba".into(),
+                    tokenizer: "code".into(),
                     filters: vec!["lowercase".into()],
                 }),
                 index_version: Some(2),
@@ -320,7 +320,7 @@ mod tests {
     fn ready_status_contains_only_the_four_requested_fields() {
         let bar = crate::progress::gradient_bar(20, 20, false, unicode_supported());
         let expected = format!(
-            "  Coverage    {bar} 100%  1,132 / 1,132 files\n\n  Embedding   qwen/text-embedding-v4\n              1,024 dimensions · cosine\n  FTS         tokenizer=jieba filters=lowercase\n\n  Storage     .zvec-grep/index\n"
+            "  Coverage    {bar} 100%  1,132 / 1,132 files\n\n  Embedding   qwen/text-embedding-v4\n              1,024 dimensions · cosine\n  FTS         tokenizer=code filters=lowercase\n\n  Storage     .zvec-grep/index\n"
         );
         assert_eq!(render(&ready(), ColorMode::Never), expected);
         let mut bytes = Vec::new();

@@ -483,7 +483,7 @@ mod tests {
 
     fn fixture(path: &str) -> String {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../benchmarks/rag-impact/cases/synthetic");
+            .join("../../benchmarks/rag-impact/cases/synthetic");
         std::fs::read_to_string(root.join(path)).expect("fixture")
     }
 
@@ -623,7 +623,7 @@ mod tests {
     #[allow(clippy::too_many_lines)]
     fn real_hrm2_sql_gate() {
         let manifest_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../benchmarks/rag-impact/corpus-manifest.json");
+            .join("../../benchmarks/rag-impact/corpus-manifest.json");
         let manifest: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&manifest_path).expect("manifest"))
                 .expect("valid manifest");

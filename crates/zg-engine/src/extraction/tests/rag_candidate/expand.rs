@@ -686,7 +686,7 @@ mod tests {
 
     fn project() -> ProjectFacts {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../benchmarks/rag-impact/cases/synthetic");
+            .join("../../benchmarks/rag-impact/cases/synthetic");
         let read = |path: &str| std::fs::read_to_string(root.join(path)).expect("fixture");
         parse_project(
             &ProjectIdentity {
@@ -744,7 +744,7 @@ mod tests {
         use std::collections::{BTreeMap, BTreeSet};
         use std::path::PathBuf;
 
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let b0: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(repo.join("benchmarks/rag-impact/results/b0-official.json"))
                 .expect("B0 receipt"),
@@ -1167,7 +1167,7 @@ mod tests {
         use std::collections::BTreeMap;
         use std::path::PathBuf;
 
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let corpus_manifest: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(repo.join("benchmarks/rag-impact/corpus-manifest.json"))
                 .expect("corpus manifest"),
@@ -1663,7 +1663,7 @@ mod h7_e1_tests {
     #[ignore = "requires the external HRM2.0 checkout and frozen B0/dev receipts"]
     #[allow(clippy::too_many_lines)]
     fn h7_e1_typed_reference_closure() {
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let read_json = |path: &str| -> serde_json::Value {
             serde_json::from_str(&std::fs::read_to_string(repo.join(path)).expect("json"))
                 .expect("valid json")
@@ -1959,7 +1959,7 @@ mod h7_e1_external {
         let Ok(anchors_path) = std::env::var("H7_ANCHORS") else {
             return;
         };
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let corpus: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(repo.join("benchmarks/rag-impact/corpus-manifest.json"))
                 .expect("corpus"),
@@ -2178,7 +2178,7 @@ mod h7_resource_profile {
     #[test]
     #[ignore = "requires external HRM2.0 checkout"]
     fn h7_resource_profile() {
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let corpus: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(repo.join("benchmarks/rag-impact/corpus-manifest.json"))
                 .expect("corpus"),
@@ -2465,7 +2465,7 @@ mod h7_e1r_compact {
     #[test]
     #[ignore = "requires external HRM2.0 checkout and frozen B0/dev receipts"]
     fn h7_e1r_compact() {
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let read_json = |path: &str| -> serde_json::Value {
             serde_json::from_str(&std::fs::read_to_string(repo.join(path)).expect("json"))
                 .expect("valid json")
@@ -2572,7 +2572,7 @@ mod h7_e1r_compact {
         let Ok(anchors_path) = std::env::var("H7_ANCHORS") else {
             return;
         };
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let read_json = |path: &str| -> serde_json::Value {
             serde_json::from_str(&std::fs::read_to_string(path).expect("json")).expect("valid json")
         };

@@ -211,14 +211,14 @@ fn native_canonical_fingerprint_matrix_survives_flush_reopen() {
                 assert_eq!(
                     doc.get_binary("input_vector_fingerprint")
                         .expect("input fp")
-                        .unwrap()
+                        .expect("input fingerprint present")
                         .len(),
                     32,
                 );
                 assert_eq!(
                     doc.get_binary("canonical_vector_fingerprint")
                         .expect("canonical fp")
-                        .unwrap()
+                        .expect("canonical fingerprint present")
                         .len(),
                     32,
                 );

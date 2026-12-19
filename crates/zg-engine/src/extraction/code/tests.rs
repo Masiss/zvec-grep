@@ -1892,7 +1892,7 @@ fn dump_entity_metadata_snapshot() {
         else {
             lines.push(format!(
                 "{{\"path\":{},\"error\":true}}",
-                serde_json::to_string(&relative).unwrap()
+                serde_json::to_string(&relative).expect("serialize relative path")
             ));
             continue;
         };
@@ -1903,9 +1903,9 @@ fn dump_entity_metadata_snapshot() {
                 .map(|m| serde_json::to_value(m).expect("metadata json"));
             lines.push(format!(
                 "{{\"metadata\":{},\"path\":{},\"range\":{}}}",
-                serde_json::to_string(&metadata).unwrap(),
-                serde_json::to_string(&relative).unwrap(),
-                serde_json::to_string(&entity.source_range).unwrap(),
+                serde_json::to_string(&metadata).expect("serialize metadata"),
+                serde_json::to_string(&relative).expect("serialize relative path"),
+                serde_json::to_string(&entity.source_range).expect("serialize source range"),
             ));
         }
     }

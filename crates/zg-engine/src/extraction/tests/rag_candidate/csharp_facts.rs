@@ -1299,7 +1299,7 @@ mod tests {
 
     fn fixture(path: &str) -> String {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../benchmarks/rag-impact/cases/synthetic");
+            .join("../../benchmarks/rag-impact/cases/synthetic");
         fs::read_to_string(root.join(path)).expect("fixture source")
     }
 
@@ -1380,7 +1380,7 @@ mod tests {
     #[test]
     fn project_identity_reads_csproj_assembly_and_root_namespace() {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../benchmarks/rag-impact/cases/synthetic/D13/ProjectA/ProjectA.csproj");
+            .join("../../benchmarks/rag-impact/cases/synthetic/D13/ProjectA/ProjectA.csproj");
         let identity = ProjectIdentity::from_csproj(&path);
         assert_eq!(identity.name, "ProjectA");
         assert_eq!(identity.assembly, "ProjectA");
@@ -1497,7 +1497,7 @@ namespace Synthetic.Cross {
         use std::collections::HashMap;
 
         let manifest_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../benchmarks/rag-impact/corpus-manifest.json");
+            .join("../../benchmarks/rag-impact/corpus-manifest.json");
         let manifest: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&manifest_path).expect("corpus manifest"))
                 .expect("valid corpus manifest");

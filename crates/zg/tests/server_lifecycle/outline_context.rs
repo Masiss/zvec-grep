@@ -23,7 +23,7 @@ const FIXTURES: [(&str, &str, &str, &[&str]); 7] = [
         "store.js",
         "class Store { get(key) { function get() { nested(); } return load(key); } }\n",
         "get",
-        &["calls: nested", "calls: nested, load"],
+        &["calls: nested, load"],
     ),
     (
         "reader.go",

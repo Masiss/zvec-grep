@@ -29,7 +29,7 @@ fn pss_kib() -> Option<u64> {
 
 #[allow(clippy::too_many_lines)]
 fn main() {
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let corpus: serde_json::Value = serde_json::from_str(
         &fs::read_to_string(repo.join("benchmarks/rag-impact/corpus-manifest.json"))
             .expect("corpus manifest"),
