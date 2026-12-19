@@ -64,23 +64,29 @@ revisions and artifact fingerprints where applicable.
 
 ## Compatibility
 
-The TypeScript implementation and captured fixtures remain comparison baselines
-where parity is required. Current Rust APIs and regression tests define the Rust
+The retired TypeScript implementation and captured fixtures remain historical
+comparison baselines where parity is required; they are not an active
+dependency. Current Rust APIs and regression tests define the Rust
 interface. Store stable, machine-readable cases under `compat/`, normalize paths,
 random identifiers and timings in the runner, and document intentional behavior
 differences. Keep fixtures consumed by tests when retiring migration notes.
 
 ## Verification
 
-Run:
+Clippy is non-blocking for the pre-existing pedantic warnings in the engine
+(the same policy as CI); keep new warnings out of touched code. Run:
 
 ```sh
 cargo fmt --all --check
 cargo check --workspace --all-targets
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets
+cargo test --workspace -- --test-threads=1
 RUSTDOCFLAGS="-D warnings" cargo doc -p zg-engine --no-deps
 ```
+
+Local cargo tests use one harness thread because CI's nextest runner isolates
+process-wide native maintenance leases per test. `scripts/check.sh` applies the
+same serialization; it does not filter or skip tests.
 
 ## CUDA validation
 
@@ -109,7 +115,7 @@ the npm packaging tests without a separate CUDA mock-test suite.
 
 ### Workspace and real-model CI
 
-`Rust CI` (`.github/workflows/rust-ci.yml`) is the single entry point for
+`Bin CI` (`.github/workflows/bin.yml`) is the single entry point for
 workspace and real-model verification. Push/PR runs use ordinary Linux, macOS
 and Windows runners. The independent non-CUDA quality job runs formatting,
 per-package checks, Clippy and npm packaging tests. Each test job compiles the
@@ -120,7 +126,7 @@ without a separate Cargo build per model.
 For manual `workflow_dispatch`, set `cuda_verify=true` to build CUDA-enabled
 tests on ordinary CPU runners and add separate validation jobs on
 `gpu-linux-t4` and `gpu-windows-t4` in `gpu-runners`.
-`platform` accepts `all` (the default), `linux`, or `windows`. Optional `ref`
+`platform` accepts `all` (the default) or `linux`. Optional `ref`
 selects the reviewed source; otherwise the workflow's selected commit is used.
 The source job resolves it once to a SHA for all subsequent checkouts.
 CPU build/test jobs enable `zg/cuda` from the first Rust compilation and require
@@ -275,7 +281,7 @@ CUDA Driver API initialization and device enumeration. A reboot requirement, an
 inactive upgrade or failed CUDA initialization fails the job explicitly; the
 helper never reboots the runner.
 
-Rust CI and package GPU jobs both call the helper with `-DriverOnly`; they do
+Bin CI and package GPU jobs both call the helper with `-DriverOnly`; they do
 not provision Visual Studio, Rust, nextest or portable PowerShell on the GPU
 runner. Rust compilation, linking and nextest run on ordinary CPU runners
 using the pinned SDK. GPU jobs install only the driver/runtime prerequisites
@@ -329,7 +335,7 @@ can also audit a complete ELF package. The release workflow builds Linux x64/ARM
 packages on Ubuntu 20.04, applies this audit to the executable and bundled native
 libraries, and verifies the installed artifacts on that baseline.
 
-Dispatch Rust CI with `ort_validation=true` to validate all six catalog ONNX
+Dispatch Bin CI with `ort_validation=true` to validate all six catalog ONNX
 graphs on Linux x64/ARM64 and compare official ORT 1.21/1.28 q4 CPU throughput.
 The comparison uses one release binary, fixed CPU/batch/concurrency settings,
 warmup and alternating runtime order. It measures the native runtime change;

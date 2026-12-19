@@ -33,7 +33,7 @@ Keep responsibilities separate:
 | `docs/benchmark-policy.json`               | Executable benchmark policy              |
 | `docs/benchmark-policy.md`                 | Policy explanation                       |
 | `results/RESULTS.md`                       | Research outcomes and evidence           |
-| `rust/docs/m4-incremental-native-index.md` | Canonical mission handoff                |
+| `docs/archive/v1/m4-incremental-native-index.md` | Historical M4 mission handoff     |
 
 Do not duplicate resource thresholds here.
 

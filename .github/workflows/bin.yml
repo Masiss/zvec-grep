@@ -131,7 +131,7 @@ jobs:
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           prefix-key: rust-ci-v3-quality
-          workspaces: rust -> target
+          workspaces: . -> target
           cache-directories: |
             ~/.cargo/llama-cpp-sources/
             ~/.cargo/llama-cpp-runtimes/
@@ -145,13 +145,13 @@ jobs:
           echo "ORT_DYLIB_PATH=$ORT" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$(dirname "$ORT"):${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Audit the committed ONNX Runtime
-        run: python3 scripts/check-glibc.py ../native/prebuilt/onnxruntime/linux-x86_64 --max 2.31
+        run: python3 scripts/check-glibc.py native/prebuilt/onnxruntime/linux-x86_64 --max 2.31
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Check packages independently
         shell: bash
         run: |
-          for package in zg-engine zg-daemon-protocol zg-cli zg-host-native zg-testkit zg-transport-mcp zg-daemon zg zg-zvec-fp16; do
+          for package in zg-engine zg-engine-macros zg-daemon-protocol zg-cli zg-host-native zg-llama-native zg-observability zg-testkit zg-transport-mcp zg-daemon zg zg-zvec-fp16; do
             cargo check --locked --package "${package}" --all-targets
           done
       - name: Run Clippy
@@ -203,7 +203,7 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           prefix-key: rust-ort-models-v1-${{ matrix.target }}
-          workspaces: rust -> target
+          workspaces: . -> target
       - name: Cache the pinned catalog graphs
         uses: actions/cache@v5
         with:
@@ -334,7 +334,7 @@ jobs:
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           prefix-key: rust-ci-v3-test
-          workspaces: rust -> target
+          workspaces: . -> target
           cache-directories: |
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/llama-cpp-sources/
             ${{ runner.os == 'Windows' && env.CARGO_HOME || '~/.cargo' }}/llama-cpp-runtimes/

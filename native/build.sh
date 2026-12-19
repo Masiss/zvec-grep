@@ -65,6 +65,9 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 git -C "$SRC" checkout -f "$PIN"
 git -C "$SRC" submodule update --init --recursive
+# Remove untracked files added by a previous patch attempt while keeping the
+# incremental CMake/Ninja build directory for fast retries.
+git -C "$SRC" clean -fd -e build-native
 
 # Arrow 21 bundles Boost 1.88, whose locale CMake fails with CMake >= 3.31
 # ("source_group ... is not a prefix"). Backport apache/arrow#55749.

@@ -777,8 +777,7 @@ layout, and `.github/workflows/release.yml` publishes it.
 
 ## Local npm installation
 
-Build the release binary with the same script name used by the TypeScript
-project:
+Build the release binary with the workspace packaging script:
 
 ```sh
 npm run build
@@ -975,7 +974,7 @@ CPU runners compile Rust and assemble the default CUDA-capable bundles using
 the pinned native SDK. Linux x64 and ARM64 use Ubuntu 20.04 containers on native
 runners, without nvcc. Windows needs the Rust/MSVC linker but
 does not install CUDA compilers for packaging. Ordinary PR CI
-does not compile CUDA packages. `rust-ci.yml` is the single entry point for
+does not compile CUDA packages. `bin.yml` is the single entry point for
 workspace and real-model verification. Push/PR runs use ordinary runners on
 Linux, macOS and Windows. Each test job compiles the workspace tests once, runs
 them with pinned cargo-nextest, and reuses the CLI and test binary for smoke

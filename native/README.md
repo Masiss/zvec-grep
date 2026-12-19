@@ -1,14 +1,20 @@
 # Native zvec profile
 
-The GC maintenance plan and the WAL recovery guard need a patched `zvec_c_api`.
-The default Rust build resolves the official crates.io 0.8.1 SDK, which does
-not export these symbols, so the profile is built explicitly and selected with
-`ZVEC_LIB_DIR`.
+The GC maintenance plan, fresh-staging API and WAL recovery guards need a patched
+`zvec_c_api`. The default Rust build resolves the published crates.io 0.8.1 SDK,
+which does not export these symbols, so the profile is built explicitly and
+selected with `ZVEC_LIB_DIR`.
 
-- Pin: `native/zvec-pin.txt` (`8f6d600`).
-- Patches: `native/patches/` (maintenance plan + WAL + tests-off switch +
-  FTS-safe compaction ordering and BUILD_INDEXES-no-purge).
+- Pin: `native/zvec-pin.txt` (`8f6d600db769dcabf92f7af11a8242453b7ae5bf`).
+- Patch stack: `native/patches/` (86 ordered patches, 0001–0090 with retired
+  numbers). The series covers maintenance-plan/WAL and integrity guards,
+  fresh-staging ownership and bulk ingest, rollover/IDMap/Arrow/FTS/scalar
+  preparation and recovery, Flat iterator/direct-merge correctness, HNSW
+  bulk/prune/query changes, the code tokenizer/dictionary, and the test-skip
+  switch used by release builds. The patches themselves are the source of truth.
 - Build: `native/build.sh [output-dir]`.
+- Verify: `native/verify.sh <output-dir>` (required C API symbols and Linux
+  maximum GLIBC 2.31).
 
 ```bash
 native/build.sh                      # -> dist/native/linux-x86_64
@@ -16,43 +22,45 @@ export ZVEC_LIB_DIR="$PWD/dist/native/linux-x86_64"
 cargo build -p zg
 ```
 
-## CI cost
+The build script reconstructs the pinned upstream tree in an external cache
+(`<repo>/.cache/zvec-$PIN` by default, or `ZVEC_SOURCE_DIR`), resets tracked and
+patch-added files before applying the ordered stack, builds only `zvec_c_api`
+with tests disabled, and atomically installs the shared library plus the stamp
+read by `native/build.sh --check`. Keep the SDK cache and `dist/native` out of
+git.
 
-A full clean build compiles zvec **and** Arrow/Boost; that dominates and is
-not something to repeat per pull request. The reusable `native.yml` workflow is
-the single builder: it caches `dist/native/linux-x86_64` together with
-`/root/.ccache` and uploads the `native-sdk-linux` artifact. `bin.yml` and
-`rust-publish.yml` both call it; `rust-package-build.yml` downloads that
-artifact for `linux-x64-gnu` instead of rebuilding the SDK, and only builds a
-local SDK for the targets that have no published artifact.
+## Toolchains and CI
 
-For a new target/cache, use the same shape as the existing native SDK cache in
-`rust-package-build.yml`:
+CI qualifies the Linux x86_64 SDK on Ubuntu 20.04 (`gcc-10`/`g++-10` and static
+OpenSSL 1.1) through the reusable `native.yml` workflow. `native/ci-sdk.sh
+linux-x64-gnu` performs the same containerized build locally/on release
+runners; `rust-package-build.yml` reuses the `linux-x64-gnu` artifact and only
+invokes `ci-sdk.sh` for other targets. Newer host toolchains (for example GCC 16
+with OpenSSL 4) are not a supported SDK recipe for this pinned upstream; use
+the Ubuntu 20.04 container path or a matching 20.04 environment.
 
-1. Cache `dist/native/<platform>` with key
-   `native-<os>-<arch>-<sha256(zvec-pin + patches + build.sh)>`.
-   Normal PRs get a cache hit in seconds; only patch changes rebuild.
-2. Cache the build directory and/or sccache/ccache keyed by the same hash.
-   A patch change then recompiles the touched translation units only.
-3. Build only the `zvec_c_api` target with Ninja:
-   `cmake --build <build> -j <cores> --target zvec_c_api`; tests are skipped
-   with `ZVEC_SKIP_TESTS=ON` (patch 0002).
-4. The build script backports the Arrow/Boost.Locale `source_group` fix for
-   CMake 4.5 before configuring the pinned source. Prebuilding/caching Arrow
-   and Boost is still useful because a cold native build compiles both and
-   costs several minutes; it is no longer required to sidestep that known CMake
-   error.
-5. Use `-fuse-ld=lld`, Release without LTO, and strip the shared library.
-6. The dedicated `native.yml` SDK build/verification job (called by `bin.yml`)
-   currently qualifies
-   Linux x86_64 only. The release package matrix is wired for Linux x64/ARM64,
-   macOS x64/ARM64, and Windows x64/ARM64 through `native/ci-sdk.sh`, but that
-   wiring is not equivalent to test evidence for every architecture. In
-   particular, the helper uses fixed `linux-x86_64` / `windows-x86_64` output
-   directory names for wildcard targets, while `verify.sh` checks required API
-   symbols rather than machine architecture. Confirm the actual artifact format
-   and run a target smoke test before claiming ARM/macOS/Windows qualification.
+The package matrix is wired for Linux x64/ARM64, macOS x64/ARM64 and Windows
+x64/ARM64, but the helper uses fixed `linux-x86_64` / `windows-x86_64` output
+directory names for wildcard targets and `verify.sh` checks required symbols
+rather than architecture. Confirm the actual artifact format and run a target
+smoke test before claiming ARM/macOS/Windows qualification.
 
-With that, a normal PR can reuse the native cache, and a native patch pays an
-incremental compile plus link. A cold Linux SDK build still needs a passing CI
-receipt after the latest cache/glibc guard.
+A full clean build compiles zvec and Arrow/Boost and is expensive; CI caches
+`dist/native/linux-x86_64` together with `/root/.ccache` keyed by the pin,
+patches, `native/build.sh` and `native/ci-sdk.sh`:
+
+1. Cache `dist/native/<platform>` with the same key. Normal PRs get a cache hit;
+   patch changes rebuild.
+2. Cache the build directory and/or ccache keyed by the same hash so a patch
+   change recompiles touched translation units only.
+3. Build only the `zvec_c_api` target with Ninja; tests are skipped with
+   `ZVEC_SKIP_TESTS=ON` (patch 0002).
+4. `native/build.sh` applies the Arrow/Boost.Locale `source_group` compatibility
+   fix before configuring the pinned source. Prebuilding Arrow and Boost is
+   useful for a cold SDK cache but is not required to sidestep that error.
+5. Release builds avoid LTO and use the pinned `Release` profile. Verify the
+   resulting library with `native/verify.sh` before pointing Cargo at it.
+
+`native.yml` is the single Linux x86_64 SDK builder; `bin.yml` and
+`rust-publish.yml` call it, and `rust-package-build.yml` downloads its artifact
+for `linux-x64-gnu`.
