@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { validateSearchRoute } from "../engines/zg/parse.mjs";
+import { validateSearchRoute } from "../core/response.mjs";
 import { scoreNdcg } from "../metrics/ndcg.mjs";
 import {
   FILE_RETRIEVAL_CONTRACT,

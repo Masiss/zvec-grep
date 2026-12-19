@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import { createHash } from "node:crypto";
 
 const sha256 = (text) =>
@@ -178,4 +180,21 @@ export function scoreResponse(response, gold, { parseResponse }) {
   result.status = productError ? "product_error" : "scored";
 
   return result;
+}
+
+/** Validate reported indexed routes; compact output explicitly leaves them unknown. */
+export function validateSearchRoute(items, mode) {
+  const allowed =
+    mode === "hybrid"
+      ? ["fts", "vector", "fts+vector"]
+      : ["fts", "vector"].includes(mode)
+        ? [mode]
+        : null;
+  assert.ok(allowed, `unknown search mode: ${String(mode)}`);
+  assert.ok(Array.isArray(items), `${mode}: missing public parsed items`);
+  for (const item of items)
+    assert.ok(
+      item?.matched_by === null || allowed.includes(item?.matched_by),
+      `${mode}: unexpected matchedBy=${String(item?.matched_by)} at rank ${item?.rank ?? "?"}; expected ${allowed.join(" or ")}`,
+    );
 }

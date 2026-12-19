@@ -1,27 +1,9 @@
-import assert from "node:assert/strict";
 import {
   scoreResponse as evaluateResponse,
   VisibleFormatError,
   relativePath,
 } from "../../core/response.mjs";
-export { VisibleFormatError };
-
-/** Validate reported indexed routes; compact output explicitly leaves them unknown. */
-export function validateSearchRoute(items, mode) {
-  const allowed =
-    mode === "hybrid"
-      ? ["fts", "vector", "fts+vector"]
-      : ["fts", "vector"].includes(mode)
-        ? [mode]
-        : null;
-  assert.ok(allowed, `unknown search mode: ${String(mode)}`);
-  assert.ok(Array.isArray(items), `${mode}: missing public parsed items`);
-  for (const item of items)
-    assert.ok(
-      item?.matched_by === null || allowed.includes(item?.matched_by),
-      `${mode}: unexpected matchedBy=${String(item?.matched_by)} at rank ${item?.rank ?? "?"}; expected ${allowed.join(" or ")}`,
-    );
-}
+export { VisibleFormatError, validateSearchRoute } from "../../core/response.mjs";
 
 function fail(message) {
   throw new VisibleFormatError(message);
