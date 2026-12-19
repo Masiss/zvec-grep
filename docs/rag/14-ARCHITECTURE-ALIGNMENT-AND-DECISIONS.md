@@ -1,5 +1,7 @@
 # 14 — Architecture alignment & decisions
 
+> **Historical evidence — not current product authority.** This document records earlier RAG research/design or decision context. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and product-wide ADRs in [`docs/decisions/`](../decisions/README.md). Paths/commands/status in this file may describe pre-reset or experimental code and are not current instructions.
+
 **Status:** PROPOSED; no implementation authorization. See [spec](11-PRODUCT-ARCHITECTURE-SPEC.md), [external references](12-EXTERNAL-TOOLS-REFERENCE.md), [research checkpoint](13-RAG-ANSWERABILITY-20261128.md).
 
 ## 1. Decision record

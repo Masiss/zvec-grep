@@ -1,14 +1,19 @@
-# zvec-grep Rust workspace
+# ZVEC-GREP
 
-This repository contains the native zvec-grep CLI, engine, daemon, and MCP
-transport. Start with the [user documentation](https://zvec.org/en/docs/zvec-grep/)
-for installation and everyday use. This page covers implementation behavior,
-native builds, and packaging. The repository is the Rust workspace; the retired
-TypeScript implementation is historical only (see
-[`docs/archive/typescript-legacy/`](docs/archive/typescript-legacy/)).
+ZVEC-GREP is a local-first, Rust-native workspace retrieval engine with a CLI, resident daemon, MCP interface, typed Rust engine API, and native integration boundaries. It supports direct lexical search and persistent indexed retrieval (lexical, semantic, structural/code-outline, context assembly, and RAG helpers).
 
-Run the development commands below from the repository root. See the
-[contributor guide](CONTRIBUTING.md) for checks and conventions.
+## Documentation and authority
+
+Start with the authoritative specifications; they define the product and its architecture over any historical or upstream material:
+
+- [`PRODUCT.md`](PRODUCT.md) — product purpose, capabilities, quality requirements, boundaries, and non-goals.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — target architecture, crate/module ownership, dependency direction, lifecycle, persistence, and security invariants.
+- [`ENGINEERING.md`](ENGINEERING.md) — engineering principles, compatibility, resource efficiency, verification, native, and documentation obligations.
+- [`docs/specifications/`](docs/specifications/README.md) — subsystem, contract, native, verification, and debt-reconciliation specifications.
+- [`docs/decisions/`](docs/decisions/README.md) — product-wide architecture decision records.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md), [`PLAN.md`](PLAN.md), and [`AGENTS.md`](AGENTS.md) — contributor workflow, current status/roadmap, and repository guidance.
+
+This README is the operational/user-behavior and build/packaging guide; where it is stale or conflicts with the specifications or current Rust source/tests, the specifications and source/tests govern. Historical research, release snapshots, archived implementations, upstream references, and old handoffs under `docs/rag/`, `docs/release/`, `docs/archive/`, `docs/refactor/`, `research/`, and dated reports are preserved evidence, not current product authority. The retired TypeScript implementation is historical only (`docs/archive/typescript-legacy/`). The repository root is the Rust workspace.
 
 The Rust CLI joins positional words into one hybrid query:
 `zg connection pool timeout` is equivalent to `zg "connection pool timeout"`.
@@ -144,8 +149,8 @@ stable ownership marker, so changing the daemon URL does not leave stale
 managed entries. Use `/reload` or a new session. Native filesystem paths are
 required for the directory override; file URIs and Windows shell drive paths
 are rejected. Pi's built-in MCP currently needs user-managed `zg --auth grant`
-authorization for Remote Embedding; see the
-[integration guide](https://zvec.org/en/docs/zvec-grep/agents/).
+authorization for Remote Embedding; see the authorization and MCP behavior
+documented in this guide and [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 `ZvecGrep` is normally shared for the lifetime of a process. Workspace root is
 request state, so the same instance can serve multiple workspaces. It exposes
@@ -590,18 +595,28 @@ operations already executing may finish their current non-interruptible step.
 
 ## Crates
 
-- `zg-engine`: `ZvecGrep`, engine errors, and method-grouped types under `api`;
-  lexical search, source extraction and embedding model implementations are
-  private to this crate.
-- `zg-cli`: CLI parsing and terminal rendering.
-- `zg`: production binary.
-- `zg-daemon`: process lifecycle, loopback HTTP server and stdio bootstrap.
-- `zg-transport-mcp`: MCP schemas and direct translation to typed `ZvecGrep`
-  calls.
-- `zg-daemon-protocol`: daemon-only wire DTOs. These types are not part of the
+The crate boundaries and ownership rules are normative in
+[`ARCHITECTURE.md`](ARCHITECTURE.md); the workspace members are:
+
+- `zg-engine`: typed `ZvecGrep` application boundary and private indexing,
+  retrieval, extraction, model, storage/session, config, authorization, and
+  recovery services.
+- `zg`: production binary and process wiring.
+- `zg-cli`: argument parsing, direct/server dispatch, rendering, and
+  installer/MCP setup commands.
+- `zg-daemon`: loopback server, workspace runtime registry, watcher/job
+  scheduling, MCP hosting, and lifecycle protocol handling.
+- `zg-transport-mcp`: MCP schemas, session plumbing, and tool-to-engine/daemon
+  translation.
+- `zg-daemon-protocol`: daemon wire framing/request/reply/event types; not the
   in-process engine API.
-- `zg-host-native`: standalone native scanner and watcher implementation.
-- `zg-testkit`: compatibility fixture readers.
+- `zg-observability`: shared redaction, sanitization, and logging/formatting
+  primitives.
+- `zg-host-native`: host-native scanner/watcher/process primitives.
+- `zg-llama-native`: optional llama.cpp native loading/execution bridge.
+- `zg-zvec-fp16`: compact FP16 vector representation used by storage/models.
+- `zg-testkit`: compatibility fixture readers/test support.
+- `zvec-rust` (excluded workspace crate): vendored native zvec binding.
 
 Run the complete local gate with:
 

@@ -1,5 +1,7 @@
 # Pipeline v2 — kế hoạch RAG và graph mã nguồn
 
+> **Historical evidence — not current product authority.** This document records earlier RAG research/design or decision context. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and product-wide ADRs in [`docs/decisions/`](../decisions/README.md). Paths/commands/status in this file may describe pre-reset or experimental code and are not current instructions.
+
 **2026-12-13 · Thiết kế đề xuất trên `main@f2fa677a` · Chưa đo trên bản này.**
 [Phạm vi sản phẩm](README.md) · [Spec](11-PRODUCT-ARCHITECTURE-SPEC.md) · [ADR](adr/README.md) · [Pilot HRM2.0](hrm2-pilot.md)
 

@@ -1,5 +1,7 @@
 # RAG evidence cho agent — thiết kế nâng cấp zvec-grep
 
+> **Historical evidence — not current product authority.** This document records earlier RAG research/design or decision context. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and product-wide ADRs in [`docs/decisions/`](../decisions/README.md). Paths/commands/status in this file may describe pre-reset or experimental code and are not current instructions.
+
 **Cập nhật 2026-12-13.** [Kế hoạch Pipeline v2](implementation-plan.md) là điểm vào triển khai trên `main`. Xem [các nhánh và gate](implementation-plan.md#decision-gates) để quyết định khi nào đổi cách làm. Đây là thiết kế, chưa phải kết quả benchmark hay thông báo phát hành.
 
 1. Kiểm chứng index hiện tại → RAG xác định bằng exact/FTS → evidence khớp byte nguồn.

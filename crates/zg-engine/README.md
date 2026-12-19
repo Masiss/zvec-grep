@@ -1,6 +1,6 @@
 # zg-engine
 
-`zg-engine` is the Rust library for indexing files and retrieving source content through full-text and vector search.
+`zg-engine` is the Rust library implementing workspace indexing and direct/indexed retrieval. Product behavior and architecture are defined by [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), and [`docs/specifications/`](../../docs/specifications/README.md); this crate README is only a short orientation.
 
 ## Usage
 
@@ -66,22 +66,22 @@ Indexed search combines full-text and vector retrieval to return relevant source
 
 ### Vector storage
 
-Embedding vectors are stored as IEEE binary16. The engine keeps embeddings and query vectors as `f32` until they are narrowed for the FP16 field. `indexVersion` is 3; version 2 indexes require an explicit rebuild with `zg --index --rebuild` before use. The bump is required because C# files now index structural declaration metadata instead of plain-text chunks.
+Embedding vectors are stored in a compact IEEE binary16 representation; embeddings and query vectors stay `f32` until narrowed for storage. Index format/manifest versions and compatibility rules are owned by the engine/storage implementation and checked at open/publication time. Do not assume a specific index version from this README: incompatible or older persisted formats require an explicit rebuild or the documented compatibility path.
 
 ### Embedding models
 
-Each workspace uses an embedding model for semantic search. Local models run on your machine and may need an initial download; remote models send content or queries to an external service and require authorization. Changing the model or encountering an incompatible index format requires rebuilding the index.
+Semantic indexing/query use an explicitly selected embedding model from the engine catalog when semantic capability is requested. Local models run on your machine and may need a verified initial download/cache; remote-capable operations send content or queries to an external service only under explicit authorization and configuration. Model/runtime details and defaults are engine-owned (see [`models.md`](../../docs/specifications/subsystems/models-artifacts.md)); changing embedding identity or encountering an incompatible index format requires the engine's documented rebuild/compatibility path.
 
 ## Modules
 
 | Module | Responsibility |
 | --- | --- |
-| [API](src/api/mod.rs) and [service](src/service.rs) | Public options and results; operation dispatch behind `ZvecGrep`. |
-| [Domain](src/domain/README.md) | defines shared data types for workspaces, sources, content, entities, and metadata. |
-| [File selection](src/file_selection/README.md) | Scan/watch policies and query filters. |
-| [Extraction](src/extraction/mod.rs) and [lexical search](src/lexical/mod.rs) | Source-preserving extraction and direct ripgrep search. |
-| [Pipelines](src/pipelines/README.md) | Indexing, indexed retrieval, and direct search; [ranking](src/pipelines/indexed_search/ranking/README.md) combines retrieval evidence. |
-| [Models](src/models/mod.rs) | Model catalogs, embedding backends, downloads, and reusable runtimes. |
-| [Storage](src/storage/mod.rs) and [workspace](src/workspace/README.md) | Collection schemas and operations; workspace discovery, manifests, locks, and publication. |
-| [Authorization](src/authorization.rs) and [config](src/config.rs) | Remote-service consent and configuration resolution. |
-| [Errors](src/error.rs) and [utilities](src/utils/mod.rs) | Diagnostics and shared text, encoding, hashing, and filesystem helpers. |
+| API (`src/api`) and `ZvecGrep` service | Public options/results and typed operation dispatch. |
+| Domain (`src/domain`) | Shared workspace, source, content, entity, evidence, and metadata types. |
+| File selection (`src/file_selection`) | Scan/watch policies and query filters. |
+| Extraction (`src/extraction`) and direct lexical search (`src/lexical`) | Source-preserving extraction/code-outline metadata and direct lexical search. |
+| Pipelines (`src/pipelines`) | Indexing, indexed retrieval, ranking/fusion, context, and direct-search coordination. |
+| Models (`src/models`) | Catalog identity, artifact verification/cache, runtime leases, and embedding backends. |
+| Storage/session and workspace (`src/storage`, `src/workspace`) | Index schemas/operations, workspace discovery/layout, locks, publication, and recovery. |
+| Authorization/config (`src/authorization.rs`, `src/config.rs`) | Consent/grant records and effective configuration resolution. |
+| Errors/utilities (`src/error.rs`, `src/utils`) | Typed diagnostics and shared pure helpers. |

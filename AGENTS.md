@@ -16,6 +16,13 @@ Follow the active user request, its stated requirements, and the repository's es
 
 When instructions conflict, preserve higher-priority safety and correctness requirements and make the conflict explicit. Do not silently reinterpret contracts.
 
+### Repository knowledge authority
+
+- Authoritative current product/architecture/engineering knowledge is in `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, and product-wide ADRs in `docs/decisions/`. Current Rust source/tests define implemented behavior; specifications distinguish target invariants and known TO-BE deviations (`docs/specifications/alignment-plan.md`).
+- `README.md`, `CONTRIBUTING.md`, and `PLAN.md` are practical operational/status guides subordinate to those specifications.
+- Historical research, experiments, release snapshots, archived implementations, upstream material, and old handoffs under `docs/rag/`, `docs/release/`, `docs/archive/`, `docs/refactor/`, `research/`, and dated reports are preserved evidence, not current product authority. Do not derive architecture/requirements from them or let them override current specs/source.
+- Update the relevant authoritative specification or ADR when behavior, ownership, persisted contracts, or durable engineering decisions change. Do not legitimize accidental implementation details by editing specs without an intentional decision.
+
 ## 2. Task scope and delegated autonomy
 
 The current user request selects the operating mode; no special keyword or configuration is required:

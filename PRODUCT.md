@@ -1,0 +1,177 @@
+# ZVEC-GREP Product Specification
+
+Status: **authoritative product specification** (2026-12-19).
+Scope: the independent, Rust-native ZVEC-GREP product in this repository.
+Change control: product-level behavior changes require updating this document; architecture-level mechanisms are defined in [`ARCHITECTURE.md`](ARCHITECTURE.md), and engineering obligations in [`ENGINEERING.md`](ENGINEERING.md). If an older document conflicts with these three files, these three files govern.
+
+## 1. Product identity and purpose
+
+ZVEC-GREP is a **local-first, Rust-native workspace retrieval engine and command-line/agent interface**. It helps developers and coding agents find, inspect, and assemble relevant evidence from a local project workspace.
+
+It is an independent product, not a distribution or adaptation of the upstream `zvec-grep` project. Upstream material is historical context only. The product is implemented in Rust, runs on developer machines and CI hosts, and keeps workspace content and index storage under user control.
+
+The product exists to solve three linked problems efficiently:
+
+1. **Find references quickly.** Search source text directly without requiring an index or an embedding model.
+2. **Retrieve and assemble useful workspace context.** Maintain a persistent local index with lexical, structural, and semantic signals, then return compact, addressable evidence instead of dumping whole files.
+3. **Expose the same retrieval semantics to people and agents.** Provide a CLI, a long-lived daemon, MCP tools, a typed Rust engine API, and native integration boundaries without duplicating retrieval logic.
+
+The primary design philosophy is: **one engine, clear execution paths, explicit ownership, small public contracts, and predictable resource use**.
+
+## 2. Users and operating contexts
+
+Primary users:
+
+- Developers searching and navigating a code workspace from a terminal.
+- Coding agents and assistant hosts retrieving workspace context through MCP or the local daemon.
+- Rust applications embedding `zg-engine` directly.
+- Package and CI operators building, testing, and qualifying local native artifacts.
+
+Supporting operating contexts:
+
+- A real project workspace, identified by a `.zvec-grep/` directory discovered from a working directory or an explicit root.
+- The user's home configuration under `.zvec-grep/`, containing daemon state, authorization, configuration, model caches, and logs as applicable.
+- An offline or model-free workflow for lexical search, status, indexing of non-semantic fields, symbol search, and structural retrieval.
+- A model-backed workflow when semantic indexing or semantic query capability is requested and a model artifact is available.
+
+The product does not require a hosted service, a specific editor, or an always-running daemon for basic CLI use.
+
+## 3. Capability contract
+
+### 3.1 Direct lexical search
+
+The direct lexical path returns source-code matches using native lexical search behavior and does not depend on the persistent index or on embedding models. It supports:
+
+- regex-style content search over workspace files with include/exclude and file-type rules;
+- surrounding line context, match previews, source locations, and machine-readable output;
+- optional file-outline or structural forms where exposed by the CLI;
+- deterministic ordering and explicit truncation/limit behavior.
+
+Direct lexical search is available immediately, is cheap for one-off queries, and is intentionally independent from indexed retrieval. It must never silently require model initialization or index publication.
+
+### 3.2 Indexed retrieval
+
+The indexed path maintains a persistent workspace index and returns evidence rooted in indexed content. It supports:
+
+- full-text/keyword retrieval;
+- semantic vector retrieval when a selected embedding model and vector collection are available;
+- hybrid/fused retrieval over available lexical and semantic evidence;
+- structural symbol search and code-outline metadata for supported code languages;
+- Markdown-aware metadata and chunks;
+- incremental refresh from file changes, watcher events, and explicit rebuilds;
+- filters, limits, result previews, and evidence coordinates.
+
+The engine chooses or runs the retrieval routes required by the request. Missing optional model/runtime capability must produce an explicit documented result or error, not a fabricated semantic result. Indexed responses remain addressable to workspace files, source ranges, symbols, and index identity.
+
+### 3.3 Context assembly
+
+Context assembly is an indexed-retrieval consumer. Starting from a query and selected workspaces, it gathers candidate fragments, applies structural and relevance selection, and packs a bounded set of evidence into an answerable context under explicit byte/token/resource limits. Selection must be deterministic for equivalent inputs and must prefer whole, addressable fragments over arbitrary byte truncation where possible. Budget exhaustion is reported as part of the result rather than silently dropping provenance.
+
+### 3.4 RAG
+
+RAG is an orchestration capability that combines indexed retrieval, context assembly, optional model-backed generation, and authorization/configuration checks. It does not own a second index or a separate retrieval algorithm. Product-facing RAG must retain evidence references and must not claim success when required model credentials, runtime capability, or workspace authorization are unavailable.
+
+### 3.5 Code outline and structural metadata
+
+For supported languages, the engine integrates the production `code-outline` parser frontend and persists declaration metadata (symbol type, name, scope, signature, documentation, visibility, language). Supported languages are C, C++, C#, Go, Java, JavaScript, Python, Rust, and TypeScript. Code-outline is an extraction/metadata capability; experimental parser decomposition and alternative semantic parsers are not product capabilities. Unsupported or unparseable files remain searchable as text where their file format permits it.
+
+### 3.6 Interfaces
+
+The same engine semantics are exposed through bounded interfaces:
+
+- **CLI (`zg`)**: direct and daemon-backed operations for lexical search, indexing, status, search, context/RAG, configuration, authorization, installation/MCP setup, and model/artifact management.
+- **Daemon**: a user-scoped local loopback server managing workspace runtimes, watchers, background jobs, index/session caches, and MCP streams. It exposes a versioned internal daemon protocol and loopback HTTP/MCP endpoints. It prevents duplicate ownership of mutable workspace index state across concurrent requests.
+- **MCP transport**: stdio and HTTP MCP tool exposure translating tool calls into typed engine requests. MCP preserves tool schemas, freshness and workspace coordinates, progress, and authorization semantics; it is not a separate retrieval engine.
+- **Rust engine API (`zg-engine`)**: the internal application boundary, centered on `ZvecGrep` and typed request/result/error types. Applications use this API rather than reaching into storage internals.
+- **Native boundaries**: native index storage, FP16 vector representation, ONNX Runtime/llama.cpp model execution adapters, and host-native process/file integrations stay behind owning crates/FFI modules.
+
+Interface-specific presentation may differ, but retrieval ranking, evidence semantics, index format, authorization decisions, model defaults, and lifecycle guarantees are defined once in the engine and shared.
+
+### 3.7 Workspaces, configuration, and lifecycle
+
+A workspace owns a `.zvec-grep` directory with its index, staging, sidecar state, lock/lease files, and local metadata. Moving a workspace requires moving the source tree and `.zvec-grep` together; moving only the metadata directory is unsupported. Configuration merges defaults, user configuration, workspace configuration, and request options according to the documented precedence. Authorization for remote embedding or model access is explicit and stored separately; it is never inferred merely from a query or index operation. Watchers, jobs, model runtimes, and index sessions have bounded lifetimes and clean shutdown semantics.
+
+### 3.8 Compatibility
+
+Public CLI/MCP behavior, persisted index version handling, daemon framing/protocol compatibility, error semantics, ranking behavior, embedding defaults, and recovery behavior are contracts. Unsupported persisted formats must be rejected or require an explicit rebuild/migration as documented; they must not be silently interpreted with different semantics. The retired TypeScript implementation and captured fixtures are historical comparison evidence, not a runtime dependency or an authority over current Rust behavior.
+
+## 4. Explicit non-goals and boundaries
+
+ZVEC-GREP is not:
+
+- a hosted search service, multi-tenant cloud platform, or remote code-indexing SaaS;
+- a general-purpose vector database or replacement for `zvec`;
+- a JavaScript/Node.js application, compatibility shim, or wrapper around the upstream TypeScript product;
+- an IDE/UI application or universal note-taking system;
+- a research platform for experimental parser decomposition, alternate retrieval representations, or Flat-RAM replacement, unless separately approved as a product change;
+- a system that uploads source content, queries, or credentials by default;
+- a guarantee that every file format is parsed semantically. Unsupported files may be treated as opaque or text under file/scanning rules.
+
+Flat vector execution and graph capabilities remain optional/experimental integrations. HNSW remains the default index integration unless a separate product decision changes that contract.
+
+## 5. Quality requirements
+
+Products built from these specifications must meet the following observable qualities.
+
+### 5.1 Correctness and evidence integrity
+
+- Results must refer to real workspace files/ranges and preserve source provenance; missing or stale files must be reported as explicit gaps/status, not fabricated matches.
+- Indexing must be lossless with respect to scan coverage: any file accepted by scan rules is either indexed, left unchanged, or reported as failed/skipped with a reason.
+- Index publication must be atomic from readers' perspective: readers observe the previous complete generation or the new complete generation, never a half-written index.
+- Ranking and tie-breaking must be deterministic for identical inputs and index state.
+- Authorization and scope checks must happen before remote model use or workspace mutation.
+
+### 5.2 Reliability and recovery
+
+- A crash or cancellation during indexing must leave the previous published index readable and recoverable; stale staging/temporary state must be cleaned or safely ignored.
+- A malformed, outdated, or partially written index must fail with a typed, actionable error or trigger the documented rebuild path.
+- Concurrent CLI, daemon, MCP, watcher, and direct requests must not corrupt shared workspace state. Mutable index ownership is serialized per workspace; reads use safe snapshots or engine-mediated sessions.
+- Daemon restart is safe for persisted state; in-memory prompts/jobs/caches are explicitly ephemeral.
+- File deletions, renames, and rapid watch bursts must converge to the current workspace state.
+
+### 5.3 Security and privacy
+
+- Workspace content stays local unless a user explicitly invokes a remote-capable operation under its authorization policy.
+- Tokens, API keys, and credentials are redacted from logs/errors and never persisted in URLs or plain daemon records.
+- Daemon endpoints bind to the intended local scope, enforce origin/authentication rules, and validate inputs at boundaries.
+- Path traversal, symlink loops/escapes, malicious archive/path names, and untrusted model/package inputs are handled defensively at their owning boundary.
+- MCP/CLI/daemon tools cannot bypass engine authorization by choosing a different transport.
+
+### 5.4 Performance and resource efficiency
+
+- Direct lexical search avoids index startup, model loading, and daemon startup when not needed.
+- Indexed startup/cold search has bounded, measured latency; model runtimes initialize lazily and are reused within explicit ownership scopes, not per request.
+- Memory use is bounded by configured budgets, selected result windows, streaming/batching, and idle eviction. The engine must not materialize an entire workspace or vector collection unnecessarily.
+- Index storage uses compact vector representation (FP16 fields) and preserves required precision behavior; writes use bounded micro-batches with backpressure.
+- Long operations are cancellable, report progress where supported, and do not block unrelated workspaces.
+- Performance claims must be backed by reproducible benchmark evidence under recorded host conditions; no unmeasured claim is a requirement of correctness.
+
+### 5.5 Observability and operability
+
+- Errors are typed enough for callers to distinguish invalid input, authorization, unavailable model/runtime, stale/unsupported index, busy/locked state, cancellation, and I/O failure.
+- Daemon status/health, job state/progress, and index freshness are inspectable without reading internal files directly.
+- Logs have stable locations, respect severity configuration, avoid secret leakage, and separate bootstrap failures from runtime logs.
+- User-facing diagnostics explain recovery actions (for example, rebuild or reauthorize) without requiring source inspection.
+
+## 6. Resource-efficiency objectives
+
+These are engineering objectives rather than fixed marketing numbers:
+
+1. **No unnecessary work on the direct path.** One-off lexical search must not initialize the index, model runtimes, or daemon.
+2. **One mutable writer per workspace.** Serialize index mutation through an engine-owned lease/session so concurrent processes/requests cannot duplicate heavy work or corrupt state.
+3. **Reuse expensive resources on the resident path.** Daemon runtime, models, index read sessions, and watcher state are reused with idle expiration and explicit shutdown.
+4. **Stream and batch.** Scan/extract/embed/commit stages process bounded batches; large results and index writes are paginated or bounded; cancellation is checked at stage boundaries and within expensive loops.
+5. **Prefer existing copies and existing work.** Incremental refresh reuses unchanged file rows and index state; retrieval reuses indexed metadata/embeddings rather than recomputing them.
+6. **Keep optional features out of the hot path.** Flat/experimental execution, alternative parsers, and unused native capabilities are not loaded or paid for by default.
+
+## 7. Documentation and authority
+
+The canonical authority for this product is:
+
+1. [`PRODUCT.md`](PRODUCT.md) — what the product is and promises.
+2. [`ARCHITECTURE.md`](ARCHITECTURE.md) — authoritative target architecture, responsibilities, ownership, dependency direction, and invariants.
+3. [`ENGINEERING.md`](ENGINEERING.md) — engineering principles, verification, resource, native, and maintenance obligations.
+4. `docs/specifications/` — concrete subsystem, contract, native, verification, and alignment specifications implementing the above.
+5. `docs/decisions/` — product-wide architecture decision records.
+
+Historical research, experiments, release snapshots, archived code, upstream documentation, and handoffs under `docs/archive/`, `docs/rag/`, `docs/release/`, `research/`, and dated reports are **evidence, not product authority**. Where they describe older layouts or findings, the current specifications and source/tests govern.

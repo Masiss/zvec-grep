@@ -1,5 +1,7 @@
 # Release candidate evidence — 0.3.0-rc.2
 
+> **Historical release evidence — not current status or product authority.** This directory records a dated release-candidate package. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and current status in [`PLAN.md`](../../PLAN.md).
+
 This directory holds the release-candidate package for `integration/upstream-rust`.
 Operational continuation checkpoints remain at the repository root.
 

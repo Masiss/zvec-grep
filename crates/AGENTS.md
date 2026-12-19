@@ -9,22 +9,28 @@ override the root repository policy.
 - This guidance applies to the repository root Rust workspace and its crates.
   The workspace and production crates live at the repository root (`Cargo.toml`,
   `crates/`); `crates/zvec-rust` remains excluded from workspace members.
-- Canonical project knowledge is in the root `README.md`, `ARCHITECTURE.md`,
-  `CONTRIBUTING.md`, `PLAN.md` and this guidance. Historical handoffs, plans,
-  architecture discovery and research evidence live under `docs/refactor/`,
-  `docs/archive/` and `docs/`; their branch/worktree/installed-state statements
-  are historical evidence, not current instructions.
+- Authoritative product/architecture/engineering knowledge is in root
+  `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`,
+  `docs/specifications/` and `docs/decisions/`; `README.md`, `CONTRIBUTING.md`
+  and `PLAN.md` are operational/status guides subordinate to them. Historical
+  handoffs, plans, architecture discovery, release snapshots and research
+  evidence live under `docs/refactor/`, `docs/archive/`, `docs/rag/`,
+  `docs/release/`, `docs/` dated reports and `research/`; their paths,
+  branches and status statements are historical evidence, not current
+  instructions or product authority.
 - Do not change production defaults, storage format, zvec pin, dependency lock,
   benchmark authorization, or release policy without explicit authorization.
 
 ## Navigating or refactoring Rust
 
-- Start from [the architecture entry points](../ARCHITECTURE.md#where-to-start).
-  For changes to locks, task lifecycle, or persistence, read the owning code,
-  callers, and the relevant failure test before inferring behavior from a match.
-- Follow the current [reset plan](../PLAN.md) and [architecture map](../ARCHITECTURE.md).
-  Keep behavior, validation and native performance changes separate from pure
-  file moves; prefer deletion and simplification over new abstractions.
+- Start from [`ARCHITECTURE.md`](../ARCHITECTURE.md) and the
+  [subsystem specifications](../docs/specifications/README.md). For changes to
+  locks, task lifecycle, or persistence, read the owning code, callers, and the
+  relevant failure test before inferring behavior from a match.
+- Follow [`PLAN.md`](../PLAN.md) and the
+  [reconciliation ledger](../docs/specifications/alignment-plan.md). Keep
+  behavior, validation and native performance changes separate from pure file
+  moves; prefer deletion and simplification over new abstractions.
 
 ## Build and test
 
@@ -102,15 +108,21 @@ unpatched crates.io SDK when verifying maintenance or staging paths.
 
 ## Documentation placement
 
-- Canonical implementation/architecture/reset guidance: root `PLAN.md`,
-  `ARCHITECTURE.md`, `CONTRIBUTING.md` and `README.md`.
-- Architecture discovery and task reports: `docs/refactor/`; current research
-  and engineering evidence: `docs/`; m4-specific policy/evidence stays under
+- Canonical product/architecture/engineering: root `PRODUCT.md`,
+  `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, and
+  `docs/decisions/`. Operational/status guides: `README.md`,
+  `CONTRIBUTING.md`, and `PLAN.md` (subordinate to the specifications).
+- Current subsystem/contract/native/verification details:
+  `docs/specifications/`; architecture discovery/task reports:
+  `docs/refactor/`; m4-specific research policy/evidence stays under
   `research/m4-native/`.
+- Historical RAG research/design and RAG ADRs: `docs/rag/` (superseded for
+  product-wide decisions); release-candidate snapshots: `docs/release/`.
 - Historical handoffs, performance records, upstream audits, pre-reset plans
   and retired implementations: `docs/archive/` (`workspace-history/`,
   `v1/`, `typescript-legacy/`). Preserve them as evidence; do not overwrite
-  historical receipts or rely on archived paths as current instructions.
+  historical receipts or rely on archived/upstream paths or status as current
+  instructions.
 - Do not create new root-level handoff files; update the canonical docs above
   and record current verification in the active task report.
 

@@ -1,32 +1,47 @@
-# Architecture reset plan and status
+# ZVEC-GREP Roadmap and Current Status
 
-Baseline: `main` at `05ca52797a905092e8f186b86e5477a66624ba94`. The owner
-approved the Rust-native architecture reset described in
-[`docs/refactor/architecture-discovery-20261219.md`](docs/refactor/architecture-discovery-20261219.md).
-The old staged file-refactor plan is preserved at
-[`docs/refactor/refactor-plan-20261213.md`](docs/refactor/refactor-plan-20261213.md).
+Status date: 2026-12-19. Branch: `architecture-reset-20261219`.
+Authority: [`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), and [`ENGINEERING.md`](ENGINEERING.md) define the product and architecture. This file tracks active/recent execution against them; it is not a normative contract.
 
-## Phase outcomes
+## Current checkpoint
 
-| Phase | Outcome |
-| --- | --- |
-| R0 reconciliation | Five main stashes and experimental parser branches were classified; their content is preserved and not integrated without separate evidence. Baseline and rollback refs remain untouched. |
-| R1 repository | Rust workspace and production crates moved to the repository root; TypeScript implementation retired to `docs/archive/typescript-legacy`; root path consumers, scripts, workflows and packaging updated. Historical root handoffs moved under `docs/archive/workspace-history`. |
-| R2 boundaries | Public exports narrowed to real consumers (CLI rendering/types, transport inputs/instructions, daemon protocol), internal imports made explicit and protocol/transport boundaries documented. No new DTO layer or crate split introduced. |
-| R3 simplification | Removed unused `clap` dependency from `zg`, dormant domain reranking/visibility/metadata code, legacy dead-code markers, redundant CLI render wrappers, test-only compatibility path gating, and wildcard imports in observability. Formatting normalized across the workspace. |
-| R4 native | Pin, 86-file ordered patch stack, SDK build, ABI/glibc verification and container/CI build path consolidated; final native SDK and qualification evidence recorded in the reset report. Remaining optimization ideas stay research backlog. |
-| R5 knowledge | Canonical root docs reconciled with the root workspace; historical evidence archived without rewriting provenance; verification commands and CI clippy policy aligned. |
-| R6 qualification | Workspace checks, tests, native SDK verification, CLI/MCP/daemon/storage regression coverage and packaging script tests run on the reset branch; see the reset report. |
+- Repository reset baseline: `1d9b0b93` (qualified architecture/repository reset from `main` at `05ca52797a905092e8f186b86e5477a66624ba94`).
+- Canonical specification baseline: completed in this worktree (product, architecture, engineering, subsystem/contract/native/verification specifications, ADR set, documentation authority reconciliation). No runtime semantics, index format, ranking, embedding defaults, native patches, or release state changed.
+- Evidence: architecture discovery [`docs/refactor/architecture-discovery-20261219.md`](docs/refactor/architecture-discovery-20261219.md), reset report [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md), previous structural diagnostics, and qualification receipts under the task cache. Historical research and release records remain preserved under `docs/rag/`, `docs/release/`, `docs/archive/`, and `research/`.
 
-## Durable contracts
+## Active engineering work: structural refinement
 
-- Direct lexical retrieval and indexed retrieval remain separate execution
-  paths; `ZvecGrep` typed methods and private services remain the engine
-  boundary.
-- Ranking, embedding defaults, index format, persisted manifests, native SDK
-  patches and recovery/cancellation semantics are unchanged by this reset.
-- Optional `graph`, Flat/HNSW native capabilities and code-outline extraction
-  stay at their baseline feature status.
-- No new framework, command bus, DTO registry or speculative optimizer is
-  introduced. Further algorithm optimization, parser decomposition experiments
-  and historical migrations remain separate decision tracks.
+Goal: resolve the meaningful ownership/coupling/complexity findings while preserving public contracts, persisted formats, retrieval semantics, resource behavior, and native behavior. Do not add abstractions merely to satisfy static-analysis thresholds.
+
+Priority order (detail, evidence, and status in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md)):
+
+1. **Dependency direction and boundaries.** Remove `zg-transport-mcp → zg-cli`; return engine API/config/models/pipeline dependencies to a one-way graph; break genuine module cycles by moving logic to its owner.
+2. **Indexing and shared writer-session ownership.** Make one engine-owned writer lease/session own publication/staging/commit coordination for indexing and indexed-search refresh; eliminate duplicated ownership. Preserve one-writer-per-workspace semantics and recovery.
+3. **Extraction and retrieval ownership.** Simplify extraction dispatch/model dependencies and keep ranking/context boundaries inside the retrieval pipeline; place structural metadata with extraction/model owners; remove dead or duplicated routing code.
+4. **Model catalog/artifacts.** Ensure artifact/runtime/cache policy has one owner without leaking native paths or cache details into API/CLI.
+5. **CLI, installer, MCP, daemon, workspace state.** Resolve module/orchestration cycles and excessive field/state exposure where ownership improves; keep transport-specific concerns at transport boundaries.
+6. **Verification.** Targeted regressions during implementation, comprehensive `scripts/check.sh` and required native/qualification checks, then rerun `deslop-please`. Classify intentionally retained findings in the alignment plan.
+
+Non-goals for this refinement: algorithm research, Flat-RAM/native SDK development, parser decomposition experiments, public schema changes, index/ranking/embedding default changes, release/publish/install/runtime changes.
+
+## Completed reset phases (reference)
+
+- **R0:** five stashes/experimental parser branches classified and preserved; no unqualified merge.
+- **R1:** Rust workspace/crates at repository root; TypeScript retired to `docs/archive/typescript-legacy/`; paths/tooling/workflows updated.
+- **R2–R3:** public exports narrowed; unused deps/dead paths/wrappers removed; formatting unified; protocol/native boundaries documented.
+- **R4:** native pin, 86-file ordered patch stack, SDK build and native qualification evidence recorded; remaining native perf ideas remain research backlog.
+- **R5–R6:** canonical docs/verification/CI aligned; workspace and native qualification checks completed.
+
+See [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md) for reset evidence and rollback details.
+
+## Deferred work (requires separate authorization)
+
+- Retrieval/native optimization campaigns and benchmark claims; existing experiments are evidence only.
+- Parser decomposition or alternative semantic frontends beyond integrated production `code-outline`.
+- Flat RAM/graph capability promotion; they remain optional/experimental at baseline status.
+- Public API/schema/index-format changes and release/publish/package rollout.
+- Upstream/legacy migration beyond historical compatibility evidence.
+
+## Completion criteria for the current phase
+
+A phase is complete only when affected source, tests, and specifications agree; comprehensive verification and required native/model qualification have evidence; unresolved findings are documented with rationale; and final reporting distinguishes verified work from remaining gaps.

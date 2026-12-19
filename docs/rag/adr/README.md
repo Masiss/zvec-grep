@@ -1,5 +1,7 @@
 # ADR index — zvec-grep RAG
 
+> **Historical evidence — not current product authority.** This document records earlier RAG research/design or decision context. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../../PRODUCT.md), [`ARCHITECTURE.md`](../../../ARCHITECTURE.md), [`ENGINEERING.md`](../../../ENGINEERING.md), [`docs/specifications/`](../../../docs/specifications/README.md), and product-wide ADRs in [`docs/decisions/`](../../../docs/decisions/README.md). Paths/commands/status in this file may describe pre-reset or experimental code and are not current instructions.
+
 Decisions that constrain future work. Format: context → decision → consequences → evidence. An ADR is
 superseded by a later one, never edited away.
 

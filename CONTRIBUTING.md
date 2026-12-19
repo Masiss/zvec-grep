@@ -1,10 +1,15 @@
 # Rust contributor guide
 
 The Rust workspace lives at the repository root. Run the commands in this guide
-from the repository root. The retired TypeScript implementation is preserved in
-`docs/archive/typescript-legacy/`. User documentation lives in
-[zvec-web](https://github.com/zvec-ai/zvec-web/tree/main/content/docs), published
-on [zvec.org](https://zvec.org/en/docs/zvec-grep/).
+from the repository root. Product/architecture/engineering contracts are
+authoritative in [`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
+[`ENGINEERING.md`](ENGINEERING.md), [`docs/specifications/`](docs/specifications/README.md),
+and [`docs/decisions/`](docs/decisions/README.md); this guide covers practical
+commands and contributor conventions. The operational user guide is
+[`README.md`](README.md), and current roadmap/status is in [`PLAN.md`](PLAN.md).
+The retired TypeScript implementation is historical evidence in
+`docs/archive/typescript-legacy/`; historical/upstream docs are not current
+product authority.
 
 ## Start
 
@@ -16,10 +21,15 @@ cargo run -p zg -- --rg needle .
 ```
 
 The workspace pins its Rust toolchain in `rust-toolchain.toml`. Lexical search
-uses embedded `grep` and `ignore` crates, so a system `rg` executable is not
+uses embedded native search primitives, so a system `rg` executable is not
 required for builds or tests.
 
 ## Engine changes
+
+Read the owning subsystem specification in [`docs/specifications/`](docs/specifications/README.md)
+and [`ARCHITECTURE.md`](ARCHITECTURE.md) before changing boundaries, persistence,
+ranking, model lifecycle, or native behavior. Prefer moving logic to its real
+owner or deleting redundant paths over adding abstractions.
 
 Keep the application surface centered on `ZvecGrep`:
 
