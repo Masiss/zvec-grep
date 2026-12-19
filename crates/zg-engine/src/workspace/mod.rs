@@ -10,6 +10,7 @@ use crate::{EngineError, domain::WorkspaceLayout};
 pub(crate) mod credentials;
 pub(crate) mod index;
 pub(crate) mod lock;
+mod lock_file;
 pub(crate) mod manifest;
 
 /// Compatibility version of the workspace index contents.

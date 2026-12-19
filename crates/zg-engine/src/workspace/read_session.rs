@@ -14,7 +14,7 @@ use std::{
 use crate::{
     EngineError, EngineResult,
     domain::WorkspaceLayout,
-    workspace::lock::{LockGuard, LockMode, can_retain_read_cache, try_acquire_file_lock},
+    workspace::lock_file::{LockGuard, LockMode, can_retain_read_cache, try_acquire_file_lock},
 };
 
 use crate::storage::{IndexStore, types::WorkspaceIndexStorageOptions};
@@ -327,6 +327,7 @@ pub(crate) fn release_for_write(home: &Path) {
     }
 }
 
+/// Probe without creating paths that may have been removed with the workspace.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     crate::utils::lock_mutex(&mutex)
 }
