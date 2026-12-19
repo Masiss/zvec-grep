@@ -1,0 +1,13 @@
+[package]
+name = "code-unified"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Experimental unified profile facade over shared JS/TS frontend and deep fact engine."
+
+[dependencies]
+code-frontend = { path = "../code-frontend" }
+code-facts = { path = "../code-facts" }

@@ -1,0 +1,12 @@
+let counter = 0;
+counter = 1;
+counter += 2;
+counter -= 1;
+counter++;
+++counter;
+const state = { count: 0, active: true };
+state.count = 5;
+state.count += counter;
+const target = state.count;
+const arr = [1, 2, 3];
+arr[0] = target;
