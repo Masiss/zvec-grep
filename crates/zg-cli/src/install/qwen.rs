@@ -1,10 +1,10 @@
 use serde_json::Value;
 
-
-
-
 use super::{
-    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, RG_PERMISSION, SEARCH_PERMISSION, SHAPE_QWEN, context_warning, guidance_block, install_warning, is_managed_qwen, remove_jsonc_server, remove_marked_file, resolve_qwen_home, shaped_server, update_jsonc_server, write_marked_file,
+    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, RG_PERMISSION, SEARCH_PERMISSION,
+    SHAPE_QWEN, context_warning, guidance_block, install_warning, is_managed_qwen,
+    remove_jsonc_server, remove_marked_file, resolve_qwen_home, shaped_server, update_jsonc_server,
+    write_marked_file,
 };
 
 pub(super) fn install_qwen(options: &AgentOptions) -> Result<(), InstallError> {

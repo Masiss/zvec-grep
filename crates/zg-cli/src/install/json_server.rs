@@ -47,7 +47,10 @@ pub(super) fn preflight_strict_json_server(
     )
 }
 
-pub(super) fn remove_strict_json_server(path: &Path, container_key: &str) -> Result<(), InstallError> {
+pub(super) fn remove_strict_json_server(
+    path: &Path,
+    container_key: &str,
+) -> Result<(), InstallError> {
     let source = read_if_exists(path)?;
     if source.trim().is_empty() {
         return Ok(());
@@ -453,7 +456,11 @@ pub(super) fn ensure_newline(mut source: String) -> String {
     source
 }
 
-pub(super) fn jsonc_set_path(source: &str, path: &[&str], value: &Value) -> Result<String, InstallError> {
+pub(super) fn jsonc_set_path(
+    source: &str,
+    path: &[&str],
+    value: &Value,
+) -> Result<String, InstallError> {
     crate::jsonc::set_path(source, path, value)
         .map_err(|error| InstallError::Message(error.to_string()))
 }

@@ -1,16 +1,19 @@
 use std::{
-    collections::HashSet, env, fs, io,
+    collections::HashSet,
+    env, fs, io,
     path::{Path, PathBuf},
 };
 
 use serde_json::{Map, Value, json};
 
-use crate::McpInstallTransport;
 use super::{
-    AgentInstallResult, AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, PI_CONTEXT_FILES, PI_DESCRIPTION, RG_PERMISSION, SEARCH_PERMISSION, absolute_path, expand_home, guidance_block, home_dir, install_warning, object_field_mut, parse_json_object, read_if_exists, read_json_object, remove_marked_file, resolve_atomic_target, resolve_server_url, stdio_args, write_json_object, write_marked_file,
+    AgentInstallResult, AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, PI_CONTEXT_FILES,
+    PI_DESCRIPTION, RG_PERMISSION, SEARCH_PERMISSION, absolute_path, expand_home, guidance_block,
+    home_dir, install_warning, object_field_mut, parse_json_object, read_if_exists,
+    read_json_object, remove_marked_file, resolve_atomic_target, resolve_server_url, stdio_args,
+    write_json_object, write_marked_file,
 };
-
-
+use crate::McpInstallTransport;
 
 pub(super) fn resolve_pi_home() -> Result<PathBuf, InstallError> {
     let Some(value) = env::var_os("PI_CODING_AGENT_DIR").filter(|value| !value.is_empty()) else {

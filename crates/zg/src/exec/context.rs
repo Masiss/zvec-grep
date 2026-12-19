@@ -99,9 +99,8 @@ pub(crate) fn query_identity(request: &ContextOptions) -> (String, usize, Vec<se
 }
 
 #[allow(clippy::too_many_lines)]
-
 mod retrieval;
-use retrieval::*;
-pub(crate) use retrieval::grant_authorization;
 #[cfg(test)]
 pub(crate) use retrieval::authorize_query_with_io;
+pub(crate) use retrieval::grant_authorization;
+use retrieval::*;

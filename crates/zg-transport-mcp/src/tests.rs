@@ -12,8 +12,8 @@ use super::{
 };
 use crate::{
     inputs::{
-        FreshnessInput, GlobInput, GlobListInput, IndexInput, QueryListInput, RgInput,
-        SearchInput, SymbolTypeInput,
+        FreshnessInput, GlobInput, GlobListInput, IndexInput, QueryListInput, RgInput, SearchInput,
+        SymbolTypeInput,
     },
     search_format::SearchPreview,
     toolset::{AGENT_TOOL_NAME, FULL_TOOL_NAMES},
@@ -243,9 +243,8 @@ fn index_status_exposes_exact_source_bytes_without_truncation_statistics() {
         schema["properties"]["indexed_size_bytes"]["type"],
         "integer"
     );
-    let workspace_schema =
-        serde_json::to_value(schemars::schema_for!(super::WorkspaceIndexOutput))
-            .expect("workspace schema");
+    let workspace_schema = serde_json::to_value(schemars::schema_for!(super::WorkspaceIndexOutput))
+        .expect("workspace schema");
     assert_eq!(workspace_schema["properties"]["root"]["type"], "string");
 }
 
@@ -274,8 +273,7 @@ fn maps_agent_search_to_context_options() {
 
 #[test]
 fn public_search_rejects_runtime_overrides() {
-    let schema =
-        serde_json::to_value(schemars::schema_for!(SearchInput)).expect("search schema");
+    let schema = serde_json::to_value(schemars::schema_for!(SearchInput)).expect("search schema");
     assert!(schema["properties"].get("apiKey").is_none());
     assert!(schema["properties"].get("device").is_none());
 
@@ -319,8 +317,7 @@ fn search_accepts_all_symbol_types() {
     let request = search.into_request().expect("all seven types should map");
     assert_eq!(serde_json::json!(request.filter.symbol_types), types);
 
-    let schema =
-        serde_json::to_value(schemars::schema_for!(SearchInput)).expect("search schema");
+    let schema = serde_json::to_value(schemars::schema_for!(SearchInput)).expect("search schema");
     assert_eq!(schema["properties"]["symbolTypes"]["maxItems"], 7);
 
     let mut search = input();
@@ -496,8 +493,7 @@ fn agent_server_exposes_only_search() {
 
 #[test]
 fn full_server_exposes_all_six_tools() {
-    let server =
-        ZvecGrepMcpServer::full_direct(Arc::new(ZvecGrep::new()), Arc::new(FixedStatus));
+    let server = ZvecGrepMcpServer::full_direct(Arc::new(ZvecGrep::new()), Arc::new(FixedStatus));
     let names = server
         .listed_tools()
         .into_iter()
@@ -561,9 +557,7 @@ fn listed_optional_scalars_use_provider_compatible_types() {
                     .as_str()
                     .expect("API key persistence description");
                 assert!(key_description.contains("for subsequent operations"));
-                assert!(
-                    key_description.contains("decryption key is stored in the same workspace")
-                );
+                assert!(key_description.contains("decryption key is stored in the same workspace"));
                 // Explicit null clears these settings, unlike ordinary Option<T>.
                 for field in ["maxDepth", "maxFileSizeBytes"] {
                     let types = schema["properties"][field]["type"]
@@ -802,8 +796,7 @@ fn typed_index_globs_replace_the_complete_saved_list() {
         "insensitiveGlobs": ["notes/**"]
     }))
     .expect("typed globs");
-    let IndexToolRequest::Index { options, .. } = parsed.into_request().expect("request")
-    else {
+    let IndexToolRequest::Index { options, .. } = parsed.into_request().expect("request") else {
         panic!("index request expected");
     };
     let scan = super::ScanRulesUpdate {
@@ -863,8 +856,7 @@ fn index_glob_updates_preserve_the_omitted_case_category() {
         let mut input = patch;
         input["root"] = serde_json::json!(test_root());
         let parsed: IndexInput = serde_json::from_value(input).expect("index input");
-        let IndexToolRequest::Index { options, .. } =
-            parsed.into_request().expect("index request")
+        let IndexToolRequest::Index { options, .. } = parsed.into_request().expect("index request")
         else {
             panic!("index request expected");
         };
@@ -958,8 +950,7 @@ fn scan_switches_are_index_only_and_status_preserves_both_boolean_values() {
             "nestedGit": value, "useDefaultIgnores": value
         }))
         .expect("index input");
-        let IndexToolRequest::Index { options, .. } =
-            input.into_request().expect("index request")
+        let IndexToolRequest::Index { options, .. } = input.into_request().expect("index request")
         else {
             panic!("index");
         };
@@ -1069,8 +1060,7 @@ fn maps_full_index_to_index_request() {
 fn index_is_addressed_by_root_and_rejects_obsolete_names() {
     let input: IndexInput =
         serde_json::from_value(serde_json::json!({"root": test_root()})).expect("root input");
-    let IndexToolRequest::Index { options, .. } = input.into_request().expect("index input")
-    else {
+    let IndexToolRequest::Index { options, .. } = input.into_request().expect("index input") else {
         panic!("index request");
     };
     assert_eq!(options.root, Some(test_root()));

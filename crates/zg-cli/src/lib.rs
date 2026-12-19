@@ -25,31 +25,49 @@ mod stdio;
 mod terminal;
 mod theme;
 mod values;
-pub use diagnostics::{diagnostic_color_for_args, exit_parse_error};
 pub(crate) use diagnostics::format_error_report;
+pub use diagnostics::{diagnostic_color_for_args, exit_parse_error};
 pub use jobs::write_jobs;
-pub use management::{write_authorization_revoke_with_options, write_authorization_status, write_config_result, write_index_drop_with_options, write_index_with_options};
+pub use management::{
+    write_authorization_revoke_with_options, write_authorization_status, write_config_result,
+    write_index_drop_with_options, write_index_with_options,
+};
 pub use messages::{MessageKind, write_error_message, write_error_report, write_message};
 pub use paths::output_path;
 pub use progress::IndexProgressDisplay;
-pub use setup::{IndexCancellation, ModelSelection, SetupAuthorizationDecision, prompt_setup_authorization, prompt_setup_credential};
-pub use status::{write_info_with_options};
+pub use setup::{
+    IndexCancellation, ModelSelection, SetupAuthorizationDecision, prompt_setup_authorization,
+    prompt_setup_credential,
+};
+pub use status::write_info_with_options;
 pub use stdio::stdout;
 pub use terminal::{stderr_supports_ansi, stdout_supports_ansi};
 
-pub use authorization::{AuthorizationDecision, QueryAuthorizationDecision, prompt_index_authorization, prompt_query_authorization, use_fts_only};
+pub use authorization::{
+    AuthorizationDecision, QueryAuthorizationDecision, prompt_index_authorization,
+    prompt_query_authorization, use_fts_only,
+};
 
-pub use install::{InstallOutcome, execute_install, execute_uninstall, execute_upgrade_installed, resolve_server_listen};
+pub use install::{
+    InstallOutcome, execute_install, execute_uninstall, execute_upgrade_installed,
+    resolve_server_listen,
+};
 pub use managed_rg::{ParsedRgArgs, files_options, parse_managed_rg_args, parse_rg_args};
-pub use path_lookup::{write_path_lookup_with_terminals};
-pub use render::{help_text, print_help, write_context_status, write_context_status_with_options, write_context_with_options, write_file_paths, write_index_incompatible_error, write_warning};
+pub use path_lookup::write_path_lookup_with_terminals;
+pub use render::{
+    help_text, print_help, write_context_status, write_context_status_with_options,
+    write_context_with_options, write_file_paths, write_index_incompatible_error, write_warning,
+};
 
-pub use args::{AuthAction, Cli, ClientMode, ColorMode, ConfigAction, ConfigArgs, InstallArgs, McpInstallTransport, McpToolset, ModelAction, PreviewMode, ProviderAction, ServerStartArgs};
+pub use args::{
+    AuthAction, Cli, ClientMode, ColorMode, ConfigAction, ConfigArgs, InstallArgs,
+    McpInstallTransport, McpToolset, ModelAction, PreviewMode, ProviderAction, ServerStartArgs,
+};
 pub(crate) use args::{CommandLine, RefreshMode, UninstallArgs};
 pub use normalize::compatibility_warning_for_args;
 pub(crate) use normalize::{management_option_with_value, query_option_with_value};
-pub use plan::{CliPlan, IndexOperation, OutputOptions, ServerPlan};
 pub(crate) use plan::CliError;
+pub use plan::{CliPlan, IndexOperation, OutputOptions, ServerPlan};
 #[cfg(test)]
 pub(crate) use zg_engine::api::{
     context::options::ContextRouteMode,

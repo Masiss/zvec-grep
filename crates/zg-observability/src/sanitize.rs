@@ -1,11 +1,6 @@
 //! Observability payload sanitization (extracted from lib.rs).
 
-use std::{
-    collections::BTreeMap,
-    error::Error,
-    fs,
-    path::Path,
-};
+use std::{collections::BTreeMap, error::Error, fs, path::Path};
 
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -266,4 +261,3 @@ pub fn summary(home: &Path) -> Result<Value, Box<dyn Error>> {
     }
     Ok(Value::Object(streams))
 }
-

@@ -366,7 +366,10 @@ pub(super) fn upgrade_json(
     Ok((next, upgraded.len()))
 }
 
-pub(super) fn read_json_config(source: &str, file: &ConfigFile) -> Result<Map<String, Value>, InstallError> {
+pub(super) fn read_json_config(
+    source: &str,
+    file: &ConfigFile,
+) -> Result<Map<String, Value>, InstallError> {
     match file.format {
         Format::Json => parse_json_object(&file.path, source),
         _ => parse_jsonc_object_options(

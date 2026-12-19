@@ -67,7 +67,10 @@ pub(super) fn read_json_object(path: &Path) -> Result<Map<String, Value>, Instal
     }
 }
 
-pub(super) fn parse_json_object(path: &Path, source: &str) -> Result<Map<String, Value>, InstallError> {
+pub(super) fn parse_json_object(
+    path: &Path,
+    source: &str,
+) -> Result<Map<String, Value>, InstallError> {
     let value: Value = serde_json::from_str(source).map_err(|error| {
         InstallError::Message(format!("Invalid JSON in {}: {error}", path.display()))
     })?;
@@ -82,7 +85,10 @@ pub(super) fn parse_json_object(path: &Path, source: &str) -> Result<Map<String,
     })
 }
 
-pub(super) fn write_json_object(path: &Path, value: &Map<String, Value>) -> Result<(), InstallError> {
+pub(super) fn write_json_object(
+    path: &Path,
+    value: &Map<String, Value>,
+) -> Result<(), InstallError> {
     let mut content = serde_json::to_string_pretty(value)?;
     content.push('\n');
     atomic_write(path, &content)

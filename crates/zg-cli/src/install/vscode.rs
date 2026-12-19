@@ -1,16 +1,18 @@
 use std::{
-    fs, path::{Path, PathBuf},
+    fs,
+    path::{Path, PathBuf},
 };
 
-use serde_json::{Value};
+use serde_json::Value;
 
-
-
-use super::copilot::{
-    copilot_cli_guidance_path, copilot_config_path, vscode_guidance_path,
-};
+use super::copilot::{copilot_cli_guidance_path, copilot_config_path, vscode_guidance_path};
 use super::{
-    trimmed_env_path, AgentInstallResult, AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, SHAPE_VSCODE, VSCODE_FRONTMATTER, atomic_write, copilot_server, executable_available, guidance_block, home_dir, install_strict_json_server, is_managed_json_server, preflight_jsonc_container, preflight_strict_json_server, read_if_exists, remove_jsonc_container, remove_marked_file, remove_strict_json_server, replace_marked_block, shaped_server, update_jsonc_container, write_marked_file,
+    AgentInstallResult, AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, SHAPE_VSCODE,
+    VSCODE_FRONTMATTER, atomic_write, copilot_server, executable_available, guidance_block,
+    home_dir, install_strict_json_server, is_managed_json_server, preflight_jsonc_container,
+    preflight_strict_json_server, read_if_exists, remove_jsonc_container, remove_marked_file,
+    remove_strict_json_server, replace_marked_block, shaped_server, trimmed_env_path,
+    update_jsonc_container, write_marked_file,
 };
 
 fn vscode_appdata() -> PathBuf {

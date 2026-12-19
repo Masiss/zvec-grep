@@ -241,4 +241,3 @@ pub struct ServerCancelArgs {
     #[arg(long)]
     pub home: Option<PathBuf>,
 }
-

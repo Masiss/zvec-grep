@@ -402,6 +402,9 @@ pub(crate) fn parse_formats(values: &[String]) -> Result<Vec<FileFormat>, CliErr
 }
 
 mod query;
-use query::*;
 pub(crate) use query::ordered_glob_rules;
-pub use query::{IndexArgs, QueryArgs, ServerAction, ServerArgs, ServerCancelArgs, ServerJobsArgs, ServerStartArgs, ServerStatusArgs, ServerStopArgs, StatusArgs};
+use query::*;
+pub use query::{
+    IndexArgs, QueryArgs, ServerAction, ServerArgs, ServerCancelArgs, ServerJobsArgs,
+    ServerStartArgs, ServerStatusArgs, ServerStopArgs, StatusArgs,
+};

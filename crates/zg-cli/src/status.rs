@@ -81,7 +81,6 @@ pub fn write_info_with_options(
     Ok(())
 }
 
-
 fn human_text(value: &str, terminal: bool) -> Cow<'_, str> {
     if terminal {
         Cow::Owned(clean(value))

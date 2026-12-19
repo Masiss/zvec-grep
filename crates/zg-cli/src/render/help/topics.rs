@@ -1,6 +1,5 @@
 //! Help topic text bodies (extracted from help.rs).
 
-
 pub(super) const MAIN_HELP_BODY: &str = r#"Usage:
   zg <query> [options]
   zg --<management-command> [options]

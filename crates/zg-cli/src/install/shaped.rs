@@ -2,7 +2,10 @@
 
 use super::*;
 
-pub(super) fn shaped_server(options: &AgentOptions, shape: ServerShape) -> Result<Value, InstallError> {
+pub(super) fn shaped_server(
+    options: &AgentOptions,
+    shape: ServerShape,
+) -> Result<Value, InstallError> {
     Ok(Value::Object(server_entry(options, shape, Map::new())?))
 }
 
@@ -133,7 +136,12 @@ pub(super) fn grok_host_notes() -> &'static str {
     "\n### Grok Build host notes\n- MCP tools are reached through `use_tool` with the catalog names `zvec_grep__zvec_grep_search` and `zvec_grep__zvec_grep_rg`; the unprefixed tool names below refer to the same tools.\n- When `zvec_grep_search` needs `remote_embedding_authorization`, respond to the elicitation card this host renders natively instead of looking for another approval mechanism.\n- In non-interactive sessions (`grok -p`, pipelines) the card cannot appear: stop and ask the user to run `zg --auth grant \"<absolute-root>\" --capability embedding --scope workspace` with the same absolute root used by the failed search, then retry the original search once. Never grant silently and never request credentials for this.\n"
 }
 
-pub(super) fn guidance_block(search: &str, rg: &str, qoder_recovery: bool, host_notes: &str) -> String {
+pub(super) fn guidance_block(
+    search: &str,
+    rg: &str,
+    qoder_recovery: bool,
+    host_notes: &str,
+) -> String {
     let exact =
         format!("`{rg}` when it is listed by the current host; otherwise native Grep or `rg`");
     let recovery = if qoder_recovery {

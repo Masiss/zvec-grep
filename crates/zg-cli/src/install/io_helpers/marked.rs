@@ -33,7 +33,11 @@ pub(in crate::install) fn write_marked_file(
     )
 }
 
-pub(in crate::install) fn remove_marked_file(path: &Path, start: &str, end: &str) -> Result<(), InstallError> {
+pub(in crate::install) fn remove_marked_file(
+    path: &Path,
+    start: &str,
+    end: &str,
+) -> Result<(), InstallError> {
     let existing = read_if_exists(path)?;
     if existing.is_empty() {
         return Ok(());
@@ -54,7 +58,11 @@ pub(in crate::install) fn remove_marked_file(path: &Path, start: &str, end: &str
 /// This retention only suits the Grok permission table, whose user fields
 /// stay valid under the retained header; managed MCP entries are removed
 /// whole because a table without its transport is not loadable.
-pub(in crate::install) fn remove_marked_toml_block(path: &Path, start: &str, end: &str) -> Result<(), InstallError> {
+pub(in crate::install) fn remove_marked_toml_block(
+    path: &Path,
+    start: &str,
+    end: &str,
+) -> Result<(), InstallError> {
     let existing = read_if_exists(path)?;
     if existing.is_empty() {
         return Ok(());
@@ -132,7 +140,12 @@ pub(in crate::install) fn remove_marked_toml_block(path: &Path, start: &str, end
     atomic_write(path, &(parts.join("\n\n") + "\n"))
 }
 
-pub(in crate::install) fn replace_marked_block(existing: &str, start: &str, end: &str, block: &str) -> Option<String> {
+pub(in crate::install) fn replace_marked_block(
+    existing: &str,
+    start: &str,
+    end: &str,
+    block: &str,
+) -> Option<String> {
     let lines = existing.lines().collect::<Vec<_>>();
     let mut marker_lines = HashSet::new();
     let mut ranges = Vec::new();
@@ -187,7 +200,11 @@ pub(in crate::install) fn replace_marked_block(existing: &str, start: &str, end:
     )
 }
 
-pub(in crate::install) fn remove_orphaned_markers(existing: &str, start: &str, end: &str) -> String {
+pub(in crate::install) fn remove_orphaned_markers(
+    existing: &str,
+    start: &str,
+    end: &str,
+) -> String {
     existing
         .lines()
         .filter(|line| !matches!(line.trim(), value if value == start || value == end))
@@ -316,7 +333,10 @@ pub(in crate::install) fn expand_home(value: &str) -> PathBuf {
     }
 }
 
-pub(in crate::install) fn context_warning(path: &Path, file_name: &str) -> Result<Option<String>, InstallError> {
+pub(in crate::install) fn context_warning(
+    path: &Path,
+    file_name: &str,
+) -> Result<Option<String>, InstallError> {
     let source = read_if_exists(path)?;
     if source.trim().is_empty() {
         return Ok(None);
@@ -346,7 +366,10 @@ pub(in crate::install) fn validate_qoder_permissions(path: &Path) -> Result<(), 
     qoder_allow_rules(path, &root).map(|_| ())
 }
 
-pub(in crate::install) fn qoder_allow_rules(path: &Path, root: &Map<String, Value>) -> Result<Vec<String>, InstallError> {
+pub(in crate::install) fn qoder_allow_rules(
+    path: &Path,
+    root: &Map<String, Value>,
+) -> Result<Vec<String>, InstallError> {
     let permissions = match root.get("permissions") {
         None => return Ok(Vec::new()),
         Some(Value::Object(value)) => value,
@@ -375,7 +398,10 @@ pub(in crate::install) fn qoder_allow_rules(path: &Path, root: &Map<String, Valu
     }
 }
 
-pub(in crate::install) fn update_qoder_cli(path: &Path, options: &AgentOptions) -> Result<(), InstallError> {
+pub(in crate::install) fn update_qoder_cli(
+    path: &Path,
+    options: &AgentOptions,
+) -> Result<(), InstallError> {
     let source = read_if_exists(path)?;
     let source = if source.trim().is_empty() {
         "{}\n".to_owned()
@@ -541,4 +567,3 @@ pub(in crate::install) fn qoder_description(owned: &BTreeSet<String>) -> String 
         format!("{QODER_OWNERSHIP_PREFIX}{}", tools.join(","))
     }
 }
-

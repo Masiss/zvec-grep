@@ -202,7 +202,12 @@ pub(in crate::progress) fn format_terminal_progress(
     }
 }
 
-pub(in crate::progress) fn activity_bar(width: usize, tick: usize, color: bool, unicode: bool) -> String {
+pub(in crate::progress) fn activity_bar(
+    width: usize,
+    tick: usize,
+    color: bool,
+    unicode: bool,
+) -> String {
     let block = width.min(4);
     let travel = width - block;
     let position = if travel == 0 {
@@ -225,7 +230,10 @@ pub(in crate::progress) fn activity_bar(width: usize, tick: usize, color: bool, 
     }
 }
 
-pub(in crate::progress) fn format_progress(progress: &IndexProgress, terminal: bool) -> (String, String) {
+pub(in crate::progress) fn format_progress(
+    progress: &IndexProgress,
+    terminal: bool,
+) -> (String, String) {
     if let Some(embedding) = &progress.embedding
         && let Some(stage) = embedding.stage
     {
@@ -304,4 +312,3 @@ pub(super) fn clean(value: &str, terminal: bool) -> String {
         .take(if terminal { 100 } else { usize::MAX })
         .collect()
 }
-

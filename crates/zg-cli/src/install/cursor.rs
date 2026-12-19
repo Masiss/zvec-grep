@@ -1,9 +1,6 @@
-
-
-
-
 use super::{
-    AgentOptions, InstallError, SHAPE_CURSOR, env_path, home_dir, is_managed_json_server, remove_jsonc_server, shaped_server, update_jsonc_server,
+    AgentOptions, InstallError, SHAPE_CURSOR, env_path, home_dir, is_managed_json_server,
+    remove_jsonc_server, shaped_server, update_jsonc_server,
 };
 
 pub(super) fn install_cursor(options: &AgentOptions) -> Result<(), InstallError> {

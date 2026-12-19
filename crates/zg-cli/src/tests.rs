@@ -4,8 +4,8 @@ use crate::{
     plan::CliError,
     values::{parse_byte_size, parse_modified_time},
 };
-use zg_engine::api::context::options::{FileFormat, QueryFilter};
 use std::{ffi::OsString, path::PathBuf};
+use zg_engine::api::context::options::{FileFormat, QueryFilter};
 
 fn plan(arguments: &[&str]) -> CliPlan {
     Cli::try_parse_from(arguments.iter().copied())
@@ -136,8 +136,7 @@ fn search_is_default_and_old_command_words_remain_queries() {
         "version",
         "build-info",
     ] {
-        let CliPlan::Query { request, .. } = plan(&["zg", word, "second", "--limit", "3"])
-        else {
+        let CliPlan::Query { request, .. } = plan(&["zg", word, "second", "--limit", "3"]) else {
             panic!("{word} must not run an action")
         };
         assert_eq!(request.queries, [format!("{word} second")]);
@@ -419,8 +418,7 @@ fn migration_warnings_do_not_reinterpret_or_drop_search_words() {
         "version",
     ] {
         let arguments = [word.into(), "second".into()];
-        let warning =
-            super::compatibility_warning_for_args(&arguments).expect("migration warning");
+        let warning = super::compatibility_warning_for_args(&arguments).expect("migration warning");
         assert!(warning.contains(&format!("`{word}` is not a subcommand;")));
         assert!(warning.contains(&format!("search text is \"{word} second\".")));
         if !matches!(word, "query" | "search") {
@@ -428,9 +426,7 @@ fn migration_warnings_do_not_reinterpret_or_drop_search_words() {
         }
     }
     for word in ["--", "needle", "--rg", "--index", "--help", "--version"] {
-        assert!(
-            super::compatibility_warning_for_args(&[word.into(), "query".into()]).is_none()
-        );
+        assert!(super::compatibility_warning_for_args(&[word.into(), "query".into()]).is_none());
     }
 }
 
@@ -449,9 +445,7 @@ fn query_and_search_warnings_show_the_full_search_text_and_optional_hint() {
                 .collect::<Vec<_>>();
             assert_eq!(
                 super::compatibility_warning_for_args(&arguments).expect("migration warning"),
-                format!(
-                    "Warning: `{word}` is not a subcommand; the search text is \"{word}\"."
-                )
+                format!("Warning: `{word}` is not a subcommand; the search text is \"{word}\".")
             );
         }
         for (suffix, remaining) in [
@@ -487,8 +481,7 @@ fn query_and_search_warnings_show_the_full_search_text_and_optional_hint() {
 fn suggested_search_commands_preserve_literal_management_flags() {
     for word in ["query", "search"] {
         let arguments = [word, "as", "--", "--index", "--drop", "--yes"].map(OsString::from);
-        let warning =
-            super::compatibility_warning_for_args(&arguments).expect("migration warning");
+        let warning = super::compatibility_warning_for_args(&arguments).expect("migration warning");
         let command = warning.rsplit('`').nth(1).expect("suggested command");
         let arguments = command.split_whitespace().collect::<Vec<_>>();
         let CliPlan::Query { request, .. } = plan(&arguments) else {
@@ -710,9 +703,7 @@ fn server_option_expected(case: &zg_testkit::ServerOptionCase) -> Option<PathBuf
     }
 }
 
-fn server_option_actual(
-    case: &zg_testkit::ServerOptionCase,
-) -> Result<Option<PathBuf>, String> {
+fn server_option_actual(case: &zg_testkit::ServerOptionCase) -> Result<Option<PathBuf>, String> {
     Cli::try_parse_from(&case.argv)
         .map_err(|error| error.to_string())
         .and_then(|cli| {
@@ -822,8 +813,7 @@ fn server_option_precedence_is_independent_of_environment() {
         .join("../../compat/cli/server-option-precedence.json");
     let fixture = zg_testkit::load_server_option_cases(&path).expect("server option fixture");
     assert_eq!(fixture.cases.len(), 56);
-    let ids: std::collections::BTreeSet<_> =
-        fixture.cases.iter().map(|case| &case.id).collect();
+    let ids: std::collections::BTreeSet<_> = fixture.cases.iter().map(|case| &case.id).collect();
     assert_eq!(ids.len(), fixture.cases.len());
     let Ok(condition) = std::env::var(CHILD) else {
         run_server_option_children(CHILD, &fixture);
@@ -1404,8 +1394,7 @@ fn old_index_concurrency_spelling_is_an_unknown_option() {
             "--index-embedding-concurrency",
             "--index-embedding-concurrency=4",
         ] {
-            let error =
-                Cli::try_parse_from(["zg", command, option]).expect_err("unknown option");
+            let error = Cli::try_parse_from(["zg", command, option]).expect_err("unknown option");
             assert_eq!(error.kind(), clap::error::ErrorKind::UnknownArgument);
         }
     }
@@ -1607,9 +1596,7 @@ fn positional_words_form_one_query_in_every_client_mode() {
             if let Some(warning) = warning {
                 assert!(warning.contains(&format!("{expected:?}")), "{warning}");
                 assert!(
-                    warning.contains(
-                        "zg --hybrid \"connection pool\" --hybrid \"socket timeout\""
-                    ),
+                    warning.contains("zg --hybrid \"connection pool\" --hybrid \"socket timeout\""),
                     "{warning}"
                 );
             }

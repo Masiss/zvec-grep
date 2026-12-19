@@ -1,12 +1,10 @@
-use std::{
-    path::{Path},
-};
+use std::path::Path;
 
 use super::{
-    AgentOptions, CONFIG_END, CONFIG_START, GUIDANCE_END, GUIDANCE_START, InstallError, codex_block, codex_conflict, env_path, guidance_block, home_dir, remove_codex_conflict, remove_marked_file, write_marked_file,
+    AgentOptions, CONFIG_END, CONFIG_START, GUIDANCE_END, GUIDANCE_START, InstallError,
+    codex_block, codex_conflict, env_path, guidance_block, home_dir, remove_codex_conflict,
+    remove_marked_file, write_marked_file,
 };
-
-
 
 pub(super) fn install_codex(options: &AgentOptions) -> Result<(), InstallError> {
     let home = env_path("CODEX_HOME").unwrap_or_else(|| home_dir().join(".codex"));

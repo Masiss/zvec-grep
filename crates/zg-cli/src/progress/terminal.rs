@@ -298,7 +298,7 @@ impl TerminalOutput {
 }
 
 mod render;
+pub(crate) use render::gradient_bar;
 use render::*;
 #[cfg(test)]
 pub(in crate::progress) use render::{activity_bar, format_progress, format_terminal_progress};
-pub(crate) use render::gradient_bar;

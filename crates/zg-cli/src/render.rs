@@ -128,7 +128,6 @@ pub fn write_file_paths(
     writer.flush()
 }
 
-
 fn write_rg_context_result(
     mut writer: impl Write,
     result: &ContextResult,
@@ -296,10 +295,8 @@ pub fn write_context_with_options(
     context::write(&mut writer, result, options, terminal)
 }
 
-
 mod help;
 pub use help::{help_text, print_help};
 
 #[cfg(test)]
 mod output_tests;
-

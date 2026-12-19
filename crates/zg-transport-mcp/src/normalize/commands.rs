@@ -285,4 +285,3 @@ pub(crate) fn parse_time(value: TimeInput, name: &str) -> Result<u64, String> {
 pub(crate) fn epoch_millis(value: i64, name: &str) -> Result<u64, String> {
     u64::try_from(value).map_err(|_| format!("{name} must not be before the Unix epoch"))
 }
-

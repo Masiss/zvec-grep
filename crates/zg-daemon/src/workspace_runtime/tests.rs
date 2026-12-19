@@ -146,10 +146,7 @@ impl WorkspaceWatcherFactoryPort for ManualWatcherFactory {
 
 #[async_trait]
 impl WorkspaceWatchSessionPort for ManualWatchSession {
-    async fn next_changes(
-        &self,
-        control: &TaskControl,
-    ) -> Result<WorkspaceChangeBatch, HostError> {
+    async fn next_changes(&self, control: &TaskControl) -> Result<WorkspaceChangeBatch, HostError> {
         let mut receiver = self.receiver.lock().await;
         tokio::select! {
             () = control.cancellation.cancelled() => Err(HostError::cancelled(
@@ -617,8 +614,7 @@ async fn wait_refresh_drains_running_and_watcher_successor_jobs() {
         .expect("initial job");
     jobs.recv().await.expect("initial job started");
     let waiting_manager = manager.clone();
-    let waiting =
-        tokio::spawn(async move { waiting_manager.refresh_index(options, true).await });
+    let waiting = tokio::spawn(async move { waiting_manager.refresh_index(options, true).await });
     tokio::time::timeout(Duration::from_secs(2), async {
         while !manager.runtime_snapshot(&root).watcher_active {
             tokio::task::yield_now().await;
@@ -833,8 +829,7 @@ async fn assert_nested_index_after_parent_query(rebuild: bool) {
     let before = std::fs::read(&parent_manifest).expect("parent manifest");
 
     options.root = Some(child.clone());
-    options.embedding.as_mut().expect("child model").reference =
-        "local/potion-code-16m-v2".into();
+    options.embedding.as_mut().expect("child model").reference = "local/potion-code-16m-v2".into();
     options.scan.globs = Some(vec!["src/**".into()]);
     options.rebuild = rebuild;
     let indexed = manager
