@@ -1,6 +1,6 @@
 # ZVEC-GREP Architecture Specification
 
-Status: **authoritative architecture specification** (2026-12-19, corrected after owner review).
+Status: **authoritative architecture specification** (2026-12-19, implementation alignment checkpoint applied).
 Authority: this document defines target architecture and binding invariants for the Rust-native product in [`PRODUCT.md`](PRODUCT.md). Engineering obligations are in [`ENGINEERING.md`](ENGINEERING.md). Subsystem details are in [`docs/specifications/`](docs/specifications/README.md). Project knowledge and upstream material are classified and linked in [`docs/README.md`](docs/README.md).
 
 ## 1. Scope and interpretation
@@ -9,9 +9,9 @@ ZVEC-GREP is an engine-centered **modular monolith**. One engine library owns re
 
 This document distinguishes:
 
-- **AS-IS**: current source/tests at the documentation checkpoint.
+- **AS-IS**: current source/tests at the 2026-12-19 implementation alignment checkpoint.
 - **Target invariants**: rules the architecture and future changes must preserve.
-- **TO-BE corrections**: known structural debt scheduled in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md). Existing behavior is preserved until corrected explicitly.
+- **Alignment ledger**: implementation slices and retained structural findings are tracked in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md). Retained findings are not permission to change contracts or to reshape code for a static-analysis score.
 - **Project knowledge**: our accumulated design rationale, research, benchmarks, decisions, and technical evidence (see [`docs/README.md`](docs/README.md)). Canonical specifications inherit and cite it; it is not discarded merely because it predates the 2026-12 specification reset.
 - **Upstream documentation**: material inherited from upstream ZVEC-GREP or dependencies. It describes upstream context/dependencies, not authority over this product, except dependency behavior that our code actually integrates and has not changed.
 
@@ -71,11 +71,11 @@ Resident mode uses one local loopback daemon to share workspace runtimes, watche
 | Owner | Responsibility | Must not own |
 |---|---|---|
 | `zg` | Binary entry, mode selection, process wiring, signal/shutdown glue | retrieval/index logic or rendering details |
-| `zg-cli` | Argument parsing, direct/server dispatch, terminal/JSON rendering, installer/MCP setup commands, prompts | index storage, retrieval algorithms, model execution, daemon policy |
+| `zg-cli` | Argument parsing, direct/server dispatch, terminal formatting/diagnostics/help, installer/MCP setup commands, prompts; consumes engine canonical result presentation | index storage, retrieval algorithms, canonical search-result format, model execution, daemon policy |
 | `zg-daemon` | Loopback server, workspace runtime registry, watcher/job scheduler, MCP stream hosting, authorization UI endpoints, daemon lifecycle | duplicate retrieval/index/config semantics |
 | `zg-daemon-protocol` | Daemon request/reply/event wire types, framing/version negotiation | server lifecycle or retrieval behavior |
 | `zg-transport-mcp` | MCP tool schemas, stdio/HTTP session plumbing, translation to engine/daemon operations, progress/consent bridges | CLI command execution or direct filesystem/index access |
-| `zg-engine` | `ZvecGrep` API, domain/config/auth, indexing coordination, extraction, retrieval/context/RAG, models, storage/session recovery | CLI formatting, HTTP transport, MCP schemas |
+| `zg-engine` | `ZvecGrep` API, domain/config/auth, indexing coordination, extraction, retrieval/context/RAG, models, storage/session recovery, shared path/rg-option policy and canonical plain-text context/search result presentation | CLI argument parsing/help/terminal diagnostics, HTTP transport, MCP schemas |
 | `zg-observability` | Shared redaction/sanitization and logging primitives | engine policy/lifecycle ownership |
 | `zg-host-native` | Host filesystem/process native primitives | retrieval semantics |
 | `zvec-rust` (vendored, outside workspace members) | Native zvec binding/storage protocol mapping | workspace policy or engine types |
@@ -90,7 +90,7 @@ Resident mode uses one local loopback daemon to share workspace runtimes, watche
 
 **Crate compile-time dependency** (Cargo manifests/public exports):
 
-- Allowed directions follow the topology: `zg` → `zg-cli`/`zg-daemon`/`zg-daemon-protocol`/`zg-engine`/`zg-observability`; `zg-cli` → `zg-engine` public API + protocol/observability; `zg-daemon` → engine/protocol/MCP/host-native/observability; `zg-transport-mcp` → engine/protocol/observability (not `zg-cli`; TO-BE correction); `zg-daemon-protocol` → public engine boundary types only.
+- Allowed directions follow the topology: `zg` → `zg-cli`/`zg-daemon`/`zg-daemon-protocol`/`zg-engine`/`zg-observability`; `zg-cli` → `zg-engine` public API + protocol/observability; `zg-daemon` → engine/protocol/MCP/host-native/observability; `zg-transport-mcp` → engine/protocol/observability (never `zg-cli`); `zg-daemon-protocol` → public engine boundary types only.
 - `zg-engine` → storage/model/native/observability dependencies; leaf crates (`zg-observability`, `zg-host-native`, `zg-zvec-fp16`, `zg-llama-native`, `zvec-rust`) never depend on engine or surfaces.
 - Eliminating crate edges must not create duplicate DTOs, mirror layers, or a generic "common" crate. If MCP and CLI both need a query/path/config rule, it belongs to the engine/domain owner that defines the semantics; rendering stays with the surface.
 
@@ -294,6 +294,13 @@ This section preserves selected hard-won rationale so structural refactoring doe
 - Terminal job state/progress/results use a single consistent publication snapshot; never derive terminal values from stale transition cells (`docs/daemon-job-state-20261210.md`).
 - Shared redaction/sanitization is centralized; do not duplicate ad-hoc masking in surfaces or emit raw secrets on error paths.
 
-## 10. Current deviations (TO-BE reconciliation)
+## 10. Implementation alignment status (2026-12-19)
 
-Known structural/coupling debt is tracked with concrete scope, evidence, and retained-finding rationale in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md). Examples include MCP→CLI helper coupling, reverse/orchestration module dependencies in engine/CLI/daemon/installer, broad workspace field exposure, and duplicated advisory state *if* proven redundant. These do not authorize changing contracts, ranking, embedding defaults, native behavior, persisted formats, or recovery visibility. No implementation alignment is started by this specification.
+The implementation alignment ledger [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md) records the reviewable slices and the retained-finding rationale. At this checkpoint:
+
+- `zg-transport-mcp` depends on engine/protocol/observability, not `zg-cli`. Shared path display (`api::paths::output_path`), managed-ripgrep argument parsing (`api::context::rg_args`), FTS-only policy (`api::context::use_fts_only`) and canonical context/search result presentation (`presentation`) are engine-owned; CLI reexports preserve existing public helper paths, and CLI/MCP retain interface parsing, terminal diagnostics/help and color-capability resolution.
+- Engine API orchestration, indexing stages, workspace lock/admission/session ownership, extraction dispatch, retrieval/ranking boundaries, model catalog/artifacts, CLI installer/wiring, MCP input/output/provider conversion and benchmark response validation were separated according to their owning responsibilities in the preceding slices.
+- The engine `api::files` / `api::context` type cycle was removed by giving the ordered `RgGlob` rule to the file-selection API contract while retaining the existing context-options reexport.
+- Post-alignment `deslop-please` has 0 module-cycle findings (baseline 16), 5 tangle, 11 field-leak, 7 shallow-module, 9 wide-directory and 5 long-file findings. Retained findings are internal pure-codec/policy helper tangles, data-only workspace/scan/query structures, cohesive boundary modules and scenario-sized tests; they are not suppressed in an allowlist and do not justify getter churn, new DTO layers or mechanical file splitting.
+
+No open approved target-architecture correction from this ledger remains. Preserved native, ranking, embedding-default, index-format and recovery contracts are unchanged; verification evidence is in the task receipts and reported with the checkpoint.

@@ -40,7 +40,7 @@ Expose the engine's typed operations through user and agent interfaces while cen
 
 ## Dependencies and ownership
 
-- Allowed dependencies follow [`ARCHITECTURE.md`](../../../ARCHITECTURE.md): CLI → engine/protocol/observability; daemon → engine/protocol/MCP/host-native/observability; MCP → engine/protocol/observability (TO-BE removal of MCP → CLI).
+- Allowed dependencies follow [`ARCHITECTURE.md`](../../../ARCHITECTURE.md): CLI → engine/protocol/observability; daemon → engine/protocol/MCP/host-native/observability; MCP → engine/protocol/observability. MCP never depends on CLI; shared path display, managed-rg parsing, FTS-only policy and canonical context/search result formatting are engine-owned (`api::paths`, `api::context::rg_args`, `api::context::use_fts_only`, `presentation`), while interface parsing, help/errors and terminal color/lifecycle stay with each surface.
 - Owned state: CLI request-local resources; daemon runtime registry/scheduler/watcher/connection state; MCP connection/session state; installer package/client config outputs. Persistent workspace data remains engine-owned.
 - Protocol crate owns wire framing/types/serialization and compatibility checks; it may use public engine request/result types but not daemon internals. MCP schemas belong to MCP crate; daemon protocol remains independent of MCP schema evolution.
 
@@ -91,7 +91,7 @@ Expose the engine's typed operations through user and agent interfaces while cen
 
 - Engine writer admission remains cross-process source of truth; daemon scheduler lanes/dedupe/watcher coalescing reduce duplicate work but do not replace workspace locks or create a second writer authority. One active daemon instance per user state location coordinates daemon processes; direct CLI/MCP still compete through engine locks.
 - Preserve scheduler/execution-model placement constraints rather than moving blocking work/spawning based on intuition; project knowledge [`docs/execution-model-20261210.md`](../../../docs/execution-model-20261210.md) and [`docs/daemon-job-state-20261210.md`](../../../docs/daemon-job-state-20261210.md). Terminal job state/progress/result must be published consistently, never derived from stale transition fields.
-- Do not merge distinct job/runtime/workspace/model locks or remove watcher decision/event coalescing/borrow sessions unless equivalence is proven. MCP/daemon/CLI remain adapters; shared query/path/config behavior moves to engine ownership instead of new DTO/common layers.
+- Do not merge distinct job/runtime/workspace/model locks or remove watcher decision/event coalescing/borrow sessions unless equivalence is proven. MCP/daemon/CLI remain adapters; shared query/path/config rules and canonical plain-text search-result format live in engine ownership instead of new DTO/common layers, while surface-only parsing, help/errors, terminal lifecycle and color resolution remain in their adapter.
 - Keep installer/setup migrations bounded/idempotent and independent from daemon/model/index startup; preserve user config on failure/opt-out and avoid destructive launcher rewrites.
 
 ## Verification requirements

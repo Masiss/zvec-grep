@@ -1,6 +1,6 @@
 # Architecture Knowledge & Debt Reconciliation
 
-Status: active reconciliation ledger (2026-12-19, updated after owner review). It records concrete deviations from [`ARCHITECTURE.md`](../../ARCHITECTURE.md), the implementation order, and what must not be "fixed" merely for a static-analysis score. No implementation alignment has started.
+Status: reconciliation ledger (2026-12-19, updated at the implementation alignment checkpoint). It records concrete deviations from [`ARCHITECTURE.md`](../../ARCHITECTURE.md), implementation slices, and what must not be "fixed" merely for a static-analysis score. Implementation alignment is complete at this checkpoint; retained findings are documented below.
 
 Inputs: [`docs/refactor/architecture-discovery-20261219.md`](../refactor/architecture-discovery-20261219.md), reset/qualification evidence, current source/tests, and `deslop-please` default run at checkpoint `1d9b0b93` (receipt: `/home/masis/.cache/zvec-grep/architecture-reset-20261219/receipts/deslop-default.log`, SHA-256 `2705c994ebc4dcd01e7faa26173b84c35e2d8e64d81d4b70874fd14e96dcd862`; baseline 51 findings: 16 module-cycle, 11 field-leak, 9 wide-directory, 5 tangle, 5 shallow-module, 5 long-file). Diagnostic counts are inputs, not acceptance gates.
 
@@ -16,12 +16,12 @@ Canonical product-wide ADRs are under [`docs/decisions/`](../decisions/README.md
 
 The prior knowledge checkpoint (`15d630f9`) and this correction replace blanket "historical/obsolete" labeling with content/evidence-based validity and preserve upstream/project provenance.
 
-## 2. TO-BE corrections and ownership boundaries
+## 2. Ownership boundaries and retained rules
 
-Implement later in reviewable slices while preserving public contracts/persisted formats/ranking/embedding defaults/native/recovery behavior. No new abstraction/crate/common module merely to satisfy tooling.
+Boundary corrections are implemented in reviewable slices while preserving public contracts/persisted formats/ranking/embedding defaults/native/recovery behavior. Future changes follow the same rules; add no abstraction/crate/common module merely to satisfy tooling.
 
 ### A. Dependency rules (crate vs architectural vs internal)
-- **Crate compile dependency:** remove `zg-transport-mcp → zg-cli`. Relocate shared query/path/search-format/option helpers to the engine/domain owner that defines their semantics; leave CLI-only parsing/rendering in `zg-cli`. Keep protocol/MCP/public boundary DTOs only where a real cross-process/schema contract exists; do not add a "common" crate or duplicate DTO conversion layer. Leaf/native/observability/model-helper crates stay engine-independent.
+- **Crate compile dependency:** `zg-transport-mcp` must not depend on `zg-cli`. Shared query/path/search-format/option helpers belong to the engine/domain owner that defines their semantics; CLI-only parsing/rendering stays in `zg-cli`. Keep protocol/MCP/public boundary DTOs only where a real cross-process/schema contract exists; do not add a "common" crate or duplicate DTO conversion layer. Leaf/native/observability/model-helper crates stay engine-independent.
 - **Architectural dependency:** remove reverse calls from lower domain/storage/models/extraction/pipelines into API orchestration or transport/policy layers, and remove orchestration/policy/ownership cycles (authorization/config/models/query/indexing, CLI plan/refresh/args, normalize/render/diagnostics, installer, MCP). Assign each policy/lock/decision to one owner and pass owning contracts downward.
 - **Internal module coupling/cycles:** do not treat every module cycle as forbidden. Shared data-type/import cycles and mutually recursive pure helpers may remain when they express one real domain model; move shared data to its lower owner rather than create mirrors. Fix cycles only when they invert policy/orchestration/ownership or hide state/lifecycles/exports. API modules are boundary contracts, not dependency hubs; API contracts are distinct from orchestration.
 
@@ -51,20 +51,36 @@ Implement later in reviewable slices while preserving public contracts/persisted
 
 ## 3. `deslop-please` finding disposition rules
 
-Do not suppress findings or reshape files only for the score. Status remains pending until implementation alignment is authorized.
+Do not suppress findings or reshape files only for the score. Final checkpoint counts are shown as baseline → final; diagnostics are inputs, not acceptance gates.
 
-| Category (baseline count) | Required treatment | Intentionally retain when |
+| Category (baseline → final) | Required treatment | Intentionally retain when |
 |---|---|---|
-| Module cycle (16) | Break reverse architectural/policy/orchestration/ownership cycles per sections A–D; move shared logic/data to owner. Prioritize engine/query/indexing/models API and MCP→CLI. | Data-only shared type imports/mutual pure helpers organized in one domain module; document the edge. Do not add mirror DTOs/common modules or export internals solely for the graph. |
-| Field leak (11) | Encapsulate state mutation/layout/index access behind workspace/session/store operations where callers should not inspect internals. | Genuine options/request/evidence/config data structs and read-only state fields that are the type's contract; don't replace fields with getter wrappers. |
-| Wide directory (9) | Consider consolidation only when modules duplicate/misplace ownership or are pass-through wrappers. | Cohesive modules can remain broad; do not split/move files for thresholds. |
-| Tangle (5) | Clarify single orchestration owner/data contract; remove bidirectional policy calls. | Shared types/test wiring may need a lower owner/data edge; resolve structurally, not via extra adapter layers. |
-| Shallow module (5) | Merge/delete forwarding-only modules or move logic to behavior owner. | Real FFI/protocol/schema/CLI/transport boundary may be thin but carries an external contract. |
-| Long file (5; mostly tests) | Extract scenario/helpers only when touched work benefits maintainability. | Large scenario-organized tests are acceptable; no mechanical splitting. |
+| Module cycle (16 → 0) | Break reverse architectural/policy/orchestration/ownership cycles per sections A–D; move shared logic/data to owner. Prioritize engine/query/indexing/models API and MCP→CLI. | Data-only shared type imports/mutual pure helpers organized in one domain module; document the edge. Do not add mirror DTOs/common modules or export internals solely for the graph. |
+| Field leak (11 → 11) | Encapsulate state mutation/layout/index access behind workspace/session/store operations where callers should not inspect internals. | Genuine options/request/evidence/config data structs and read-only state fields that are the type's contract; don't replace fields with getter wrappers. |
+| Wide directory (9 → 9) | Consider consolidation only when modules duplicate/misplace ownership or are pass-through wrappers. | Cohesive modules can remain broad; do not split/move files for thresholds. |
+| Tangle (5 → 5) | Clarify single orchestration owner/data contract; remove bidirectional policy calls. | Shared types/test wiring may need a lower owner/data edge; resolve structurally, not via extra adapter layers. |
+| Shallow module (5 → 7) | Merge/delete forwarding-only modules or move logic to behavior owner. | Real FFI/protocol/schema/CLI/transport boundary may be thin but carries an external contract. |
+| Long file (5 → 5; mostly tests) | Extract scenario/helpers only when touched work benefits maintainability. | Large scenario-organized tests are acceptable; no mechanical splitting. |
 
 ## 4. Sequencing and verification guardrails
 
-1. No implementation starts from this ledger until separately authorized. When authorized, land dependency/ownership fixes in reviewable slices preserving contracts, then validate path-specific persistence/recovery and resource behavior.
+1. Implementation proceeds only under separate authorization, landing dependency/ownership fixes in reviewable slices preserving contracts, then validating path-specific persistence/recovery and resource behavior.
 2. Run targeted tests during slices; comprehensive `bash scripts/check.sh` and required native/model qualification at completion; rerun `deslop-please` after structural moves and classify resolved/retained findings with rationale.
 3. Update canonical subsystem/contract/ADR specs when ownership/behavior changes; preserve project knowledge/evidence and upstream provenance (no blanket deletion or parallel copies).
 4. Do not alter ranking, embedding defaults, index/persisted formats, native patches/behavior, or recovery guarantees as a refactor side effect. Any intentional contract change needs a separate decision and unsupported/unverified gaps must be reported.
+
+## 5. Implementation alignment checkpoint (2026-12-19)
+
+Completed reviewable slices from reset checkpoint `1d9b0b93`:
+
+- `7e6104aa` indexing orchestration/execution contracts and scan integration;
+- `760ea69c` retrieval, extraction and authorization dependency direction;
+- `94df58e3` domain-owned text range coordinate utilities;
+- `bb0858d6` workspace file-lock primitives, admission and read sessions;
+- `6e795500` daemon runtime activity state and watcher shutdown ownership;
+- `3f57d30f` CLI error contracts, diagnostics rendering and installer helpers;
+- `fca3c563` MCP input contracts, output helpers and provider conversion;
+- `677f7fa6` benchmark response route validation;
+- `44cb67fb67abfade47f83b760c4f488a532f67ee` MCP CLI-decoupling through engine-owned shared path/rg-option/FTS-only/canonical presentation helpers, plus `RgGlob` ownership cycle removal.
+
+Final disposition: `deslop-please` reports 37 findings (baseline 51): 0 module-cycle (baseline 16), 5 tangle, 11 field-leak, 7 shallow-module, 9 wide-directory, 5 long-file. The additional shallow-module readings are cohesive boundary/leaf surfaces (`zg_cli::render` CLI diagnostic/warning facade and `zg_engine::domain` contract module) rather than misplaced ownership; retained findings do not justify mechanical splitting, getter wrappers or extra common/DTO layers. Path-specific persistence/recovery and native invariants are preserved; native/model qualification was not rerun because no native patch, model, storage/ranking or persisted-format change was made. Comprehensive `scripts/check.sh` result is recorded in the task receipt for this checkpoint.

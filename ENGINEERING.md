@@ -20,8 +20,8 @@ A change should move logic toward the owner defined in [`ARCHITECTURE.md`](ARCHI
 - Retrieval/ranking/context logic lives in engine pipelines, not in renderers or MCP handlers.
 - Index mutation/publication/recovery logic lives in engine indexing/storage services, not in CLI/daemon watchers.
 - Daemon handling owns transport/session/job/watch orchestration but delegates workspace mutation and query semantics to the engine.
-- CLI owns parsing/presentation/wiring; it must not open storage or implement index rules.
-- MCP owns schema translation/lifecycle; it must not depend on CLI commands or shell them out.
+- CLI owns argument parsing, terminal diagnostics/help/styling and wiring; it reuses engine-owned canonical result presentation and shared query/path rules, and must not open storage or implement index rules.
+- MCP owns schema translation/lifecycle and must not depend on CLI commands or shell them out; shared query/path rules and canonical result presentation come from the engine.
 - Model catalog/artifact/runtime policy lives in engine model modules; callers choose options, not artifact URLs or native handle details.
 - Native coding stays in the owning native crate/FFI module with safe wrappers.
 

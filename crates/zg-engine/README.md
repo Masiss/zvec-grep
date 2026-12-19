@@ -84,4 +84,5 @@ Semantic indexing/query use an explicitly selected embedding model from the engi
 | Models (`src/models`) | Catalog identity, artifact verification/cache, runtime leases, and embedding backends. |
 | Storage/session and workspace (`src/storage`, `src/workspace`) | Index schemas/operations, workspace discovery/layout, locks, publication, and recovery. |
 | Authorization/config (`src/authorization.rs`, `src/config.rs`) | Consent/grant records and effective configuration resolution. |
+| Presentation (`src/presentation`) | Canonical plain-text context/search result formatting shared by interfaces, with colors resolved by each surface. |
 | Errors/utilities (`src/error.rs`, `src/utils`) | Typed diagnostics and shared pure helpers. |

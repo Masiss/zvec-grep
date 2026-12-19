@@ -16,7 +16,7 @@ These files turn the high-level architecture into concrete subsystem contracts. 
 8. [`contracts.md`](contracts.md) — cross-subsystem public/persisted/protocol/error/cancellation contracts.
 9. [`native.md`](native.md) — zvec/native model SDK boundary, patch stack, qualification and platform constraints.
 10. [`verification.md`](verification.md) — verification matrix, fixtures, benchmark/resource evidence rules.
-11. [`alignment-plan.md`](alignment-plan.md) — AS-IS debt, TO-BE reconciliation map, deslop-please disposition rules, and implementation safety boundaries.
+11. [`alignment-plan.md`](alignment-plan.md) — implementation alignment ledger, resolved/retained `deslop-please` dispositions, and implementation safety boundaries.
 
 ## Scope and maintenance
 

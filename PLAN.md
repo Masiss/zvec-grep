@@ -6,6 +6,7 @@ Authority: [`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), and
 ## Current checkpoint
 
 - Repository reset baseline: `1d9b0b93` (qualified architecture/repository reset from `main` at `05ca52797a905092e8f186b86e5477a66624ba94`).
+- Implementation alignment checkpoint: `44cb67fb67abfade47f83b760c4f488a532f67ee` on `architecture-reset-20261219`; MCP is decoupled from CLI through engine-owned shared path/rg-option/FTS-only/presentation helpers, and the remaining `deslop-please` findings are classified in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md).
 - Canonical specification baseline: established at `15d630f9`, then corrected after owner review (dependency kinds, resource ownership, path-specific persistence/recovery, preserved implementation design constraints, and three-group knowledge provenance). No runtime semantics, index format, ranking, embedding defaults, native patches, or release state changed.
 - Evidence: architecture discovery [`docs/refactor/architecture-discovery-20261219.md`](docs/refactor/architecture-discovery-20261219.md), reset report [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md), project knowledge under `docs/rag/`, `docs/release/`, `docs/refactor/`, `research/`, dated reports, and qualification receipts. Upstream documentation/provenance remains separate under the locations mapped in [`docs/README.md`](docs/README.md).
 
