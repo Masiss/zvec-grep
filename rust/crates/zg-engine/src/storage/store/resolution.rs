@@ -14,17 +14,15 @@ use super::StoreState;
 #[cfg(feature = "graph")]
 use super::{graph_disabled, graph_error};
 #[cfg(feature = "graph")]
-use crate::storage::graph::{PendingRefPage, Resolution, ResolutionStats};
-#[cfg(feature = "graph")]
 use crate::domain::{EntityId, FileId};
+#[cfg(feature = "graph")]
+use crate::storage::graph::{PendingRefPage, Resolution, ResolutionStats};
 use crate::{
     EngineError, EngineResult,
     domain::{FileIndexStatus, SymbolType},
-    storage::{
-        types::{
-            ResolutionCandidate, SymbolCursorKey, SymbolDeclaration, SymbolDeclarationPage,
-            SymbolFileCoverage, normalized_relative_path,
-        },
+    storage::types::{
+        ResolutionCandidate, SymbolCursorKey, SymbolDeclaration, SymbolDeclarationPage,
+        SymbolFileCoverage, normalized_relative_path,
     },
 };
 

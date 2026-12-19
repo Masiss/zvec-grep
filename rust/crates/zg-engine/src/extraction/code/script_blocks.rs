@@ -88,7 +88,11 @@ pub(super) fn find_script_blocks(value: &str) -> Vec<ScriptBlock<'_>> {
     blocks
 }
 
-pub(super) fn find_ascii_case_insensitive(haystack: &[u8], needle: &[u8], start: usize) -> Option<usize> {
+pub(super) fn find_ascii_case_insensitive(
+    haystack: &[u8],
+    needle: &[u8],
+    start: usize,
+) -> Option<usize> {
     haystack
         .get(start..)?
         .windows(needle.len())
@@ -158,4 +162,3 @@ pub(super) fn remap_script_block_entities(
         })
         .collect()
 }
-

@@ -13,6 +13,51 @@ use crate::storage::{
 };
 use zvec_rust::{Doc, SearchQuery};
 
+#[test]
+fn fresh_staging_marker_blocks_open_until_forced_finalize() {
+    let interrupted = tempfile::tempdir().expect("interrupted staging root");
+    let interrupted_path = interrupted.path().to_path_buf();
+    let store = IndexStore::open_with(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: interrupted_path.clone(),
+            embeddings: vec![model()],
+        },
+        StoreMode::BulkIngestion,
+        None,
+    )
+    .expect("open fresh stage");
+    let marker = interrupted_path.join(FRESH_STAGING_MARKER);
+    assert!(marker.is_file());
+    drop(store);
+    assert!(
+        IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {
+            storage_path: interrupted_path,
+        })
+        .is_err()
+    );
+
+    let published = tempfile::tempdir().expect("publish staging root");
+    let published_path = published.path().to_path_buf();
+    let store = IndexStore::open_with(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: published_path.clone(),
+            embeddings: vec![model()],
+        },
+        StoreMode::BulkIngestion,
+        None,
+    )
+    .expect("open fresh stage");
+    store.force_maintenance().expect("force all staging work");
+    store.finalize_writes().expect("finish staged indexes");
+    assert!(!published_path.join(FRESH_STAGING_MARKER).exists());
+    drop(store);
+    let reader = IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {
+        storage_path: published_path,
+    })
+    .expect("open finalized generation");
+    drop(reader);
+}
+
 fn model() -> EmbeddingModelInfo {
     EmbeddingModelInfo::new(
         crate::domain::model::ModelInfo::new(
@@ -676,6 +721,52 @@ fn fresh_build_bulk_ingestion_writes_multiple_files_without_replacement() {
 }
 
 #[test]
+fn fresh_build_retry_replaces_a_previously_failed_file_status() {
+    let temporary = tempfile::tempdir().expect("temporary storage");
+    let store = IndexStore::open_with(
+        WorkspaceIndexStorageOptions::ReadWrite {
+            storage_path: temporary.path().to_path_buf(),
+            embeddings: vec![model()],
+        },
+        StoreMode::BulkIngestion,
+        None,
+    )
+    .expect("fresh-build store");
+    let file_id = store
+        .resolve_file_ids(&[PathBuf::from("unreadable.xml")])
+        .expect("allocate file ID")[0];
+    let mut source = file(file_id.get(), "unreadable.xml");
+    source
+        .set_index_status(FileIndexStatus::NotIndexed)
+        .expect("fresh file starts unindexed");
+
+    let first_error = "prepare: permission denied";
+    store
+        .mark_file_failed(&source, first_error)
+        .expect("persist first failed attempt");
+    let mut retry = source;
+    retry
+        .set_index_status(FileIndexStatus::Failed {
+            error: first_error.to_owned(),
+        })
+        .expect("retry keeps prior failure status");
+    let retry_error = "prepare: permission denied on retry";
+    store
+        .mark_file_failed(&retry, retry_error)
+        .expect("replace prior failed status in the private generation");
+
+    let stored = store.list_files().expect("list staged file records");
+    assert_eq!(stored.len(), 1);
+    assert_eq!(
+        stored[0].index_status(),
+        &FileIndexStatus::Failed {
+            error: retry_error.to_owned(),
+        }
+    );
+    store.close().expect("close fresh-build store");
+}
+
+#[test]
 fn bulk_rollover_builds_first_segment_and_lazy_loads_on_search() {
     let temporary = tempfile::tempdir().expect("temporary storage");
     let store = IndexStore::open_with(
@@ -1243,14 +1334,14 @@ fn delta_write_set_skips_only_verified_identical_fragment_projections() {
         .apply_fixture_records(&source, &entities, &entries)
         .expect("initial file");
 
-    let inspect_write_set = |entities: &[Entity],
-                             entries: &[super::super::types::IndexedFragment]| {
-        store
-            .write(|state| {
-                let directories = state.directories.ensure(source.relative_path())?;
-                let mut projections =
-                    super::Fragments::prepare(&source, entities, entries, &directories)?;
-                let reusable = entries.iter().filter(|entry| entry.vector_reused).fold(
+    let inspect_write_set =
+        |entities: &[Entity], entries: &[super::super::types::IndexedFragment]| {
+            store
+                .write(|state| {
+                    let directories = state.directories.ensure(source.relative_path())?;
+                    let mut projections =
+                        super::Fragments::prepare(&source, entities, entries, &directories)?;
+                    let reusable = entries.iter().filter(|entry| entry.vector_reused).fold(
                     std::collections::BTreeMap::<String, std::collections::HashSet<String>>::new(),
                     |mut by_model, entry| {
                         by_model
@@ -1260,13 +1351,13 @@ fn delta_write_set_skips_only_verified_identical_fragment_projections() {
                         by_model
                     },
                 );
-                state
-                    .fragments
-                    .retain_unchanged(&mut projections, &reusable)?;
-                Ok(projections.values().map(Vec::len).sum::<usize>())
-            })
-            .expect("plan fragment delta")
-    };
+                    state
+                        .fragments
+                        .retain_unchanged(&mut projections, &reusable)?;
+                    Ok(projections.values().map(Vec::len).sum::<usize>())
+                })
+                .expect("plan fragment delta")
+        };
 
     let mut reused = entries.clone();
     for entry in &mut reused {

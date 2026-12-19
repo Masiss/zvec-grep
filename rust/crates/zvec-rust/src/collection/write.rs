@@ -91,7 +91,11 @@ impl Collection {
                 message: "upsert_owned requires non-null owning Docs".into(),
             });
         }
-        let entry = upsert_owned_entry()?;
+        let entry = if self.fresh_staging {
+            staging_upsert_entry()?
+        } else {
+            upsert_owned_entry()?
+        };
         let mut ptrs: Vec<*mut zvec_rust_sys::zvec_doc_t> = docs
             .into_iter()
             .map(|doc| {
@@ -151,4 +155,3 @@ impl Collection {
     // DQL Operations
     // =========================================================================
 }
-

@@ -109,5 +109,4 @@ impl IndexStore {
                 .search_vector(model, vector, limit, filter.as_deref())
         })
     }
-
 }

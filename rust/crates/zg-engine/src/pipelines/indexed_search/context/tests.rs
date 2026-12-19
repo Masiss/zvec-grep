@@ -25,9 +25,8 @@ fn best_fragment_preserves_original_content_and_source_range() {
     };
     let file_id = FileId::new(1);
     let source = "A中😀\r\nβeta\n尾";
-    let source_range = Range::Text(
-        TextRange::from_coordinates(9, 9 + source.len(), 2, 4, 2, 3).expect("range"),
-    );
+    let source_range =
+        Range::Text(TextRange::from_coordinates(9, 9 + source.len(), 2, 4, 2, 3).expect("range"));
     let fragment_range = Range::Byte(ByteRange::new(1, 12).expect("ordered byte offsets"));
     let fragment_source_range = Range::Text(
         TextRange::from_coordinates(10, 21, 2, 3, 3, 2).expect("fragment source range"),
@@ -90,19 +89,15 @@ fn best_fragment_preserves_original_content_and_source_range() {
         ..ContextOptions::default()
     })
     .expect("request");
-    let items = super::search_plan_to_context_items(
-        &search,
-        std::path::Path::new("."),
-        &request.groups[0],
-    )
-    .expect("context items");
+    let items =
+        super::search_plan_to_context_items(&search, std::path::Path::new("."), &request.groups[0])
+            .expect("context items");
     assert_eq!(items[0].range, source_range.into());
     assert_eq!(items[0].excerpt_range, Some(fragment_source_range.into()));
     assert_eq!(items[0].content_range, fragment_source_range.into());
     assert_eq!(items[0].content, "中😀\r\nβ");
     hit.evidence.reverse();
-    let target =
-        super::context_item_target(&hit, std::path::Path::new(".")).expect("full content");
+    let target = super::context_item_target(&hit, std::path::Path::new(".")).expect("full content");
     assert_eq!(target.content, source);
     assert_eq!(target.content_range, source_range.into());
     assert_eq!(
@@ -143,8 +138,8 @@ fn markdown_eof_fragments_keep_their_own_source_coordinates() {
         .fragments
         .remove(0);
         let file_id = FileId::new(1);
-        let id = EntityId::new(file_id, &extracted.content, extracted.source_range)
-            .expect("entity ID");
+        let id =
+            EntityId::new(file_id, &extracted.content, extracted.source_range).expect("entity ID");
         let fragment = EntityFragment {
             id: FragmentId::new(&id, 0),
             range: extracted.fragments.last().expect("EOF fragment").range,
@@ -180,8 +175,8 @@ fn markdown_eof_fragments_keep_their_own_source_coordinates() {
             signals: None,
             trace: None,
         };
-        let target = super::context_item_target(&hit, std::path::Path::new("."))
-            .expect("source fragment");
+        let target =
+            super::context_item_target(&hit, std::path::Path::new(".")).expect("source fragment");
         let start = usize::try_from(bytes.start_offset()).expect("start");
         let end = usize::try_from(bytes.end_offset()).expect("end");
         assert!(start > "# Heading\nprefix ".len());
@@ -208,7 +203,7 @@ fn resolves_context_paths_and_freshness_after_workspace_relocation() {
             model::{EmbeddingMetric, EmbeddingModelInfo},
         },
         pipelines::indexed_search::pipeline::{SearchHit, SearchPlanResult},
-            };
+    };
 
     let directory = tempfile::tempdir().expect("temporary directory");
     let base = directory.path().canonicalize().expect("source parent");
@@ -599,8 +594,7 @@ fn fragment_selection_respects_source_identity() {
     assert!(
         selected
             .iter()
-            .any(|item| item.fragment_id.as_deref() == Some("frag-b")
-                && item.content == "alpha\n")
+            .any(|item| item.fragment_id.as_deref() == Some("frag-b") && item.content == "alpha\n")
     );
 }
 
@@ -620,9 +614,8 @@ fn utf8_bom_source_offsets_are_shifted_into_evidence_coordinates() {
     std::fs::write(dir.path().join("bom.cs"), bytes).expect("BOM source");
 
     let file_id = FileId::new(1);
-    let source_range = Range::Text(
-        TextRange::from_coordinates(0, text.len(), 1, 2, 0, 5).expect("decoded range"),
-    );
+    let source_range =
+        Range::Text(TextRange::from_coordinates(0, text.len(), 1, 2, 0, 5).expect("decoded range"));
     let content = Content::Text(text.to_owned());
     let entity_id = EntityId::new(file_id, &content, source_range).expect("entity id");
     let fragment = EntityFragment {

@@ -1,4 +1,13 @@
-use super::*;
+use super::{
+    Arc, BTreeMap, Collection, DirectoryId, Doc, EngineError, EngineResult, Entity, EntityFragment,
+    EntityId, EntityMetadata, FileId, FileRecord, FragmentFieldNames, FragmentId, Fragments,
+    HashMap, HashSet, IndexField, IndexedFragment, WRITE_BATCH, collect_string_ids, corrupt,
+    delete_keys, doc_key, encode_metadata_fields, fragment_doc, native, reject_foreign_ids,
+    same_non_vector_projection, string_field, u32_field, write_docs,
+};
+
+type EncodedOwner<'a> = (&'a Entity, Vec<(IndexField, String)>);
+type EncodedOwners<'a> = HashMap<EntityId, EncodedOwner<'a>>;
 
 impl Fragments {
     /// Encode the entire replacement before any stored rows are changed.
@@ -19,7 +28,7 @@ impl Fragments {
     /// entities)) for work whose result never changes within a file.
     pub(in crate::storage) fn encode_owners(
         entities: &[Entity],
-    ) -> EngineResult<HashMap<EntityId, (&Entity, Vec<(IndexField, String)>)>> {
+    ) -> EngineResult<EncodedOwners<'_>> {
         entities
             .iter()
             .map(|entity| {
@@ -40,9 +49,9 @@ impl Fragments {
     /// Fragment lookup by id, built once per file. Bulk ingest chunks
     /// entries into 1024-row slices; rebuilding this map inside the
     /// per-chunk prepare made large files pay O(chunks x fragments).
-    pub(in crate::storage) fn fragment_index<'a>(
-        entities: &'a [Entity],
-    ) -> HashMap<&'a FragmentId, &'a EntityFragment> {
+    pub(in crate::storage) fn fragment_index(
+        entities: &[Entity],
+    ) -> HashMap<&FragmentId, &EntityFragment> {
         entities
             .iter()
             .flat_map(Entity::fragments)
@@ -54,7 +63,7 @@ impl Fragments {
         file: &FileRecord,
         entries: &[IndexedFragment],
         directories: &[DirectoryId],
-        owners: &HashMap<EntityId, (&Entity, Vec<(IndexField, String)>)>,
+        owners: &EncodedOwners<'_>,
         fragments: &HashMap<&FragmentId, &EntityFragment>,
     ) -> EngineResult<BTreeMap<String, Vec<Doc>>> {
         let mut projections: BTreeMap<String, Vec<Doc>> = BTreeMap::new();
@@ -72,11 +81,26 @@ impl Fragments {
                 EngineError::invalid_argument("search projection references a missing fragment")
             })?;
             let mut doc = fragment_doc(owner, fragment, file, directories, fields, &field_names)?;
-            let lexical_text = fragment_lexical_text(owner, fragment)?;
+            let lexical_parts = crate::extraction::lexical_fragment_text_parts(owner, fragment)?;
+            let parts = lexical_parts.as_slice();
             native(
-                doc.add_string_borrowed(&field_names.text, &index_text(&lexical_text)),
+                doc.add_string_parts_borrowed(&field_names.text, parts),
                 "encode searchable text",
             )?;
+            // Reuse the embedding duplicate-planning identity. Pass a stack
+            // C string through the existing C API so this hot path avoids a
+            // heap CString per document; native FTS still checks exact text.
+            if !entry.input_fingerprint.is_empty() {
+                if entry.input_fingerprint.len() != 64 {
+                    return Err(EngineError::invalid_argument(
+                        "input fingerprint must be a 32-byte SHA-256 digest",
+                    ));
+                }
+                native(
+                    doc.set_fts_group_key(&field_names.text, &entry.input_fingerprint),
+                    "record FTS duplicate group key",
+                )?;
+            }
             native(
                 zg_zvec_fp16::add_embedding_with_scratch(
                     &mut doc,
@@ -93,12 +117,11 @@ impl Fragments {
                         "input fingerprint must be a 32-byte SHA-256 digest",
                     ));
                 }
-                hex::decode_to_slice(&entry.input_fingerprint, &mut input_fingerprint)
-                    .map_err(|error| {
-                        EngineError::invalid_argument(format!(
-                            "invalid input fingerprint: {error}"
-                        ))
-                    })?;
+                hex::decode_to_slice(&entry.input_fingerprint, &mut input_fingerprint).map_err(
+                    |error| {
+                        EngineError::invalid_argument(format!("invalid input fingerprint: {error}"))
+                    },
+                )?;
             }
             native(
                 doc.add_binary("input_vector_fingerprint", &input_fingerprint),
@@ -176,7 +199,10 @@ impl Fragments {
         Ok(())
     }
 
-    pub(in crate::storage) fn write(&self, projections: BTreeMap<String, Vec<Doc>>) -> EngineResult<()> {
+    pub(in crate::storage) fn write(
+        &self,
+        projections: BTreeMap<String, Vec<Doc>>,
+    ) -> EngineResult<()> {
         for (model, docs) in projections {
             write_docs(self.index(&model)?, docs, "write model fragments")?;
         }
@@ -185,7 +211,9 @@ impl Fragments {
 
     /// Clones the opened collection handles for writes that run outside the
     /// store state lock (bulk ingest phase 2).
-    pub(in crate::storage) fn collection_handles(&self) -> EngineResult<BTreeMap<String, Arc<Collection>>> {
+    pub(in crate::storage) fn collection_handles(
+        &self,
+    ) -> EngineResult<BTreeMap<String, Arc<Collection>>> {
         Ok(self
             .ensure_indexes()?
             .iter()
@@ -219,7 +247,10 @@ impl Fragments {
             .collect()
     }
 
-    pub(in crate::storage) fn delete_ids(&self, stale: &BTreeMap<String, Vec<String>>) -> EngineResult<()> {
+    pub(in crate::storage) fn delete_ids(
+        &self,
+        stale: &BTreeMap<String, Vec<String>>,
+    ) -> EngineResult<()> {
         for (model, ids) in stale {
             delete_keys(self.index(model)?, ids, "delete stale fragments")?;
         }

@@ -225,11 +225,10 @@ pub(crate) fn vector_metadata_text_for(
 
 /// Raw lexical (FTS) projection of one fragment: metadata values verbatim,
 /// one per line, followed by the fragment content and a trailing newline.
-/// This is the single implementation shared by the indexing pipeline tests
-/// and the storage commit-prepare path, which derives the text from the
-/// owning entity (content slice via the fragment range + metadata) instead
-/// of carrying an owned copy per fragment. Note this differs from
-/// `vector_metadata_text`: no labels, no whitespace collapsing, no budget.
+/// Retained as the full-string test oracle for the borrowed-parts path. Note
+/// this differs from `vector_metadata_text`: no labels, no whitespace
+/// collapsing, no budget.
+#[cfg(test)]
 pub(crate) fn lexical_text(content: &Content, metadata: Option<&EntityMetadata>) -> String {
     let mut output = String::new();
     if let Some(metadata) = metadata {
@@ -265,8 +264,148 @@ pub(crate) fn lexical_text(content: &Content, metadata: Option<&EntityMetadata>)
     output
 }
 
-/// Length of [`lexical_text`] for the same inputs, without materializing it.
-/// Kept in lockstep by an equivalence test covering every metadata shape.
+const MAX_LEXICAL_TEXT_PARTS: usize = 12;
+
+/// Fixed-capacity borrowed pieces. Four code metadata lines plus four image
+/// pieces can coexist: 4 * 2 + 4 = 12 maximum.
+pub(crate) struct LexicalTextParts<'a> {
+    parts: [&'a str; MAX_LEXICAL_TEXT_PARTS],
+    len: usize,
+}
+
+impl<'a> LexicalTextParts<'a> {
+    fn new() -> Self {
+        Self {
+            parts: [""; MAX_LEXICAL_TEXT_PARTS],
+            len: 0,
+        }
+    }
+
+    fn push(&mut self, part: &'a str) {
+        assert!(
+            self.len < MAX_LEXICAL_TEXT_PARTS,
+            "lexical part bound exceeded"
+        );
+        self.parts[self.len] = part;
+        self.len += 1;
+    }
+
+    fn push_line(&mut self, value: &'a str) {
+        self.push(value);
+        self.push("\n");
+    }
+
+    pub(crate) fn as_slice(&self) -> &[&'a str] {
+        &self.parts[..self.len]
+    }
+
+    pub(crate) fn byte_len(&self) -> usize {
+        self.as_slice()
+            .iter()
+            .fold(0usize, |len, part| len.saturating_add(part.len()))
+    }
+}
+
+/// Borrowed pieces that concatenate byte-for-byte to the legacy full-string
+/// representation checked by tests. This keeps fragment content and metadata
+/// slices borrowed until native Doc construction without materializing a
+/// combined lexical string.
+pub(crate) fn lexical_text_parts<'a>(
+    content: &'a Content,
+    metadata: Option<&'a EntityMetadata>,
+) -> LexicalTextParts<'a> {
+    match content {
+        Content::Text(text) | Content::Code(text) => lexical_text_parts_for_text(text, metadata),
+        Content::Image(image) => {
+            let mut parts = lexical_metadata_parts(metadata);
+            parts.push("[image:");
+            parts.push(image.format().as_str());
+            parts.push("]");
+            parts.push("\n");
+            parts
+        }
+    }
+}
+
+fn lexical_text_parts_for_text<'a>(
+    text: &'a str,
+    metadata: Option<&'a EntityMetadata>,
+) -> LexicalTextParts<'a> {
+    let mut parts = lexical_metadata_parts(metadata);
+    parts.push_line(text);
+    parts
+}
+
+fn lexical_metadata_parts<'a>(metadata: Option<&'a EntityMetadata>) -> LexicalTextParts<'a> {
+    let mut parts = LexicalTextParts::new();
+    if let Some(metadata) = metadata {
+        match metadata {
+            EntityMetadata::Code(code) => {
+                let scope = if code.language == Some(Language::CSharp) {
+                    None
+                } else {
+                    code.scope.as_ref()
+                };
+                for value in [
+                    code.symbol_name.as_ref(),
+                    scope,
+                    code.signature.as_ref(),
+                    code.documentation.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    parts.push_line(value);
+                }
+            }
+            EntityMetadata::Markdown(markdown) => {
+                for value in [&markdown.heading, &markdown.scope].into_iter().flatten() {
+                    parts.push_line(value);
+                }
+            }
+        }
+    }
+    parts
+}
+
+/// Build borrowed lexical parts directly from an entity-relative fragment range.
+/// The content slice lifetime is tied to the owner entity; unlike
+/// `slice_fragment_content`, this path never allocates an owned byte-range copy.
+pub(crate) fn lexical_fragment_text_parts<'a>(
+    entity: &'a Entity,
+    fragment: &EntityFragment,
+) -> Result<LexicalTextParts<'a>, EngineError> {
+    match (fragment.range, entity.content()) {
+        (Range::Full, content) => Ok(lexical_text_parts(content, entity.metadata())),
+        (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
+            let start = usize::try_from(range.start_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment start offset exceeds platform limits")
+            })?;
+            let end = usize::try_from(range.end_offset()).map_err(|_| {
+                EngineError::invalid_argument("fragment end offset exceeds platform limits")
+            })?;
+            let selected = slice_text(text, start, end)?;
+            Ok(lexical_text_parts_for_text(selected, entity.metadata()))
+        }
+        _ => Err(EngineError::invalid_argument(
+            "fragments use Full or entity-relative byte ranges for text and code; images require Full",
+        )),
+    }
+}
+
+/// Length of one fragment's lexical representation without materializing
+/// byte-range content. This follows the same validation and composition path
+/// as the borrowed-parts encoder.
+pub(crate) fn lexical_fragment_text_len(
+    entity: &Entity,
+    fragment: &EntityFragment,
+) -> Result<usize, EngineError> {
+    lexical_fragment_text_parts(entity, fragment).map(|parts| parts.byte_len())
+}
+
+/// Length of the lexical representation for the same inputs, without
+/// materializing it. Kept in lockstep by an equivalence test over metadata shapes.
+#[cfg(test)]
 pub(crate) fn lexical_text_len(content: &Content, metadata: Option<&EntityMetadata>) -> usize {
     let mut len = 0usize;
     if let Some(metadata) = metadata {
@@ -310,6 +449,7 @@ pub(crate) fn lexical_text_len(content: &Content, metadata: Option<&EntityMetada
     len
 }
 
+#[cfg(test)]
 pub(crate) fn append_contents(output: &mut String, contents: &[Content]) {
     for content in contents {
         match content {
@@ -452,7 +592,11 @@ fn metadata_budget(max_chars: Option<usize>) -> Option<usize> {
 }
 
 #[cfg(test)]
-pub(super) fn test_source(format: FileFormat, relative_path: &str, text: &str) -> TextSource<'static> {
+pub(super) fn test_source(
+    format: FileFormat,
+    relative_path: &str,
+    text: &str,
+) -> TextSource<'static> {
     TextSource {
         relative_path: crate::domain::SourcePath::new(relative_path).expect("source path"),
         formats: vec![format],
@@ -498,7 +642,10 @@ mod tests {
         assert!(!is_code_source(&source.formats));
         let fragments = extract(&source, ChunkOptions::default()).expect("data extraction");
         assert_eq!(fragments.len(), 1);
-        assert_eq!(test_content(&fragments[0]), Content::Text(source.text.into_owned()));
+        assert_eq!(
+            test_content(&fragments[0]),
+            Content::Text(source.text.into_owned())
+        );
         assert!(test_metadata(&fragments[0]).is_none());
     }
 
@@ -578,10 +725,14 @@ mod tests {
                 "empty extraction for {relative}"
             );
             eprintln!(
-                "EXTRACTION_PROFILE_SAMPLE path={relative} format={format:?} source_bytes={} total_us={total_us} parser_us={} parser_calls={} ast_walk_us={} ast_walk_calls={} script_scan_us={} script_scan_calls={} code_emit_us={} markdown_structure_us={} markdown_structure_calls={} markdown_emit_us={} text_emit_us={} chunk_us={} chunk_calls={} validate_us={} entities={} fragments={} retained_capacity_bytes={} temporary_capacity_bytes={}",
+                "EXTRACTION_PROFILE_SAMPLE path={relative} format={format:?} source_bytes={} total_us={total_us} parser_us={} parser_calls={} arena_collect_us={} arena_collect_calls={} arena_dp_us={} arena_dp_calls={} ast_walk_us={} ast_walk_calls={} script_scan_us={} script_scan_calls={} code_emit_us={} markdown_structure_us={} markdown_structure_calls={} markdown_emit_us={} text_emit_us={} chunk_us={} chunk_calls={} validate_us={} entities={} fragments={} retained_capacity_bytes={} temporary_capacity_bytes={}",
                 source.text.len(),
                 profile.parser.as_micros(),
                 profile.parser_calls,
+                profile.arena_collect.as_micros(),
+                profile.arena_collect_calls,
+                profile.arena_dp.as_micros(),
+                profile.arena_dp_calls,
                 profile.code_ast_walk.as_micros(),
                 profile.code_ast_walk_calls,
                 profile.code_script_scan.as_micros(),
@@ -615,6 +766,10 @@ mod tests {
         assert!(!code_output.fragments.is_empty());
         assert!(code_profile.parser > std::time::Duration::ZERO);
         assert!(code_profile.code_ast_walk > std::time::Duration::ZERO);
+        assert_eq!(code_profile.arena_collect_calls, 1);
+        assert_eq!(code_profile.arena_dp_calls, 1);
+        assert!(code_profile.arena_collect > std::time::Duration::ZERO);
+        assert!(code_profile.arena_dp > std::time::Duration::ZERO);
         assert!(code_profile.chunking > std::time::Duration::ZERO);
         assert_eq!(code_profile.entities, code_output.fragments.len());
         assert!(code_profile.retained_capacity_bytes > code.text.len());

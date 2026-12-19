@@ -8,7 +8,7 @@ use crate::{
 };
 
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
     path::{Component, Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant},
@@ -20,8 +20,7 @@ use tokio::task::JoinHandle;
 /// Running embedding batches on the blocking pool. See `push_embedding`
 /// for why these are not runtime tasks. Completion order does not matter:
 /// commits are per-file independent.
-type RunningEmbeddings =
-    FuturesUnordered<JoinHandle<Result<EmbeddingBatchOutcome, ModelError>>>;
+type RunningEmbeddings = FuturesUnordered<JoinHandle<Result<EmbeddingBatchOutcome, ModelError>>>;
 use serde_json::json;
 
 use super::resource_profile;
@@ -36,52 +35,41 @@ use zg_host_native::ScanSnapshot;
 
 use crate::{
     EngineError, ErrorSite,
-    api::{
-        index::{
-            options::WorkspaceChange,
-            progress::{
-                IndexEmbeddingProgress,
-                IndexProgress, IndexProgressPhase, IndexProgressReporter,
-            },
-            result::{CounterEntry, SkippedFile, SkippedFileReason, TimingEntry},
+    api::index::{
+        options::WorkspaceChange,
+        progress::{
+            IndexEmbeddingProgress, IndexProgress, IndexProgressPhase, IndexProgressReporter,
         },
-        
+        result::{CounterEntry, SkippedFile, SkippedFileReason, TimingEntry},
     },
     domain::{
-        Content, ContentKind, Entity, EntityFragment, EntityMetadata, FileCategory,
-        FileFormat, FileRecord, SourcePath, Workspace,
+        Content, ContentKind, Entity, EntityFragment, EntityMetadata, FileCategory, FileFormat,
+        FileRecord, SourcePath, Workspace,
     },
-    extraction::{
-        SourceKind, source_kind, },
+    extraction::{SourceKind, source_kind},
     file_selection::ScanPolicy,
-    models::{
-        EmbeddingPrepareOptions, ModelError,
-        
-    },
+    models::{EmbeddingPrepareOptions, ModelError},
 };
 
 use super::budget::{Budget, PREPARED_FILE_BYTES, SOURCE_FILE_BYTES};
-#[cfg(test)]
-use crate::storage::types::BulkIngestFile;
-use super::storage::{FileCommit, IndexStorage, PlanScope};
 use super::commit_sink::{CommitMode, CommitSink};
 #[cfg(test)]
 use super::commit_sink::{bulk_commit_native_row_count, commit_incremental_file};
-pub(super) use super::planning::{
-    DiffPlan, IndexCandidate, ScannedFile, compute_diff, delete_stale_files,
-    file_is_unchanged, resolve_scanned_identities,
-};
-pub(super) use super::prepare::*;
-pub(crate) use super::entry::{
-    IndexEmbeddingRuntime, IndexingContext, get_workspace_index_status,
-    index_workspace_with_digest,
-};
+use super::embedding_control::{EmbeddingScheduler, resolve_index_batch_policy};
 #[cfg(test)]
 pub(crate) use super::entry::index_workspace;
-pub(super) use super::entry::{IndexPassResult, IndexWriteStats, ProgressBase};
-use super::embedding_control::{
-    EmbeddingScheduler, resolve_index_batch_policy,
+pub(crate) use super::entry::{
+    IndexEmbeddingRuntime, IndexingContext, get_workspace_index_status, index_workspace_with_digest,
 };
+pub(super) use super::entry::{IndexPassResult, IndexWriteStats, ProgressBase};
+pub(super) use super::planning::{
+    DiffPlan, IndexCandidate, ScannedFile, compute_diff, delete_stale_files, file_is_unchanged,
+    resolve_scanned_identities,
+};
+pub(super) use super::prepare::*;
+use super::storage::{FileCommit, IndexStorage, PlanScope};
+#[cfg(test)]
+use crate::storage::types::BulkIngestFile;
 
 const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
 // All default file-size limits are at least this large.
@@ -130,6 +118,8 @@ pub(crate) struct PlanOptions<'a> {
     pub(crate) resolve_ids: bool,
     /// Manifest time of the currently published index, when it is being probed.
     pub(crate) published_ms: Option<u64>,
+    /// Permit planning against read-only storage; only the no-op probe sets it.
+    pub(crate) allow_read_only: bool,
 }
 
 pub(crate) async fn plan_pass(
@@ -144,6 +134,7 @@ pub(crate) async fn plan_pass(
         retry_paths,
         resolve_ids,
         published_ms,
+        allow_read_only,
     } = options;
     let full_scope = retry_paths.is_none() && changes.is_empty();
     let root = workspace.source_root();
@@ -161,7 +152,7 @@ pub(crate) async fn plan_pass(
         ChangeScope::Paths(paths) => PlanScope::Scoped { root, paths },
     };
     let plan = storage.plan_read(plan_scope)?;
-    if plan.read_only {
+    if plan.read_only && !allow_read_only {
         return Err(EngineError::invalid_argument(
             "indexing requires writable workspace storage",
         ));
@@ -200,13 +191,8 @@ pub(crate) async fn plan_pass(
     let tree_digest = full_scope.then(|| super::freshness_probe::digest_of_slice(&snapshot.files));
     // Scanned files are within scope by construction, so the scoped
     // `existing` set above is a superset of what classification can look up.
-    let (scan_result, classification_skips) = classify_files_shared(
-        workspace,
-        snapshot.files,
-        Arc::clone(&existing),
-        &control,
-    )
-    .await?;
+    let (scan_result, classification_skips) =
+        classify_files_shared(workspace, snapshot.files, Arc::clone(&existing), &control).await?;
     let (skipped, skipped_counts) = collect_skips(&snapshot.diagnostics, classification_skips);
     let mut scan_result = scope.filter_scanned(root, scan_result);
     if resolve_ids {
@@ -267,6 +253,7 @@ pub(super) async fn run_index_pass(
             retry_paths: progress_base.is_some().then_some(retry_paths),
             resolve_ids: true,
             published_ms: None,
+            allow_read_only: false,
         },
     )
     .await?;
@@ -630,14 +617,13 @@ impl<'a, 'context> RunState<'a, 'context> {
         Ok(())
     }
 
-    async fn next_outcome(
-        &mut self,
-    ) -> Option<Result<EmbeddingBatchOutcome, ModelError>> {
+    async fn next_outcome(&mut self) -> Option<Result<EmbeddingBatchOutcome, ModelError>> {
         match self.running.next().await {
             Some(Ok(outcome)) => Some(outcome),
-            Some(Err(join_error)) => Some(Err(
-                ModelError::internal(format!("embedding task failed: {join_error}")).shared(),
-            )),
+            Some(Err(join_error)) => Some(Err(ModelError::internal(format!(
+                "embedding task failed: {join_error}"
+            ))
+            .shared())),
             None => None,
         }
     }
@@ -760,10 +746,7 @@ async fn index_candidates_inner<'context>(
         metrics,
         stats: IndexWriteStats::default(),
         budget: Budget::default(),
-        sink: CommitSink::new(
-            CommitMode::of(fresh_build),
-            context.commit_storage.clone(),
-        ),
+        sink: CommitSink::new(CommitMode::of(fresh_build), context.commit_storage.clone()),
         fresh_build,
         scheduler: Arc::clone(&scheduler),
         running,
@@ -784,15 +767,6 @@ async fn index_candidates_inner<'context>(
         (Ok(()), Ok(())) => Ok(std::mem::take(&mut state.stats)),
     }
 }
-
-/// Upper bound on files whose CPU preparation runs at once inside one
-/// window. The byte window (budget source/prepared charges) is the primary
-/// resident bound; this count additionally bounds simultaneous extraction
-/// transients (syntax trees/arenas are a multiple of source size) and the
-/// number of blocking-pool threads each holding a pooled parser. Four keeps
-/// parse/extract overlapped with the already-parallel embedding/commit
-/// stages without letting preparation dominate all cores.
-const MAX_INFLIGHT_PREPARES: usize = 4;
 
 /// Apply one candidate's prepare outcome exactly as the former sequential
 /// driver did: snapshot-commit unchanged files, fold changed files into the
@@ -847,10 +821,8 @@ async fn handle_prepare_outcome(
     }
 }
 
-/// Sequential per-file preparation of one window: the pre-existing path,
-/// used when the context has no owned storage handle (unit tests run the
-/// CPU stage inline) and as the per-file-isolation fallback when a batched
-/// host read fails (the host batch is all-or-nothing).
+/// Sequential per-file preparation used by contexts without an owned storage
+/// handle (unit tests run the CPU stage inline).
 async fn process_window_sequential(
     state: &mut RunState<'_, '_>,
     control: &TaskControl,
@@ -883,22 +855,10 @@ async fn process_window_sequential(
     Ok(())
 }
 
-/// Prepare one budget window: batch-read its sources through a single host
-/// `read_batch` call, then run CPU preparation for up to
-/// `MAX_INFLIGHT_PREPARES` files concurrently on the blocking pool, folding
-/// each outcome into the existing embed/commit flow as it completes.
-///
-/// RAM: the window was admitted under the existing budget before this call
-/// (source bytes sum to at most `SOURCE_FILE_BYTES`, the same pacing window
-/// as before), so all sources of the window resident at once add at most
-/// that one window over the sequential path's single in-flight source.
-/// Prepared payloads still enter through `fold_prepared`'s existing budget
-/// charges, batching and queue bounds unchanged. No budget constant grows.
-///
-/// Cancellation is checked before dispatch and at each fold. In-flight CPU
-/// prepares are not interruptible; on cancellation the remaining tasks are
-/// awaited to completion and their results discarded, bounded by the
-/// per-file source-size limit already enforced by the caller.
+/// Stream one bounded candidate window through a single blocking
+/// read-to-prepare worker. The scanner releases its read slot before invoking
+/// the visitor; each outcome is acknowledged only after the async pipeline has
+/// admitted it to the existing embedding/commit backpressure.
 async fn process_prepare_window(
     state: &mut RunState<'_, '_>,
     control: &TaskControl,
@@ -913,200 +873,85 @@ async fn process_prepare_window(
             routes
         }
     };
-    // Without owned storage handles the CPU stage runs inline (unit tests);
-    // keep the exact sequential path there.
-    if state.context.commit_storage.is_none() {
+    // Unit-test contexts without owned storage keep the sequential path, whose
+    // borrowed storage lifetime cannot be moved into a blocking worker.
+    let Some(storage) = state.context.commit_storage.as_ref().map(Arc::clone) else {
         return process_window_sequential(state, control, window, &routes, max_batch_size).await;
-    }
+    };
     throw_if_cancelled(state.context.signal.as_ref())?;
     if window.len() > 1 {
         state.report(Some(format!(
-            "reading {} (+{} in window)",
+            "reading and preparing {} (+{} in window)",
             window[0].scanned.relative_path.display(),
             window.len() - 1
         )));
     }
-    let files: Vec<DiscoveredFile> = window
-        .iter()
-        .map(|candidate| candidate.scanned.discovered.clone())
-        .collect();
-    let read_started = Instant::now();
-    let sources = match read_sources_batch(state.context.scanner, control, &files).await {
-        Ok(sources) => sources,
-        Err(error) if error.code() == EngineError::CANCELLED => return Err(error),
-        Err(_) => {
-            // Host batch read is all-or-nothing; re-read per file so one bad
-            // source fails only its own file, as before.
-            return process_window_sequential(state, control, window, &routes, max_batch_size)
-                .await;
-        }
-    };
-    // One batch read elapsed for the window, charged once with the file
-    // count: the host reads sequentially inside the batch, so this total is
-    // comparable to the former sum of per-file read calls.
-    state.metrics.record(
-        "index_prepare_read_source",
-        read_started.elapsed(),
-        files.len(),
-    );
-    let mut by_key: HashMap<(PathBuf, PathBuf), HostSource> = HashMap::with_capacity(sources.len());
-    for source in sources {
-        by_key.insert((source.root.clone(), source.relative_path.clone()), source);
-    }
 
-    struct PendingPrepare {
-        candidate: IndexCandidate,
-        file: FileRecord,
-        source_bytes: Vec<u8>,
-        candidate_path: SourcePath,
-        error_record: Result<FileRecord, EngineError>,
-    }
-    let mut pending: VecDeque<PendingPrepare> = VecDeque::new();
-    for candidate in window {
-        let candidate_path = candidate.scanned.relative_path.clone();
-        let error_record = candidate.scanned.to_record();
-        let discovered = &candidate.scanned.discovered;
-        let key = (discovered.root.clone(), discovered.relative_path.clone());
-        match by_key.remove(&key) {
-            None => {
-                state.metrics.record(
-                    "index_prepare",
-                    read_started.elapsed() / (files.len() as u32).max(1),
-                    1,
-                );
+    let expected_outcomes = window.len();
+    let request = ReadBatchRequest {
+        files: window
+            .iter()
+            .map(|candidate| candidate.scanned.discovered.clone())
+            .collect(),
+    };
+    let (outcome_tx, mut outcome_rx) = tokio::sync::mpsc::channel(1);
+    let visitor = PrepareWindowVisitor::new(
+        window,
+        storage,
+        Arc::clone(&state.context.embedding_models),
+        Arc::clone(&routes),
+        outcome_tx,
+    );
+    let scanner = state.context.scanner;
+    let mut visit = Box::pin(scanner.visit_batch(&request, control, Box::new(visitor)));
+    let mut processed = 0usize;
+
+    loop {
+        tokio::select! {
+            result = visit.as_mut() => {
+                result.map_err(map_host_error)?;
+                if processed != expected_outcomes {
+                    return Err(EngineError::internal(format!(
+                        "scanner prepared {processed} files for a window of {expected_outcomes}"
+                    )));
+                }
+                return Ok(());
+            }
+            event = outcome_rx.recv() => {
+                let Some(event) = event else {
+                    let result = visit.as_mut().await;
+                    result.map_err(map_host_error)?;
+                    if processed != expected_outcomes {
+                        return Err(EngineError::internal(format!(
+                            "scanner prepared {processed} files for a window of {expected_outcomes}"
+                        )));
+                    }
+                    return Ok(());
+                };
+                processed += 1;
+                let PrepareOutcomeEvent {
+                    candidate_path,
+                    error_record,
+                    prepared,
+                    metrics,
+                    acknowledged,
+                } = event;
+                state.metrics.merge(metrics);
+                throw_if_cancelled(state.context.signal.as_ref())?;
                 handle_prepare_outcome(
                     state,
                     &candidate_path,
                     error_record,
-                    Err(EngineError::internal(format!(
-                        "native scanner returned no source for {}",
-                        candidate_path.display()
-                    ))),
+                    prepared,
                     max_batch_size,
                 )
                 .await?;
+                acknowledged.send(()).map_err(|_| {
+                    EngineError::cancelled("prepare worker stopped before acknowledgement")
+                })?;
             }
-            Some(source) => match validate_source_for(discovered, &source) {
-                Err(error) => {
-                    state.metrics.record(
-                        "index_prepare",
-                        read_started.elapsed() / (files.len() as u32).max(1),
-                        1,
-                    );
-                    handle_prepare_outcome(
-                        state,
-                        &candidate_path,
-                        error_record,
-                        Err(error),
-                        max_batch_size,
-                    )
-                    .await?;
-                }
-                Ok(()) => match prepare_candidate_file(&candidate, &source.bytes) {
-                    Err(error) => {
-                        state.metrics.record(
-                            "index_prepare",
-                            read_started.elapsed() / (files.len() as u32).max(1),
-                            1,
-                        );
-                        handle_prepare_outcome(
-                            state,
-                            &candidate_path,
-                            error_record,
-                            Err(error),
-                            max_batch_size,
-                        )
-                        .await?;
-                    }
-                    Ok(CandidateFileState::Unchanged(file)) => {
-                        state.metrics.record(
-                            "index_prepare",
-                            read_started.elapsed() / (files.len() as u32).max(1),
-                            1,
-                        );
-                        handle_prepare_outcome(
-                            state,
-                            &candidate_path,
-                            error_record,
-                            Ok(PreparedCandidate::Unchanged(file)),
-                            max_batch_size,
-                        )
-                        .await?;
-                    }
-                    Ok(CandidateFileState::Changed(file)) => {
-                        pending.push_back(PendingPrepare {
-                            candidate,
-                            file,
-                            source_bytes: source.bytes,
-                            candidate_path,
-                            error_record,
-                        });
-                    }
-                },
-            },
         }
     }
-
-    let storage_arc = Arc::clone(state.context.commit_storage.as_ref().expect("checked above"));
-    let embedding_models = Arc::clone(&state.context.embedding_models);
-    let mut running = FuturesUnordered::new();
-    while !pending.is_empty() || !running.is_empty() {
-        while running.len() < MAX_INFLIGHT_PREPARES {
-            let Some(item) = pending.pop_front() else { break };
-            if let Err(error) = throw_if_cancelled(state.context.signal.as_ref()) {
-                while running.next().await.is_some() {}
-                return Err(error);
-            }
-            let PendingPrepare {
-                candidate,
-                file,
-                source_bytes,
-                candidate_path,
-                error_record,
-            } = item;
-            let started = Instant::now();
-            let handle = spawn_prepare_candidate_cpu(
-                Arc::clone(&storage_arc),
-                Arc::clone(&embedding_models),
-                Arc::clone(&routes),
-                candidate,
-                file,
-                source_bytes,
-            );
-            running.push(async move {
-                let joined = handle.await.map_err(|error| {
-                    EngineError::internal(format!("prepare task failed to join: {error}"))
-                });
-                (candidate_path, error_record, joined, started)
-            });
-        }
-        let Some((candidate_path, error_record, joined, started)) = running.next().await else {
-            break;
-        };
-        let prepared = match joined {
-            Ok((result, scratch)) => {
-                state.metrics.merge(scratch);
-                state
-                    .metrics
-                    .record("index_prepare", started.elapsed(), 1);
-                result
-            }
-            Err(error) => Err(error),
-        };
-        if let Err(error) = throw_if_cancelled(state.context.signal.as_ref()) {
-            while running.next().await.is_some() {}
-            return Err(error);
-        }
-        handle_prepare_outcome(
-            state,
-            &candidate_path,
-            error_record,
-            prepared,
-            max_batch_size,
-        )
-        .await?;
-    }
-    Ok(())
 }
 
 async fn run_candidate_loop(
@@ -1154,8 +999,14 @@ async fn run_candidate_loop(
                 .metrics
                 .record("index_prepare", prepare_started.elapsed(), 1);
             throw_if_cancelled(context.signal.as_ref())?;
-            handle_prepare_outcome(state, &candidate_path, error_record, Err(error), max_batch_size)
-                .await?;
+            handle_prepare_outcome(
+                state,
+                &candidate_path,
+                error_record,
+                Err(error),
+                max_batch_size,
+            )
+            .await?;
             continue;
         }
         // Admit a window under the existing budget: at most the source-byte
@@ -1248,8 +1099,7 @@ fn push_embedding(
     let runtime = tokio::runtime::Handle::current();
     running.push(tokio::task::spawn_blocking(move || {
         runtime.block_on(async move {
-            embed_prepared_files_owned(files, model, signal, progress, scheduler, fresh_build)
-                .await
+            embed_prepared_files_owned(files, model, signal, progress, scheduler, fresh_build).await
         })
     }));
 }
@@ -1317,6 +1167,8 @@ pub(super) fn describe_files(files: &[PreparedFile]) -> String {
 
 pub(super) mod helpers;
 pub(crate) use helpers::*;
+mod source_prepare;
+use source_prepare::{PrepareOutcomeEvent, PrepareWindowVisitor};
 
 #[cfg(test)]
 mod tests;

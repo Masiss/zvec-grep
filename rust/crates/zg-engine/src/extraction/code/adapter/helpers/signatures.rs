@@ -25,7 +25,11 @@ pub(in crate::extraction::code) fn extract_generic_signature(
     (!signature.is_empty()).then(|| signature.to_owned())
 }
 
-pub(in crate::extraction::code) fn extract_signature_prefix(node: Node<'_>, source: &[u8], end_byte: usize) -> String {
+pub(in crate::extraction::code) fn extract_signature_prefix(
+    node: Node<'_>,
+    source: &[u8],
+    end_byte: usize,
+) -> String {
     let mut prefix = String::new();
     append_signature(node, source, end_byte, false, &mut prefix, None);
     prefix
@@ -64,9 +68,8 @@ pub(in crate::extraction::code) fn append_signature(
     let body = known_body.or_else(|| {
         node.child_by_field_name("body").or_else(|| {
             let mut cursor = node.walk();
-            node.named_children(&mut cursor).find(|child| {
-                SIGNATURE_BODY_KINDS.contains(&child.kind())
-            })
+            node.named_children(&mut cursor)
+                .find(|child| SIGNATURE_BODY_KINDS.contains(&child.kind()))
         })
     });
     let body = body.or_else(|| {
@@ -103,7 +106,10 @@ pub(in crate::extraction::code) fn append_signature(
 }
 
 #[allow(dead_code)]
-pub(in crate::extraction::code) fn extract_preceding_csharp_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
+pub(in crate::extraction::code) fn extract_preceding_csharp_doc(
+    node: Node<'_>,
+    source: &[u8],
+) -> Option<String> {
     let mut comments = Vec::new();
     let mut sibling = node.prev_named_sibling();
     while let Some(item) = sibling {
@@ -123,7 +129,10 @@ pub(in crate::extraction::code) fn extract_preceding_csharp_doc(node: Node<'_>, 
 }
 
 #[allow(dead_code)]
-pub(in crate::extraction::code) fn extract_preceding_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
+pub(in crate::extraction::code) fn extract_preceding_doc(
+    node: Node<'_>,
+    source: &[u8],
+) -> Option<String> {
     let mut comments = Vec::new();
     let mut sibling = node.prev_named_sibling();
     while let Some(item) = sibling {
@@ -160,7 +169,10 @@ pub(in crate::extraction::code) fn is_comment(node: Node<'_>) -> bool {
 }
 
 #[allow(dead_code)]
-pub(in crate::extraction::code) fn extract_rust_inner_doc(node: Node<'_>, source: &[u8]) -> Option<String> {
+pub(in crate::extraction::code) fn extract_rust_inner_doc(
+    node: Node<'_>,
+    source: &[u8],
+) -> Option<String> {
     let body = node.child_by_field_name("body")?;
     let mut comments = Vec::new();
     let mut body_cursor = body.walk();
@@ -182,7 +194,10 @@ pub(in crate::extraction::code) fn extract_rust_inner_doc(node: Node<'_>, source
 }
 
 #[allow(dead_code)]
-pub(in crate::extraction::code) fn extract_rust_doc_attribute(node: Node<'_>, source: &[u8]) -> Option<String> {
+pub(in crate::extraction::code) fn extract_rust_doc_attribute(
+    node: Node<'_>,
+    source: &[u8],
+) -> Option<String> {
     let attribute = {
         let mut cursor = node.walk();
         node.named_children(&mut cursor)
@@ -312,7 +327,10 @@ pub(in crate::extraction::code) fn clean_comment_text(value: &str) -> String {
         .to_owned()
 }
 
-pub(in crate::extraction::code) fn closest_ancestor<'tree>(mut node: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
+pub(in crate::extraction::code) fn closest_ancestor<'tree>(
+    mut node: Node<'tree>,
+    kind: &str,
+) -> Option<Node<'tree>> {
     while let Some(parent) = node.parent() {
         if parent.kind() == kind {
             return Some(parent);
@@ -322,7 +340,10 @@ pub(in crate::extraction::code) fn closest_ancestor<'tree>(mut node: Node<'tree>
     None
 }
 
-pub(in crate::extraction::code) fn find_descendant_by_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
+pub(in crate::extraction::code) fn find_descendant_by_kind<'tree>(
+    node: Node<'tree>,
+    kind: &str,
+) -> Option<Node<'tree>> {
     if node.kind() == kind {
         return Some(node);
     }
@@ -332,10 +353,14 @@ pub(in crate::extraction::code) fn find_descendant_by_kind<'tree>(node: Node<'tr
 }
 
 // Nodes without a matching symbol category remain unclassified.
-pub(in crate::extraction::code) fn classify_code_node(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
+pub(in crate::extraction::code) fn classify_code_node(
+    node: Node<'_>,
+    scan: &ChildScan<'_>,
+) -> Option<SymbolType> {
     Some(match node.kind() {
         "decorated_definition" => {
-            return inner_python_definition(node, scan).and_then(|inner| classify_code_node(inner, &ChildScan::scan(inner)));
+            return inner_python_definition(node, scan)
+                .and_then(|inner| classify_code_node(inner, &ChildScan::scan(inner)));
         }
         "alias_declaration" | "type_alias" | "type_alias_declaration" | "type_item" => {
             SymbolType::Alias
@@ -373,4 +398,3 @@ pub(in crate::extraction::code) fn classify_code_node(node: Node<'_>, scan: &Chi
         _ => return None,
     })
 }
-

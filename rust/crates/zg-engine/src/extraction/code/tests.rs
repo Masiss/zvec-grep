@@ -3,8 +3,8 @@ use std::collections::{BTreeSet, HashSet};
 use super::ExtractionProfile;
 
 use crate::domain::{
-    CodeMetadata, Content, EntityMetadata, FileFormat, Language as CodeLanguage, Range,
-    SymbolType, TextRange,
+    CodeMetadata, Content, EntityMetadata, FileFormat, Language as CodeLanguage, Range, SymbolType,
+    TextRange,
 };
 
 use super::super::{test_content, test_metadata};
@@ -14,10 +14,7 @@ use super::super::{
     vector_content_for_fragment,
 };
 
-fn named<'a>(
-    fragments: &'a [super::ExtractedEntity],
-    name: &str,
-) -> &'a super::ExtractedEntity {
+fn named<'a>(fragments: &'a [super::ExtractedEntity], name: &str) -> &'a super::ExtractedEntity {
     fragments
         .iter()
         .find(|fragment| matches!(
@@ -214,8 +211,7 @@ fn preserves_csharp_declarations_scope_signatures_and_ranges() {
         assert_source_backed(&source, named(&fragments, name));
     }
     let metadata = |name| {
-        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name))
-        else {
+        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name)) else {
             panic!("code metadata expected for {name}");
         };
         metadata
@@ -334,8 +330,7 @@ fn csharp_adversarial_declarations_and_gaps_are_source_backed() {
         assert_source_backed(&source, entity);
     }
     let metadata = |name| {
-        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name))
-        else {
+        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name)) else {
             panic!("code metadata expected for {name}");
         };
         metadata
@@ -833,8 +828,7 @@ fn documentation_decodes_rust_strings_without_interpreting_other_attributes() {
         )
         .expect("extraction")
         .fragments;
-        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&entities, "read"))
-        else {
+        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&entities, "read")) else {
             panic!("code metadata expected");
         };
         assert_eq!(metadata.documentation.as_deref(), expected, "{attribute}");
@@ -1074,8 +1068,7 @@ fn classifies_enums_across_languages() {
     for (format, text, name, expected) in fixtures {
         let source = test_source(format, "fixture", text);
         let fragments = extract(&source, ChunkOptions::default()).expect("symbol extraction");
-        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name))
-        else {
+        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name)) else {
             panic!("expected code metadata for {format:?} {name}");
         };
         assert_eq!(metadata.symbol_type, expected, "{format:?}: {text}");
@@ -1162,8 +1155,7 @@ fn classifies_classes_interfaces_and_aliases() {
     for (format, text, name, expected) in fixtures {
         let source = test_source(format, "fixture", text);
         let fragments = extract(&source, ChunkOptions::default()).expect("symbol extraction");
-        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name))
-        else {
+        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name)) else {
             panic!("expected code metadata for {format:?} {name}");
         };
         assert_eq!(metadata.symbol_type, expected, "{format:?}: {text}");
@@ -1196,8 +1188,7 @@ fn keeps_unclassified_type_declarations_without_value_fallback() {
     for (format, text, name, expected) in fixtures {
         let source = test_source(format, "fixture", text);
         let fragments = extract(&source, ChunkOptions::default()).expect("symbol extraction");
-        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name))
-        else {
+        let Some(EntityMetadata::Code(metadata)) = test_metadata(named(&fragments, name)) else {
             panic!("expected code metadata for {format:?} {name}");
         };
         assert_eq!(metadata.symbol_type, expected, "{format:?}: {text}");
@@ -1501,8 +1492,7 @@ fn long_entities_preserve_headers_delimiters_and_large_whitespace_gaps() {
             let start = usize::try_from(range.start_offset()).expect("fragment start");
             let end = usize::try_from(range.end_offset()).expect("fragment end");
             let content = Content::Code(text[start..end].to_owned());
-            let vector =
-                vector_content_for_fragment(&content, entity.metadata.as_ref(), Some(120));
+            let vector = vector_content_for_fragment(&content, entity.metadata.as_ref(), Some(120));
             let [Content::Code(vector)] = vector.as_slice() else {
                 panic!("text embedding");
             };
@@ -1847,7 +1837,9 @@ fn dump_entity_metadata_snapshot() {
     let mut files: Vec<std::path::PathBuf> = Vec::new();
     let mut stack = vec![root.clone()];
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
@@ -1863,30 +1855,34 @@ fn dump_entity_metadata_snapshot() {
     let mut lines: Vec<String> = Vec::new();
     for path in &files {
         let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        let Some(format) = FileFormat::ALL
-            .iter()
-            .copied()
-            .find(|f| f != &FileFormat::Unknown && f.extensions().iter().any(|e| file_name.ends_with(&format!(".{e}"))))
-        else {
+        let Some(format) = FileFormat::ALL.iter().copied().find(|f| {
+            f != &FileFormat::Unknown
+                && f.extensions()
+                    .iter()
+                    .any(|e| file_name.ends_with(&format!(".{e}")))
+        }) else {
             continue;
         };
-        let Ok(text) = std::fs::read_to_string(path) else { continue };
+        let Ok(text) = std::fs::read_to_string(path) else {
+            continue;
+        };
         let relative = path
             .strip_prefix(&root)
             .unwrap_or(path)
             .to_string_lossy()
             .replace('\\', "/");
         let source = super::super::TextSource {
-            relative_path: crate::domain::SourcePath::new(&relative)
-                .expect("relative path"),
+            relative_path: crate::domain::SourcePath::new(&relative).expect("relative path"),
             formats: vec![format],
             text: std::borrow::Cow::Owned(text),
         };
         let mut profile = ExtractionProfile::default();
-        let Ok(extracted) =
-            extract_for_indexing(&source, ChunkOptions::default(), &mut profile)
+        let Ok(extracted) = extract_for_indexing(&source, ChunkOptions::default(), &mut profile)
         else {
-            lines.push(format!("{{\"path\":{},\"error\":true}}", serde_json::to_string(&relative).unwrap()));
+            lines.push(format!(
+                "{{\"path\":{},\"error\":true}}",
+                serde_json::to_string(&relative).unwrap()
+            ));
             continue;
         };
         for entity in &extracted.fragments {

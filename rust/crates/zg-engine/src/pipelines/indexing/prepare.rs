@@ -5,19 +5,19 @@
 
 use std::{
     borrow::Cow,
-    collections::{HashMap},
+    collections::HashMap,
     sync::Arc,
     time::{Duration, Instant},
 };
 
-use zg_host_native::{TaskControl};
+use zg_host_native::TaskControl;
 
 use crate::{
     EngineError,
     domain::{
-        Content, ContentKind, Entity, EntityFragment, EntityId, FileGraphResult, FileId, FileIndexStatus, FileRecord, FileSnapshot,
-        FragmentId, Range,
-        },
+        Content, ContentKind, Entity, EntityFragment, EntityId, FileGraphResult, FileId,
+        FileIndexStatus, FileRecord, FileSnapshot, FragmentId, Range,
+    },
     extraction::{
         ExtractedEntity, ExtractionProfile, SourceKind, TextSource, extract_for_indexing,
         source_kind, vector_content_for_fragment,
@@ -133,7 +133,6 @@ pub(super) enum PreparedCandidate {
     Skipped(FileRecord),
 }
 
-
 pub(super) fn prepare_file_commit(
     file: PreparedFile,
     vectors: Vec<Vec<f32>>,
@@ -247,9 +246,10 @@ pub(super) fn prepare_candidate_file(
 pub(super) fn embedding_routes(
     context: &IndexingContext<'_>,
 ) -> Result<HashMap<ContentKind, String>, EngineError> {
-    let index = context.workspace.index().descriptor().ok_or_else(|| {
-        EngineError::invalid_argument("indexing requires an enabled workspace")
-    })?;
+    let index =
+        context.workspace.index().descriptor().ok_or_else(|| {
+            EngineError::invalid_argument("indexing requires an enabled workspace")
+        })?;
     let mut routes = HashMap::new();
     for kind in [ContentKind::Text, ContentKind::Code] {
         if let Some(info) = index.model_for(kind) {
@@ -298,16 +298,11 @@ pub(super) async fn prepare_candidate(
         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
         CandidateFileState::Changed(file) => file,
     };
-    let source_bytes = source.bytes;
-    // CPU preparation (decode/extract/bind/fingerprint/reconcile) runs on
-    // the blocking pool when the context carries owned storage/scanner
-    // handles (production). The driver task suspends while it runs, so
-    // Tokio runtime workers stay available for embedding tasks instead of
-    // burning a worker on parse/walk. The candidate-loop driver may run
-    // several of these tasks concurrently within one byte-budget window
-    // (see `process_prepare_window`); this single-file entry point remains
-    // for sequential callers and error fallbacks. Without owned handles
-    // (unit tests) it runs inline as before.
+    let mut source_bytes = source.bytes;
+    // CPU preparation runs on a blocking worker when the context carries
+    // owned storage handles. The production window path uses a scanner-owned
+    // blocking worker to chain each read directly into this CPU stage; this
+    // single-file entry point remains for sequential callers and tests.
     if let Some(storage_arc) = &context.commit_storage {
         let (result, scratch) = spawn_prepare_candidate_cpu(
             Arc::clone(storage_arc),
@@ -318,16 +313,14 @@ pub(super) async fn prepare_candidate(
             source_bytes,
         )
         .await
-        .map_err(|error| {
-            EngineError::internal(format!("prepare task failed to join: {error}"))
-        })?;
+        .map_err(|error| EngineError::internal(format!("prepare task failed to join: {error}")))?;
         metrics.merge(scratch);
         return result;
     }
     prepare_candidate_cpu(
         &candidate,
         file,
-        source_bytes,
+        &mut source_bytes,
         &context.embedding_models,
         routes,
         context.storage,
@@ -337,16 +330,11 @@ pub(super) async fn prepare_candidate(
 
 /// Spawn one file's CPU preparation on the blocking pool.
 ///
-/// Concurrency safety (audited for the windowed driver): the candidate,
-/// file record and source bytes are owned by the task; `routes` and
-/// `embedding_models` are shared read-only `Arc`s (the CPU stage only reads
-/// model metadata via `model_for_kind`, inference stays in the embedding
-/// stage); `storage` is `Arc<dyn IndexStorage>` (`Send + Sync`) whose only
-/// CPU-stage entry is `load_reusable_vectors`, serialized internally by the
-/// store's state lock; pooled tree-sitter parsers are `thread_local`
-/// (extraction/code.rs `PARSER_POOL`), so concurrent tasks on different
-/// blocking threads never share a parser. Metrics are per-task scratch,
-/// merged by the driver on completion.
+/// The candidate, file record and source bytes are owned by the task;
+/// `routes` and `embedding_models` are shared read-only `Arc`s, and
+/// `storage` is `Arc<dyn IndexStorage>` (`Send + Sync`). The CPU stage only
+/// reads model metadata and reusable vectors; inference stays in the embedding
+/// stage. Metrics are returned as per-task scratch for the driver to merge.
 pub(super) fn spawn_prepare_candidate_cpu(
     storage: Arc<dyn IndexStorage>,
     embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]>,
@@ -359,11 +347,13 @@ pub(super) fn spawn_prepare_candidate_cpu(
         let mut scratch = Metrics {
             timings: Vec::new(),
             counters: Vec::new(),
+            peak_counters: Vec::new(),
         };
+        let mut source_bytes = source_bytes;
         let result = prepare_candidate_cpu(
             &candidate,
             file,
-            source_bytes,
+            &mut source_bytes,
             &embedding_models,
             &routes,
             &*storage,
@@ -376,12 +366,7 @@ pub(super) fn spawn_prepare_candidate_cpu(
 #[allow(clippy::too_many_arguments)]
 mod embed;
 
-pub(super) use embed::{
-    EmbeddingBatchOutcome,
-    EmbeddedFileOutcome,
-    embed_prepared_files_owned,
-    
-};
+pub(super) use embed::{EmbeddedFileOutcome, EmbeddingBatchOutcome, embed_prepared_files_owned};
 
 #[cfg(test)]
 pub(super) use embed::{embed_file, plan_embedding_batch};
@@ -390,4 +375,4 @@ mod reuse;
 pub(super) use reuse::*;
 
 mod cpu;
-use cpu::*;
+pub(super) use cpu::prepare_candidate_cpu;

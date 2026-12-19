@@ -118,10 +118,10 @@ fn budget_exceeded() -> EngineError {
 }
 
 mod tree;
-pub(crate) use tree::{invalidate, publish};
-pub(super) use tree::{CheckResult, check, eligible, source_fingerprint};
 #[cfg(test)]
 use tree::*;
+pub(super) use tree::{CheckResult, check, eligible, source_fingerprint};
+pub(crate) use tree::{invalidate, publish};
 
 #[cfg(test)]
 mod tests;

@@ -313,7 +313,9 @@ pub(super) fn diagnostics(
     }
 }
 
-pub(super) fn matching_diagnostic_args(options: &crate::api::context::options::RgOptions) -> Vec<String> {
+pub(super) fn matching_diagnostic_args(
+    options: &crate::api::context::options::RgOptions,
+) -> Vec<String> {
     let mut args = Vec::new();
     for (enabled, name) in [
         (options.smart_case, "--smart-case"),
@@ -547,4 +549,3 @@ pub(super) fn modified_epoch_ms(path: &Path) -> Option<u64> {
         .ok()
         .and_then(|duration| u64::try_from(duration.as_millis()).ok())
 }
-

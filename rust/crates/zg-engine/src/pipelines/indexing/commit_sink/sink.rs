@@ -279,6 +279,10 @@ impl CommitSink {
             "index_budget_resident_bytes",
             budget.accounted_resident_bytes() as u64,
         );
+        metrics.measure_peak(
+            "index_budget_resident_pre_drain_peak_bytes",
+            budget.accounted_resident_bytes() as u64,
+        );
         metrics.measure(
             "index_budget_ceiling_bytes",
             Budget::resident_upper_bound_bytes() as u64,

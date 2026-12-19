@@ -165,7 +165,11 @@ pub(super) fn parse_response_body(
 }
 
 #[track_caller]
-pub(super) fn provider_error(entry: QwenConfig, response: &QwenHttpResponse, body: &Value) -> ModelError {
+pub(super) fn provider_error(
+    entry: QwenConfig,
+    response: &QwenHttpResponse,
+    body: &Value,
+) -> ModelError {
     let (code, error_type, message) = if let Some(error) = body
         .as_object()
         .and_then(|body| body.get("error"))
@@ -272,7 +276,10 @@ pub(super) fn is_rate_limit_text(value: &str) -> bool {
     .any(|marker| normalized.contains(marker))
 }
 
-pub(super) fn is_authentication_failure(provider_code: Option<&str>, provider_message: Option<&str>) -> bool {
+pub(super) fn is_authentication_failure(
+    provider_code: Option<&str>,
+    provider_message: Option<&str>,
+) -> bool {
     [provider_code, provider_message]
         .into_iter()
         .flatten()
@@ -547,4 +554,3 @@ pub(super) fn model_name(entry: QwenConfig) -> &'static str {
         _ => "Qwen3 VL embedding",
     }
 }
-

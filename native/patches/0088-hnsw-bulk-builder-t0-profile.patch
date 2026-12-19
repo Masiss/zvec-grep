@@ -1,0 +1,233 @@
+--- a/src/core/algorithm/hnsw/hnsw_t0.h
++++ b/src/core/algorithm/hnsw/hnsw_t0.h
+@@ -39,7 +39,16 @@
+   kScan = 6,
+   kDistance = 7,
+   kHeapPush = 8,
+-  kStageCount = 9
++  kBulkMedoidAssign = 9,
++  kBulkL0Candidates = 10,
++  kBulkL0Distance = 11,
++  kBulkL0Prune = 12,
++  kBulkL0Repair = 13,
++  kBulkUpperCandidates = 14,
++  kBulkUpperDistance = 15,
++  kBulkUpperPrune = 16,
++  kBulkUpperRepair = 17,
++  kStageCount = 18
+ };
+ 
+ #ifdef ZVEC_HNSW_T0
+@@ -53,6 +62,9 @@
+   uint64_t expansions[kStageCount]{};
+   uint64_t scanned[kStageCount]{};
+   uint64_t duplicates[kStageCount]{};
++  uint64_t candidates[kStageCount]{};
++  uint64_t cap_hits[kStageCount]{};
++  uint64_t degree_sum[kStageCount]{};
+ };
+ 
+ inline const char *stage_name(Stage s) {
+@@ -66,6 +78,15 @@
+     case kScan: return "scan";
+     case kDistance: return "distance";
+     case kHeapPush: return "heap_push";
++    case kBulkMedoidAssign: return "bulk_medoid_assign";
++    case kBulkL0Candidates: return "bulk_l0_candidates";
++    case kBulkL0Distance: return "bulk_l0_distance";
++    case kBulkL0Prune: return "bulk_l0_prune";
++    case kBulkL0Repair: return "bulk_l0_repair";
++    case kBulkUpperCandidates: return "bulk_upper_candidates";
++    case kBulkUpperDistance: return "bulk_upper_distance";
++    case kBulkUpperPrune: return "bulk_upper_prune";
++    case kBulkUpperRepair: return "bulk_upper_repair";
+     default: return "unknown";
+   }
+ }
+@@ -151,6 +172,15 @@
+ inline void add_duplicate(uint64_t n = 1) {
+   counters().duplicates[current_stage] += n;
+ }
++inline void add_candidates(uint64_t n) {
++  counters().candidates[current_stage] += n;
++}
++inline void add_cap_hit(uint64_t n = 1) {
++  counters().cap_hits[current_stage] += n;
++}
++inline void add_degree(uint64_t n) {
++  counters().degree_sum[current_stage] += n;
++}
+ 
+ inline void log_snapshot(const char *tag, uint64_t docs) {
+   Counters sum{};
+@@ -166,6 +196,9 @@
+         sum.expansions[s] += c->expansions[s];
+         sum.scanned[s] += c->scanned[s];
+         sum.duplicates[s] += c->duplicates[s];
++        sum.candidates[s] += c->candidates[s];
++        sum.cap_hits[s] += c->cap_hits[s];
++        sum.degree_sum[s] += c->degree_sum[s];
+       }
+     }
+   }
+@@ -187,7 +220,10 @@
+        << ",\"stage_entries\":" << sum.stage_entries[s]
+        << ",\"expansions\":" << sum.expansions[s]
+        << ",\"scanned\":" << sum.scanned[s]
+-       << ",\"duplicates\":" << sum.duplicates[s] << "}";
++       << ",\"duplicates\":" << sum.duplicates[s]
++       << ",\"candidates\":" << sum.candidates[s]
++       << ",\"cap_hits\":" << sum.cap_hits[s]
++       << ",\"degree_sum\":" << sum.degree_sum[s] << "}";
+   }
+   os << "},\"totals\":{\"pairs\":" << pairs_total
+      << ",\"fetches\":" << fetches_total
+@@ -210,6 +246,9 @@
+ inline void add_expansion(uint64_t = 1) {}
+ inline void add_scan(uint64_t = 1) {}
+ inline void add_duplicate(uint64_t = 1) {}
++inline void add_candidates(uint64_t) {}
++inline void add_cap_hit(uint64_t = 1) {}
++inline void add_degree(uint64_t) {}
+ inline void log_snapshot(const char *, uint64_t = 0) {}
+ 
+ #endif  // ZVEC_HNSW_T0
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+@@ -108,6 +108,7 @@
+       error.compare_exchange_strong(expected, ret);
+     };
+     RunParallel([&](uint32_t u, Scratch &sc, Counts &wc) {
++      hnsw_t0::StageScope stage(hnsw_t0::kBulkMedoidAssign);
+       if (error.load(std::memory_order_relaxed) != 0) return;
+       const void *center = nullptr;
+       int ret = FetchCenter(static_cast<node_id_t>(u), sc, &center, wc);
+@@ -180,6 +181,7 @@
+       error.compare_exchange_strong(expected, ret);
+     };
+     RunParallel([&](uint32_t u, Scratch &sc, Counts &wc) {
++      hnsw_t0::StageScope candidate_stage(hnsw_t0::kBulkL0Candidates);
+       if (error.load(std::memory_order_relaxed) != 0) return;
+       sc.pool.clear();
+       size_t total = 0;
+@@ -190,7 +192,8 @@
+         total += bucket_offsets[m + 1] - bucket_offsets[m];
+       }
+       if (total == 0) return;
+-      if (total <= kGraphCandidateCap) {
++      const bool candidate_capped = total > kGraphCandidateCap;
++      if (!candidate_capped) {
+         for (uint32_t slot = 0; slot < probe_cells; ++slot) {
+           const uint16_t m =
+               top_cells[static_cast<size_t>(u) * probe_cells + slot];
+@@ -223,6 +226,8 @@
+           }
+         }
+       }
++      hnsw_t0::add_candidates(sc.pool.size());
++      if (candidate_capped) hnsw_t0::add_cap_hit();
+       if (sc.pool.empty()) {
+         sc.selected.clear();
+         int ret = WriteList(0, static_cast<node_id_t>(u), sc.selected);
+@@ -241,8 +246,11 @@
+         return;
+       }
+       sc.dists.resize(sc.pool.size());
+-      ComputeBatch(center, static_cast<uint32_t>(sc.pool.size()), sc,
+-                   sc.dists.data(), wc);
++      {
++        hnsw_t0::StageScope distance_stage(hnsw_t0::kBulkL0Distance);
++        ComputeBatch(center, static_cast<uint32_t>(sc.pool.size()), sc,
++                     sc.dists.data(), wc);
++      }
+       wc.nn_pairs += sc.pool.size();
+       sc.cands.resize(sc.pool.size());
+       for (uint32_t i = 0; i < sc.pool.size(); ++i) {
+@@ -263,6 +271,7 @@
+       sc.chosen.assign(pool.size(), 0);
+       sc.selected.reserve(target_degree);
+       sc.selected_idx.reserve(local_cap);
++      hnsw_t0::StageScope prune_stage(hnsw_t0::kBulkL0Prune);
+       for (const auto &cand : sc.cands) {
+         if (sc.selected.size() >= local_cap) break;
+         if (sc.chosen[cand.idx]) continue;
+@@ -330,6 +339,7 @@
+         sc.selected.push_back(v);
+       }
+       wc.l0_degree_sum += sc.selected.size();
++      hnsw_t0::add_degree(sc.selected.size());
+       ret = WriteList(0, static_cast<node_id_t>(u), sc.selected);
+       if (ret != 0) fail(ret);
+     });
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+@@ -23,6 +23,7 @@
+ int HnswBulkGraphBuilder::Impl::BuildUpperNode(level_t level, node_id_t u,
+                    const std::vector<node_id_t> &subset, Scratch &sc,
+                    Counts &counts) {
++  hnsw_t0::StageScope candidate_stage(hnsw_t0::kBulkUpperCandidates);
+   sc.pool.clear();
+   for (node_id_t v : subset) {
+     if (v != u) sc.pool.push_back(v);
+@@ -55,6 +56,7 @@
+     sc.selected.clear();
+     return WriteList(level, u, sc.selected);
+   }
++  hnsw_t0::add_candidates(sc.pool.size());
+   const void *center = nullptr;
+   if (FetchCenter(u, sc, &center, counts) != 0) {
+     return IndexError_ReadData;
+@@ -64,9 +66,12 @@
+   }
+   sc.dists.resize(sc.pool.size());
+   const uint32_t n = static_cast<uint32_t>(sc.pool.size());
+-  for (uint32_t off = 0; off < n; off += 256) {
+-    const uint32_t cnt = std::min<uint32_t>(256, n - off);
+-    ComputeBatch(center, cnt, sc, sc.dists.data() + off, counts);
++  {
++    hnsw_t0::StageScope distance_stage(hnsw_t0::kBulkUpperDistance);
++    for (uint32_t off = 0; off < n; off += 256) {
++      const uint32_t cnt = std::min<uint32_t>(256, n - off);
++      ComputeBatch(center, cnt, sc, sc.dists.data() + off, counts);
++    }
+   }
+   counts.upper_pairs += n;
+   sc.cands.resize(n);
+@@ -85,6 +90,7 @@
+   sc.chosen.assign(sc.cands.size(), 0);
+   sc.selected.reserve(upper_max_neighbors);
+   sc.selected_idx.reserve(upper_max_neighbors);
++  hnsw_t0::StageScope prune_stage(hnsw_t0::kBulkUpperPrune);
+   for (const auto &cand : sc.cands) {
+     if (sc.selected.size() >= local_cap) break;
+     bool good = true;
+@@ -147,6 +153,7 @@
+     sc.selected.push_back(v);
+   }
+   counts.upper_degree_sum += sc.selected.size();
++  hnsw_t0::add_degree(sc.selected.size());
+   return WriteList(level, u, sc.selected);
+ }
+ 
+@@ -167,6 +174,7 @@
+       if (ret != 0) return ret;
+     }
+     MergeCounts(counts);
++    hnsw_t0::StageScope repair_stage(hnsw_t0::kBulkUpperRepair);
+     int ret = RepairLevel(level, subset, upper_max_neighbors, false);
+     if (ret != 0) return ret;
+   }
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
+@@ -318,7 +318,10 @@
+   for (uint32_t i = 0; i < node_cnt; ++i) {
+     all_nodes[i] = i;
+   }
+-  ret = RepairLevel(0, all_nodes, l0_max_neighbors, true);
++  {
++    hnsw_t0::StageScope repair_stage(hnsw_t0::kBulkL0Repair);
++    ret = RepairLevel(0, all_nodes, l0_max_neighbors, true);
++  }
+   if (ret != 0) {
+     return ret;
+   }

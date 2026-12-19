@@ -7,9 +7,10 @@ mod scanner;
 mod watcher;
 
 pub use api::{
-    AllowAllPaths, DiscoveredFile, PathPolicy, ReadBatchRequest, RootSpec, ScanDiagnostics,
-    ScanRequest, ScanSnapshot, SkippedByReason, SkippedFile, SkippedFileReason, SourceFile,
-    TaskControl, WatchRequest, WorkspaceChange, WorkspaceChangeBatch, WorkspaceScannerPort,
+    AllowAllPaths, DiscoveredFile, PathPolicy, REUSABLE_SOURCE_BUFFER_LIMIT_BYTES,
+    ReadBatchRequest, RootSpec, ScanDiagnostics, ScanRequest, ScanSnapshot, SkippedByReason,
+    SkippedFile, SkippedFileReason, SourceBatchVisitor, SourceFile, SourceReadView, TaskControl,
+    WatchRequest, WorkspaceChange, WorkspaceChangeBatch, WorkspaceScannerPort,
     WorkspaceWatchSessionPort, WorkspaceWatcherFactoryPort,
 };
 pub use error::{HostError, HostErrorSite};

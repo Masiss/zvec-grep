@@ -2,16 +2,15 @@
 
 use super::*;
 
-pub(super) fn prepare_candidate_cpu(
+pub(in crate::pipelines::indexing) fn prepare_candidate_cpu(
     candidate: &IndexCandidate,
     file: FileRecord,
-    source_bytes: Vec<u8>,
+    source_bytes: &mut Vec<u8>,
     embedding_models: &[Arc<dyn IndexEmbeddingRuntime>],
     routes: &HashMap<ContentKind, String>,
     storage: &dyn IndexStorage,
     metrics: &mut Metrics,
 ) -> Result<PreparedCandidate, EngineError> {
-
     let formats = candidate
         .scanned
         .formats
@@ -41,7 +40,11 @@ pub(super) fn prepare_candidate_cpu(
     metrics.record("index_prepare_decode", decode_started.elapsed(), 1);
     metrics.measure(
         "index_prepare_source_buffer_capacity_bytes",
-        (source_bytes.capacity()) as u64,
+        source_bytes.capacity() as u64,
+    );
+    metrics.measure_peak(
+        "index_prepare_source_buffer_peak_capacity_bytes",
+        source_bytes.capacity() as u64,
     );
     let decoded_capacity = match &source_text {
         Cow::Borrowed(_) => 0,
@@ -49,7 +52,11 @@ pub(super) fn prepare_candidate_cpu(
     };
     metrics.measure(
         "index_prepare_decode_owned_capacity_bytes",
-        (decoded_capacity) as u64,
+        decoded_capacity as u64,
+    );
+    metrics.measure_peak(
+        "index_prepare_decode_owned_peak_capacity_bytes",
+        decoded_capacity as u64,
     );
     let model = model_for_kind(routes, embedding_models, ContentKind::Text)?;
     let chunk_options = index_chunk_options(model.info().max_input_tokens(), Some(&source_text));
@@ -60,6 +67,10 @@ pub(super) fn prepare_candidate_cpu(
         "index_prepare_text_source_capacity_bytes",
         source_text.len() as u64,
     );
+    metrics.measure_peak(
+        "index_prepare_text_source_peak_bytes",
+        source_text.len() as u64,
+    );
     let text = TextSource {
         relative_path: file.relative_path().clone(),
         formats: formats.clone(),
@@ -68,6 +79,8 @@ pub(super) fn prepare_candidate_cpu(
     let extract_started = Instant::now();
     let mut extraction_profile = ExtractionProfile::default();
     let extracted = extract_for_indexing(&text, chunk_options, &mut extraction_profile)?;
+    drop(text);
+    source_bytes.clear();
     metrics.record("index_prepare_extract", extract_started.elapsed(), 1);
     metrics.record(
         "index_prepare_code_parse",
@@ -77,6 +90,21 @@ pub(super) fn prepare_candidate_cpu(
     metrics.record(
         "index_prepare_code_ast_walk",
         extraction_profile.code_ast_walk,
+        extraction_profile.code_ast_walk_calls,
+    );
+    metrics.record(
+        "index_prepare_code_arena_collect",
+        extraction_profile.arena_collect,
+        extraction_profile.arena_collect_calls,
+    );
+    metrics.record(
+        "index_prepare_code_arena_dp",
+        extraction_profile.arena_dp,
+        extraction_profile.arena_dp_calls,
+    );
+    metrics.record(
+        "index_prepare_code_extraction_walk",
+        extraction_profile.extraction_walk,
         extraction_profile.code_ast_walk_calls,
     );
     metrics.record(
@@ -174,11 +202,19 @@ pub(super) fn prepare_candidate_cpu(
     );
     metrics.measure(
         "index_prepare_retained_capacity_bytes",
-        (extraction_profile.retained_capacity_bytes) as u64,
+        extraction_profile.retained_capacity_bytes as u64,
+    );
+    metrics.measure_peak(
+        "index_prepare_retained_peak_capacity_bytes",
+        extraction_profile.retained_capacity_bytes as u64,
     );
     metrics.measure(
         "index_prepare_temporary_capacity_bytes",
-        (extraction_profile.temporary_capacity_bytes) as u64,
+        extraction_profile.temporary_capacity_bytes as u64,
+    );
+    metrics.measure_peak(
+        "index_prepare_temporary_peak_capacity_bytes",
+        extraction_profile.temporary_capacity_bytes as u64,
     );
     let bind_started = Instant::now();
     let entities = bind_entities(file.id(), extracted.fragments)?;
@@ -287,6 +323,10 @@ pub(super) fn prepare_candidate_cpu(
         &fragments,
         fragments.capacity(),
         embedding_models,
+    );
+    metrics.measure_peak(
+        "index_prepare_prepared_payload_peak_bytes",
+        prepared_payload_bytes as u64,
     );
     Ok(PreparedCandidate::File(Box::new(PreparedFile {
         file,

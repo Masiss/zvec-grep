@@ -1,18 +1,25 @@
 use super::*;
 
-pub(in crate::extraction::code) fn field_text(node: Node<'_>, field: &str, source: &[u8]) -> Option<String> {
+pub(in crate::extraction::code) fn field_text(
+    node: Node<'_>,
+    field: &str,
+    source: &[u8],
+) -> Option<String> {
     node.child_by_field_name(field)
         .map(|child| text(child, source).to_owned())
 }
 
-pub(in crate::extraction::code) fn name_field(_node: Node<'_>, source: &[u8], scan: &ChildScan<'_>) -> Option<String> {
+pub(in crate::extraction::code) fn name_field(
+    _node: Node<'_>,
+    source: &[u8],
+    scan: &ChildScan<'_>,
+) -> Option<String> {
     scan.by_field("name")
         .map(|child| text(child, source).to_owned())
         .or_else(|| {
             scan.first_by_kinds(&["identifier", "property_identifier", "type_identifier"])
                 .map(|child| text(child, source).to_owned())
         })
-
 }
 
 pub(in crate::extraction::code) fn is_c_function_type(kind: &str) -> bool {
@@ -119,7 +126,10 @@ pub(in crate::extraction::code) fn is_simple_c_identifier(value: &str) -> bool {
         })
 }
 
-pub(in crate::extraction::code) fn classify_c_family(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
+pub(in crate::extraction::code) fn classify_c_family(
+    node: Node<'_>,
+    scan: &ChildScan<'_>,
+) -> Option<SymbolType> {
     match node.kind() {
         "type_definition" => {
             let definition = scan
@@ -142,7 +152,10 @@ pub(in crate::extraction::code) fn classify_c_family(node: Node<'_>, scan: &Chil
     }
 }
 
-pub(in crate::extraction::code) fn classify_go(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
+pub(in crate::extraction::code) fn classify_go(
+    node: Node<'_>,
+    scan: &ChildScan<'_>,
+) -> Option<SymbolType> {
     match node.kind() {
         "type_alias" => Some(SymbolType::Alias),
         "type_spec" => match scan.by_field("type").map(|item| item.kind()) {
@@ -154,4 +167,3 @@ pub(in crate::extraction::code) fn classify_go(node: Node<'_>, scan: &ChildScan<
         _ => classify_code_node(node, scan),
     }
 }
-

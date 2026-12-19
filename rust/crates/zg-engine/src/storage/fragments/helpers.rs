@@ -43,7 +43,10 @@ pub(in crate::storage) fn retrieval_schema(name: &str) -> EngineResult<Collectio
     Ok(schema)
 }
 
-pub(in crate::storage) fn fragments_schema(dimension: u32, metric: MetricType) -> EngineResult<CollectionSchema> {
+pub(in crate::storage) fn fragments_schema(
+    dimension: u32,
+    metric: MetricType,
+) -> EngineResult<CollectionSchema> {
     let mut schema = retrieval_schema("fragments")?;
     let mut text = native(
         FieldSchema::new("text", DataType::String, false, 0),
@@ -108,8 +111,7 @@ pub(in crate::storage) struct FragmentFieldNames {
 impl FragmentFieldNames {
     pub(in crate::storage) fn new() -> EngineResult<Self> {
         fn name(value: &str) -> EngineResult<std::ffi::CString> {
-            std::ffi::CString::new(value)
-                .map_err(|_| corrupt("field name contains null byte"))
+            std::ffi::CString::new(value).map_err(|_| corrupt("field name contains null byte"))
         }
         Ok(Self {
             entity_id: name("entity_id")?,
@@ -176,7 +178,10 @@ pub(in crate::storage) fn fragment_doc(
     Ok(doc)
 }
 
-pub(in crate::storage) fn same_non_vector_projection(expected: &Doc, stored: &Doc) -> EngineResult<bool> {
+pub(in crate::storage) fn same_non_vector_projection(
+    expected: &Doc,
+    stored: &Doc,
+) -> EngineResult<bool> {
     if doc_key(expected)? != doc_key(stored)? {
         return Ok(false);
     }
@@ -216,7 +221,10 @@ pub(in crate::storage) fn same_non_vector_projection(expected: &Doc, stored: &Do
     Ok(true)
 }
 
-pub(in crate::storage) fn decode_search_hit(doc: &Doc, path: StorageSearchPath) -> EngineResult<StorageSearchHit> {
+pub(in crate::storage) fn decode_search_hit(
+    doc: &Doc,
+    path: StorageSearchPath,
+) -> EngineResult<StorageSearchHit> {
     let document_id = FragmentId::from_string(string_field(doc, "document_id")?);
     let entity_id = EntityId::from_string(string_field(doc, "entity_id")?);
     if doc_key(doc)? != document_id.as_str() {
@@ -306,7 +314,9 @@ pub(in crate::storage) fn build_filter(
     Ok((!clauses.is_empty()).then(|| clauses.join(" AND ")))
 }
 
-pub(in crate::storage) fn encode_metadata_fields(metadata: &serde_json::Value) -> EngineResult<Vec<(IndexField, String)>> {
+pub(in crate::storage) fn encode_metadata_fields(
+    metadata: &serde_json::Value,
+) -> EngineResult<Vec<(IndexField, String)>> {
     let mut fields = Vec::new();
     for field in EntityMetadata::index_schema() {
         let Some(value) = metadata.get(field.name()).filter(|value| !value.is_null()) else {
@@ -332,14 +342,20 @@ pub(in crate::storage) fn encode_metadata_value(field: IndexField, value: &str) 
     }
 }
 
-pub(in crate::storage) fn metadata_in_filter<'a>(field: IndexField, values: impl Iterator<Item = &'a str>) -> String {
+pub(in crate::storage) fn metadata_in_filter<'a>(
+    field: IndexField,
+    values: impl Iterator<Item = &'a str>,
+) -> String {
     in_filter(
         field.name(),
         values.map(|value| encode_metadata_value(field, value)),
     )
 }
 
-pub(in crate::storage) fn in_filter(field: &str, values: impl Iterator<Item = impl AsRef<str>>) -> String {
+pub(in crate::storage) fn in_filter(
+    field: &str,
+    values: impl Iterator<Item = impl AsRef<str>>,
+) -> String {
     format!(
         "{field} IN ({})",
         values
@@ -472,11 +488,9 @@ pub(in crate::storage) fn index_text(text: &str) -> Cow<'_, str> {
     }
 }
 
-/// Lexical (FTS) text for one fragment, resolved at commit-prepare time
-/// from the owning entity: the fragment's content slice (via its range)
-/// plus the entity metadata prefix. Byte-identical to the text the
-/// pipeline used to materialize into `IndexedFragment::fts_text`
-/// (`crate::extraction::lexical_text` is the single shared implementation).
+/// Legacy allocating lexical-text path retained as a test oracle. Production
+/// commit preparation uses borrowed parts from `lexical_fragment_text_parts`.
+#[cfg(test)]
 pub(in crate::storage) fn fragment_lexical_text(
     owner: &Entity,
     fragment: &EntityFragment,
@@ -543,4 +557,3 @@ pub(in crate::storage) fn validate_projections(
     }
     Ok(())
 }
-

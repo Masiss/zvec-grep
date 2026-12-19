@@ -271,7 +271,7 @@ pub(crate) fn try_acquire_workspace_read(
         // swap. Incremental writers hold the workspace lock exclusively for
         // their whole pass, so this probe still fails for them, as does any
         // state that is not a clean staging build.
-        if index::rebuild_staging_published(layout) {
+        if index::rebuild_staging_published(source_root, layout) {
             let file = open_lock_file(layout.workspace_lock_path(), operation)?;
             if try_lock_handle(&file, LockMode::Shared)? {
                 return Ok(Some(LockGuard {

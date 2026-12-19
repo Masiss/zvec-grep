@@ -130,10 +130,7 @@ fn store_state_lock_wait_telemetry_is_recorded_and_resettable() {
     assert!(count >= 1);
     assert!(total_ns >= max_ns);
 
-    assert_eq!(
-        storage.take_state_lock_wait_telemetry_for_test(),
-        (0, 0, 0)
-    );
+    assert_eq!(storage.take_state_lock_wait_telemetry_for_test(), (0, 0, 0));
     storage.close().expect("close storage");
 }
 
@@ -2152,9 +2149,7 @@ fn fragment_optimize_releases_the_store_state_lock_for_readers() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::new(1500, false));
@@ -2173,9 +2168,7 @@ fn fragment_optimize_releases_the_store_state_lock_for_readers() {
         .replace_fixture_file(&file, std::slice::from_ref(&entry))
         .expect("write file");
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
@@ -2204,9 +2197,7 @@ fn fragment_optimize_allows_concurrent_writes_and_queries() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::new(1500, false));
@@ -2225,9 +2216,7 @@ fn fragment_optimize_allows_concurrent_writes_and_queries() {
         .replace_fixture_file(&first, std::slice::from_ref(&first_entry))
         .expect("write first file");
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
@@ -2268,9 +2257,7 @@ fn close_waits_for_in_flight_fragment_optimization() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::new(1000, false));
@@ -2289,9 +2276,7 @@ fn close_waits_for_in_flight_fragment_optimization() {
         .replace_fixture_file(&file, std::slice::from_ref(&entry))
         .expect("write file");
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
@@ -2307,14 +2292,11 @@ fn close_waits_for_in_flight_fragment_optimization() {
     );
     worker.join().expect("finalizer").expect("finalize");
     assert!(!optimize_hook.is_active());
-
 }
 
 #[test]
 fn fragment_optimize_failure_preserves_marker_and_retries_after_reopen() {
-
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::new(0, true));
@@ -2353,7 +2335,6 @@ fn fragment_optimize_failure_preserves_marker_and_retries_after_reopen() {
 #[test]
 fn finalize_reports_per_stage_optimize_telemetry() {
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open_with_hooks(directory.path(), false, capped_hooks());
@@ -2402,7 +2383,6 @@ fn finalize_reports_per_stage_optimize_telemetry() {
 #[test]
 fn dirty_optimize_failure_preserves_marker_and_retries_after_reopen() {
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::default());
@@ -2476,9 +2456,7 @@ fn scalar_optimize_releases_the_store_state_lock_for_readers() {
         .expect("write file");
 
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
@@ -2527,9 +2505,7 @@ fn scalar_optimize_allows_concurrent_writes_and_queries() {
         .expect("write first file");
 
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
@@ -2589,9 +2565,7 @@ fn scalar_optimize_generation_change_preserves_marker() {
         .expect("write file");
 
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
         assert!(Instant::now() < deadline, "scalar optimize did not start");
@@ -2638,7 +2612,6 @@ fn close_waits_for_in_flight_scalar_optimization() {
 
     let _guard = m3_test_guard();
 
-
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::new(1_000, false));
     let storage = Arc::new(open_with_hooks(
@@ -2657,9 +2630,7 @@ fn close_waits_for_in_flight_scalar_optimization() {
         .expect("write file");
 
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
         assert!(Instant::now() < deadline, "scalar optimize did not start");
@@ -2673,7 +2644,6 @@ fn close_waits_for_in_flight_scalar_optimization() {
         "close returned before maintenance completed: {elapsed:?}"
     );
     worker.join().expect("finalizer").expect("finalize");
-
 }
 
 #[test]
@@ -2748,7 +2718,6 @@ fn close_race_before_maintenance_lease_preserves_recovery() {
 fn scalar_optimize_failure_retries_after_reopen() {
     let _guard = m3_test_guard();
 
-
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::default());
     let storage = open_with_hooks(
@@ -2795,9 +2764,7 @@ fn iterator_reads_wait_for_native_optimize() {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let optimize_hook = Arc::new(OptimizeHook::new(800, false));
@@ -2816,9 +2783,7 @@ fn iterator_reads_wait_for_native_optimize() {
         .replace_fixture_file(&file, std::slice::from_ref(&entry))
         .expect("write file");
     let finalizer = Arc::clone(&storage);
-    let worker = std::thread::spawn(move || {
-        finalizer.finalize_writes()
-    });
+    let worker = std::thread::spawn(move || finalizer.finalize_writes());
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while !optimize_hook.is_active() {
@@ -2840,7 +2805,6 @@ fn iterator_reads_wait_for_native_optimize() {
 #[test]
 fn handle_keeps_collection_alive_across_close() {
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open_with_hooks(directory.path(), false, capped_hooks());
@@ -2907,7 +2871,6 @@ fn no_deadlock_finalize_reads_writes_close() {
     use std::time::Duration;
 
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = Arc::new(open_with_hooks(directory.path(), false, capped_hooks()));
@@ -3379,14 +3342,14 @@ fn maintenance_lease_is_exclusive_and_released() {
         "a second maintenance owner must not enter"
     );
     drop(first);
-    let second = MaintenanceLease::try_acquire(MaintenanceLeaseMode::Acquire).expect("lease after release");
+    let second =
+        MaintenanceLease::try_acquire(MaintenanceLeaseMode::Acquire).expect("lease after release");
     drop(second);
 }
 
 #[test]
 fn gc_seal_and_evacuate_preserve_queries_and_drop_dead_segments() {
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open_with_hooks(directory.path(), false, capped_hooks());
@@ -3478,7 +3441,6 @@ fn gc_seal_and_evacuate_preserve_queries_and_drop_dead_segments() {
 #[test]
 fn gc_native_consolidation_merges_small_segments() {
     let _guard = m3_test_guard();
-
 
     let directory = tempfile::tempdir().expect("fixture directory");
     let storage = open_with_hooks(directory.path(), false, capped_hooks());
@@ -3674,16 +3636,24 @@ fn gc_lease_is_exclusive_across_processes() {
     // while another process holds the machine-wide lease.
     let first_path = root.join("no-action-a");
     let second_path = root.join("no-action-b");
-    let first = open_with_hooks(&first_path, false, StoreHooks {
-        segment_cap_override: 1,
-        lease_mode: MaintenanceLeaseMode::Acquire,
-        ..StoreHooks::production()
-    });
-    let second = open_with_hooks(&second_path, false, StoreHooks {
-        segment_cap_override: 1,
-        lease_mode: MaintenanceLeaseMode::Acquire,
-        ..StoreHooks::production()
-    });
+    let first = open_with_hooks(
+        &first_path,
+        false,
+        StoreHooks {
+            segment_cap_override: 1,
+            lease_mode: MaintenanceLeaseMode::Acquire,
+            ..StoreHooks::production()
+        },
+    );
+    let second = open_with_hooks(
+        &second_path,
+        false,
+        StoreHooks {
+            segment_cap_override: 1,
+            lease_mode: MaintenanceLeaseMode::Acquire,
+            ..StoreHooks::production()
+        },
+    );
     for (storage, path) in [(&first, &first_path), (&second, &second_path)] {
         storage
             .write(|state| {
@@ -3698,11 +3668,15 @@ fn gc_lease_is_exclusive_across_processes() {
     // This workspace has a pending seal action that must be explicitly
     // deferred (not silently reported complete) while the child owns the lock.
     let action_path = root.join("action");
-    let action = open_with_hooks(&action_path, false, StoreHooks {
-        segment_cap_override: 1,
-        lease_mode: MaintenanceLeaseMode::Acquire,
-        ..StoreHooks::production()
-    });
+    let action = open_with_hooks(
+        &action_path,
+        false,
+        StoreHooks {
+            segment_cap_override: 1,
+            lease_mode: MaintenanceLeaseMode::Acquire,
+            ..StoreHooks::production()
+        },
+    );
     let (first_file, first_entry) = fixture(
         Some(&action),
         "lease-cross-process-first",
@@ -3771,7 +3745,8 @@ fn gc_lease_is_exclusive_across_processes() {
 
     child.0.kill().expect("kill lease child");
     assert!(!child.0.wait().expect("reap lease child").success());
-    let after = MaintenanceLease::try_acquire(MaintenanceLeaseMode::Acquire).expect("lease after child exit");
+    let after = MaintenanceLease::try_acquire(MaintenanceLeaseMode::Acquire)
+        .expect("lease after child exit");
     drop(after);
     action
         .finalize_writes()
@@ -3791,14 +3766,22 @@ fn no_action_passes_settle_without_machine_lease() {
     let first_marker = first_dir.path().join("optimize.pending");
     let second_marker = second_dir.path().join("optimize.pending");
     // Simulate durable retry markers whose plans now contain no eligible action.
-    let first = open_with_hooks(first_dir.path(), false, StoreHooks {
-        lease_mode: MaintenanceLeaseMode::Busy,
-        ..StoreHooks::production()
-    });
-    let second = open_with_hooks(second_dir.path(), false, StoreHooks {
-        lease_mode: MaintenanceLeaseMode::Busy,
-        ..StoreHooks::production()
-    });
+    let first = open_with_hooks(
+        first_dir.path(),
+        false,
+        StoreHooks {
+            lease_mode: MaintenanceLeaseMode::Busy,
+            ..StoreHooks::production()
+        },
+    );
+    let second = open_with_hooks(
+        second_dir.path(),
+        false,
+        StoreHooks {
+            lease_mode: MaintenanceLeaseMode::Busy,
+            ..StoreHooks::production()
+        },
+    );
     for storage in [&first, &second] {
         storage
             .write(|state| {
@@ -3816,9 +3799,16 @@ fn no_action_passes_settle_without_machine_lease() {
         .expect("no-action second workspace should settle while lease is busy");
     assert!(!first_marker.exists(), "first marker should be settled");
     assert!(!second_marker.exists(), "second marker should be settled");
-    assert_eq!(first.read(|state| Ok(state.maintenance.dirty)).expect("first state"), 0);
     assert_eq!(
-        second.read(|state| Ok(state.maintenance.dirty)).expect("second state"),
+        first
+            .read(|state| Ok(state.maintenance.dirty))
+            .expect("first state"),
+        0
+    );
+    assert_eq!(
+        second
+            .read(|state| Ok(state.maintenance.dirty))
+            .expect("second state"),
         0
     );
     first.close().expect("close first");
@@ -3853,11 +3843,15 @@ fn busy_action_flushes_and_retains_retryable_debt() {
         .expect("second write");
     let marker = directory.path().join("optimize.pending");
     storage.close().expect("close before busy reopen");
-    let storage = open_with_hooks(directory.path(), false, StoreHooks {
-        segment_cap_override: 1,
-        lease_mode: MaintenanceLeaseMode::Busy,
-        ..StoreHooks::production()
-    });
+    let storage = open_with_hooks(
+        directory.path(),
+        false,
+        StoreHooks {
+            segment_cap_override: 1,
+            lease_mode: MaintenanceLeaseMode::Busy,
+            ..StoreHooks::production()
+        },
+    );
     {
         let error = storage
             .finalize_writes()
@@ -3867,7 +3861,13 @@ fn busy_action_flushes_and_retains_retryable_debt() {
         assert!(marker.exists(), "deferred action must retain its marker");
         assert_eq!(storage.list_files().expect("flushed file rows").len(), 2);
         let (dirty, needs_optimize, optimizing) = storage
-            .read(|state| Ok((state.maintenance.dirty, state.maintenance.needs_optimize, state.maintenance.running)))
+            .read(|state| {
+                Ok((
+                    state.maintenance.dirty,
+                    state.maintenance.needs_optimize,
+                    state.maintenance.running,
+                ))
+            })
             .expect("deferred state");
         assert_ne!(dirty & DIRTY_FRAGMENTS, 0, "acted collection stays dirty");
         assert!(needs_optimize, "retry intent remains set");
@@ -3893,10 +3893,14 @@ fn busy_action_flushes_and_retains_retryable_debt() {
 fn forced_fresh_index_maintenance_bypasses_machine_lease() {
     let _guard = m3_test_guard();
     let directory = tempfile::tempdir().expect("workspace");
-    let storage = open_with_hooks(directory.path(), false, StoreHooks {
-        lease_mode: MaintenanceLeaseMode::Busy,
-        ..StoreHooks::production()
-    });
+    let storage = open_with_hooks(
+        directory.path(),
+        false,
+        StoreHooks {
+            lease_mode: MaintenanceLeaseMode::Busy,
+            ..StoreHooks::production()
+        },
+    );
     storage
         .force_maintenance()
         .expect("force initial maintenance");

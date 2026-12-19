@@ -11,12 +11,16 @@
 //! caller takes the plain-text fallback (replacing the old separate
 //! `contains_error_node` pre-scan).
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Instant,
+};
 
 use tree_sitter::Node;
 
 use crate::domain::{Language, SymbolType};
 
+use super::super::spi::ExtractionProfile;
 use super::adapter::{
     LanguageAdapter, clean_comment_text, decode_rust_string, extract_c_function_name,
     is_simple_c_identifier,
@@ -194,51 +198,71 @@ pub(super) struct Arena {
     pub(super) id_variable_declarator: u16,
 }
 
+fn intern_name(map: &mut HashMap<String, u16>, strings: &mut Vec<String>, name: &str) -> u16 {
+    if let Some(&id) = map.get(name) {
+        return id;
+    }
+    let id = strings.len() as u16;
+    strings.push(name.to_owned());
+    map.insert(name.to_owned(), id);
+    id
+}
+
+fn cached_or_insert_id(
+    cache: &mut Vec<u16>,
+    grammar_id: u16,
+    insert: impl FnOnce() -> Option<u16>,
+) -> Option<u16> {
+    let index = grammar_id as usize;
+    if index < cache.len() && cache[index] != 0 {
+        return Some(cache[index]);
+    }
+    let id = insert()?;
+    if index >= cache.len() {
+        cache.resize(index + 1, 0);
+    }
+    cache[index] = id;
+    Some(id)
+}
+
 impl Arena {
     fn intern_kind(&mut self, kind: &str) -> u16 {
-        if let Some(&id) = self.kind_map.get(kind) {
-            return id;
-        }
-        let id = self.kind_strs.len() as u16;
-        self.kind_strs.push(kind.to_owned());
-        self.kind_map.insert(kind.to_owned(), id);
-        id
+        intern_name(&mut self.kind_map, &mut self.kind_strs, kind)
     }
 
     fn intern_field(&mut self, field: &str) -> u16 {
-        if let Some(&id) = self.field_map.get(field) {
-            return id;
-        }
-        let id = self.field_strs.len() as u16;
-        self.field_strs.push(field.to_owned());
-        self.field_map.insert(field.to_owned(), id);
-        id
+        intern_name(&mut self.field_map, &mut self.field_strs, field)
     }
 
-    fn intern_kind_by_grammar_id(&mut self, grammar_id: u16, kind: &str) -> u16 {
-        let index = grammar_id as usize;
-        if index < self.kind_id_map.len() && self.kind_id_map[index] != 0 {
-            return self.kind_id_map[index];
-        }
-        if index >= self.kind_id_map.len() {
-            self.kind_id_map.resize(index + 1, 0);
-        }
-        let id = self.intern_kind(kind);
-        self.kind_id_map[index] = id;
-        id
+    fn intern_kind_by_grammar_id<'tree>(
+        &mut self,
+        grammar_id: u16,
+        kind: impl FnOnce() -> &'tree str,
+    ) -> u16 {
+        let (cache, names, strings) = (
+            &mut self.kind_id_map,
+            &mut self.kind_map,
+            &mut self.kind_strs,
+        );
+        cached_or_insert_id(cache, grammar_id, || {
+            Some(intern_name(names, strings, kind()))
+        })
+        .expect("kind lookup always inserts")
     }
 
-    fn intern_field_by_grammar_id(&mut self, grammar_id: u16, field: &str) -> u16 {
-        let index = grammar_id as usize;
-        if index < self.field_id_map.len() && self.field_id_map[index] != 0 {
-            return self.field_id_map[index];
-        }
-        if index >= self.field_id_map.len() {
-            self.field_id_map.resize(index + 1, 0);
-        }
-        let id = self.intern_field(field);
-        self.field_id_map[index] = id;
-        id
+    fn intern_field_by_grammar_id<'tree>(
+        &mut self,
+        grammar_id: u16,
+        field: impl FnOnce() -> Option<&'tree str>,
+    ) -> Option<u16> {
+        let (cache, names, strings) = (
+            &mut self.field_id_map,
+            &mut self.field_map,
+            &mut self.field_strs,
+        );
+        cached_or_insert_id(cache, grammar_id, || {
+            field().map(|field| intern_name(names, strings, field))
+        })
     }
 
     fn kind_id_of(&self, kind: &str) -> u16 {
@@ -249,7 +273,13 @@ impl Arena {
         self.field_map.get(field).copied().unwrap_or(0)
     }
 
-    pub(super) fn collect(root: Node<'_>, adapter: &LanguageAdapter) -> Result<Self, CollectError> {
+    pub(super) fn collect(
+        root: Node<'_>,
+        adapter: &LanguageAdapter,
+        profile: &mut ExtractionProfile,
+    ) -> Result<Self, CollectError> {
+        let collect_started = Instant::now();
+        profile.arena_collect_calls = profile.arena_collect_calls.saturating_add(1);
         let mut arena = Self {
             nodes: Vec::new(),
             kind_strs: vec![String::new()],
@@ -406,20 +436,26 @@ impl Arena {
         let mut path: Vec<u32> = Vec::new();
         loop {
             let node = cursor.node();
-            let cursor_field = cursor.field_name();
-            if node.is_named() || cursor_field.is_some() {
-                let kind_id =
-                    arena.intern_kind_by_grammar_id(node.kind_id(), node.kind());
+            let cursor_field_id = cursor.field_id();
+            let fallback_field_name = cursor_field_id
+                .is_none()
+                .then(|| cursor.field_name())
+                .flatten();
+            if node.is_named() || cursor_field_id.is_some() || fallback_field_name.is_some() {
+                let kind_id = arena.intern_kind_by_grammar_id(node.kind_id(), || node.kind());
                 if kind_id == id_error {
+                    profile.arena_collect = profile
+                        .arena_collect
+                        .saturating_add(collect_started.elapsed());
                     return Err(CollectError::HasError);
                 }
-                let field_id = match (cursor.field_id(), cursor_field) {
-                    (Some(grammar_field_id), Some(field)) => {
-                        arena.intern_field_by_grammar_id(grammar_field_id.get(), field)
-                    }
-                    (_, Some(field)) => arena.intern_field(field),
-                    (Some(_), None) => 0,
-                    (None, None) => 0,
+                let field_id = match cursor_field_id {
+                    Some(grammar_field_id) => arena
+                        .intern_field_by_grammar_id(grammar_field_id.get(), || cursor.field_name())
+                        .unwrap_or(0),
+                    None => fallback_field_name
+                        .map(|field| arena.intern_field(field))
+                        .unwrap_or(0),
                 };
                 let parent = if depth == 0 {
                     MAX_IDX
@@ -617,7 +653,13 @@ impl Arena {
                 arena.identifier_like_ids.insert(id as u16);
             }
         }
+        profile.arena_collect = profile
+            .arena_collect
+            .saturating_add(collect_started.elapsed());
+        let dp_started = Instant::now();
         arena.compute_dp();
+        profile.arena_dp = profile.arena_dp.saturating_add(dp_started.elapsed());
+        profile.arena_dp_calls = profile.arena_dp_calls.saturating_add(1);
         Ok(arena)
     }
 
@@ -646,9 +688,7 @@ impl Arena {
             while child != MAX_IDX {
                 let child_node = &self.nodes[child as usize];
                 flags |= child_node.flags
-                    & (FLAG_HAS_FUNCTION_DECLARATOR
-                        | FLAG_HAS_CLASS_BODY
-                        | FLAG_HAS_ERROR);
+                    & (FLAG_HAS_FUNCTION_DECLARATOR | FLAG_HAS_CLASS_BODY | FLAG_HAS_ERROR);
                 if is_call_chain && child_node.flags & FLAG_CONTAINS_FUNCTION_VALUE != 0 {
                     flags |= FLAG_CONTAINS_FUNCTION_VALUE;
                 }
@@ -819,6 +859,33 @@ impl Arena {
     pub(super) fn needs_scan(&self, idx: u32) -> bool {
         let kind = self.nodes[idx as usize].kind;
         self.entity_ids.contains(&kind) || self.scope_ids.contains(&kind)
+    }
+}
+
+#[cfg(test)]
+mod numeric_id_cache_tests {
+    use super::cached_or_insert_id;
+
+    #[test]
+    fn cache_hit_does_not_evaluate_name_lookup() {
+        let mut cache = vec![0, 7];
+        let hit = cached_or_insert_id(&mut cache, 1, || panic!("cache hit evaluated lookup"));
+        assert_eq!(hit, Some(7));
+    }
+
+    #[test]
+    fn cache_miss_evaluates_and_stores_lookup() {
+        let mut cache = Vec::new();
+        let miss = cached_or_insert_id(&mut cache, 3, || Some(11));
+        assert_eq!(miss, Some(11));
+        assert_eq!(cache, vec![0, 0, 0, 11]);
+    }
+
+    #[test]
+    fn absent_field_name_preserves_zero_fallback_without_caching() {
+        let mut cache = Vec::new();
+        assert_eq!(cached_or_insert_id(&mut cache, 3, || None), None);
+        assert!(cache.is_empty());
     }
 }
 

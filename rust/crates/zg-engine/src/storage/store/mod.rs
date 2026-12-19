@@ -1,5 +1,7 @@
 //! Index lifecycle and operations that span multiple tables.
 
+pub(super) const FRESH_STAGING_MARKER: &str = ".zg-fresh-staging";
+
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     fs::{self, File, OpenOptions},
@@ -303,6 +305,9 @@ mod tests;
 
 #[cfg(test)]
 mod tables_tests;
+
+#[cfg(test)]
+mod fresh_staging_crash_tests;
 
 #[cfg(all(test, feature = "graph"))]
 mod graph_tests;

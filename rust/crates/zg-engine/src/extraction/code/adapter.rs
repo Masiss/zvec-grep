@@ -157,7 +157,9 @@ impl LanguageAdapter {
         match self.kind {
             Language::C | Language::Cpp => extract_c_family_name(node, source, scan),
             Language::CSharp => extract_csharp_name(node, source, scan),
-            Language::Go => scan.by_field("name").map(|child| text(child, source).to_owned()),
+            Language::Go => scan
+                .by_field("name")
+                .map(|child| text(child, source).to_owned()),
             Language::Java
                 if matches!(node.kind(), "field_declaration" | "constant_declaration") =>
             {
@@ -173,14 +175,17 @@ impl LanguageAdapter {
                     inner_python_definition(node, scan)
                         .and_then(|inner| field_text(inner, "name", source))
                 } else {
-                    scan.by_field("name").map(|child| text(child, source).to_owned())
+                    scan.by_field("name")
+                        .map(|child| text(child, source).to_owned())
                 }
             }
             Language::Rust => {
                 if node.kind() == "impl_item" {
-                    scan.by_field("type").map(|child| text(child, source).to_owned())
+                    scan.by_field("type")
+                        .map(|child| text(child, source).to_owned())
                 } else {
-                    scan.by_field("name").map(|child| text(child, source).to_owned())
+                    scan.by_field("name")
+                        .map(|child| text(child, source).to_owned())
                 }
             }
         }

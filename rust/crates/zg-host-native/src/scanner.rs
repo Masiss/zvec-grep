@@ -1,21 +1,19 @@
 use std::{
-    collections::HashSet,
-    fs::{self, File, Metadata},
-    io::{ErrorKind, Read},
-    path::{Component, Path, PathBuf},
+    fs::{self, Metadata},
+    path::{Path, PathBuf},
     sync::Arc,
-    time::{Instant, UNIX_EPOCH},
+    time::Instant,
 };
 
 use async_trait::async_trait;
 use same_file::{Handle, is_same_file};
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 
 use crate::{
     HostError,
     api::{
-        DiscoveredFile, ReadBatchRequest, RootSpec, ScanDiagnostics, ScanRequest, ScanSnapshot,
-        SkippedFile, SkippedFileReason, SourceFile, TaskControl, WorkspaceScannerPort,
+        ReadBatchRequest, RootSpec, ScanDiagnostics, ScanRequest, ScanSnapshot, SourceBatchVisitor,
+        SourceFile, TaskControl, WorkspaceScannerPort,
     },
 };
 
@@ -67,6 +65,79 @@ impl WorkspaceScannerPort for NativeScanner {
             read_batch_sync(&request, &blocking_control)
         })
         .await
+    }
+
+    async fn visit_batch(
+        &self,
+        request: &ReadBatchRequest,
+        control: &TaskControl,
+        visitor: Box<dyn SourceBatchVisitor>,
+    ) -> Result<(), HostError> {
+        control_check(control)?;
+        let request = request.clone();
+        let blocking_control = control.clone();
+        let slots = Arc::clone(&self.scan_slots);
+        let (slot_request_tx, mut slot_request_rx) = mpsc::channel::<()>(1);
+        let (permit_tx, mut permit_rx) = mpsc::channel::<OwnedSemaphorePermit>(1);
+        let worker = tokio::task::spawn_blocking(move || {
+            roots::visit_batch_sync(&request, &blocking_control, visitor, move || {
+                slot_request_tx.blocking_send(()).map_err(|_| {
+                    HostError::cancelled(
+                        "scanner visit was cancelled while waiting for a read slot",
+                    )
+                })?;
+                permit_rx.blocking_recv().ok_or_else(|| {
+                    HostError::cancelled("scanner visit was cancelled before reading a source")
+                })
+            })
+        });
+        tokio::pin!(worker);
+        loop {
+            tokio::select! {
+                result = &mut worker => {
+                    return result.map_err(|error| {
+                        HostError::internal(format!("native scanner visitor worker failed: {error}"))
+                    })?;
+                }
+                requested = slot_request_rx.recv() => {
+                    if requested.is_none() {
+                        return worker.await.map_err(|error| {
+                            HostError::internal(format!("native scanner visitor worker failed: {error}"))
+                        })?;
+                    }
+                    let permit = acquire_owned_slot(&slots, control).await?;
+                    permit_tx.send(permit).await.map_err(|_| {
+                        HostError::cancelled("scanner visit ended before a read slot was delivered")
+                    })?;
+                }
+                () = control.cancellation.cancelled() => {
+                    return Err(HostError::cancelled("native scanner operation was cancelled"));
+                }
+                () = deadline_wait(control.deadline) => {
+                    return Err(HostError::deadline_exceeded(
+                        "native scanner operation exceeded its deadline",
+                    ));
+                }
+            }
+        }
+    }
+}
+
+async fn acquire_owned_slot(
+    slots: &Arc<Semaphore>,
+    control: &TaskControl,
+) -> Result<OwnedSemaphorePermit, HostError> {
+    control_check(control)?;
+    tokio::select! {
+        () = control.cancellation.cancelled() => {
+            Err(HostError::cancelled("native scanner operation was cancelled"))
+        },
+        () = deadline_wait(control.deadline) => Err(HostError::deadline_exceeded(
+            "native scanner operation exceeded its deadline",
+        )),
+        permit = Arc::clone(slots).acquire_owned() => permit.map_err(|_| {
+            HostError::internal("native scanner concurrency limiter closed unexpectedly")
+        }),
     }
 }
 
@@ -307,12 +378,13 @@ fn directory_covers_file(directory: &ScanDomain, file: &Path) -> bool {
 }
 
 mod roots;
-use roots::*;
+use roots::{read_batch_sync, scan_error, scan_root_directory, scan_root_file};
 
 #[cfg(test)]
 mod tests {
-    use std::{fs::FileTimes, time::Duration};
+    use std::{fs::File, fs::FileTimes, time::Duration};
 
+    use super::roots::{read_source_snapshot, validate_source_snapshot};
     use super::*;
 
     #[test]

@@ -179,7 +179,15 @@ pub(crate) fn inspect_workspace_manifest(
         }
         return Ok(ManifestState::Missing);
     };
-    let header: ManifestHeader = match serde_json::from_slice(&bytes) {
+    inspect_workspace_manifest_bytes(source_root, layout, &bytes)
+}
+
+fn inspect_workspace_manifest_bytes(
+    source_root: &Path,
+    layout: &WorkspaceLayout,
+    bytes: &[u8],
+) -> Result<ManifestState, EngineError> {
+    let header: ManifestHeader = match serde_json::from_slice(bytes) {
         Ok(header) => header,
         Err(error) => {
             return Ok(ManifestState::RebuildRequired {
@@ -203,7 +211,7 @@ pub(crate) fn inspect_workspace_manifest(
             ),
         });
     }
-    let fields: ManifestFields = match serde_json::from_slice(&bytes) {
+    let fields: ManifestFields = match serde_json::from_slice(bytes) {
         Ok(fields) => fields,
         Err(error) => {
             return Ok(ManifestState::RebuildRequired {
@@ -231,6 +239,20 @@ pub(crate) fn inspect_workspace_manifest(
         }
     };
     Ok(ManifestState::Current(Box::new(workspace)))
+}
+
+/// Whether these exact manifest bytes describe a currently readable indexed
+/// generation. Used when a rebuild considers admitting readers to its old
+/// published generation; corrupt or incompatible metadata fails closed.
+pub(crate) fn is_readable_published_index_manifest(
+    source_root: &Path,
+    layout: &WorkspaceLayout,
+    bytes: &[u8],
+) -> bool {
+    matches!(
+        inspect_workspace_manifest_bytes(source_root, layout, bytes),
+        Ok(ManifestState::Current(workspace)) if workspace.index_enabled()
+    )
 }
 
 pub(super) fn require_compatible_manifest(

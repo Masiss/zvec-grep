@@ -44,7 +44,11 @@ pub(crate) struct PlanRead {
 
 /// Whether an absolute candidate path is inside any scope path (exact match
 /// or under a scoped directory), mirroring `ChangeScope::contains`.
-pub(crate) fn scope_contains(root: &std::path::Path, scopes: &[PathBuf], relative: &std::path::Path) -> bool {
+pub(crate) fn scope_contains(
+    root: &std::path::Path,
+    scopes: &[PathBuf],
+    relative: &std::path::Path,
+) -> bool {
     let candidate = root.join(relative);
     scopes
         .iter()
@@ -89,10 +93,7 @@ pub(crate) enum FileStatusMark {
 pub(crate) trait IndexStorage: Send + Sync {
     fn plan_read(&self, scope: PlanScope<'_>) -> EngineResult<PlanRead>;
     fn resolve_file_ids(&self, paths: &[PathBuf]) -> EngineResult<Vec<FileId>>;
-    fn commit(
-        &self,
-        commits: Vec<FileCommit<'_>>,
-    ) -> EngineResult<Vec<Result<(), EngineError>>>;
+    fn commit(&self, commits: Vec<FileCommit<'_>>) -> EngineResult<Vec<Result<(), EngineError>>>;
     /// Single-file convenience over `commit` for callers that write one file
     /// at a time (incremental replace, snapshot refresh, stale delete).
     fn commit_one(&self, commit: FileCommit<'_>) -> EngineResult<()> {
@@ -147,10 +148,7 @@ impl IndexStorage for IndexStore {
         self.resolve_file_ids(paths)
     }
 
-    fn commit(
-        &self,
-        commits: Vec<FileCommit<'_>>,
-    ) -> EngineResult<Vec<Result<(), EngineError>>> {
+    fn commit(&self, commits: Vec<FileCommit<'_>>) -> EngineResult<Vec<Result<(), EngineError>>> {
         let mut outcomes = Vec::new();
         for commit in commits {
             match commit {

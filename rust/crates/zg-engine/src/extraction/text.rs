@@ -344,7 +344,10 @@ mod tests {
         let source = test_source(FileFormat::Text, "whitespace.txt", "\t中😀 \r\n\r\n");
         let chunks = extract(&source, ChunkOptions::default()).expect("whitespace extraction");
         assert_eq!(chunks.len(), 1);
-        assert_eq!(test_content(&chunks[0]), Content::Text(source.text.clone().into_owned()));
+        assert_eq!(
+            test_content(&chunks[0]),
+            Content::Text(source.text.clone().into_owned())
+        );
         let Range::Text(range) = chunks[0].source_range() else {
             panic!("text range expected");
         };

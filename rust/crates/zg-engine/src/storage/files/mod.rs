@@ -13,8 +13,9 @@ use super::{
     },
     types::StoredFileAttributes,
     zvec::{
-        corrupt, doc_key, fetch_map, native, open_collection_with_wal, scalar, segment_cap_docs,
-        string_field, u32_field, wildcard_string, write_docs,
+        corrupt, doc_key, fetch_map, native, open_collection_with_staging,
+        open_collection_with_wal, scalar, segment_cap_docs, string_field, u32_field,
+        wildcard_string, write_docs,
     },
 };
 use crate::{
@@ -50,6 +51,7 @@ impl Files {
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
             true,
+            None,
         )
     }
 
@@ -58,6 +60,7 @@ impl Files {
         read_only: bool,
         segment_max_docs: u64,
         enable_wal: bool,
+        staging_root: Option<&Path>,
     ) -> EngineResult<Self> {
         let ids = if read_only {
             None
@@ -65,13 +68,22 @@ impl Files {
             Some(FileIds::open(root)?)
         };
         let mut files = Self {
-            collection: Arc::new(open_collection_with_wal(
-                &root.join("files"),
-                files_schema()?,
-                read_only,
-                segment_max_docs,
-                enable_wal,
-            )?),
+            collection: Arc::new(if let Some(staging_root) = staging_root {
+                open_collection_with_staging(
+                    &root.join("files"),
+                    files_schema()?,
+                    segment_max_docs,
+                    staging_root,
+                )?
+            } else {
+                open_collection_with_wal(
+                    &root.join("files"),
+                    files_schema()?,
+                    read_only,
+                    segment_max_docs,
+                    enable_wal,
+                )?
+            }),
             ids,
         };
         if !read_only {
@@ -150,8 +162,7 @@ impl Files {
     /// projection only. `None` when no file carries an indexed epoch.
     pub(super) fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
         let iterator = native(
-            self.collection
-                .iter_with_options(Some(&["payload"]), false),
+            self.collection.iter_with_options(Some(&["payload"]), false),
             "iterate source file epochs",
         )?;
         let mut latest: Option<u64> = None;
@@ -291,6 +302,14 @@ impl Files {
     pub(super) fn seal(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(zg_zvec_fp16::seal(&self.collection), "seal source files")
+    }
+
+    pub(super) fn finish_staging(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            self.collection.finish_staging(),
+            "finish source files staging",
+        )
     }
 
     pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {

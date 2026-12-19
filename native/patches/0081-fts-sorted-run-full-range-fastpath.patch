@@ -1,0 +1,43 @@
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -1177,6 +1177,9 @@
+         native_write_profile::Stage::kFtsAccumulate);
+     const size_t input_end =
+         prepared_input_offset + prepared_row_doc_ids.size();
++    const bool consumes_all_rows =
++        prepared_input_offset == 0 &&
++        prepared_row_doc_ids.size() == prepared_field.rows.size();
+     for (const auto &run : prepared_field.sorted_runs) {
+       if (run.posting_offset > prepared_field.sorted_postings.size() ||
+           run.posting_count >
+@@ -1187,16 +1190,20 @@
+       const auto run_begin =
+           prepared_field.sorted_postings.begin() + run.posting_offset;
+       const auto run_end = run_begin + run.posting_count;
+-      const auto first = std::lower_bound(
+-          run_begin, run_end, prepared_input_offset,
+-          [](const PreparedFtsPostingRef &posting, size_t row_index) {
+-            return posting.row_index < row_index;
+-          });
+-      const auto last = std::lower_bound(
+-          first, run_end, input_end,
+-          [](const PreparedFtsPostingRef &posting, size_t row_index) {
+-            return posting.row_index < row_index;
+-          });
++      auto first = run_begin;
++      auto last = run_end;
++      if (!consumes_all_rows) {
++        first = std::lower_bound(
++            run_begin, run_end, prepared_input_offset,
++            [](const PreparedFtsPostingRef &posting, size_t row_index) {
++              return posting.row_index < row_index;
++            });
++        last = std::lower_bound(
++            first, run_end, input_end,
++            [](const PreparedFtsPostingRef &posting, size_t row_index) {
++              return posting.row_index < row_index;
++            });
++      }
+       if (first == last) {
+         continue;
+       }

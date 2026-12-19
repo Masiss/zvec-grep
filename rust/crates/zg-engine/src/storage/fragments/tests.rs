@@ -935,7 +935,6 @@ fn empty_selection_lists_compile_to_false_without_native_in_syntax() {
     }
 }
 
-
 /// The store derives lexical text from (owner content slice + metadata) at
 /// commit-prepare time. Expected values below are the literal outputs of
 /// the former pipeline-owned `lexical_text` (moved verbatim to
@@ -1053,9 +1052,42 @@ fn store_lexical_text_matches_former_pipeline_output() {
         let fragment = &owner.fragments()[0];
         let derived = fragment_lexical_text(owner, fragment).expect("derived lexical text");
         assert_eq!(derived, *expected);
+        let borrowed_parts = crate::extraction::lexical_fragment_text_parts(owner, fragment)
+            .expect("borrowed range parts");
+        assert!(borrowed_parts.as_slice().len() <= 12);
+        if matches!(owner.content(), Content::Image(_))
+            && matches!(
+                owner.metadata(),
+                Some(crate::domain::EntityMetadata::Code(_))
+            )
+        {
+            assert_eq!(borrowed_parts.as_slice().len(), 12);
+        }
+        assert_eq!(borrowed_parts.as_slice().concat(), derived);
+        assert_eq!(
+            crate::extraction::lexical_fragment_text_len(owner, fragment)
+                .expect("fragment lexical length"),
+            expected.len()
+        );
+        if let (Range::Byte(range), Content::Text(text) | Content::Code(text)) =
+            (fragment.range, owner.content())
+        {
+            let parts = borrowed_parts.as_slice();
+            let fragment_text = parts[parts.len() - 2];
+            assert_eq!(
+                fragment_text.as_ptr(),
+                text[range.start_offset() as usize..range.end_offset() as usize].as_ptr()
+            );
+        }
+        let content = crate::extraction::slice_fragment_content(owner, fragment)
+            .expect("owned-compatible slice");
+        assert_eq!(
+            crate::extraction::lexical_text_parts(&content, owner.metadata())
+                .as_slice()
+                .concat(),
+            derived
+        );
         // The length estimator used for bulk write windows agrees exactly.
-        let content =
-            crate::extraction::slice_fragment_content(owner, fragment).expect("slice");
         assert_eq!(
             crate::extraction::lexical_text_len(&content, owner.metadata()),
             expected.len()

@@ -55,15 +55,15 @@ pub(crate) fn estimated_entity_bytes(entity: &Entity) -> usize {
 /// bytes the entity windows already account for. What stays resident per
 /// row is the entry overhead plus the transient lexical text materialized
 /// into the `Doc`, approximated here by its exact length
-/// ([`crate::extraction::lexical_text_len`]) so the byte window still
+/// ([`crate::extraction::lexical_fragment_text_len`]) so the byte window still
 /// bounds encoded `Doc`s between flushes.
 pub(crate) fn estimated_fragment_bytes(
     entry: &IndexedFragment,
     owner: &Entity,
     fragment: &EntityFragment,
 ) -> crate::EngineResult<usize> {
-    let content = crate::extraction::slice_fragment_content(owner, fragment)?;
-    Ok(crate::extraction::lexical_text_len(&content, owner.metadata())
+    let lexical_len = crate::extraction::lexical_fragment_text_len(owner, fragment)?;
+    Ok(lexical_len
         .saturating_add(
             entry
                 .vector
@@ -275,11 +275,7 @@ pub(crate) struct StoredSearchData {
 impl StoredSearchData {
     pub(crate) fn fragment(&self, fragment_id: &str) -> Option<&EntityFragment> {
         let (entity_id, index) = self.fragment_index.get(fragment_id)?;
-        self.entities
-            .get(entity_id)?
-            .entity
-            .fragments()
-            .get(*index)
+        self.entities.get(entity_id)?.entity.fragments().get(*index)
     }
 }
 

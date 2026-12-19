@@ -10,10 +10,131 @@ use std::{
 use tempfile::tempdir;
 use zg_host_native::{
     AllowAllPaths, DiscoveredFile, HostError, NativeScanner, PathPolicy, ReadBatchRequest,
-    RootSpec, ScanRequest, ScanSnapshot, SkippedFileReason, TaskControl, WorkspaceScannerPort,
+    RootSpec, ScanRequest, ScanSnapshot, SkippedFileReason, SourceBatchVisitor, SourceReadView,
+    TaskControl, WorkspaceScannerPort,
 };
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
+
+#[derive(Debug)]
+enum VisitObservation {
+    Source(PathBuf, Vec<u8>, usize),
+    Error(PathBuf),
+}
+
+struct BlockingRecordingVisitor {
+    observations: Arc<Mutex<Vec<VisitObservation>>>,
+    started: Option<tokio::sync::oneshot::Sender<()>>,
+    release: Option<tokio::sync::oneshot::Receiver<()>>,
+}
+
+impl SourceBatchVisitor for BlockingRecordingVisitor {
+    fn visit_source(
+        &mut self,
+        requested: &DiscoveredFile,
+        mut source: SourceReadView<'_>,
+    ) -> Result<(), HostError> {
+        if let Some(started) = self.started.take() {
+            started
+                .send(())
+                .map_err(|()| HostError::cancelled("test visitor start receiver dropped"))?;
+            self.release
+                .take()
+                .expect("first source has a release gate")
+                .blocking_recv()
+                .map_err(|_| HostError::cancelled("test visitor release sender dropped"))?;
+        }
+        let pointer = source.bytes.as_ptr() as usize;
+        self.observations
+            .lock()
+            .expect("observations")
+            .push(VisitObservation::Source(
+                requested.relative_path.clone(),
+                source.bytes.clone(),
+                pointer,
+            ));
+        source.clear_reusable_buffer();
+        Ok(())
+    }
+
+    fn visit_error(
+        &mut self,
+        requested: &DiscoveredFile,
+        _error: HostError,
+        _read_elapsed: std::time::Duration,
+    ) -> Result<(), HostError> {
+        self.observations
+            .lock()
+            .expect("observations")
+            .push(VisitObservation::Error(requested.relative_path.clone()));
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn scanner_visits_files_sequentially_reuses_small_buffer_and_releases_slot_before_callback()
+-> TestResult {
+    let temporary = tempdir()?;
+    let root = temporary.path();
+    fs::write(root.join("a.rs"), b"a source")?;
+    fs::write(root.join("b.rs"), b"b source")?;
+    fs::write(root.join("c.rs"), b"c source")?;
+    let scanner = NativeScanner::default();
+    let mut files = discover(&scanner, root_spec(root)).await?.files;
+    files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
+    fs::remove_file(root.join("b.rs"))?;
+
+    let observations = Arc::new(Mutex::new(Vec::new()));
+    let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel();
+    let visitor = BlockingRecordingVisitor {
+        observations: Arc::clone(&observations),
+        started: Some(started_tx),
+        release: Some(release_rx),
+    };
+    let request = ReadBatchRequest { files };
+    let control = TaskControl::default();
+    let visit_scanner = scanner.clone();
+    let visit = tokio::spawn(async move {
+        visit_scanner
+            .visit_batch(&request, &control, Box::new(visitor))
+            .await
+    });
+
+    tokio::time::timeout(std::time::Duration::from_secs(2), started_rx).await??;
+    // NativeScanner has one scan slot. This succeeds while the visitor blocks
+    // only if the per-file read permit was released before the callback.
+    tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        discover(&scanner, root_spec(root)),
+    )
+    .await??;
+    release_tx
+        .send(())
+        .map_err(|()| std::io::Error::other("visitor release receiver dropped"))?;
+    visit.await??;
+
+    let observations = observations.lock().expect("observations");
+    assert_eq!(observations.len(), 3);
+    assert!(
+        matches!(&observations[0], VisitObservation::Source(path, bytes, _) if path == Path::new("a.rs") && bytes == b"a source")
+    );
+    assert!(matches!(&observations[1], VisitObservation::Error(path) if path == Path::new("b.rs")));
+    assert!(
+        matches!(&observations[2], VisitObservation::Source(path, bytes, _) if path == Path::new("c.rs") && bytes == b"c source")
+    );
+    let VisitObservation::Source(_, _, first_pointer) = &observations[0] else {
+        unreachable!("first event is a source")
+    };
+    let VisitObservation::Source(_, _, third_pointer) = &observations[2] else {
+        unreachable!("third event is a source")
+    };
+    assert_eq!(
+        first_pointer, third_pointer,
+        "small source buffer should be reused"
+    );
+    Ok(())
+}
 
 #[derive(Debug)]
 struct TestPolicy {

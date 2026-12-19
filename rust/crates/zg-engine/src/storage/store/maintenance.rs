@@ -347,18 +347,32 @@ pub(super) fn open_tables(
     read_only: bool,
     segment_max_docs: u64,
     enable_wal: bool,
+    staging_root: Option<&Path>,
     hooks: &StoreHooks,
 ) -> EngineResult<(Files, Directories, Entities, Arc<Fragments>)> {
     Ok((
-        Files::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal)?,
-        Directories::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal)?,
-        Entities::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal)?,
+        Files::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal, staging_root)?,
+        Directories::open_with_segment_cap(
+            path,
+            read_only,
+            segment_max_docs,
+            enable_wal,
+            staging_root,
+        )?,
+        Entities::open_with_segment_cap(
+            path,
+            read_only,
+            segment_max_docs,
+            enable_wal,
+            staging_root,
+        )?,
         Arc::new(Fragments::open_with_segment_cap(
             path,
             schema,
             read_only,
             segment_max_docs,
             enable_wal,
+            staging_root,
             Arc::clone(&hooks.optimize),
         )?),
     ))

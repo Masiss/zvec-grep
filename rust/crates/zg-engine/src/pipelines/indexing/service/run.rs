@@ -14,7 +14,13 @@ impl WorkspaceIndexService {
         models: Vec<ModelRuntimeLease>,
         options: &IndexOptions,
         home_lock: Arc<LockGuard>,
-    ) -> Result<((IndexResult, Option<freshness_probe::TreeDigest>), Option<IndexProgress>), EngineError> {
+    ) -> Result<
+        (
+            (IndexResult, Option<freshness_probe::TreeDigest>),
+            Option<IndexProgress>,
+        ),
+        EngineError,
+    > {
         let run_index_started = std::time::Instant::now();
         // No-op passes return before this point. Any call here is a real write,
         // so the conservative accelerator/legacy-auto contract applies.
@@ -76,9 +82,7 @@ impl WorkspaceIndexService {
             .session
             .models
             .iter()
-            .map(|model| {
-                Arc::clone(&model.shared_ref()) as Arc<dyn IndexEmbeddingRuntime>
-            })
+            .map(|model| Arc::clone(&model.shared_ref()) as Arc<dyn IndexEmbeddingRuntime>)
             .collect::<Vec<_>>()
             .into();
         let completion = Arc::new(Mutex::new(None));
@@ -97,7 +101,7 @@ impl WorkspaceIndexService {
             workspace,
             storage: &*writer.session.storage,
             commit_storage: Some(
-                Arc::clone(&writer.session.storage) as Arc<dyn super::super::storage::IndexStorage>,
+                Arc::clone(&writer.session.storage) as Arc<dyn super::super::storage::IndexStorage>
             ),
             scanner: &self.scanner,
             embedding_models: Arc::clone(&embedding_models),
@@ -118,8 +122,7 @@ impl WorkspaceIndexService {
                 Ok((indexed, tree_digest))
             }
         });
-        let completed = crate::utils::lock_mutex(&completion)
-            .take();
+        let completed = crate::utils::lock_mutex(&completion).take();
         if result.is_ok()
             && let (Some(reporter), Some(progress)) = (&options.on_progress, &completed)
         {

@@ -281,4 +281,3 @@ impl SessionPool {
         Ok(true)
     }
 }
-

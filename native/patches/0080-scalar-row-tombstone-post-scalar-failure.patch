@@ -1,0 +1,140 @@
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -15,6 +15,8 @@
+ #include "segment.h"
+ #include <time.h>
+ #include <algorithm>
++#include <atomic>
++#include <cerrno>
+ #include <cstddef>
+ #include <cstdint>
+ #include <cstdio>
+@@ -125,6 +127,22 @@
+   return operation();
+ }
+ #endif
++
++bool should_inject_post_scalar_failure() {
++  static std::atomic<unsigned long> calls{0};
++  const char *raw = std::getenv("ZVEC_TEST_FAIL_AFTER_SCALAR_INSERT");
++  if (!raw || !*raw) {
++    calls.store(0, std::memory_order_relaxed);
++    return false;
++  }
++  errno = 0;
++  char *end = nullptr;
++  const unsigned long target = std::strtoul(raw, &end, 10);
++  if (errno != 0 || end == raw || *end != '\0' || target == 0) {
++    return false;
++  }
++  return calls.fetch_add(1, std::memory_order_relaxed) + 1 == target;
++}
+ }  // namespace
+ 
+ void global_init() {
+@@ -1185,41 +1203,78 @@
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+-  // Fresh-staging batches defer independent lanes until their structured
+-  // dispatch. Ordinary writers commit the scalar index before id-map and
+-  // forward-row side effects: a scalar write failure leaves no visible doc id
+-  // or forward row behind, so retrying the rejected row cannot collide with a
+-  // partial attempt.
++  // Ordinary writes reserve the row slot and id-map entry before any indexer
++  // writes. If a later lane fails (including after the scalar index committed),
++  // the reserved row must become a visible tombstone: keeping its block slot
++  // and delete-store bit aligns doc_ids_, forward rows, id-map and every index
++  // posting, while hiding partial postings from queries and ensuring a retry
++  // never reuses the failed block id. Fresh-staging deferred lanes keep their
++  // existing disposable-stage ordering.
++  const bool ordinary_row_path = !move_to_forward_store && !defer_forward;
+   Status s;
+-  if (!defer_scalar) {
+-    native_write_profile::Timer timer(
+-        native_write_profile::Stage::kScalarInsert);
+-    s = insert_scalar_indexer(doc);
+-    if (!s.ok() && s.code() != StatusCode::ALREADY_EXISTS) {
+-      return s;
++  bool idmap_committed = false;
++  bool row_reserved = false;
++  auto fail_insert = [&](const Status &failure) -> Status {
++    if (ordinary_row_path && row_reserved) {
++      delete_store_->mark_deleted(g_doc_id);
++      if (!doc.pk_ref().empty()) {
++        id_map_->remove(doc.pk_ref());
++      }
++      auto &mem_block = segment_meta_->writing_forward_block().value();
++      mem_block.max_doc_id_ = std::max(mem_block.max_doc_id_, g_doc_id);
++      mem_block.doc_count_ = mem_block.doc_count_ + 1;
++      doc_ids_.push_back(g_doc_id);
++      has_unflushed_changes_ = true;
++    } else if (idmap_committed) {
++      if (!doc.pk_ref().empty()) {
++        id_map_->remove(doc.pk_ref());
++      }
+     }
+-  }
++    return failure;
++  };
++
+   if (!defer_idmap) {
+     native_write_profile::Timer timer(native_write_profile::Stage::kIdMap);
+     s = id_map_->upsert(doc.pk_ref(), g_doc_id);
+-    CHECK_RETURN_STATUS(s);
++    if (!s.ok()) {
++      return fail_insert(s);
++    }
++    idmap_committed = true;
+   }
+ 
+-  // Ordinary writes preserve forward-before-FTS/vector error ordering. The
+-  // disposable fresh-staging path appends the owned Doc only after all indexers
+-  // consumed it; any later forward failure invalidates the entire stage.
+   if (!move_to_forward_store && !defer_forward) {
+     native_write_profile::Timer timer(
+         native_write_profile::Stage::kForwardAppend);
++    // MemForwardStore appends the row to its cache before a possible flush
++    // error, so any non-OK result still owns this block slot.
++    row_reserved = true;
+     s = memory_store_->insert(doc);
+-    CHECK_RETURN_STATUS(s);
++    if (!s.ok()) {
++      return fail_insert(s);
++    }
++  }
++
++  // write scalar index
++  if (!defer_scalar) {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kScalarInsert);
++    s = insert_scalar_indexer(doc);
++    if (!s.ok() && s.code() != StatusCode::ALREADY_EXISTS) {
++      return fail_insert(s);
++    }
++  }
++  if (ordinary_row_path && should_inject_post_scalar_failure()) {
++    return fail_insert(Status::InternalError(
++        "injected segment failure after scalar index commit"));
+   }
+ 
+   // write FTS index
+   if (!defer_fts) {
+     native_write_profile::Timer timer(native_write_profile::Stage::kFtsInsert);
+     s = insert_fts_indexer(doc);
+-    CHECK_RETURN_STATUS(s);
++    if (!s.ok()) {
++      return fail_insert(s);
++    }
+   }
+   // write vector index
+   if (!defer_vector) {
+@@ -1227,7 +1282,7 @@
+         native_write_profile::Stage::kVectorInsert);
+     s = insert_vector_indexer(doc);
+     if (!s.ok() && s != Status::AlreadyExists()) {
+-      return s;
++      return fail_insert(s);
+     }
+   }
+ 

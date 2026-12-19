@@ -9,8 +9,8 @@ use zvec_rust::{Collection, CollectionSchema, DataType, Doc};
 use super::{
     path::{decode_path, encode_path},
     zvec::{
-        corrupt, doc_key, native, open_collection_with_wal, scalar, segment_cap_docs, string_field,
-        u32_field, write_docs,
+        corrupt, doc_key, native, open_collection_with_staging, open_collection_with_wal, scalar,
+        segment_cap_docs, string_field, u32_field, write_docs,
     },
 };
 use crate::{
@@ -35,6 +35,7 @@ impl Directories {
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
             true,
+            None,
         )
     }
 
@@ -43,15 +44,25 @@ impl Directories {
         read_only: bool,
         segment_max_docs: u64,
         enable_wal: bool,
+        staging_root: Option<&Path>,
     ) -> EngineResult<Self> {
         Ok(Self {
-            collection: Arc::new(open_collection_with_wal(
-                &root.join("directories"),
-                directories_schema()?,
-                read_only,
-                segment_max_docs,
-                enable_wal,
-            )?),
+            collection: Arc::new(if let Some(staging_root) = staging_root {
+                open_collection_with_staging(
+                    &root.join("directories"),
+                    directories_schema()?,
+                    segment_max_docs,
+                    staging_root,
+                )?
+            } else {
+                open_collection_with_wal(
+                    &root.join("directories"),
+                    directories_schema()?,
+                    read_only,
+                    segment_max_docs,
+                    enable_wal,
+                )?
+            }),
             ids: Mutex::new(None),
             read_only,
         })
@@ -181,6 +192,14 @@ impl Directories {
     pub(super) fn seal(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(zg_zvec_fp16::seal(&self.collection), "seal directories")
+    }
+
+    pub(super) fn finish_staging(&self) -> EngineResult<()> {
+        self.assert_writable()?;
+        native(
+            self.collection.finish_staging(),
+            "finish directories staging",
+        )
     }
 
     pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {

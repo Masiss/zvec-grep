@@ -1,0 +1,138 @@
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -14,7 +14,10 @@
+ 
+ #include "fts_column_indexer.h"
+ #include <algorithm>
++#include <atomic>
++#include <cerrno>
+ #include <charconv>
++#include <cstdlib>
+ #include <chrono>
+ #include <cstdio>
+ #include <cstring>
+@@ -40,6 +43,45 @@
+ 
+ namespace zvec::fts {
+ 
++namespace {
++
++// Test-only bounded fault injection. Unsetting the environment variable resets
++// the per-hook counter so independent regression cases can reuse a value.
++bool should_inject_fts_fault(const char *env_name,
++                             std::atomic<unsigned long> *calls) {
++  const char *raw = std::getenv(env_name);
++  if (!raw || !*raw) {
++    calls->store(0, std::memory_order_relaxed);
++    return false;
++  }
++  errno = 0;
++  char *end = nullptr;
++  const unsigned long target = std::strtoul(raw, &end, 10);
++  if (errno != 0 || end == raw || *end != '\0' || target == 0) {
++    return false;
++  }
++  return calls->fetch_add(1, std::memory_order_relaxed) + 1 == target;
++}
++
++size_t fts_bulk_budget_bytes() {
++  const char *raw = std::getenv("ZVEC_TEST_FTS_BULK_BUDGET_BYTES");
++  if (!raw || !*raw) {
++    return 128U << 20;
++  }
++  errno = 0;
++  char *end = nullptr;
++  const unsigned long long target = std::strtoull(raw, &end, 10);
++  if (errno != 0 || end == raw || *end != '\0' || target == 0) {
++    return 128U << 20;
++  }
++  return static_cast<size_t>(target);
++}
++
++std::atomic<unsigned long> fts_spill_fault_calls{0};
++std::atomic<unsigned long> fts_merge_fault_calls{0};
++
++}  // namespace
++
+ // ============================================================
+ // Lifecycle
+ // ============================================================
+@@ -747,7 +789,7 @@
+     // Segment flush cycles must not finalize the builder (more documents
+     // follow for this segment); they only bound memory by spilling.
+     // Statistics are written by bulk_finish() at seal.
+-    if (bulk_est_bytes_ > kBulkBudgetBytes) {
++    if (bulk_est_bytes_ > fts_bulk_budget_bytes()) {
+       return bulk_spill();
+     }
+     return {};
+@@ -1224,7 +1266,7 @@
+                                 cur, doc_len, std::memory_order_relaxed)) {
+     }
+   }
+-  if (bulk_est_bytes_ > kBulkBudgetBytes) {
++  if (bulk_est_bytes_ > fts_bulk_budget_bytes()) {
+     return bulk_spill();
+   }
+   return {};
+@@ -1262,6 +1304,8 @@
+         " path=", run_path));
+   }
+ 
++  const bool inject_spill_failure = should_inject_fts_fault(
++      "ZVEC_TEST_FTS_SPILL_FAIL_AT", &fts_spill_fault_calls);
+   std::vector<const std::string *> terms;
+   terms.reserve(bulk_terms_.size());
+   for (const auto &[term, entries] : bulk_terms_) {
+@@ -1294,10 +1338,13 @@
+       native_write_profile::Counter::kFtsPostingGroupSorts,
+       posting_group_sorts);
+ 
+-  bool ok = true;
++  bool ok = !inject_spill_failure;
+   native_write_profile::Timer serialize_timer(
+       native_write_profile::Stage::kFtsSpillSerializeWrite);
+   for (const std::string *term_ptr : terms) {
++    if (!ok) {
++      break;
++    }
+     auto &entries = bulk_terms_[*term_ptr];
+     // Spill format v2 (stage K): the term is written once per group with an
+     // entry count, and positions are delta-varint encoded (the same encoding
+@@ -1613,6 +1660,12 @@
+         native_write_profile::Counter::kFtsFinishBatchWriteCalls);
+     native_write_profile::add(
+         native_write_profile::Counter::kFtsFinishBatchWriteBytes, batch_bytes);
++    static std::atomic<unsigned long> fts_write_fault_calls{0};
++    if (should_inject_fts_fault("ZVEC_TEST_FTS_WRITE_FAIL_AT",
++                                &fts_write_fault_calls)) {
++      write_timer.finish();
++      return false;
++    }
+     const bool ok = ctx_->db_->Write(ctx_->write_opts_, &batch).ok();
+     write_timer.finish();
+     if (ok) {
+@@ -1653,6 +1706,11 @@
+     }
+     std::string packed_positions;
+     for (const TermCursor &cursor : keys) {
++      if (should_inject_fts_fault("ZVEC_TEST_FTS_MERGE_FAIL_AT",
++                                  &fts_merge_fault_calls)) {
++        merge_ok = false;
++        break;
++      }
+       const std::string *key = cursor.term;
+       const auto &entries = *cursor.entries;
+       if (entries.empty()) {
+@@ -1776,6 +1834,11 @@
+     }
+ 
+     while (merge_ok && !heap.empty()) {
++      if (should_inject_fts_fault("ZVEC_TEST_FTS_MERGE_FAIL_AT",
++                                  &fts_merge_fault_calls)) {
++        merge_ok = false;
++        break;
++      }
+       term.assign(readers[heap.top()].term);
+       doc_ids.clear();
+       tfs.clear();

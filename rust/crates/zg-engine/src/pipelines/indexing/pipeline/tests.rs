@@ -26,11 +26,9 @@ use crate::{
     },
 };
 
-use super::*;
-use super::super::embedding_control::{
-    EMBEDDING_TRANSIENT_MAX_RETRIES, resolve_embedding_policy,
-};
+use super::super::embedding_control::{EMBEDDING_TRANSIENT_MAX_RETRIES, resolve_embedding_policy};
 use super::super::storage::{PlanRead, scope_contains};
+use super::*;
 use std::sync::Mutex;
 use tokio::sync::Notify;
 
@@ -95,11 +93,9 @@ fn declaration_documentation_reaches_lexical_and_embedding_inputs() {
             text: std::borrow::Cow::Borrowed(text),
         };
         let options = crate::extraction::ChunkOptions::default();
-        let extracted =
-            extract_for_indexing(&source, options, &mut ExtractionProfile::default())
-                .expect("extract code");
-        let entities =
-            bind_entities(FileId::new(42), extracted.fragments).expect("bind entities");
+        let extracted = extract_for_indexing(&source, options, &mut ExtractionProfile::default())
+            .expect("extract code");
+        let entities = bind_entities(FileId::new(42), extracted.fragments).expect("bind entities");
         assert_eq!(entities.len(), 1, "{format:?}");
         let entity = &entities[0];
         let Some(EntityMetadata::Code(metadata)) = entity.metadata() else {
@@ -121,18 +117,12 @@ fn declaration_documentation_reaches_lexical_and_embedding_inputs() {
         assert!(!prepared.is_empty());
         for item in prepared {
             let entity = &entities[item.entity_index as usize];
-            let entity_fragment =
-                &entity.fragments()[item.fragment_ordinal as usize];
-            let content =
-                slice_fragment_content(entity, entity_fragment).expect("slice");
+            let entity_fragment = &entity.fragments()[item.fragment_ordinal as usize];
+            let content = slice_fragment_content(entity, entity_fragment).expect("slice");
             let fts_text = crate::extraction::lexical_text(&content, entity.metadata());
             assert!(fts_text.contains("recallneedle"), "{format:?}");
-            let contents = embedding_contents_for(
-                entity,
-                entity_fragment,
-                options.max_chunk_chars,
-            )
-            .expect("embedding inputs");
+            let contents = embedding_contents_for(entity, entity_fragment, options.max_chunk_chars)
+                .expect("embedding inputs");
             let [Content::Code(embedding_text)] = contents.as_slice() else {
                 panic!("code embedding expected");
             };
@@ -195,8 +185,7 @@ fn binding_preserves_complete_entities_and_independent_fragment_ids() {
         }
     }
     let models = vec![Arc::from("fixture/model"); entities.len()];
-    let prepared =
-        prepare_fragments(&entities, &models).expect("embedding inputs");
+    let prepared = prepare_fragments(&entities, &models).expect("embedding inputs");
     assert_eq!(
         prepared.len(),
         entities
@@ -214,9 +203,8 @@ fn binding_preserves_complete_entities_and_independent_fragment_ids() {
     {
         let entity = &entities[item.entity_index as usize];
         let entity_fragment = &entity.fragments()[item.fragment_ordinal as usize];
-        let contents =
-            embedding_contents_for(entity, entity_fragment, options.max_chunk_chars)
-                .expect("embedding inputs");
+        let contents = embedding_contents_for(entity, entity_fragment, options.max_chunk_chars)
+            .expect("embedding inputs");
         let [Content::Text(text)] = contents.as_slice() else {
             panic!("text embedding")
         };
@@ -242,8 +230,7 @@ fn embedding_fingerprint_binds_function_identity_and_input() {
     )
     .expect("embedding info");
     let input = vec![Content::Text("same bytes".to_owned())];
-    let baseline =
-        embedding_input_fingerprint(&info, "artifact-a", &input).expect("fingerprint");
+    let baseline = embedding_input_fingerprint(&info, "artifact-a", &input).expect("fingerprint");
     assert_eq!(
         baseline,
         embedding_input_fingerprint(&info, "artifact-a", &input).expect("stable"),
@@ -342,22 +329,21 @@ fn fragment_fingerprint_matches_materialized_embedding_input() {
             max_chunk_chars,
             chunk_overlap_chars: Some(0),
         };
-        let extracted =
-            extract_for_indexing(&source, options, &mut ExtractionProfile::default())
-                .expect("extract");
+        let extracted = extract_for_indexing(&source, options, &mut ExtractionProfile::default())
+            .expect("extract");
         let entities = bind_entities(FileId::new(42), extracted.fragments).expect("bind");
-        assert!(!entities.is_empty(), "{format:?} fixture produced no entities");
+        assert!(
+            !entities.is_empty(),
+            "{format:?} fixture produced no entities"
+        );
         for entity in &entities {
             for fragment in entity.fragments() {
                 for max in [max_chunk_chars, None] {
-                    let contents =
-                        embedding_contents_for(entity, fragment, max).expect("contents");
-                    let materialized =
-                        embedding_input_fingerprint_with_prefix(&prefix, &contents);
-                    let borrowed = embedding_fingerprint_for_fragment(
-                        &prefix, entity, fragment, max,
-                    )
-                    .expect("fragment fingerprint");
+                    let contents = embedding_contents_for(entity, fragment, max).expect("contents");
+                    let materialized = embedding_input_fingerprint_with_prefix(&prefix, &contents);
+                    let borrowed =
+                        embedding_fingerprint_for_fragment(&prefix, entity, fragment, max)
+                            .expect("fragment fingerprint");
                     assert_eq!(borrowed, materialized, "{format:?} max={max:?}");
                 }
             }
@@ -595,8 +581,7 @@ impl MemoryStorage {
             .lock()
             .expect("record allocation")
             .push(paths.to_vec());
-        let mut identities = crate::utils::lock_mutex(&self
-            .identities);
+        let mut identities = crate::utils::lock_mutex(&self.identities);
         paths
             .iter()
             .map(|path| {
@@ -611,9 +596,7 @@ impl MemoryStorage {
     }
 
     fn list_files(&self) -> EngineResult<Vec<FileRecord>> {
-        Ok(crate::utils::lock_mutex(&self
-            .files)
-            .clone())
+        Ok(crate::utils::lock_mutex(&self.files).clone())
     }
 
     fn replace_file(
@@ -746,8 +729,7 @@ impl MemoryStorage {
             .lock()
             .expect("stored entries")
             .remove(&file_id);
-        crate::utils::lock_mutex(&self.files)
-            .retain(|file| file.id() != file_id);
+        crate::utils::lock_mutex(&self.files).retain(|file| file.id() != file_id);
         Ok(())
     }
 
@@ -770,8 +752,7 @@ impl MemoryStorage {
             ));
         }
         let is_indexed = self.files.lock().expect("files").iter().any(|file| {
-            file.id() == file_id
-                && matches!(file.index_status(), FileIndexStatus::Indexed { .. })
+            file.id() == file_id && matches!(file.index_status(), FileIndexStatus::Indexed { .. })
         });
         if !is_indexed {
             return Ok(HashMap::new());
@@ -808,9 +789,7 @@ impl IndexStorage for MemoryStorage {
                 effective.extend(unfinished_paths.iter().map(|path| root.join(path)));
                 let files = all
                     .into_iter()
-                    .filter(|file| {
-                        scope_contains(root, &effective, file.relative_path().as_path())
-                    })
+                    .filter(|file| scope_contains(root, &effective, file.relative_path().as_path()))
                     .collect();
                 (files, unfinished_paths)
             }
@@ -828,10 +807,7 @@ impl IndexStorage for MemoryStorage {
         self.resolve_file_ids(paths)
     }
 
-    fn commit(
-        &self,
-        commits: Vec<FileCommit<'_>>,
-    ) -> EngineResult<Vec<Result<(), EngineError>>> {
+    fn commit(&self, commits: Vec<FileCommit<'_>>) -> EngineResult<Vec<Result<(), EngineError>>> {
         let mut outcomes = Vec::new();
         for commit in commits {
             match commit {
@@ -901,8 +877,7 @@ impl WorkspaceScannerPort for RecordingScanner {
         request: &ScanRequest,
         control: &TaskControl,
     ) -> Result<ScanSnapshot, HostError> {
-        crate::utils::lock_mutex(&self.requests)
-            .push(request.clone());
+        crate::utils::lock_mutex(&self.requests).push(request.clone());
         self.inner.discover(request, control).await
     }
 
@@ -1132,9 +1107,10 @@ impl IndexEmbeddingRuntime for ConcurrentModel {
             return Err(ModelError::internal("injected embedding failure"));
         }
         if self.rejected_text.is_some_and(|rejected| {
-            contents.iter().flatten().any(
-                |content| matches!(content, Content::Text(text) if text.contains(rejected)),
-            )
+            contents
+                .iter()
+                .flatten()
+                .any(|content| matches!(content, Content::Text(text) if text.contains(rejected)))
         }) {
             return Err(ModelError::invalid_argument(
                 "injected request-specific embedding failure",
@@ -1215,8 +1191,7 @@ fn prepared_test_file(texts: &[&str], ordinal: u32) -> PreparedFile {
     let mut fragments = Vec::with_capacity(texts.len());
     for (index, text) in texts.iter().enumerate() {
         let content = Content::Text((*text).to_owned());
-        let entity_id =
-            EntityId::new(file_id, &content, Range::Full).expect("fixture entity ID");
+        let entity_id = EntityId::new(file_id, &content, Range::Full).expect("fixture entity ID");
         entities.push(
             Entity::new(
                 entity_id.clone(),
@@ -2170,15 +2145,17 @@ async fn fresh_build_bulk_commits_multiple_files_together() {
     }
     let workspace = workspace(directory.path());
     let scanner = NativeScanner::default();
-    let storage = MemoryStorage {
+    let storage = Arc::new(MemoryStorage {
         bulk_ingestion: AtomicBool::new(true),
         ..MemoryStorage::default()
-    };
+    });
     let model = Arc::new(ConcurrentModel::new());
+    let owned_storage = Arc::clone(&storage);
+    let commit_storage: Arc<dyn IndexStorage> = owned_storage;
     let context = IndexingContext {
         workspace: &workspace,
-        storage: &storage,
-        commit_storage: None,
+        storage: storage.as_ref(),
+        commit_storage: Some(commit_storage),
         scanner: &scanner,
         embedding_models: Arc::from([Arc::clone(&model) as Arc<dyn IndexEmbeddingRuntime>]),
         embedding_concurrency: Some(2),
@@ -2317,8 +2294,7 @@ async fn changed_paths_limit_diff_and_storage_mutation_scope() {
     .await
     .expect("narrow index");
 
-    let requests = crate::utils::lock_mutex(&scanner
-        .requests);
+    let requests = crate::utils::lock_mutex(&scanner.requests);
     assert!(requests[0].scope_paths.is_empty());
     assert_eq!(
         requests[1].scope_paths.as_slice(),

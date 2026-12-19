@@ -1,0 +1,253 @@
+--- a/src/db/index/column/fts_column/fts_indexer.cc
++++ b/src/db/index/column/fts_column/fts_indexer.cc
+@@ -13,6 +13,7 @@
+ // limitations under the License.
+ 
+ #include "fts_indexer.h"
++#include <filesystem>
+ #include <zvec/ailego/logger/logger.h>
+ #include "db/common/constants.h"
+ #include "db/common/file_helper.h"
+@@ -90,6 +91,100 @@
+     return s;
+   }
+ 
++  // A WAL-free fresh build seals its last populated segment and leaves a
++  // trailing empty writing segment in bulk layout. When that published
++  // collection is reopened for ordinary incremental writes, the empty bulk
++  // layout must become a normal mutable FTS DB; otherwise inserts accumulate
++  // in the bulk builder and are discarded at close without ever being sealed.
++  if (!create && !read_only && !bulk_mode && !allow_interrupted_seal) {
++    auto *stat_cf = fts_ctx_->get_cf(kFtsStatCfName);
++    bool convert_empty_bulk = (stat_cf != nullptr);
++    if (convert_empty_bulk) {
++      std::error_code ec;
++      const auto runs_dir =
++          std::filesystem::path(working_dir_) / "bulk_runs";
++      if (std::filesystem::exists(runs_dir, ec)) {
++        if (ec || !std::filesystem::is_directory(runs_dir, ec)) {
++          convert_empty_bulk = false;
++        } else {
++          for (std::filesystem::directory_iterator it(runs_dir, ec), end;
++               !ec && it != end; ++it) {
++            convert_empty_bulk = false;
++            break;
++          }
++          if (ec) convert_empty_bulk = false;
++        }
++      }
++    }
++    if (convert_empty_bulk) {
++      for (const auto &field : fts_fields) {
++        const auto &name = field->name();
++        auto *postings_cf = fts_ctx_->get_cf(name);
++        auto *positions_cf = fts_ctx_->get_cf(name + kFtsPositionsSuffix);
++        if (!postings_cf || !positions_cf ||
++            fts_ctx_->get_cf(name + kFtsTfSuffix) ||
++            fts_ctx_->get_cf(name + kFtsMaxTfSuffix) ||
++            fts_ctx_->get_cf(name + kFtsDocLenSuffix)) {
++          convert_empty_bulk = false;
++          break;
++        }
++        std::string probe;
++        if (!fts_ctx_->db_
++                 ->Get(fts_ctx_->read_opts_, stat_cf,
++                       fts::FtsColumnIndexer::bulk_marker_key(name), &probe)
++                 .ok() ||
++            fts_ctx_->db_
++                ->Get(fts_ctx_->read_opts_, stat_cf,
++                      fts::make_total_docs_key(name), &probe)
++                .ok()) {
++          convert_empty_bulk = false;
++          break;
++        }
++        for (auto *cf : {postings_cf, positions_cf}) {
++          std::unique_ptr<rocksdb::Iterator> iter(
++              fts_ctx_->db_->NewIterator(fts_ctx_->read_opts_, cf));
++          iter->SeekToFirst();
++          if (!iter->status().ok() || iter->Valid()) {
++            convert_empty_bulk = false;
++            break;
++          }
++        }
++        if (!convert_empty_bulk) break;
++      }
++    }
++    if (convert_empty_bulk) {
++      auto close_status = fts_ctx_->close();
++      if (!close_status.ok()) return close_status;
++      fts_ctx_.reset();
++      std::error_code ec;
++      std::filesystem::remove_all(working_dir_, ec);
++      if (ec) {
++        return Status::InternalError(
++            "FtsIndexer: failed to reset empty bulk FTS directory at [",
++            working_dir_, "]: ", ec.message());
++      }
++      std::vector<std::string> mutable_cfs;
++      for (const auto &field : fts_fields) {
++        const auto &name = field->name();
++        mutable_cfs.push_back(name);
++        mutable_cfs.push_back(name + kFtsPositionsSuffix);
++        mutable_cfs.push_back(name + kFtsTfSuffix);
++        mutable_cfs.push_back(name + kFtsMaxTfSuffix);
++        mutable_cfs.push_back(name + kFtsDocLenSuffix);
++      }
++      mutable_cfs.push_back(kFtsStatCfName);
++      fts_ctx_ = std::make_shared<RocksdbContext>();
++      s = fts_ctx_->create(RocksdbContext::Args{
++          working_dir_, mutable_cfs, nullptr, per_cf_merge_ops, true});
++      if (!s.ok()) {
++        LOG_ERROR("FtsIndexer: failed to convert empty bulk layout to mutable "
++                  "at [%s]: %s", working_dir_.c_str(), s.message().c_str());
++        fts_ctx_.reset();
++        return s;
++      }
++    }
++  }
++
+   auto *stat_cf = fts_ctx_->get_cf(kFtsStatCfName);
+ 
+   for (const auto &field : fts_fields) {
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -8639,6 +8639,131 @@
+   zvec_vector_query_destroy(query);
+ }
+ 
++static void test_assert_fts_query_finds_pk(zvec_collection_t *collection,
++                                           const char *term,
++                                           const char *expected_pk) {
++  zvec_vector_query_t *query = zvec_vector_query_create();
++  TEST_ASSERT(query != NULL);
++  zvec_vector_query_set_field_name(query, "content");
++  zvec_vector_query_set_topk(query, 10);
++  zvec_vector_query_set_include_doc_id(query, true);
++  zvec_fts_t *fts = zvec_fts_create();
++  TEST_ASSERT(fts != NULL);
++  zvec_fts_set_match_string(fts, term);
++  TEST_ASSERT(zvec_vector_query_set_fts(query, fts) == ZVEC_OK);
++  zvec_fts_destroy(fts);
++  zvec_doc_t **results = NULL;
++  size_t count = 0;
++  TEST_ASSERT(zvec_collection_query(collection, query, &results, &count) ==
++              ZVEC_OK);
++  bool found = false;
++  for (size_t i = 0; i < count; ++i) {
++    const char *pk = zvec_doc_get_pk_pointer(results[i]);
++    if (pk && strcmp(pk, expected_pk) == 0) {
++      found = true;
++      break;
++    }
++  }
++  if (results) zvec_docs_free(results, count);
++  zvec_vector_query_destroy(query);
++  TEST_ASSERT(found);
++}
++
++void test_fts_incremental_append_after_fresh_staging_publish(void) {
++  TEST_START();
++  const char *root = "./zvec_test_fts_incremental_fresh";
++  const char *collection_path = "./zvec_test_fts_incremental_fresh/collection";
++  const char *marker = "./zvec_test_fts_incremental_fresh/.zg-fresh-staging";
++  cleanup_temp_directory(root);
++#ifdef _WIN32
++  _mkdir(root);
++#else
++  mkdir(root, 0700);
++#endif
++  FILE *marker_file = fopen(marker, "wb");
++  TEST_ASSERT(marker_file != NULL);
++  if (marker_file) fclose(marker_file);
++  zvec_collection_schema_t *schema =
++      test_make_fts_fault_schema("fts_incremental_fresh");
++  TEST_ASSERT(schema != NULL);
++  if (schema) {
++    zvec_collection_options_t *options = zvec_collection_options_create();
++    TEST_ASSERT(options != NULL);
++    TEST_ASSERT(zvec_collection_options_set_enable_wal(options, false) ==
++                ZVEC_OK);
++    TEST_ASSERT(zvec_collection_options_set_fresh_staging(options, root) ==
++                ZVEC_OK);
++    zvec_collection_t *collection = NULL;
++    TEST_ASSERT(zvec_collection_create_and_open(collection_path, schema,
++                                                options, &collection) ==
++                ZVEC_OK);
++    if (collection) {
++      zvec_doc_t *staged_docs[1] = {test_make_fts_doc(
++          "first", 1, "alpha resident", NULL, 0, 0, NULL)};
++      zvec_write_result_t *write_results = NULL;
++      size_t write_result_count = 0;
++      TEST_ASSERT(zvec_collection_upsert_staging_owned(
++                      collection, staged_docs, 1, &write_results,
++                      &write_result_count) == ZVEC_OK);
++      TEST_ASSERT(write_result_count == 1 && write_results != NULL);
++      if (write_results) {
++        TEST_ASSERT(write_results[0].code == ZVEC_OK);
++      }
++      zvec_write_results_free(write_results, write_result_count);
++      TEST_ASSERT(zvec_collection_finish_staging(collection) == ZVEC_OK);
++      zvec_collection_close(collection);
++      collection = NULL;
++    }
++    zvec_collection_options_destroy(options);
++    remove(marker);
++
++    zvec_collection_options_t *write_options =
++        zvec_collection_options_create();
++    TEST_ASSERT(write_options != NULL);
++    if (write_options) {
++      TEST_ASSERT(zvec_collection_options_set_enable_wal(write_options,
++                                                         true) == ZVEC_OK);
++      TEST_ASSERT(zvec_collection_open(collection_path, write_options,
++                                       &collection) == ZVEC_OK);
++      zvec_collection_options_destroy(write_options);
++    }
++    if (collection) {
++      zvec_doc_t *doc =
++          test_make_fts_doc("second", 2, "beta freshappend", NULL, 0, 0, NULL);
++      const zvec_doc_t *insert_docs[1] = {doc};
++      size_t inserted = 0;
++      size_t errors = 0;
++      TEST_ASSERT(zvec_collection_insert(collection, insert_docs, 1,
++                                         &inserted, &errors) == ZVEC_OK);
++      TEST_ASSERT(inserted == 1 && errors == 0);
++      zvec_doc_destroy(doc);
++      TEST_ASSERT(zvec_collection_flush(collection) == ZVEC_OK);
++      zvec_collection_close(collection);
++      collection = NULL;
++    }
++
++    zvec_collection_options_t *read_options =
++        zvec_collection_options_create();
++    TEST_ASSERT(read_options != NULL);
++    if (read_options) {
++      TEST_ASSERT(zvec_collection_options_set_read_only(read_options, true) ==
++                  ZVEC_OK);
++      TEST_ASSERT(zvec_collection_open(collection_path, read_options,
++                                       &collection) == ZVEC_OK);
++      zvec_collection_options_destroy(read_options);
++    }
++    if (collection) {
++      test_assert_fts_query_finds_pk(collection, "alpha", "first");
++      test_assert_fts_query_finds_pk(collection, "freshappend", "second");
++      zvec_collection_close(collection);
++      collection = NULL;
++    }
++    zvec_collection_schema_destroy(schema);
++  }
++  cleanup_temp_directory(root);
++  TEST_END();
++}
++
+ void test_fts_rust_hints_and_overlap_parity(void) {
+   TEST_START();
+   const char *root = "./zvec_test_fts_rust_hints";
+@@ -8935,6 +9060,7 @@
+   test_scalar_batch_write_failure_and_retry();
+   test_scalar_post_commit_failure_tombstone_and_retry();
+   test_fts_rust_hints_and_overlap_parity();
++  test_fts_incremental_append_after_fresh_staging_publish();
+   test_fresh_staging_fts_failure_modes_poison();
+   test_fresh_staging_scalar_write_failure_poison();
+   test_doc_add_field_by_struct();

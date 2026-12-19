@@ -272,6 +272,9 @@ fn real_workspaces_co_resident() -> TestResult {
         } else {
             let mut options = index_options(&index_root);
             options.rebuild = true;
+            if let Some(path) = std::env::var_os("ZG_MEASURE_IGNORE_FILE") {
+                options.scan.ignore_files = Some(vec![PathBuf::from(path)]);
+            }
             options.model_cache = model_cache.clone();
             options.runtime_model_cache = model_cache;
             let started = Instant::now();
@@ -324,6 +327,9 @@ fn real_workspaces_co_resident() -> TestResult {
             for (us, hits) in &queries {
                 writeln!(file, "{{\"query_us\":{us},\"hits\":{hits}}}")?;
             }
+        }
+        if let Some(path) = std::env::var_os("ZG_MEASURE_PROFILE_OUT") {
+            fs::write(path, serde_json::to_vec_pretty(&result)?)?;
         }
         Ok::<Wake, Box<dyn std::error::Error>>(wake)
     })?;

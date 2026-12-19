@@ -1,6 +1,10 @@
 use super::*;
 
-pub(in crate::extraction::code) fn extract_csharp_name(arena: &Arena, idx: u32, source: &[u8]) -> Option<String> {
+pub(in crate::extraction::code) fn extract_csharp_name(
+    arena: &Arena,
+    idx: u32,
+    source: &[u8],
+) -> Option<String> {
     if arena.kind_is_any(idx, &[arena.id_identifier, arena.id_qualified_name])
         && arena.parent(idx).is_some_and(|parent| {
             arena.kind_is_any(
@@ -112,7 +116,10 @@ pub(in crate::extraction::code) fn classify(
     }
 }
 
-pub(in crate::extraction::code) fn classify_c_family(arena: &Arena, idx: u32) -> Option<SymbolType> {
+pub(in crate::extraction::code) fn classify_c_family(
+    arena: &Arena,
+    idx: u32,
+) -> Option<SymbolType> {
     if arena.kind_is_id(idx, arena.id_type_definition) {
         let definition = arena
             .by_field(idx, "type")
@@ -180,7 +187,10 @@ pub(in crate::extraction::code) fn classify_csharp(arena: &Arena, idx: u32) -> O
         Some(SymbolType::Enum)
     } else if arena.kind_is_any(
         idx,
-        &[arena.id_namespace_declaration, arena.id_file_scoped_namespace_declaration],
+        &[
+            arena.id_namespace_declaration,
+            arena.id_file_scoped_namespace_declaration,
+        ],
     ) {
         Some(SymbolType::Module)
     } else if arena.kind_is_any(
@@ -214,10 +224,12 @@ pub(in crate::extraction::code) fn classify_csharp(arena: &Arena, idx: u32) -> O
 }
 
 // Nodes without a matching symbol category remain unclassified.
-pub(in crate::extraction::code) fn classify_code_node(arena: &Arena, idx: u32) -> Option<SymbolType> {
+pub(in crate::extraction::code) fn classify_code_node(
+    arena: &Arena,
+    idx: u32,
+) -> Option<SymbolType> {
     if arena.kind_is_id(idx, arena.id_decorated_definition) {
-        inner_python_definition(arena, idx)
-            .and_then(|inner| classify_code_node(arena, inner))
+        inner_python_definition(arena, idx).and_then(|inner| classify_code_node(arena, inner))
     } else if arena.kind_is_any(
         idx,
         &[
@@ -244,7 +256,11 @@ pub(in crate::extraction::code) fn classify_code_node(arena: &Arena, idx: u32) -
         Some(SymbolType::Class)
     } else if arena.kind_is_any(
         idx,
-        &[arena.id_enum_declaration, arena.id_enum_item, arena.id_enum_specifier],
+        &[
+            arena.id_enum_declaration,
+            arena.id_enum_item,
+            arena.id_enum_specifier,
+        ],
     ) {
         Some(SymbolType::Enum)
     } else if arena.kind_is_any(

@@ -12,7 +12,9 @@ pub(super) fn walk_arena(
     ctx: &mut WalkContext,
 ) {
     let mut stack: Vec<WalkFrame> = Vec::new();
-    push_walk_frame(&mut stack, arena, adapter, source, 0, false, false, None, breadcrumb);
+    push_walk_frame(
+        &mut stack, arena, adapter, source, 0, false, false, None, breadcrumb,
+    );
     loop {
         let Some(frame) = stack.last() else { break };
         let frame_node = frame.node;
@@ -42,7 +44,9 @@ pub(super) fn walk_arena(
         // The file-scoped namespace declaration itself keeps the ambient
         // breadcrumb; restore the file stack when this child finishes.
         if arena.kind_is_id(child, arena.id_file_scoped_namespace_declaration) {
-            let saved_snapshot = stack.last().and_then(|frame| frame.saved_breadcrumb.clone());
+            let saved_snapshot = stack
+                .last()
+                .and_then(|frame| frame.saved_breadcrumb.clone());
             if let Some(saved) = saved_snapshot {
                 let file_stack = std::mem::take(breadcrumb);
                 breadcrumb.clone_from(&saved);
@@ -65,8 +69,7 @@ pub(super) fn walk_arena(
             crate::domain::Language::JavaScript | crate::domain::Language::TypeScript
         ) && scan_needed
         {
-            let exported = if arena.kind_is_id(child, arena.id_variable_declarator)
-                && ctx.in_export
+            let exported = if arena.kind_is_id(child, arena.id_variable_declarator) && ctx.in_export
             {
                 arena::exported_object_entities(adapter, arena, child)
             } else {
@@ -86,9 +89,7 @@ pub(super) fn walk_arena(
             (false, Vec::new())
         };
         let js_facts_elapsed = kind_started.elapsed();
-        profile.code_walk_js_facts = profile
-            .code_walk_js_facts
-            .saturating_add(js_facts_elapsed);
+        profile.code_walk_js_facts = profile.code_walk_js_facts.saturating_add(js_facts_elapsed);
         let is_scope = scan_needed && arena::is_scope(adapter, arena, child);
         let is_entity = scan_needed
             && arena::is_entity(
@@ -215,8 +216,7 @@ pub(super) fn walk_arena(
                 // metrics never sum beyond their parent.
                 let extractor_total = extractor_started.elapsed();
                 profile.code_walk_name = profile.code_walk_name.saturating_add(sub_name);
-                profile.code_walk_suffix =
-                    profile.code_walk_suffix.saturating_add(sub_suffix);
+                profile.code_walk_suffix = profile.code_walk_suffix.saturating_add(sub_suffix);
                 profile.code_walk_signature =
                     profile.code_walk_signature.saturating_add(sub_signature);
                 profile.code_walk_doc = profile.code_walk_doc.saturating_add(sub_doc);
@@ -224,7 +224,12 @@ pub(super) fn walk_arena(
                 profile.code_walk_extractors = profile
                     .code_walk_extractors
                     .saturating_add(extractor_total.saturating_sub(sub_total));
-                let _ = (&mut sub_name, &mut sub_suffix, &mut sub_signature, &mut sub_doc);
+                let _ = (
+                    &mut sub_name,
+                    &mut sub_suffix,
+                    &mut sub_signature,
+                    &mut sub_doc,
+                );
             }
         }
 
@@ -238,7 +243,17 @@ pub(super) fn walk_arena(
             }
             let target = arena::enter_scope_node(adapter, arena, child);
             let saved_ctx = enter_child_ctx(ctx, adapter, arena, source, frame_node, target);
-            push_walk_frame(&mut stack, arena, adapter, source, target, false, pushed, Some(saved_ctx), breadcrumb);
+            push_walk_frame(
+                &mut stack,
+                arena,
+                adapter,
+                source,
+                target,
+                false,
+                pushed,
+                Some(saved_ctx),
+                breadcrumb,
+            );
         } else if is_entity {
             // Entities that are not scopes (methods, functions) can still
             // contain nested entities (C# local functions, nested defs).
@@ -260,7 +275,17 @@ pub(super) fn walk_arena(
                 }
                 let target = arena::entity_descent_node(adapter, arena, child);
                 let saved_ctx = enter_child_ctx(ctx, adapter, arena, source, frame_node, target);
-                push_walk_frame(&mut stack, arena, adapter, source, target, true, pushed, Some(saved_ctx), breadcrumb);
+                push_walk_frame(
+                    &mut stack,
+                    arena,
+                    adapter,
+                    source,
+                    target,
+                    true,
+                    pushed,
+                    Some(saved_ctx),
+                    breadcrumb,
+                );
             } else if let Some(parent) = stack.last_mut()
                 && let Some(swapped) = parent.pending_swapped.take()
             {
@@ -268,16 +293,28 @@ pub(super) fn walk_arena(
             }
         } else {
             let saved_ctx = enter_child_ctx(ctx, adapter, arena, source, frame_node, child);
-            push_walk_frame(&mut stack, arena, adapter, source, child, frame_functions_only, false, Some(saved_ctx), breadcrumb);
+            push_walk_frame(
+                &mut stack,
+                arena,
+                adapter,
+                source,
+                child,
+                frame_functions_only,
+                false,
+                Some(saved_ctx),
+                breadcrumb,
+            );
         }
     }
 }
 
-
 /// Whole-declaration spans used to decide which C# source bytes are not covered.
 /// Field declarators and namespace name nodes are resolved entities; their
 /// enclosing declarations carry the actual source text.
-pub(super) fn csharp_coverage_ranges(entities: &[CodeEntity], arena: &Arena) -> Vec<(usize, usize)> {
+pub(super) fn csharp_coverage_ranges(
+    entities: &[CodeEntity],
+    arena: &Arena,
+) -> Vec<(usize, usize)> {
     let mut ranges = entities
         .iter()
         .map(|entity| {
@@ -479,4 +516,3 @@ pub(super) fn code_entity_metadata(entity: CodeEntity) -> EntityMetadata {
         language: Some(entity.language),
     })
 }
-

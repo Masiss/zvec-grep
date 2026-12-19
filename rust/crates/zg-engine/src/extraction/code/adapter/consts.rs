@@ -172,4 +172,3 @@ pub(super) const TYPESCRIPT: LanguageAdapter = LanguageAdapter {
         "module",
     ],
 };
-

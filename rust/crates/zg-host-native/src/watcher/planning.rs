@@ -1,5 +1,27 @@
 //! Watcher backend creation and directory planning (extracted from watcher.rs).
-use super::*;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use notify::{
+    Config as NotifyConfig, Event, EventKind, PollWatcher, RecommendedWatcher, RecursiveMode,
+    Watcher,
+    event::{ModifyKind, RenameMode},
+};
+use tokio::sync::{Notify, mpsc};
+
+use crate::{HostError, api::RootSpec};
+
+use super::{NativeWatcherConfig, WatcherEvent, WatcherObserver};
 
 pub(super) fn create_watcher(
     root: &RootSpec,
@@ -309,6 +331,5 @@ impl NativeWatcher {
 }
 
 /// Discover only traversable directories before asking the OS to allocate watches.
-
 mod directories;
 pub(super) use directories::*;

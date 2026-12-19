@@ -1,6 +1,10 @@
 use super::*;
 
-pub(in crate::extraction::code) fn extract_csharp_name(node: Node<'_>, source: &[u8], scan: &ChildScan<'_>) -> Option<String> {
+pub(in crate::extraction::code) fn extract_csharp_name(
+    node: Node<'_>,
+    source: &[u8],
+    scan: &ChildScan<'_>,
+) -> Option<String> {
     match node.kind() {
         "identifier" | "qualified_name"
             if node.parent().is_some_and(|parent| {
@@ -19,11 +23,16 @@ pub(in crate::extraction::code) fn extract_csharp_name(node: Node<'_>, source: &
             .by_field("type")
             .map(|target| format!("operator {}", text(target, source).trim())),
         "indexer_declaration" => Some("this".to_owned()),
-        _ => scan.by_field("name").map(|child| text(child, source).to_owned()),
+        _ => scan
+            .by_field("name")
+            .map(|child| text(child, source).to_owned()),
     }
 }
 
-pub(in crate::extraction::code) fn classify_csharp(node: Node<'_>, scan: &ChildScan<'_>) -> Option<SymbolType> {
+pub(in crate::extraction::code) fn classify_csharp(
+    node: Node<'_>,
+    scan: &ChildScan<'_>,
+) -> Option<SymbolType> {
     if matches!(node.kind(), "identifier" | "qualified_name")
         && node.parent().is_some_and(|parent| {
             matches!(
@@ -59,7 +68,11 @@ pub(in crate::extraction::code) fn classify_csharp(node: Node<'_>, scan: &ChildS
     })
 }
 
-pub(in crate::extraction::code) fn extract_csharp_signature(node: Node<'_>, source: &[u8], scan: &ChildScan<'_>) -> Option<String> {
+pub(in crate::extraction::code) fn extract_csharp_signature(
+    node: Node<'_>,
+    source: &[u8],
+    scan: &ChildScan<'_>,
+) -> Option<String> {
     if matches!(node.kind(), "identifier" | "qualified_name")
         && node.parent().is_some_and(|parent| {
             matches!(
@@ -72,12 +85,17 @@ pub(in crate::extraction::code) fn extract_csharp_signature(node: Node<'_>, sour
     }
     match node.kind() {
         "variable_declarator" => extract_csharp_field_signature(node, source),
-        "enum_member_declaration" => scan.by_field("name").map(|child| text(child, source).to_owned()),
+        "enum_member_declaration" => scan
+            .by_field("name")
+            .map(|child| text(child, source).to_owned()),
         _ => extract_generic_signature(node, source, Some(scan)),
     }
 }
 
-pub(in crate::extraction::code) fn extract_csharp_field_signature(node: Node<'_>, source: &[u8]) -> Option<String> {
+pub(in crate::extraction::code) fn extract_csharp_field_signature(
+    node: Node<'_>,
+    source: &[u8],
+) -> Option<String> {
     let name = field_text(node, "name", source)?;
     let declaration = node.parent()?;
     if declaration.kind() != "variable_declaration" {
@@ -106,4 +124,3 @@ pub(in crate::extraction::code) fn extract_csharp_field_signature(node: Node<'_>
     signature.push_str(&name);
     Some(signature)
 }
-

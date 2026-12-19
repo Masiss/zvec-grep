@@ -174,30 +174,6 @@ pub(crate) async fn read_source(
     Ok(source)
 }
 
-/// One host `read_batch` call for a whole window of files, instead of one
-/// call per file. The native scanner serializes on a single slot and reads
-/// sequentially inside the batch (zg-host-native `read_batch_sync`), so
-/// batching does not parallelize I/O; it only removes the per-file host
-/// boundary (slot acquire, control check, blocking-task spawn). Sources are
-/// returned in request order. The host batch is all-or-nothing: one unreadable
-/// file fails the whole call, so callers that need per-file failure isolation
-/// fall back to per-file reads on batch error.
-pub(crate) async fn read_sources_batch(
-    scanner: &dyn WorkspaceScannerPort,
-    control: &TaskControl,
-    files: &[DiscoveredFile],
-) -> Result<Vec<HostSource>, EngineError> {
-    scanner
-        .read_batch(
-            &ReadBatchRequest {
-                files: files.to_vec(),
-            },
-            control,
-        )
-        .await
-        .map_err(map_host_error)
-}
-
 /// Identity + fingerprint + size validation of one read source against the
 /// discovered file it was requested for (the checks `read_source` has always
 /// applied to its single-file read).
@@ -205,13 +181,29 @@ pub(crate) fn validate_source_for(
     file: &DiscoveredFile,
     source: &HostSource,
 ) -> Result<(), EngineError> {
-    if source.root != file.root || source.relative_path != file.relative_path {
+    validate_source_parts(
+        file,
+        &source.root,
+        &source.relative_path,
+        &source.source_fingerprint,
+        source.bytes.len(),
+    )
+}
+
+pub(crate) fn validate_source_parts(
+    file: &DiscoveredFile,
+    source_root: &Path,
+    source_relative_path: &Path,
+    source_fingerprint: &str,
+    source_bytes: usize,
+) -> Result<(), EngineError> {
+    if source_root != file.root || source_relative_path != file.relative_path {
         return Err(EngineError::internal(
             "native scanner returned bytes for a different source file",
         ));
     }
-    if source.source_fingerprint != file.source_fingerprint
-        || u64::try_from(source.bytes.len()).ok() != Some(file.size_bytes)
+    if source_fingerprint != file.source_fingerprint
+        || u64::try_from(source_bytes).ok() != Some(file.size_bytes)
     {
         return Err(EngineError::resource_busy(format!(
             "source changed while being read: {}",
@@ -350,7 +342,11 @@ impl ChangeScope {
         }
     }
 
-    pub(crate) fn filter_scanned(&self, workspace_root: &Path, files: Vec<ScannedFile>) -> Vec<ScannedFile> {
+    pub(crate) fn filter_scanned(
+        &self,
+        workspace_root: &Path,
+        files: Vec<ScannedFile>,
+    ) -> Vec<ScannedFile> {
         files
             .into_iter()
             .filter(|file| self.contains(&workspace_root.join(&file.relative_path)))
@@ -362,9 +358,7 @@ pub(crate) fn task_control(signal: Option<CancellationToken>) -> TaskControl {
     TaskControl::new(signal.unwrap_or_default())
 }
 
-pub(crate) fn throw_if_cancelled(
-    signal: Option<&CancellationToken>,
-) -> Result<(), EngineError> {
+pub(crate) fn throw_if_cancelled(signal: Option<&CancellationToken>) -> Result<(), EngineError> {
     if signal.is_some_and(CancellationToken::is_cancelled) {
         Err(EngineError::cancelled("indexing was cancelled"))
     } else {
@@ -401,7 +395,11 @@ pub(crate) fn map_host_error(error: HostError) -> EngineError {
     }
 }
 
-pub(crate) fn host_engine_error(code: &'static str, message: String, origin: HostErrorSite) -> EngineError {
+pub(crate) fn host_engine_error(
+    code: &'static str,
+    message: String,
+    origin: HostErrorSite,
+) -> EngineError {
     EngineError::new_at(
         code,
         message,
@@ -409,17 +407,17 @@ pub(crate) fn host_engine_error(code: &'static str, message: String, origin: Hos
     )
 }
 
-/// Two metric channels with different semantics, kept apart so a consumer never
-/// has to know per-name conventions.
+/// Timing, last-observed value, and explicit high-water metric channels.
 ///
-/// `timings` are durations (microseconds) with an optional event count; they are
-/// always summed across passes. `counters` are values (bytes, entities, outcomes)
-/// reported as they are; a zero-duration timing used to stand in for them, which
-/// made a byte count indistinguishable from a fast stage.
+/// `timings` are durations (microseconds) with an optional event count and are
+/// summed across passes. `counters` retain last-observed values; `peak_counters`
+/// retain maxima for metrics whose names explicitly say `peak`. Keeping these
+/// semantics separate avoids per-name aggregation conventions.
 #[derive(Default)]
 pub(crate) struct Metrics {
     pub(crate) timings: Vec<TimingEntry>,
     pub(crate) counters: Vec<CounterEntry>,
+    pub(crate) peak_counters: Vec<CounterEntry>,
 }
 
 impl Metrics {
@@ -442,8 +440,9 @@ impl Metrics {
     pub(crate) fn merge(&mut self, other: Metrics) {
         for entry in other.timings {
             if let Some(current) = self.timings.iter_mut().find(|item| item.name == entry.name) {
-                current.duration_micros =
-                    current.duration_micros.saturating_add(entry.duration_micros);
+                current.duration_micros = current
+                    .duration_micros
+                    .saturating_add(entry.duration_micros);
                 current.count = Some(
                     current
                         .count
@@ -465,6 +464,39 @@ impl Metrics {
                 self.counters.push(counter);
             }
         }
+        for counter in other.peak_counters {
+            if let Some(current) = self
+                .peak_counters
+                .iter_mut()
+                .find(|item| item.name == counter.name)
+            {
+                current.value = current.value.max(counter.value);
+            } else {
+                self.peak_counters.push(counter);
+            }
+        }
+    }
+
+    /// Records a high-water value across this accumulator and any later merges.
+    pub(crate) fn measure_peak(&mut self, name: &str, value: u64) {
+        if let Some(entry) = self
+            .peak_counters
+            .iter_mut()
+            .find(|entry| entry.name == name)
+        {
+            entry.value = entry.value.max(value);
+        } else {
+            self.peak_counters.push(CounterEntry {
+                name: name.to_owned(),
+                value,
+            });
+        }
+    }
+
+    pub(crate) fn into_profile(self) -> (Vec<TimingEntry>, Vec<CounterEntry>) {
+        let mut counters = self.counters;
+        counters.extend(self.peak_counters);
+        (self.timings, counters)
     }
 
     /// Records a value, not a duration. Later reports for the same name replace
@@ -481,3 +513,31 @@ impl Metrics {
     }
 }
 
+#[cfg(test)]
+mod metrics_tests {
+    use super::Metrics;
+
+    #[test]
+    fn peak_counters_keep_the_maximum_across_merges() {
+        let mut first = Metrics::default();
+        first.measure("last_value", 10);
+        first.measure_peak("peak_value", 100);
+
+        let mut second = Metrics::default();
+        second.measure("last_value", 20);
+        second.measure_peak("peak_value", 40);
+        second.measure_peak("other_peak", 60);
+        first.merge(second);
+
+        let (_, counters) = first.into_profile();
+        let value = |name: &str| {
+            counters
+                .iter()
+                .find(|counter| counter.name == name)
+                .map(|counter| counter.value)
+        };
+        assert_eq!(value("last_value"), Some(20));
+        assert_eq!(value("peak_value"), Some(100));
+        assert_eq!(value("other_peak"), Some(60));
+    }
+}

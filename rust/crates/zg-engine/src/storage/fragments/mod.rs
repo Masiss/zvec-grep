@@ -74,8 +74,9 @@ use super::{
     },
     zvec::{
         WRITE_BATCH, collect_entity_ids, collect_string_ids, corrupt, create_collection_with_wal,
-        delete_keys, doc_key, fetch_map, jieba_dict_dir, native, open_fragment_collection_with_wal,
-        quote, scalar, segment_cap_docs, string_field, u32_field, write_docs,
+        delete_keys, doc_key, fetch_map, jieba_dict_dir, native, open_collection_with_staging,
+        open_fragment_collection_with_staging, open_fragment_collection_with_wal, quote, scalar,
+        segment_cap_docs, string_field, u32_field, write_docs,
     },
 };
 use crate::{
@@ -96,6 +97,7 @@ pub(super) struct Fragments {
     read_only: bool,
     segment_max_docs: u64,
     enable_wal: bool,
+    staging_root: Option<PathBuf>,
     optimize_hook: Arc<OptimizeHook>,
     /// Native collections are opened on first use. A no-op indexing pass must
     /// not pay the vector/FTS index initialization cost (measured at ~330 ms
@@ -118,6 +120,7 @@ impl Fragments {
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
             true,
+            None,
             Arc::new(OptimizeHook::default()),
         )
     }
@@ -128,6 +131,7 @@ impl Fragments {
         read_only: bool,
         segment_max_docs: u64,
         enable_wal: bool,
+        staging_root: Option<&Path>,
         optimize_hook: Arc<OptimizeHook>,
     ) -> EngineResult<Self> {
         let mut names = BTreeSet::new();
@@ -150,6 +154,7 @@ impl Fragments {
             read_only,
             segment_max_docs,
             enable_wal,
+            staging_root: staging_root.map(Path::to_path_buf),
             optimize_hook,
             indexes: OnceLock::new(),
         };
@@ -188,6 +193,13 @@ impl Fragments {
         self.ensure_indexes().map(|_| ())
     }
 
+    pub(super) fn finish_staging(&self) -> EngineResult<()> {
+        for collection in self.ensure_indexes()?.values() {
+            native(collection.finish_staging(), "finish fragment staging")?;
+        }
+        Ok(())
+    }
+
     fn ensure_indexes(&self) -> EngineResult<&BTreeMap<String, Arc<Collection>>> {
         if let Some(indexes) = self.indexes.get() {
             return Ok(indexes);
@@ -209,7 +221,18 @@ impl Fragments {
             };
             let name = fragment_collection_name(embedding);
             let path = self.root.join(&name);
-            let collection = if crate::utils::directory_exists(&path)? {
+            let collection = if let Some(staging_root) = &self.staging_root {
+                if crate::utils::directory_exists(&path)? {
+                    open_fragment_collection_with_staging(&path, staging_root)?
+                } else {
+                    open_collection_with_staging(
+                        &path,
+                        fragments_schema(dimension, metric)?,
+                        self.segment_max_docs,
+                        staging_root,
+                    )?
+                }
+            } else if crate::utils::directory_exists(&path)? {
                 open_fragment_collection_with_wal(&path, self.read_only, self.enable_wal)?
             } else {
                 create_collection_with_wal(
@@ -225,7 +248,6 @@ impl Fragments {
         let _ = self.indexes.set(indexes);
         Ok(self.indexes.get().expect("initialized"))
     }
-
 }
 
 mod helpers;

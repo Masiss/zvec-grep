@@ -40,7 +40,6 @@ pub(crate) enum StoreMode {
     BulkIngestion,
 }
 
-
 // Cross-table writes stay under the store's single writer lock.
 pub(super) fn replace_file(
     state: &mut StoreState,
@@ -163,7 +162,10 @@ pub(super) fn replace_file(
     state.files.put(file, &directories)
 }
 
-pub(super) fn invalidation_entity_ids(state: &StoreState, file_id: FileId) -> EngineResult<Vec<String>> {
+pub(super) fn invalidation_entity_ids(
+    state: &StoreState,
+    file_id: FileId,
+) -> EngineResult<Vec<String>> {
     #[cfg(feature = "graph")]
     {
         let Some(graph) = state.graph.as_ref() else {
@@ -486,4 +488,3 @@ pub(super) fn now_epoch_ms() -> EngineResult<u64> {
         .and_then(|value| u64::try_from(value.as_millis()).ok())
         .ok_or_else(|| EngineError::internal("system clock cannot represent the index timestamp"))
 }
-

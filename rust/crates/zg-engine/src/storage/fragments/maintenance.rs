@@ -48,7 +48,9 @@ impl Fragments {
     }
 
     /// Plans for every opened fragment collection (one per embedding model).
-    pub(in crate::storage) fn plans(&self) -> EngineResult<Vec<(String, zg_zvec_fp16::MaintenancePlan, u64)>> {
+    pub(in crate::storage) fn plans(
+        &self,
+    ) -> EngineResult<Vec<(String, zg_zvec_fp16::MaintenancePlan, u64)>> {
         let indexes = self.ensure_indexes()?;
         let mut plans = Vec::with_capacity(indexes.len());
         for name in indexes.keys() {

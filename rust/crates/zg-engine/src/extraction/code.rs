@@ -34,10 +34,9 @@ thread_local! {
 fn take_pooled_parser(format: FileFormat, jsx: bool) -> Parser {
     PARSER_POOL.with(|pool| {
         let mut pool = pool.borrow_mut();
-        if let Some(pos) = pool
-            .iter()
-            .position(|(pooled_format, pooled_jsx, _)| *pooled_format == format && *pooled_jsx == jsx)
-        {
+        if let Some(pos) = pool.iter().position(|(pooled_format, pooled_jsx, _)| {
+            *pooled_format == format && *pooled_jsx == jsx
+        }) {
             pool.swap_remove(pos).2
         } else {
             Parser::new()
@@ -158,7 +157,7 @@ fn extract_code(
     // the other failures. MISSING-only trees (e.g. a semicolon inserted
     // at EOF) carry no fabricated entities and are still extracted.
     // Collect+DP time is charged inside code_ast_walk.
-    let arena = match Arena::collect(tree.root_node(), adapter) {
+    let arena = match Arena::collect(tree.root_node(), adapter, profile) {
         Ok(arena) => arena,
         Err(CollectError::HasError) => {
             profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
@@ -172,6 +171,7 @@ fn extract_code(
     };
     let mut root_breadcrumb: Vec<String> = Vec::new();
     let mut walk_ctx = WalkContext::default();
+    let extraction_walk_started = Instant::now();
     walk_arena(
         &arena,
         adapter,
@@ -181,6 +181,9 @@ fn extract_code(
         profile,
         &mut walk_ctx,
     );
+    profile.extraction_walk = profile
+        .extraction_walk
+        .saturating_add(extraction_walk_started.elapsed());
     profile.code_ast_walk = profile.code_ast_walk.saturating_add(walk_started.elapsed());
     profile.code_ast_walk_calls = profile.code_ast_walk_calls.saturating_add(1);
     profile.record_temporary_capacity(code_entity_capacity_bytes(&entities, entities.capacity()));
@@ -332,7 +335,8 @@ fn enter_child_ctx(
         saved_exported = Some(std::mem::replace(&mut ctx.exported_name, new_val));
     }
     if arena::adapter_is_doc_wrapper(adapter, arena, target) {
-        ctx.doc_stack.push(Some(arena::preceding_doc(adapter, arena, target, source)));
+        ctx.doc_stack
+            .push(Some(arena::preceding_doc(adapter, arena, target, source)));
     } else {
         ctx.doc_stack.push(None);
     }
@@ -383,22 +387,22 @@ fn push_walk_frame(
     // declaration standalone).
     let file_namespace = (adapter.language() == crate::domain::Language::CSharp
         && arena.kind_is_id(target, arena.id_compilation_unit))
-        .then(|| {
-            let mut found = None;
-            let mut child = arena.first_named_child(target);
-            while child != MAX_IDX {
-                if arena.kind_is_id(child, arena.id_file_scoped_namespace_declaration) {
-                    if let Some(name) = arena.by_field(child, "name") {
-                        found = Some(arena.text(name, source).trim().to_owned());
-                        break;
-                    }
+    .then(|| {
+        let mut found = None;
+        let mut child = arena.first_named_child(target);
+        while child != MAX_IDX {
+            if arena.kind_is_id(child, arena.id_file_scoped_namespace_declaration) {
+                if let Some(name) = arena.by_field(child, "name") {
+                    found = Some(arena.text(name, source).trim().to_owned());
+                    break;
                 }
-                child = arena.next_named_sibling(child);
             }
-            found
-        })
-        .flatten()
-        .filter(|name| !name.is_empty());
+            child = arena.next_named_sibling(child);
+        }
+        found
+    })
+    .flatten()
+    .filter(|name| !name.is_empty());
     let saved_breadcrumb = file_namespace.map(|name| {
         let saved = std::mem::take(breadcrumb);
         breadcrumb.push(name);
@@ -425,4 +429,3 @@ use script_blocks::*;
 
 #[cfg(test)]
 mod tests;
-

@@ -1,0 +1,632 @@
+--- a/src/include/zvec/db/doc.h
++++ b/src/include/zvec/db/doc.h
+@@ -144,6 +144,67 @@
+     return false;
+   }
+ 
++  // Transient lexical grouping hint computed by the embedding duplicate
++  // planner. Native FTS preparation still verifies exact text equality before
++  // sharing a grouped representation.
++  struct FtsSourceHint {
++    std::string source_key;
++    uint64_t start_offset{0};
++    uint64_t end_offset{0};
++  };
++
++  void set_fts_group_key(const std::string &field_name,
++                         const std::string &group_key) {
++    for (auto &entry : fts_group_keys_) {
++      if (entry.first == field_name) {
++        entry.second = group_key;
++        return;
++      }
++    }
++    fts_group_keys_.emplace_back(field_name, group_key);
++  }
++
++  bool fts_group_key(const std::string &field_name,
++                     const std::string **group_key) const {
++    for (const auto &entry : fts_group_keys_) {
++      if (entry.first == field_name) {
++        if (group_key) {
++          *group_key = &entry.second;
++        }
++        return true;
++      }
++    }
++    return false;
++  }
++
++  void set_fts_source_span(const std::string &field_name,
++                           const std::string &source_key,
++                           uint64_t start_offset, uint64_t end_offset) {
++    for (auto &entry : fts_source_spans_) {
++      if (entry.first == field_name) {
++        entry.second =
++            FtsSourceHint{source_key, start_offset, end_offset};
++        return;
++      }
++    }
++    fts_source_spans_.emplace_back(
++        field_name, FtsSourceHint{source_key, start_offset, end_offset});
++  }
++
++  bool fts_source_span(const std::string &field_name,
++                       const std::string **source_key,
++                       uint64_t *start_offset, uint64_t *end_offset) const {
++    for (const auto &entry : fts_source_spans_) {
++      if (entry.first == field_name) {
++        if (source_key) *source_key = &entry.second.source_key;
++        if (start_offset) *start_offset = entry.second.start_offset;
++        if (end_offset) *end_offset = entry.second.end_offset;
++        return true;
++      }
++    }
++    return false;
++  }
++
+   // Check if field exists
+   bool has(const std::string &field_name) const {
+     return fields_.find(field_name) != fields_.end();
+@@ -387,6 +448,8 @@
+ 
+   std::unordered_map<std::string, Value> fields_;
+   std::vector<std::pair<std::string, size_t>> fts_prefix_lengths_;
++  std::vector<std::pair<std::string, std::string>> fts_group_keys_;
++  std::vector<std::pair<std::string, FtsSourceHint>> fts_source_spans_;
+ };
+ 
+ ZVEC_API std::string get_value_type_name(const Doc::Value &value,
+--- a/src/include/zvec/c_api.h
++++ b/src/include/zvec/c_api.h
+@@ -4145,6 +4145,26 @@
+     zvec_doc_t *doc, const char *field_name, size_t prefix_bytes);
+ 
+ /**
++ * @brief Record a transient FTS duplicate-group key on an in-memory Doc.
++ *
++ * The key is not persisted. Native preparation uses it only to share a grouped
++ * representation for rows whose lexical text is verified byte-identical.
++ */
++ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_doc_set_fts_group_key(
++    zvec_doc_t *doc, const char *field_name, const char *group_key);
++
++/**
++ * @brief Record a transient FTS source span on an in-memory Doc.
++ *
++ * The group/source key identifies related source slices and the half-open byte
++ * span locates this Doc's content inside that source. Used only for
++ * source-aware tokenization within one staging batch; never persisted.
++ */
++ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_doc_set_fts_source_span(
++    zvec_doc_t *doc, const char *field_name, const char *source_key,
++    uint64_t start_offset, uint64_t end_offset);
++
++/**
+  * @brief Add field to document by structure
+  *
+  * @param doc Document object pointer
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -3622,6 +3622,34 @@
+       return ZVEC_OK;)
+ }
+ 
++zvec_error_code_t zvec_doc_set_fts_group_key(
++    zvec_doc_t *doc, const char *field_name, const char *group_key) {
++  if (!doc || !field_name || !group_key) {
++    set_last_error("Invalid arguments: null pointer");
++    return ZVEC_ERROR_INVALID_ARGUMENT;
++  }
++  ZVEC_TRY_RETURN_ERROR(
++      "Failed to set FTS group key",
++      auto *doc_ptr = reinterpret_cast<zvec::Doc *>(doc);
++      doc_ptr->set_fts_group_key(field_name, group_key);
++      return ZVEC_OK;)
++}
++
++zvec_error_code_t zvec_doc_set_fts_source_span(
++    zvec_doc_t *doc, const char *field_name, const char *source_key,
++    uint64_t start_offset, uint64_t end_offset) {
++  if (!doc || !field_name || !source_key || start_offset > end_offset) {
++    set_last_error("Invalid arguments: invalid FTS source span");
++    return ZVEC_ERROR_INVALID_ARGUMENT;
++  }
++  ZVEC_TRY_RETURN_ERROR(
++      "Failed to set FTS source span",
++      auto *doc_ptr = reinterpret_cast<zvec::Doc *>(doc);
++      doc_ptr->set_fts_source_span(field_name, source_key, start_offset,
++                                   end_offset);
++      return ZVEC_OK;)
++}
++
+ zvec_error_code_t zvec_doc_add_field_by_struct(zvec_doc_t *doc,
+                                            const zvec_doc_field_t *field) {
+   if (!doc || !field) {
+--- a/src/binding/c/exported_symbols.lds
++++ b/src/binding/c/exported_symbols.lds
+@@ -114,7 +114,9 @@
+     zvec_doc_add_field_by_struct;
+     zvec_doc_add_field_by_value;
+     zvec_doc_add_string_parts;
++    zvec_doc_set_fts_group_key;
+     zvec_doc_set_fts_prefix_length;
++    zvec_doc_set_fts_source_span;
+     zvec_doc_clear;
+     zvec_doc_create;
+     zvec_doc_deserialize;
+--- a/src/binding/c/exported_symbols.txt
++++ b/src/binding/c/exported_symbols.txt
+@@ -109,7 +109,9 @@
+ _zvec_doc_add_field_by_struct
+ _zvec_doc_add_field_by_value
+ _zvec_doc_add_string_parts
++_zvec_doc_set_fts_group_key
+ _zvec_doc_set_fts_prefix_length
++_zvec_doc_set_fts_source_span
+ _zvec_doc_clear
+ _zvec_doc_create
+ _zvec_doc_deserialize
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -577,6 +577,276 @@
+   }
+ }
+ 
++
++// Source-aware token reuse for overlapping content slices. A cache holds one
++// tokenization of the reconstructed source component; each fragment only
++// re-tokenizes partial boundary lines, while complete lines inside its slice
++// take their tokens from the shared source tokenization. This is valid only
++// for the tokenizer pipelines whose newline byte is a hard token boundary
++// (`preserves_newline_boundary`).
++struct FtsOverlapTokenCache {
++  std::string source;
++  uint64_t union_start{0};
++  uint64_t union_end{0};
++  std::vector<fts::Token> tokens;
++  // Half-open byte segments covering each line, including its trailing newline
++  // when present.
++  std::vector<std::pair<size_t, size_t>> line_segments;
++  size_t storage_bytes{0};
++};
++
++struct FtsOverlapDocInfo {
++  size_t doc_index{0};
++  size_t content_offset{0};
++  uint64_t source_start{0};
++  uint64_t source_end{0};
++};
++
++bool build_fts_overlap_tokens(const FtsOverlapTokenCache &cache,
++                              uint64_t source_start, uint64_t source_end,
++                              const fts::TokenizerPipeline &pipeline,
++                              std::vector<fts::Token> *out_tokens) {
++  out_tokens->clear();
++  if (source_start > source_end || source_end > cache.source.size()) {
++    return false;
++  }
++  const size_t slice_start = static_cast<size_t>(source_start);
++  const size_t slice_end = static_cast<size_t>(source_end);
++  if (slice_start == slice_end) {
++    return false;
++  }
++  bool found_full = false;
++  size_t first_full = 0;
++  size_t last_full_end = 0;
++  for (const auto &segment : cache.line_segments) {
++    if (segment.first >= slice_start && segment.second <= slice_end) {
++      if (!found_full) {
++        first_full = segment.first;
++        found_full = true;
++      }
++      last_full_end = segment.second;
++    }
++  }
++  if (!found_full) {
++    return false;
++  }
++  uint32_t next_position = 0;
++  if (first_full > slice_start) {
++    std::vector<fts::Token> prefix_tokens =
++        pipeline.process(cache.source.substr(slice_start,
++                                             first_full - slice_start));
++    for (auto &token : prefix_tokens) {
++      token.position = next_position++;
++    }
++    out_tokens->insert(out_tokens->end(),
++                       std::make_move_iterator(prefix_tokens.begin()),
++                       std::make_move_iterator(prefix_tokens.end()));
++  }
++  for (const auto &token : cache.tokens) {
++    if (token.offset < first_full || token.offset >= last_full_end) {
++      continue;
++    }
++    fts::Token prepared;
++    prepared.text = token.text;
++    prepared.offset = static_cast<uint32_t>(token.offset - slice_start);
++    prepared.position = next_position++;
++    out_tokens->push_back(std::move(prepared));
++  }
++  if (slice_end > last_full_end) {
++    std::vector<fts::Token> suffix_tokens =
++        pipeline.process(cache.source.substr(last_full_end,
++                                             slice_end - last_full_end));
++    for (auto &token : suffix_tokens) {
++      token.offset = static_cast<uint32_t>(
++          token.offset + (last_full_end - slice_start));
++      token.position = next_position++;
++      out_tokens->push_back(std::move(token));
++    }
++  }
++  return true;
++}
++
++// Builds bounded source-overlap caches for one FTS field in this staging
++// batch. Documents without a Rust-provided source span, with mismatched bytes,
++// with non-newline-boundary pipelines, or beyond the staging preparation budget
++// fall back to independent tokenization unchanged.
++void prepare_fts_overlap_caches(
++    const std::vector<Doc> &docs, const std::string &field_name,
++    const fts::TokenizerPipeline &pipeline, size_t *prepared_bytes,
++    size_t *cache_bytes,
++    std::vector<std::shared_ptr<FtsOverlapTokenCache>> *doc_caches) {
++  if (!pipeline.preserves_newline_boundary()) {
++    return;
++  }
++  std::unordered_map<std::string, std::vector<FtsOverlapDocInfo>> groups;
++  for (size_t i = 0; i < docs.size(); ++i) {
++    const std::string *source_key = nullptr;
++    uint64_t source_start = 0;
++    uint64_t source_end = 0;
++    if (!docs[i].fts_source_span(field_name, &source_key, &source_start,
++                                 &source_end) ||
++        !source_key || source_key->empty() || source_end <= source_start) {
++      continue;
++    }
++    const std::string *text =
++        docs[i].get_ref_ptr<std::string>(field_name);
++    if (!text || text->size() > kStagingFtsMaxTextBytes) {
++      continue;
++    }
++    size_t prefix_len = 0;
++    const bool has_meta_prefix =
++        docs[i].fts_prefix_length(field_name, &prefix_len) &&
++        prefix_len > 0 && prefix_len < text->size() &&
++        (*text)[prefix_len - 1] == '\n';
++    size_t content_offset = 0;
++    if (has_meta_prefix) {
++      content_offset = prefix_len;
++    } else if (docs[i].fts_prefix_length(field_name, &prefix_len) &&
++               prefix_len > 0) {
++      // A metadata prefix is present but not at a proven newline boundary.
++      continue;
++    }
++    const uint64_t span_len = source_end - source_start;
++    if (span_len > text->size() - content_offset) {
++      continue;
++    }
++    const size_t trailing = text->size() - content_offset -
++                            static_cast<size_t>(span_len);
++    if (trailing > 1 ||
++        (trailing == 1 &&
++         (*text)[content_offset + static_cast<size_t>(span_len)] != '\n')) {
++      continue;
++    }
++    groups[*source_key].push_back(FtsOverlapDocInfo{
++        i, content_offset, source_start, source_end});
++  }
++  for (auto &[source_key, infos] : groups) {
++    if (infos.size() < 2) {
++      continue;
++    }
++    std::sort(infos.begin(), infos.end(),
++              [](const FtsOverlapDocInfo &left,
++                 const FtsOverlapDocInfo &right) {
++                if (left.source_start != right.source_start) {
++                  return left.source_start < right.source_start;
++                }
++                if (left.source_end != right.source_end) {
++                  return left.source_end < right.source_end;
++                }
++                return left.doc_index < right.doc_index;
++              });
++    size_t component_begin = 0;
++    while (component_begin < infos.size()) {
++      size_t component_end = component_begin + 1;
++      uint64_t union_end = infos[component_begin].source_end;
++      while (component_end < infos.size() &&
++             infos[component_end].source_start < union_end) {
++        union_end = std::max(union_end, infos[component_end].source_end);
++        ++component_end;
++      }
++      if (component_end - component_begin >= 2) {
++        const auto &first = infos[component_begin];
++        const std::string *first_text =
++            docs[first.doc_index].get_ref_ptr<std::string>(field_name);
++        const size_t first_len = static_cast<size_t>(
++            first.source_end - first.source_start);
++        if (first_text) {
++          std::string union_text(
++              first_text->data() + first.content_offset, first_len);
++          uint64_t current_end = first.source_end;
++          bool overlap_any = false;
++          bool valid = true;
++          for (size_t k = component_begin + 1; k < component_end; ++k) {
++            const auto &info = infos[k];
++            const std::string *text =
++                docs[info.doc_index].get_ref_ptr<std::string>(field_name);
++            const size_t len = static_cast<size_t>(
++                info.source_end - info.source_start);
++            if (!text) {
++              valid = false;
++              break;
++            }
++            const char *content = text->data() + info.content_offset;
++            if (info.source_start < current_end) {
++              const uint64_t union_start =
++                  current_end - static_cast<uint64_t>(union_text.size());
++              const size_t verify_off =
++                  static_cast<size_t>(info.source_start - union_start);
++              const bool extends = info.source_end > current_end;
++              const size_t check_len =
++                  extends ? static_cast<size_t>(current_end - info.source_start)
++                          : len;
++              if (check_len > len || verify_off > union_text.size() ||
++                  union_text.size() - verify_off < check_len ||
++                  union_text.compare(verify_off, check_len, content,
++                                     check_len) != 0) {
++                valid = false;
++                break;
++              }
++              overlap_any = true;
++              if (extends) {
++                union_text.append(content + check_len, len - check_len);
++                current_end = info.source_end;
++              }
++            } else {
++              valid = false;
++              break;
++            }
++            if (union_text.size() > (1U << 20)) {
++              valid = false;
++              break;
++            }
++          }
++          if (valid && overlap_any && !union_text.empty()) {
++            const size_t rough_bytes =
++                union_text.size() * 24U + 4096U;
++            if (!exceeds_preparation_budget(*prepared_bytes,
++                                             *cache_bytes + rough_bytes)) {
++              std::vector<fts::Token> union_tokens;
++              {
++                native_write_profile::Timer timer(
++                    native_write_profile::Stage::kFtsTokenize);
++                union_tokens = pipeline.process(union_text);
++              }
++              auto cache = std::make_shared<FtsOverlapTokenCache>();
++              cache->source = std::move(union_text);
++              cache->union_start = first.source_start;
++              cache->union_end = current_end;
++              cache->tokens = std::move(union_tokens);
++              size_t line_start = 0;
++              for (size_t pos = 0; pos < cache->source.size(); ++pos) {
++                if (cache->source[pos] == '\n') {
++                  cache->line_segments.emplace_back(line_start, pos + 1);
++                  line_start = pos + 1;
++                }
++              }
++              if (line_start < cache->source.size()) {
++                cache->line_segments.emplace_back(line_start,
++                                                  cache->source.size());
++              }
++              size_t stored = sizeof(FtsOverlapTokenCache) + 64U +
++                              cache->source.capacity() +
++                              estimate_prepared_fts_bytes(cache->tokens) +
++                              cache->line_segments.capacity() *
++                                  sizeof(std::pair<size_t, size_t>);
++              cache->storage_bytes = stored;
++              if (!exceeds_preparation_budget(*prepared_bytes,
++                                               *cache_bytes + stored)) {
++                *prepared_bytes += stored;
++                *cache_bytes += stored;
++                for (size_t k = component_begin; k < component_end; ++k) {
++                  (*doc_caches)[infos[k].doc_index] = cache;
++                }
++              }
++            }
++          }
++        }
++      }
++      component_begin = component_end;
++    }
++  }
++}
++
+ PreparedStagingBatch prepare_staging_batch(const CollectionSchema::Ptr &schema,
+                                            const std::vector<Doc> &docs) {
+   PreparedStagingBatch prepared;
+@@ -603,9 +873,17 @@
+       field_batch.rows.resize(docs.size());
+       prepared_bytes += docs.size() * sizeof(fts::PreparedFtsValue);
+       std::vector<uint32_t> order;
+-      std::unordered_map<size_t, std::vector<uint32_t>> grouped_text_cache;
++      // Duplicate detection/planning lives in Rust and reuses the embedding
++      // input fingerprint. Native only holds the local grouped representation
++      // for a key within this staging batch and verifies exact text bytes.
++      std::unordered_map<std::string, std::vector<uint32_t>> grouped_text_cache;
+       std::unordered_map<size_t, std::vector<FtsMetaCacheEntry>> meta_cache;
+       size_t meta_cache_bytes = 0;
++      std::vector<std::shared_ptr<FtsOverlapTokenCache>> overlap_doc_caches(
++          docs.size());
++      size_t overlap_cache_bytes = 0;
++      prepare_fts_overlap_caches(docs, field->name(), *pipeline, &prepared_bytes,
++                                 &overlap_cache_bytes, &overlap_doc_caches);
+       for (size_t i = 0; i < docs.size(); ++i) {
+         auto &row = field_batch.rows[i];
+         const std::string *text =
+@@ -620,42 +898,47 @@
+               native_write_profile::Counter::kFtsUnpreparedRows);
+           continue;
+         }
+-        const size_t text_hash = std::hash<std::string_view>{}(*text);
++        const std::string *fts_group_key = nullptr;
++        const bool has_group_key =
++            docs[i].fts_group_key(field->name(), &fts_group_key) &&
++            fts_group_key && !fts_group_key->empty();
+         bool reused_grouped = false;
+-        auto cache_it = grouped_text_cache.find(text_hash);
+-        if (cache_it != grouped_text_cache.end()) {
+-          for (const uint32_t candidate_index : cache_it->second) {
+-            const std::string *candidate_text =
+-                docs[candidate_index].get_ref_ptr<std::string>(field->name());
+-            if (!candidate_text || *candidate_text != *text) {
+-              continue;
+-            }
+-            auto &candidate = field_batch.rows[candidate_index];
+-            if (!candidate.prepared || !candidate.grouped ||
+-                !candidate.has_value) {
+-              continue;
+-            }
+-            if (!candidate.shared_grouped) {
+-              constexpr size_t kSharedGroupedOverhead =
+-                  sizeof(fts::PreparedFtsGrouped) + 64U;
+-              if (exceeds_preparation_budget(prepared_bytes,
+-                                             kSharedGroupedOverhead)) {
+-                break;
++        if (has_group_key) {
++          auto cache_it = grouped_text_cache.find(*fts_group_key);
++          if (cache_it != grouped_text_cache.end()) {
++            for (const uint32_t candidate_index : cache_it->second) {
++              const std::string *candidate_text =
++                  docs[candidate_index].get_ref_ptr<std::string>(field->name());
++              if (!candidate_text || *candidate_text != *text) {
++                continue;
++              }
++              auto &candidate = field_batch.rows[candidate_index];
++              if (!candidate.prepared || !candidate.grouped ||
++                  !candidate.has_value) {
++                continue;
+               }
+-              auto shared = std::make_shared<fts::PreparedFtsGrouped>();
+-              shared->doc_length = candidate.doc_length;
+-              shared->terms = std::move(candidate.terms);
+-              shared->positions = std::move(candidate.positions);
+-              candidate.shared_grouped = std::move(shared);
+-              prepared_bytes += kSharedGroupedOverhead;
++              if (!candidate.shared_grouped) {
++                constexpr size_t kSharedGroupedOverhead =
++                    sizeof(fts::PreparedFtsGrouped) + 64U;
++                if (exceeds_preparation_budget(prepared_bytes,
++                                               kSharedGroupedOverhead)) {
++                  break;
++                }
++                auto shared = std::make_shared<fts::PreparedFtsGrouped>();
++                shared->doc_length = candidate.doc_length;
++                shared->terms = std::move(candidate.terms);
++                shared->positions = std::move(candidate.positions);
++                candidate.shared_grouped = std::move(shared);
++                prepared_bytes += kSharedGroupedOverhead;
++              }
++              row.has_value = true;
++              row.prepared = true;
++              row.grouped = true;
++              row.doc_length = candidate.doc_length;
++              row.shared_grouped = candidate.shared_grouped;
++              reused_grouped = true;
++              break;
+             }
+-            row.has_value = true;
+-            row.prepared = true;
+-            row.grouped = true;
+-            row.doc_length = candidate.doc_length;
+-            row.shared_grouped = candidate.shared_grouped;
+-            reused_grouped = true;
+-            break;
+           }
+         }
+         if (reused_grouped) {
+@@ -772,7 +1055,22 @@
+             }
+ 
+             std::vector<fts::Token> suffix_tokens;
+-            {
++            bool suffix_from_overlap = false;
++            if (overlap_doc_caches[i]) {
++              const std::string *source_key = nullptr;
++              uint64_t source_start = 0;
++              uint64_t source_end = 0;
++              if (docs[i].fts_source_span(field->name(), &source_key,
++                                          &source_start, &source_end) &&
++                  build_fts_overlap_tokens(
++                      *overlap_doc_caches[i],
++                      source_start - overlap_doc_caches[i]->union_start,
++                      source_end - overlap_doc_caches[i]->union_start,
++                      *pipeline, &suffix_tokens)) {
++                suffix_from_overlap = true;
++              }
++            }
++            if (!suffix_from_overlap) {
+               native_write_profile::Timer timer(
+                   native_write_profile::Stage::kFtsTokenize);
+               suffix_tokens = pipeline->process(text->substr(prefix_len));
+@@ -863,8 +1161,10 @@
+                 meta_new_terms + suffix_group_count);
+             native_write_profile::add(
+                 native_write_profile::Counter::kFtsGroupedRows);
+-            grouped_text_cache[text_hash].push_back(
+-                static_cast<uint32_t>(i));
++            if (has_group_key) {
++              grouped_text_cache[*fts_group_key].push_back(
++                  static_cast<uint32_t>(i));
++            }
+             split_prepared = true;
+             return true;
+           };
+@@ -874,7 +1174,22 @@
+         }
+ 
+         std::vector<fts::Token> tokens;
+-        {
++        bool tokens_from_overlap = false;
++        if (overlap_doc_caches[i]) {
++          const std::string *source_key = nullptr;
++          uint64_t source_start = 0;
++          uint64_t source_end = 0;
++          if (docs[i].fts_source_span(field->name(), &source_key,
++                                      &source_start, &source_end) &&
++              build_fts_overlap_tokens(
++                  *overlap_doc_caches[i],
++                  source_start - overlap_doc_caches[i]->union_start,
++                  source_end - overlap_doc_caches[i]->union_start,
++                  *pipeline, &tokens)) {
++            tokens_from_overlap = true;
++          }
++        }
++        if (!tokens_from_overlap) {
+           native_write_profile::Timer timer(
+               native_write_profile::Stage::kFtsTokenize);
+           tokens = pipeline->process(*text);
+@@ -1016,13 +1331,21 @@
+         native_write_profile::add(
+             native_write_profile::Counter::kFtsGroupedRows);
+         prepared_bytes += grouped_bytes;
+-        grouped_text_cache[text_hash].push_back(static_cast<uint32_t>(i));
++        if (has_group_key) {
++          grouped_text_cache[*fts_group_key].push_back(static_cast<uint32_t>(i));
++        }
+       }
+       meta_cache.clear();
+       if (meta_cache_bytes <= prepared_bytes) {
+         prepared_bytes -= meta_cache_bytes;
+       }
+       meta_cache_bytes = 0;
++      overlap_doc_caches.clear();
++      overlap_doc_caches.shrink_to_fit();
++      if (overlap_cache_bytes <= prepared_bytes) {
++        prepared_bytes -= overlap_cache_bytes;
++      }
++      overlap_cache_bytes = 0;
+       std::vector<uint32_t>().swap(order);
+       {
+         native_write_profile::Timer timer(

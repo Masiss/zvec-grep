@@ -156,11 +156,16 @@ impl Fixture {
         &self,
         rebuild: bool,
     ) -> JoinHandle<Result<zg_engine::api::index::IndexResult, EngineError>> {
-        std::fs::write(
-            self.root.path().join("changing.txt"),
-            "hold-index vineyard documentation",
-        )
-        .expect("changed source");
+        self.start_update_with_content(rebuild, "hold-index vineyard documentation")
+            .await
+    }
+
+    async fn start_update_with_content(
+        &self,
+        rebuild: bool,
+        content: &str,
+    ) -> JoinHandle<Result<zg_engine::api::index::IndexResult, EngineError>> {
+        std::fs::write(self.root.path().join("changing.txt"), content).expect("changed source");
         let options = IndexOptions {
             root: Some(self.root.path().to_path_buf()),
             rebuild,
@@ -280,7 +285,7 @@ async fn fts_queries_borrow_writer_without_credentials_but_wait_does_not() -> Te
 }
 
 #[tokio::test]
-async fn mismatched_models_and_rebuilds_wait_instead_of_borrowing() -> TestResult {
+async fn mismatched_models_wait_and_rebuilds_keep_the_published_generation_visible() -> TestResult {
     let fixture = Fixture::new().await;
     let update = fixture.start_update(false).await;
     for (api_key, endpoint, model_cache) in [
@@ -310,20 +315,37 @@ async fn mismatched_models_and_rebuilds_wait_instead_of_borrowing() -> TestResul
     }
     fixture.index_gate.release.add_permits(1);
     update.await??;
-    let update = fixture.start_update(true).await;
-    let mut query = fixture.query(RefreshPolicy::Background);
-    query.lock_timeout_ms = Some(20);
-    assert_eq!(
-        fixture
-            .engine
-            .context(query)
-            .await
-            .expect_err("unpublished generation is private")
-            .code(),
-        EngineError::RESOURCE_BUSY
+    let update = fixture
+        .start_update_with_content(true, "hold-index pomegranate documentation")
+        .await;
+    let mut published_query = fixture.query(RefreshPolicy::Background);
+    published_query.lock_timeout_ms = Some(20);
+    let published = fixture.engine.context(published_query).await?;
+    assert!(
+        published
+            .items
+            .iter()
+            .any(|item| item.relative_path == PathBuf::from("anchor.txt"))
     );
+
+    let mut staged_query = fixture.query(RefreshPolicy::Background);
+    staged_query.lock_timeout_ms = Some(20);
+    staged_query.routes[0].query = "pomegranate".into();
+    assert!(fixture.engine.context(staged_query).await?.items.is_empty());
+
     fixture.index_gate.release.add_permits(1);
     update.await??;
+    let mut published_query = fixture.query(RefreshPolicy::Background);
+    published_query.routes[0].query = "pomegranate".into();
+    assert!(
+        fixture
+            .engine
+            .context(published_query)
+            .await?
+            .items
+            .iter()
+            .any(|item| item.relative_path == PathBuf::from("changing.txt"))
+    );
     Ok(())
 }
 

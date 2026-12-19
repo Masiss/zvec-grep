@@ -1,0 +1,80 @@
+--- a/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
++++ b/src/db/index/column/inverted_column/inverted_column_indexer_write.cc
+@@ -203,18 +203,27 @@
+     }
+     return Status::OK();
+   } else {
++    // Keep the forward and reversed term postings for one row atomic. Two
++    // separate Merge calls could leave only one side behind when the reversed
++    // write fails, and a later retry would then coexist with a stale posting
++    // for the rejected document id.
+     std::string encoded_value = encode(value);
+-    s = merge_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, cf_terms_, encoded_value, encoded_id);
++    rocksdb::WriteBatch write_batch;
++    s = write_batch.Merge(cf_terms_, encoded_value, encoded_id);
+     if (!s.ok()) {
+       return Status::InternalError();
+     }
+     if (cf_reversed_terms_) {
+-      s = merge_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, cf_reversed_terms_,
+-                          encode_reversed(value), encoded_id);
++      s = write_batch.Merge(cf_reversed_terms_, encode_reversed(value),
++                            encoded_id);
+       if (!s.ok()) {
+         return Status::InternalError();
+       }
+     }
++    s = write_scalar_batch(ctx_.db_.get(), ctx_.write_opts_, &write_batch);
++    if (!s.ok()) {
++      return Status::InternalError();
++    }
+   }
+ 
+   update_max_id(id);
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -1186,15 +1186,26 @@
+   }
+ 
+   // Fresh-staging batches defer independent lanes until their structured
+-  // dispatch. Ordinary writers keep the original per-row order.
++  // dispatch. Ordinary writers commit the scalar index before id-map and
++  // forward-row side effects: a scalar write failure leaves no visible doc id
++  // or forward row behind, so retrying the rejected row cannot collide with a
++  // partial attempt.
+   Status s;
++  if (!defer_scalar) {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kScalarInsert);
++    s = insert_scalar_indexer(doc);
++    if (!s.ok() && s.code() != StatusCode::ALREADY_EXISTS) {
++      return s;
++    }
++  }
+   if (!defer_idmap) {
+     native_write_profile::Timer timer(native_write_profile::Stage::kIdMap);
+     s = id_map_->upsert(doc.pk_ref(), g_doc_id);
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+-  // Ordinary writes preserve forward-before-index error ordering. The
++  // Ordinary writes preserve forward-before-FTS/vector error ordering. The
+   // disposable fresh-staging path appends the owned Doc only after all indexers
+   // consumed it; any later forward failure invalidates the entire stage.
+   if (!move_to_forward_store && !defer_forward) {
+@@ -1204,15 +1215,6 @@
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+-  // write scalar index
+-  if (!defer_scalar) {
+-    native_write_profile::Timer timer(
+-        native_write_profile::Stage::kScalarInsert);
+-    s = insert_scalar_indexer(doc);
+-    if (!s.ok() && s.code() != StatusCode::ALREADY_EXISTS) {
+-      return s;
+-    }
+-  }
+   // write FTS index
+   if (!defer_fts) {
+     native_write_profile::Timer timer(native_write_profile::Stage::kFtsInsert);

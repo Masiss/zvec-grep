@@ -172,12 +172,13 @@ impl GlobalConfig {
         // The input has passed `parse_global_config`, which guarantees this
         // shape; a mismatch here is an internal consistency bug, not user
         // input to report field-by-field.
-        serde_json::from_value(value)
-            .map_err(|error| EngineError::internal(error.to_string()))
+        serde_json::from_value(value).map_err(|error| EngineError::internal(error.to_string()))
     }
 
     pub(crate) fn client_mode(&self) -> Option<&str> {
-        self.client.as_ref().and_then(|client| client.mode.as_deref())
+        self.client
+            .as_ref()
+            .and_then(|client| client.mode.as_deref())
     }
 
     pub(crate) fn client_server_url(&self) -> Option<&str> {
@@ -246,7 +247,11 @@ impl GlobalConfig {
         } else {
             unbracketed
         };
-        let port = self.server.as_ref().and_then(|server| server.port).unwrap_or(7999);
+        let port = self
+            .server
+            .as_ref()
+            .and_then(|server| server.port)
+            .unwrap_or(7999);
         if host.contains(':') {
             Ok(format!("[{host}]:{port}"))
         } else {
@@ -319,7 +324,10 @@ pub fn daemon_log_options() -> Result<DaemonLogOptions, EngineError> {
     let config = GlobalConfig::load()?;
     let log = config.log;
     Ok(DaemonLogOptions {
-        max_bytes: log.as_ref().and_then(|log| log.max_bytes).unwrap_or(10 * 1024 * 1024),
+        max_bytes: log
+            .as_ref()
+            .and_then(|log| log.max_bytes)
+            .unwrap_or(10 * 1024 * 1024),
         keep: log.as_ref().and_then(|log| log.keep).unwrap_or(5),
         debug: log.and_then(|log| log.level).as_deref() == Some("debug"),
     })

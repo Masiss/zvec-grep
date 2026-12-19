@@ -37,10 +37,13 @@ pub(in crate::extraction::code) fn should_index_javascript_typescript_entity(
     true
 }
 
-pub(in crate::extraction::code) fn has_function_value(node: Node<'_>, scan: &ChildScan<'_>) -> bool {
-    let value = scan.by_field("value").or_else(|| {
-        scan.first_by_kinds(&["arrow_function", "function_expression"])
-    });
+pub(in crate::extraction::code) fn has_function_value(
+    node: Node<'_>,
+    scan: &ChildScan<'_>,
+) -> bool {
+    let value = scan
+        .by_field("value")
+        .or_else(|| scan.first_by_kinds(&["arrow_function", "function_expression"]));
     let _ = node;
     value.is_some_and(contains_function_value)
 }
@@ -54,11 +57,15 @@ pub(in crate::extraction::code) fn contains_function_value(node: Node<'_>) -> bo
     }
     {
         let mut cursor = node.walk();
-        node.named_children(&mut cursor).any(contains_function_value)
+        node.named_children(&mut cursor)
+            .any(contains_function_value)
     }
 }
 
-pub(in crate::extraction::code) fn exported_object_function_entities<'tree>(node: Node<'tree>, _source: &[u8]) -> Vec<Node<'tree>> {
+pub(in crate::extraction::code) fn exported_object_function_entities<'tree>(
+    node: Node<'tree>,
+    _source: &[u8],
+) -> Vec<Node<'tree>> {
     if node.kind() != "variable_declarator" || closest_ancestor(node, "export_statement").is_none()
     {
         return Vec::new();
@@ -90,16 +97,17 @@ pub(in crate::extraction::code) fn exported_object_variable(node: Node<'_>) -> O
     .then_some(variable)
 }
 
-
 pub(in crate::extraction::code) fn extract_javascript_typescript_name(
     node: Node<'_>,
     source: &[u8],
     scan: &ChildScan<'_>,
 ) -> Option<String> {
     if node.kind() == "pair" {
-        return scan
-            .by_field("key")
-            .map(|child| text(child, source).trim_matches(['\'', '"', '`']).to_owned());
+        return scan.by_field("key").map(|child| {
+            text(child, source)
+                .trim_matches(['\'', '"', '`'])
+                .to_owned()
+        });
     }
     name_field(node, source, scan)
 }
@@ -178,5 +186,3 @@ pub(in crate::extraction::code) fn extract_javascript_signature(
     }
     Some(signature)
 }
-
-

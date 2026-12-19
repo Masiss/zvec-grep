@@ -247,7 +247,10 @@ impl EmbeddingModel for Model2VecEmbeddingModel {
         });
         let _profile_span = profiler.as_ref().map(|p| p.start("model2vec_embed", None));
         if let Some(profiler) = profiler {
-            profiler.counter("model2vec_input_count", u64::try_from(inputs.len()).unwrap_or(u64::MAX));
+            profiler.counter(
+                "model2vec_input_count",
+                u64::try_from(inputs.len()).unwrap_or(u64::MAX),
+            );
         }
         let loaded = self
             .ensure_loaded(options.on_progress, options.signal.as_ref())

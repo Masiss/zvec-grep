@@ -6,7 +6,10 @@ use super::*;
 /// not depend on currently discoverable native prerequisites: the FTS
 /// dictionary location is persisted in the stored schema.
 #[cfg(test)]
-pub(in crate::storage) fn open_fragment_collection(path: &Path, read_only: bool) -> EngineResult<Collection> {
+pub(in crate::storage) fn open_fragment_collection(
+    path: &Path,
+    read_only: bool,
+) -> EngineResult<Collection> {
     open_fragment_collection_with_wal(path, read_only, true)
 }
 
@@ -14,6 +17,22 @@ pub(in crate::storage) fn open_fragment_collection_with_wal(
     path: &Path,
     read_only: bool,
     enable_wal: bool,
+) -> EngineResult<Collection> {
+    open_fragment_collection_with_mode(path, read_only, enable_wal, None)
+}
+
+pub(in crate::storage) fn open_fragment_collection_with_staging(
+    path: &Path,
+    staging_root: &Path,
+) -> EngineResult<Collection> {
+    open_fragment_collection_with_mode(path, false, false, Some(staging_root))
+}
+
+fn open_fragment_collection_with_mode(
+    path: &Path,
+    read_only: bool,
+    enable_wal: bool,
+    staging_root: Option<&Path>,
 ) -> EngineResult<Collection> {
     match persisted_jieba_dict_dir(path) {
         Some(dictionary) if !is_jieba_dict_dir(&dictionary) => {
@@ -45,6 +64,12 @@ pub(in crate::storage) fn open_fragment_collection_with_wal(
         "set collection access mode",
     )?;
     native(options.set_enable_wal(enable_wal), "set segment WAL mode")?;
+    if let Some(root) = staging_root {
+        native(
+            options.set_fresh_staging(native_path(root)?),
+            "set fresh staging mode",
+        )?;
+    }
     open_native_collection(path, &options, read_only)
 }
 
@@ -53,12 +78,27 @@ pub(in crate::storage) fn open_existing_collection_with_wal(
     read_only: bool,
     enable_wal: bool,
 ) -> EngineResult<Collection> {
+    open_existing_collection_with_mode(path, read_only, enable_wal, None)
+}
+
+fn open_existing_collection_with_mode(
+    path: &Path,
+    read_only: bool,
+    enable_wal: bool,
+    staging_root: Option<&Path>,
+) -> EngineResult<Collection> {
     let mut options = native(CollectionOptions::new(), "configure collection")?;
     native(
         options.set_read_only(read_only),
         "set collection access mode",
     )?;
     native(options.set_enable_wal(enable_wal), "set segment WAL mode")?;
+    if let Some(root) = staging_root {
+        native(
+            options.set_fresh_staging(native_path(root)?),
+            "set fresh staging mode",
+        )?;
+    }
     open_native_collection(path, &options, read_only)
 }
 
@@ -128,10 +168,48 @@ pub(in crate::storage) fn open_collection_with_wal(
     segment_max_docs: u64,
     enable_wal: bool,
 ) -> EngineResult<Collection> {
+    open_collection_with_mode(path, schema, read_only, segment_max_docs, enable_wal, None)
+}
+
+pub(in crate::storage) fn open_collection_with_staging(
+    path: &Path,
+    schema: CollectionSchema,
+    segment_max_docs: u64,
+    staging_root: &Path,
+) -> EngineResult<Collection> {
+    open_collection_with_mode(
+        path,
+        schema,
+        false,
+        segment_max_docs,
+        false,
+        Some(staging_root),
+    )
+}
+
+fn open_collection_with_mode(
+    path: &Path,
+    schema: CollectionSchema,
+    read_only: bool,
+    segment_max_docs: u64,
+    enable_wal: bool,
+    staging_root: Option<&Path>,
+) -> EngineResult<Collection> {
     if directory_exists(path)? {
-        open_existing_collection_with_wal(path, read_only, enable_wal)
+        if let Some(root) = staging_root {
+            open_existing_collection_with_mode(path, read_only, enable_wal, Some(root))
+        } else {
+            open_existing_collection_with_wal(path, read_only, enable_wal)
+        }
     } else {
-        create_collection_with_wal(path, schema, read_only, segment_max_docs, enable_wal)
+        create_collection_with_mode(
+            path,
+            schema,
+            read_only,
+            segment_max_docs,
+            enable_wal,
+            staging_root,
+        )
     }
 }
 
@@ -147,10 +225,21 @@ pub(in crate::storage) fn create_collection(
 
 pub(in crate::storage) fn create_collection_with_wal(
     path: &Path,
+    schema: CollectionSchema,
+    read_only: bool,
+    segment_max_docs: u64,
+    enable_wal: bool,
+) -> EngineResult<Collection> {
+    create_collection_with_mode(path, schema, read_only, segment_max_docs, enable_wal, None)
+}
+
+fn create_collection_with_mode(
+    path: &Path,
     mut schema: CollectionSchema,
     read_only: bool,
     segment_max_docs: u64,
     enable_wal: bool,
+    staging_root: Option<&Path>,
 ) -> EngineResult<Collection> {
     if read_only {
         return Err(EngineError::not_found(format!(
@@ -165,6 +254,12 @@ pub(in crate::storage) fn create_collection_with_wal(
         "set collection access mode",
     )?;
     native(options.set_enable_wal(enable_wal), "set segment WAL mode")?;
+    if let Some(root) = staging_root {
+        native(
+            options.set_fresh_staging(native_path(root)?),
+            "set fresh staging mode",
+        )?;
+    }
     native(
         schema.set_max_doc_count_per_segment(segment_max_docs),
         "set segment size cap",
@@ -331,7 +426,10 @@ pub(in crate::storage) fn corrupt(message: impl std::fmt::Display) -> EngineErro
     EngineError::storage_failure(message.to_string())
 }
 #[track_caller]
-pub(in crate::storage) fn native<T>(result: zvec_rust::Result<T>, operation: &str) -> EngineResult<T> {
+pub(in crate::storage) fn native<T>(
+    result: zvec_rust::Result<T>,
+    operation: &str,
+) -> EngineResult<T> {
     result.map_err(|error| classify_native(error, operation))
 }
 
@@ -440,4 +538,3 @@ pub(in crate::storage) fn collect_string_ids(
 pub(in crate::storage) fn quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "\\'"))
 }
-
