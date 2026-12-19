@@ -1,0 +1,16 @@
+--- a/src/db/common/rocksdb_context.cc
++++ b/src/db/common/rocksdb_context.cc
+@@ -131,6 +131,13 @@
+ 
+   create_opts_.create_if_missing = false;
+   prepare_options(std::move(args.merge_op));
++  if (read_only) {
++    // Read-only opens load table handlers serially per column family. The
++    // default 16 threads are spawned for every column family even when it has
++    // only a handful of SST files, multiplying thread churn for each query
++    // session open.
++    create_opts_.max_file_opening_threads = 1;
++  }
+ 
+   rocksdb::Status s;
+   std::vector<std::string> existing_cf_names{};

@@ -1,0 +1,39 @@
+--- a/src/db/common/rocksdb_context.cc
++++ b/src/db/common/rocksdb_context.cc
+@@ -50,6 +50,8 @@
+ 
+   create_opts_.create_if_missing = true;
+   prepare_options(std::move(args.merge_op));
++  // Writable collections retain the existing background thread configuration.
++  create_opts_.IncreaseParallelism();
+   if (args.disable_auto_compaction) {
+     // The destination is written once, flushed and closed, then reopened
+     // read-only. Level-style background compaction in that window is redundant.
+@@ -132,11 +134,13 @@
+   create_opts_.create_if_missing = false;
+   prepare_options(std::move(args.merge_op));
+   if (read_only) {
+-    // Read-only opens load table handlers serially per column family. The
+-    // default 16 threads are spawned for every column family even when it has
+-    // only a handful of SST files, multiplying thread churn for each query
+-    // session open.
++    // Read-only opens are query sessions: keep table-handler loading serial
++    // (the default 16 workers spawn per column family even with one SST) and
++    // skip IncreaseParallelism(), whose process-wide HIGH-pool resize makes
++    // DB::Open respawn high-priority workers on every session open.
+     create_opts_.max_file_opening_threads = 1;
++  } else {
++    create_opts_.IncreaseParallelism();
+   }
+ 
+   rocksdb::Status s;
+@@ -252,9 +256,6 @@
+ 
+ void RocksdbContext::prepare_options(
+     std::shared_ptr<rocksdb::MergeOperator> merge_op) {
+-  // Increase parallelism with default thread count (typically 16)
+-  create_opts_.IncreaseParallelism();
+-
+   // Optimize for level-based compaction style with default setting
+   create_opts_.OptimizeLevelStyleCompaction();
+ 
