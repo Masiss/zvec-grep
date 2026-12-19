@@ -7,8 +7,8 @@ use std::{
 };
 
 use super::{
+    ArtifactConfig, ArtifactSourceConfig, ArtifactSourceKind,
     error::{ArtifactDownloadError, FailureKind},
-    spec::{ArtifactConfig, ArtifactSourceConfig, ArtifactSourceKind},
 };
 
 const RESPONSE_HEADER_TIMEOUT: Duration = Duration::from_secs(10);

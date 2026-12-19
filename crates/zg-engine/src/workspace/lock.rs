@@ -197,7 +197,7 @@ impl<'a> LockWait<'a> {
         let file = open_lock_file(layout.workspace_lock_path(), operation)?;
         self.acquire_file(&file, storage_dir, LockMode::Exclusive, operation)
             .await?;
-        crate::storage::read_session::release_for_write(layout.storage_dir());
+        crate::workspace::read_session::release_for_write(layout.storage_dir());
         let residency = open_lock_file(layout.read_cache_lock_path(), operation)?;
         // The same deadline covers active readers and idle cached handles.
         self.acquire_file(&residency, storage_dir, LockMode::Exclusive, operation)
@@ -226,7 +226,7 @@ impl<'a> LockWait<'a> {
         let file = open_lock_file(layout.workspace_lock_path(), operation)?;
         self.acquire_file(&file, storage_dir, LockMode::Exclusive, operation)
             .await?;
-        crate::storage::read_session::release_for_write(layout.storage_dir());
+        crate::workspace::read_session::release_for_write(layout.storage_dir());
         let residency = open_lock_file(layout.read_cache_lock_path(), operation)?;
         self.acquire_file(&residency, storage_dir, LockMode::Exclusive, operation)
             .await?;
@@ -331,7 +331,7 @@ fn try_recover_publication(
     if !try_lock_handle(&file, LockMode::Exclusive)? {
         return Ok(());
     }
-    crate::storage::read_session::release_for_write(layout.storage_dir());
+    crate::workspace::read_session::release_for_write(layout.storage_dir());
     let residency = open_lock_file(layout.read_cache_lock_path(), operation)?;
     if !try_lock_handle(&residency, LockMode::Exclusive)? {
         return Ok(());
@@ -423,7 +423,7 @@ pub(crate) fn acquire_workspace_lock(
     check_workspace_parent(layout.storage_dir(), operation)?;
     let lock = try_acquire_file_lock(layout.workspace_lock_path(), mode, operation)?;
     if matches!(mode, LockMode::Exclusive | LockMode::Rebuild) {
-        crate::storage::read_session::release_for_write(layout.storage_dir());
+        crate::workspace::read_session::release_for_write(layout.storage_dir());
         let cache_path = layout.read_cache_lock_path();
         let cache_lock = open_lock_file(cache_path, operation)?;
         let deadline = Instant::now() + Duration::from_secs(2);

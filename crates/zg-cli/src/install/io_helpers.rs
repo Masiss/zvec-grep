@@ -11,8 +11,8 @@ use uuid::Uuid;
 use super::{
     AgentOptions, CLAUDE_PERMISSION, InstallError, QODER_DESCRIPTION, QODER_OWNERSHIP_PREFIX,
     RG_PERMISSION, SEARCH_PERMISSION, ensure_newline, has_jsonc_comments, is_managed_json_server,
-    jsonc_remove_path, jsonc_set_path, object_field_mut, parse_jsonc_object, resolve_server_url,
-    stdio_args, trimmed_env_path,
+    jsonc_remove_path, jsonc_set_path, parse_jsonc_object, resolve_server_url, stdio_args,
+    trimmed_env_path,
 };
 use crate::McpInstallTransport;
 
@@ -173,3 +173,29 @@ pub(super) fn absolute_path(path: impl AsRef<Path>) -> PathBuf {
 
 mod marked;
 pub(super) use marked::*;
+
+pub(super) fn object_field_mut<'a>(
+    root: &'a mut Map<String, Value>,
+    key: &str,
+    replace_invalid: bool,
+    path: &Path,
+) -> Result<&'a mut Map<String, Value>, InstallError> {
+    if root.get(key).is_some_and(|value| !value.is_object()) {
+        if !replace_invalid {
+            return Err(InstallError::Message(format!(
+                "Expected {key} in {} to be a JSON object",
+                path.display()
+            )));
+        }
+        root.shift_remove(key);
+    }
+    root.entry(key.to_owned())
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or_else(|| {
+            InstallError::Message(format!(
+                "Expected {key} in {} to be a JSON object",
+                path.display()
+            ))
+        })
+}

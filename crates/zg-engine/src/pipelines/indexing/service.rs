@@ -70,7 +70,7 @@ fn inspect_storage_freshness(storage_path: &Path) -> Result<(bool, bool), Engine
 
 #[derive(Clone)]
 pub(crate) struct WorkspaceIndexService {
-    pub(crate) writers: crate::pipelines::indexed_search::writer::WriterContexts,
+    pub(crate) writers: crate::workspace::writer::WriterContexts,
     scanner: NativeScanner,
     #[cfg(test)]
     fail_index_completion: bool,
@@ -79,7 +79,7 @@ pub(crate) struct WorkspaceIndexService {
 impl WorkspaceIndexService {
     pub(crate) fn new() -> Self {
         Self {
-            writers: crate::pipelines::indexed_search::writer::WriterContexts::default(),
+            writers: crate::workspace::writer::WriterContexts::default(),
             scanner: NativeScanner::default(),
             #[cfg(test)]
             fail_index_completion: false,

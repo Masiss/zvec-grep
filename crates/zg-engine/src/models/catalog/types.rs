@@ -1,5 +1,6 @@
+use serde::Serialize;
+
 use crate::domain::model::EmbeddingMetric;
-use crate::models::artifacts::ArtifactDownloadConfig;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum EmbeddingCatalogEntry {
@@ -134,4 +135,47 @@ pub(crate) struct Model2VecConfig {
     pub(crate) default_concurrency: usize,
     pub(crate) query_prefix: Option<&'static str>,
     pub(crate) document_prefix: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum ArtifactSourceKind {
+    HuggingFace,
+    ModelScope,
+}
+
+impl ArtifactSourceKind {
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::HuggingFace => "huggingface",
+            Self::ModelScope => "modelscope",
+        }
+    }
+
+    pub(crate) const fn display_name(self) -> &'static str {
+        match self {
+            Self::HuggingFace => "Hugging Face",
+            Self::ModelScope => "ModelScope",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ArtifactSourceConfig {
+    pub(crate) repo: &'static str,
+    pub(crate) revision: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ArtifactConfig {
+    pub(crate) path: &'static str,
+    pub(crate) size: u64,
+    pub(crate) sha256: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ArtifactDownloadConfig {
+    pub(crate) hugging_face: ArtifactSourceConfig,
+    pub(crate) model_scope: ArtifactSourceConfig,
+    pub(crate) artifacts: &'static [ArtifactConfig],
 }

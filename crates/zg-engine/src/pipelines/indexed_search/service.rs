@@ -13,16 +13,14 @@ use crate::{
     pipelines::indexing::service::{
         WorkspaceIndexService, assert_embedding_compatible, environment_api_key,
     },
-    storage::{
-        IndexStore,
-        read_session::{ReadSessionCache, ReadSessionLease},
-    },
+    storage::IndexStore,
     utils::{directory_exists, resolve_directory},
     workspace::{
         credentials::decrypt_api_key,
         find_nearest_workspace,
         lock::{LockWait, try_acquire_workspace_read},
         manifest::read_workspace_manifest,
+        read_session::{ReadSessionCache, ReadSessionLease},
     },
 };
 

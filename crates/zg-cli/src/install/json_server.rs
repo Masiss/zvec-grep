@@ -1,10 +1,10 @@
 use std::path::Path;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::{
-    InstallError, QODER_DESCRIPTION, atomic_write, parse_json_object, read_if_exists,
-    read_json_object, resolve_server_url, write_json_object,
+    InstallError, QODER_DESCRIPTION, atomic_write, object_field_mut, parse_json_object,
+    read_if_exists, read_json_object, resolve_server_url, write_json_object,
 };
 
 pub(super) fn install_strict_json_server(
@@ -85,32 +85,6 @@ pub(super) fn reject_unmanaged(
         )));
     }
     Ok(())
-}
-
-pub(super) fn object_field_mut<'a>(
-    root: &'a mut Map<String, Value>,
-    key: &str,
-    replace_invalid: bool,
-    path: &Path,
-) -> Result<&'a mut Map<String, Value>, InstallError> {
-    if root.get(key).is_some_and(|value| !value.is_object()) {
-        if !replace_invalid {
-            return Err(InstallError::Message(format!(
-                "Expected {key} in {} to be a JSON object",
-                path.display()
-            )));
-        }
-        root.shift_remove(key);
-    }
-    root.entry(key.to_owned())
-        .or_insert_with(|| json!({}))
-        .as_object_mut()
-        .ok_or_else(|| {
-            InstallError::Message(format!(
-                "Expected {key} in {} to be a JSON object",
-                path.display()
-            ))
-        })
 }
 
 pub(super) fn is_managed_json_server(value: &Value) -> bool {

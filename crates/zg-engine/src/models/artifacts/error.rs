@@ -1,4 +1,4 @@
-use super::spec::ArtifactSourceKind;
+use super::ArtifactSourceKind;
 use crate::models::error::ModelError;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

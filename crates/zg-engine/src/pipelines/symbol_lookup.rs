@@ -17,15 +17,13 @@ use crate::{
     pipelines::{
         indexed_search::context::file_freshness_status, indexing::service::WorkspaceIndexService,
     },
-    storage::{
-        read_session::ReadSessionCache,
-        types::{SymbolCursorKey, SymbolDeclarationPage, SymbolFileCoverage},
-    },
+    storage::types::{SymbolCursorKey, SymbolDeclarationPage, SymbolFileCoverage},
     utils::{directory_exists, resolve_directory, sha256_hex},
     workspace::{
         find_nearest_workspace,
         lock::{LockWait, try_acquire_workspace_read},
         manifest::read_workspace_manifest,
+        read_session::ReadSessionCache,
     },
 };
 
@@ -112,7 +110,7 @@ pub(crate) async fn symbols(
     let storage = match read_sessions {
         Some(cache) => cache.acquire(&layout, workspace.layout().index_dir(), &generation)?,
         None => {
-            crate::storage::read_session::ReadSessionLease::open(workspace.layout().index_dir())?
+            crate::workspace::read_session::ReadSessionLease::open(workspace.layout().index_dir())?
         }
     };
     let page = storage.storage().enumerate_symbol_declarations(

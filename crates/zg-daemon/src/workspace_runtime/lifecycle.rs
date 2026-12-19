@@ -220,3 +220,18 @@ mod tests {
         );
     }
 }
+
+impl WorkspaceRuntimeManager {
+    pub(super) async fn close_watcher(
+        runtime: &WorkspaceRuntime,
+    ) -> Result<(), super::WorkspaceRuntimeError> {
+        let handle = runtime.watcher.lock().await.take();
+        let Some(handle) = handle else {
+            return Ok(());
+        };
+        runtime
+            .watcher_active
+            .store(false, std::sync::atomic::Ordering::Release);
+        handle.close().await
+    }
+}

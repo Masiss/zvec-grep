@@ -17,7 +17,7 @@ use crate::{
     workspace::lock::{LockGuard, LockMode, can_retain_read_cache, try_acquire_file_lock},
 };
 
-use super::{IndexStore, types::WorkspaceIndexStorageOptions};
+use crate::storage::{IndexStore, types::WorkspaceIndexStorageOptions};
 
 const REAP_INTERVAL: Duration = Duration::from_millis(50);
 static CACHES: OnceLock<Mutex<Vec<Weak<CacheInner>>>> = OnceLock::new();

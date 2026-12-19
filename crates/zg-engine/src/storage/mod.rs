@@ -7,7 +7,6 @@ mod fragments;
 pub(crate) mod graph;
 pub(crate) mod health;
 mod path;
-pub(crate) mod read_session;
 mod record;
 mod store;
 

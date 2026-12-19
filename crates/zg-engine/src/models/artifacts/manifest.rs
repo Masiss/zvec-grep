@@ -11,11 +11,11 @@ use sha2::{Digest, Sha256};
 use tokio::fs as async_fs;
 
 use super::{
+    ArtifactConfig, ArtifactSourceKind,
     cache_lock::CacheLock,
     error::{ArtifactDownloadError, FailureKind, filesystem_error},
     identity::{CompleteFileStamp, complete_file_stamp, complete_file_stamps_match},
     source::ArtifactSource,
-    spec::{ArtifactConfig, ArtifactSourceKind},
 };
 use crate::utils::atomic_write;
 

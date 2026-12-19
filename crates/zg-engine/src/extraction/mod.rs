@@ -26,7 +26,8 @@ pub(crate) use spi::{
 
 use crate::{
     EngineError,
-    domain::{Content, EntityMetadata, FileFormat, TextRange},
+    domain::{CodeMetadata, Content, EntityMetadata, FileFormat, MarkdownMetadata, TextRange},
+    utils::{collapse_whitespace, take_utf16, utf16_len},
 };
 
 // Shared implementation helpers used by the format-specific extractors.
@@ -36,8 +37,6 @@ pub(crate) use service::{
     lexical_fragment_text_len, lexical_fragment_text_parts, slice_fragment_content,
     vector_metadata_text_for,
 };
-
-use service::{chunk_options_for_metadata, validate_formats};
 
 #[cfg(test)]
 use service::{test_content, test_metadata, test_source};
@@ -67,4 +66,99 @@ pub(crate) fn vector_content_for_fragment(
     max_chars: Option<usize>,
 ) -> Vec<Content> {
     service::vector_content_for_fragment(content, metadata, max_chars)
+}
+
+pub(super) fn validate_formats(formats: &[FileFormat]) -> Result<(), EngineError> {
+    if formats.is_empty()
+        || (formats.len() > 1 && formats.contains(&FileFormat::Unknown))
+        || formats
+            .iter()
+            .enumerate()
+            .any(|(index, format)| formats[..index].contains(format))
+    {
+        return Err(EngineError::invalid_argument(
+            "source formats must be non-empty and unique; unknown must stand alone",
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn chunk_options_for_metadata(
+    max_chunk_chars: usize,
+    chunk_overlap_chars: usize,
+    metadata: Option<&EntityMetadata>,
+) -> (usize, usize) {
+    let metadata_text = vector_metadata_text(metadata, metadata_budget(Some(max_chunk_chars)));
+    let separator_chars = usize::from(!metadata_text.is_empty());
+    let content_max = max_chunk_chars
+        .saturating_sub(utf16_len(&metadata_text) + separator_chars)
+        .max(1);
+    let overlap = chunk_overlap_chars.min(content_max.saturating_sub(1));
+    (content_max, overlap)
+}
+
+pub(super) fn fit_text_to_chars(value: &str, max_chars: usize) -> String {
+    if utf16_len(value) <= max_chars {
+        return value.to_owned();
+    }
+    if max_chars <= 3 {
+        return ".".repeat(max_chars);
+    }
+    let prefix = take_utf16(value, max_chars - 3).trim_end();
+    format!("{prefix}...")
+}
+
+fn vector_metadata_text(metadata: Option<&EntityMetadata>, max_chars: Option<usize>) -> String {
+    let Some(metadata) = metadata else {
+        return String::new();
+    };
+
+    let lines = match metadata {
+        EntityMetadata::Code(CodeMetadata {
+            symbol_type,
+            symbol_name,
+            scope,
+            signature,
+            documentation,
+            language,
+            ..
+        }) => vec![
+            match (symbol_type, symbol_name) {
+                (Some(kind), Some(name)) => Some(format!("symbol: {} {name}", kind.as_str())),
+                (Some(kind), None) => Some(format!("symbol: {}", kind.as_str())),
+                (None, Some(name)) => Some(format!("symbol: {name}")),
+                (None, None) => None,
+            },
+            (*language != Some(crate::domain::Language::CSharp))
+                .then(|| scope.as_ref().map(|value| format!("scope: {value}")))
+                .flatten(),
+            signature
+                .as_ref()
+                .map(|value| format!("signature: {}", collapse_whitespace(value))),
+            documentation
+                .as_ref()
+                .map(|value| format!("doc: {}", collapse_whitespace(value))),
+        ],
+        EntityMetadata::Markdown(MarkdownMetadata {
+            heading,
+            level,
+            scope,
+        }) => vec![
+            heading.as_ref().map(|value| format!("heading: {value}")),
+            level.map(|value| format!("heading_level: {value}")),
+            scope.as_ref().map(|value| format!("scope: {value}")),
+        ],
+    };
+
+    let text = lines.into_iter().flatten().collect::<Vec<_>>().join("\n");
+    // No eager clone: `map_or` would evaluate `text.clone()` even when a
+    // limit is present.
+    match max_chars {
+        None => text,
+        Some(limit) => fit_text_to_chars(&text, limit),
+    }
+}
+
+fn metadata_budget(max_chars: Option<usize>) -> Option<usize> {
+    max_chars.map(|value| value / 4)
 }

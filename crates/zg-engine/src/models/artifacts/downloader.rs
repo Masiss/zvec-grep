@@ -22,6 +22,7 @@ use super::identity::{CompleteFileStamp, complete_file_stamp, complete_file_stam
 #[cfg(test)]
 use super::manifest::has_valid_complete_marker;
 use super::{
+    ArtifactConfig, ArtifactSourceKind,
     cache_lock::CacheLock,
     error::{ArtifactDownloadError, FailureKind, filesystem_error},
     identity::inspect_file_identity,
@@ -32,7 +33,6 @@ use super::{
     progress::{ArtifactDownloadProgress, ModelDownloadProgressReporter},
     publish::publish_downloaded_file,
     source::{ArtifactSource, validate_relative_path},
-    spec::{ArtifactConfig, ArtifactSourceKind},
 };
 use crate::models::error::ModelError;
 #[cfg(test)]

@@ -3,8 +3,7 @@ use std::process::{Child, Command, Stdio};
 use super::*;
 
 const CHILD_ROOT: &str = "ZG_TEST_INCREMENTAL_WAL_ROOT";
-const CHILD_TEST: &str =
-    "storage::read_session::tests::wal_recovery::first_search_recovers_interrupted_incremental_wal";
+const CHILD_TEST: &str = "workspace::read_session::tests::wal_recovery::first_search_recovers_interrupted_incremental_wal";
 
 struct CrashWriter(Child);
 

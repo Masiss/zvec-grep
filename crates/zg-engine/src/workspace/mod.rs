@@ -1,5 +1,8 @@
 //! Workspace discovery, persisted state, and process coordination.
 
+pub(crate) mod read_session;
+pub(crate) mod writer;
+
 use std::path::{Path, PathBuf};
 
 use crate::{EngineError, domain::WorkspaceLayout};

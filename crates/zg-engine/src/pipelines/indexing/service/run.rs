@@ -66,7 +66,7 @@ impl WorkspaceIndexService {
             }),
         );
         let writer = self.writers.register(
-            crate::pipelines::indexed_search::writer::WriterSession::new(
+            crate::workspace::writer::WriterSession::new(
                 storage,
                 models,
                 workspace.clone(),

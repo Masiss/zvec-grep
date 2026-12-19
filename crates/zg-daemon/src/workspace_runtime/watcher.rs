@@ -38,6 +38,19 @@ pub(super) struct WatcherHandle {
 }
 
 impl WatcherHandle {
+    pub(super) async fn close(self) -> Result<(), WorkspaceRuntimeError> {
+        self.cancellation.cancel();
+        let close_result = self.session.close().await;
+        let join_result = self.task.await;
+        close_result?;
+        join_result.map_err(|error| {
+            WorkspaceRuntimeError::Watcher(HostError::internal(format!(
+                "workspace watcher orchestration failed: {error}"
+            )))
+        })?;
+        Ok(())
+    }
+
     async fn wait_for_pending_batches(&self) -> Result<(), EngineError> {
         let (sender, receiver) = oneshot::channel();
         self.barrier
@@ -225,26 +238,6 @@ impl super::WorkspaceRuntimeManager {
             return Ok(());
         };
         Self::close_watcher(&runtime).await
-    }
-
-    pub(super) async fn close_watcher(
-        runtime: &WorkspaceRuntime,
-    ) -> Result<(), WorkspaceRuntimeError> {
-        let handle = runtime.watcher.lock().await.take();
-        let Some(handle) = handle else {
-            return Ok(());
-        };
-        handle.cancellation.cancel();
-        let close_result = handle.session.close().await;
-        let join_result = handle.task.await;
-        runtime.watcher_active.store(false, Ordering::Release);
-        close_result?;
-        join_result.map_err(|error| {
-            WorkspaceRuntimeError::Watcher(HostError::internal(format!(
-                "workspace watcher orchestration failed: {error}"
-            )))
-        })?;
-        Ok(())
     }
 }
 

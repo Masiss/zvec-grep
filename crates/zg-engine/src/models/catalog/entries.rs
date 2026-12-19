@@ -1,8 +1,8 @@
+use super::types::{ArtifactConfig, ArtifactDownloadConfig, ArtifactSourceConfig};
 use super::types::{
     EmbeddingCatalogEntry, LlamaCppConfig, Model2VecConfig, QwenConfig, TransformersConfig,
 };
 use crate::domain::model::EmbeddingMetric;
-use crate::models::artifacts::{ArtifactConfig, ArtifactDownloadConfig, ArtifactSourceConfig};
 
 const CATALOG: [EmbeddingCatalogEntry; 14] = [
     EmbeddingCatalogEntry::LlamaCpp(LlamaCppConfig {

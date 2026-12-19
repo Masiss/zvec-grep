@@ -16,7 +16,7 @@ use crate::{
         direct_search::DirectSearchService, indexed_search,
         indexing::service::WorkspaceIndexService,
     },
-    storage::read_session::ReadSessionCache,
+    workspace::read_session::ReadSessionCache,
 };
 
 #[derive(Clone, Debug)]

@@ -2,7 +2,7 @@
 
 mod entries;
 mod resolution;
-mod types;
+pub(crate) mod types;
 
 pub(crate) use entries::get_embedding_model_catalog_entry;
 pub(crate) use entries::list_embedding_models;
