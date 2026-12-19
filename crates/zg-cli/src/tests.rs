@@ -1,7 +1,7 @@
 use super::{Cli, CliPlan, ClientMode, IndexOperation, ServerPlan};
 use crate::{
+    args::CliError,
     args::ScanArgs,
-    plan::CliError,
     values::{parse_byte_size, parse_modified_time},
 };
 use std::{ffi::OsString, path::PathBuf};

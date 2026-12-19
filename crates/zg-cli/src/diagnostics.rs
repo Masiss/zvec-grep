@@ -1,4 +1,4 @@
-use std::{ffi::OsString, fmt::Write as _};
+use std::ffi::OsString;
 
 use clap::{
     ColorChoice, CommandFactory,
@@ -113,20 +113,6 @@ fn capitalize_labels(message: &str) -> String {
         } else {
             output.push_str(rest);
         }
-    }
-    output
-}
-
-/// Formats engine diagnostics for the CLI without changing the engine error contract.
-#[must_use]
-pub fn format_error_report(report: &zg_engine::ErrorReport) -> String {
-    let mut output = format!("Error[{}]: {}", report.code, report.message);
-    if let Some(help) = &report.help {
-        let _ = write!(output, "\nHelp: {help}");
-    }
-    let _ = write!(output, "\nError location: {}", report.origin);
-    if let Some(reported_at) = &report.reported_at {
-        let _ = write!(output, "\nReporting location: {reported_at}");
     }
     output
 }

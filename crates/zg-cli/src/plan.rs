@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
 use clap::ValueEnum;
-use thiserror::Error;
 use zg_engine::api::{
     context::{
         ContextOptions,
@@ -13,12 +12,12 @@ use zg_engine::api::{
 };
 
 use super::args::{
-    AuthArgs, ClientMode, ColorMode, ConfigArgs, DeviceArg, IndexArgs, InstallArgs, McpToolset,
-    ObservabilityArgs, PreviewMode, QueryArgs, RefreshMode, ServerAction, ServerArgs,
+    AuthArgs, CliError, ClientMode, ConfigArgs, DeviceArg, IndexArgs, InstallArgs, McpToolset,
+    ObservabilityArgs, OutputOptions, QueryArgs, RefreshMode, ServerAction, ServerArgs,
     ServerCancelArgs, ServerJobsArgs, ServerStartArgs, ServerStatusArgs, ServerStopArgs,
     UninstallArgs, parse_formats,
 };
-use super::managed_rg::{self, ManagedRgArgumentError};
+use super::managed_rg;
 use super::refresh;
 
 #[derive(Debug)]
@@ -60,14 +59,6 @@ pub enum CliPlan {
     Observability(ObservabilityArgs),
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct OutputOptions {
-    pub debug: bool,
-    pub trace: bool,
-    pub preview: PreviewMode,
-    pub color: ColorMode,
-}
-
 #[derive(Debug)]
 pub enum IndexOperation {
     Build(Box<IndexOptions>),
@@ -83,64 +74,6 @@ pub enum ServerPlan {
     Jobs(ServerJobsArgs),
     Cancel(ServerCancelArgs),
     Run(ServerStartArgs),
-}
-
-#[derive(Debug, Error)]
-pub enum CliError {
-    #[error(
-        "--limit cannot be combined with --rg --files; use glob or type filters to narrow the file list"
-    )]
-    FilesWithLimit,
-    #[error(
-        "zg requires text or --hybrid/--fts/--vector routes; use zg --help search for examples"
-    )]
-    MissingQuery,
-    #[error("--rg cannot be combined with --hybrid, --fts, --vector, or --fuse")]
-    RgWithIndexedRoutes,
-    #[error("--rg cannot be combined with indexed preview, trace, refresh, or symbol options")]
-    RgWithIndexedOptions,
-    #[error(
-        "filesystem scanning options apply to --index or --rg; use --index to change saved scanning settings"
-    )]
-    IndexedScanOptions,
-    #[error("--nested-git can only be used with zg --index")]
-    NestedGitRequiresIndex,
-    #[error("unknown indexed file format: {0}")]
-    InvalidFileFormat(String),
-    #[error("unknown indexed file category: {0}")]
-    InvalidFileCategory(String),
-    #[error("--force-direct requires --mode direct")]
-    ForceDirectMode,
-    #[error("--json is not supported; use --preview none, short, full, or detail for text output")]
-    RemovedJson,
-    #[error("--human has been removed; use --preview detail for detailed output")]
-    RemovedHuman,
-    #[error("--compact has been removed; use --preview none, short, or full")]
-    RemovedCompact,
-    #[error("unknown option: {0}")]
-    UnknownQueryOption(String),
-    #[error("--modified-after must not be later than --modified-before")]
-    InvalidModifiedRange,
-    #[error("zg --index --drop cannot be combined with indexing options")]
-    DropWithIndexOptions,
-    #[error("use `zg --server --stdio` or choose one of: on, off, status, run")]
-    MissingServerAction,
-    #[error("--stdio cannot be combined with a server action")]
-    StdioWithServerAction,
-    #[error("--no-wait and --wait-timeout-ms require --daemon or --mode server")]
-    IndexWaitRequiresServer,
-    #[error("--no-wait and --wait-timeout-ms are only supported for index builds")]
-    IndexWaitForBuildOnly,
-    #[error("ZVEC_GREP_MCP_TOOLSET must be agent or full")]
-    InvalidToolsetEnvironment,
-    #[error("ZVEC_GREP_MODE must be direct, server, or auto")]
-    InvalidModeEnvironment,
-    #[error("--mcp-token-env requires --mcp-transport http")]
-    InstallTokenRequiresHttp,
-    #[error(transparent)]
-    ManagedRg(#[from] ManagedRgArgumentError),
-    #[error(transparent)]
-    Config(#[from] zg_engine::EngineError),
 }
 
 pub(crate) fn resolve_client_mode(explicit: Option<ClientMode>) -> Result<ClientMode, CliError> {

@@ -25,7 +25,6 @@ mod stdio;
 mod terminal;
 mod theme;
 mod values;
-pub(crate) use diagnostics::format_error_report;
 pub use diagnostics::{diagnostic_color_for_args, exit_parse_error};
 pub use jobs::write_jobs;
 pub use management::{
@@ -35,6 +34,7 @@ pub use management::{
 pub use messages::{MessageKind, write_error_message, write_error_report, write_message};
 pub use paths::output_path;
 pub use progress::IndexProgressDisplay;
+pub(crate) use render::format_error_report;
 pub use setup::{
     IndexCancellation, ModelSelection, SetupAuthorizationDecision, prompt_setup_authorization,
     prompt_setup_credential,
@@ -59,6 +59,8 @@ pub use render::{
     write_context_with_options, write_file_paths, write_index_incompatible_error, write_warning,
 };
 
+pub(crate) use args::CliError;
+pub use args::OutputOptions;
 pub use args::{
     AuthAction, Cli, ClientMode, ColorMode, ConfigAction, ConfigArgs, InstallArgs,
     McpInstallTransport, McpToolset, ModelAction, PreviewMode, ProviderAction, ServerStartArgs,
@@ -66,8 +68,7 @@ pub use args::{
 pub(crate) use args::{CommandLine, RefreshMode, UninstallArgs};
 pub use normalize::compatibility_warning_for_args;
 pub(crate) use normalize::{management_option_with_value, query_option_with_value};
-pub(crate) use plan::CliError;
-pub use plan::{CliPlan, IndexOperation, OutputOptions, ServerPlan};
+pub use plan::{CliPlan, IndexOperation, ServerPlan};
 #[cfg(test)]
 pub(crate) use zg_engine::api::{
     context::options::ContextRouteMode,

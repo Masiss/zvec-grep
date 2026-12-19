@@ -9,10 +9,10 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::{
-    AgentOptions, CLAUDE_PERMISSION, InstallError, QODER_DESCRIPTION, QODER_OWNERSHIP_PREFIX,
-    RG_PERMISSION, SEARCH_PERMISSION, ensure_newline, has_jsonc_comments, is_managed_json_server,
-    jsonc_remove_path, jsonc_set_path, parse_jsonc_object, resolve_server_url, stdio_args,
-    trimmed_env_path,
+    AgentOptions, CLAUDE_PERMISSION, GUIDANCE_END, GUIDANCE_START, InstallError, QODER_DESCRIPTION,
+    QODER_OWNERSHIP_PREFIX, RG_PERMISSION, SEARCH_PERMISSION, VSCODE_INSTRUCTIONS_FILE,
+    ensure_newline, has_jsonc_comments, is_managed_json_server, jsonc_remove_path, jsonc_set_path,
+    parse_jsonc_object, resolve_server_url, stdio_args,
 };
 use crate::McpInstallTransport;
 
@@ -173,6 +173,32 @@ pub(super) fn absolute_path(path: impl AsRef<Path>) -> PathBuf {
 
 mod marked;
 pub(super) use marked::*;
+
+fn copilot_home() -> PathBuf {
+    env_path_non_empty("COPILOT_HOME").unwrap_or_else(|| home_dir().join(".copilot"))
+}
+
+pub(in crate::install) fn trimmed_env_path(name: &str) -> Option<PathBuf> {
+    non_empty_env(name).map(|value| absolute_path(value.trim()))
+}
+
+pub(in crate::install) fn copilot_config_path() -> PathBuf {
+    copilot_home().join("mcp-config.json")
+}
+
+pub(in crate::install) fn copilot_cli_guidance_path() -> PathBuf {
+    copilot_home().join("copilot-instructions.md")
+}
+
+pub(in crate::install) fn vscode_guidance_path() -> PathBuf {
+    copilot_home()
+        .join("instructions")
+        .join(VSCODE_INSTRUCTIONS_FILE)
+}
+
+pub(in crate::install) fn file_has_managed_block(path: &Path) -> Result<bool, InstallError> {
+    Ok(replace_marked_block(&read_if_exists(path)?, GUIDANCE_START, GUIDANCE_END, "").is_some())
+}
 
 pub(super) fn object_field_mut<'a>(
     root: &'a mut Map<String, Value>,

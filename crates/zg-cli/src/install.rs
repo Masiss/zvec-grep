@@ -23,11 +23,12 @@ mod selection;
 mod upgrade;
 
 use io_helpers::{
-    absolute_path, atomic_write, codex_conflict, context_warning, env_path, env_path_non_empty,
-    expand_home, home_dir, non_empty_env, object_field_mut, parse_json_object, qoder_ide_path,
-    read_if_exists, read_json_object, remove_codex_conflict, remove_marked_file,
-    remove_marked_toml_block, remove_qoder_cli, replace_marked_block, resolve_atomic_target,
-    resolve_qwen_home, update_claude_permission, update_qoder_cli, validate_qoder_permissions,
+    absolute_path, atomic_write, codex_conflict, context_warning, copilot_cli_guidance_path,
+    copilot_config_path, env_path, env_path_non_empty, expand_home, file_has_managed_block,
+    home_dir, non_empty_env, object_field_mut, parse_json_object, qoder_ide_path, read_if_exists,
+    read_json_object, remove_codex_conflict, remove_marked_file, remove_marked_toml_block,
+    remove_qoder_cli, resolve_atomic_target, resolve_qwen_home, trimmed_env_path,
+    update_claude_permission, update_qoder_cli, validate_qoder_permissions, vscode_guidance_path,
     write_json_object, write_marked_file,
 };
 
@@ -430,7 +431,6 @@ mod qoder;
 mod qwen;
 mod vscode;
 
-use copilot::{copilot_config_path, trimmed_env_path};
 use opencode::resolve_opencode_config;
 use pi::resolve_pi_home;
 use vscode::{vscode_config_paths, vscode_user_directories};

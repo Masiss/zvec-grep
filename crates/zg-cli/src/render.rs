@@ -11,6 +11,7 @@ use zg_engine::api::context::result::{
 };
 
 use std::{
+    fmt::Write as _,
     io::{self, Write},
     path::Path,
 };
@@ -22,6 +23,20 @@ use zg_engine::api::context::{
 };
 
 use crate::{highlight::highlight_ranges, output_path, theme::StatusTheme};
+
+/// Formats engine diagnostics for the CLI without changing the engine error contract.
+#[must_use]
+pub fn format_error_report(report: &zg_engine::ErrorReport) -> String {
+    let mut output = format!("Error[{}]: {}", report.code, report.message);
+    if let Some(help) = &report.help {
+        let _ = write!(output, "\nHelp: {help}");
+    }
+    let _ = write!(output, "\nError location: {}", report.origin);
+    if let Some(reported_at) = &report.reported_at {
+        let _ = write!(output, "\nReporting location: {reported_at}");
+    }
+    output
+}
 
 /// Writes a warning with a trailing blank line, highlighting its label and commands.
 /// # Errors
@@ -81,11 +96,7 @@ pub fn write_index_incompatible_error(
     };
     writeln!(writer, "  {}", theme.path(&command))?;
     if options.debug {
-        writeln!(
-            writer,
-            "\nDiagnostics:\n{}",
-            crate::format_error_report(report)
-        )?;
+        writeln!(writer, "\nDiagnostics:\n{}", format_error_report(report))?;
     }
     Ok(())
 }
