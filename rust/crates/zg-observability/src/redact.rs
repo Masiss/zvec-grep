@@ -7,6 +7,7 @@
 const REDACTED: &str = "[redacted]";
 
 /// Redact credential-shaped substrings from `message`, preserving the rest.
+#[must_use]
 pub fn redact_sensitive_text(message: &str) -> String {
     let mut redacted = redact_url_userinfo(message);
     redacted = redact_assigned_value(&redacted, "authorization", true);

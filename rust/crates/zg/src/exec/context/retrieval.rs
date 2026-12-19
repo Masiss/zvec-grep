@@ -539,4 +539,3 @@ pub(crate) async fn execute_direct_context(
     }
     Ok(())
 }
-

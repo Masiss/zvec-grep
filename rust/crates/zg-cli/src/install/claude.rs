@@ -1,12 +1,12 @@
-use std::{
-    env, };
+use std::env;
 
 use serde_json::{Map, Value};
 
-
-
 use super::{
-    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, SHAPE_CLAUDE, env_path, guidance_block, home_dir, object_field_mut, read_json_object, reject_unmanaged, remove_marked_file, remove_strict_json_server, server_entry, update_claude_permission, write_json_object, write_marked_file,
+    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, SHAPE_CLAUDE, env_path,
+    guidance_block, home_dir, object_field_mut, read_json_object, reject_unmanaged,
+    remove_marked_file, remove_strict_json_server, server_entry, update_claude_permission,
+    write_json_object, write_marked_file,
 };
 
 pub(super) fn install_claude(options: &AgentOptions) -> Result<(), InstallError> {

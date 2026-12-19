@@ -549,9 +549,9 @@ async fn stop_recorded_server(
 }
 
 mod validate;
-use validate::*;
-pub use validate::server_status;
 pub(crate) use validate::process_is_alive;
+pub use validate::server_status;
+use validate::*;
 
 #[cfg(test)]
 mod tests;

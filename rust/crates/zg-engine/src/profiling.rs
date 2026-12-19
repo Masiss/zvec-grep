@@ -620,8 +620,8 @@ mod tests {
         let paths = ["search-1", "search-2"].map(|id| receipt_path(&prefix, id));
         assert_ne!(paths[0], paths[1]);
         for (id, path) in ["search-1", "search-2"].into_iter().zip(&paths) {
-            let profiler =
-                Profiler::open(ProfileMode::Detailed, id, path.clone(), meta(), 8).expect("profiling test");
+            let profiler = Profiler::open(ProfileMode::Detailed, id, path.clone(), meta(), 8)
+                .expect("profiling test");
             profiler.counter("persisted", 1);
             drop(profiler);
         }
@@ -677,8 +677,14 @@ mod tests {
                 }
             }
             if mode == ProfileMode::Detailed {
-                let e = rows.iter().find(|r| r["record"] == "event").expect("profiling test");
-                assert!(e["end_ns"].as_u64().expect("profiling test") >= e["start_ns"].as_u64().expect("profiling test"));
+                let e = rows
+                    .iter()
+                    .find(|r| r["record"] == "event")
+                    .expect("profiling test");
+                assert!(
+                    e["end_ns"].as_u64().expect("profiling test")
+                        >= e["start_ns"].as_u64().expect("profiling test")
+                );
                 assert_eq!(e["parent_span_id"], id);
             } else {
                 let summaries: Vec<_> = rows.iter().filter(|r| r["record"] == "summary").collect();
@@ -701,8 +707,8 @@ mod tests {
     fn completed_spans_are_flushed_when_operation_returns_error() {
         let d = tempfile::tempdir().expect("profiling test");
         let path = d.path().join("failed-operation.jsonl");
-        let profiler =
-            Profiler::open(ProfileMode::Detailed, "failed", path.clone(), meta(), 64).expect("profiling test");
+        let profiler = Profiler::open(ProfileMode::Detailed, "failed", path.clone(), meta(), 64)
+            .expect("profiling test");
         let result: Result<(), &'static str> = (|| {
             let _span = profiler.start("index_prepare_parse_extract", None);
             Err("simulated indexing failure")
@@ -775,7 +781,10 @@ mod tests {
                 .map(|line| serde_json::from_str(line).expect("profiling test"))
                 .collect();
         assert_eq!(rows[0]["record"], "header");
-        let summary = rows.iter().find(|r| r["record"] == "summary").expect("profiling test");
+        let summary = rows
+            .iter()
+            .find(|r| r["record"] == "summary")
+            .expect("profiling test");
         for field in [
             "total_duration_ns",
             "min_duration_ns",
@@ -824,7 +833,8 @@ mod tests {
     fn drop_flushes_dropped_counter_and_summary() {
         let d = tempfile::tempdir().expect("profiling test");
         let path = d.path().join("drop.jsonl");
-        let p = Profiler::open(ProfileMode::Summary, "op", path.clone(), meta(), 1).expect("profiling test");
+        let p = Profiler::open(ProfileMode::Summary, "op", path.clone(), meta(), 1)
+            .expect("profiling test");
         for _ in 0..100_000 {
             p.record_accumulated("work", std::time::Duration::from_nanos(1), 1);
         }
@@ -864,8 +874,12 @@ mod tests {
             .expect("profiling test");
         assert_eq!(summary["count"], 2);
         assert!(
-            summary["inclusive_wall_ns"].as_u64().expect("profiling test")
-                > summary["total_duration_ns"].as_u64().expect("profiling test"),
+            summary["inclusive_wall_ns"]
+                .as_u64()
+                .expect("profiling test")
+                > summary["total_duration_ns"]
+                    .as_u64()
+                    .expect("profiling test"),
             "union must exceed the sum of durations by the idle gap: {summary}"
         );
     }
@@ -879,11 +893,7 @@ mod tests {
         // Alphabetical order guarantees the empty distribution is visited
         // first if one is ever created for it again.
         p.record_accumulated("aaa_zero", std::time::Duration::ZERO, 0);
-        p.record_accumulated(
-            "zzz_real",
-            std::time::Duration::from_micros(5),
-            3,
-        );
+        p.record_accumulated("zzz_real", std::time::Duration::from_micros(5), 3);
         drop(p);
         let contents = fs::read_to_string(&path).expect("profiling test");
         let rows: Vec<serde_json::Value> = contents
@@ -902,7 +912,8 @@ mod tests {
     fn off_emits_nothing() {
         let d = tempfile::tempdir().expect("profiling test");
         let path = d.path().join("r");
-        let p = Profiler::open(ProfileMode::Off, "op", path.clone(), meta(), 4).expect("profiling test");
+        let p = Profiler::open(ProfileMode::Off, "op", path.clone(), meta(), 4)
+            .expect("profiling test");
         drop(p.start("x", None));
         drop(p);
         assert!(!path.exists());

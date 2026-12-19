@@ -1,13 +1,11 @@
-use std::{
-    path::{PathBuf},
-};
-
-
-
+use std::path::PathBuf;
 
 use super::vscode::file_has_managed_block;
 use super::{
-    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, VSCODE_INSTRUCTIONS_FILE, absolute_path, copilot_server, env_path_non_empty, guidance_block, home_dir, install_strict_json_server, non_empty_env, remove_marked_file, remove_strict_json_server, write_marked_file,
+    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, VSCODE_INSTRUCTIONS_FILE,
+    absolute_path, copilot_server, env_path_non_empty, guidance_block, home_dir,
+    install_strict_json_server, non_empty_env, remove_marked_file, remove_strict_json_server,
+    write_marked_file,
 };
 
 fn copilot_home() -> PathBuf {

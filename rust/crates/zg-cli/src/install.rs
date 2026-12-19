@@ -23,21 +23,20 @@ mod selection;
 mod upgrade;
 
 use io_helpers::{
-    update_claude_permission, read_json_object, parse_json_object, write_json_object,
-    read_if_exists, atomic_write, resolve_atomic_target, absolute_path,
-    write_marked_file, remove_marked_file, remove_marked_toml_block, replace_marked_block,
-    codex_conflict, remove_codex_conflict, home_dir, env_path,
-    env_path_non_empty, non_empty_env, qoder_ide_path, resolve_qwen_home,
-    expand_home, context_warning, validate_qoder_permissions, update_qoder_cli, remove_qoder_cli,
+    absolute_path, atomic_write, codex_conflict, context_warning, env_path, env_path_non_empty,
+    expand_home, home_dir, non_empty_env, parse_json_object, qoder_ide_path, read_if_exists,
+    read_json_object, remove_codex_conflict, remove_marked_file, remove_marked_toml_block,
+    remove_qoder_cli, replace_marked_block, resolve_atomic_target, resolve_qwen_home,
+    update_claude_permission, update_qoder_cli, validate_qoder_permissions, write_json_object,
+    write_marked_file,
 };
 
 use json_server::{
     ensure_newline, has_jsonc_comments, install_strict_json_server, is_managed_json_server,
     is_managed_qoder_ide, is_managed_qwen, jsonc_remove_path, jsonc_set_path, object_field_mut,
     parse_jsonc_object, parse_jsonc_object_options, preflight_jsonc_container,
-    preflight_jsonc_server, preflight_strict_json_server, reject_unmanaged,
-    remove_jsonc_container, remove_jsonc_server, remove_strict_json_server,
-    update_jsonc_container, update_jsonc_server,
+    preflight_jsonc_server, preflight_strict_json_server, reject_unmanaged, remove_jsonc_container,
+    remove_jsonc_server, remove_strict_json_server, update_jsonc_container, update_jsonc_server,
 };
 
 use selection::prompt_agent_selection;
@@ -434,9 +433,9 @@ mod qoder;
 mod qwen;
 mod vscode;
 
-use pi::resolve_pi_home;
 use copilot::{copilot_config_path, trimmed_env_path};
 use opencode::resolve_opencode_config;
+use pi::resolve_pi_home;
 use vscode::{vscode_config_paths, vscode_user_directories};
 
 fn install_agent(agent: Agent, options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
@@ -476,7 +475,6 @@ fn uninstall_agent(agent: Agent) -> Result<(), InstallError> {
     }
 }
 
-
 /// How one agent spells an MCP server entry.
 ///
 /// Every JSON-config agent writes the same two shapes — a local command entry and
@@ -512,7 +510,7 @@ pub(super) const SHAPE_CURSOR: ServerShape = ServerShape {
     timeout: false,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -524,7 +522,7 @@ pub(super) const SHAPE_COPILOT: ServerShape = ServerShape {
     timeout: true,
     all_tools: true,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -536,7 +534,7 @@ pub(super) const SHAPE_VSCODE: ServerShape = ServerShape {
     timeout: false,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{env:{}}}"),
+    token_template: Some("${env:{}}"),
     current_exe: false,
     description: None,
 };
@@ -548,7 +546,7 @@ pub(super) const SHAPE_CLAUDE: ServerShape = ServerShape {
     timeout: false,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -560,7 +558,7 @@ pub(super) const SHAPE_QWEN: ServerShape = ServerShape {
     timeout: true,
     all_tools: false,
     always_load: true,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -572,7 +570,7 @@ pub(super) const SHAPE_QODER: ServerShape = ServerShape {
     timeout: true,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: true,
     description: Some(QODER_DESCRIPTION),
 };

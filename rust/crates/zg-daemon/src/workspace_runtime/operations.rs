@@ -1,8 +1,6 @@
 //! `IndexOperationProvider` implementation delegating to the runtime manager.
 
-use std::{
-    path::Path,
-};
+use std::path::Path;
 
 use tracing::warn;
 use zg_engine::{
@@ -14,8 +12,7 @@ use zg_engine::{
     },
 };
 use zg_transport_mcp::{
-    IndexOperationError, IndexOperationProvider, IndexOperationResult,
-    IndexRuntimeSnapshot,
+    IndexOperationError, IndexOperationProvider, IndexOperationResult, IndexRuntimeSnapshot,
 };
 
 use super::{

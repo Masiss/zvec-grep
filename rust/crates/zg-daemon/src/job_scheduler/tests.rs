@@ -204,11 +204,7 @@ async fn scheduler_publishes_each_terminal_row_with_its_value() {
             .expect("job should exist");
         assert_eq!(completed.job.state, state, "{name}");
         assert_eq!(completed.result.is_some(), has_result, "{name} result");
-        assert_eq!(
-            completed.job.error.is_some(),
-            has_error,
-            "{name} error"
-        );
+        assert_eq!(completed.job.error.is_some(), has_error, "{name} error");
         assert!(
             !scheduler.cancel_job(submitted.job.id),
             "{name}: terminal jobs reject cancel"
@@ -409,8 +405,7 @@ impl IndexExecutor for ImmediateExecutor {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn claiming_a_job_is_serialized_with_submission() {
-    let scheduler =
-        IndexJobScheduler::new(Arc::new(ImmediateExecutor), SchedulerConfig::default());
+    let scheduler = IndexJobScheduler::new(Arc::new(ImmediateExecutor), SchedulerConfig::default());
     let root = std::env::temp_dir().join("claim-serialization");
     let permits = scheduler
         .inner
@@ -438,8 +433,7 @@ async fn claiming_a_job_is_serialized_with_submission() {
 
 #[tokio::test]
 async fn finished_history_evicts_oldest_jobs_and_their_root_records() {
-    let scheduler =
-        IndexJobScheduler::new(Arc::new(ImmediateExecutor), SchedulerConfig::default());
+    let scheduler = IndexJobScheduler::new(Arc::new(ImmediateExecutor), SchedulerConfig::default());
     let mut completed = Vec::new();
     for index in 0..300 {
         let (name, expected) = match index % 3 {
@@ -548,8 +542,7 @@ async fn eviction_preserves_active_queued_followup_jobs_and_existing_waiters() {
         let cancelled = scheduler.wait(job.job.id).await.expect("cancelled");
         assert_eq!(cancelled.job.state, JobState::Cancelled);
         assert!(
-            super::lock(&super::lock(&scheduler.inner.state).jobs[&job.job.id].options)
-                .is_none()
+            super::lock(&super::lock(&scheduler.inner.state).jobs[&job.job.id].options).is_none()
         );
     }
     assert!(matches!(
@@ -590,8 +583,7 @@ async fn eviction_preserves_active_queued_followup_jobs_and_existing_waiters() {
 
 #[tokio::test]
 async fn forget_root_removes_only_its_finished_history_and_allows_reuse() {
-    let scheduler =
-        IndexJobScheduler::new(Arc::new(ImmediateExecutor), SchedulerConfig::default());
+    let scheduler = IndexJobScheduler::new(Arc::new(ImmediateExecutor), SchedulerConfig::default());
     let root = PathBuf::from("/forgotten");
     let other = PathBuf::from("/retained");
     let mut forgotten = Vec::new();
@@ -1544,11 +1536,10 @@ async fn watch_coalescing_cancellation_during_debounce_finishes_once() {
         )
         .expect("watch followup");
     assert!(scheduler.cancel_root(&root));
-    let completed =
-        tokio::time::timeout(Duration::from_secs(2), scheduler.wait(followup.job.id))
-            .await
-            .expect("cancellation must finish")
-            .expect("followup remains queryable");
+    let completed = tokio::time::timeout(Duration::from_secs(2), scheduler.wait(followup.job.id))
+        .await
+        .expect("cancellation must finish")
+        .expect("followup remains queryable");
     assert_eq!(completed.job.state, JobState::Cancelled);
     tokio::time::timeout(Duration::from_secs(2), scheduler.shutdown())
         .await
@@ -1807,18 +1798,27 @@ fn nested_git_updates_keep_false_and_omission_until_reset() {
         },
         ..IndexOptions::default()
     });
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             scan: ScanRulesUpdate {
                 nested_git: Some(false),
                 ..ScanRulesUpdate::default()
             },
             ..IndexOptions::default()
         });
-    pending.as_mut().expect("pending options").merge_from(IndexOptions::default());
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions::default());
     let update = pending.as_ref().expect("pending configuration");
     assert_eq!(update.scan.nested_git, Some(false));
     assert!(super::has_selection_update(update));
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             reset_paths: true,
             ..IndexOptions::default()
         });
@@ -1860,7 +1860,10 @@ fn later_saved_settings_replace_pending_runtime_overrides() {
                 incoming.runtime_device = Some(Device::Auto);
                 incoming.runtime_model_cache = Some("new-temporary-cache".into());
             }
-            pending.as_mut().expect("pending options").merge_from(incoming);
+            pending
+                .as_mut()
+                .expect("pending options")
+                .merge_from(incoming);
             let merged = pending.expect("merged settings");
             assert_eq!(merged.api_key.as_deref(), Some("new-saved-key"));
             assert_eq!(
@@ -1902,7 +1905,10 @@ fn model_defaults_do_not_discard_pending_runtime_overrides() {
             runtime_model_cache: Some("temporary-cache".into()),
             ..IndexOptions::default()
         });
-        pending.as_mut().expect("pending options").merge_from(IndexOptions {
+        pending
+            .as_mut()
+            .expect("pending options")
+            .merge_from(IndexOptions {
                 embedding: Some(EmbeddingModelSpec {
                     reference: "local/potion-code-16m-v2".into(),
                     revision: None,
@@ -1935,11 +1941,17 @@ fn merged_refresh_preserves_target_scoped_once_consent() {
         endpoint_host: "a.test".into(),
     };
     let mut pending = Some(IndexOptions::default());
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             authorized_remote: vec![target.clone()],
             ..IndexOptions::default()
         });
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             authorized_remote: vec![target.clone()],
             runtime_api_key: Some("temporary-key".into()),
             runtime_device: Some(zg_engine::api::index::options::Device::Cpu),
@@ -1961,7 +1973,10 @@ fn merged_refresh_preserves_target_scoped_once_consent() {
         merged.runtime_device,
         Some(zg_engine::api::index::options::Device::Cpu)
     );
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             endpoint: Some("https://b.test/embeddings".into()),
             ..IndexOptions::default()
         });
@@ -2001,7 +2016,10 @@ fn changing_remote_destination_does_not_inherit_pending_credentials_or_consent()
                 ..IndexOptions::default()
             }
         };
-        pending.as_mut().expect("pending options").merge_from(incoming);
+        pending
+            .as_mut()
+            .expect("pending options")
+            .merge_from(incoming);
         let merged = pending.expect("merged destination");
         assert!(!merged.allow_remote);
         assert!(merged.api_key.is_none());
@@ -2041,7 +2059,10 @@ fn filter_updates_preserve_pending_model_runtime_settings_and_job_consent() {
         }),
         ..IndexOptions::default()
     });
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(Vec::new()),
                 ..ScanRulesUpdate::default()
@@ -2083,7 +2104,10 @@ fn queued_glob_updates_keep_both_supplied_categories() {
         },
         ..Default::default()
     });
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             scan: ScanRulesUpdate {
                 insensitive_globs: Some(vec![zg_engine::api::index::options::GlobRule {
                     pattern: "*.MD".into(),
@@ -2117,7 +2141,10 @@ fn queued_complete_globs_discard_earlier_category_updates() {
         },
         ..Default::default()
     });
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(vec!["secret/**".into()]),
                 ..Default::default()
@@ -2150,7 +2177,10 @@ fn a_later_reset_discards_pending_selection_updates_but_remains_pending_for_late
         },
         ..Default::default()
     });
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             reset_paths: true,
             scan: ScanRulesUpdate {
                 follow_symlinks: Some(false),
@@ -2165,7 +2195,10 @@ fn a_later_reset_discards_pending_selection_updates_but_remains_pending_for_late
     assert_eq!(reset.scan.globs, None);
     assert_eq!(reset.scan.include_hidden, None);
     assert_eq!(reset.scan.max_depth, None);
-    pending.as_mut().expect("pending options").merge_from(IndexOptions {
+    pending
+        .as_mut()
+        .expect("pending options")
+        .merge_from(IndexOptions {
             scan: ScanRulesUpdate {
                 globs: Some(Vec::new()),
                 max_depth: Some(None),
@@ -2505,8 +2538,7 @@ async fn persisted_job_errors_redact_credentials() {
 
 #[tokio::test]
 async fn latest_progress_is_available_from_the_root_job_snapshot() {
-    let scheduler =
-        IndexJobScheduler::new(Arc::new(ProgressExecutor), SchedulerConfig::default());
+    let scheduler = IndexJobScheduler::new(Arc::new(ProgressExecutor), SchedulerConfig::default());
     let root = PathBuf::from("/workspace");
     let submitted = scheduler
         .submit(root.clone(), IndexOptions::default(), JobReason::Manual)

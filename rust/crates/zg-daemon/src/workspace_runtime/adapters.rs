@@ -4,9 +4,14 @@ use std::{path::PathBuf, sync::Arc};
 
 use zg_engine::{
     EngineError, ZvecGrep,
-    api::{index::{IndexOptions, IndexResult}, info::InfoOptions},
+    api::{
+        index::{IndexOptions, IndexResult},
+        info::InfoOptions,
+    },
 };
-use zg_host_native::{HostError, TaskControl, WatchRequest, WorkspaceWatchSessionPort, WorkspaceWatcherFactoryPort};
+use zg_host_native::{
+    HostError, TaskControl, WatchRequest, WorkspaceWatchSessionPort, WorkspaceWatcherFactoryPort,
+};
 
 use crate::job_scheduler::IndexExecutor;
 

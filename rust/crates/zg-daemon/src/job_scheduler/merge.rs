@@ -5,7 +5,11 @@ pub(super) fn has_selection_update(options: &IndexOptions) -> bool {
     options.reset_paths || options.scan != ScanRulesUpdate::default()
 }
 
-pub(super) fn needs_followup(reason: JobReason, active: &IndexJobSnapshot, options: &IndexOptions) -> bool {
+pub(super) fn needs_followup(
+    reason: JobReason,
+    active: &IndexJobSnapshot,
+    options: &IndexOptions,
+) -> bool {
     reason == JobReason::Watch
         || active.reason == JobReason::Watch
         || options.rebuild

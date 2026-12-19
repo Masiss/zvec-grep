@@ -5,7 +5,10 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
-use zg_engine::{EngineError, ErrorSite, api::index::{IndexOptions, options::ScanRulesUpdate}};
+use zg_engine::{
+    EngineError, ErrorSite,
+    api::index::{IndexOptions, options::ScanRulesUpdate},
+};
 use zg_host_native::{HostError, HostErrorSite};
 
 use super::WorkspaceRuntimeError;

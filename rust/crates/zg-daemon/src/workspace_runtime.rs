@@ -22,8 +22,7 @@ use zg_engine::{
 use zg_host_native::{HostError, WorkspaceWatcherFactoryPort};
 
 use crate::job_scheduler::{
-    IndexExecutor, IndexJobScheduler, IndexJobSnapshot, SchedulerConfig,
-    SchedulerError,
+    IndexExecutor, IndexJobScheduler, IndexJobSnapshot, SchedulerConfig, SchedulerError,
     SchedulerLaneLimits, SchedulerSnapshot,
 };
 
@@ -40,16 +39,16 @@ mod search;
 mod status;
 mod watcher;
 
+#[cfg(test)]
+use crate::job_scheduler::JobState;
 use adapters::{EngineWatcherFactory, ZvecGrepIndexExecutor};
 use completions::DetachedCompletion;
 use freshness::{Freshness, SearchFreshness};
 use helpers::{canonical_root, index_template, lock, map_host_error};
 use lifecycle::{RuntimeActivity, RuntimeLifecycle};
-use status::{CachedIndexStatus, StatusFlight};
 #[cfg(test)]
 use search::{set_search_freshness, wait_for_search_refresh};
-#[cfg(test)]
-use crate::job_scheduler::JobState;
+use status::{CachedIndexStatus, StatusFlight};
 use watcher::WatcherHandle;
 use zg_engine::api::index::options::{ScanRulesUpdate, WorkspaceChange as IndexChange};
 
@@ -344,7 +343,6 @@ impl WorkspaceRuntimeManager {
             .max_by_key(|(candidate, _)| candidate.components().count())
             .and_then(|(_, runtime)| RuntimeActivity::begin(runtime, true)))
     }
-
 }
 
 impl Drop for RuntimeManagerInner {

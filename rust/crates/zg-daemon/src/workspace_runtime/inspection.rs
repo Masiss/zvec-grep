@@ -14,9 +14,9 @@ use zg_engine::{
 };
 
 use super::{
-    DetachedCompletion, RuntimeIndexSubmission, RuntimeManagerSnapshot,
-    WorkspaceRuntimeError, WorkspaceRuntimeSnapshot, lock, lifecycle::RuntimeActivity,
-    completions::MAX_RETAINED_DETACHED_COMPLETIONS,
+    DetachedCompletion, RuntimeIndexSubmission, RuntimeManagerSnapshot, WorkspaceRuntimeError,
+    WorkspaceRuntimeSnapshot, completions::MAX_RETAINED_DETACHED_COMPLETIONS,
+    lifecycle::RuntimeActivity, lock,
 };
 use crate::job_scheduler::{IndexJobSnapshot, JobState};
 
@@ -94,7 +94,6 @@ impl super::WorkspaceRuntimeManager {
         }
         Ok(info)
     }
-
 
     pub(super) fn invalidate_status(&self, root: &Path) {
         if let Some(runtime) = lock(&self.inner.runtimes).get(root) {

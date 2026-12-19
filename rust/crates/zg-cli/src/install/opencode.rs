@@ -1,13 +1,14 @@
-use std::{
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
-use serde_json::{json};
+use serde_json::json;
 
 use crate::McpInstallTransport;
 
 use super::{
-    AgentInstallResult, AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, absolute_path, guidance_block, home_dir, is_managed_json_server, non_empty_env, remove_jsonc_container, remove_marked_file, resolve_server_url, stdio_command, update_jsonc_container, write_marked_file,
+    AgentInstallResult, AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, absolute_path,
+    guidance_block, home_dir, is_managed_json_server, non_empty_env, remove_jsonc_container,
+    remove_marked_file, resolve_server_url, stdio_command, update_jsonc_container,
+    write_marked_file,
 };
 
 pub(super) struct OpenCodeConfig {

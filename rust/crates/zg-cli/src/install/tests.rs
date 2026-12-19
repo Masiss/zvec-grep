@@ -4,11 +4,9 @@ use super::pi::is_windows_shell_path;
 
 #[test]
 fn grok_aliases_and_numeric_target_resolve() {
-    let agents =
-        agents_from_tokens(&["grok-build".to_owned()], &BTreeSet::new()).expect("targets");
+    let agents = agents_from_tokens(&["grok-build".to_owned()], &BTreeSet::new()).expect("targets");
     assert_eq!(agents, vec![Agent::Grok]);
-    let agents =
-        agents_from_tokens(&["9,grok-cli".to_owned()], &BTreeSet::new()).expect("targets");
+    let agents = agents_from_tokens(&["9,grok-cli".to_owned()], &BTreeSet::new()).expect("targets");
     assert_eq!(agents, vec![Agent::Grok]);
 }
 
@@ -42,9 +40,7 @@ fn grok_config_block_varies_by_transport() {
     )
     .expect("http block");
     assert!(http.starts_with("# ZVEC_GREP_START\n[mcp_servers.zvec_grep]\nurl = \""));
-    assert!(
-        http.contains("headers = { Authorization = \"Bearer ${ZVEC_GREP_SERVER_TOKEN}\" }")
-    );
+    assert!(http.contains("headers = { Authorization = \"Bearer ${ZVEC_GREP_SERVER_TOKEN}\" }"));
     assert!(!http.contains("startup_timeout_sec"));
 }
 
@@ -260,8 +256,7 @@ fn remove_marked_toml_block_drops_header_without_trailing_fields() {
         "# ZVEC_GREP_PERMISSION_START\n[permission]\nallow = [\"MCPTool(zvec_grep__*)\"]\n# ZVEC_GREP_PERMISSION_END\n\n# only comments follow\n",
     )
     .expect("write config");
-    remove_marked_toml_block(&path, GROK_PERMISSION_START, GROK_PERMISSION_END)
-        .expect("remove");
+    remove_marked_toml_block(&path, GROK_PERMISSION_START, GROK_PERMISSION_END).expect("remove");
     let text = std::fs::read_to_string(&path).expect("read");
     let root: toml::Value = toml::from_str(&text).expect("valid toml after removal");
     assert!(root.get("permission").is_none());
@@ -277,8 +272,7 @@ fn remove_marked_toml_block_skips_orphaned_start_before_managed_block() {
         "# ZVEC_GREP_PERMISSION_START\n[other]\nkey = 1\n\n# ZVEC_GREP_PERMISSION_START\n[permission]\nallow = [\"MCPTool(zvec_grep__*)\"]\n# ZVEC_GREP_PERMISSION_END\ndeny = [\"Bash(rm *)\"]\n",
     )
     .expect("write config");
-    remove_marked_toml_block(&path, GROK_PERMISSION_START, GROK_PERMISSION_END)
-        .expect("remove");
+    remove_marked_toml_block(&path, GROK_PERMISSION_START, GROK_PERMISSION_END).expect("remove");
     let text = std::fs::read_to_string(&path).expect("read");
     let root: toml::Value = toml::from_str(&text).expect("valid toml after removal");
     assert_eq!(
@@ -305,8 +299,7 @@ fn remove_marked_toml_block_ignores_orphaned_end_before_managed_block() {
         "# ZVEC_GREP_PERMISSION_END\n[other]\nkey = 1\n\n# ZVEC_GREP_PERMISSION_START\n[permission]\nallow = [\"MCPTool(zvec_grep__*)\"]\n# ZVEC_GREP_PERMISSION_END\ndeny = [\"Bash(rm *)\"]\n",
     )
     .expect("write config");
-    remove_marked_toml_block(&path, GROK_PERMISSION_START, GROK_PERMISSION_END)
-        .expect("remove");
+    remove_marked_toml_block(&path, GROK_PERMISSION_START, GROK_PERMISSION_END).expect("remove");
     let text = std::fs::read_to_string(&path).expect("read");
     let root: toml::Value = toml::from_str(&text).expect("valid toml after removal");
     assert_eq!(
@@ -373,9 +366,7 @@ fn grok_guidance_includes_host_notes_preamble() {
     let plain = guidance_block("zvec_grep_search", "zvec_grep_rg", false, "");
     assert!(!plain.contains("Grok Build host notes"));
     assert!(
-        plain.starts_with(
-            "<!-- ZVEC_GREP_START -->\n## zvec-grep\n\nChoose the evidence source"
-        )
+        plain.starts_with("<!-- ZVEC_GREP_START -->\n## zvec-grep\n\nChoose the evidence source")
     );
 }
 
@@ -437,8 +428,7 @@ fn target_aliases_match_typescript_order() {
     assert_eq!(agents, vec![Agent::Claude, Agent::Codex, Agent::Qwen]);
     assert!(agents_from_tokens(&["qoder-ide".to_owned()], &BTreeSet::new()).is_err());
     assert_eq!(
-        agents_from_tokens(&["copilot-cli,vs-code".to_owned()], &BTreeSet::new())
-            .expect("targets"),
+        agents_from_tokens(&["copilot-cli,vs-code".to_owned()], &BTreeSet::new()).expect("targets"),
         vec![Agent::Copilot, Agent::VsCode]
     );
 }

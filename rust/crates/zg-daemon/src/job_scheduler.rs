@@ -24,14 +24,13 @@ use zg_engine::{
     api::info::InfoOptions,
 };
 
-
 mod completion;
 mod execution;
 mod merge;
 
-use self::completion::{finish_cancelled, lock, mark_finished, record_job_attach, wait_for_job};
 #[cfg(test)]
 use self::completion::job_error;
+use self::completion::{finish_cancelled, lock, mark_finished, record_job_attach, wait_for_job};
 use self::execution::{create_job, spawn_job};
 use self::merge::{has_selection_update, merge_job_options, needs_followup, supersede_watch};
 

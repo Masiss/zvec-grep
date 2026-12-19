@@ -9,8 +9,7 @@ use zg_engine::{
 use zg_transport_mcp::{IndexOperationProvider, IndexOperationState, IndexRuntimeSnapshot};
 
 use super::{
-    SearchFreshness, WorkspaceRuntimeManager, lock,
-    observability::record_refresh_admission,
+    SearchFreshness, WorkspaceRuntimeManager, lock, observability::record_refresh_admission,
 };
 use crate::job_scheduler::{IndexJobSnapshot, JobReason, JobState};
 

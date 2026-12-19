@@ -39,13 +39,17 @@ pub async fn server_status(home: &Path) -> Result<DaemonStatus, DaemonError> {
     })
 }
 
-pub(super) async fn read_running_instance(home: &Path) -> Result<Option<DaemonInstanceRecord>, DaemonError> {
+pub(super) async fn read_running_instance(
+    home: &Path,
+) -> Result<Option<DaemonInstanceRecord>, DaemonError> {
     Ok(read_instance_record(home)
         .await?
         .filter(|record| record.hostname == hostname() && process_is_alive(record.pid)))
 }
 
-pub(super) async fn read_instance_record(home: &Path) -> Result<Option<DaemonInstanceRecord>, DaemonError> {
+pub(super) async fn read_instance_record(
+    home: &Path,
+) -> Result<Option<DaemonInstanceRecord>, DaemonError> {
     read_instance_record_path(&instance_path(home)).await
 }
 
@@ -279,7 +283,10 @@ pub(super) async fn remove_record_if_same(
     Ok(())
 }
 
-pub(super) fn same_instance(current: Option<&DaemonInstanceRecord>, expected: &DaemonInstanceRecord) -> bool {
+pub(super) fn same_instance(
+    current: Option<&DaemonInstanceRecord>,
+    expected: &DaemonInstanceRecord,
+) -> bool {
     current.is_some_and(|current| {
         current.pid == expected.pid && current.instance_token == expected.instance_token
     })
@@ -378,4 +385,3 @@ pub(super) async fn remove_file_if_exists(path: &Path) -> Result<(), std::io::Er
         Err(error) => Err(error),
     }
 }
-

@@ -304,10 +304,8 @@ pub fn write_context_with_options(
     context::write(&mut writer, result, options, terminal)
 }
 
-
 mod help;
 pub use help::{HelpTopicError, help_text, print_help};
 
 #[cfg(test)]
 mod output_tests;
-

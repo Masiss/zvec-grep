@@ -54,5 +54,3 @@ pub(super) fn server_entry(
     }
     Ok(server)
 }
-
-

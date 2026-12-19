@@ -104,6 +104,21 @@ fn write_record(
     // failure. The run wrapper can detect a missing/incomplete profile.
 }
 
+fn process_cpu_ticks() -> Value {
+    let Ok(stat) = std::fs::read_to_string("/proc/self/stat") else {
+        return Value::Null;
+    };
+    let Some((_, fields)) = stat.rsplit_once(')') else {
+        return Value::Null;
+    };
+    let mut fields = fields.split_whitespace();
+    // After the parenthesized command name, field 3 is first; utime/stime
+    // are fields 14/15. The group stat accounts for all threads in this process.
+    let user_ticks = fields.nth(11).and_then(|value| value.parse::<u64>().ok());
+    let system_ticks = fields.next().and_then(|value| value.parse::<u64>().ok());
+    json!({"user_ticks": user_ticks, "system_ticks": system_ticks})
+}
+
 fn process_snapshot() -> Map<String, Value> {
     let mut process = Map::new();
     process.insert(
@@ -114,6 +129,7 @@ fn process_snapshot() -> Map<String, Value> {
         "io".to_owned(),
         read_proc_fields("/proc/self/io", IO_FIELDS),
     );
+    process.insert("cpu_ticks".to_owned(), process_cpu_ticks());
     // The allocator's own view: `RssAnon` cannot separate memory the run still
     // needs from memory it freed and the allocator kept.
     if let Some(stats) = zg_zvec_fp16::allocator_stats() {

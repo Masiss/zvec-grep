@@ -1,6 +1,9 @@
 //! Observability payload sanitization (extracted from lib.rs).
 
-use super::*;
+use super::{
+    BTreeMap, Capture, Digest, Error, Map, Path, Sha256, Value, WRITE_LOCK, fs, json, prune,
+    resource,
+};
 
 pub(super) fn sanitize(value: Value, capture: Capture, parent_key: Option<&str>) -> Value {
     match value {
@@ -256,4 +259,3 @@ pub fn summary(home: &Path) -> Result<Value, Box<dyn Error>> {
     }
     Ok(Value::Object(streams))
 }
-

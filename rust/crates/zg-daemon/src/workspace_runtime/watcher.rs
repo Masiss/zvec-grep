@@ -5,13 +5,13 @@ use std::{
     sync::{Arc, Weak, atomic::Ordering},
 };
 
+use crate::job_scheduler::JobState;
 use tokio::{
     sync::{mpsc, oneshot},
     task::JoinHandle,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
-use crate::job_scheduler::JobState;
 use zg_engine::{
     EngineError,
     api::index::{IndexOptions, options::WorkspaceChange as IndexChange},
@@ -23,7 +23,8 @@ use zg_host_native::{
 
 use super::{
     RuntimeManagerInner, WorkspaceRuntime, WorkspaceRuntimeError, WorkspaceRuntimeManager,
-    lifecycle::RuntimeActivity, lock, map_host_error,
+    lifecycle::RuntimeActivity,
+    lock, map_host_error,
     observability::{lifecycle_profiler, record_watcher_batch},
 };
 use crate::job_scheduler::JobReason;
@@ -50,7 +51,10 @@ impl WatcherHandle {
 }
 
 impl super::WorkspaceRuntimeManager {
-    pub(super) async fn flush_watcher(&self, runtime: &WorkspaceRuntime) -> Result<(), EngineError> {
+    pub(super) async fn flush_watcher(
+        &self,
+        runtime: &WorkspaceRuntime,
+    ) -> Result<(), EngineError> {
         let watcher = runtime.watcher.lock().await;
         let Some(handle) = watcher.as_ref() else {
             return Err(EngineError::resource_closed(
@@ -208,7 +212,10 @@ impl super::WorkspaceRuntimeManager {
         Ok(())
     }
 
-    pub(super) async fn stop_watching(&self, canonical_root: &Path) -> Result<(), WorkspaceRuntimeError> {
+    pub(super) async fn stop_watching(
+        &self,
+        canonical_root: &Path,
+    ) -> Result<(), WorkspaceRuntimeError> {
         let profiler = lifecycle_profiler();
         let _profile = profiler
             .as_ref()
@@ -220,7 +227,9 @@ impl super::WorkspaceRuntimeManager {
         Self::close_watcher(&runtime).await
     }
 
-    pub(super) async fn close_watcher(runtime: &WorkspaceRuntime) -> Result<(), WorkspaceRuntimeError> {
+    pub(super) async fn close_watcher(
+        runtime: &WorkspaceRuntime,
+    ) -> Result<(), WorkspaceRuntimeError> {
         let handle = runtime.watcher.lock().await.take();
         let Some(handle) = handle else {
             return Ok(());

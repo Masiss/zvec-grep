@@ -193,8 +193,8 @@ impl Drop for IndexProgressDisplay {
 }
 
 mod terminal;
-use terminal::*;
 pub(crate) use terminal::gradient_bar;
+use terminal::*;
 
 #[cfg(test)]
 mod tests;

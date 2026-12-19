@@ -1,10 +1,11 @@
 use serde_json::Value;
 
-
-
-
 use super::{
-    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, RG_PERMISSION, SEARCH_PERMISSION, SHAPE_QODER, context_warning, env_path_non_empty, guidance_block, home_dir, install_warning, is_managed_json_server, is_managed_qoder_ide, preflight_jsonc_server, qoder_ide_path, remove_jsonc_server, remove_marked_file, remove_qoder_cli, shaped_server, update_jsonc_server, update_qoder_cli, validate_qoder_permissions, write_marked_file,
+    AgentOptions, GUIDANCE_END, GUIDANCE_START, InstallError, RG_PERMISSION, SEARCH_PERMISSION,
+    SHAPE_QODER, context_warning, env_path_non_empty, guidance_block, home_dir, install_warning,
+    is_managed_json_server, is_managed_qoder_ide, preflight_jsonc_server, qoder_ide_path,
+    remove_jsonc_server, remove_marked_file, remove_qoder_cli, shaped_server, update_jsonc_server,
+    update_qoder_cli, validate_qoder_permissions, write_marked_file,
 };
 
 pub(super) fn install_qoder(options: &AgentOptions) -> Result<(), InstallError> {

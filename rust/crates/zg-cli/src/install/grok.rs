@@ -1,13 +1,12 @@
-use std::{
-    fs,
-    path::{Path},
-};
+use std::{fs, path::Path};
 
 use super::{
-    AgentInstallResult, AgentOptions, CONFIG_END, CONFIG_START, GROK_PERMISSION_END, GROK_PERMISSION_START, GUIDANCE_END, GUIDANCE_START, InstallError, codex_conflict, grok_config_block, grok_home, grok_host_notes, grok_permission_block, guidance_block, has_grok_permission_table, read_if_exists, remove_codex_conflict, remove_marked_file, remove_marked_toml_block, resolve_server_url, write_marked_file,
+    AgentInstallResult, AgentOptions, CONFIG_END, CONFIG_START, GROK_PERMISSION_END,
+    GROK_PERMISSION_START, GUIDANCE_END, GUIDANCE_START, InstallError, codex_conflict,
+    grok_config_block, grok_home, grok_host_notes, grok_permission_block, guidance_block,
+    has_grok_permission_table, read_if_exists, remove_codex_conflict, remove_marked_file,
+    remove_marked_toml_block, resolve_server_url, write_marked_file,
 };
-
-
 
 pub(super) fn install_grok(options: &AgentOptions) -> Result<AgentInstallResult, InstallError> {
     let home = grok_home();

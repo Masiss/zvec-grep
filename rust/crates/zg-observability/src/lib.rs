@@ -417,8 +417,11 @@ fn prune(dir: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 mod sanitize;
-use sanitize::*;
-pub use sanitize::{evidence_id, hash, index_generation, maintain, new_id, resource_sample, short_hash, source_identity, summary};
+pub use sanitize::{
+    evidence_id, hash, index_generation, maintain, new_id, resource_sample, short_hash,
+    source_identity, summary,
+};
+use sanitize::{insert_opt, sanitize};
 
 #[cfg(test)]
 mod tests {
