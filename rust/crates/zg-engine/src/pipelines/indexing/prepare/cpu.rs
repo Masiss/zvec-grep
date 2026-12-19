@@ -93,16 +93,6 @@ pub(in crate::pipelines::indexing) fn prepare_candidate_cpu(
         extraction_profile.code_ast_walk_calls,
     );
     metrics.record(
-        "index_prepare_code_arena_collect",
-        extraction_profile.arena_collect,
-        extraction_profile.arena_collect_calls,
-    );
-    metrics.record(
-        "index_prepare_code_arena_dp",
-        extraction_profile.arena_dp,
-        extraction_profile.arena_dp_calls,
-    );
-    metrics.record(
         "index_prepare_code_extraction_walk",
         extraction_profile.extraction_walk,
         extraction_profile.code_ast_walk_calls,
