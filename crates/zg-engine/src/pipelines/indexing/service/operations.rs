@@ -25,8 +25,8 @@ use crate::{
     },
 };
 
+use super::super::entry::get_workspace_index_status;
 use super::super::freshness_probe;
-use super::super::pipeline::get_workspace_index_status;
 use super::WorkspaceIndexService;
 use super::options::{unindexed_info, workspace_suggestion};
 

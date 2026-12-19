@@ -15,8 +15,8 @@ use zg_host_native::TaskControl;
 use crate::{
     EngineError,
     domain::{
-        Content, ContentKind, Entity, EntityFragment, EntityId, FileGraphResult, FileId,
-        FileIndexStatus, FileRecord, FileSnapshot, FragmentId, Range,
+        Content, ContentKind, Entity, EntityFragment, EntityId, EntityMetadata, FileGraphResult,
+        FileId, FileIndexStatus, FileRecord, FileSnapshot, FragmentId, Range,
     },
     extraction::{
         ExtractedEntity, ExtractionProfile, SourceKind, TextSource, extract_for_indexing,
@@ -28,12 +28,10 @@ use crate::{
 
 pub(super) use crate::extraction::slice_fragment_content;
 
+use super::execution::{IndexEmbeddingRuntime, IndexWriteStats, IndexingContext, Metrics};
 use super::input_budget::index_chunk_options;
-use super::pipeline::{
-    IndexEmbeddingRuntime, IndexWriteStats, IndexingContext, Metrics, prepared_payload_bytes,
-    read_source,
-};
 use super::planning::{CandidateKind, IndexCandidate};
+use super::scan::read_source;
 use super::storage::{FileStatusMark, IndexStorage};
 
 #[derive(Clone)]
@@ -376,3 +374,96 @@ pub(super) use reuse::*;
 
 mod cpu;
 pub(super) use cpu::prepare_candidate_cpu;
+
+pub(super) fn content_payload_bytes(content: &Content) -> usize {
+    match content {
+        Content::Text(text) | Content::Code(text) => text.capacity(),
+        Content::Image(image) => image.data().len(),
+    }
+}
+
+pub(super) fn metadata_payload_bytes(metadata: &EntityMetadata) -> usize {
+    let strings = match metadata {
+        EntityMetadata::Code(metadata) => [
+            metadata.symbol_name.as_ref(),
+            metadata.scope.as_ref(),
+            metadata.signature.as_ref(),
+            metadata.documentation.as_ref(),
+        ],
+        EntityMetadata::Markdown(metadata) => [
+            metadata.heading.as_ref(),
+            metadata.scope.as_ref(),
+            None,
+            None,
+        ],
+    };
+    strings.into_iter().flatten().map(String::capacity).sum()
+}
+
+pub(super) fn prepared_payload_bytes(
+    extraction_bytes: usize,
+    entities: &[Entity],
+    entity_capacity: usize,
+    fragments: &[PreparedFragment],
+    fragment_capacity: usize,
+    embedding_models: &[Arc<dyn IndexEmbeddingRuntime>],
+) -> usize {
+    let entity_bytes = entities.iter().fold(
+        entity_capacity * std::mem::size_of::<Entity>(),
+        |total, entity| {
+            total
+                .saturating_add(entity.id().as_str().len())
+                .saturating_add(content_payload_bytes(entity.content()))
+                .saturating_add(entity.fragments().len() * std::mem::size_of::<EntityFragment>())
+                .saturating_add(
+                    entity
+                        .fragments()
+                        .iter()
+                        .map(|fragment| fragment.id.as_str().len())
+                        .sum::<usize>(),
+                )
+                .saturating_add(entity.metadata().map_or(0, metadata_payload_bytes))
+        },
+    );
+    // Fragments retain no text copies anymore: entity content (counted
+    // above), fingerprints, the shared model Arc, and any reusable vector
+    // are all that stays resident. Embedding inputs and FTS text are
+    // materialized transiently at embed/commit time.
+    let fragment_bytes = fragments.iter().fold(
+        fragment_capacity * std::mem::size_of::<PreparedFragment>(),
+        |total, fragment| {
+            let vector_bytes = fragment.reusable_vector.as_ref().map_or_else(
+                || {
+                    embedding_models
+                        .iter()
+                        .find(|runtime| {
+                            runtime.info().model().reference().as_str() == &*fragment.model
+                        })
+                        .map_or(0, |runtime| {
+                            runtime.info().dimension() * std::mem::size_of::<f32>()
+                        })
+                },
+                |vector| vector.capacity() * std::mem::size_of::<f32>(),
+            );
+            total
+                .saturating_add(std::mem::size_of::<Arc<str>>())
+                .saturating_add(fragment.embedding_fingerprint.capacity())
+                .saturating_add(vector_bytes)
+        },
+    );
+    extraction_bytes
+        .saturating_add(entity_bytes)
+        .saturating_add(fragment_bytes)
+}
+
+pub(super) fn describe_files(files: &[PreparedFile]) -> String {
+    match files {
+        [] => "embedding 0 files".to_owned(),
+        [file] => format!("embedding {}", file.file.relative_path().display()),
+        [first, ..] => format!(
+            "embedding {} files, starting with {}",
+            files.len(),
+            first.file.relative_path().display()
+        ),
+    }
+}

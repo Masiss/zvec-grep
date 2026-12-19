@@ -4,15 +4,16 @@
 
 use std::collections::HashMap;
 
-use zg_host_native::{DiscoveredFile, TaskControl, WorkspaceScannerPort};
+use zg_host_native::{TaskControl, WorkspaceScannerPort};
 
-use crate::domain::{FileFormat, FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath};
+use crate::domain::{FileIndexStatus, FileRecord};
 use crate::{EngineError, utils::sha256};
 
 // Direct sources, not the `pipeline` coordinator re-exports: planning is a
 // lower layer than the pass coordinator, so it must not depend on it (G5).
-use super::entry::IndexingContext;
-use super::pipeline::helpers::{read_source, throw_if_cancelled};
+use super::execution::IndexingContext;
+pub(super) use super::scan::ScannedFile;
+use super::scan::{file_is_unchanged, read_source, snapshot_matches, throw_if_cancelled};
 use super::storage::{FileCommit, IndexStorage};
 
 #[derive(Default)]
@@ -43,31 +44,6 @@ pub(super) struct IndexCandidate {
     pub(super) kind: CandidateKind,
     pub(super) scanned: ScannedFile,
     pub(super) existing: Option<FileRecord>,
-}
-
-pub(crate) struct ScannedFile {
-    pub(super) id: Option<FileId>,
-    pub(super) relative_path: SourcePath,
-    /// Runtime formats, absent when detection is skipped or fails.
-    pub(super) formats: Option<Vec<FileFormat>>,
-    pub(super) discovered: DiscoveredFile,
-    pub(super) detection_error: Option<EngineError>,
-}
-
-impl ScannedFile {
-    pub(super) fn to_record(&self) -> Result<FileRecord, EngineError> {
-        FileRecord::new(
-            self.id
-                .ok_or_else(|| EngineError::internal("file must be registered before indexing"))?,
-            self.relative_path.clone(),
-            FileSnapshot {
-                size_bytes: self.discovered.size_bytes,
-                modified_epoch_ms: self.discovered.modified_epoch_ms,
-                content_hash: None,
-            },
-            FileIndexStatus::NotIndexed,
-        )
-    }
 }
 
 pub(super) fn delete_stale_files(
@@ -166,19 +142,6 @@ pub(super) fn compute_diff(scanned: Vec<ScannedFile>, existing_files: &[FileReco
     plan.deleted
         .sort_by(|left, right| left.relative_path().cmp(right.relative_path()));
     plan
-}
-
-pub(super) fn file_is_unchanged(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
-    existing.index_status().is_indexed() && snapshot_matches(existing, discovered)
-}
-
-/// Whether the discovered file carries the same snapshot as the stored row, so a
-/// settled status (indexed or skipped) still answers for the path.
-fn snapshot_matches(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
-    existing.snapshot().modified_epoch_ms.is_some()
-        && existing.snapshot().size_bytes == discovered.size_bytes
-        && existing.snapshot().modified_epoch_ms == discovered.modified_epoch_ms
-        && existing.snapshot().content_hash.is_some()
 }
 
 impl DiffPlan {

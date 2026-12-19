@@ -1,9 +1,17 @@
 //! Synchronous read-to-prepare visitor used by the production indexing path.
 
-use super::{
-    CandidateFileState, ContentKind, DiscoveredFile, EngineError, FileRecord, HostError,
-    IndexCandidate, IndexEmbeddingRuntime, IndexStorage, Metrics, PreparedCandidate, SourcePath,
-    map_host_error, prepare_candidate_cpu, prepare_candidate_file, validate_source_parts,
+use super::super::prepare::{
+    CandidateFileState, PreparedCandidate, prepare_candidate_cpu, prepare_candidate_file,
+};
+use crate::{
+    EngineError,
+    domain::{ContentKind, FileRecord, SourcePath},
+    pipelines::indexing::{
+        execution::{IndexEmbeddingRuntime, Metrics},
+        planning::IndexCandidate,
+        scan::{map_host_error, validate_source_parts},
+        storage::IndexStorage,
+    },
 };
 use std::{
     collections::{HashMap, VecDeque},
@@ -11,6 +19,7 @@ use std::{
     time::Instant,
 };
 use tokio::sync::{mpsc, oneshot};
+use zg_host_native::{DiscoveredFile, HostError};
 use zg_host_native::{SourceBatchVisitor, SourceReadView};
 
 pub(super) struct PrepareOutcomeEvent {

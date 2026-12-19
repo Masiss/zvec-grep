@@ -27,10 +27,18 @@ use crate::{
 };
 
 use super::super::embedding_control::{EMBEDDING_TRANSIENT_MAX_RETRIES, resolve_embedding_policy};
+use super::super::entry::get_workspace_index_status;
+use super::super::scan::MIN_DEFAULT_FILE_SIZE_BYTES;
 use super::super::storage::{PlanRead, scope_contains};
 use super::*;
+use crate::{
+    api::index::progress::IndexProgressReporter,
+    domain::{Entity, EntityFragment, EntityMetadata, FileFormat},
+};
+use std::path::Path;
 use std::sync::Mutex;
 use tokio::sync::Notify;
+use zg_host_native::{DiscoveredFile, HostError, SourceFile as HostSource};
 
 #[test]
 fn lexical_text_reserves_the_trailing_separator_with_large_fragments() {

@@ -33,7 +33,8 @@ use crate::{
 };
 
 use super::clean_scan;
-use super::pipeline::{IndexEmbeddingRuntime, IndexingContext, index_workspace_with_digest};
+use super::entry::index_workspace_with_digest;
+use super::execution::{IndexEmbeddingRuntime, IndexingContext};
 
 #[cfg(test)]
 use crate::{

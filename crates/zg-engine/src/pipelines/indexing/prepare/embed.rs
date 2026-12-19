@@ -17,8 +17,10 @@ use crate::{
     models::ModelError,
 };
 
+use super::super::embedding_control::report_embedding_progress;
 use super::super::embedding_control::{EmbeddingScheduler, embed_with_retry};
-use super::super::pipeline::{IndexEmbeddingRuntime, describe_files, report_embedding_progress};
+use super::super::execution::IndexEmbeddingRuntime;
+use super::describe_files;
 use super::{EMBEDDING_FINGERPRINT_VERSION, PreparedFile, PreparedFragment};
 
 pub(in crate::pipelines::indexing) fn embedding_dedup_enabled() -> bool {

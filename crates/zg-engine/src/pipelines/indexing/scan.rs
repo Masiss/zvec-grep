@@ -1,6 +1,34 @@
-//! Indexing pass classification/scan helpers (extracted from pipeline.rs).
+//! Indexing pass classification and native scanner integration.
 
-use super::*;
+use std::{
+    collections::HashMap,
+    path::{Component, Path, PathBuf},
+    sync::Arc,
+};
+
+use tokio_util::sync::CancellationToken;
+use zg_host_native::{
+    DiscoveredFile, HostError, HostErrorSite, ReadBatchRequest, RootSpec, SourceFile as HostSource,
+    TaskControl, WorkspaceScannerPort,
+};
+
+use crate::{
+    EngineError, ErrorSite,
+    api::index::{
+        options::WorkspaceChange,
+        result::{SkippedFile, SkippedFileReason},
+    },
+    domain::{
+        FileCategory, FileFormat, FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath,
+        Workspace,
+    },
+    extraction::{SourceKind, source_kind},
+    file_selection::ScanPolicy,
+};
+
+pub(super) const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
+// All default file-size limits are at least this large.
+pub(crate) const MIN_DEFAULT_FILE_SIZE_BYTES: u64 = 1024 * 1024;
 
 pub(crate) fn host_root(workspace: &Workspace) -> Result<RootSpec, EngineError> {
     ScanPolicy::root_spec(workspace.source_root(), workspace.scan())
@@ -130,6 +158,19 @@ pub(crate) fn scanned_files(
         });
     }
     Ok(scanned)
+}
+
+pub(super) fn file_is_unchanged(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
+    existing.index_status().is_indexed() && snapshot_matches(existing, discovered)
+}
+
+/// Whether the discovered file carries the same snapshot as the stored row, so a
+/// settled status (indexed or skipped) still answers for the path.
+pub(super) fn snapshot_matches(existing: &FileRecord, discovered: &DiscoveredFile) -> bool {
+    existing.snapshot().modified_epoch_ms.is_some()
+        && existing.snapshot().size_bytes == discovered.size_bytes
+        && existing.snapshot().modified_epoch_ms == discovered.modified_epoch_ms
+        && existing.snapshot().content_hash.is_some()
 }
 
 pub(crate) fn default_file_size_limit(formats: &[FileFormat]) -> u64 {
@@ -407,137 +448,27 @@ pub(crate) fn host_engine_error(
     )
 }
 
-/// Timing, last-observed value, and explicit high-water metric channels.
-///
-/// `timings` are durations (microseconds) with an optional event count and are
-/// summed across passes. `counters` retain last-observed values; `peak_counters`
-/// retain maxima for metrics whose names explicitly say `peak`. Keeping these
-/// semantics separate avoids per-name aggregation conventions.
-#[derive(Default)]
-pub(crate) struct Metrics {
-    pub(crate) timings: Vec<TimingEntry>,
-    pub(crate) counters: Vec<CounterEntry>,
-    pub(crate) peak_counters: Vec<CounterEntry>,
+pub(crate) struct ScannedFile {
+    pub(super) id: Option<FileId>,
+    pub(super) relative_path: SourcePath,
+    /// Runtime formats, absent when detection is skipped or fails.
+    pub(super) formats: Option<Vec<FileFormat>>,
+    pub(super) discovered: DiscoveredFile,
+    pub(super) detection_error: Option<EngineError>,
 }
 
-impl Metrics {
-    pub(crate) fn record(&mut self, name: &str, duration: Duration, count: usize) {
-        let duration_micros = duration.as_micros().try_into().unwrap_or(u64::MAX);
-        if let Some(entry) = self.timings.iter_mut().find(|entry| entry.name == name) {
-            entry.duration_micros = entry.duration_micros.saturating_add(duration_micros);
-            entry.count = Some(entry.count.unwrap_or(0).saturating_add(count as u64));
-        } else {
-            self.timings.push(TimingEntry {
-                name: name.to_owned(),
-                duration_micros,
-                count: Some(count.try_into().unwrap_or(u64::MAX)),
-            });
-        }
-    }
-
-    /// Merges another accumulator (e.g. a prepare worker's scratch metrics)
-    /// into this one: timing totals/counts add, counters take the latest.
-    pub(crate) fn merge(&mut self, other: Metrics) {
-        for entry in other.timings {
-            if let Some(current) = self.timings.iter_mut().find(|item| item.name == entry.name) {
-                current.duration_micros = current
-                    .duration_micros
-                    .saturating_add(entry.duration_micros);
-                current.count = Some(
-                    current
-                        .count
-                        .unwrap_or(0)
-                        .saturating_add(entry.count.unwrap_or(0)),
-                );
-            } else {
-                self.timings.push(entry);
-            }
-        }
-        for counter in other.counters {
-            if let Some(current) = self
-                .counters
-                .iter_mut()
-                .find(|item| item.name == counter.name)
-            {
-                current.value = counter.value;
-            } else {
-                self.counters.push(counter);
-            }
-        }
-        for counter in other.peak_counters {
-            if let Some(current) = self
-                .peak_counters
-                .iter_mut()
-                .find(|item| item.name == counter.name)
-            {
-                current.value = current.value.max(counter.value);
-            } else {
-                self.peak_counters.push(counter);
-            }
-        }
-    }
-
-    /// Records a high-water value across this accumulator and any later merges.
-    pub(crate) fn measure_peak(&mut self, name: &str, value: u64) {
-        if let Some(entry) = self
-            .peak_counters
-            .iter_mut()
-            .find(|entry| entry.name == name)
-        {
-            entry.value = entry.value.max(value);
-        } else {
-            self.peak_counters.push(CounterEntry {
-                name: name.to_owned(),
-                value,
-            });
-        }
-    }
-
-    pub(crate) fn into_profile(self) -> (Vec<TimingEntry>, Vec<CounterEntry>) {
-        let mut counters = self.counters;
-        counters.extend(self.peak_counters);
-        (self.timings, counters)
-    }
-
-    /// Records a value, not a duration. Later reports for the same name replace
-    /// the earlier one so the result carries the last observed value.
-    pub(crate) fn measure(&mut self, name: &str, value: u64) {
-        if let Some(entry) = self.counters.iter_mut().find(|entry| entry.name == name) {
-            entry.value = value;
-        } else {
-            self.counters.push(CounterEntry {
-                name: name.to_owned(),
-                value,
-            });
-        }
-    }
-}
-
-#[cfg(test)]
-mod metrics_tests {
-    use super::Metrics;
-
-    #[test]
-    fn peak_counters_keep_the_maximum_across_merges() {
-        let mut first = Metrics::default();
-        first.measure("last_value", 10);
-        first.measure_peak("peak_value", 100);
-
-        let mut second = Metrics::default();
-        second.measure("last_value", 20);
-        second.measure_peak("peak_value", 40);
-        second.measure_peak("other_peak", 60);
-        first.merge(second);
-
-        let (_, counters) = first.into_profile();
-        let value = |name: &str| {
-            counters
-                .iter()
-                .find(|counter| counter.name == name)
-                .map(|counter| counter.value)
-        };
-        assert_eq!(value("last_value"), Some(20));
-        assert_eq!(value("peak_value"), Some(100));
-        assert_eq!(value("other_peak"), Some(60));
+impl ScannedFile {
+    pub(super) fn to_record(&self) -> Result<FileRecord, EngineError> {
+        FileRecord::new(
+            self.id
+                .ok_or_else(|| EngineError::internal("file must be registered before indexing"))?,
+            self.relative_path.clone(),
+            FileSnapshot {
+                size_bytes: self.discovered.size_bytes,
+                modified_epoch_ms: self.discovered.modified_epoch_ms,
+                content_hash: None,
+            },
+            FileIndexStatus::NotIndexed,
+        )
     }
 }

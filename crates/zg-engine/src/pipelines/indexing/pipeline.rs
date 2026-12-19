@@ -9,7 +9,7 @@ use crate::{
 
 use std::{
     collections::HashMap,
-    path::{Component, Path, PathBuf},
+    path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -25,29 +25,19 @@ use serde_json::json;
 
 use super::resource_profile;
 use tokio_util::sync::CancellationToken;
-use zg_host_native::{
-    DiscoveredFile, HostError, HostErrorSite, ReadBatchRequest, RootSpec, ScanRequest,
-    SourceFile as HostSource, TaskControl, WorkspaceScannerPort,
-};
+use zg_host_native::{ReadBatchRequest, ScanRequest, TaskControl, WorkspaceScannerPort};
 
 #[cfg(test)]
 use zg_host_native::ScanSnapshot;
 
 use crate::{
-    EngineError, ErrorSite,
+    EngineError,
     api::index::{
         options::WorkspaceChange,
-        progress::{
-            IndexEmbeddingProgress, IndexProgress, IndexProgressPhase, IndexProgressReporter,
-        },
-        result::{CounterEntry, SkippedFile, SkippedFileReason, TimingEntry},
+        progress::{IndexProgress, IndexProgressPhase},
+        result::{SkippedFile, SkippedFileReason},
     },
-    domain::{
-        Content, ContentKind, Entity, EntityFragment, EntityMetadata, FileCategory, FileFormat,
-        FileRecord, SourcePath, Workspace,
-    },
-    extraction::{SourceKind, source_kind},
-    file_selection::ScanPolicy,
+    domain::{ContentKind, FileRecord, SourcePath, Workspace},
     models::{EmbeddingPrepareOptions, ModelError},
 };
 
@@ -57,23 +47,24 @@ use super::commit_sink::{CommitMode, CommitSink};
 use super::commit_sink::{bulk_commit_native_row_count, commit_incremental_file};
 use super::embedding_control::{EmbeddingScheduler, resolve_index_batch_policy};
 #[cfg(test)]
-pub(crate) use super::entry::index_workspace;
-pub(crate) use super::entry::{
-    IndexEmbeddingRuntime, IndexingContext, get_workspace_index_status, index_workspace_with_digest,
+use super::entry::index_workspace;
+use super::execution::{
+    IndexEmbeddingRuntime, IndexWriteStats, IndexingContext, Metrics, ProgressBase, report,
+    report_indexing,
 };
-pub(super) use super::entry::{IndexPassResult, IndexWriteStats, ProgressBase};
-pub(super) use super::planning::{
-    DiffPlan, IndexCandidate, ScannedFile, compute_diff, delete_stale_files, file_is_unchanged,
-    resolve_scanned_identities,
+use super::planning::{
+    DiffPlan, IndexCandidate, compute_diff, delete_stale_files, resolve_scanned_identities,
 };
 pub(super) use super::prepare::*;
+#[cfg(test)]
+use super::scan::classify_files;
+use super::scan::{
+    ChangeScope, MAX_SKIPPED_FILE_SAMPLES, classify_files_shared, collect_skips, host_root,
+    map_host_error, task_control, throw_if_cancelled,
+};
 use super::storage::{FileCommit, IndexStorage, PlanScope};
 #[cfg(test)]
 use crate::storage::types::BulkIngestFile;
-
-const MAX_SKIPPED_FILE_SAMPLES: usize = 20;
-// All default file-size limits are at least this large.
-const MIN_DEFAULT_FILE_SIZE_BYTES: u64 = 1024 * 1024;
 
 /// One scan/classify/diff pass, shared by the real indexing pass and the
 /// read-only no-op preflight. `resolve_ids` allocates pending file IDs and must
@@ -108,6 +99,15 @@ impl PlannedPass {
     pub(crate) fn unchanged(&self) -> usize {
         self.diff.unchanged
     }
+}
+
+pub(super) struct IndexPassResult {
+    pub(super) tree_digest: Option<super::freshness_probe::TreeDigest>,
+    pub(super) files_scanned: usize,
+    pub(super) diff: DiffPlan,
+    pub(super) stats: IndexWriteStats,
+    pub(super) skipped: Vec<SkippedFile>,
+    pub(super) skipped_counts: std::collections::BTreeMap<String, usize>,
 }
 
 /// Options that differ between the real pass and the read-only probe.
@@ -347,87 +347,6 @@ pub(super) async fn run_index_pass(
     })
 }
 
-pub(super) fn content_payload_bytes(content: &Content) -> usize {
-    match content {
-        Content::Text(text) | Content::Code(text) => text.capacity(),
-        Content::Image(image) => image.data().len(),
-    }
-}
-
-pub(super) fn metadata_payload_bytes(metadata: &EntityMetadata) -> usize {
-    let strings = match metadata {
-        EntityMetadata::Code(metadata) => [
-            metadata.symbol_name.as_ref(),
-            metadata.scope.as_ref(),
-            metadata.signature.as_ref(),
-            metadata.documentation.as_ref(),
-        ],
-        EntityMetadata::Markdown(metadata) => [
-            metadata.heading.as_ref(),
-            metadata.scope.as_ref(),
-            None,
-            None,
-        ],
-    };
-    strings.into_iter().flatten().map(String::capacity).sum()
-}
-
-pub(super) fn prepared_payload_bytes(
-    extraction_bytes: usize,
-    entities: &[Entity],
-    entity_capacity: usize,
-    fragments: &[PreparedFragment],
-    fragment_capacity: usize,
-    embedding_models: &[Arc<dyn IndexEmbeddingRuntime>],
-) -> usize {
-    let entity_bytes = entities.iter().fold(
-        entity_capacity * std::mem::size_of::<Entity>(),
-        |total, entity| {
-            total
-                .saturating_add(entity.id().as_str().len())
-                .saturating_add(content_payload_bytes(entity.content()))
-                .saturating_add(entity.fragments().len() * std::mem::size_of::<EntityFragment>())
-                .saturating_add(
-                    entity
-                        .fragments()
-                        .iter()
-                        .map(|fragment| fragment.id.as_str().len())
-                        .sum::<usize>(),
-                )
-                .saturating_add(entity.metadata().map_or(0, metadata_payload_bytes))
-        },
-    );
-    // Fragments retain no text copies anymore: entity content (counted
-    // above), fingerprints, the shared model Arc, and any reusable vector
-    // are all that stays resident. Embedding inputs and FTS text are
-    // materialized transiently at embed/commit time.
-    let fragment_bytes = fragments.iter().fold(
-        fragment_capacity * std::mem::size_of::<PreparedFragment>(),
-        |total, fragment| {
-            let vector_bytes = fragment.reusable_vector.as_ref().map_or_else(
-                || {
-                    embedding_models
-                        .iter()
-                        .find(|runtime| {
-                            runtime.info().model().reference().as_str() == &*fragment.model
-                        })
-                        .map_or(0, |runtime| {
-                            runtime.info().dimension() * std::mem::size_of::<f32>()
-                        })
-                },
-                |vector| vector.capacity() * std::mem::size_of::<f32>(),
-            );
-            total
-                .saturating_add(std::mem::size_of::<Arc<str>>())
-                .saturating_add(fragment.embedding_fingerprint.capacity())
-                .saturating_add(vector_bytes)
-        },
-    );
-    extraction_bytes
-        .saturating_add(entity_bytes)
-        .saturating_add(fragment_bytes)
-}
-
 async fn index_candidates(
     context: &IndexingContext<'_>,
     control: &TaskControl,
@@ -491,7 +410,7 @@ impl<'a, 'context> RunState<'a, 'context> {
         report_indexing(
             self.context,
             &self.stats,
-            &*self.diff,
+            self.diff.pending_count(),
             self.progress_base,
             detail,
             None,
@@ -965,7 +884,7 @@ async fn run_candidate_loop(
     report_indexing(
         context,
         &state.stats,
-        &*state.diff,
+        state.diff.pending_count(),
         state.progress_base,
         None,
         Some(scheduler.snapshot()),
@@ -1108,65 +1027,6 @@ async fn drain_embedding_futures(running: &mut RunningEmbeddings) {
     while running.next().await.is_some() {}
 }
 
-pub(super) fn report_embedding_progress(
-    reporter: Option<&IndexProgressReporter>,
-    scheduler: &EmbeddingScheduler,
-    detail: String,
-) {
-    if let Some(reporter) = reporter {
-        reporter.report(
-            IndexProgress::phase(IndexProgressPhase::Indexing)
-                .detail(detail)
-                .embedding(scheduler.snapshot()),
-        );
-    }
-}
-
-pub(super) fn report_indexing(
-    context: &IndexingContext<'_>,
-    stats: &IndexWriteStats,
-    diff: &DiffPlan,
-    progress_base: Option<ProgressBase>,
-    detail: Option<String>,
-    embedding: Option<IndexEmbeddingProgress>,
-) {
-    report(
-        context,
-        IndexProgress {
-            phase: IndexProgressPhase::Indexing,
-            files_total: Some(progress_base.map_or(diff.pending_count(), |base| base.files_total)),
-            files_indexed: Some(
-                progress_base.map_or(0, |base| base.files_succeeded)
-                    + stats.files_indexed
-                    + stats.files_failed,
-            ),
-            files_failed: Some(stats.files_failed),
-            detail,
-            embedding,
-        },
-    );
-}
-
-pub(super) fn report(context: &IndexingContext<'_>, progress: IndexProgress) {
-    if let Some(reporter) = &context.on_progress {
-        reporter.report(progress);
-    }
-}
-
-pub(super) fn describe_files(files: &[PreparedFile]) -> String {
-    match files {
-        [] => "embedding 0 files".to_owned(),
-        [file] => format!("embedding {}", file.file.relative_path().display()),
-        [first, ..] => format!(
-            "embedding {} files, starting with {}",
-            files.len(),
-            first.file.relative_path().display()
-        ),
-    }
-}
-
-pub(super) mod helpers;
-pub(crate) use helpers::*;
 mod source_prepare;
 use source_prepare::{PrepareOutcomeEvent, PrepareWindowVisitor};
 

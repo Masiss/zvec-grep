@@ -10,9 +10,10 @@ use std::{
 use serde_json::json;
 
 use super::budget::{Budget, QUEUED_COMMIT_BYTES, QUEUED_COMMIT_FILES, QUEUED_COMMIT_ROWS};
-use super::pipeline::{
-    DiffPlan, IndexWriteStats, IndexingContext, Metrics, PendingFileCommit, ProgressBase,
-    content_payload_bytes, mark_file_failed, metadata_payload_bytes, report_indexing,
+use super::execution::{IndexWriteStats, IndexingContext, Metrics, ProgressBase, report_indexing};
+use super::planning::DiffPlan;
+use super::prepare::{
+    PendingFileCommit, content_payload_bytes, mark_file_failed, metadata_payload_bytes,
 };
 use super::resource_profile;
 use super::storage::{FileCommit, IndexStorage};

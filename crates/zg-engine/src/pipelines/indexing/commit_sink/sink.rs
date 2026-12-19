@@ -293,7 +293,7 @@ impl CommitSink {
             report_indexing(
                 context,
                 stats,
-                diff,
+                diff.pending_count(),
                 progress_base,
                 Some(outcome.detail),
                 None,

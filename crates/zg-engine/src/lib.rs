@@ -233,7 +233,7 @@ impl ZvecGrep {
         factory
             .watch(&zg_host_native::WatchRequest { root }, control)
             .await
-            .map_err(pipelines::indexing::pipeline::map_host_error)
+            .map_err(pipelines::indexing::scan::map_host_error)
     }
 
     pub async fn drop_index(&self, options: InfoOptions) -> EngineResult<bool> {

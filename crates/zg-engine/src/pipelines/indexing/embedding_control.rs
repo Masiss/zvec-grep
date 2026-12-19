@@ -13,7 +13,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     EngineError,
-    api::index::progress::{IndexEmbeddingProgress, IndexProgressReporter},
+    api::index::progress::{
+        IndexEmbeddingProgress, IndexProgress, IndexProgressPhase, IndexProgressReporter,
+    },
     domain::{
         Content,
         model::{EmbeddingPurpose, EmbeddingResult},
@@ -21,7 +23,7 @@ use crate::{
     models::{EmbeddingConcurrencyDefaults, EmbeddingOptions, ModelError},
 };
 
-use super::pipeline::IndexEmbeddingRuntime;
+use super::execution::IndexEmbeddingRuntime;
 
 pub(super) const EMBEDDING_TRANSIENT_MAX_RETRIES: usize = 3;
 pub(super) const EMBEDDING_RATE_LIMIT_MAX_RETRIES: usize = 6;
@@ -344,4 +346,18 @@ fn pseudo_jitter() -> u64 {
         .map_or(0, |duration| {
             u64::from(duration.subsec_nanos()) % EMBEDDING_RETRY_JITTER_MILLIS
         })
+}
+
+pub(super) fn report_embedding_progress(
+    reporter: Option<&IndexProgressReporter>,
+    scheduler: &EmbeddingScheduler,
+    detail: String,
+) {
+    if let Some(reporter) = reporter {
+        reporter.report(
+            IndexProgress::phase(IndexProgressPhase::Indexing)
+                .detail(detail)
+                .embedding(scheduler.snapshot()),
+        );
+    }
 }

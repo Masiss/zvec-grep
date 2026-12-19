@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use zg_host_native::{DiscoveredFile, ScanRequest, WorkspaceScannerPort};
 
-use super::pipeline::{host_root, task_control};
+use super::scan::{host_root, task_control};
 use crate::{
     domain::{Workspace, WorkspaceLayout},
     utils::sha256_hex,

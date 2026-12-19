@@ -1,16 +1,13 @@
-//! Indexing entry points: the embedding-runtime adapter, the shared
-//! `IndexingContext`, the top-level `index_workspace` driver, and the
-//! read-only workspace index-status probe. The pass coordinator
-//! (`plan_pass`, `run_index_pass`, `RunState`) stays in `pipeline.rs`;
-//! this module is re-exported there at the old paths.
+//! Indexing application entry points and read-only workspace index-status probe.
+//!
+//! Shared execution contracts live in `execution.rs`; the pass coordinator
+//! (`plan_pass`, `run_index_pass`, `RunState`) lives in `pipeline.rs`.
 
 use std::{
-    path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
 };
 
-use async_trait::async_trait;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use zg_host_native::{ScanRequest, WorkspaceScannerPort};
@@ -19,154 +16,26 @@ use crate::{
     EngineError,
     api::{
         index::{
-            options::WorkspaceChange,
             progress::{
                 DETAIL_FINALIZING_INDEX, DETAIL_INDEXING_COMPLETE, IndexProgress,
-                IndexProgressPhase, IndexProgressReporter,
+                IndexProgressPhase,
             },
-            result::{IndexResult, SkippedFile},
+            result::IndexResult,
         },
         info::result::IndexStats,
     },
-    domain::{
-        Content, Workspace,
-        model::{EmbeddingModelInfo, EmbeddingResult},
-    },
-    models::{
-        EmbeddingConcurrencyDefaults, EmbeddingOptions, EmbeddingPrepareOptions, ModelError,
-        ModelRuntimeLease,
-    },
+    domain::Workspace,
 };
 
 use super::embedding_control::resolve_index_batch_policy;
-use super::model_progress;
-use super::pipeline::{
-    Metrics, classify_files_shared, host_root, map_host_error, report, run_index_pass,
-    task_control, throw_if_cancelled,
-};
-use super::planning::{DiffPlan, compute_diff, resolve_status_modifications};
+use super::execution::{IndexingContext, Metrics, ProgressBase, report};
+use super::pipeline::{IndexPassResult, run_index_pass};
+use super::planning::{compute_diff, resolve_status_modifications};
 use super::resource_profile;
+use super::scan::{
+    classify_files_shared, host_root, map_host_error, task_control, throw_if_cancelled,
+};
 use super::storage::{IndexStorage, PlanScope};
-
-#[async_trait]
-pub(crate) trait IndexEmbeddingRuntime: Send + Sync {
-    fn info(&self) -> &EmbeddingModelInfo;
-
-    fn identity_is_stable(&self) -> bool {
-        true
-    }
-
-    /// Complete embedding-function identity; `None` disables persisted reuse.
-    fn embedding_identity(&self) -> Option<String> {
-        None
-    }
-
-    fn concurrency_defaults(&self) -> EmbeddingConcurrencyDefaults;
-
-    async fn prepare(
-        &self,
-        options: EmbeddingPrepareOptions,
-        progress: Option<IndexProgressReporter>,
-    ) -> Result<(), ModelError>;
-
-    async fn embed(
-        &self,
-        contents: &[Vec<Content>],
-        options: EmbeddingOptions,
-        progress: Option<IndexProgressReporter>,
-    ) -> Result<EmbeddingResult, ModelError>;
-}
-
-#[async_trait]
-impl<T: IndexEmbeddingRuntime + ?Sized> IndexEmbeddingRuntime for Arc<T> {
-    fn info(&self) -> &EmbeddingModelInfo {
-        (**self).info()
-    }
-
-    fn identity_is_stable(&self) -> bool {
-        (**self).identity_is_stable()
-    }
-
-    fn embedding_identity(&self) -> Option<String> {
-        (**self).embedding_identity()
-    }
-
-    fn concurrency_defaults(&self) -> EmbeddingConcurrencyDefaults {
-        (**self).concurrency_defaults()
-    }
-
-    async fn prepare(
-        &self,
-        options: EmbeddingPrepareOptions,
-        progress: Option<IndexProgressReporter>,
-    ) -> Result<(), ModelError> {
-        (**self).prepare(options, progress).await
-    }
-
-    async fn embed(
-        &self,
-        contents: &[Vec<Content>],
-        options: EmbeddingOptions,
-        progress: Option<IndexProgressReporter>,
-    ) -> Result<EmbeddingResult, ModelError> {
-        (**self).embed(contents, options, progress).await
-    }
-}
-
-#[async_trait]
-impl IndexEmbeddingRuntime for ModelRuntimeLease {
-    fn info(&self) -> &EmbeddingModelInfo {
-        self.info()
-    }
-
-    fn identity_is_stable(&self) -> bool {
-        self.identity_is_stable()
-    }
-
-    fn embedding_identity(&self) -> Option<String> {
-        self.embedding_identity()
-    }
-
-    fn concurrency_defaults(&self) -> EmbeddingConcurrencyDefaults {
-        self.concurrency_defaults()
-    }
-
-    async fn prepare(
-        &self,
-        options: EmbeddingPrepareOptions,
-        progress: Option<IndexProgressReporter>,
-    ) -> Result<(), ModelError> {
-        self.prepare(options, progress.map(model_progress::for_index))
-            .await
-    }
-
-    async fn embed(
-        &self,
-        contents: &[Vec<Content>],
-        options: EmbeddingOptions,
-        progress: Option<IndexProgressReporter>,
-    ) -> Result<EmbeddingResult, ModelError> {
-        self.embed(contents, options, progress.map(model_progress::for_index))
-            .await
-    }
-}
-
-pub(crate) struct IndexingContext<'context> {
-    pub workspace: &'context Workspace,
-    pub storage: &'context dyn IndexStorage,
-    /// Owned handle for handing writes to a background commit worker. When
-    /// `None` (unit tests constructing contexts directly), the commit sink
-    /// falls back to writing synchronously on the driver.
-    pub commit_storage: Option<Arc<dyn IndexStorage>>,
-    pub scanner: &'context dyn WorkspaceScannerPort,
-    /// Shared owners (not borrows) so embedding batches can be spawned as
-    /// independent tasks that outlive this context's stack frame.
-    pub embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]>,
-    pub embedding_concurrency: Option<usize>,
-    pub on_progress: Option<IndexProgressReporter>,
-    pub signal: Option<CancellationToken>,
-    pub changes: &'context [WorkspaceChange],
-}
 
 #[cfg(test)]
 pub(crate) async fn index_workspace(
@@ -372,42 +241,6 @@ pub(crate) async fn get_workspace_index_status(
         files_deleted: diff.deleted.len(),
         files_unchanged: diff.unchanged,
     })
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct ProgressBase {
-    pub(super) files_succeeded: usize,
-    pub(super) files_total: usize,
-}
-
-pub(super) struct IndexPassResult {
-    pub(super) tree_digest: Option<super::freshness_probe::TreeDigest>,
-    pub(super) files_scanned: usize,
-    pub(super) diff: DiffPlan,
-    pub(super) stats: IndexWriteStats,
-    pub(super) skipped: Vec<SkippedFile>,
-    pub(super) skipped_counts: std::collections::BTreeMap<String, usize>,
-}
-
-#[derive(Default)]
-pub(super) struct IndexWriteStats {
-    pub(super) files_indexed: usize,
-    pub(super) files_failed: usize,
-    pub(super) skipped_files: Vec<SkippedFile>,
-    pub(super) entities_created: usize,
-    pub(super) failed_files: Vec<PathBuf>,
-    pub(super) failed_reasons: Vec<String>,
-    pub(super) reconcile_row_reads: usize,
-    pub(super) reconcile_row_hit_files: usize,
-    pub(super) reconcile_row_miss_files: usize,
-    pub(super) reconcile_vectors_reused: usize,
-    pub(super) reconcile_content_addressed_reused: usize,
-    pub(super) reconcile_embeddings_computed: usize,
-    pub(super) reconcile_row_read_micros: u64,
-    pub(super) reconcile_vector_fetch_micros: u64,
-    pub(super) embedding_requests: usize,
-    pub(super) embedding_unique_inputs: usize,
-    pub(super) embedding_cross_file_duplicates: usize,
 }
 
 fn validate_context(context: &IndexingContext<'_>) -> Result<(), EngineError> {
