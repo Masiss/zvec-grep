@@ -218,8 +218,8 @@ fn collect_structural_fragments(entities: Vec<ExtractedEntity>) -> StructuralSou
                 continue;
             };
             let Ok(range) =
-                crate::utils::text_range_from_offsets(content, &line_offsets, start, end)
-                    .and_then(|local| crate::utils::map_text_range(local, source_range))
+                crate::domain::text_range_from_offsets(content, &line_offsets, start, end)
+                    .and_then(|local| crate::domain::map_text_range(local, source_range))
             else {
                 continue;
             };

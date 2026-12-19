@@ -18,3 +18,4 @@ pub(crate) use path::SourcePath;
 pub(crate) use range::ByteRange;
 pub(crate) use range::Range;
 pub(crate) use range::TextRange;
+pub(crate) use range::{map_text_range, text_range_from_offsets};

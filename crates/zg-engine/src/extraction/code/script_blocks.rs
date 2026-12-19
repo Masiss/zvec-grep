@@ -152,7 +152,7 @@ pub(super) fn remap_script_block_entities(
         .map(|mut entity| {
             entity.index += start_index;
             if let Range::Text(range) = &mut entity.source_range {
-                *range = crate::utils::text_range_from_offsets(
+                *range = crate::domain::text_range_from_offsets(
                     &source.text,
                     line_offsets,
                     start_byte_offset + range.start_byte_offset(),

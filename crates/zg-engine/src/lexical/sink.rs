@@ -110,7 +110,7 @@ impl MatchSink<'_> {
             return Ok(true);
         };
         let Ok(local) =
-            crate::utils::text_range_from_offsets(text, line_starts, first.start(), first.end())
+            crate::domain::text_range_from_offsets(text, line_starts, first.start(), first.end())
         else {
             return Ok(true);
         };
@@ -145,7 +145,7 @@ impl MatchSink<'_> {
         let content_end =
             content_start + trim_line_terminator(&bytes[content_start..content_end]).len();
         let content_range = map_range(
-            crate::utils::text_range_from_offsets(text, line_starts, content_start, content_end)
+            crate::domain::text_range_from_offsets(text, line_starts, content_start, content_end)
                 .map_err(io::Error::other)?,
         )?;
         let match_ranges = self
@@ -192,8 +192,13 @@ impl MatchSink<'_> {
         matches
             .into_iter()
             .map(|found| {
-                crate::utils::text_range_from_offsets(text, line_starts, found.start(), found.end())
-                    .map_err(io::Error::other)
+                crate::domain::text_range_from_offsets(
+                    text,
+                    line_starts,
+                    found.start(),
+                    found.end(),
+                )
+                .map_err(io::Error::other)
             })
             .collect()
     }
@@ -490,7 +495,7 @@ pub(super) fn expand_context(matches: &mut [LexicalMatch], request: &LexicalSear
             continue;
         };
         let excerpt = item.range;
-        if crate::utils::text_range_from_offsets(
+        if crate::domain::text_range_from_offsets(
             &source.text,
             &source.line_starts,
             excerpt.start_byte_offset(),
@@ -525,7 +530,7 @@ pub(super) fn expand_context(matches: &mut [LexicalMatch], request: &LexicalSear
         let start_byte_offset = source.line_starts[start_line - 1];
         let end_byte_offset = (last_start + trim_line_terminator(last_line.as_bytes()).len())
             .max(excerpt.end_byte_offset());
-        let Ok(range) = crate::utils::text_range_from_offsets(
+        let Ok(range) = crate::domain::text_range_from_offsets(
             &source.text,
             &source.line_starts,
             start_byte_offset,

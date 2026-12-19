@@ -74,6 +74,7 @@ pub(crate) use source::FileSnapshot;
 pub(crate) use source::Range;
 pub(crate) use source::SourcePath;
 pub(crate) use source::TextRange;
+pub(crate) use source::{map_text_range, text_range_from_offsets};
 
 // Workspaces.
 pub(crate) use workspace::MaintenanceConfig;

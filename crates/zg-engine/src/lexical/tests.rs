@@ -283,7 +283,7 @@ fn context_preserves_a_half_open_match_ending_at_the_next_line() {
         root.path().join("source-0.txt"),
         "source-0.txt".into(),
         range,
-        crate::utils::text_range_from_offsets(
+        crate::domain::text_range_from_offsets(
             text,
             &crate::utils::line_byte_offsets(text),
             start,

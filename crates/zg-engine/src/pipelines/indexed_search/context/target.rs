@@ -107,12 +107,12 @@ pub(super) fn context_item_target(
             })?;
             let content = crate::utils::slice_text(text, start, end).map_err(invalid_fragment)?;
             let lines = crate::utils::line_byte_offsets(text);
-            let local = crate::utils::text_range_from_offsets(text, &lines, start, end)
+            let local = crate::domain::text_range_from_offsets(text, &lines, start, end)
                 .map_err(invalid_fragment)?;
             let source = match entity_source {
                 Range::Full => local,
                 Range::Text(origin) => {
-                    crate::utils::map_text_range(local, origin).map_err(invalid_fragment)?
+                    crate::domain::map_text_range(local, origin).map_err(invalid_fragment)?
                 }
                 Range::Byte(_) => {
                     return Err(invalid_fragment(EngineError::invalid_argument(

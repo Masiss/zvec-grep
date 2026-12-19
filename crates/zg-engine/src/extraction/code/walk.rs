@@ -3,8 +3,8 @@ use std::time::Instant;
 use super::adapter::CodeRecord;
 use crate::{
     EngineError,
+    domain::text_range_from_offsets,
     domain::{CodeMetadata, Content, EntityMetadata, Range},
-    utils::text_range_from_offsets,
 };
 
 use super::super::{
