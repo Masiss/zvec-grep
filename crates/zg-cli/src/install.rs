@@ -507,7 +507,7 @@ pub(super) const SHAPE_CURSOR: ServerShape = ServerShape {
     timeout: false,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -519,7 +519,7 @@ pub(super) const SHAPE_COPILOT: ServerShape = ServerShape {
     timeout: true,
     all_tools: true,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -531,7 +531,7 @@ pub(super) const SHAPE_VSCODE: ServerShape = ServerShape {
     timeout: false,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{env:{}}}"),
+    token_template: Some("${env:{}}"),
     current_exe: false,
     description: None,
 };
@@ -543,7 +543,7 @@ pub(super) const SHAPE_CLAUDE: ServerShape = ServerShape {
     timeout: false,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -555,7 +555,7 @@ pub(super) const SHAPE_QWEN: ServerShape = ServerShape {
     timeout: true,
     all_tools: false,
     always_load: true,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: false,
     description: None,
 };
@@ -567,7 +567,7 @@ pub(super) const SHAPE_QODER: ServerShape = ServerShape {
     timeout: true,
     all_tools: false,
     always_load: false,
-    token_template: Some("${{{}}}"),
+    token_template: Some("${{}}"),
     current_exe: true,
     description: Some(QODER_DESCRIPTION),
 };
