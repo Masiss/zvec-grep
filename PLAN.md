@@ -49,3 +49,7 @@ See [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md)
 ## Completion criteria for the current phase
 
 A phase is complete only when affected source, tests, and specifications agree; comprehensive verification and required native/model qualification have evidence; unresolved findings are documented with rationale; and final reporting distinguishes verified work from remaining gaps.
+
+## Completed verification (2026-12-20)
+
+- **Code-outline fix:** code-outline duplicate-range fix at `7fc3b8ce`; clean full HIS_EMR E2E baseline, query profiles and incremental checks recorded in `docs/code-outline-fix-e2e-baseline-20261220.md`; research handoff in `docs/performance-research-handoff-20261220.md`.

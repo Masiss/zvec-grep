@@ -59,3 +59,8 @@ For source-verified constraints that structural refactors must not accidentally 
 - Upstream SDK/API references and website links quoted in mixed docs; upstream patches originate from `native/zvec-pin.txt` and are applied/tracked by project `native/patches/`.
 
 These remain in place where package/tool/test paths require them; their provenance/authority is separated by the notices above and at the relevant document entry points.
+
+## Current clean E2E baseline
+
+- [`code-outline-fix-e2e-baseline-20261220.md`](code-outline-fix-e2e-baseline-20261220.md) — clean full HIS_EMR E2E, CPU attribution, queries and incremental checks after the JS/TS code-outline fix (supersedes the earlier post-reset baseline measurement).
+- [`performance-research-handoff-20261220.md`](performance-research-handoff-20261220.md) — standalone performance research handoff and rolling opportunities.

@@ -1,3 +1,5 @@
+> Superseded measurement: the clean baseline after the JS/TS duplicate-entity fix is recorded in [`code-outline-fix-e2e-baseline-20261220.md`](code-outline-fix-e2e-baseline-20261220.md). This earlier report is retained as historical evidence.
+
 # Post-merge E2E baseline — HIS_EMR (2026-12-19/20)
 
 Status: **baseline measured with a documented correctness limitation**, not a clean all-files-success baseline. This is a measurement/profiling record, not optimization work and not an Architecture Reset speedup claim.
