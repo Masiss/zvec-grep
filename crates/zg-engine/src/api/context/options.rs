@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::api::files::RgGlob;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ContextRoute {
     pub mode: ContextRouteMode,
@@ -230,12 +231,6 @@ pub struct RgOptions {
     pub glob_case_insensitive: bool,
     /// CLI glob rules retain their order across -g and --iglob.
     pub glob_rules: Vec<RgGlob>,
-}
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct RgGlob {
-    pub pattern: String,
-    pub case_insensitive: bool,
 }
 
 #[cfg(test)]

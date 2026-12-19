@@ -1,9 +1,9 @@
 use std::ffi::{OsStr, OsString};
 
 use super::args::{Cli, CommandLine};
-use super::managed_rg;
 use super::plan::{resolve_query_mode, validate_query};
 use super::render::help_text;
+use zg_engine::api::context::rg_args as managed_rg;
 
 fn action_for_flag(value: &OsStr) -> Option<&'static str> {
     match value.to_str()? {

@@ -15,11 +15,7 @@ use super::{
     qoder_ide_path, resolve_atomic_target, resolve_opencode_config, resolve_pi_home,
     resolve_qwen_home, vscode_config_paths,
 };
-use crate::{
-    ColorMode, InstallArgs, MessageKind,
-    theme::{StatusTheme, clean},
-    write_message,
-};
+use crate::{ColorMode, InstallArgs, MessageKind, theme::clean, write_message};
 
 struct ConfigFile {
     path: PathBuf,
@@ -231,7 +227,7 @@ pub fn write_integration_upgrade_entry(
         IntegrationUpgradeEntryKind::Manual => (MessageKind::Warning, "Manual update required"),
         IntegrationUpgradeEntryKind::Failed => (MessageKind::Error, "Integration upgrade failed"),
         IntegrationUpgradeEntryKind::Backup => {
-            let theme = StatusTheme::new(color, terminal);
+            let theme = crate::theme::status_theme(color, terminal);
             return writeln!(
                 output,
                 "  {}",

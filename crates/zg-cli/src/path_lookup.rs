@@ -99,7 +99,7 @@ fn write_warning(
     if !terminal {
         return writeln!(writer, "Warning: {plain}");
     }
-    let theme = StatusTheme::new(options.color, terminal);
+    let theme = crate::theme::status_theme(options.color, terminal);
     writeln!(writer, "{} {title}\n  {detail}", theme.warning("Warning:"))
 }
 
@@ -109,7 +109,7 @@ fn write_current_text(
     options: OutputOptions,
     terminal: bool,
 ) -> io::Result<()> {
-    let theme = StatusTheme::new(options.color, terminal);
+    let theme = crate::theme::status_theme(options.color, terminal);
     let groups: Vec<_> = result
         .items
         .chunk_by(|left, right| left.relative_path == right.relative_path)

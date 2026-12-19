@@ -38,7 +38,7 @@ pub fn write_index_with_options(
     options: OutputOptions,
     terminal: bool,
 ) -> io::Result<()> {
-    let theme = StatusTheme::new(options.color, terminal);
+    let theme = crate::theme::status_theme(options.color, terminal);
     if terminal && !options.debug {
         return write_compact_index(&mut writer, root, result, scan, theme, columns());
     }
@@ -331,7 +331,7 @@ pub fn write_authorization_status(
     color: ColorMode,
     terminal: bool,
 ) -> io::Result<()> {
-    let theme = StatusTheme::new(color, terminal);
+    let theme = crate::theme::status_theme(color, terminal);
     if terminal {
         crate::write_message(
             &mut writer,

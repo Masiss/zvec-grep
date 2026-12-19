@@ -6,9 +6,30 @@ pub use result::ContextResult;
 /// Options accepted by [`crate::ZvecGrep::context`].
 pub mod options;
 pub(crate) mod request;
+pub mod rg_args;
 
 /// Values returned by [`crate::ZvecGrep::context`].
 pub mod result;
+
+/// Converts every route to FTS and prevents any refresh from sending file data.
+pub fn use_fts_only(request: &mut ContextOptions) {
+    use options::{ContextRoute, ContextRouteMode, RefreshPolicy};
+    let queries = request
+        .query
+        .take()
+        .into_iter()
+        .chain(std::mem::take(&mut request.queries));
+    request.routes.extend(queries.map(|query| ContextRoute {
+        mode: ContextRouteMode::Fts,
+        query,
+    }));
+    for route in &mut request.routes {
+        route.mode = ContextRouteMode::Fts;
+    }
+    request.refresh = Some(RefreshPolicy::Off);
+    request.auto_update = false;
+    request.allow_remote = false;
+}
 
 impl From<crate::domain::Range> for result::ContentRange {
     fn from(range: crate::domain::Range) -> Self {

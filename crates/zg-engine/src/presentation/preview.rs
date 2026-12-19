@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use zg_engine::api::context::result::{ContentRange, ContextItem};
+use crate::api::context::result::{ContentRange, ContextItem};
 
 /// Source lines and the selected window, before numbering, markers or highlighting.
 pub struct SourcePreview<'a> {

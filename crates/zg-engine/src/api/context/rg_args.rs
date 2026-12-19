@@ -1,9 +1,35 @@
 use std::path::PathBuf;
 
-use thiserror::Error;
-use zg_engine::api::context::ContextOptions;
+/// Parses the TS CLI's integer byte sizes and binary K/M/G/T suffixes.
+///
+/// # Errors
+///
+/// Returns an error for malformed or overflowing values.
+pub fn parse_byte_size(value: &str) -> Result<u64, String> {
+    let normalized = value.trim();
+    let split = normalized
+        .char_indices()
+        .find(|(_, character)| !character.is_ascii_digit())
+        .map_or(normalized.len(), |(index, _)| index);
+    let (amount, suffix) = normalized.split_at(split);
+    let amount = amount
+        .parse::<u64>()
+        .map_err(|_| "requires bytes or an integer K/M/G/T size".to_owned())?;
+    let multiplier = match suffix.to_ascii_uppercase().as_str() {
+        "" => 1,
+        "K" => 1024,
+        "M" => 1024_u64.pow(2),
+        "G" => 1024_u64.pow(3),
+        "T" => 1024_u64.pow(4),
+        _ => return Err("requires bytes or an integer K/M/G/T size".to_owned()),
+    };
+    amount
+        .checked_mul(multiplier)
+        .ok_or_else(|| "size is too large".to_owned())
+}
 
-use crate::values::parse_byte_size;
+use super::ContextOptions;
+use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ManagedRgArgumentError {
@@ -137,24 +163,27 @@ pub fn parse_rg_args(
 
 /// Extracts the file-selection options used by metadata-only file discovery.
 #[must_use]
-pub fn files_options(request: ContextOptions) -> zg_engine::api::files::FilesOptions {
+pub fn files_options(request: ContextOptions) -> crate::api::files::FilesOptions {
     let options = request.rg_options;
-    zg_engine::api::files::FilesOptions {
+    crate::api::files::FilesOptions {
         root: request.root,
         paths: request.rg_paths,
         globs: request
             .globs
             .into_iter()
-            .map(|pattern| zg_engine::api::context::options::RgGlob {
+            .map(|pattern| super::options::RgGlob {
                 pattern,
                 case_insensitive: false,
             })
-            .chain(request.insensitive_globs.into_iter().map(|pattern| {
-                zg_engine::api::context::options::RgGlob {
-                    pattern,
-                    case_insensitive: true,
-                }
-            }))
+            .chain(
+                request
+                    .insensitive_globs
+                    .into_iter()
+                    .map(|pattern| super::options::RgGlob {
+                        pattern,
+                        case_insensitive: true,
+                    }),
+            )
             .chain(options.glob_rules)
             .collect(),
         glob_case_insensitive: options.glob_case_insensitive,
@@ -267,7 +296,7 @@ fn apply_switch(name: &str, request: &mut ContextOptions) -> Result<(), ManagedR
     Ok(())
 }
 
-pub(crate) fn takes_separate_value(argument: &str) -> bool {
+pub fn takes_separate_value(argument: &str) -> bool {
     if argument.starts_with("--") {
         return takes_value(argument);
     }
@@ -314,13 +343,10 @@ fn apply_value(
         "--regexp" => request.queries.push(value.to_owned()),
         "--file" => request.rg_options.pattern_files.push(value.into()),
         "--glob" | "--iglob" => {
-            request
-                .rg_options
-                .glob_rules
-                .push(zg_engine::api::context::options::RgGlob {
-                    pattern: value.to_owned(),
-                    case_insensitive: name == "--iglob",
-                });
+            request.rg_options.glob_rules.push(super::options::RgGlob {
+                pattern: value.to_owned(),
+                case_insensitive: name == "--iglob",
+            });
         }
         "--type" => request.file_types.push(value.to_owned()),
         "--type-not" => request.excluded_file_types.push(value.to_owned()),

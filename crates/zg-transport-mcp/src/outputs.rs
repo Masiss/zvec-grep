@@ -6,8 +6,8 @@ use crate::inputs::{GlobInput, IndexJobState};
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use zg_cli::output_path;
 use zg_engine::api::info::result::IndexCompatibility;
+use zg_engine::api::paths::output_path;
 
 #[derive(Clone, Copy, Debug, JsonSchema, Serialize)]
 #[serde(rename_all = "snake_case")]

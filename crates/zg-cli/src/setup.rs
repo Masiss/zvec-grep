@@ -251,7 +251,7 @@ impl Screen {
         color: ColorMode,
         model_selection: bool,
     ) -> io::Result<()> {
-        let theme = StatusTheme::new(color, crate::stderr_supports_ansi());
+        let theme = crate::theme::status_theme(color, crate::stderr_supports_ansi());
         let rendered = render_lines(lines, usize::from(columns), theme, model_selection);
         let resized = self.size.is_some_and(|size| size != (columns, rows));
         let previous_len = if resized { 0 } else { self.lines.len() };

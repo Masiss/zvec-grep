@@ -9,8 +9,8 @@ use rmcp::{
     ServiceExt,
     model::{CallToolRequestParams, ContentBlock},
 };
-use zg_cli::{
-    ColorMode, OutputOptions, PreviewMode, write_context_status, write_context_with_options,
+use zg_engine::presentation::{
+    OutputOptions, PreviewMode, write_context_status, write_context_with_options,
 };
 use zg_engine::{
     EngineError, ZvecGrep,
@@ -62,10 +62,9 @@ fn cli_output(result: &ContextResult, preview: PreviewMode) -> String {
         result,
         OutputOptions {
             preview,
-            color: ColorMode::Never,
+            color: false,
             ..OutputOptions::default()
         },
-        false,
     )
     .expect("CLI search output");
     let mut diagnostics = Vec::new();

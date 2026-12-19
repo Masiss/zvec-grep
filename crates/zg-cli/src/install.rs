@@ -244,7 +244,7 @@ pub fn execute_uninstall(args: &UninstallArgs) -> Result<(), InstallError> {
 }
 
 fn install_theme() -> StatusTheme {
-    StatusTheme::new(ColorMode::Auto, crate::stdout_supports_ansi())
+    crate::theme::status_theme(ColorMode::Auto, crate::stdout_supports_ansi())
 }
 
 fn write_installed(

@@ -31,7 +31,7 @@ pub fn write_info_with_options(
     options: OutputOptions,
     terminal: bool,
 ) -> io::Result<()> {
-    let theme = StatusTheme::new(options.color, terminal);
+    let theme = crate::theme::status_theme(options.color, terminal);
     write_coverage(
         &mut writer,
         theme,

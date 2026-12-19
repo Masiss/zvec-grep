@@ -14,6 +14,7 @@ mod file_selection;
 mod lexical;
 mod models;
 mod pipelines;
+pub mod presentation;
 pub mod profiling;
 mod service;
 mod storage;

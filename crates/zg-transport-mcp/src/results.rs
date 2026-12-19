@@ -6,7 +6,7 @@ use crate::{inputs::IndexJobState, outputs::*, rg_format, toolset::*};
 
 use rmcp::model::{CallToolResult, ContentBlock};
 use serde::Serialize;
-use zg_cli::output_path;
+use zg_engine::api::paths::output_path;
 use zg_engine::{
     EngineError, ErrorSite,
     api::{

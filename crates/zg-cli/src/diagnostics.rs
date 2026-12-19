@@ -19,7 +19,7 @@ pub fn diagnostic_color_for_args(arguments: &[OsString]) -> crate::ColorMode {
         } else {
             let text = argument.to_string_lossy();
             if crate::query_option_with_value(&text)
-                || crate::managed_rg::takes_separate_value(&text)
+                || zg_engine::api::context::rg_args::takes_separate_value(&text)
                 || crate::management_option_with_value(&text)
             {
                 arguments.next();
@@ -75,7 +75,7 @@ fn presentation_error(
     } else {
         crate::stdout_supports_ansi()
     };
-    let color = if crate::theme::StatusTheme::new(color, terminal).color {
+    let color = if crate::theme::status_theme(color, terminal).color {
         ColorChoice::Always
     } else {
         ColorChoice::Never

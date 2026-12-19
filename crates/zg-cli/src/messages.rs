@@ -2,7 +2,7 @@
 
 use crate::{
     ColorMode, OutputOptions,
-    theme::{StatusTheme, clean, unicode_supported},
+    theme::{clean, unicode_supported},
 };
 use std::io::{self, Write};
 use zg_engine::ErrorReport;
@@ -27,7 +27,7 @@ pub fn write_message(
     color: ColorMode,
     terminal: bool,
 ) -> io::Result<()> {
-    let theme = StatusTheme::new(color, terminal);
+    let theme = crate::theme::status_theme(color, terminal);
     let title = clean(title);
     match kind {
         MessageKind::Warning => writeln!(writer, "{} {title}", theme.warning("Warning:"))?,

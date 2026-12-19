@@ -6,7 +6,7 @@ use grep::{
 };
 
 #[derive(Default)]
-pub(crate) struct QueryHighlighter {
+pub struct QueryHighlighter {
     matchers: Vec<RegexMatcher>,
 }
 
@@ -65,7 +65,7 @@ impl QueryHighlighter {
     }
 }
 
-pub(crate) fn highlight_ranges(
+pub fn highlight_ranges(
     value: &str,
     ranges: impl IntoIterator<Item = (usize, usize)>,
 ) -> Cow<'_, str> {

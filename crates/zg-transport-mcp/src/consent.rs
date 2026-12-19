@@ -65,7 +65,7 @@ pub(crate) async fn search(
         )
         .await?;
         if decision == Decision::FtsOnly {
-            zg_cli::use_fts_only(options);
+            zg_engine::api::context::use_fts_only(options);
             return Ok(());
         }
         decisions.push(decision);
@@ -147,11 +147,13 @@ async fn ask(
         target.endpoint,
         target.endpoint_host,
         target.model,
-        zg_cli::output_path(&target.root).display(),
+        zg_engine::api::paths::output_path(&target.root).display(),
         target
             .workspace_roots
             .iter()
-            .map(|root| zg_cli::output_path(root).display().to_string())
+            .map(|root| zg_engine::api::paths::output_path(root)
+                .display()
+                .to_string())
             .collect::<Vec<_>>()
             .join(", "),
     );

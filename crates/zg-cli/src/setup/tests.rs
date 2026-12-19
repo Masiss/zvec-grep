@@ -364,7 +364,7 @@ fn setup_screen_colors_only_markers_and_secondary_text() {
     let plain = String::from_utf8(render_screen(
         &lines,
         80,
-        StatusTheme::new(ColorMode::Never, true),
+        crate::theme::status_theme(ColorMode::Never, true),
         false,
     ))
     .expect("UTF-8 screen");
@@ -374,7 +374,7 @@ fn setup_screen_colors_only_markers_and_secondary_text() {
     let colored = String::from_utf8(render_screen(
         &lines,
         80,
-        StatusTheme::new(ColorMode::Always, true),
+        crate::theme::status_theme(ColorMode::Always, true),
         false,
     ))
     .expect("UTF-8 screen");
@@ -388,7 +388,7 @@ fn setup_screen_clips_wide_workspace_names_to_terminal_columns() {
     let body = render_screen(
         &["  /工作目录/project".into()],
         8,
-        StatusTheme::new(ColorMode::Never, true),
+        crate::theme::status_theme(ColorMode::Never, true),
         false,
     );
     let text = String::from_utf8(body).expect("UTF-8 screen");
@@ -399,7 +399,11 @@ fn setup_screen_clips_wide_workspace_names_to_terminal_columns() {
 #[test]
 fn model_screen_preserves_wrapped_paths_and_colors_tabs_and_selection() {
     let title = directory_title(Path::new("/工作目录/project/long-directory"));
-    let rows = color_directory_title(&title, 24, StatusTheme::new(ColorMode::Never, true));
+    let rows = color_directory_title(
+        &title,
+        24,
+        crate::theme::status_theme(ColorMode::Never, true),
+    );
     assert_eq!(rows.concat(), title);
     assert!(
         rows.iter()
@@ -414,13 +418,18 @@ fn model_screen_preserves_wrapped_paths_and_colors_tabs_and_selection() {
     let colored = String::from_utf8(render_screen(
         &lines,
         100,
-        StatusTheme::new(ColorMode::Always, true),
+        crate::theme::status_theme(ColorMode::Always, true),
         true,
     ))
     .expect("UTF-8 screen");
     assert!(colored.contains("\x1b[1;36m[ Local models ]\x1b[0m"));
     assert!(colored.contains("\x1b[32m  › local/potion-code-16m-v2 "));
-    let plain = render_screen(&lines, 100, StatusTheme::new(ColorMode::Never, true), true);
+    let plain = render_screen(
+        &lines,
+        100,
+        crate::theme::status_theme(ColorMode::Never, true),
+        true,
+    );
     assert!(!plain.contains(&b'\x1b'));
 }
 
@@ -434,7 +443,7 @@ fn long_model_directory_leaves_room_for_selection_and_controls() {
     let screen = String::from_utf8(render_screen(
         &lines,
         39,
-        StatusTheme::new(ColorMode::Never, true),
+        crate::theme::status_theme(ColorMode::Never, true),
         true,
     ))
     .expect("UTF-8 screen");

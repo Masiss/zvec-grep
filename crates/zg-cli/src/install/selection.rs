@@ -246,7 +246,7 @@ mod tests {
             4,
             &detected,
             false,
-            StatusTheme::new(ColorMode::Never, true),
+            crate::theme::status_theme(ColorMode::Never, true),
         )
         .expect("render menu");
         let output = String::from_utf8(output).expect("utf8 menu");
@@ -285,7 +285,7 @@ mod tests {
             0,
             &BTreeSet::new(),
             true,
-            StatusTheme::new(ColorMode::Never, true),
+            crate::theme::status_theme(ColorMode::Never, true),
         )
         .expect("render menu");
         assert_eq!(output.writes, 1);

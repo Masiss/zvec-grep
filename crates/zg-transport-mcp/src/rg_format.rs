@@ -61,7 +61,7 @@ pub(crate) fn format(reply: &ContextResult) -> String {
     }
     for file in files {
         lines.push(
-            zg_cli::output_path(&file[0].relative_path)
+            zg_engine::api::paths::output_path(&file[0].relative_path)
                 .display()
                 .to_string(),
         );

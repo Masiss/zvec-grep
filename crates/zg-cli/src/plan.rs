@@ -17,8 +17,8 @@ use super::args::{
     ServerCancelArgs, ServerJobsArgs, ServerStartArgs, ServerStatusArgs, ServerStopArgs,
     UninstallArgs, parse_formats,
 };
-use super::managed_rg;
 use super::refresh;
+use zg_engine::api::context::rg_args as managed_rg;
 
 #[derive(Debug)]
 pub enum CliPlan {

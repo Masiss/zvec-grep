@@ -17,7 +17,7 @@ use rmcp::{
     service::RequestContext,
     tool, tool_router,
 };
-use zg_cli::files_options;
+use zg_engine::api::context::rg_args::files_options;
 use zg_engine::{EngineError, ZvecGrep, api::info::InfoOptions};
 
 #[derive(Clone)]

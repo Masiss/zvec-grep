@@ -143,7 +143,7 @@ mod presentation_tests {
             .expect("terminal summary");
             let output = String::from_utf8(output).expect("UTF-8 report");
             assert_eq!(output.contains("\x1b["), color == ColorMode::Always);
-            let theme = StatusTheme::new(color, true);
+            let theme = crate::theme::status_theme(color, true);
             let unicode = crate::theme::unicode_supported();
             let marker = theme.success(if unicode { "✓" } else { "+" });
             assert!(output.starts_with(&format!("{marker} Integration upgraded\n")));
@@ -171,7 +171,7 @@ mod presentation_tests {
         let preview = String::from_utf8(preview).expect("UTF-8 preview");
         assert!(preview.contains("Integration upgrade preview"));
         assert!(preview.contains("2 would upgrade"));
-        let theme = StatusTheme::new(ColorMode::Auto, true);
+        let theme = crate::theme::status_theme(ColorMode::Auto, true);
         let marker = theme.muted(if crate::theme::unicode_supported() {
             "·"
         } else {

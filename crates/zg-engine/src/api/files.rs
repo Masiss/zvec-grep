@@ -4,7 +4,12 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::context::options::RgGlob;
+/// Ordered glob rule, preserving case sensitivity across query and file-list modes.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct RgGlob {
+    pub pattern: String,
+    pub case_insensitive: bool,
+}
 
 /// File selection without patterns, content reads, or an index.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]

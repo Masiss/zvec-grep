@@ -1,5 +1,3 @@
-use std::str::FromStr;
-
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
 
 pub(crate) fn parse_positive_usize(value: &str) -> Result<usize, String> {
@@ -38,32 +36,7 @@ pub(crate) fn parse_non_negative_usize(value: &str) -> Result<usize, String> {
         .map_err(|_| "requires a non-negative integer".to_owned())
 }
 
-/// Parses the TS CLI's integer byte sizes and binary K/M/G/T suffixes.
-///
-/// # Errors
-///
-/// Returns an error for malformed or overflowing values.
-pub fn parse_byte_size(value: &str) -> Result<u64, String> {
-    let normalized = value.trim();
-    let split = normalized
-        .char_indices()
-        .find(|(_, character)| !character.is_ascii_digit())
-        .map_or(normalized.len(), |(index, _)| index);
-    let (amount, suffix) = normalized.split_at(split);
-    let amount = u64::from_str(amount)
-        .map_err(|_| "requires bytes or an integer K/M/G/T size".to_owned())?;
-    let multiplier = match suffix.to_ascii_uppercase().as_str() {
-        "" => 1,
-        "K" => 1024,
-        "M" => 1024_u64.pow(2),
-        "G" => 1024_u64.pow(3),
-        "T" => 1024_u64.pow(4),
-        _ => return Err("requires bytes or an integer K/M/G/T size".to_owned()),
-    };
-    amount
-        .checked_mul(multiplier)
-        .ok_or_else(|| "size is too large".to_owned())
-}
+pub(crate) use zg_engine::api::context::rg_args::parse_byte_size;
 
 /// Parses epoch milliseconds, local `YYYY-MM-DD`, or RFC 3339 timestamps.
 ///

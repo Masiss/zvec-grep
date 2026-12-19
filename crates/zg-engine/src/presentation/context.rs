@@ -5,7 +5,7 @@ use std::{
     io::{self, Write},
 };
 
-use zg_engine::api::context::{
+use crate::api::context::{
     ContextResult,
     result::{
         ContentRange, ContextCoverage, ContextItem, ContextItemKind, ContextItemStatus,
@@ -13,21 +13,20 @@ use zg_engine::api::context::{
     },
 };
 
-use crate::{
+use super::{
     OutputOptions, PreviewMode,
     highlight::QueryHighlighter,
-    output_path,
     preview::{source_preview, split_lines, truncate_utf16 as truncate},
     theme::StatusTheme,
 };
+use crate::api::paths::output_path;
 
 pub(super) fn write(
     writer: &mut impl Write,
     result: &ContextResult,
     options: OutputOptions,
-    terminal: bool,
 ) -> io::Result<()> {
-    let theme = StatusTheme::new(options.color, terminal);
+    let theme = StatusTheme::new(options.color);
     if options.preview == PreviewMode::Detail {
         return write_detail(writer, result, options, theme);
     }

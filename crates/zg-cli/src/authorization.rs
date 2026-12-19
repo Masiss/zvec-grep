@@ -104,25 +104,7 @@ pub fn prompt_query_authorization(
     })
 }
 
-/// Converts every route to FTS and prevents any refresh from sending file data.
-pub fn use_fts_only(request: &mut zg_engine::api::context::ContextOptions) {
-    use zg_engine::api::context::options::{ContextRoute, ContextRouteMode, RefreshPolicy};
-    let queries = request
-        .query
-        .take()
-        .into_iter()
-        .chain(std::mem::take(&mut request.queries));
-    request.routes.extend(queries.map(|query| ContextRoute {
-        mode: ContextRouteMode::Fts,
-        query,
-    }));
-    for route in &mut request.routes {
-        route.mode = ContextRouteMode::Fts;
-    }
-    request.refresh = Some(RefreshPolicy::Off);
-    request.auto_update = false;
-    request.allow_remote = false;
-}
+pub use zg_engine::api::context::use_fts_only;
 
 fn label(value: &str, limit: usize) -> String {
     let clean: String = value

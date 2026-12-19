@@ -1,6 +1,6 @@
 //! Current file-path lookup without an index or model.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::context::options::QueryFilter;
 
@@ -30,4 +30,17 @@ pub struct PathsResult {
 pub enum PathLookupResult {
     Files(PathsResult),
     Text(Box<super::context::ContextResult>),
+}
+
+/// Presents ordinary Windows paths without changing paths that require verbatim syntax.
+#[must_use]
+pub fn output_path(path: &Path) -> &Path {
+    #[cfg(windows)]
+    {
+        dunce::simplified(path)
+    }
+    #[cfg(not(windows))]
+    {
+        path
+    }
 }

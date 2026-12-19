@@ -10,11 +10,11 @@ use zg_engine::api::{
     index::options::{Device, GlobRule, ScanRulesUpdate},
 };
 
-use super::managed_rg::ManagedRgArgumentError;
 use super::values::{
     parse_byte_size, parse_environment_variable, parse_modified_time, parse_non_negative_usize,
     parse_positive_u64, parse_positive_usize,
 };
+use zg_engine::api::context::rg_args::ManagedRgArgumentError;
 
 #[derive(Debug, Parser)]
 #[command(

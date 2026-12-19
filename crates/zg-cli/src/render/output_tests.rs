@@ -1,8 +1,9 @@
 use super::*;
 use crate::{OutputOptions, PreviewMode};
 use zg_engine::api::context::result::{
-    ContextContentRole, ContextCoverage, ContextDiagnostics, ContextItemKind, ContextSource,
-    MatchedBy,
+    CodeMetadata, ContentRange, ContextContentRole, ContextCoverage, ContextDiagnostics,
+    ContextItem, ContextItemKind, ContextItemStatus, ContextSource, EntityMetadata,
+    MarkdownMetadata, MatchedBy,
 };
 
 #[test]
@@ -260,70 +261,6 @@ pub(super) fn context_formats_paths_without_rewriting_source_content() {
 }
 
 #[test]
-pub(super) fn preview_numbers_follow_content_range_instead_of_match_or_entity_range() {
-    for trailing_newline in [false, true] {
-        for whole_entity in [false, true] {
-            let mut item = indexed_item();
-            let source = format!(
-                "# Heading\nprefix needle{}",
-                if trailing_newline { "\n" } else { "" }
-            );
-            item.range = ContentRange::Text {
-                start_line: 1,
-                end_line: if trailing_newline { 3 } else { 2 },
-                start_byte_offset: 0,
-                end_byte_offset: source.len(),
-                start_byte_column: 0,
-                end_byte_column: if trailing_newline { 0 } else { 13 },
-            };
-            let mut excerpt = item.range.clone();
-            if let ContentRange::Text {
-                start_line,
-                start_byte_offset,
-                start_byte_column,
-                ..
-            } = &mut excerpt
-            {
-                *start_line = 2;
-                *start_byte_offset = 17;
-                *start_byte_column = 7;
-            }
-            item.excerpt_range = Some(excerpt.clone());
-            item.content_range = if whole_entity {
-                item.range.clone()
-            } else {
-                excerpt
-            };
-            item.content = if whole_entity {
-                source
-            } else {
-                source[17..].to_owned()
-            };
-            for preview in [PreviewMode::Short, PreviewMode::Full] {
-                let mut output = Vec::new();
-                write_item_preview(
-                    &mut output,
-                    &item,
-                    OutputOptions {
-                        preview,
-                        ..OutputOptions::default()
-                    },
-                    &QueryHighlighter::default(),
-                    crate::theme::StatusTheme::new(crate::ColorMode::Never, false),
-                )
-                .expect("source preview");
-                let expected = if whole_entity {
-                    "  1: # Heading\n  2: prefix needle\n"
-                } else {
-                    "  2: needle\n"
-                };
-                assert_eq!(String::from_utf8(output).expect("UTF-8"), expected);
-            }
-        }
-    }
-}
-
-#[test]
 pub(super) fn context_status_is_independent_of_results_and_reports_index_progress() {
     use zg_engine::api::context::result::ContextIndexingStatus;
     let mut result = indexed_result();
@@ -442,37 +379,4 @@ pub(super) fn preview_modes_and_trace_preserve_indexed_result_information() {
     let rendered = String::from_utf8(buffer).expect("UTF-8");
     assert!(rendered.contains("sample.rs:1-20"));
     assert!(!rendered.contains("sample.rs:1-21"));
-}
-
-#[test]
-pub(super) fn symbol_preview_preserves_names_with_optional_classification() {
-    let mut item = indexed_item();
-    for (symbol_type, expected) in [
-        (None, "symbol: User scope: app"),
-        (
-            Some(zg_engine::api::context::options::SymbolType::Enum),
-            "symbol: [enum] User scope: app",
-        ),
-    ] {
-        item.metadata = Some(EntityMetadata::Code(CodeMetadata {
-            symbol_type,
-            symbol_name: Some("User".into()),
-            scope: Some("app".into()),
-            signature: None,
-            visibility: None,
-            language: None,
-            documentation: None,
-        }));
-        let mut buffer = Vec::new();
-        write_item_preview(
-            &mut buffer,
-            &item,
-            OutputOptions::default(),
-            &QueryHighlighter::default(),
-            crate::theme::StatusTheme::new(crate::ColorMode::Never, false),
-        )
-        .expect("render symbol metadata");
-        let rendered = String::from_utf8(buffer).expect("UTF-8");
-        assert_eq!(rendered.lines().next(), Some(expected));
-    }
 }

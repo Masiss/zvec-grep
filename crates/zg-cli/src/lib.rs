@@ -3,18 +3,14 @@
 mod args;
 mod authorization;
 mod diagnostics;
-mod highlight;
 mod install;
 mod jobs;
 mod jsonc;
-mod managed_rg;
 mod management;
 mod messages;
 mod normalize;
 mod path_lookup;
-mod paths;
 mod plan;
-mod preview;
 pub use refresh::finalize_refresh;
 mod progress;
 mod refresh;
@@ -32,7 +28,6 @@ pub use management::{
     write_index_drop_with_options, write_index_with_options,
 };
 pub use messages::{MessageKind, write_error_message, write_error_report, write_message};
-pub use paths::output_path;
 pub use progress::IndexProgressDisplay;
 pub(crate) use render::format_error_report;
 pub use setup::{
@@ -42,6 +37,7 @@ pub use setup::{
 pub use status::write_info_with_options;
 pub use stdio::stdout;
 pub use terminal::{stderr_supports_ansi, stdout_supports_ansi};
+pub use zg_engine::api::paths::output_path;
 
 pub use authorization::{
     AuthorizationDecision, QueryAuthorizationDecision, prompt_index_authorization,
@@ -52,11 +48,13 @@ pub use install::{
     InstallOutcome, execute_install, execute_uninstall, execute_upgrade_installed,
     resolve_server_listen,
 };
-pub use managed_rg::{ParsedRgArgs, files_options, parse_managed_rg_args, parse_rg_args};
 pub use path_lookup::write_path_lookup_with_terminals;
 pub use render::{
     help_text, print_help, write_context_status, write_context_status_with_options,
     write_context_with_options, write_file_paths, write_index_incompatible_error, write_warning,
+};
+pub use zg_engine::api::context::rg_args::{
+    ParsedRgArgs, files_options, parse_managed_rg_args, parse_rg_args,
 };
 
 pub(crate) use args::CliError;

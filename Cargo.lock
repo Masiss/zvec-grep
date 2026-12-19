@@ -4424,7 +4424,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "uuid",
- "zg-cli",
  "zg-daemon-protocol",
  "zg-engine",
  "zg-observability",

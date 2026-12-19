@@ -5,7 +5,8 @@ use std::path::{Component, Path, PathBuf};
 use crate::inputs::*;
 
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
-use zg_cli::{ParsedRgArgs, output_path, parse_rg_args};
+use zg_engine::api::context::rg_args::{ParsedRgArgs, parse_rg_args};
+use zg_engine::api::paths::output_path;
 use zg_engine::api::{
     context::{
         ContextOptions,

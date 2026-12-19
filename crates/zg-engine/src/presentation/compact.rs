@@ -2,13 +2,10 @@
 
 use std::io::{self, Write};
 
-use zg_engine::api::context::result::{
-    ContentRange, ContextItem, ContextItemStatus, EntityMetadata,
-};
+use crate::api::context::result::{ContentRange, ContextItem, ContextItemStatus, EntityMetadata};
 
-use crate::{
-    OutputOptions, PreviewMode, highlight::QueryHighlighter, output_path, theme::StatusTheme,
-};
+use super::{OutputOptions, PreviewMode, highlight::QueryHighlighter, theme::StatusTheme};
+use crate::api::paths::output_path;
 
 pub(super) fn write_items(
     writer: &mut impl Write,
