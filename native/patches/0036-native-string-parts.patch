@@ -1,0 +1,171 @@
+--- a/src/include/zvec/c_api.h
++++ b/src/include/zvec/c_api.h
+@@ -4100,6 +4100,23 @@
+     zvec_doc_t *doc, const char *field_name, zvec_data_type_t data_type,
+     const void *value, size_t value_size);
+ 
++/** A borrowed byte slice used by zvec_doc_add_string_parts. */
++typedef struct zvec_string_part_t {
++  const uint8_t *data;
++  size_t size;
++} zvec_string_part_t;
++
++/**
++ * @brief Add a string field composed from borrowed pieces.
++ *
++ * The pieces are read only for this call. The resulting field is owned by the
++ * document. NUL bytes are replaced by spaces, matching indexing lexical-text
++ * sanitation. A null data pointer is accepted only for a zero-length piece.
++ */
++ZVEC_EXPORT zvec_error_code_t ZVEC_CALL zvec_doc_add_string_parts(
++    zvec_doc_t *doc, const char *field_name, const zvec_string_part_t *parts,
++    size_t part_count);
++
+ /**
+  * @brief Add field to document by structure
+  *
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -26,8 +26,10 @@
+ #include <cstring>
+ #include <memory>
+ #include <mutex>
++#include <limits>
+ #include <string>
+ #include <unordered_map>
++#include <utility>
+ #include <vector>
+ #include <ailego/io/io_backend_def.h>
+ #include <zvec/ailego/io/io_backend.h>
+@@ -3554,6 +3556,43 @@
+       return ZVEC_OK;)
+ }
+ 
++zvec_error_code_t zvec_doc_add_string_parts(
++    zvec_doc_t *doc, const char *field_name, const zvec_string_part_t *parts,
++    size_t part_count) {
++  if (!doc || !field_name || (part_count != 0 && !parts)) {
++    set_last_error("Invalid arguments: null pointer");
++    return ZVEC_ERROR_INVALID_ARGUMENT;
++  }
++  size_t total_size = 0;
++  for (size_t i = 0; i < part_count; ++i) {
++    if (parts[i].size != 0 && !parts[i].data) {
++      set_last_error("Invalid string part: null data with non-zero size");
++      return ZVEC_ERROR_INVALID_ARGUMENT;
++    }
++    if (parts[i].size > std::numeric_limits<size_t>::max() - total_size) {
++      set_last_error("String parts length overflow");
++      return ZVEC_ERROR_INVALID_ARGUMENT;
++    }
++    total_size += parts[i].size;
++  }
++
++  ZVEC_TRY_RETURN_ERROR(
++      "Failed to add string parts",
++      auto *doc_ptr = reinterpret_cast<zvec::Doc *>(doc);
++      std::string name(field_name);
++      std::string value;
++      value.reserve(total_size);
++      for (size_t i = 0; i < part_count; ++i) {
++        if (parts[i].size != 0) {
++          value.append(reinterpret_cast<const char *>(parts[i].data),
++                       parts[i].size);
++        }
++      }
++      std::replace(value.begin(), value.end(), '\0', ' ');
++      doc_ptr->set(name, std::move(value));
++      return ZVEC_OK;)
++}
++
+ zvec_error_code_t zvec_doc_add_field_by_struct(zvec_doc_t *doc,
+                                            const zvec_doc_field_t *field) {
+   if (!doc || !field) {
+--- a/src/binding/c/exported_symbols.txt
++++ b/src/binding/c/exported_symbols.txt
+@@ -105,6 +105,7 @@
+ _zvec_data_type_to_string
+ _zvec_doc_add_field_by_struct
+ _zvec_doc_add_field_by_value
++_zvec_doc_add_string_parts
+ _zvec_doc_clear
+ _zvec_doc_create
+ _zvec_doc_deserialize
+--- a/src/binding/c/exported_symbols.lds
++++ b/src/binding/c/exported_symbols.lds
+@@ -110,6 +110,7 @@
+     zvec_data_type_to_string;
+     zvec_doc_add_field_by_struct;
+     zvec_doc_add_field_by_value;
++    zvec_doc_add_string_parts;
+     zvec_doc_clear;
+     zvec_doc_create;
+     zvec_doc_deserialize;
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -1914,6 +1914,49 @@
+   TEST_END();
+ }
+ 
++void test_doc_add_string_parts(void) {
++  TEST_START();
++  zvec_doc_t *doc = zvec_doc_create();
++  TEST_ASSERT(doc != NULL);
++  if (!doc) {
++    TEST_END();
++    return;
++  }
++
++  const uint8_t first[] = {0xE2};
++  const uint8_t second[] = {0x98, 0x83, 'a', 0, 'b'};
++  const zvec_string_part_t parts[] = {{first, sizeof(first)},
++                                      {second, sizeof(second)}};
++  TEST_ASSERT(zvec_doc_add_string_parts(doc, "parts", parts, 2) == ZVEC_OK);
++  void *value = NULL;
++  size_t value_size = 0;
++  TEST_ASSERT(zvec_doc_get_field_value_copy(doc, "parts", ZVEC_DATA_TYPE_STRING,
++                                             &value, &value_size) == ZVEC_OK);
++  const uint8_t expected[] = {0xE2, 0x98, 0x83, 'a', ' ', 'b'};
++  TEST_ASSERT(value_size == sizeof(expected));
++  TEST_ASSERT(value && memcmp(value, expected, sizeof(expected)) == 0);
++  zvec_free(value);
++  TEST_ASSERT(zvec_doc_add_field_by_value(doc, "contiguous", ZVEC_DATA_TYPE_STRING,
++                                          expected, sizeof(expected)) == ZVEC_OK);
++  void *contiguous = NULL;
++  size_t contiguous_size = 0;
++  TEST_ASSERT(zvec_doc_get_field_value_copy(doc, "contiguous",
++                                             ZVEC_DATA_TYPE_STRING,
++                                             &contiguous, &contiguous_size) == ZVEC_OK);
++  TEST_ASSERT(contiguous_size == value_size);
++  TEST_ASSERT(contiguous && memcmp(contiguous, expected, sizeof(expected)) == 0);
++  zvec_free(contiguous);
++
++  TEST_ASSERT(zvec_doc_add_string_parts(doc, "empty", NULL, 0) == ZVEC_OK);
++  const zvec_string_part_t invalid = {NULL, 1};
++  TEST_ASSERT(zvec_doc_add_string_parts(doc, "invalid", &invalid, 1) ==
++              ZVEC_ERROR_INVALID_ARGUMENT);
++  TEST_ASSERT(zvec_doc_add_string_parts(NULL, "invalid", NULL, 0) ==
++              ZVEC_ERROR_INVALID_ARGUMENT);
++  zvec_doc_destroy(doc);
++  TEST_END();
++}
++
+ // Test for zvec_doc_add_field_by_struct - covers all data types
+ void test_doc_add_field_by_struct(void) {
+   TEST_START();
+@@ -2267,6 +2310,7 @@
+ void test_doc_error_conditions(void);
+ void test_doc_serialization(void);
+ void test_doc_add_field_by_value(void);
++void test_doc_add_string_parts(void);
+ void test_doc_add_field_by_struct(void);
+ 
+ void test_doc_functions(void) {
+@@ -7106,6 +7150,7 @@
+   test_doc_error_conditions();
+   test_doc_serialization();
+   test_doc_add_field_by_value();
++  test_doc_add_string_parts();
+   test_doc_add_field_by_struct();
+ 
+   // Index tests

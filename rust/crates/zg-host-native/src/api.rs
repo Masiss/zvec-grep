@@ -2,7 +2,7 @@ use std::{
     fmt,
     path::{Path, PathBuf},
     sync::Arc,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use async_trait::async_trait;
@@ -186,6 +186,112 @@ pub struct SourceFile {
     pub source_fingerprint: String,
 }
 
+/// Borrowed view of one source read while a batch visitor is running.
+///
+/// The byte buffer is reused by the scanner after the visitor returns, so a
+/// visitor must finish all source-dependent work synchronously and retain only
+/// owned results.
+pub struct SourceReadView<'source> {
+    pub root: &'source Path,
+    pub relative_path: &'source Path,
+    pub bytes: &'source mut Vec<u8>,
+    pub source_fingerprint: &'source str,
+    /// Time spent reading and validating this file, excluding scanner-slot
+    /// wait and downstream visitor work.
+    pub read_elapsed: Duration,
+}
+
+impl SourceReadView<'_> {
+    /// Clear source contents and release unusually large buffers before a
+    /// visitor waits on downstream backpressure. Typical small-file buffers
+    /// remain reusable; retained scratch is bounded to 1 MiB.
+    pub fn clear_reusable_buffer(&mut self) {
+        self.bytes.clear();
+        if self.bytes.capacity() > REUSABLE_SOURCE_BUFFER_LIMIT_BYTES {
+            *self.bytes = Vec::new();
+        }
+    }
+}
+
+pub const REUSABLE_SOURCE_BUFFER_LIMIT_BYTES: usize = 1024 * 1024;
+
+/// Synchronous per-file consumer invoked on a blocking worker by
+/// [`WorkspaceScannerPort::visit_batch`].
+pub trait SourceBatchVisitor: Send + 'static {
+    /// Consume a source before the scanner reuses its byte buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first host error from consuming or persisting the source.
+    fn visit_source(
+        &mut self,
+        requested: &DiscoveredFile,
+        source: SourceReadView<'_>,
+    ) -> Result<(), HostError>;
+
+    /// Report a read failure for one file and continue the batch if possible.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first host error from recording the failure.
+    fn visit_error(
+        &mut self,
+        requested: &DiscoveredFile,
+        error: HostError,
+        read_elapsed: Duration,
+    ) -> Result<(), HostError>;
+
+    /// Called after every requested file produced one source or error event.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first host error from finalizing the batch.
+    fn finish(&mut self) -> Result<(), HostError> {
+        Ok(())
+    }
+}
+
+enum SourceVisitItem {
+    Source(DiscoveredFile, SourceFile),
+    Error(DiscoveredFile, HostError),
+}
+
+fn ordered_source_items(
+    requested: &[DiscoveredFile],
+    sources: Vec<SourceFile>,
+) -> Result<Vec<SourceVisitItem>, HostError> {
+    let mut by_key = std::collections::HashMap::with_capacity(sources.len());
+    for source in sources {
+        by_key.insert((source.root.clone(), source.relative_path.clone()), source);
+    }
+    let mut items = Vec::with_capacity(requested.len());
+    for file in requested {
+        match by_key.remove(&(file.root.clone(), file.relative_path.clone())) {
+            Some(source) => items.push(SourceVisitItem::Source(file.clone(), source)),
+            None => items.push(SourceVisitItem::Error(
+                file.clone(),
+                HostError::internal(format!(
+                    "scanner returned no source for {}",
+                    file.relative_path.display()
+                )),
+            )),
+        }
+    }
+    if !by_key.is_empty() {
+        return Err(HostError::internal(
+            "scanner returned sources outside the requested batch",
+        ));
+    }
+    Ok(items)
+}
+
+fn is_control_termination(error: &HostError) -> bool {
+    matches!(
+        error,
+        HostError::Cancelled { .. } | HostError::DeadlineExceeded { .. }
+    )
+}
+
 /// Metadata-first workspace discovery and bounded source reads.
 ///
 /// Discovery must not read complete file contents. Callers compare the source
@@ -204,6 +310,70 @@ pub trait WorkspaceScannerPort: Send + Sync {
         request: &ReadBatchRequest,
         control: &TaskControl,
     ) -> Result<Vec<SourceFile>, HostError>;
+
+    /// Read and visit each source on a blocking worker, never on a Tokio
+    /// runtime worker. Production scanners should override this to stream
+    /// files and reuse one source buffer. The default compatibility adapter
+    /// materializes `read_batch` results before invoking the visitor.
+    async fn visit_batch(
+        &self,
+        request: &ReadBatchRequest,
+        control: &TaskControl,
+        mut visitor: Box<dyn SourceBatchVisitor>,
+    ) -> Result<(), HostError> {
+        let requested = request.files.clone();
+        let items = match self.read_batch(request, control).await {
+            Ok(sources) => ordered_source_items(&requested, sources)?,
+            Err(error) if is_control_termination(&error) => return Err(error),
+            Err(_) => {
+                // Preserve the old all-or-nothing batch fallback: isolate read
+                // failures per file before invoking the synchronous consumer.
+                let mut items = Vec::with_capacity(requested.len());
+                for file in &requested {
+                    let one = ReadBatchRequest {
+                        files: vec![file.clone()],
+                    };
+                    match self.read_batch(&one, control).await {
+                        Ok(mut sources) if sources.len() == 1 => {
+                            items.push(SourceVisitItem::Source(file.clone(), sources.remove(0)));
+                        }
+                        Ok(_) => items.push(SourceVisitItem::Error(
+                            file.clone(),
+                            HostError::internal(format!(
+                                "scanner returned an invalid source count for {}",
+                                file.relative_path.display()
+                            )),
+                        )),
+                        Err(error) if is_control_termination(&error) => return Err(error),
+                        Err(error) => items.push(SourceVisitItem::Error(file.clone(), error)),
+                    }
+                }
+                items
+            }
+        };
+        tokio::task::spawn_blocking(move || {
+            for item in items {
+                match item {
+                    SourceVisitItem::Source(requested, mut source) => visitor.visit_source(
+                        &requested,
+                        SourceReadView {
+                            root: &source.root,
+                            relative_path: &source.relative_path,
+                            bytes: &mut source.bytes,
+                            source_fingerprint: &source.source_fingerprint,
+                            read_elapsed: Duration::ZERO,
+                        },
+                    )?,
+                    SourceVisitItem::Error(requested, error) => {
+                        visitor.visit_error(&requested, error, Duration::ZERO)?;
+                    }
+                }
+            }
+            visitor.finish()
+        })
+        .await
+        .map_err(|error| HostError::internal(format!("source visitor worker failed: {error}")))?
+    }
 }
 
 #[derive(Clone, Debug)]

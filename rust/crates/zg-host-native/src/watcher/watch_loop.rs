@@ -1,6 +1,35 @@
 //! Watch event loop (extracted from watcher.rs).
 
-use super::*;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use notify::{
+    Event, EventKind,
+    event::{ModifyKind, RenameMode},
+};
+use tokio::{
+    sync::{Notify, mpsc, oneshot},
+    time::Instant,
+};
+use tokio_util::sync::CancellationToken;
+use tracing::warn;
+
+use crate::{
+    HostError,
+    api::{RootSpec, WorkspaceChangeBatch},
+    change_set::ChangeSet,
+};
+
+use super::planning::{
+    NativeWatcher, NormalizedEvent, create_watcher, flush_changes, normalize_event,
+    record_watcher_event, retry_delay, schedule_flush, sleep_until_option, watcher_error,
+};
+use super::{FlushRequest, NativeWatcherConfig, WatcherObserver};
 
 pub(super) struct WatchLoop {
     pub(super) flush_receiver: mpsc::Receiver<FlushRequest>,
@@ -117,7 +146,7 @@ pub(super) async fn watch_loop(mut state: WatchLoop) {
             }
             Some(request) = state.flush_receiver.recv(), if pending_flush.is_none() => {
                 pending_flush = Some(request.acknowledge);
-                record_watcher_event(&state.observer, "watcher.flush");
+                record_watcher_event(state.observer.as_ref(), "watcher.flush");
                 if !request.reconcile {
                     continue;
                 }
@@ -140,7 +169,7 @@ pub(super) async fn watch_loop(mut state: WatchLoop) {
                 max_wait_deadline = None;
             }
             () = sleep_until_option(reconcile_deadline) => {
-                record_watcher_event(&state.observer, "watcher.reconcile");
+                record_watcher_event(state.observer.as_ref(), "watcher.reconcile");
                 refresh_registration = true;
                 changes.require_full_rescan();
                 schedule_flush(&state.config, &mut debounce_deadline, &mut max_wait_deadline);
@@ -225,7 +254,7 @@ pub(super) async fn watch_loop(mut state: WatchLoop) {
                         match result {
                             Ok((watcher, Ok(event_changes))) => {
                                 if !event_changes.is_empty() {
-                                    record_watcher_event(&state.observer, "watcher.coalesce");
+                                    record_watcher_event(state.observer.as_ref(), "watcher.coalesce");
                                 }
                                 state.watcher = watcher;
                                 for change in event_changes {
@@ -327,5 +356,3 @@ pub(super) async fn refresh_watcher(state: &mut WatchLoop) -> Result<(), HostErr
     }
     result
 }
-
-

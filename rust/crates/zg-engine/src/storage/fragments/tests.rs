@@ -1,7 +1,7 @@
 use super::*;
 use crate::domain::{
-    ByteRange, Content, FileIndexStatus, FileSnapshot, MarkdownMetadata, Range, SymbolType,
-    TextRange,
+    ByteRange, CodeMetadata, Content, FileFormat, FileIndexStatus, FileSnapshot, Language,
+    MarkdownMetadata, Range, SymbolType, TextRange,
 };
 use std::path::PathBuf;
 
@@ -111,12 +111,8 @@ fn metadata_fragments(
     let entries = owner
         .fragments()
         .iter()
-        .zip([
-            (vec![0.0, 1.0, 0.0], "Harvest outline\n"),
-            (vec![1.0, 0.0, 0.0], "orchard fruit        \n"),
-        ])
-        .map(|(fragment, (vector, text))| IndexedFragment {
-            fts_text: format!("harvest 春'\\crop\nGarden\npub async fn harvest() -> Crop\nProduces the seasonal crop.\n{text}"),
+        .zip([vec![0.0, 1.0, 0.0], vec![1.0, 0.0, 0.0]])
+        .map(|(fragment, vector)| IndexedFragment {
             model: "fixture/fixture".into(),
             entity_id: owner.id().clone(),
             fragment_id: fragment.id.clone(),
@@ -935,6 +931,166 @@ fn empty_selection_lists_compile_to_false_without_native_in_syntax() {
         assert_eq!(
             build_filter(Some(&filter), &DIRECTORY_LOOKUP).expect("empty filter"),
             Some("file_id IS NULL".into())
+        );
+    }
+}
+
+/// The store derives lexical text from (owner content slice + metadata) at
+/// commit-prepare time. Expected values below are the literal outputs of
+/// the former pipeline-owned `lexical_text` (moved verbatim to
+/// `crate::extraction`), covering: code metadata present/absent, the
+/// CSharp scope suppression, markdown heading/scope, a byte-range
+/// fragment, image content, and the trailing-newline behavior.
+#[test]
+fn store_lexical_text_matches_former_pipeline_output() {
+    fn entity(
+        file_id: u32,
+        content: Content,
+        metadata: Option<crate::domain::EntityMetadata>,
+        fragment_range: Range,
+    ) -> Entity {
+        let id = EntityId::new(FileId::new(file_id), &content, Range::Full).expect("entity id");
+        Entity::new(
+            id.clone(),
+            FileId::new(file_id),
+            Range::Full,
+            content,
+            metadata,
+            vec![EntityFragment {
+                id: FragmentId::new(&id, 0),
+                range: fragment_range,
+            }],
+        )
+        .expect("entity")
+    }
+    fn code(
+        scope: Option<&str>,
+        language: Option<Language>,
+    ) -> Option<crate::domain::EntityMetadata> {
+        Some(crate::domain::EntityMetadata::Code(CodeMetadata {
+            symbol_type: Some(SymbolType::Function),
+            symbol_name: Some("harvest".into()),
+            scope: scope.map(str::to_owned),
+            signature: Some("pub fn harvest()".into()),
+            visibility: None,
+            language,
+            documentation: Some("Seasonal crop.".into()),
+        }))
+    }
+
+    let cases: Vec<(Entity, &str)> = vec![
+        // Code metadata present: symbol_name, scope, signature, doc lines.
+        (
+            entity(
+                1,
+                Content::Code("body text".into()),
+                code(Some("Garden"), None),
+                Range::Full,
+            ),
+            "harvest\nGarden\npub fn harvest()\nSeasonal crop.\nbody text\n",
+        ),
+        // CSharp: the scope line is suppressed, everything else kept.
+        (
+            entity(
+                2,
+                Content::Code("body text".into()),
+                code(Some("Garden"), Some(Language::CSharp)),
+                Range::Full,
+            ),
+            "harvest\npub fn harvest()\nSeasonal crop.\nbody text\n",
+        ),
+        // No metadata: content plus the trailing newline only.
+        (
+            entity(3, Content::Text("plain".into()), None, Range::Full),
+            "plain\n",
+        ),
+        // Markdown: heading then scope, verbatim.
+        (
+            entity(
+                4,
+                Content::Text("section body".into()),
+                Some(crate::domain::EntityMetadata::Markdown(MarkdownMetadata {
+                    heading: Some("Heading".into()),
+                    level: Some(2),
+                    scope: Some("Parent".into()),
+                })),
+                Range::Full,
+            ),
+            "Heading\nParent\nsection body\n",
+        ),
+        // Byte-range fragment: only the sliced content, prefix unchanged.
+        (
+            entity(
+                5,
+                Content::Text("0123456789".into()),
+                code(Some("Garden"), None),
+                Range::Byte(ByteRange::new(2, 5).expect("range")),
+            ),
+            "harvest\nGarden\npub fn harvest()\nSeasonal crop.\n234\n",
+        ),
+        // Image: "[image:<fmt>]" in place of a text body.
+        (
+            entity(
+                6,
+                Content::Image(
+                    crate::domain::ImageContent::new(vec![1, 2, 3], FileFormat::Png)
+                        .expect("image"),
+                ),
+                code(Some("Garden"), None),
+                Range::Full,
+            ),
+            "harvest\nGarden\npub fn harvest()\nSeasonal crop.\n[image:png]\n",
+        ),
+        // Content already ending in a newline still gains the separator.
+        (
+            entity(7, Content::Text("line\n".into()), None, Range::Full),
+            "line\n\n",
+        ),
+    ];
+
+    for (owner, expected) in &cases {
+        let fragment = &owner.fragments()[0];
+        let derived = fragment_lexical_text(owner, fragment).expect("derived lexical text");
+        assert_eq!(derived, *expected);
+        let borrowed_parts = crate::extraction::lexical_fragment_text_parts(owner, fragment)
+            .expect("borrowed range parts");
+        assert!(borrowed_parts.as_slice().len() <= 12);
+        if matches!(owner.content(), Content::Image(_))
+            && matches!(
+                owner.metadata(),
+                Some(crate::domain::EntityMetadata::Code(_))
+            )
+        {
+            assert_eq!(borrowed_parts.as_slice().len(), 12);
+        }
+        assert_eq!(borrowed_parts.as_slice().concat(), derived);
+        assert_eq!(
+            crate::extraction::lexical_fragment_text_len(owner, fragment)
+                .expect("fragment lexical length"),
+            expected.len()
+        );
+        if let (Range::Byte(range), Content::Text(text) | Content::Code(text)) =
+            (fragment.range, owner.content())
+        {
+            let parts = borrowed_parts.as_slice();
+            let fragment_text = parts[parts.len() - 2];
+            assert_eq!(
+                fragment_text.as_ptr(),
+                text[range.start_offset() as usize..range.end_offset() as usize].as_ptr()
+            );
+        }
+        let content = crate::extraction::slice_fragment_content(owner, fragment)
+            .expect("owned-compatible slice");
+        assert_eq!(
+            crate::extraction::lexical_text_parts(&content, owner.metadata())
+                .as_slice()
+                .concat(),
+            derived
+        );
+        // The length estimator used for bulk write windows agrees exactly.
+        assert_eq!(
+            crate::extraction::lexical_text_len(&content, owner.metadata()),
+            expected.len()
         );
     }
 }

@@ -1,0 +1,22 @@
+--- a/src/core/algorithm/hnsw/hnsw_streamer_entity.cc
++++ b/src/core/algorithm/hnsw/hnsw_streamer_entity.cc
+@@ -617,7 +617,7 @@
+ }
+ 
+ int HnswStreamerEntity::flush(uint64_t checkpoint) {
+-  LOG_INFO("Flush index, curDocs=%u", doc_cnt());
++  LOG_INFO("Flush index, curDocs=%u", doc_cnt_snapshot());
+ 
+   std::lock_guard<std::mutex> lock(mutex_);
+   flush_header();
+@@ -886,6 +886,10 @@
+ }
+ 
+ void HnswStreamerEntity::update_ep_and_level(node_id_t ep, level_t level) {
++  // update_ep_and_level writes the upper-level entry point/max level and
++  // flushes the full in-memory HNSWHeader, including graph.doc_count, which
++  // concurrent add_vector/add_vector_with_id writers update under mutex_.
++  std::lock_guard<std::mutex> lock(mutex_);
+   HnswEntity::update_ep_and_level(ep, level);
+   flush_header();
+ 

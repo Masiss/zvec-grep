@@ -1,0 +1,408 @@
+diff --git a/src/core/algorithm/hnsw/hnsw_algorithm.cc b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+index ef8e9d5..4f3d4d1 100644
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.cc
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+@@ -255,7 +255,9 @@ void fast_search_neighbors(const EntityType &entity,
+   visit.set_visited(entry_point);
+   pool.push_block(&entry_dist, &entry_point, 1);
+ 
+-  uint32_t buf_capacity = max_deg;
++  constexpr uint32_t kFrontierBatch = 4;
++  const uint32_t frontier = kFrontierBatch;
++  uint32_t buf_capacity = max_deg * frontier;
+   const bool has_extra_values = ctx->has_extra_values();
+   auto &scratch = ctx->neighbor_search_scratch();
+   scratch.resize(buf_capacity, has_extra_values);
+@@ -263,64 +265,67 @@ void fast_search_neighbors(const EntityType &entity,
+   auto &dists = scratch.distances;
+   auto &neighbor_vecs = scratch.vectors;
+   auto &neighbor_extra_values = scratch.extra_values;
++  node_id_t frontier_nodes[4];
+ 
+   while (pool.has_next()) {
+-    auto current_node = pool.pop();
++    uint32_t frontier_count = 0;
++    while (frontier_count < frontier && pool.has_next()) {
++      frontier_nodes[frontier_count++] = pool.pop();
++      hnsw_t0::add_expansion();
++    }
+ 
+     uint32_t unvisited_count = 0;
+     {
+-      auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool, current_node);
+-      const auto neighbors = entity.get_neighbors_typed(0, current_node);
+-      ailego_prefetch(neighbors.data);
+-
+-      if (neighbors.size() > buf_capacity) {
+-        buf_capacity = neighbors.size();
+-        scratch.resize(buf_capacity, has_extra_values);
+-      }
+-
+-      const uint32_t po =
+-          std::min(static_cast<uint32_t>(neighbors.size()), prefetch_offset);
+-      uint32_t i = 0;
+-
+-      // Phase 1: scan first `po` neighbors with prefetch.
+-      for (; i < po; ++i) {
+-        node_id_t node = neighbors[i];
+-        if (visit.visited(node)) continue;
+-        visit.set_visited(node);
+-        const void *vec_ptr = entity.get_vector_ptr(node);
+-        const char *p = reinterpret_cast<const char *>(vec_ptr);
+-        for (uint32_t cl = 0; cl < prefetch_lines; ++cl) {
+-          ailego_prefetch(p + cl * 64);
+-        }
+-        neighbor_ids[unvisited_count] = node;
+-        neighbor_vecs[unvisited_count] = vec_ptr;
+-        if (has_extra_values) {
+-          neighbor_extra_values[unvisited_count] = ctx->get_extra_values(vec_ptr);
++      hnsw_t0::StageScope t0_scan(hnsw_t0::kScan);
++      for (uint32_t fi = 0; fi < frontier_count; ++fi) {
++        const node_id_t current_node = frontier_nodes[fi];
++        auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool, current_node);
++        const auto neighbors = entity.get_neighbors_typed(0, current_node);
++        hnsw_t0::add_scan(neighbors.size());
++        ailego_prefetch(neighbors.data);
++
++        const uint32_t neighbor_count = static_cast<uint32_t>(neighbors.size());
++        if (ailego_unlikely(unvisited_count + neighbor_count > buf_capacity)) {
++          buf_capacity = std::max(buf_capacity * 2,
++                                  unvisited_count + neighbor_count);
++          scratch.resize(buf_capacity, has_extra_values);
+         }
+-        unvisited_count++;
+-      }
+-
+-      // Phase 2: scan remaining neighbors.
+-      for (; i < neighbors.size(); ++i) {
+-        node_id_t node = neighbors[i];
+-        if (visit.visited(node)) continue;
+-        visit.set_visited(node);
+-        neighbor_ids[unvisited_count] = node;
+-        neighbor_vecs[unvisited_count] = entity.get_vector_ptr(node);
+-        if (has_extra_values) {
+-          neighbor_extra_values[unvisited_count] =
+-              ctx->get_extra_values(neighbor_vecs[unvisited_count]);
++        const uint32_t po = std::min(neighbor_count, prefetch_offset);
++        for (uint32_t i = 0; i < neighbor_count; ++i) {
++          const node_id_t node = neighbors[i];
++          if (visit.test_and_set(node)) {
++            hnsw_t0::add_duplicate();
++            continue;
++          }
++          const void *vec_ptr = entity.get_vector_ptr(node);
++          if (i < po) {
++            const char *p = reinterpret_cast<const char *>(vec_ptr);
++            for (uint32_t cl = 0; cl < prefetch_lines; ++cl) {
++              ailego_prefetch(p + cl * 64);
++            }
++          }
++          neighbor_ids[unvisited_count] = node;
++          neighbor_vecs[unvisited_count] = vec_ptr;
++          if (has_extra_values) {
++            neighbor_extra_values[unvisited_count] =
++                ctx->get_extra_values(vec_ptr);
++          }
++          ++unvisited_count;
+         }
+-        unvisited_count++;
+       }
+     }
+ 
+     if (unvisited_count == 0) continue;
+-    dc.batch_dist(neighbor_vecs.data(), unvisited_count, dists.data(),
+-                  has_extra_values ? neighbor_extra_values.data() : nullptr);
+-
+-    pool.push_block(dists.data(), neighbor_ids.data(),
+-                    static_cast<int32_t>(unvisited_count));
++    {
++      hnsw_t0::StageScope t0_dist(hnsw_t0::kDistance);
++      dc.batch_dist(neighbor_vecs.data(), unvisited_count, dists.data(),
++                    has_extra_values ? neighbor_extra_values.data() : nullptr);
++    }
++    {
++      hnsw_t0::StageScope t0_push(hnsw_t0::kHeapPush);
++      pool.push_block(dists.data(), neighbor_ids.data(),
++                      static_cast<int32_t>(unvisited_count));
++    }
+   }
+ }
+ 
+@@ -355,10 +360,13 @@ void fast_search_neighbors_buffer(
+ 
+   while (pool.has_next()) {
+     const auto current_node = pool.pop();
++    hnsw_t0::add_expansion();
+     uint32_t unvisited_count = 0;
+     {
++      hnsw_t0::StageScope t0_scan(hnsw_t0::kScan);
+       auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool, current_node);
+       const auto neighbors = entity.get_neighbors_typed(0, current_node);
++      hnsw_t0::add_scan(neighbors.size());
+       ailego_prefetch(neighbors.data);
+ 
+       if (neighbors.size() > buf_capacity) {
+@@ -369,8 +377,10 @@ void fast_search_neighbors_buffer(
+ 
+       for (uint32_t i = 0; i < neighbors.size(); ++i) {
+         const node_id_t node = neighbors[i];
+-        if (visit.visited(node)) continue;
+-        visit.set_visited(node);
++        if (visit.test_and_set(node)) {
++          hnsw_t0::add_duplicate();
++          continue;
++        }
+         neighbor_ids[unvisited_count++] = node;
+       }
+     }
+@@ -378,29 +388,34 @@ void fast_search_neighbors_buffer(
+ 
+     neighbor_vec_blocks.clear();
+     hnsw_t0::add_fetch(unvisited_count);
+-    if (ailego_unlikely(entity.get_vector_typed(neighbor_ids.data(),
+-                                                unvisited_count,
+-                                                neighbor_vec_blocks) != 0)) {
+-      break;
+-    }
+-    for (uint32_t i = 0; i < unvisited_count; ++i) {
+-      neighbor_vecs[i] = neighbor_vec_blocks[i].data();
+-      if (has_extra_values) {
+-        neighbor_extra_values[i] = ctx->get_extra_values(neighbor_vecs[i]);
++    {
++      hnsw_t0::StageScope t0_dist(hnsw_t0::kDistance);
++      if (ailego_unlikely(entity.get_vector_typed(neighbor_ids.data(),
++                                                  unvisited_count,
++                                                  neighbor_vec_blocks) != 0)) {
++        break;
+       }
+-    }
+-    const uint32_t po = std::min(prefetch_offset, unvisited_count);
+-    for (uint32_t i = 0; i < po; ++i) {
+-      const char *p = static_cast<const char *>(neighbor_vecs[i]);
+-      for (uint32_t cl = 0; cl < prefetch_lines; ++cl) {
+-        ailego_prefetch(p + cl * 64);
++      for (uint32_t i = 0; i < unvisited_count; ++i) {
++        neighbor_vecs[i] = neighbor_vec_blocks[i].data();
++        if (has_extra_values) {
++          neighbor_extra_values[i] = ctx->get_extra_values(neighbor_vecs[i]);
++        }
++      }
++      const uint32_t po = std::min(prefetch_offset, unvisited_count);
++      for (uint32_t i = 0; i < po; ++i) {
++        const char *p = static_cast<const char *>(neighbor_vecs[i]);
++        for (uint32_t cl = 0; cl < prefetch_lines; ++cl) {
++          ailego_prefetch(p + cl * 64);
++        }
+       }
++      dc.batch_dist(neighbor_vecs.data(), unvisited_count, dists.data(),
++                    has_extra_values ? neighbor_extra_values.data() : nullptr);
++    }
++    {
++      hnsw_t0::StageScope t0_push(hnsw_t0::kHeapPush);
++      pool.push_block(dists.data(), neighbor_ids.data(),
++                      static_cast<int32_t>(unvisited_count));
+     }
+-
+-    dc.batch_dist(neighbor_vecs.data(), unvisited_count, dists.data(),
+-                  has_extra_values ? neighbor_extra_values.data() : nullptr);
+-    pool.push_block(dists.data(), neighbor_ids.data(),
+-                    static_cast<int32_t>(unvisited_count));
+   }
+ }
+ 
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+index 7facd86..86bb8fb 100644
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+@@ -82,6 +82,7 @@ int HnswBulkGraphBuilder::Impl::BuildUpperNode(level_t level, node_id_t u,
+   const uint32_t local_cap = upper_max_neighbors - global_want;
+   sc.selected.clear();
+   sc.selected_idx.clear();
++  sc.chosen.assign(sc.cands.size(), 0);
+   sc.selected.reserve(upper_max_neighbors);
+   sc.selected_idx.reserve(upper_max_neighbors);
+   for (const auto &cand : sc.cands) {
+@@ -99,16 +100,36 @@ int HnswBulkGraphBuilder::Impl::BuildUpperNode(level_t level, node_id_t u,
+       }
+     }
+     if (good) {
++      sc.chosen[cand.idx] = 1;
+       sc.selected_idx.push_back(cand.idx);
+       sc.selected.push_back(pool[cand.idx]);
+     }
+   }
+-  for (const auto &cand : sc.cands) {
++  // Relax diversity progressively instead of blindly appending rejected
++  // candidates; upper degree remains adaptive when diversity cannot fill it.
++  for (float relax : {kFillRelaxScale1, kFillRelaxScale2}) {
+     if (sc.selected.size() >= local_cap) break;
+-    const node_id_t id = pool[cand.idx];
+-    if (std::find(sc.selected.begin(), sc.selected.end(), id) ==
+-        sc.selected.end()) {
+-      sc.selected.push_back(id);
++    const float alpha = kPruneAlpha * relax;
++    for (const auto &cand : sc.cands) {
++      if (sc.selected.size() >= local_cap) break;
++      if (sc.chosen[cand.idx]) continue;
++      bool good = true;
++      const void *lhs = At(sc, cand.idx);
++      for (uint32_t sel : sc.selected_idx) {
++        float pair_dist = 0.0f;
++        dist(lhs, At(sc, sel), dim, &pair_dist);
++        counts.upper_pairs += 1;
++        hnsw_t0::add_pairs(1);
++        if (pair_dist <= cand.dist * alpha) {
++          good = false;
++          break;
++        }
++      }
++      if (good) {
++        sc.chosen[cand.idx] = 1;
++        sc.selected_idx.push_back(cand.idx);
++        sc.selected.push_back(pool[cand.idx]);
++      }
+     }
+   }
+   const uint64_t global_salt = Seed(0x5678abcdULL, u, level);
+diff --git a/src/core/algorithm/hnsw/hnsw_t0.h b/src/core/algorithm/hnsw/hnsw_t0.h
+index bccae76..da57c93 100644
+--- a/src/core/algorithm/hnsw/hnsw_t0.h
++++ b/src/core/algorithm/hnsw/hnsw_t0.h
+@@ -36,7 +36,10 @@ enum Stage : uint32_t {
+   kReverseCenter = 3,
+   kReversePairwise = 4,
+   kUnstaged = 5,
+-  kStageCount = 6
++  kScan = 6,
++  kDistance = 7,
++  kHeapPush = 8,
++  kStageCount = 9
+ };
+ 
+ #ifdef ZVEC_HNSW_T0
+@@ -47,6 +50,9 @@ struct Counters {
+   uint64_t batch_calls[kStageCount]{};
+   uint64_t stage_ns[kStageCount]{};
+   uint64_t stage_entries[kStageCount]{};
++  uint64_t expansions[kStageCount]{};
++  uint64_t scanned[kStageCount]{};
++  uint64_t duplicates[kStageCount]{};
+ };
+ 
+ inline const char *stage_name(Stage s) {
+@@ -57,6 +63,9 @@ inline const char *stage_name(Stage s) {
+     case kReverseCenter: return "reverse_center";
+     case kReversePairwise: return "reverse_pairwise";
+     case kUnstaged: return "unstaged";
++    case kScan: return "scan";
++    case kDistance: return "distance";
++    case kHeapPush: return "heap_push";
+     default: return "unknown";
+   }
+ }
+@@ -133,6 +142,15 @@ inline void add_batch(uint64_t n) {
+   counters().batch_calls[current_stage] += 1;
+   counters().pairs[current_stage] += n;
+ }
++inline void add_expansion(uint64_t n = 1) {
++  counters().expansions[current_stage] += n;
++}
++inline void add_scan(uint64_t n = 1) {
++  counters().scanned[current_stage] += n;
++}
++inline void add_duplicate(uint64_t n = 1) {
++  counters().duplicates[current_stage] += n;
++}
+ 
+ inline void log_snapshot(const char *tag, uint64_t docs) {
+   Counters sum{};
+@@ -145,6 +163,9 @@ inline void log_snapshot(const char *tag, uint64_t docs) {
+         sum.batch_calls[s] += c->batch_calls[s];
+         sum.stage_ns[s] += c->stage_ns[s];
+         sum.stage_entries[s] += c->stage_entries[s];
++        sum.expansions[s] += c->expansions[s];
++        sum.scanned[s] += c->scanned[s];
++        sum.duplicates[s] += c->duplicates[s];
+       }
+     }
+   }
+@@ -163,7 +184,10 @@ inline void log_snapshot(const char *tag, uint64_t docs) {
+        << ",\"fetches\":" << sum.fetches[s]
+        << ",\"batch_calls\":" << sum.batch_calls[s]
+        << ",\"stage_ns\":" << sum.stage_ns[s]
+-       << ",\"stage_entries\":" << sum.stage_entries[s] << "}";
++       << ",\"stage_entries\":" << sum.stage_entries[s]
++       << ",\"expansions\":" << sum.expansions[s]
++       << ",\"scanned\":" << sum.scanned[s]
++       << ",\"duplicates\":" << sum.duplicates[s] << "}";
+   }
+   os << "},\"totals\":{\"pairs\":" << pairs_total
+      << ",\"fetches\":" << fetches_total
+@@ -183,6 +207,9 @@ struct StageScope {
+ inline void add_pairs(uint64_t = 1) {}
+ inline void add_fetch(uint64_t = 1) {}
+ inline void add_batch(uint64_t) {}
++inline void add_expansion(uint64_t = 1) {}
++inline void add_scan(uint64_t = 1) {}
++inline void add_duplicate(uint64_t = 1) {}
+ inline void log_snapshot(const char *, uint64_t = 0) {}
+ 
+ #endif  // ZVEC_HNSW_T0
+diff --git a/src/core/utility/visit_filter.h b/src/core/utility/visit_filter.h
+index 5c8e735..332f472 100644
+--- a/src/core/utility/visit_filter.h
++++ b/src/core/utility/visit_filter.h
+@@ -62,6 +62,12 @@ class VisitBloomFilter {
+     return;
+   }
+ 
++  inline static bool test_and_set(Context *c, id_t idx) {
++    const bool was = c->filter->has(BLOOM_FILTER_HASH_BITS_OFFSETS(idx));
++    c->filter->force_insert(BLOOM_FILTER_HASH_BITS_OFFSETS(idx));
++    return was;
++  }
++
+   inline static void *get_visited(Context *, id_t) {
+     // TODO
+     return nullptr;
+@@ -178,6 +184,12 @@ class VisitBitMap {
+     return;
+   }
+ 
++  inline static bool test_and_set(Context *c, id_t idx) {
++    const bool was = c->bitset.test(idx);
++    c->bitset.set(idx);
++    return was;
++  }
++
+   inline static void *get_visited(Context *c, id_t idx) {
+     return &c->buf[idx >> 3];
+   }
+@@ -268,6 +280,16 @@ class VisitByteMap {
+     return;
+   }
+ 
++  inline static bool test_and_set(Context *c, id_t idx) {
++    if (ailego_unlikely(idx >= c->h.max_doc_cnt)) {
++      c->h.max_doc_cnt = idx + 1024;  // reserved
++      c->buf.resize(c->h.max_doc_cnt);
++    }
++    const uint8_t was = c->buf[idx];
++    c->buf[idx] = c->cur_num;
++    return was == c->cur_num;
++  }
++
+   inline static void *get_visited(Context *c, id_t idx) {
+     return c->buf.data() + idx;
+   }
+@@ -379,6 +401,10 @@ class VisitFilterView {
+     Impl::set_visited(ctx_, idx);
+   }
+ 
++  ailego_force_inline bool test_and_set(id_t idx) const {
++    return Impl::test_and_set(ctx_, idx);
++  }
++
+   ailego_force_inline void clear() const {
+     Impl::clear(ctx_);
+   }

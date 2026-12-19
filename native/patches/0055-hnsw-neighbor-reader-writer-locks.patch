@@ -1,0 +1,481 @@
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.h
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.h
+@@ -17,6 +17,7 @@
+ #include <chrono>
+ #include <cstdlib>
+ #include <type_traits>
++#include <shared_mutex>
+ #include <vector>
+ #include <ailego/parallel/lock.h>
+ #include "hnsw_context.h"
+@@ -64,7 +65,8 @@
+ #else
+         mt_(std::chrono::system_clock::now().time_since_epoch().count()),
+ #endif
+-        lock_pool_(kLockCnt) {}
++        lock_pool_(kLockCnt),
++        neighbor_rw_pool_(kLockCnt) {}
+ 
+   //! Destructor
+   ~HnswAlgorithm() override = default;
+@@ -171,6 +173,9 @@
+   std::mutex mutex_{};                     // global mutex
+   // TODO: spin lock?
+   std::vector<std::mutex> lock_pool_{};
++  // Per-node data plane: writers take unique for the neighbor-list write;
++  // readers take shared while copying a node's adjacency header/list.
++  mutable std::vector<std::shared_mutex> neighbor_rw_pool_{};
+ };
+ 
+ }  // namespace core
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.cc
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+@@ -13,10 +13,18 @@
+ // limitations under the License.
+ #include "hnsw_algorithm.h"
+ #include "hnsw_t0.h"
++#include <shared_mutex>
+ 
+ namespace zvec {
+ namespace core {
+ 
++inline std::shared_lock<std::shared_mutex> lock_neighbor_read(
++    const std::vector<std::shared_mutex> &pool, node_id_t id) {
++  return std::shared_lock<std::shared_mutex>(
++      const_cast<std::shared_mutex &>(
++          pool[static_cast<size_t>(id) & (pool.size() - 1U)]));
++}
++
+ template <typename EntityType>
+ int HnswAlgorithm<EntityType>::add_node(node_id_t id, level_t level,
+                                         HnswContext *ctx) {
+@@ -113,23 +121,34 @@
+   const bool use_provider = dc.has_provider();
+   const bool has_extra_values = ctx->has_extra_values();
+   while (true) {
+-    const auto neighbors = entity.get_neighbors_typed(level, *entry_point);
+-    if (ailego_unlikely(ctx->debugging())) {
+-      (*ctx->mutable_stats_get_neighbors())++;
+-    }
+-    uint32_t size = neighbors.size();
+-    if (size == 0) {
+-      break;
++    uint32_t size = 0;
++    auto &scratch = ctx->neighbor_search_scratch();
++    auto &neighbor_ids = scratch.ids;
++    {
++      auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool_, *entry_point);
++      const auto neighbors = entity.get_neighbors_typed(level, *entry_point);
++      if (ailego_unlikely(ctx->debugging())) {
++        (*ctx->mutable_stats_get_neighbors())++;
++      }
++      size = neighbors.size();
++      if (size == 0) {
++        break;
++      }
++      scratch.resize(size, has_extra_values);
++      for (uint32_t i = 0; i < size; ++i) {
++        neighbor_ids[i] = neighbors[i];
++      }
+     }
+ 
+     std::vector<MemBlockType> neighbor_vec_blocks;
+     std::vector<IndexStorage::MemoryBlock> provider_vec_blocks;
+     int ret;
+     if (ailego_unlikely(use_provider)) {
+-      ret = dc.get_vector(&neighbors[0], size, provider_vec_blocks);
++      ret = dc.get_vector(neighbor_ids.data(), size, provider_vec_blocks);
+     } else {
+       hnsw_t0::add_fetch(size);
+-      ret = entity.get_vector_typed(&neighbors[0], size, neighbor_vec_blocks);
++      ret = entity.get_vector_typed(neighbor_ids.data(), size,
++                                    neighbor_vec_blocks);
+     }
+     if (ailego_unlikely(ctx->debugging())) {
+       (*ctx->mutable_stats_get_vector())++;
+@@ -140,8 +159,6 @@
+ 
+     bool find_closer = false;
+ 
+-    auto &scratch = ctx->neighbor_search_scratch();
+-    scratch.resize(size, has_extra_values);
+     auto &dists = scratch.distances;
+     auto &neighbor_vecs = scratch.vectors;
+     auto &neighbor_extra_values = scratch.extra_values;
+@@ -168,7 +185,7 @@
+       dist_t cur_dist = dists[i];
+ 
+       if (cur_dist < *dist) {
+-        *entry_point = neighbors[i];
++        *entry_point = neighbor_ids[i];
+         *dist = cur_dist;
+         find_closer = true;
+       }
+@@ -221,8 +238,9 @@
+ // LinearPool or BlockHeap for top-k maintenance, with a concrete visit view.
+ // HeapType must expose push_block/has_next/pop; callers reset it before search.
+ template <typename EntityType, typename HeapType, typename Visit>
+-void fast_search_neighbors(const EntityType &entity, HeapType &pool,
+-                           Visit visit, HnswDistCalculator &dc,
++void fast_search_neighbors(const EntityType &entity,
++                           const std::vector<std::shared_mutex> &neighbor_rw_pool,
++                           HeapType &pool, Visit visit, HnswDistCalculator &dc,
+                            HnswContext *ctx, node_id_t entry_point,
+                            dist_t entry_dist, uint32_t prefetch_lines,
+                            uint32_t prefetch_offset) {
+@@ -243,49 +261,52 @@
+   while (pool.has_next()) {
+     auto current_node = pool.pop();
+ 
+-    const auto neighbors = entity.get_neighbors_typed(0, current_node);
+-    ailego_prefetch(neighbors.data);
+-
+-    if (neighbors.size() > buf_capacity) {
+-      buf_capacity = neighbors.size();
+-      scratch.resize(buf_capacity, has_extra_values);
+-    }
+-
+-    const uint32_t po =
+-        std::min(static_cast<uint32_t>(neighbors.size()), prefetch_offset);
+     uint32_t unvisited_count = 0;
+-    uint32_t i = 0;
++    {
++      auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool, current_node);
++      const auto neighbors = entity.get_neighbors_typed(0, current_node);
++      ailego_prefetch(neighbors.data);
++
++      if (neighbors.size() > buf_capacity) {
++        buf_capacity = neighbors.size();
++        scratch.resize(buf_capacity, has_extra_values);
++      }
++
++      const uint32_t po =
++          std::min(static_cast<uint32_t>(neighbors.size()), prefetch_offset);
++      uint32_t i = 0;
+ 
+-    // Phase 1: scan first `po` neighbors with prefetch.
+-    for (; i < po; ++i) {
+-      node_id_t node = neighbors[i];
+-      if (visit.visited(node)) continue;
+-      visit.set_visited(node);
+-      const void *vec_ptr = entity.get_vector_ptr(node);
+-      const char *p = reinterpret_cast<const char *>(vec_ptr);
+-      for (uint32_t cl = 0; cl < prefetch_lines; ++cl) {
+-        ailego_prefetch(p + cl * 64);
+-      }
+-      neighbor_ids[unvisited_count] = node;
+-      neighbor_vecs[unvisited_count] = vec_ptr;
+-      if (has_extra_values) {
+-        neighbor_extra_values[unvisited_count] = ctx->get_extra_values(vec_ptr);
++      // Phase 1: scan first `po` neighbors with prefetch.
++      for (; i < po; ++i) {
++        node_id_t node = neighbors[i];
++        if (visit.visited(node)) continue;
++        visit.set_visited(node);
++        const void *vec_ptr = entity.get_vector_ptr(node);
++        const char *p = reinterpret_cast<const char *>(vec_ptr);
++        for (uint32_t cl = 0; cl < prefetch_lines; ++cl) {
++          ailego_prefetch(p + cl * 64);
++        }
++        neighbor_ids[unvisited_count] = node;
++        neighbor_vecs[unvisited_count] = vec_ptr;
++        if (has_extra_values) {
++          neighbor_extra_values[unvisited_count] = ctx->get_extra_values(vec_ptr);
++        }
++        unvisited_count++;
+       }
+-      unvisited_count++;
+-    }
+ 
+-    // Phase 2: scan remaining neighbors.
+-    for (; i < neighbors.size(); ++i) {
+-      node_id_t node = neighbors[i];
+-      if (visit.visited(node)) continue;
+-      visit.set_visited(node);
+-      neighbor_ids[unvisited_count] = node;
+-      neighbor_vecs[unvisited_count] = entity.get_vector_ptr(node);
+-      if (has_extra_values) {
+-        neighbor_extra_values[unvisited_count] =
+-            ctx->get_extra_values(neighbor_vecs[unvisited_count]);
++      // Phase 2: scan remaining neighbors.
++      for (; i < neighbors.size(); ++i) {
++        node_id_t node = neighbors[i];
++        if (visit.visited(node)) continue;
++        visit.set_visited(node);
++        neighbor_ids[unvisited_count] = node;
++        neighbor_vecs[unvisited_count] = entity.get_vector_ptr(node);
++        if (has_extra_values) {
++          neighbor_extra_values[unvisited_count] =
++              ctx->get_extra_values(neighbor_vecs[unvisited_count]);
++        }
++        unvisited_count++;
+       }
+-      unvisited_count++;
+     }
+ 
+     if (unvisited_count == 0) continue;
+@@ -303,11 +324,12 @@
+ // the same graph traversal used by mmap, so selecting BufferStorage does not
+ // silently switch HNSW to the slower dual-heap algorithm.
+ template <typename EntityType, typename HeapType, typename Visit>
+-void fast_search_neighbors_buffer(const EntityType &entity, HeapType &pool,
+-                                  Visit visit, HnswDistCalculator &dc,
+-                                  HnswContext *ctx, node_id_t entry_point,
+-                                  dist_t entry_dist, uint32_t prefetch_lines,
+-                                  uint32_t prefetch_offset) {
++void fast_search_neighbors_buffer(
++    const EntityType &entity,
++    const std::vector<std::shared_mutex> &neighbor_rw_pool, HeapType &pool,
++    Visit visit, HnswDistCalculator &dc, HnswContext *ctx,
++    node_id_t entry_point, dist_t entry_dist, uint32_t prefetch_lines,
++    uint32_t prefetch_offset) {
+   using MemBlockType = typename EntityType::MemoryBlock;
+ 
+   const uint32_t max_deg = entity.max_degree(0);
+@@ -327,21 +349,24 @@
+ 
+   while (pool.has_next()) {
+     const auto current_node = pool.pop();
+-    const auto neighbors = entity.get_neighbors_typed(0, current_node);
+-    ailego_prefetch(neighbors.data);
+-
+-    if (neighbors.size() > buf_capacity) {
+-      buf_capacity = neighbors.size();
+-      scratch.resize(buf_capacity, has_extra_values);
+-      neighbor_vec_blocks.reserve(buf_capacity);
+-    }
+-
+     uint32_t unvisited_count = 0;
+-    for (uint32_t i = 0; i < neighbors.size(); ++i) {
+-      const node_id_t node = neighbors[i];
+-      if (visit.visited(node)) continue;
+-      visit.set_visited(node);
+-      neighbor_ids[unvisited_count++] = node;
++    {
++      auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool, current_node);
++      const auto neighbors = entity.get_neighbors_typed(0, current_node);
++      ailego_prefetch(neighbors.data);
++
++      if (neighbors.size() > buf_capacity) {
++        buf_capacity = neighbors.size();
++        scratch.resize(buf_capacity, has_extra_values);
++        neighbor_vec_blocks.reserve(buf_capacity);
++      }
++
++      for (uint32_t i = 0; i < neighbors.size(); ++i) {
++        const node_id_t node = neighbors[i];
++        if (visit.visited(node)) continue;
++        visit.set_visited(node);
++        neighbor_ids[unvisited_count++] = node;
++      }
+     }
+     if (unvisited_count == 0) continue;
+ 
+@@ -381,10 +406,11 @@
+ // Also updates entry_point/dist for next-level continuation.
+ // ============================================================================
+ template <typename EntityType, typename MemBlockType, typename FilterFn>
+-void dual_heap_search_neighbors(const EntityType &entity, level_t level,
+-                                node_id_t *entry_point, dist_t *dist,
+-                                TopkHeap &topk, HnswContext *ctx,
+-                                HnswDistCalculator &dc, FilterFn &&filter) {
++void dual_heap_search_neighbors(
++    const EntityType &entity,
++    const std::vector<std::shared_mutex> &neighbor_rw_pool, level_t level,
++    node_id_t *entry_point, dist_t *dist, TopkHeap &topk, HnswContext *ctx,
++    HnswDistCalculator &dc, FilterFn &&filter) {
+   const uint32_t prefetch_offset = ctx->po();
+   const uint32_t prefetch_lines =
+       ctx->pl() > 0 ? ctx->pl() : (entity.vector_size() + 63) / 64;
+@@ -427,34 +453,38 @@
+     }
+ 
+     candidates.pop();
+-    const auto neighbors = entity.get_neighbors_typed(level, main_node);
+-    ailego_prefetch(neighbors.data);
+-    if (ailego_unlikely(ctx->debugging())) {
+-      (*ctx->mutable_stats_get_neighbors())++;
+-    }
++    uint32_t size = 0;
++    {
++      auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool, main_node);
++      const auto neighbors = entity.get_neighbors_typed(level, main_node);
++      ailego_prefetch(neighbors.data);
++      if (ailego_unlikely(ctx->debugging())) {
++        (*ctx->mutable_stats_get_neighbors())++;
++      }
+ 
+-    if (neighbors.size() > buf_capacity) {
+-      buf_capacity = neighbors.size();
+-      neighbor_ids.resize(buf_capacity);
+-      neighbor_vec_blocks.resize(buf_capacity);
+-      dists.resize(buf_capacity);
+-      neighbor_vecs.resize(buf_capacity);
+-      if (has_extra_values) {
+-        neighbor_extra_values.resize(buf_capacity);
++      const uint32_t neighbor_count = neighbors.size();
++      if (neighbor_count > buf_capacity) {
++        buf_capacity = neighbor_count;
++        neighbor_ids.resize(buf_capacity);
++        neighbor_vec_blocks.resize(buf_capacity);
++        dists.resize(buf_capacity);
++        neighbor_vecs.resize(buf_capacity);
++        if (has_extra_values) {
++          neighbor_extra_values.resize(buf_capacity);
++        }
+       }
+-    }
+ 
+-    uint32_t size = 0;
+-    for (uint32_t i = 0; i < neighbors.size(); ++i) {
+-      node_id_t node = neighbors[i];
+-      if (visit.visited(node)) {
+-        if (ailego_unlikely(ctx->debugging())) {
+-          (*ctx->mutable_stats_visit_dup_cnt())++;
++      for (uint32_t i = 0; i < neighbor_count; ++i) {
++        node_id_t node = neighbors[i];
++        if (visit.visited(node)) {
++          if (ailego_unlikely(ctx->debugging())) {
++            (*ctx->mutable_stats_visit_dup_cnt())++;
++          }
++          continue;
+         }
+-        continue;
++        visit.set_visited(node);
++        neighbor_ids[size++] = node;
+       }
+-      visit.set_visited(node);
+-      neighbor_ids[size++] = node;
+     }
+     if (size == 0) {
+       continue;
+@@ -538,7 +568,7 @@
+ 
+   auto run_with_filter = [&](auto &&filter) {
+     dual_heap_search_neighbors<EntityType, MemBlockType>(
+-        entity, level, entry_point, dist, topk, ctx, dc,
++        entity, neighbor_rw_pool_, level, entry_point, dist, topk, ctx, dc,
+         std::forward<decltype(filter)>(filter));
+   };
+ 
+@@ -566,13 +596,15 @@
+           using Heap = std::decay_t<decltype(pool)>;
+           if constexpr (!std::is_same_v<Heap, TopkHeap>) {
+             if constexpr (std::is_same_v<MemBlockType, MmapMemoryBlock>) {
+-              fast_search_neighbors(entity, pool, visit, ctx->dist_calculator(),
+-                                    ctx, entry_point, entry_dist,
+-                                    prefetch_lines, ctx->po());
++              fast_search_neighbors(
++                  entity, neighbor_rw_pool_, pool, visit,
++                  ctx->dist_calculator(), ctx, entry_point, entry_dist,
++                  prefetch_lines, ctx->po());
+             } else {
+               fast_search_neighbors_buffer(
+-                  entity, pool, visit, ctx->dist_calculator(), ctx, entry_point,
+-                  entry_dist, prefetch_lines, ctx->po());
++                  entity, neighbor_rw_pool_, pool, visit,
++                  ctx->dist_calculator(), ctx, entry_point, entry_dist,
++                  prefetch_lines, ctx->po());
+             }
+           }
+         });
+@@ -638,26 +670,28 @@
+       node_id_t main_node = top->first;
+ 
+       candidates.pop();
+-      const auto neighbors = entity.get_neighbors_typed(0, main_node);
+-      if (ailego_unlikely(ctx->debugging())) {
+-        (*ctx->mutable_stats_get_neighbors())++;
+-      }
+-
+       const bool has_extra_values = ctx->has_extra_values();
+       auto &scratch = ctx->neighbor_search_scratch();
+-      scratch.resize(neighbors.size(), has_extra_values);
+       auto &neighbor_ids = scratch.ids;
+       uint32_t size = 0;
+-      for (uint32_t i = 0; i < neighbors.size(); ++i) {
+-        node_id_t node = neighbors[i];
+-        if (visit.visited(node)) {
+-          if (ailego_unlikely(ctx->debugging())) {
+-            (*ctx->mutable_stats_visit_dup_cnt())++;
++      {
++        auto neighbor_lock = lock_neighbor_read(neighbor_rw_pool_, main_node);
++        const auto neighbors = entity.get_neighbors_typed(0, main_node);
++        if (ailego_unlikely(ctx->debugging())) {
++          (*ctx->mutable_stats_get_neighbors())++;
++        }
++        scratch.resize(neighbors.size(), has_extra_values);
++        for (uint32_t i = 0; i < neighbors.size(); ++i) {
++          node_id_t node = neighbors[i];
++          if (visit.visited(node)) {
++            if (ailego_unlikely(ctx->debugging())) {
++              (*ctx->mutable_stats_visit_dup_cnt())++;
++            }
++            continue;
+           }
+-          continue;
++          visit.set_visited(node);
++          neighbor_ids[size++] = node;
+         }
+-        visit.set_visited(node);
+-        neighbor_ids[size++] = node;
+       }
+       if (size == 0) {
+         continue;
+@@ -722,6 +756,8 @@
+   uint32_t max_neighbor_cnt = entity_.neighbor_cnt(level);
+   if (topk_heap.size() <= static_cast<size_t>(entity_.prune_cnt())) {
+     if (topk_heap.size() <= static_cast<size_t>(max_neighbor_cnt)) {
++      std::unique_lock<std::shared_mutex> neighbor_lock(
++          neighbor_rw_pool_[id & kLockMask]);
+       entity_.update_neighbors(level, id, topk_heap.container());
+       return;
+     }
+@@ -853,7 +889,11 @@
+   }
+ 
+   topk_heap.truncate(cur_size);
+-  entity_.update_neighbors(level, id, topk_heap.container());
++  {
++    std::unique_lock<std::shared_mutex> neighbor_lock(
++        neighbor_rw_pool_[id & kLockMask]);
++    entity_.update_neighbors(level, id, topk_heap.container());
++  }
+ 
+   return;
+ }
+@@ -871,6 +911,8 @@
+   const size_t size = neighbors.size();
+   ailego_assert_with(size <= max_neighbor_cnt, "invalid neighbor size");
+   if (size < max_neighbor_cnt) {
++    std::unique_lock<std::shared_mutex> neighbor_lock(
++        neighbor_rw_pool_[lock_idx]);
+     entity_.add_neighbor(level, id, size, link_id);
+     return;
+   }
+@@ -954,7 +996,11 @@
+     for (auto &selected : update_heap.mutable_container()) {
+       selected.first = candidate_ids[selected.first];
+     }
+-    entity_.update_neighbors(level, id, update_heap.container());
++    {
++      std::unique_lock<std::shared_mutex> neighbor_lock(
++          neighbor_rw_pool_[lock_idx]);
++      entity_.update_neighbors(level, id, update_heap.container());
++    }
+ 
+     node_lock.unlock();
+     update_heap.clear();
+@@ -1024,7 +1070,11 @@
+     for (auto &selected : update_heap.mutable_container()) {
+       selected.first = candidate_ids[selected.first];
+     }
+-    entity_.update_neighbors(level, id, update_heap.container());
++    {
++      std::unique_lock<std::shared_mutex> neighbor_lock(
++          neighbor_rw_pool_[lock_idx]);
++      entity_.update_neighbors(level, id, update_heap.container());
++    }
+     node_lock.unlock();
+     update_heap.clear();
+     candidate_blocks.clear();

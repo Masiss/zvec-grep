@@ -203,7 +203,10 @@ impl Drop for LlamaWorkerLease<'_> {
     }
 }
 
-pub(super) fn llama_context_worker(model: &LlamaModel, receiver: &mpsc::Receiver<LlamaWorkerMessage>) {
+pub(super) fn llama_context_worker(
+    model: &LlamaModel,
+    receiver: &mpsc::Receiver<LlamaWorkerMessage>,
+) {
     let mut context = None;
     let mut profile = None;
     while let Ok(message) = receiver.recv() {
@@ -271,7 +274,10 @@ pub(super) fn create_llama_context(
         })
 }
 
-pub(in crate::models::backends::llama_cpp::model) fn llama_micro_batch_capacity(architecture: &str, batch_capacity: u32) -> u32 {
+pub(in crate::models::backends::llama_cpp::model) fn llama_micro_batch_capacity(
+    architecture: &str,
+    batch_capacity: u32,
+) -> u32 {
     if encoder_requires_full_ubatch(architecture) {
         // Non-causal encoders must process the whole input in one physical
         // batch. Splitting at 256 tokens triggers a native assertion.
@@ -330,7 +336,10 @@ pub(super) fn run_llama_worker_job(
     Ok(vectors)
 }
 
-pub(in crate::models::backends::llama_cpp::model) fn llama_batch_capacity(token_count: usize, context_size: u32) -> Result<u32, ModelError> {
+pub(in crate::models::backends::llama_cpp::model) fn llama_batch_capacity(
+    token_count: usize,
+    context_size: u32,
+) -> Result<u32, ModelError> {
     let required = u32::try_from(token_count.max(1)).map_err(|error| {
         ModelError::internal("llama.cpp embedding batch is too large").with_cause(error)
     })?;
@@ -342,7 +351,11 @@ pub(super) fn lock_llama_mutex<T>(mutex: &StdMutex<T>) -> StdMutexGuard<'_, T> {
     crate::utils::lock_mutex(&mutex)
 }
 
-pub(in crate::models::backends::llama_cpp::model) fn format_text(text: &str, purpose: EmbeddingPurpose, format: &str) -> String {
+pub(in crate::models::backends::llama_cpp::model) fn format_text(
+    text: &str,
+    purpose: EmbeddingPurpose,
+    format: &str,
+) -> String {
     match format {
         "qwen3" => match purpose {
             EmbeddingPurpose::Query => {
@@ -366,7 +379,10 @@ pub(in crate::models::backends::llama_cpp::model) fn format_text(text: &str, pur
     }
 }
 
-pub(in crate::models::backends::llama_cpp::model) fn embed_error(entry: LlamaCppConfig, cause: ModelError) -> ModelError {
+pub(in crate::models::backends::llama_cpp::model) fn embed_error(
+    entry: LlamaCppConfig,
+    cause: ModelError,
+) -> ModelError {
     cause.wrap(
         "llama.cpp embedding failed",
         Some(format!("model={}", entry.reference)),
@@ -420,7 +436,9 @@ pub(in crate::models::backends::llama_cpp::model) fn initialize_llama_backend(
 }
 
 #[cfg(feature = "cuda")]
-pub(super) fn load_packaged_cpu_backend(registry: &BackendRegistryGuard) -> Result<PathBuf, String> {
+pub(super) fn load_packaged_cpu_backend(
+    registry: &BackendRegistryGuard,
+) -> Result<PathBuf, String> {
     let mut candidates = Vec::new();
     if let Some(path) = env::var_os("ZVEC_GREP_NATIVE_LIB_DIR") {
         candidates.push(PathBuf::from(path));
@@ -464,14 +482,19 @@ pub(super) fn contains_ggml_backend(directory: &Path) -> bool {
     })
 }
 
-pub(in crate::models::backends::llama_cpp::model) fn check_cancelled(signal: Option<&CancellationToken>) -> Result<(), ModelError> {
+pub(in crate::models::backends::llama_cpp::model) fn check_cancelled(
+    signal: Option<&CancellationToken>,
+) -> Result<(), ModelError> {
     if signal.is_some_and(CancellationToken::is_cancelled) {
         return Err(ModelError::cancelled("llama.cpp embedding was cancelled"));
     }
     Ok(())
 }
 
-pub(in crate::models::backends::llama_cpp::model) async fn validate_gguf_file(path: &Path, uri: &str) -> Result<(), ModelError> {
+pub(in crate::models::backends::llama_cpp::model) async fn validate_gguf_file(
+    path: &Path,
+    uri: &str,
+) -> Result<(), ModelError> {
     use tokio::io::AsyncReadExt;
 
     let metadata = fs::metadata(path).await.map_err(|error| {
@@ -515,4 +538,3 @@ pub(in crate::models::backends::llama_cpp::model) async fn validate_gguf_file(pa
         )),
     ))
 }
-

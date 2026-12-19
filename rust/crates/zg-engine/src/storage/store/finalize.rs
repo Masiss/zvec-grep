@@ -43,12 +43,15 @@ impl IndexStore {
             if state.maintenance.running {
                 return Ok(None);
             }
-            if state.maintenance.needs_optimize || state.maintenance.dirty != 0 || state.maintenance.forced {
+            if state.maintenance.needs_optimize
+                || state.maintenance.dirty != 0
+                || state.maintenance.forced
+            {
                 state.maintenance.needs_optimize = true;
                 state.maintenance.running = true;
                 write_record(&state.maintenance.marker, b"")?;
-                let fragments =
-                    (state.maintenance.dirty & DIRTY_FRAGMENTS != 0).then(|| Arc::clone(&state.fragments));
+                let fragments = (state.maintenance.dirty & DIRTY_FRAGMENTS != 0)
+                    .then(|| Arc::clone(&state.fragments));
                 return Ok(Some((
                     fragments,
                     state.maintenance.dirty,
@@ -85,16 +88,27 @@ impl IndexStore {
                 state.write_generation,
                 maintenance::RunOutcome { acted, deferred },
             );
-            state.maintenance.dirty = settled.dirty;
-            state.maintenance.forced = settled.forced;
             if !settled.owes_work {
+                if self.bulk_ingestion && forced {
+                    let staging_marker = shared.path.join(FRESH_STAGING_MARKER);
+                    fs::remove_file(&staging_marker).map_err(|error| {
+                        io_error("publish fresh staging marker", &staging_marker, &error)
+                    })?;
+                    sync_directory(&shared.path)?;
+                }
                 fs::remove_file(&state.maintenance.marker).map_err(|error| {
-                    io_error("clear pending optimization", &state.maintenance.marker, &error)
+                    io_error(
+                        "clear pending optimization",
+                        &state.maintenance.marker,
+                        &error,
+                    )
                 })?;
                 state.maintenance.needs_optimize = false;
             } else {
                 state.maintenance.needs_optimize = true;
             }
+            state.maintenance.dirty = settled.dirty;
+            state.maintenance.forced = settled.forced;
             Ok(())
         })?;
         if deferred.is_some() {
@@ -103,6 +117,16 @@ impl IndexStore {
             ));
         }
         Ok(timings)
+    }
+
+    fn finish_staging_collections(&self) -> EngineResult<()> {
+        self.write(|state| {
+            state.directories.finish_staging()?;
+            state.entities.finish_staging()?;
+            state.files.finish_staging()?;
+            state.fragments.finish_staging()?;
+            Ok(())
+        })
     }
 
     /// Finishes every dirty collection after a fresh build. Unlike the normal
@@ -211,6 +235,9 @@ impl IndexStore {
 
         if forced {
             timings.extend(self.finish_forced_maintenance(fragments, dirty)?);
+            if self.bulk_ingestion {
+                self.finish_staging_collections()?;
+            }
             return Ok(MaintenanceRun {
                 timings,
                 acted: dirty,
@@ -225,7 +252,12 @@ impl IndexStore {
                 candidates.push(PlanCandidate {
                     collection: CollectionRef::Fragments(name.clone()),
                     plan,
-                    segment_cap_docs: effective_segment_cap(actual_cap, config.as_ref(), &name, hooks.segment_cap_override)?,
+                    segment_cap_docs: effective_segment_cap(
+                        actual_cap,
+                        config.as_ref(),
+                        &name,
+                        hooks.segment_cap_override,
+                    )?,
                 });
             }
         }
@@ -287,7 +319,11 @@ impl IndexStore {
                 decide_maintenance_with_policy(
                     &candidate.plan,
                     candidate.segment_cap_docs,
-                    gc_policy(config.as_ref(), candidate.segment_cap_docs, hooks.segment_cap_override),
+                    gc_policy(
+                        config.as_ref(),
+                        candidate.segment_cap_docs,
+                        hooks.segment_cap_override,
+                    ),
                 )
             })
             .collect();
@@ -420,7 +456,6 @@ impl IndexStore {
         }
     }
 
-
     #[cfg(test)]
     pub(super) fn finalize_writes_with(
         &self,
@@ -438,7 +473,11 @@ impl IndexStore {
                 write_record(&state.maintenance.marker, b"")?;
                 optimize(state)?;
                 fs::remove_file(&state.maintenance.marker).map_err(|error| {
-                    io_error("clear pending optimization", &state.maintenance.marker, &error)
+                    io_error(
+                        "clear pending optimization",
+                        &state.maintenance.marker,
+                        &error,
+                    )
                 })?;
                 // A crash before this removal persists can only cause a safe extra retry.
                 state.maintenance.needs_optimize = false;

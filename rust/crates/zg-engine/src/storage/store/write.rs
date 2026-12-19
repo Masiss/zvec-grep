@@ -90,106 +90,108 @@ impl IndexStore {
             #[cfg_attr(not(feature = "graph"), allow(dead_code))]
             graph: FileGraphResult,
         }
-        let (results, prepared): (Vec<Option<Result<(), EngineError>>>, Vec<(usize, PreparedBulk)>) =
-            self.write(|state| {
-                let mut results: Vec<Option<Result<(), EngineError>>> =
-                    (0..files.len()).map(|_| None).collect();
-                let mut file_ids = HashSet::new();
-                let mut entity_ids = HashSet::new();
-                let mut fragment_ids = HashSet::new();
-                let mut valid: Vec<(usize, &BulkIngestFile<'_>)> = Vec::new();
+        let (results, prepared): (
+            Vec<Option<Result<(), EngineError>>>,
+            Vec<(usize, PreparedBulk)>,
+        ) = self.write(|state| {
+            let mut results: Vec<Option<Result<(), EngineError>>> =
+                (0..files.len()).map(|_| None).collect();
+            let mut file_ids = HashSet::new();
+            let mut entity_ids = HashSet::new();
+            let mut fragment_ids = HashSet::new();
+            let mut valid: Vec<(usize, &BulkIngestFile<'_>)> = Vec::new();
 
-                for (position, input) in files.iter().enumerate() {
-                    let validation = (|| {
-                        state.files.validate(input.file)?;
-                        #[cfg(feature = "graph")]
-                        if state.graph.is_none()
-                            && (!input.graph.nodes.is_empty()
-                                || !input.graph.edges.is_empty()
-                                || !input.graph.pending_refs.is_empty())
-                        {
-                            return Err(graph_disabled());
-                        }
-                        #[cfg(not(feature = "graph"))]
-                        if !input.graph.nodes.is_empty()
+            for (position, input) in files.iter().enumerate() {
+                let validation = (|| {
+                    state.files.validate(input.file)?;
+                    #[cfg(feature = "graph")]
+                    if state.graph.is_none()
+                        && (!input.graph.nodes.is_empty()
                             || !input.graph.edges.is_empty()
-                            || !input.graph.pending_refs.is_empty()
-                        {
-                            return Err(graph_disabled());
-                        }
-                        validate_batch(input.file, input.entities, input.entries, &schema)?;
-                        #[cfg(feature = "graph")]
-                        SqliteGraphStorage::validate_snapshot(input.file.id().get(), input.graph)
-                            .map_err(graph_error)?;
-
-                        if !file_ids.insert(input.file.id()) {
-                            return Err(EngineError::invalid_argument(
-                                "duplicate file in fresh-build ingestion batch",
-                            ));
-                        }
-                        let current_entities: HashSet<_> = input
-                            .entities
-                            .iter()
-                            .map(|entity| entity.id().as_str())
-                            .collect();
-                        let current_fragments: HashSet<_> = input
-                            .entries
-                            .iter()
-                            .map(|entry| entry.fragment_id.as_str())
-                            .collect();
-                        if current_entities.len() != input.entities.len()
-                            || current_fragments.len() != input.entries.len()
-                            || current_entities.iter().any(|id| entity_ids.contains(*id))
-                            || current_fragments
-                                .iter()
-                                .any(|id| fragment_ids.contains(*id))
-                        {
-                            return Err(EngineError::invalid_argument(
-                                "duplicate entity or fragment identity across fresh-build files",
-                            ));
-                        }
-                        entity_ids.extend(current_entities);
-                        fragment_ids.extend(current_fragments);
-                        Ok(())
-                    })();
-                    match validation {
-                        Ok(()) => valid.push((position, input)),
-                        Err(error) if error.code() == EngineError::INVALID_ARGUMENT => {
-                            results[position] = Some(Err(error));
-                        }
-                        Err(error) => return Err(error),
+                            || !input.graph.pending_refs.is_empty())
+                    {
+                        return Err(graph_disabled());
                     }
-                }
-
-                if valid.is_empty() {
-                    return Ok((results, Vec::new()));
-                }
-
-                state.maintenance.needs_optimize = true;
-                state.maintenance.dirty |= DIRTY_DIRECTORIES;
-                let mut prepared = Vec::with_capacity(valid.len());
-                for (position, input) in valid {
-                    let directories = state.directories.ensure(input.file.relative_path())?;
-                    let mut completed_file = input.file.clone();
-                    if matches!(completed_file.index_status(), FileIndexStatus::NotIndexed) {
-                        completed_file.set_index_status(FileIndexStatus::Indexed {
-                            indexed_epoch_ms: now_epoch_ms()?,
-                            entity_count: u64::try_from(input.entities.len()).map_err(|_| {
-                                EngineError::invalid_argument("entity count exceeds u64")
-                            })?,
-                        })?;
+                    #[cfg(not(feature = "graph"))]
+                    if !input.graph.nodes.is_empty()
+                        || !input.graph.edges.is_empty()
+                        || !input.graph.pending_refs.is_empty()
+                    {
+                        return Err(graph_disabled());
                     }
-                    prepared.push((
-                        position,
-                        PreparedBulk {
-                            directories,
-                            graph: input.graph.clone(),
-                            completed_file,
-                        },
-                    ));
+                    validate_batch(input.file, input.entities, input.entries, &schema)?;
+                    #[cfg(feature = "graph")]
+                    SqliteGraphStorage::validate_snapshot(input.file.id().get(), input.graph)
+                        .map_err(graph_error)?;
+
+                    if !file_ids.insert(input.file.id()) {
+                        return Err(EngineError::invalid_argument(
+                            "duplicate file in fresh-build ingestion batch",
+                        ));
+                    }
+                    let current_entities: HashSet<_> = input
+                        .entities
+                        .iter()
+                        .map(|entity| entity.id().as_str())
+                        .collect();
+                    let current_fragments: HashSet<_> = input
+                        .entries
+                        .iter()
+                        .map(|entry| entry.fragment_id.as_str())
+                        .collect();
+                    if current_entities.len() != input.entities.len()
+                        || current_fragments.len() != input.entries.len()
+                        || current_entities.iter().any(|id| entity_ids.contains(*id))
+                        || current_fragments
+                            .iter()
+                            .any(|id| fragment_ids.contains(*id))
+                    {
+                        return Err(EngineError::invalid_argument(
+                            "duplicate entity or fragment identity across fresh-build files",
+                        ));
+                    }
+                    entity_ids.extend(current_entities);
+                    fragment_ids.extend(current_fragments);
+                    Ok(())
+                })();
+                match validation {
+                    Ok(()) => valid.push((position, input)),
+                    Err(error) if error.code() == EngineError::INVALID_ARGUMENT => {
+                        results[position] = Some(Err(error));
+                    }
+                    Err(error) => return Err(error),
                 }
-                Ok((results, prepared))
-            })?;
+            }
+
+            if valid.is_empty() {
+                return Ok((results, Vec::new()));
+            }
+
+            state.maintenance.needs_optimize = true;
+            state.maintenance.dirty |= DIRTY_DIRECTORIES;
+            let mut prepared = Vec::with_capacity(valid.len());
+            for (position, input) in valid {
+                let directories = state.directories.ensure(input.file.relative_path())?;
+                let mut completed_file = input.file.clone();
+                if matches!(completed_file.index_status(), FileIndexStatus::NotIndexed) {
+                    completed_file.set_index_status(FileIndexStatus::Indexed {
+                        indexed_epoch_ms: now_epoch_ms()?,
+                        entity_count: u64::try_from(input.entities.len()).map_err(|_| {
+                            EngineError::invalid_argument("entity count exceeds u64")
+                        })?,
+                    })?;
+                }
+                prepared.push((
+                    position,
+                    PreparedBulk {
+                        directories,
+                        graph: input.graph.clone(),
+                        completed_file,
+                    },
+                ));
+            }
+            Ok((results, prepared))
+        })?;
 
         if prepared.is_empty() {
             return Ok(results
@@ -271,10 +273,23 @@ impl IndexStore {
                 let mut estimates: std::collections::BTreeMap<&str, Vec<usize>> =
                     Default::default();
                 for entry in entries {
+                    let owner = owners
+                        .get(&entry.entity_id)
+                        .ok_or_else(|| {
+                            EngineError::invalid_argument(
+                                "search projection references a missing entity",
+                            )
+                        })?
+                        .0;
+                    let fragment = fragment_index.get(&entry.fragment_id).ok_or_else(|| {
+                        EngineError::invalid_argument(
+                            "search projection references a missing fragment",
+                        )
+                    })?;
                     estimates
                         .entry(entry.model.as_str())
                         .or_default()
-                        .push(estimated_fragment_bytes(entry));
+                        .push(estimated_fragment_bytes(entry, owner, fragment)?);
                 }
                 let projections = fragment_prepare.measure(profiling, || {
                     Fragments::prepare_with_owners(
@@ -287,9 +302,7 @@ impl IndexStore {
                 })?;
                 for (model, docs) in projections {
                     let collection = fragment_handles.get(&model).ok_or_else(|| {
-                        EngineError::invalid_argument(format!(
-                            "unknown embedding model {model:?}"
-                        ))
+                        EngineError::invalid_argument(format!("unknown embedding model {model:?}"))
                     })?;
                     let model_estimates = estimates
                         .get(model.as_str())
@@ -368,23 +381,14 @@ impl IndexStore {
                         graph
                             .as_mut()
                             .expect("graph present checked above")
-                            .write_file_graph(
-                                files[*position].file.id().get(),
-                                &prep.graph,
-                                &[],
-                            )
+                            .write_file_graph(files[*position].file.id().get(), &prep.graph, &[])
                             .map_err(graph_error)?;
                     }
                 }
             }
             let file_rows = prepared
                 .iter()
-                .map(|(_, prep)| {
-                    (
-                        &prep.completed_file,
-                        prep.directories.as_slice(),
-                    )
-                })
+                .map(|(_, prep)| (&prep.completed_file, prep.directories.as_slice()))
                 .collect::<Vec<_>>();
             state.files.write_batch(&file_rows)?;
             state.write_generation = state
@@ -394,7 +398,8 @@ impl IndexStore {
                 .writes
                 .saturating_add(u64::try_from(prepared.len()).unwrap_or(u64::MAX));
             state.maintenance.needs_optimize = true;
-            state.maintenance.dirty |= DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS | DIRTY_DIRECTORIES;
+            state.maintenance.dirty |=
+                DIRTY_FILES | DIRTY_ENTITIES | DIRTY_FRAGMENTS | DIRTY_DIRECTORIES;
             Ok(())
         })?;
 
@@ -505,9 +510,7 @@ impl IndexStore {
         })?;
         Ok(())
     }
-
 }
-
 
 fn flush_entity_window(
     handle: &zvec_rust::Collection,

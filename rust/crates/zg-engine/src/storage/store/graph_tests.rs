@@ -96,13 +96,12 @@ fn snapshot(store: &IndexStore, path: impl Into<PathBuf>, symbols: &[&str]) -> S
     let fragments = entities
         .iter()
         .zip(symbols)
-        .map(|(entity, symbol)| IndexedFragment {
+        .map(|(entity, _symbol)| IndexedFragment {
             entity_id: entity.id().clone(),
             fragment_id: entity.fragments()[0].id.clone(),
             model: "fixture/graph".into(),
             input_fingerprint: String::new(),
             vector: vec![1.0, 0.0, 0.0],
-            fts_text: (*symbol).into(),
             vector_reused: false,
         })
         .collect();

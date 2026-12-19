@@ -1,25 +1,13 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
     fs,
-    io::ErrorKind,
-    path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex as StdMutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex as StdMutex, atomic::AtomicBool},
     time::Duration,
 };
 
 use async_trait::async_trait;
-use notify::{
-    Config as NotifyConfig, Event, EventKind, PollWatcher, RecommendedWatcher, RecursiveMode,
-    Watcher,
-    event::{ModifyKind, RemoveKind, RenameMode},
-};
 use tokio::{
     sync::{Mutex, Notify, mpsc, oneshot},
     task::JoinHandle,
-    time::Instant,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -27,10 +15,9 @@ use tracing::warn;
 use crate::{
     HostError,
     api::{
-        RootSpec, TaskControl, WatchRequest, WorkspaceChange, WorkspaceChangeBatch,
-        WorkspaceWatchSessionPort, WorkspaceWatcherFactoryPort,
+        TaskControl, WatchRequest, WorkspaceChangeBatch, WorkspaceWatchSessionPort,
+        WorkspaceWatcherFactoryPort,
     },
-    change_set::ChangeSet,
 };
 
 /// Low-cardinality watcher measurement; deliberately excludes filesystem identifiers.
@@ -287,10 +274,11 @@ impl WorkspaceWatchSessionPort for NativeWatchSession {
 }
 
 mod planning;
-use planning::*;
+use planning::{
+    check_control, create_watcher, deadline_wait, lock_task, normalize_config, watcher_error,
+};
 mod watch_loop;
-use watch_loop::*;
+use watch_loop::{WatchLoop, watch_loop};
 
 #[cfg(test)]
 mod tests;
-

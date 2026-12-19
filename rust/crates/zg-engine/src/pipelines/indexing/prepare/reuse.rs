@@ -139,7 +139,10 @@ pub(in crate::pipelines::indexing) fn embedding_fingerprint_prefix(
 /// Fingerprint one fragment's input under a precomputed model prefix. Each
 /// content part contributes its own SHA-256 (see `Content::fingerprint`), so
 /// the cost is one pass over the text bytes with no serialization allocs.
-pub(in crate::pipelines::indexing) fn embedding_input_fingerprint_with_prefix(prefix: &[u8; 32], input: &[Content]) -> String {
+pub(in crate::pipelines::indexing) fn embedding_input_fingerprint_with_prefix(
+    prefix: &[u8; 32],
+    input: &[Content],
+) -> String {
     let part_fingerprints: Vec<[u8; 32]> = input.iter().map(Content::fingerprint).collect();
     fingerprint_with_part_hashes(prefix, &part_fingerprints)
 }
@@ -176,12 +179,8 @@ pub(in crate::pipelines::indexing) fn embedding_fingerprint_for_fragment(
     let (tag, text): (&[u8], &str) = match (fragment.range, entity.content()) {
         (Range::Full, Content::Text(text)) => (b"text", text.as_str()),
         (Range::Full, Content::Code(text)) => (b"code", text.as_str()),
-        (Range::Byte(range), Content::Text(text)) => {
-            (b"text", byte_range_text(text, range)?)
-        }
-        (Range::Byte(range), Content::Code(text)) => {
-            (b"code", byte_range_text(text, range)?)
-        }
+        (Range::Byte(range), Content::Text(text)) => (b"text", byte_range_text(text, range)?),
+        (Range::Byte(range), Content::Code(text)) => (b"code", byte_range_text(text, range)?),
         _ => {
             let contents = embedding_contents_for(entity, fragment, max_chars)?;
             return Ok(embedding_input_fingerprint_with_prefix(prefix, &contents));
@@ -201,10 +200,12 @@ pub(in crate::pipelines::indexing) fn embedding_fingerprint_for_fragment(
 }
 
 fn byte_range_text(text: &str, range: crate::domain::ByteRange) -> Result<&str, EngineError> {
-    let start = usize::try_from(range.start_offset())
-        .map_err(|_| EngineError::invalid_argument("fragment start offset exceeds platform limits"))?;
-    let end = usize::try_from(range.end_offset())
-        .map_err(|_| EngineError::invalid_argument("fragment end offset exceeds platform limits"))?;
+    let start = usize::try_from(range.start_offset()).map_err(|_| {
+        EngineError::invalid_argument("fragment start offset exceeds platform limits")
+    })?;
+    let end = usize::try_from(range.end_offset()).map_err(|_| {
+        EngineError::invalid_argument("fragment end offset exceeds platform limits")
+    })?;
     crate::utils::slice_text(text, start, end)
 }
 
@@ -229,9 +230,7 @@ pub(in crate::pipelines::indexing) fn prepare_fragments(
     // PreparedFragment).
     let mut fragments = Vec::new();
     for (entity_index, entity) in entities.iter().enumerate() {
-        for (fragment_ordinal, entity_fragment) in
-            entity.fragments().iter().enumerate()
-        {
+        for (fragment_ordinal, entity_fragment) in entity.fragments().iter().enumerate() {
             validate_fragment_slice(entity, entity_fragment)?;
             fragments.push(PreparedFragment {
                 model: Arc::clone(&models[entity_index]),
@@ -267,60 +266,6 @@ pub(in crate::pipelines::indexing) fn validate_fragment_slice(
         _ => Err(EngineError::invalid_argument(
             "fragments use Full or entity-relative byte ranges for text and code; images require Full",
         )),
-    }
-}
-
-pub(in crate::pipelines::indexing) fn lexical_text(content: &Content, metadata: Option<&EntityMetadata>) -> String {
-    let mut output = String::new();
-    if let Some(metadata) = metadata {
-        match metadata {
-            EntityMetadata::Code(code) => {
-                let scope = if code.language == Some(Language::CSharp) {
-                    None
-                } else {
-                    code.scope.as_ref()
-                };
-                for value in [
-                    code.symbol_name.as_ref(),
-                    scope,
-                    code.signature.as_ref(),
-                    code.documentation.as_ref(),
-                ]
-                .into_iter()
-                .flatten()
-                {
-                    output.push_str(value);
-                    output.push('\n');
-                }
-            }
-            EntityMetadata::Markdown(markdown) => {
-                for value in [&markdown.heading, &markdown.scope].into_iter().flatten() {
-                    output.push_str(value);
-                    output.push('\n');
-                }
-            }
-        }
-    }
-    append_contents(&mut output, std::slice::from_ref(content));
-    output
-}
-
-pub(in crate::pipelines::indexing) fn append_contents(output: &mut String, contents: &[Content]) {
-    for content in contents {
-        match content {
-            Content::Text(text) | Content::Code(text) => {
-                // Reserve the separator too: pushing it after an exact-fit text
-                // would otherwise double the capacity of large FTS fragments.
-                output.reserve(text.len().saturating_add(1));
-                output.push_str(text);
-            }
-            Content::Image(image) => {
-                output.push_str("[image:");
-                output.push_str(image.format().as_str());
-                output.push(']');
-            }
-        }
-        output.push('\n');
     }
 }
 
@@ -393,9 +338,12 @@ pub(in crate::pipelines::indexing) fn mark_file_skipped(
         })
 }
 
-pub(in crate::pipelines::indexing) fn record_file_failed(stats: &mut IndexWriteStats, file: &FileRecord, reason: &str) {
+pub(in crate::pipelines::indexing) fn record_file_failed(
+    stats: &mut IndexWriteStats,
+    file: &FileRecord,
+    reason: &str,
+) {
     stats.files_failed += 1;
     stats.failed_files.push(file.relative_path().to_path_buf());
     stats.failed_reasons.push(reason.to_owned());
 }
-

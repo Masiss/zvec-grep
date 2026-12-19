@@ -1,0 +1,1613 @@
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
+new file mode 100644
+index 0000000..7491403
+--- /dev/null
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
+@@ -0,0 +1,374 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#include "hnsw_bulk_graph_builder_impl.h"
++
++#include <zvec/ailego/logger/logger.h>
++#include "hnsw_t0.h"
++
++namespace zvec {
++namespace core {
++
++HnswBulkGraphBuilder::Impl::Impl(
++    HnswStreamerEntity &entity_in, IndexMetric::Pointer metric_in,
++    uint32_t dim_in, size_t vector_size_in, size_t extra_size_in,
++    uint32_t l0_max_in, uint32_t upper_max_in, uint32_t min_in,
++    const std::vector<level_t> &levels_in, node_id_t entry_in,
++    level_t max_level_in, uint32_t concurrency_in)
++    : entity(entity_in),
++      metric(std::move(metric_in)),
++      dist(metric ? metric->distance() : nullptr),
++      batch(metric ? metric->batch_distance() : nullptr),
++      dim(dim_in),
++      vector_size(vector_size_in),
++      data_size(vector_size_in - (extra_size_in < vector_size_in
++                                     ? extra_size_in
++                                     : 0)),
++      extra_size(extra_size_in < vector_size_in ? extra_size_in : 0),
++      l0_max_neighbors(l0_max_in),
++      upper_max_neighbors(upper_max_in),
++      min_neighbors(min_in),
++      node_cnt(static_cast<uint32_t>(levels_in.size())),
++      levels(levels_in),
++      entry_point(entry_in),
++      max_level(max_level_in),
++      concurrency(concurrency_in ? concurrency_in : 1),
++      raw_vectors(entity_in.storage_mode() == HnswStorageMode::kMmap ||
++                  entity_in.storage_mode() == HnswStorageMode::kContiguous),
++      locks(kLockCount) {}
++
++void HnswBulkGraphBuilder::Impl::MergeCounts(const Counts &c) {
++  stats.nn_pair_evals += c.nn_pairs;
++  stats.prune_pair_evals += c.prune_pairs;
++  stats.upper_pair_evals += c.upper_pairs;
++  stats.vector_fetches += c.fetches;
++  stats.batch_calls += c.batches;
++  stats.l0_degree_sum += c.l0_degree_sum;
++  stats.upper_degree_sum += c.upper_degree_sum;
++}
++
++void HnswBulkGraphBuilder::Impl::ReadList(level_t level, node_id_t id, std::vector<node_id_t> &out) {
++  out.clear();
++  std::shared_lock<std::shared_mutex> lk(locks[id & kLockMask]);
++  const Neighbors nb = entity.get_neighbors(level, id);
++  const uint32_t n = nb.size();
++  if (n) {
++    out.assign(nb.data, nb.data + n);
++  }
++}
++
++int HnswBulkGraphBuilder::Impl::WriteList(level_t level, node_id_t id,
++              const std::vector<node_id_t> &ids) {
++  const uint32_t cap =
++      level == 0 ? l0_max_neighbors : upper_max_neighbors;
++  if (ids.size() > cap) {
++    LOG_ERROR("HNSW bulk neighbor count overflow: level=%u id=%u cnt=%zu cap=%u",
++              static_cast<unsigned>(level), static_cast<unsigned>(id),
++              ids.size(), cap);
++    return IndexError_InvalidArgument;
++  }
++  std::unique_lock<std::shared_mutex> lk(locks[id & kLockMask]);
++  return entity.update_neighbors_ids(level, id, ids.data(), ids.size());
++}
++
++int HnswBulkGraphBuilder::Impl::FetchMany(const std::vector<node_id_t> &ids, Scratch &sc,
++              Counts &counts) {
++  const uint32_t n = static_cast<uint32_t>(ids.size());
++  if (n == 0) {
++    sc.ptrs.clear();
++    sc.extras.clear();
++    return 0;
++  }
++  sc.ptrs.resize(n);
++  sc.extras.resize(n);
++  int ret = 0;
++  if (raw_vectors) {
++    ret = entity.get_vector(ids.data(), n, sc.ptrs.data());
++  } else {
++    sc.blocks.resize(n);
++    ret = entity.get_vector(ids.data(), n, sc.blocks);
++  }
++  if (ret != 0) {
++    return ret;
++  }
++  for (uint32_t i = 0; i < n; ++i) {
++    const void *p = raw_vectors ? sc.ptrs[i] : sc.blocks[i].data();
++    if (!p) {
++      return IndexError_ReadData;
++    }
++    sc.ptrs[i] = p;
++    sc.extras[i] =
++        extra_size ? static_cast<const char *>(p) + data_size : nullptr;
++  }
++  counts.fetches += n;
++  hnsw_t0::add_fetch(n);
++  return 0;
++}
++
++int HnswBulkGraphBuilder::Impl::FetchCenter(node_id_t id, Scratch &sc, const void **center,
++                Counts &counts) {
++  if (raw_vectors) {
++    *center = entity.get_vector(id);
++    if (!*center) {
++      return IndexError_ReadData;
++    }
++  } else {
++    int ret = entity.get_vector(id, sc.center_block);
++    if (ret != 0) {
++      return ret;
++    }
++    *center = sc.center_block.data();
++    if (!*center) {
++      return IndexError_ReadData;
++    }
++  }
++  counts.fetches += 1;
++  hnsw_t0::add_fetch(1);
++  return 0;
++}
++
++const void *HnswBulkGraphBuilder::Impl::At(const Scratch &sc, uint32_t idx) const {
++  return raw_vectors ? sc.ptrs[idx] : sc.blocks[idx].data();
++}
++
++void HnswBulkGraphBuilder::Impl::ComputeBatch(const void *query, uint32_t count, Scratch &sc,
++                  float *out, Counts &counts) {
++  if (batch) {
++    batch(sc.ptrs.data(), query, count, dim, out,
++          extra_size ? sc.extras.data() : nullptr);
++    counts.batches += 1;
++    hnsw_t0::add_batch(count);
++  } else {
++    for (uint32_t i = 0; i < count; ++i) {
++      dist(sc.ptrs[i], query, dim, &out[i]);
++      counts.batches += 0;
++      hnsw_t0::add_pairs(1);
++    }
++  }
++}
++
++bool HnswBulkGraphBuilder::Impl::CandidateLess(const Candidate &a, const Candidate &b,
++                          const std::vector<node_id_t> &pool) {
++  if (a.dist < b.dist) return true;
++  if (b.dist < a.dist) return false;
++  return pool[a.idx] < pool[b.idx];
++}
++
++void HnswBulkGraphBuilder::Impl::SortAndUniquePool(Scratch &sc, node_id_t self, size_t cap) {
++  auto &pool = sc.pool;
++  std::sort(pool.begin(), pool.end());
++  pool.erase(std::unique(pool.begin(), pool.end()), pool.end());
++  auto it = std::lower_bound(pool.begin(), pool.end(), self);
++  if (it != pool.end() && *it == self) {
++    pool.erase(it);
++  }
++  if (pool.size() > cap) {
++    pool.resize(cap);
++  }
++}
++
++int HnswBulkGraphBuilder::Impl::RepairLevel(level_t level, const std::vector<node_id_t> &subset,
++                uint32_t max_neighbors, bool is_l0) {
++  if (subset.size() <= 1) return 0;
++  const uint32_t start =
++      levels[entry_point] >= level ? entry_point : subset[0];
++  std::vector<uint8_t> reach(node_cnt, 0);
++  std::vector<node_id_t> reach_ids;
++  reach_ids.reserve(subset.size());
++  std::vector<node_id_t> queue;
++  std::vector<node_id_t> list;
++  auto mark_from = [&](node_id_t start_id) {
++    queue.clear();
++    if (!reach[start_id]) {
++      reach[start_id] = 1;
++      reach_ids.push_back(start_id);
++    }
++    queue.push_back(start_id);
++    size_t head = 0;
++    while (head < queue.size()) {
++      const node_id_t x = queue[head++];
++      ReadList(level, x, list);
++      for (node_id_t v : list) {
++        if (!reach[v]) {
++          reach[v] = 1;
++          reach_ids.push_back(v);
++          queue.push_back(v);
++        }
++      }
++    }
++  };
++  mark_from(start);
++  uint64_t original_before = 0;
++  for (node_id_t id : subset) {
++    if (!reach[id]) ++original_before;
++  }
++  uint64_t before = original_before;
++  uint64_t repaired = 0;
++  uint64_t after = before;
++  for (uint32_t pass = 0; pass < 4 && after > 0; ++pass) {
++    mark_from(start);
++    for (node_id_t u : subset) {
++      if (reach[u]) continue;
++      if (reach_ids.empty()) break;
++      node_id_t bridge = kInvalidNodeId;
++      std::vector<node_id_t> bridge_list;
++      const uint32_t probe_cnt = std::min<uint32_t>(
++          64, static_cast<uint32_t>(reach_ids.size()));
++      const uint64_t salt = Seed(0xccccULL, u, level);
++      for (uint32_t i = 0; i < probe_cnt; ++i) {
++        const uint32_t idx = static_cast<uint32_t>(
++            Seed(salt, i, 0xddddULL) % reach_ids.size());
++        const node_id_t p = reach_ids[idx];
++        if (p == u) continue;
++        ReadList(level, p, bridge_list);
++        if (bridge_list.size() < max_neighbors) {
++          bridge = p;
++          break;
++        }
++      }
++      if (bridge == kInvalidNodeId) {
++        const uint32_t idx = static_cast<uint32_t>(
++            Seed(salt, 0xeeeeULL, 0) % reach_ids.size());
++        bridge = reach_ids[idx];
++        if (bridge == u) continue;
++        ReadList(level, bridge, bridge_list);
++        if (bridge_list.empty()) {
++          bridge_list.push_back(u);
++        } else if (bridge_list.size() >= max_neighbors) {
++          bridge_list.back() = u;
++        } else {
++          bridge_list.push_back(u);
++        }
++        int ret = WriteList(level, bridge, bridge_list);
++        if (ret != 0) return ret;
++      } else {
++        ReadList(level, bridge, bridge_list);
++        bridge_list.push_back(u);
++        int ret = WriteList(level, bridge, bridge_list);
++        if (ret != 0) return ret;
++      }
++      ++repaired;
++      // Add the reverse bridge only when the unreachable node has room;
++      // directed reachability from the entry point only needs bridge->u.
++      ReadList(level, u, list);
++      if (list.size() < max_neighbors &&
++          std::find(list.begin(), list.end(), bridge) == list.end()) {
++        list.push_back(bridge);
++        int ret = WriteList(level, u, list);
++        if (ret != 0) return ret;
++      }
++      mark_from(u);
++    }
++    uint64_t unreached = 0;
++    for (node_id_t id : subset) {
++      if (!reach[id]) ++unreached;
++    }
++    after = unreached;
++    if (pass >= 1 && after == before && after > 0) break;
++    before = after;
++  }
++  // Final verification with fresh BFS.
++  std::fill(reach.begin(), reach.end(), 0);
++  reach_ids.clear();
++  mark_from(start);
++  after = 0;
++  for (node_id_t id : subset) {
++    if (!reach[id]) ++after;
++  }
++  if (is_l0) {
++    stats.l0_edges_repaired += repaired;
++    stats.l0_unreachable_before += original_before;
++    stats.l0_unreachable_after += after;
++  } else {
++    stats.upper_edges_repaired += repaired;
++    stats.upper_unreachable_before += original_before;
++    stats.upper_unreachable_after += after;
++  }
++  if (after) {
++    LOG_WARN("HNSW bulk repair level=%u still unreachable=%llu/%zu",
++             static_cast<unsigned>(level),
++             static_cast<unsigned long long>(after), subset.size());
++  }
++  return 0;
++}
++
++int HnswBulkGraphBuilder::Impl::Build() {
++  if (node_cnt == 0) {
++    return 0;
++  }
++  if (!DistAvailable()) {
++    LOG_ERROR("HNSW bulk build requires a distance metric");
++    return IndexError_NotImplemented;
++  }
++  int ret = BuildLevel0();
++  if (ret != 0) {
++    return ret;
++  }
++  std::vector<node_id_t> all_nodes(node_cnt);
++  for (uint32_t i = 0; i < node_cnt; ++i) {
++    all_nodes[i] = i;
++  }
++  ret = RepairLevel(0, all_nodes, l0_max_neighbors, true);
++  if (ret != 0) {
++    return ret;
++  }
++  ret = BuildUpperLevels();
++  if (ret != 0) {
++    return ret;
++  }
++  LOG_INFO(
++      "HNSW_BULK_BUILD nodes=%u dim=%u l0_max=%u upper_max=%u "
++      "nn_pairs=%llu prune_pairs=%llu upper_pairs=%llu fetches=%llu "
++      "batches=%llu l0_degree_sum=%llu upper_degree_sum=%llu "
++      "l0_repaired=%llu l0_unreachable=%llu/%llu "
++      "upper_repaired=%llu upper_unreachable=%llu/%llu",
++      node_cnt, dim, l0_max_neighbors, upper_max_neighbors,
++      static_cast<unsigned long long>(stats.nn_pair_evals),
++      static_cast<unsigned long long>(stats.prune_pair_evals),
++      static_cast<unsigned long long>(stats.upper_pair_evals),
++      static_cast<unsigned long long>(stats.vector_fetches),
++      static_cast<unsigned long long>(stats.batch_calls),
++      static_cast<unsigned long long>(stats.l0_degree_sum),
++      static_cast<unsigned long long>(stats.upper_degree_sum),
++      static_cast<unsigned long long>(stats.l0_edges_repaired),
++      static_cast<unsigned long long>(stats.l0_unreachable_before),
++      static_cast<unsigned long long>(stats.l0_unreachable_after),
++      static_cast<unsigned long long>(stats.upper_edges_repaired),
++      static_cast<unsigned long long>(stats.upper_unreachable_before),
++      static_cast<unsigned long long>(stats.upper_unreachable_after));
++  return 0;
++}
++
++HnswBulkGraphBuilder::HnswBulkGraphBuilder(
++    HnswStreamerEntity &entity, std::shared_ptr<IndexMetric> metric,
++    uint32_t dim, size_t vector_size, size_t extra_values_size,
++    uint32_t l0_max_neighbors, uint32_t upper_max_neighbors,
++    uint32_t min_neighbors, const std::vector<level_t> &levels,
++    node_id_t entry_point, level_t max_level, uint32_t concurrency)
++    : impl_(std::make_unique<Impl>(entity, std::move(metric), dim, vector_size,
++                                   extra_values_size, l0_max_neighbors,
++                                   upper_max_neighbors, min_neighbors, levels,
++                                   entry_point, max_level, concurrency)) {}
++
++HnswBulkGraphBuilder::~HnswBulkGraphBuilder() = default;
++
++int HnswBulkGraphBuilder::build() {
++  return impl_ ? impl_->Build() : IndexError_Runtime;
++}
++
++const HnswBulkGraphBuilder::Stats &HnswBulkGraphBuilder::stats() const {
++  return impl_->stats;
++}
++
++}  // namespace core
++}  // namespace zvec
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.h b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.h
+new file mode 100644
+index 0000000..4638b3a
+--- /dev/null
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.h
+@@ -0,0 +1,74 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#pragma once
++
++#include <cstdint>
++#include <memory>
++#include <vector>
++#include "hnsw_entity.h"
++
++namespace zvec {
++namespace core {
++
++struct IndexMetric;
++class HnswStreamerEntity;
++
++// Offline HNSW graph builder used by fresh-segment merges.  All nodes and
++// stored vectors are installed before graph construction starts; the builder
++// only reads immutable stored vectors and writes neighbor slots.  It keeps
++// the configured M/efConstruction graph capacities and FP16/cosine distance
++// kernels unchanged.
++class HnswBulkGraphBuilder {
++ public:
++  struct Stats {
++    uint64_t nn_pair_evals{0};
++    uint64_t prune_pair_evals{0};
++    uint64_t upper_pair_evals{0};
++    uint64_t vector_fetches{0};
++    uint64_t batch_calls{0};
++    uint64_t l0_degree_sum{0};
++    uint64_t upper_degree_sum{0};
++    uint64_t l0_edges_repaired{0};
++    uint64_t upper_edges_repaired{0};
++    uint64_t l0_unreachable_before{0};
++    uint64_t l0_unreachable_after{0};
++    uint64_t upper_unreachable_before{0};
++    uint64_t upper_unreachable_after{0};
++  };
++
++  HnswBulkGraphBuilder(HnswStreamerEntity &entity,
++                       std::shared_ptr<IndexMetric> metric, uint32_t dim,
++                       size_t vector_size, size_t extra_values_size,
++                       uint32_t l0_max_neighbors,
++                       uint32_t upper_max_neighbors, uint32_t min_neighbors,
++                       const std::vector<level_t> &levels,
++                       node_id_t entry_point, level_t max_level,
++                       uint32_t concurrency);
++  ~HnswBulkGraphBuilder();
++
++  HnswBulkGraphBuilder(const HnswBulkGraphBuilder &) = delete;
++  HnswBulkGraphBuilder &operator=(const HnswBulkGraphBuilder &) = delete;
++
++  // Build level-0 and upper-level graphs in place.  Returns 0 on success or
++  // an IndexError code.  Vectors are never modified.
++  int build();
++  const Stats &stats() const;
++
++ private:
++  struct Impl;
++  std::unique_ptr<Impl> impl_;
++};
++
++}  // namespace core
++}  // namespace zvec
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+new file mode 100644
+index 0000000..aef7e27
+--- /dev/null
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+@@ -0,0 +1,219 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#pragma once
++
++#include <algorithm>
++#include <atomic>
++#include <cstdint>
++#include <limits>
++#include <memory>
++#include <mutex>
++#include <shared_mutex>
++#include <thread>
++#include <utility>
++#include <vector>
++
++#include <zvec/core/framework/index_metric.h>
++#include "hnsw_bulk_graph_builder.h"
++#include "hnsw_streamer_entity.h"
++
++namespace zvec {
++namespace core {
++
++constexpr uint32_t kLockCount = 4096;
++constexpr uint32_t kLockMask = kLockCount - 1;
++constexpr uint32_t kL0GlobalLinks = 8;
++constexpr uint32_t kL0LocalTarget = 64;
++constexpr uint32_t kUpperGlobalLinks = 4;
++constexpr float kL0PruneAlpha = 1.0f;
++constexpr float kPruneAlpha = 0.8f;
++constexpr uint32_t kPoolCap = 512;
++constexpr uint32_t kUpperExactCap = 4096;
++constexpr uint32_t kUpperLargeSampleCap = 1024;
++constexpr uint32_t kMedoidNodesPerCell = 128;
++constexpr uint32_t kMedoidMaxCount = 512;
++constexpr uint32_t kMedoidProbeCells = 8;
++constexpr uint32_t kGraphCandidateCap = 2048;
++constexpr float kMissingDist = std::numeric_limits<float>::infinity();
++
++inline uint64_t Mix64(uint64_t x) {
++  x += 0x9e3779b97f4a7c15ULL;
++  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
++  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
++  return x ^ (x >> 31);
++}
++
++inline uint64_t Seed(uint64_t a, uint64_t b = 0, uint64_t c = 0) {
++  return Mix64(a ^ Mix64(b + 0x632be59bd9b4e019ULL) ^
++               Mix64(c + 0x8cb92baa7f5f8a5dULL));
++}
++
++struct Candidate {
++  float dist;
++  uint32_t idx;
++};
++
++struct Counts {
++  uint64_t nn_pairs{0};
++  uint64_t prune_pairs{0};
++  uint64_t upper_pairs{0};
++  uint64_t fetches{0};
++  uint64_t batches{0};
++  uint64_t l0_degree_sum{0};
++  uint64_t upper_degree_sum{0};
++};
++
++struct IdSet {
++  static constexpr uint32_t kCap = 2048;
++  static constexpr uint32_t kMask = kCap - 1;
++  std::vector<node_id_t> keys;
++  std::vector<uint32_t> stamps;
++  uint32_t epoch{0};
++
++  IdSet() : keys(kCap), stamps(kCap, 0) {}
++
++  void Clear() {
++    ++epoch;
++    if (epoch == 0) {
++      std::fill(stamps.begin(), stamps.end(), 0);
++      epoch = 1;
++    }
++  }
++
++  bool Insert(node_id_t id) {
++    uint32_t idx = static_cast<uint32_t>(
++                       Mix64(static_cast<uint64_t>(id) + 0x1234567ULL)) &
++                   kMask;
++    while (stamps[idx] == epoch) {
++      if (keys[idx] == id) return false;
++      idx = (idx + 1) & kMask;
++    }
++    stamps[idx] = epoch;
++    keys[idx] = id;
++    return true;
++  }
++};
++
++struct Scratch {
++  std::vector<node_id_t> pool;
++  std::vector<node_id_t> selected;
++  std::vector<uint32_t> selected_idx;
++  std::vector<IndexStorage::MemoryBlock> blocks;
++  std::vector<const void *> ptrs;
++  std::vector<const void *> extras;
++  std::vector<float> dists;
++  std::vector<Candidate> cands;
++  std::vector<uint8_t> chosen;
++  IndexStorage::MemoryBlock center_block;
++};
++
++struct HnswBulkGraphBuilder::Impl {
++  HnswStreamerEntity &entity;
++  IndexMetric::Pointer metric;
++  IndexMetric::MatrixDistance dist;
++  IndexMetric::MatrixBatchDistance batch;
++  uint32_t dim;
++  size_t vector_size;
++  size_t data_size;
++  size_t extra_size;
++  uint32_t l0_max_neighbors;
++  uint32_t upper_max_neighbors;
++  uint32_t min_neighbors;
++  uint32_t node_cnt;
++  std::vector<level_t> levels;
++  node_id_t entry_point;
++  level_t max_level;
++  uint32_t concurrency;
++  bool raw_vectors{false};
++  std::vector<std::shared_mutex> locks;
++  Stats stats;
++
++
++  explicit Impl(HnswStreamerEntity &entity_in, IndexMetric::Pointer metric_in,
++                uint32_t dim_in, size_t vector_size_in, size_t extra_size_in,
++                uint32_t l0_max_in, uint32_t upper_max_in, uint32_t min_in,
++                const std::vector<level_t> &levels_in, node_id_t entry_in,
++                level_t max_level_in, uint32_t concurrency_in);
++
++  bool DistAvailable() const {
++    return dist != nullptr;
++  }
++
++  template <typename Fn>
++  void RunParallel(Fn &&fn) {
++    uint32_t workers = std::min<uint32_t>(concurrency, node_cnt);
++    if (workers <= 1) {
++      Scratch sc;
++      Counts c;
++      for (uint32_t id = 0; id < node_cnt; ++id) {
++        fn(id, sc, c);
++      }
++      MergeCounts(c);
++      return;
++    }
++    std::vector<Scratch> scratches(workers);
++    std::vector<Counts> counts(workers);
++    std::atomic<uint32_t> next{0};
++    auto work = [&](uint32_t w) {
++      Scratch &sc = scratches[w];
++      Counts &c = counts[w];
++      for (;;) {
++        uint32_t id = next.fetch_add(1, std::memory_order_relaxed);
++        if (id >= node_cnt) {
++          break;
++        }
++        fn(id, sc, c);
++      }
++    };
++    std::vector<std::thread> threads;
++    threads.reserve(workers - 1);
++    for (uint32_t w = 1; w < workers; ++w) {
++      threads.emplace_back(work, w);
++    }
++    work(0);
++    for (auto &t : threads) {
++      t.join();
++    }
++    for (const auto &c : counts) {
++      MergeCounts(c);
++    }
++  }
++
++
++  void MergeCounts(const Counts &c);
++  void ReadList(level_t level, node_id_t id, std::vector<node_id_t> &out);
++  int WriteList(level_t level, node_id_t id,
++                const std::vector<node_id_t> &ids);
++  int FetchMany(const std::vector<node_id_t> &ids, Scratch &sc,
++                Counts &counts);
++  int FetchCenter(node_id_t id, Scratch &sc, const void **center,
++                  Counts &counts);
++  const void *At(const Scratch &sc, uint32_t idx) const;
++  void ComputeBatch(const void *query, uint32_t count, Scratch &sc, float *out,
++                    Counts &counts);
++  static bool CandidateLess(const Candidate &a, const Candidate &b,
++                            const std::vector<node_id_t> &pool);
++  void SortAndUniquePool(Scratch &sc, node_id_t self, size_t cap = kPoolCap);
++  int BuildLevel0();
++  int BuildUpperNode(level_t level, node_id_t u,
++                     const std::vector<node_id_t> &subset, Scratch &sc,
++                     Counts &counts);
++  int BuildUpperLevels();
++  int RepairLevel(level_t level, const std::vector<node_id_t> &subset,
++                  uint32_t max_neighbors, bool is_l0);
++  int Build();
++};
++
++}  // namespace core
++}  // namespace zvec
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+new file mode 100644
+index 0000000..a70720f
+--- /dev/null
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+@@ -0,0 +1,320 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#include "hnsw_bulk_graph_builder_impl.h"
++
++#include <atomic>
++#include <cstring>
++
++#include <zvec/ailego/logger/logger.h>
++#include "hnsw_t0.h"
++
++namespace zvec {
++namespace core {
++
++int HnswBulkGraphBuilder::Impl::BuildLevel0() {
++  if (node_cnt == 0) return 0;
++  if (node_cnt <= l0_max_neighbors + 1) {
++    std::vector<node_id_t> ids;
++    ids.reserve(l0_max_neighbors);
++    for (uint32_t u = 0; u < node_cnt; ++u) {
++      ids.clear();
++      for (uint32_t v = 0; v < node_cnt; ++v) {
++        if (v != u) ids.push_back(static_cast<node_id_t>(v));
++      }
++      int ret = WriteList(0, static_cast<node_id_t>(u), ids);
++      if (ret != 0) return ret;
++      stats.l0_degree_sum += ids.size();
++    }
++    return 0;
++  }
++
++  const uint32_t cell_count = std::max<uint32_t>(
++      1, std::min<uint32_t>(
++             kMedoidMaxCount,
++             static_cast<uint32_t>((node_cnt + kMedoidNodesPerCell - 1) /
++                                   kMedoidNodesPerCell)));
++  const uint32_t probe_cells =
++      std::min<uint32_t>(kMedoidProbeCells, cell_count);
++
++  std::vector<node_id_t> medoid_ids;
++  medoid_ids.reserve(cell_count);
++  {
++    IdSet used;
++    used.Clear();
++    uint64_t attempt = 0;
++    while (medoid_ids.size() < cell_count) {
++      const node_id_t id = static_cast<node_id_t>(
++          Seed(0x5151ULL, attempt, node_cnt) % node_cnt);
++      ++attempt;
++      if (used.Insert(id)) medoid_ids.push_back(id);
++      if (attempt > static_cast<uint64_t>(node_cnt) * 8 + 64) {
++        for (uint32_t v = 0; v < node_cnt && medoid_ids.size() < cell_count;
++             ++v) {
++          if (used.Insert(static_cast<node_id_t>(v))) {
++            medoid_ids.push_back(static_cast<node_id_t>(v));
++          }
++        }
++      }
++    }
++  }
++
++  std::vector<uint8_t> medoid_data(
++      static_cast<size_t>(cell_count) * vector_size);
++  std::vector<const void *> medoid_ptrs(cell_count);
++  std::vector<const void *> medoid_extras(cell_count);
++  {
++    Scratch sc;
++    for (uint32_t i = 0; i < cell_count; ++i) {
++      const void *src = nullptr;
++      if (raw_vectors) {
++        src = entity.get_vector(medoid_ids[i]);
++        if (!src) return IndexError_ReadData;
++      } else {
++        int ret = entity.get_vector(medoid_ids[i], sc.center_block);
++        if (ret != 0) return ret;
++        src = sc.center_block.data();
++        if (!src) return IndexError_ReadData;
++      }
++      std::memcpy(medoid_data.data() + static_cast<size_t>(i) * vector_size,
++                  src, vector_size);
++      medoid_ptrs[i] =
++          medoid_data.data() + static_cast<size_t>(i) * vector_size;
++      medoid_extras[i] = extra_size
++                             ? static_cast<const char *>(medoid_ptrs[i]) +
++                                   data_size
++                             : nullptr;
++    }
++    stats.vector_fetches += cell_count;
++    hnsw_t0::add_fetch(cell_count);
++  }
++
++  std::vector<uint16_t> top_cells(
++      static_cast<size_t>(node_cnt) * probe_cells, 0xFFFFu);
++  {
++    std::atomic<int> error{0};
++    auto fail = [&](int ret) {
++      int expected = 0;
++      error.compare_exchange_strong(expected, ret);
++    };
++    RunParallel([&](uint32_t u, Scratch &sc, Counts &wc) {
++      if (error.load(std::memory_order_relaxed) != 0) return;
++      const void *center = nullptr;
++      int ret = FetchCenter(static_cast<node_id_t>(u), sc, &center, wc);
++      if (ret != 0) {
++        fail(ret);
++        return;
++      }
++      sc.dists.resize(cell_count);
++      if (batch) {
++        batch(medoid_ptrs.data(), center, cell_count, dim, sc.dists.data(),
++              extra_size ? medoid_extras.data() : nullptr);
++        wc.batches += 1;
++        hnsw_t0::add_batch(cell_count);
++      } else {
++        for (uint32_t i = 0; i < cell_count; ++i) {
++          dist(medoid_ptrs[i], center, dim, &sc.dists[i]);
++          hnsw_t0::add_pairs(1);
++        }
++      }
++      wc.nn_pairs += cell_count;
++      for (uint32_t slot = 0; slot < probe_cells; ++slot) {
++        uint32_t best = 0xFFFFFFFFu;
++        float best_d = std::numeric_limits<float>::infinity();
++        for (uint32_t i = 0; i < cell_count; ++i) {
++          bool used = false;
++          for (uint32_t s = 0; s < slot; ++s) {
++            if (top_cells[static_cast<size_t>(u) * probe_cells + s] == i) {
++              used = true;
++              break;
++            }
++          }
++          if (used) continue;
++          const float d = sc.dists[i];
++          if (d < best_d) {
++            best_d = d;
++            best = i;
++          }
++        }
++        if (best == 0xFFFFFFFFu) break;
++        top_cells[static_cast<size_t>(u) * probe_cells + slot] =
++            static_cast<uint16_t>(best);
++      }
++    });
++    if (error.load() != 0) return error.load();
++  }
++
++  std::vector<uint32_t> bucket_offsets(cell_count + 1, 0);
++  for (uint32_t u = 0; u < node_cnt; ++u) {
++    const uint16_t m = top_cells[static_cast<size_t>(u) * probe_cells];
++    if (m < cell_count) ++bucket_offsets[m + 1];
++  }
++  for (uint32_t i = 0; i < cell_count; ++i) {
++    bucket_offsets[i + 1] += bucket_offsets[i];
++  }
++  std::vector<node_id_t> bucket_nodes(node_cnt);
++  {
++    std::vector<uint32_t> cursor = bucket_offsets;
++    for (uint32_t u = 0; u < node_cnt; ++u) {
++      const uint16_t m = top_cells[static_cast<size_t>(u) * probe_cells];
++      if (m < cell_count) {
++        bucket_nodes[cursor[m]++] = static_cast<node_id_t>(u);
++      }
++    }
++  }
++
++  {
++    std::atomic<int> error{0};
++    auto fail = [&](int ret) {
++      int expected = 0;
++      error.compare_exchange_strong(expected, ret);
++    };
++    RunParallel([&](uint32_t u, Scratch &sc, Counts &wc) {
++      if (error.load(std::memory_order_relaxed) != 0) return;
++      sc.pool.clear();
++      size_t total = 0;
++      for (uint32_t slot = 0; slot < probe_cells; ++slot) {
++        const uint16_t m =
++            top_cells[static_cast<size_t>(u) * probe_cells + slot];
++        if (m >= cell_count) continue;
++        total += bucket_offsets[m + 1] - bucket_offsets[m];
++      }
++      if (total == 0) return;
++      if (total <= kGraphCandidateCap) {
++        for (uint32_t slot = 0; slot < probe_cells; ++slot) {
++          const uint16_t m =
++              top_cells[static_cast<size_t>(u) * probe_cells + slot];
++          if (m >= cell_count) continue;
++          for (uint32_t idx = bucket_offsets[m];
++               idx < bucket_offsets[m + 1]; ++idx) {
++            const node_id_t v = bucket_nodes[idx];
++            if (v != static_cast<node_id_t>(u)) sc.pool.push_back(v);
++          }
++        }
++      } else {
++        uint64_t seen = 0;
++        for (uint32_t slot = 0; slot < probe_cells; ++slot) {
++          const uint16_t m =
++              top_cells[static_cast<size_t>(u) * probe_cells + slot];
++          if (m >= cell_count) continue;
++          for (uint32_t idx = bucket_offsets[m];
++               idx < bucket_offsets[m + 1]; ++idx) {
++            const node_id_t v = bucket_nodes[idx];
++            if (v == static_cast<node_id_t>(u)) continue;
++            ++seen;
++            if (sc.pool.size() < kGraphCandidateCap) {
++              sc.pool.push_back(v);
++            } else {
++              const uint64_t r = Seed(0x6262ULL, u, seen) % seen;
++              if (r < kGraphCandidateCap) {
++                sc.pool[static_cast<size_t>(r)] = v;
++              }
++            }
++          }
++        }
++      }
++      if (sc.pool.empty()) {
++        sc.selected.clear();
++        int ret = WriteList(0, static_cast<node_id_t>(u), sc.selected);
++        if (ret != 0) fail(ret);
++        return;
++      }
++      const void *center = nullptr;
++      int ret = FetchCenter(static_cast<node_id_t>(u), sc, &center, wc);
++      if (ret != 0) {
++        fail(ret);
++        return;
++      }
++      ret = FetchMany(sc.pool, sc, wc);
++      if (ret != 0) {
++        fail(ret);
++        return;
++      }
++      sc.dists.resize(sc.pool.size());
++      ComputeBatch(center, static_cast<uint32_t>(sc.pool.size()), sc,
++                   sc.dists.data(), wc);
++      wc.nn_pairs += sc.pool.size();
++      sc.cands.resize(sc.pool.size());
++      for (uint32_t i = 0; i < sc.pool.size(); ++i) {
++        sc.cands[i] = Candidate{sc.dists[i], i};
++      }
++      const auto &pool = sc.pool;
++      std::sort(sc.cands.begin(), sc.cands.end(),
++                [&pool](const Candidate &a, const Candidate &b) {
++                  return CandidateLess(a, b, pool);
++                });
++      const uint32_t local_cap =
++          std::min<uint32_t>(l0_max_neighbors, kL0LocalTarget);
++      const uint32_t target_degree = std::min<uint32_t>(
++          l0_max_neighbors, local_cap + kL0GlobalLinks);
++      sc.selected.clear();
++      sc.selected_idx.clear();
++      sc.chosen.assign(pool.size(), 0);
++      sc.selected.reserve(target_degree);
++      sc.selected_idx.reserve(local_cap);
++      for (const auto &cand : sc.cands) {
++        if (sc.selected.size() >= local_cap) break;
++        if (sc.chosen[cand.idx]) continue;
++        bool good = true;
++        const void *lhs = At(sc, cand.idx);
++        for (uint32_t sel : sc.selected_idx) {
++          float pair_dist = 0.0f;
++          dist(lhs, At(sc, sel), dim, &pair_dist);
++          wc.prune_pairs += 1;
++          hnsw_t0::add_pairs(1);
++          if (pair_dist <= cand.dist * kL0PruneAlpha) {
++            good = false;
++            break;
++          }
++        }
++        if (good) {
++          sc.chosen[cand.idx] = 1;
++          sc.selected_idx.push_back(cand.idx);
++          sc.selected.push_back(pool[cand.idx]);
++        }
++      }
++      for (const auto &cand : sc.cands) {
++        if (sc.selected.size() >= local_cap) break;
++        if (sc.chosen[cand.idx]) continue;
++        sc.chosen[cand.idx] = 1;
++        sc.selected_idx.push_back(cand.idx);
++        sc.selected.push_back(pool[cand.idx]);
++      }
++      const uint32_t global_limit = std::min<uint32_t>(
++          l0_max_neighbors,
++          static_cast<uint32_t>(sc.selected.size()) + kL0GlobalLinks);
++      const uint64_t global_salt = Seed(0x1234abcdULL, u, 0x5555ULL);
++      for (uint32_t attempt = 0;
++           attempt < kL0GlobalLinks * 8 + 64 &&
++           sc.selected.size() < global_limit;
++           ++attempt) {
++        const node_id_t v = static_cast<node_id_t>(
++            Seed(global_salt, attempt, 0x7777ULL) % node_cnt);
++        if (v == static_cast<node_id_t>(u)) continue;
++        if (std::find(sc.selected.begin(), sc.selected.end(), v) !=
++            sc.selected.end()) {
++          continue;
++        }
++        sc.selected.push_back(v);
++      }
++      wc.l0_degree_sum += sc.selected.size();
++      ret = WriteList(0, static_cast<node_id_t>(u), sc.selected);
++      if (ret != 0) fail(ret);
++    });
++    if (error.load() != 0) return error.load();
++  }
++  return 0;
++}
++
++}  // namespace core
++}  // namespace zvec
+diff --git a/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+new file mode 100644
+index 0000000..7254288
+--- /dev/null
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+@@ -0,0 +1,159 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#include "hnsw_bulk_graph_builder_impl.h"
++
++
++#include <zvec/ailego/logger/logger.h>
++#include "hnsw_t0.h"
++
++namespace zvec {
++namespace core {
++
++int HnswBulkGraphBuilder::Impl::BuildUpperNode(level_t level, node_id_t u,
++                   const std::vector<node_id_t> &subset, Scratch &sc,
++                   Counts &counts) {
++  sc.pool.clear();
++  for (node_id_t v : subset) {
++    if (v != u) sc.pool.push_back(v);
++  }
++  if (sc.pool.empty()) {
++    sc.selected.clear();
++    return WriteList(level, u, sc.selected);
++  }
++  if (sc.pool.size() > kUpperExactCap) {
++    const uint64_t salt = Seed(0xaaaaULL, u, level);
++    std::vector<node_id_t> sampled;
++    sampled.reserve(kUpperLargeSampleCap);
++    for (uint32_t i = 0; i < kUpperLargeSampleCap; ++i) {
++      const uint32_t idx =
++          static_cast<uint32_t>(Seed(salt, i, 0xbbbbULL) % subset.size());
++      const node_id_t v = subset[idx];
++      if (v != u) sampled.push_back(v);
++    }
++    std::sort(sampled.begin(), sampled.end());
++    sampled.erase(std::unique(sampled.begin(), sampled.end()),
++                  sampled.end());
++    if (sampled.size() > kUpperLargeSampleCap) {
++      sampled.resize(kUpperLargeSampleCap);
++    }
++    sc.pool.assign(sampled.begin(), sampled.end());
++  } else {
++    SortAndUniquePool(sc, u, kUpperExactCap);
++  }
++  if (sc.pool.empty()) {
++    sc.selected.clear();
++    return WriteList(level, u, sc.selected);
++  }
++  const void *center = nullptr;
++  if (FetchCenter(u, sc, &center, counts) != 0) {
++    return IndexError_ReadData;
++  }
++  if (FetchMany(sc.pool, sc, counts) != 0) {
++    return IndexError_ReadData;
++  }
++  sc.dists.resize(sc.pool.size());
++  const uint32_t n = static_cast<uint32_t>(sc.pool.size());
++  for (uint32_t off = 0; off < n; off += 256) {
++    const uint32_t cnt = std::min<uint32_t>(256, n - off);
++    ComputeBatch(center, cnt, sc, sc.dists.data() + off, counts);
++  }
++  counts.upper_pairs += n;
++  sc.cands.resize(n);
++  for (uint32_t i = 0; i < n; ++i) {
++    sc.cands[i] = Candidate{sc.dists[i], i};
++  }
++  const auto &pool = sc.pool;
++  std::sort(sc.cands.begin(), sc.cands.end(),
++            [&pool](const Candidate &a, const Candidate &b) {
++              return CandidateLess(a, b, pool);
++            });
++  const uint32_t local_cap =
++      upper_max_neighbors > kUpperGlobalLinks
++          ? upper_max_neighbors - kUpperGlobalLinks
++          : upper_max_neighbors;
++  sc.selected.clear();
++  sc.selected_idx.clear();
++  sc.selected.reserve(upper_max_neighbors);
++  sc.selected_idx.reserve(upper_max_neighbors);
++  for (const auto &cand : sc.cands) {
++    if (sc.selected.size() >= local_cap) break;
++    bool good = true;
++    const void *lhs = At(sc, cand.idx);
++    for (uint32_t sel : sc.selected_idx) {
++      float pair_dist = 0.0f;
++      dist(lhs, At(sc, sel), dim, &pair_dist);
++      counts.upper_pairs += 1;
++      hnsw_t0::add_pairs(1);
++      if (pair_dist <= cand.dist * kPruneAlpha) {
++        good = false;
++        break;
++      }
++    }
++    if (good) {
++      sc.selected_idx.push_back(cand.idx);
++      sc.selected.push_back(pool[cand.idx]);
++    }
++  }
++  for (const auto &cand : sc.cands) {
++    if (sc.selected.size() >= local_cap) break;
++    const node_id_t id = pool[cand.idx];
++    if (std::find(sc.selected.begin(), sc.selected.end(), id) ==
++        sc.selected.end()) {
++      sc.selected.push_back(id);
++    }
++  }
++  const uint64_t global_salt = Seed(0x5678abcdULL, u, level);
++  const uint32_t global_want = upper_max_neighbors - local_cap;
++  for (uint32_t attempt = 0;
++       attempt < global_want * 8 + 64 &&
++       sc.selected.size() < upper_max_neighbors;
++       ++attempt) {
++    const node_id_t v = subset[static_cast<size_t>(
++        Seed(global_salt, attempt, 0x8888ULL) % subset.size())];
++    if (v == u) continue;
++    if (std::find(sc.selected.begin(), sc.selected.end(), v) !=
++        sc.selected.end()) {
++      continue;
++    }
++    sc.selected.push_back(v);
++  }
++  counts.upper_degree_sum += sc.selected.size();
++  return WriteList(level, u, sc.selected);
++}
++
++int HnswBulkGraphBuilder::Impl::BuildUpperLevels() {
++  for (level_t level = 1; level <= max_level; ++level) {
++    std::vector<node_id_t> subset;
++    subset.reserve(node_cnt);
++    for (uint32_t id = 0; id < node_cnt; ++id) {
++      if (levels[id] >= level) {
++        subset.push_back(id);
++      }
++    }
++    if (subset.empty()) continue;
++    Scratch sc;
++    Counts counts;
++    for (node_id_t u : subset) {
++      int ret = BuildUpperNode(level, u, subset, sc, counts);
++      if (ret != 0) return ret;
++    }
++    MergeCounts(counts);
++    int ret = RepairLevel(level, subset, upper_max_neighbors, false);
++    if (ret != 0) return ret;
++  }
++  return 0;
++}
++
++}  // namespace core
++}  // namespace zvec
+diff --git a/src/core/algorithm/hnsw/hnsw_streamer.h b/src/core/algorithm/hnsw/hnsw_streamer.h
+index f4a198f..b379070 100644
+--- a/src/core/algorithm/hnsw/hnsw_streamer.h
++++ b/src/core/algorithm/hnsw/hnsw_streamer.h
+@@ -34,6 +34,12 @@ class HnswStreamer : public IndexStreamer {
+ 
+   void merge_trained_meta(const IndexMeta &meta) override;
+ 
++  //! Build a fresh graph from already-compatible dense source providers using
++  //! offline bulk construction. All source payloads must match meta().
++  int bulk_build_from_providers(
++      const std::vector<IndexProvider::Pointer> &providers,
++      const IndexFilter &filter, uint32_t write_concurrency);
++
+   //! Bind a provider which supplies the original vectors, so the graph is
+   //! built from them instead of the vectors stored in index. It must be
+   //! called before open, where the build distance is derived from the
+diff --git a/src/core/algorithm/hnsw/hnsw_streamer_bulk.cc b/src/core/algorithm/hnsw/hnsw_streamer_bulk.cc
+new file mode 100644
+index 0000000..0c866b3
+--- /dev/null
++++ b/src/core/algorithm/hnsw/hnsw_streamer_bulk.cc
+@@ -0,0 +1,142 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#include "hnsw_streamer.h"
++
++#include <limits>
++#include <vector>
++
++#include <zvec/ailego/logger/logger.h>
++#include "hnsw_bulk_graph_builder.h"
++
++namespace zvec {
++namespace core {
++
++int HnswStreamer::bulk_build_from_providers(
++    const std::vector<IndexProvider::Pointer> &providers,
++    const IndexFilter &filter, uint32_t write_concurrency) {
++  if (state_ != STATE_OPENED || !entity_ || !alg_ || !metric_) {
++    return IndexError_NotImplemented;
++  }
++  if (write_concurrency == 0) {
++    return IndexError_InvalidArgument;
++  }
++  auto *streamer_entity = dynamic_cast<HnswStreamerEntity *>(entity_.get());
++  if (!streamer_entity) {
++    return IndexError_NotImplemented;
++  }
++  if (entity_->doc_cnt_snapshot() != 0 ||
++      entity_->storage_mode() == HnswStorageMode::kExternal ||
++      quantizer_ != nullptr || provider_ != nullptr) {
++    return IndexError_NotImplemented;
++  }
++  uint64_t total_count = 0;
++  for (const auto &provider : providers) {
++    if (!provider) {
++      return IndexError_InvalidArgument;
++    }
++    if (provider->data_type() != meta_.data_type() ||
++        provider->dimension() != meta_.dimension() ||
++        provider->element_size() != meta_.element_size()) {
++      LOG_INFO("HNSW bulk merge source provider layout mismatch");
++      return IndexError_NotImplemented;
++    }
++    total_count += provider->count();
++    if (total_count > std::numeric_limits<node_id_t>::max()) {
++      return IndexError_IndexFull;
++    }
++  }
++  std::vector<level_t> levels;
++  levels.reserve(static_cast<size_t>(std::min<uint64_t>(
++      total_count, static_cast<uint64_t>(1024 * 1024))));
++  node_id_t next_id = 0;
++  node_id_t entry = kInvalidNodeId;
++  level_t max_level = 0;
++  uint64_t id_offset = 0;
++  for (const auto &provider : providers) {
++    auto iterator = provider->create_iterator();
++    if (!iterator) {
++      LOG_ERROR("Failed to create source provider iterator for bulk merge");
++      return IndexError_Runtime;
++    }
++    while (iterator->is_valid()) {
++      if (iterator->status() != 0) {
++        return iterator->status();
++      }
++      const uint64_t key = iterator->key();
++      if (iterator->status() != 0) {
++        return iterator->status();
++      }
++      if (filter(key + id_offset)) {
++        iterator->next();
++        continue;
++      }
++      const void *data = iterator->data();
++      if (iterator->status() != 0) {
++        return iterator->status();
++      }
++      if (!data) {
++        LOG_ERROR("Failed to read bulk source vector, key=%zu",
++                  static_cast<size_t>(key));
++        return IndexError_ReadData;
++      }
++      if (static_cast<size_t>(next_id) >= docs_hard_limit_) {
++        LOG_ERROR("Current docs %u exceed bulk hard limit", next_id);
++        return IndexError_IndexFull;
++      }
++      const level_t level = static_cast<level_t>(alg_->get_random_level());
++      int ret = entity_->add_vector_with_id(level, next_id, data);
++      if (ret != 0) {
++        LOG_ERROR("HNSW bulk add vector failed id=%u ret=%d", next_id, ret);
++        return ret;
++      }
++      levels.push_back(level);
++      if (entry == kInvalidNodeId || level > max_level) {
++        entry = next_id;
++        max_level = level;
++      }
++      ++next_id;
++      iterator->next();
++    }
++    if (iterator->status() != 0) {
++      return iterator->status();
++    }
++    id_offset += provider->count();
++  }
++  if (next_id == 0) {
++    return 0;
++  }
++  entity_->update_ep_and_level(entry, max_level);
++  const size_t extra_values_size =
++      metric_ ? metric_->extra_values_size_per_vector() : 0;
++  if (extra_values_size >= meta_.element_size()) {
++    LOG_ERROR("Invalid HNSW bulk vector layout, vector_size=%u extra=%zu",
++              meta_.element_size(), extra_values_size);
++    return IndexError_InvalidArgument;
++  }
++  HnswBulkGraphBuilder builder(*streamer_entity, metric_, meta_.dimension(),
++                               meta_.element_size(), extra_values_size,
++                               l0_max_neighbor_cnt_, upper_max_neighbor_cnt_,
++                               min_neighbor_cnt_, levels, entry, max_level,
++                               write_concurrency);
++  int ret = builder.build();
++  if (ret != 0) {
++    LOG_ERROR("HNSW bulk graph build failed ret=%d", ret);
++    return ret;
++  }
++  (*stats_.mutable_added_count()) += next_id;
++  return 0;
++}
++
++}  // namespace core
++}  // namespace zvec
+diff --git a/src/core/algorithm/hnsw/hnsw_streamer_entity.cc b/src/core/algorithm/hnsw/hnsw_streamer_entity.cc
+index f1a16b7..8acafee 100644
+--- a/src/core/algorithm/hnsw/hnsw_streamer_entity.cc
++++ b/src/core/algorithm/hnsw/hnsw_streamer_entity.cc
+@@ -89,29 +89,47 @@ int HnswStreamerEntity::cleanup() {
+   return 0;
+ }
+ 
+-int HnswStreamerEntity::update_neighbors(
+-    level_t level, node_id_t id,
+-    const std::vector<std::pair<node_id_t, dist_t>> &neighbors) {
+-  std::vector<char> buffer(neighbor_size_);
++int HnswStreamerEntity::update_neighbors_ids(level_t level, node_id_t id,
++                                             const node_id_t *ids,
++                                             size_t count) {
++  const size_t cap = level == 0 ? l0_neighbor_cnt() : upper_neighbor_cnt();
++  if (count > cap) {
++    LOG_ERROR("Write neighbor header overflow: level=%u count=%zu cap=%zu",
++              static_cast<unsigned>(level), count, cap);
++    return IndexError_InvalidArgument;
++  }
++  thread_local std::vector<char> buffer;
++  if (buffer.size() < neighbor_size_) {
++    buffer.resize(neighbor_size_);
++  }
+   NeighborsHeader *hd = reinterpret_cast<NeighborsHeader *>(buffer.data());
+-  hd->neighbor_cnt = neighbors.size();
+-  size_t i = 0;
+-  for (; i < neighbors.size(); ++i) {
+-    hd->neighbors[i] = neighbors[i].first;
++  hd->neighbor_cnt = static_cast<uint32_t>(count);
++  for (size_t i = 0; i < count; ++i) {
++    hd->neighbors[i] = ids[i];
+   }
+ 
+   auto loc = get_neighbor_chunk_loc(level, id);
+-  size_t size = reinterpret_cast<char *>(&hd->neighbors[i]) - buffer.data();
+-  size_t ret = loc.first->write(loc.second, hd, size);
++  const size_t size =
++      reinterpret_cast<char *>(&hd->neighbors[count]) - buffer.data();
++  const size_t ret = loc.first->write(loc.second, hd, size);
+   if (ailego_unlikely(ret != size)) {
+     LOG_ERROR("Write neighbor header failed, ret=%zu", ret);
+-
+     return IndexError_Runtime;
+   }
+-
+   return 0;
+ }
+ 
++int HnswStreamerEntity::update_neighbors(
++    level_t level, node_id_t id,
++    const std::vector<std::pair<node_id_t, dist_t>> &neighbors) {
++  thread_local std::vector<node_id_t> ids;
++  ids.resize(neighbors.size());
++  for (size_t i = 0; i < neighbors.size(); ++i) {
++    ids[i] = neighbors[i].first;
++  }
++  return update_neighbors_ids(level, id, ids.data(), ids.size());
++}
++
+ const Neighbors HnswStreamerEntity::get_neighbors(level_t level,
+                                                   node_id_t id) const {
+   size_t offset = 0UL;
+diff --git a/src/core/algorithm/hnsw/hnsw_streamer_entity.h b/src/core/algorithm/hnsw/hnsw_streamer_entity.h
+index 8cf09f2..abadff6 100644
+--- a/src/core/algorithm/hnsw/hnsw_streamer_entity.h
++++ b/src/core/algorithm/hnsw/hnsw_streamer_entity.h
+@@ -91,6 +91,11 @@ class HnswStreamerEntity : public HnswEntity {
+       level_t level, node_id_t id,
+       const std::vector<std::pair<node_id_t, dist_t>> &neighbors) override;
+ 
++  //! Write a neighbor id list directly (same slot layout as
++  //! update_neighbors). Used by offline bulk graph construction.
++  int update_neighbors_ids(level_t level, node_id_t id,
++                           const node_id_t *ids, size_t count);
++
+   //! Append neighbor_id to node id neighbors on level
+   //! Notice: the caller must be ensure the neighbors not full
+   void add_neighbor(level_t level, node_id_t id, uint32_t size,
+diff --git a/src/core/interface/index.cc b/src/core/interface/index.cc
+index 1a2c465..73637af 100644
+--- a/src/core/interface/index.cc
++++ b/src/core/interface/index.cc
+@@ -268,6 +268,40 @@ core::IndexProvider::Pointer Index::create_index_provider() const {
+   return streamer_->create_provider();
+ }
+ 
++bool Index::create_hnsw_bulk_provider(
++    const Index &source, const core::IndexMeta &target_meta,
++    core::IndexProvider::Pointer *provider) const {
++  if (!provider) {
++    return false;
++  }
++  provider->reset();
++  if (source.is_sparse_ || !source.streamer_ || source.turbo_quantizer_ ||
++      target_meta.meta_type() != core::IndexMeta::MT_DENSE) {
++    return false;
++  }
++  const auto &source_meta = source.streamer_->meta();
++  if (source_meta.meta_type() != target_meta.meta_type() ||
++      source_meta.data_type() != target_meta.data_type() ||
++      source_meta.dimension() != target_meta.dimension() ||
++      source_meta.unit_size() != target_meta.unit_size() ||
++      source_meta.element_size() != target_meta.element_size() ||
++      source_meta.extra_meta_size() != target_meta.extra_meta_size() ||
++      source_meta.metric_name() != target_meta.metric_name() ||
++      source_meta.converter_name() != target_meta.converter_name() ||
++      source_meta.reformer_name() != target_meta.reformer_name() ||
++      source_meta.quantizer_name() != target_meta.quantizer_name()) {
++    return false;
++  }
++  auto p = source.streamer_->create_provider();
++  if (!p || p->data_type() != source_meta.data_type() ||
++      p->dimension() != source_meta.dimension() ||
++      p->element_size() != source_meta.element_size()) {
++    return false;
++  }
++  *provider = std::move(p);
++  return true;
++}
++
+ int Index::parse_metric_name(const BaseIndexParam &param) {
+   std::string metric_name;
+   if (is_sparse_) {
+diff --git a/src/core/interface/index_param.cc b/src/core/interface/index_param.cc
+index 2418aed..b63d363 100644
+--- a/src/core/interface/index_param.cc
++++ b/src/core/interface/index_param.cc
+@@ -264,6 +264,9 @@ ailego::JsonObject HNSWIndexParam::serialize_to_json_object(
+     json_obj.set("use_contiguous_memory",
+                  ailego::JsonValue(use_contiguous_memory));
+   }
++  if (enable_bulk_build) {
++    json_obj.set("enable_bulk_build", ailego::JsonValue(enable_bulk_build));
++  }
+   return json_obj;
+ }
+ 
+@@ -335,6 +338,7 @@ bool HNSWIndexParam::deserialize_from_json_object(
+   DESERIALIZE_VALUE_FIELD(json_obj, m);
+   DESERIALIZE_VALUE_FIELD(json_obj, ef_construction);
+   DESERIALIZE_VALUE_FIELD(json_obj, use_contiguous_memory);
++  DESERIALIZE_VALUE_FIELD(json_obj, enable_bulk_build);
+ 
+   return true;
+ }
+diff --git a/src/core/interface/indexes/hnsw_index.cc b/src/core/interface/indexes/hnsw_index.cc
+index 3dd81f5..e82def8 100644
+--- a/src/core/interface/indexes/hnsw_index.cc
++++ b/src/core/interface/indexes/hnsw_index.cc
+@@ -12,6 +12,7 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
++#include <cstdlib>
+ #include <memory>
+ #include <string>
+ #include <turbo/quantizer/quantizer.h>
+@@ -322,4 +323,56 @@ int HNSWIndex::_get_coarse_search_topk(
+   return std::max(search_param->topk, hnsw_search_param->ef_search);
+ }
+ 
++
++int HNSWIndex::merge(const std::vector<Index::Pointer> &indexes,
++                     const IndexFilter &filter, const MergeOptions &options) {
++  if (indexes.empty()) {
++    return core::IndexError_Success;
++  }
++  bool enable_bulk_build = param_.enable_bulk_build;
++  if (!enable_bulk_build) {
++    const char *env = std::getenv("ZVEC_HNSW_BULK_BUILD");
++    enable_bulk_build = env && env[0] != '\0' && env[0] != '0';
++  }
++  if (!enable_bulk_build) {
++    return Index::merge(indexes, filter, options);
++  }
++  auto *hnsw_streamer = dynamic_cast<core::HnswStreamer *>(streamer_.get());
++  if (!hnsw_streamer || is_sparse_ || turbo_quantizer_ || !streamer_) {
++    return Index::merge(indexes, filter, options);
++  }
++  if (options.write_concurrency == 0) {
++    LOG_ERROR("Write concurrency must be greater than 0");
++    return core::IndexError_InvalidArgument;
++  }
++  const auto target_meta = streamer_->meta();
++  if (target_meta.meta_type() != core::IndexMeta::MT_DENSE ||
++      target_meta.metric_name() != "Cosine" ||
++      target_meta.data_type() != core::IndexMeta::DT_FP16 ||
++      target_meta.converter_name() != "CosineHalfFloatConverter" ||
++      target_meta.quantizer_name() != "") {
++    return Index::merge(indexes, filter, options);
++  }
++  std::vector<core::IndexProvider::Pointer> providers;
++  providers.reserve(indexes.size());
++  for (const auto &index : indexes) {
++    if (!index) {
++      return core::IndexError_InvalidArgument;
++    }
++    core::IndexProvider::Pointer provider;
++    if (!create_hnsw_bulk_provider(*index, target_meta, &provider)) {
++      LOG_INFO("HNSW bulk merge fallback: incompatible source layout");
++      return Index::merge(indexes, filter, options);
++    }
++    providers.push_back(std::move(provider));
++  }
++  int ret = hnsw_streamer->bulk_build_from_providers(
++      providers, filter, options.write_concurrency);
++  if (ret == core::IndexError_NotImplemented) {
++    LOG_INFO("HNSW bulk merge fallback: streamer not eligible");
++    return Index::merge(indexes, filter, options);
++  }
++  return ret;
++}
++
+ }  // namespace zvec::core_interface
+diff --git a/src/include/zvec/core/interface/index.h b/src/include/zvec/core/interface/index.h
+index b0f7341..cf04018 100644
+--- a/src/include/zvec/core/interface/index.h
++++ b/src/include/zvec/core/interface/index.h
+@@ -235,6 +235,13 @@ class ZVEC_CORE_API Index {
+   Index() = default;
+   int init(const BaseIndexParam &param);
+ 
++  //! Return a raw stored-vector provider for source when its streamer layout
++  //! and persisted encoding exactly match target_meta. Used by HNSW bulk
++  //! merge to avoid re-encoding compatible Flat/HNSW segment sources.
++  bool create_hnsw_bulk_provider(const Index &source,
++                                 const core::IndexMeta &target_meta,
++                                 core::IndexProvider::Pointer *provider) const;
++
+ 
+  protected:
+   int parse_metric_name(const BaseIndexParam &param);
+@@ -385,6 +392,10 @@ class ZVEC_CORE_API HNSWIndex : public Index {
+   //! unexpected type (e.g. the sparse branch).
+   std::string storage_mode() const;
+ 
++  int merge(const std::vector<Index::Pointer> &indexes,
++            const IndexFilter &filter,
++            const MergeOptions &options = {}) override;
++
+   int add_with_source(const VectorData &vector, uint32_t doc_id,
+                       const core::VectorSource &src) override;
+   int search_with_source(const VectorData &query,
+diff --git a/src/include/zvec/core/interface/index_param.h b/src/include/zvec/core/interface/index_param.h
+index 2f61466..7c40e01 100644
+--- a/src/include/zvec/core/interface/index_param.h
++++ b/src/include/zvec/core/interface/index_param.h
+@@ -411,6 +411,7 @@ struct ZVEC_CORE_API HNSWIndexParam : public BaseIndexParam {
+   int m = kDefaultHnswNeighborCnt;
+   int ef_construction = kDefaultHnswEfConstruction;
+   bool use_contiguous_memory = false;
++  bool enable_bulk_build = false;
+ 
+   // Optional provider of the original vectors used to build the graph,
+   // with their meta. Runtime only, not serialized.
+diff --git a/src/include/zvec/core/interface/index_param_builders.h b/src/include/zvec/core/interface/index_param_builders.h
+index 7d4cdaa..33d04db 100644
+--- a/src/include/zvec/core/interface/index_param_builders.h
++++ b/src/include/zvec/core/interface/index_param_builders.h
+@@ -179,6 +179,10 @@ class HNSWIndexParamBuilder
+     param->use_contiguous_memory = use_contiguous_memory;
+     return *this;
+   }
++  HNSWIndexParamBuilder &with_enable_bulk_build(bool enable_bulk_build) {
++    param->enable_bulk_build = enable_bulk_build;
++    return *this;
++  }
+   HNSWIndexParamBuilder &with_provider(core::IndexProvider::Pointer provider,
+                                        const core::IndexMeta &provider_meta) {
+     param->provider = std::move(provider);

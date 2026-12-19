@@ -1,5 +1,7 @@
 //! Script block extraction for HTML-like sources (extracted from code.rs).
 use super::*;
+use crate::domain::Range;
+use crate::utils::line_byte_offsets;
 
 #[derive(Debug)]
 pub(super) struct ScriptBlock<'source> {
@@ -27,13 +29,13 @@ pub(super) fn extract_script_blocks(
         let mut block_source = source.clone();
         block_source.formats = vec![block.format];
         block_source.text = std::borrow::Cow::Borrowed(block.text);
+        let _ = block.jsx;
         let block_fragments = extract_code(
             &block_source,
             ChunkOptions {
                 max_chunk_chars: Some(max_chars),
                 chunk_overlap_chars: Some(overlap_chars),
             },
-            block.jsx,
             profile,
         )?
         .fragments;
@@ -88,7 +90,11 @@ pub(super) fn find_script_blocks(value: &str) -> Vec<ScriptBlock<'_>> {
     blocks
 }
 
-pub(super) fn find_ascii_case_insensitive(haystack: &[u8], needle: &[u8], start: usize) -> Option<usize> {
+pub(super) fn find_ascii_case_insensitive(
+    haystack: &[u8],
+    needle: &[u8],
+    start: usize,
+) -> Option<usize> {
     haystack
         .get(start..)?
         .windows(needle.len())
@@ -158,4 +164,3 @@ pub(super) fn remap_script_block_entities(
         })
         .collect()
 }
-

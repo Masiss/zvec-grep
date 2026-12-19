@@ -1,6 +1,7 @@
 //! IndexStore construction, lookup/lock plumbing, and lifecycle.
 
 use super::*;
+use std::io::Write;
 
 impl IndexStore {
     /// Opens the common case: incremental writes, no maintenance configuration.
@@ -17,7 +18,13 @@ impl IndexStore {
     ) -> EngineResult<Self> {
         // Graph extraction and resolution are not enabled in this release.
         // Re-enabling graph indexing requires rebuilding any unmaintained graph.
-        Self::open_with_mode(options, false, maintenance_config, mode, StoreHooks::production())
+        Self::open_with_mode(
+            options,
+            false,
+            maintenance_config,
+            mode,
+            StoreHooks::production(),
+        )
     }
 
     /// Opens with injected hooks (see [`StoreHooks`]); production callers use
@@ -83,6 +90,20 @@ impl IndexStore {
         }
         let path = fs::canonicalize(home)
             .map_err(|error| io_error("locate index directory", home, &error))?;
+        if bulk_ingestion {
+            let mut entries = fs::read_dir(&path)
+                .map_err(|error| io_error("inspect fresh staging directory", &path, &error))?;
+            if entries
+                .next()
+                .transpose()
+                .map_err(|error| io_error("inspect fresh staging entry", &path, &error))?
+                .is_some()
+            {
+                return Err(EngineError::invalid_argument(
+                    "fresh staging requires an empty unpublished generation directory",
+                ));
+            }
+        }
         let mut registry = registry()?;
         if let Some(shared) = registry.get(&path).and_then(Weak::upgrade) {
             // The already-open store's hooks win; `hooks` applies only when
@@ -99,18 +120,42 @@ impl IndexStore {
             ));
         }
         let (mut lock, mut schema) = prepare_storage(&path, options.clone())?;
+        if bulk_ingestion {
+            // The workspace schema must be persisted before the marker: an
+            // empty generation with no schema is otherwise indistinguishable
+            // from an interrupted/foreign store during prepare_storage().
+            let marker = path.join(FRESH_STAGING_MARKER);
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&marker)
+                .map_err(|error| io_error("create fresh staging marker", &marker, &error))?;
+            file.write_all(b"fresh-staging-v1\n")
+                .and_then(|()| file.sync_all())
+                .map_err(|error| io_error("persist fresh staging marker", &marker, &error))?;
+            sync_directory(&path)?;
+        }
         let optimize_marker = path.join("optimize.pending");
         let needs_optimize = file_exists(&optimize_marker)?;
         let segment_max_docs = maintenance_config.as_ref().map_or_else(
             || MaintenanceConfig::default_for_new_index().segment_max_docs(),
             MaintenanceConfig::segment_max_docs,
         );
-        let tables = open_tables(&path, &schema, read_only, segment_max_docs, !bulk_ingestion, &hooks);
+        let staging_root = bulk_ingestion.then_some(path.as_path());
+        let tables = open_tables(
+            &path,
+            &schema,
+            read_only,
+            segment_max_docs,
+            !bulk_ingestion,
+            staging_root,
+            &hooks,
+        );
         let (files, directories, entities, fragments) = match tables {
             Err(error) if read_only && error.code() == WAL_RECOVERY_REQUIRED => {
                 // open_tables drops every partial native reader before recovery.
                 (lock, schema) = recover_wal(&path, options, lock)?;
-                open_tables(&path, &schema, true, segment_max_docs, true, &hooks)?
+                open_tables(&path, &schema, true, segment_max_docs, true, None, &hooks)?
             }
             result => result?,
         };
@@ -205,13 +250,17 @@ impl IndexStore {
             .ok_or_else(|| EngineError::resource_closed("workspace storage is closed"))
     }
 
-    pub(super) fn read<T>(&self, operation: impl FnOnce(&StoreState) -> EngineResult<T>) -> EngineResult<T> {
+    pub(super) fn read<T>(
+        &self,
+        operation: impl FnOnce(&StoreState) -> EngineResult<T>,
+    ) -> EngineResult<T> {
         let shared = self.shared()?;
         let lock_started = Instant::now();
         let state = lock_state(&shared)?;
-        shared.hooks.state_lock_wait.record(
-            u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-        );
+        shared
+            .hooks
+            .state_lock_wait
+            .record(u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX));
         assert_usable(&state)?;
         operation(&state)
     }
@@ -249,9 +298,10 @@ impl IndexStore {
         let shared = self.shared()?;
         let lock_started = Instant::now();
         let mut state = lock_state(&shared)?;
-        shared.hooks.state_lock_wait.record(
-            u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-        );
+        shared
+            .hooks
+            .state_lock_wait
+            .record(u64::try_from(lock_started.elapsed().as_nanos()).unwrap_or(u64::MAX));
         assert_usable(&state)?;
         if invalidate_trust && state.writes == 0 {
             // Invalidate before entering the operation: a native write can
@@ -337,25 +387,26 @@ impl IndexStore {
         }
         // Do not hold the lease lock while waiting: finalize_writes needs the
         // same lock to reacquire the state mutex and clear `optimizing`.
-        let shared = {
-            let lease = self
-                .shared
-                .lock()
-                .map_err(|_| EngineError::internal("storage lease lock was poisoned"))?;
-            lease.as_ref().cloned()
-        };
-        let Some(shared) = shared else {
-            return Ok(());
-        };
-        let mut state = lock_state(&shared)?;
-        // Native fragment maintenance may be outside the state lock. Wait for it
-        // before flushing or releasing the storage lease.
-        while state.maintenance.running {
-            drop(state);
-            std::thread::yield_now();
-            state = lock_state(&shared)?;
+        {
+            let shared = {
+                let lease = self
+                    .shared
+                    .lock()
+                    .map_err(|_| EngineError::internal("storage lease lock was poisoned"))?;
+                lease.as_ref().cloned()
+            };
+            let Some(shared) = shared else {
+                return Ok(());
+            };
+            let mut state = lock_state(&shared)?;
+            // Native fragment maintenance may be outside the state lock. Wait for it
+            // before flushing or releasing the storage lease.
+            while state.maintenance.running {
+                drop(state);
+                std::thread::yield_now();
+                state = lock_state(&shared)?;
+            }
         }
-        drop(state);
         // Serialize the final flush through the lease. A concurrent close may
         // have won the race; in that case it owns the flush.
         let mut lease = self
@@ -377,7 +428,10 @@ impl IndexStore {
         if state.maintenance.dirty != 0 || state.maintenance.needs_optimize {
             write_record(&state.maintenance.marker, b"")?;
         }
-        let flush_result = if state.writes == 0 && state.maintenance.dirty == 0 && !state.maintenance.needs_optimize {
+        let flush_result = if state.writes == 0
+            && state.maintenance.dirty == 0
+            && !state.maintenance.needs_optimize
+        {
             Ok(())
         } else {
             flush(&state)
@@ -390,24 +444,36 @@ impl IndexStore {
         #[cfg(not(feature = "graph"))]
         let graph_close: EngineResult<()> = Ok(());
         let result = flush_result.and(graph_close);
-        if result.is_ok() && !shared.read_only && (state.writes > 0 || state.maintenance.dirty != 0) {
-            // Collections are already open, so this is the cheap half of the
-            // probe (row reads plus the native handles the session just used).
-            // Only a session that could have changed storage re-records trust.
+        // Collections are already open, so this is the cheap half of the
+        // probe (row reads plus the native handles the session just used).
+        // Only a session that could have changed storage re-records trust.
+        // The record must be written after native collections are dropped:
+        // their destructors finalize files and can change the fingerprint.
+        let health_path = shared.path.clone();
+        let record_health = if result.is_ok()
+            && !shared.read_only
+            && (state.writes > 0 || state.maintenance.dirty != 0)
+        {
             let verified = state
                 .files
                 .list()
                 .and_then(|_| state.directories.load())
                 .and_then(|_| state.fragments.verify_storage());
             match verified {
-                Ok(()) => {
-                    if let Err(error) = crate::storage::health::write(&shared.path) {
-                        tracing::warn!(%error, "could not record verified storage state");
-                    }
-                }
+                Ok(()) => true,
                 Err(error) => {
                     tracing::warn!(%error, "storage did not verify after writing; no trust record");
+                    false
                 }
+            }
+        } else {
+            false
+        };
+        drop(state);
+        drop(shared);
+        if record_health {
+            if let Err(error) = crate::storage::health::write(&health_path) {
+                tracing::warn!(%error, "could not record verified storage state");
             }
         }
         result

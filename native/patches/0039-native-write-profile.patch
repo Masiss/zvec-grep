@@ -1,0 +1,805 @@
+diff --git a/src/binding/c/c_api.cc b/src/binding/c/c_api.cc
+index ad71e5b..453a2e5 100644
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -42,6 +42,7 @@
+ #include <zvec/db/reranker.h>
+ #include <zvec/db/schema.h>
+ #include <zvec/db/stats.h>
++#include "db/common/native_write_profile.h"
+ 
+ // Error checking macros - these preserve __LINE__ accuracy
+ // Simplified macro for setting error with automatic file/line/function info
+@@ -3232,6 +3233,8 @@ static zvec::Result<std::vector<zvec::Doc>> convert_zvec_docs_to_internal(
+ // so a validation failure leaves ownership with the caller.
+ static zvec::Result<std::vector<zvec::Doc>> convert_zvec_docs_owned(
+     zvec_doc_t **zvec_docs, size_t doc_count) {
++  zvec::native_write_profile::Timer profile_timer(
++      zvec::native_write_profile::Stage::kFfiDocConvert);
+   for (size_t i = 0; i < doc_count; ++i) {
+     if (!zvec_docs[i]) {
+       return tl::make_unexpected(zvec::Status::InvalidArgument(
+@@ -7440,6 +7443,8 @@ zvec_error_code_t zvec_collection_upsert_staging_owned(
+     return ZVEC_ERROR_INVALID_ARGUMENT;
+   }
+ 
++  zvec::native_write_profile::Timer profile_timer(
++      zvec::native_write_profile::Stage::kFfiStagingUpsert);
+   ZVEC_TRY_RETURN_ERROR(
+       "Exception in zvec_collection_upsert_staging_owned",
+       auto coll_ptr =
+@@ -7452,6 +7457,8 @@ zvec_error_code_t zvec_collection_upsert_staging_owned(
+       auto result = (*coll_ptr)->upsert_staging_owned(internal_docs);
+       zvec_error_code_t error_code = handle_expected_result(result);
+       if (error_code != ZVEC_OK) { return error_code; }
++      zvec::native_write_profile::Timer marshal_timer(
++          zvec::native_write_profile::Stage::kFfiResultMarshal);
+       return build_write_results(result.value(), results, result_count);)
+ }
+ 
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index ad3f557..5ce9f72 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -48,6 +48,7 @@
+ #include "db/common/file_helper.h"
+ #include "db/common/global_resource.h"
+ #include "db/common/native_timeline.h"
++#include "db/common/native_write_profile.h"
+ #include "db/common/profiler.h"
+ #include "db/common/typedef.h"
+ #include "db/common/utils.h"
+@@ -2157,6 +2158,11 @@ Status CollectionImpl::finish_staging() {
+ 
+ Result<WriteResults> CollectionImpl::write_staging_owned(
+     std::vector<Doc> &docs) {
++  native_write_profile::Timer total_timer(
++      native_write_profile::Stage::kStagingWriteTotal);
++  native_write_profile::add(native_write_profile::Counter::kStagingBatches);
++  native_write_profile::add(native_write_profile::Counter::kStagingDocs,
++                            docs.size());
+   if (!options_.fresh_staging_ || options_.enable_wal_ ||
+       options_.read_only_ || options_.staging_root_.empty() ||
+       !FileHelper::FileExists(fresh_staging_marker(options_.staging_root_))) {
+@@ -2166,9 +2172,13 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+   CHECK_DESTROY_RETURN_STATUS_EXPECTED(destroyed_, false);
+   CHECK_CLOSED_RETURN_STATUS_EXPECTED(closed_, false);
+   std::shared_lock schema_lock(schema_handle_mtx_);
+-  for (auto &doc : docs) {
+-    auto status = doc.validate_and_sanitize(schema_, false);
+-    CHECK_RETURN_STATUS_EXPECTED(status);
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kStagingValidate);
++    for (auto &doc : docs) {
++      auto status = doc.validate_and_sanitize(schema_, false);
++      CHECK_RETURN_STATUS_EXPECTED(status);
++    }
+   }
+   if (docs.size() > kMaxWriteBatchSize) {
+     return tl::make_unexpected(Status::InvalidArgument(
+@@ -2176,15 +2186,24 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+         kMaxWriteBatchSize));
+   }
+   std::unordered_set<std::string_view, TransparentStringHash> seen;
+-  seen.reserve(docs.size());
+-  for (const auto &doc : docs) {
+-    if (!seen.insert(std::string_view(doc.pk_ref())).second) {
+-      return tl::make_unexpected(Status::InvalidArgument(
+-          "duplicate primary key in fresh staging batch: ", doc.pk_ref()));
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kStagingDuplicateCheck);
++    seen.reserve(docs.size());
++    for (const auto &doc : docs) {
++      if (!seen.insert(std::string_view(doc.pk_ref())).second) {
++        return tl::make_unexpected(Status::InvalidArgument(
++            "duplicate primary key in fresh staging batch: ", doc.pk_ref()));
++      }
+     }
+   }
+ 
++  native_write_profile::Timer lock_wait_timer(
++      native_write_profile::Stage::kCollectionLockWait);
+   std::lock_guard write_lock(write_mtx_);
++  lock_wait_timer.finish();
++  native_write_profile::Timer lock_held_timer(
++      native_write_profile::Stage::kCollectionLockHeld);
+   if (staging_finishing_.load(std::memory_order_acquire) ||
+       staging_finished_.load(std::memory_order_acquire)) {
+     return tl::make_unexpected(Status::FailedPrecondition(
+@@ -2200,32 +2219,52 @@ Result<WriteResults> CollectionImpl::write_staging_owned(
+   // staged row. Batch-local duplicates remain invalid above.
+   std::vector<bool> replace_existing;
+   replace_existing.reserve(docs.size());
+-  for (const auto &doc : docs) {
+-    replace_existing.push_back(id_map_->has(doc.pk_ref()));
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kStagingIdPreflight);
++    for (const auto &doc : docs) {
++      replace_existing.push_back(id_map_->has(doc.pk_ref()));
++    }
+   }
+   WriteResults results;
+   results.reserve(docs.size());
+-  for (size_t i = 0; i < docs.size(); ++i) {
+-    auto &doc = docs[i];
+-    if (need_switch_to_new_segment()) {
+-      auto rolled_segment = writing_segment_;
+-      auto status = switch_to_new_segment_for_writing();
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kStagingDispatch);
++    for (size_t i = 0; i < docs.size(); ++i) {
++      auto &doc = docs[i];
++      if (need_switch_to_new_segment()) {
++        auto rolled_segment = writing_segment_;
++        native_write_profile::Timer rollover_timer(
++            native_write_profile::Stage::kSegmentRollover);
++        auto status = switch_to_new_segment_for_writing();
++        rollover_timer.finish();
++        if (!status.ok()) {
++          staging_failed_.store(true, std::memory_order_release);
++          return tl::make_unexpected(status);
++        }
++        native_write_profile::add(
++            native_write_profile::Counter::kSegmentRollovers);
++        enqueue_rollover_build(rolled_segment);
++      }
++      // Replacements are rare (e.g. a failed file retried within this fresh
++      // build). Keep the owned, insert-only fast path for new keys; the existing
++      // segment upsert handles prior keys and invalidates their old doc IDs.
++      Status status;
++      if (replace_existing[i]) {
++        native_write_profile::add(
++            native_write_profile::Counter::kReplacementDocs);
++        status = writing_segment_->upsert(doc);
++      } else {
++        native_write_profile::add(
++            native_write_profile::Counter::kOwnedInsertDocs);
++        status = writing_segment_->upsert_prechecked_owned(std::move(doc));
++      }
+       if (!status.ok()) {
+         staging_failed_.store(true, std::memory_order_release);
+-        return tl::make_unexpected(status);
+       }
+-      enqueue_rollover_build(rolled_segment);
+-    }
+-    // Replacements are rare (e.g. a failed file retried within this fresh
+-    // build). Keep the owned, insert-only fast path for new keys; the existing
+-    // segment upsert handles prior keys and invalidates their old doc IDs.
+-    auto status = replace_existing[i]
+-                      ? writing_segment_->upsert(doc)
+-                      : writing_segment_->upsert_prechecked_owned(std::move(doc));
+-    if (!status.ok()) {
+-      staging_failed_.store(true, std::memory_order_release);
++      results.push_back(status);
+     }
+-    results.push_back(status);
+   }
+   return results;
+ }
+diff --git a/src/db/common/native_write_profile.h b/src/db/common/native_write_profile.h
+new file mode 100644
+index 0000000..9f75695
+--- /dev/null
++++ b/src/db/common/native_write_profile.h
+@@ -0,0 +1,314 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#pragma once
++
++#include <array>
++#include <atomic>
++#include <cstddef>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++
++#if defined(__linux__)
++#include <time.h>
++
++namespace zvec::native_write_profile {
++
++enum class Stage : std::size_t {
++  kFfiStagingUpsert,
++  kFfiDocConvert,
++  kFfiResultMarshal,
++  kStagingWriteTotal,
++  kStagingValidate,
++  kStagingDuplicateCheck,
++  kCollectionLockWait,
++  kCollectionLockHeld,
++  kStagingIdPreflight,
++  kStagingDispatch,
++  kSegmentLockWait,
++  kSegmentOwnedUpsert,
++  kSegmentExistingUpsert,
++  kFingerprint,
++  kSegmentInternalInsert,
++  kIdMap,
++  kScalarInsert,
++  kFtsInsert,
++  kVectorInsert,
++  kForwardAppend,
++  kSegmentBlockFlush,
++  kSegmentRollover,
++  kForwardArrowBuild,
++  kForwardArrowWrite,
++  kFtsSpill,
++  kFtsFinish,
++  kCount,
++};
++
++enum class Counter : std::size_t {
++  kStagingBatches,
++  kStagingDocs,
++  kOwnedInsertDocs,
++  kReplacementDocs,
++  kSegmentRollovers,
++  kSegmentBlockFlushAttempts,
++  kForwardAppendedRows,
++  kForwardAppendedDocMemoryBytes,
++  kForwardEvictedBatches,
++  kForwardEvictedRows,
++  kForwardEvictedRecordBatchBytes,
++  kFtsSpillCalls,
++  kFtsSpillBytes,
++  kFtsFinishMemoryIndexers,
++  kFtsFinishSpillIndexers,
++  kFtsFinishEmptyFinalBuffer,
++  kFtsSpillRuns,
++  kFtsFinalBufferEstimatedBytes,
++  kFtsMergeBytesRead,
++  kCount,
++};
++
++inline constexpr std::array<const char *,
++                            static_cast<std::size_t>(Stage::kCount)>
++    kStageNames = {"ffi_staging_upsert",
++                   "ffi_doc_convert",
++                   "ffi_result_marshal",
++                   "staging_write_total",
++                   "staging_validate",
++                   "staging_duplicate_check",
++                   "collection_lock_wait",
++                   "collection_lock_held",
++                   "staging_id_preflight",
++                   "staging_dispatch",
++                   "segment_lock_wait",
++                   "segment_owned_upsert",
++                   "segment_existing_upsert",
++                   "fingerprint",
++                   "segment_internal_insert",
++                   "id_map",
++                   "scalar_insert",
++                   "fts_insert",
++                   "vector_insert",
++                   "forward_append",
++                   "segment_block_flush",
++                   "segment_rollover",
++                   "forward_arrow_build",
++                   "forward_arrow_write",
++                   "fts_spill",
++                   "fts_finish"};
++
++inline constexpr std::array<const char *,
++                            static_cast<std::size_t>(Counter::kCount)>
++    kCounterNames = {"staging_batches",
++                     "staging_docs",
++                     "owned_insert_docs",
++                     "replacement_docs",
++                     "segment_rollovers",
++                     "segment_block_flush_attempts",
++                     "forward_appended_rows",
++                     "forward_appended_doc_memory_bytes",
++                     "forward_evicted_batches",
++                     "forward_evicted_rows",
++                     "forward_evicted_record_batch_bytes",
++                     "fts_spill_calls",
++                     "fts_spill_bytes",
++                     "fts_finish_memory_indexers",
++                     "fts_finish_spill_indexers",
++                     "fts_finish_empty_final_buffer",
++                     "fts_spill_runs",
++                     "fts_final_buffer_estimated_bytes",
++                     "fts_merge_bytes_read"};
++
++struct StageStats {
++  std::atomic<std::uint64_t> calls{0};
++  std::atomic<std::uint64_t> wall_ns{0};
++  std::atomic<std::uint64_t> thread_cpu_ns{0};
++};
++
++struct CounterStats {
++  std::atomic<std::uint64_t> value{0};
++};
++
++struct ProfileState {
++  std::array<StageStats, static_cast<std::size_t>(Stage::kCount)> stages{};
++  std::array<CounterStats, static_cast<std::size_t>(Counter::kCount)>
++      counters{};
++};
++
++inline ProfileState &state() noexcept {
++  // ProfileState has no destructor side effects, so it remains readable from
++  // the process-exit reporter after native application objects are destroyed.
++  static ProfileState profile;
++  return profile;
++}
++
++inline std::uint64_t clock_ns(clockid_t clock_id) noexcept {
++  struct timespec ts{};
++  if (::clock_gettime(clock_id, &ts) != 0) {
++    return 0;
++  }
++  return static_cast<std::uint64_t>(ts.tv_sec) * 1'000'000'000ULL +
++         static_cast<std::uint64_t>(ts.tv_nsec);
++}
++
++inline void emit_summary() noexcept {
++  auto &profile = state();
++  std::fprintf(stderr, "NATIVE_WRITE_PROFILE version=1\n");
++  for (std::size_t i = 0; i < profile.stages.size(); ++i) {
++    const auto calls = profile.stages[i].calls.load(std::memory_order_relaxed);
++    const auto wall_ns =
++        profile.stages[i].wall_ns.load(std::memory_order_relaxed);
++    const auto cpu_ns =
++        profile.stages[i].thread_cpu_ns.load(std::memory_order_relaxed);
++    std::fprintf(stderr,
++                 "NATIVE_WRITE_PROFILE stage=%s calls=%llu wall_ns=%llu "
++                 "thread_cpu_ns=%llu\n",
++                 kStageNames[i], static_cast<unsigned long long>(calls),
++                 static_cast<unsigned long long>(wall_ns),
++                 static_cast<unsigned long long>(cpu_ns));
++  }
++  for (std::size_t i = 0; i < profile.counters.size(); ++i) {
++    std::fprintf(stderr, "NATIVE_WRITE_PROFILE counter=%s value=%llu\n",
++                 kCounterNames[i],
++                 static_cast<unsigned long long>(profile.counters[i].value.load(
++                     std::memory_order_relaxed)));
++  }
++  std::fflush(stderr);
++}
++
++inline bool enabled() noexcept {
++  static const bool value = []() noexcept {
++    const char *setting = std::getenv("M4_NATIVE_WRITE_PROFILE");
++    const bool on =
++        setting != nullptr && setting[0] == '1' && setting[1] == '\0';
++    if (on) {
++      std::atexit(&emit_summary);
++    }
++    return on;
++  }();
++  return value;
++}
++
++class Timer {
++ public:
++  explicit Timer(Stage stage) noexcept : stage_(stage), active_(enabled()) {
++    if (active_) {
++      wall_start_ = clock_ns(CLOCK_MONOTONIC);
++      cpu_start_ = clock_ns(CLOCK_THREAD_CPUTIME_ID);
++    }
++  }
++
++  Timer(const Timer &) = delete;
++  Timer &operator=(const Timer &) = delete;
++
++  ~Timer() {
++    finish();
++  }
++
++  void finish() noexcept {
++    if (!active_) {
++      return;
++    }
++    const auto wall_end = clock_ns(CLOCK_MONOTONIC);
++    const auto cpu_end = clock_ns(CLOCK_THREAD_CPUTIME_ID);
++    auto &stats = state().stages[static_cast<std::size_t>(stage_)];
++    stats.calls.fetch_add(1, std::memory_order_relaxed);
++    if (wall_end >= wall_start_) {
++      stats.wall_ns.fetch_add(wall_end - wall_start_,
++                              std::memory_order_relaxed);
++    }
++    if (cpu_end >= cpu_start_) {
++      stats.thread_cpu_ns.fetch_add(cpu_end - cpu_start_,
++                                    std::memory_order_relaxed);
++    }
++    active_ = false;
++  }
++
++ private:
++  Stage stage_;
++  bool active_{false};
++  std::uint64_t wall_start_{0};
++  std::uint64_t cpu_start_{0};
++};
++
++inline void add(Counter counter, std::uint64_t value = 1) noexcept {
++  if (!enabled() || value == 0) {
++    return;
++  }
++  state().counters[static_cast<std::size_t>(counter)].value.fetch_add(
++      value, std::memory_order_relaxed);
++}
++
++}  // namespace zvec::native_write_profile
++#else
++namespace zvec::native_write_profile {
++enum class Stage : std::size_t {
++  kFfiStagingUpsert,
++  kFfiDocConvert,
++  kFfiResultMarshal,
++  kStagingWriteTotal,
++  kStagingValidate,
++  kStagingDuplicateCheck,
++  kCollectionLockWait,
++  kCollectionLockHeld,
++  kStagingIdPreflight,
++  kStagingDispatch,
++  kSegmentLockWait,
++  kSegmentOwnedUpsert,
++  kSegmentExistingUpsert,
++  kFingerprint,
++  kSegmentInternalInsert,
++  kIdMap,
++  kScalarInsert,
++  kFtsInsert,
++  kVectorInsert,
++  kForwardAppend,
++  kSegmentBlockFlush,
++  kSegmentRollover,
++  kForwardArrowBuild,
++  kForwardArrowWrite,
++  kFtsSpill,
++  kFtsFinish
++};
++enum class Counter : std::size_t {
++  kStagingBatches,
++  kStagingDocs,
++  kOwnedInsertDocs,
++  kReplacementDocs,
++  kSegmentRollovers,
++  kSegmentBlockFlushAttempts,
++  kForwardAppendedRows,
++  kForwardAppendedDocMemoryBytes,
++  kForwardEvictedBatches,
++  kForwardEvictedRows,
++  kForwardEvictedRecordBatchBytes,
++  kFtsSpillCalls,
++  kFtsSpillBytes,
++  kFtsFinishMemoryIndexers,
++  kFtsFinishSpillIndexers,
++  kFtsFinishEmptyFinalBuffer,
++  kFtsSpillRuns,
++  kFtsFinalBufferEstimatedBytes,
++  kFtsMergeBytesRead
++};
++class Timer {
++ public:
++  explicit Timer(Stage) noexcept {}
++  void finish() noexcept {}
++};
++inline bool enabled() noexcept {
++  return false;
++}
++inline void add(Counter, std::uint64_t = 1) noexcept {}
++}  // namespace zvec::native_write_profile
++#endif
+diff --git a/src/db/index/column/fts_column/fts_column_indexer.cc b/src/db/index/column/fts_column/fts_column_indexer.cc
+index 236dcc0..90a045c 100644
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -27,6 +27,7 @@
+ #include <zvec/ailego/logger/logger.h>
+ #include <zvec/db/status.h>
+ #include "db/common/constants.h"
++#include "db/common/native_write_profile.h"
+ #include "db/common/typedef.h"
+ #include "iterator/fts_candidate_iterator.h"
+ #include "iterator/fts_conjunction_iterator.h"
+@@ -922,6 +923,9 @@ Result<void> FtsColumnIndexer::bulk_spill() {
+   if (bulk_terms_.empty()) {
+     return {};
+   }
++  native_write_profile::Timer timer(
++      native_write_profile::Stage::kFtsSpill);
++  native_write_profile::add(native_write_profile::Counter::kFtsSpillCalls);
+   std::error_code ec;
+   std::filesystem::create_directories(bulk_spill_dir_, ec);
+   if (ec) {
+@@ -1011,7 +1015,11 @@ Result<void> FtsColumnIndexer::bulk_spill() {
+   }
+   if (spill_end > 0) {
+     bulk_spill_bytes_written_ += static_cast<uint64_t>(spill_end);
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsSpillBytes,
++        static_cast<uint64_t>(spill_end));
+   }
++  native_write_profile::add(native_write_profile::Counter::kFtsSpillRuns);
+   bulk_runs_.push_back(run_path);
+   bulk_terms_.clear();
+   bulk_positions_.clear();
+@@ -1023,11 +1031,16 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+   if (bulk_finished_) {
+     return {};
+   }
++  native_write_profile::Timer finish_timer(
++      native_write_profile::Stage::kFtsFinish);
+   if (!ctx_ || !postings_cf_ || !positions_cf_ || !stat_cf_ || !scorer_) {
+     return tl::make_unexpected(Status::InternalError(
+         "FtsColumnIndexer bulk_finish: not opened. field=", field_name_));
+   }
+   const uint64_t final_buffer_bytes = bulk_est_bytes_;
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsFinalBufferEstimatedBytes,
++      final_buffer_bytes);
+   bool merge_final_in_memory = !bulk_terms_.empty() &&
+       bulk_terms_.size() <= kBulkMergePointerBytes / sizeof(const std::string *);
+   if (merge_final_in_memory) {
+@@ -1047,6 +1060,16 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+       }
+     }
+   }
++  if (merge_final_in_memory) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsFinishMemoryIndexers);
++  } else if (!bulk_terms_.empty()) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsFinishSpillIndexers);
++  } else {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsFinishEmptyFinalBuffer);
++  }
+   if (!bulk_terms_.empty() && !merge_final_in_memory) {
+     auto spill_ret = bulk_spill();
+     if (!spill_ret.has_value()) {
+@@ -1369,6 +1392,9 @@ Result<void> FtsColumnIndexer::bulk_finish() {
+     }
+   }
+   bulk_merge_bytes_read_ += merge_bytes_read;
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsMergeBytesRead,
++      merge_bytes_read);
+   if (!merge_ok) {
+     // Readers were all closed and nulled above; nothing left to clean up.
+     return tl::make_unexpected(Status::InternalError(
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index b12f990..ebd1008 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -44,6 +44,7 @@
+ #include "core/algorithm/hnsw_rabitq/rabitq_params.h"
+ #endif
+ #include "db/common/constants.h"
++#include "db/common/native_write_profile.h"
+ #include "db/common/file_helper.h"
+ #include "db/common/global_resource.h"
+ #include "db/common/typedef.h"
+@@ -1117,10 +1118,16 @@ Status SegmentImpl::insert_vector_indexer(Doc &doc) {
+ }
+ 
+ Status SegmentImpl::internal_insert(Doc &doc, bool move_to_forward_store) {
++  native_write_profile::Timer total_timer(
++      native_write_profile::Stage::kSegmentInternalInsert);
+   uint64_t g_doc_id = doc_id_allocator_.fetch_add(1);
+   doc.set_doc_id(g_doc_id);
+ 
+   if (ready_for_dump_block()) {
++    native_write_profile::add(
++        native_write_profile::Counter::kSegmentBlockFlushAttempts);
++    native_write_profile::Timer flush_timer(
++        native_write_profile::Stage::kSegmentBlockFlush);
+     auto s = flush_locked();
+     CHECK_RETURN_STATUS(s);
+   }
+@@ -1132,32 +1139,51 @@ Status SegmentImpl::internal_insert(Doc &doc, bool move_to_forward_store) {
+   }
+ 
+   // write idmap
+-  auto s = id_map_->upsert(doc.pk_ref(), g_doc_id);
++  Status s;
++  {
++    native_write_profile::Timer timer(native_write_profile::Stage::kIdMap);
++    s = id_map_->upsert(doc.pk_ref(), g_doc_id);
++  }
+   CHECK_RETURN_STATUS(s);
+ 
+   // Ordinary writes preserve forward-before-index error ordering. The
+   // disposable fresh-staging path appends the owned Doc only after all indexers
+   // consumed it; any later forward failure invalidates the entire stage.
+   if (!move_to_forward_store) {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kForwardAppend);
+     s = memory_store_->insert(doc);
+     CHECK_RETURN_STATUS(s);
+   }
+ 
+   // write scalar index
+-  s = insert_scalar_indexer(doc);
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kScalarInsert);
++    s = insert_scalar_indexer(doc);
++  }
+   if (!s.ok() && s.code() != StatusCode::ALREADY_EXISTS) {
+     return s;
+   }
+   // write FTS index
+-  s = insert_fts_indexer(doc);
++  {
++    native_write_profile::Timer timer(native_write_profile::Stage::kFtsInsert);
++    s = insert_fts_indexer(doc);
++  }
+   CHECK_RETURN_STATUS(s);
+   // write vector index
+-  s = insert_vector_indexer(doc);
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kVectorInsert);
++    s = insert_vector_indexer(doc);
++  }
+   if (!s.ok() && s != Status::AlreadyExists()) {
+     return s;
+   }
+ 
+   if (move_to_forward_store) {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kForwardAppend);
+     s = memory_store_->insert(std::move(doc));
+     CHECK_RETURN_STATUS(s);
+   }
+@@ -1233,10 +1259,20 @@ Status SegmentImpl::update(Doc &doc) {
+ }
+ 
+ Status SegmentImpl::upsert(Doc &doc) {
++  native_write_profile::Timer upsert_timer(
++      native_write_profile::Stage::kSegmentExistingUpsert);
++  native_write_profile::Timer lock_wait_timer(
++      native_write_profile::Stage::kSegmentLockWait);
+   std::lock_guard lock(seg_mtx_);
++  lock_wait_timer.finish();
+ 
+   doc.set_operator(Operator::UPSERT);
+-  auto fingerprint_status = prepare_doc_fingerprint(doc);
++  Status fingerprint_status;
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kFingerprint);
++    fingerprint_status = prepare_doc_fingerprint(doc);
++  }
+   CHECK_RETURN_STATUS(fingerprint_status);
+ 
+   // append WAL
+@@ -1264,13 +1300,23 @@ Status SegmentImpl::upsert_prechecked(Doc &doc) {
+ }
+ 
+ Status SegmentImpl::upsert_prechecked_owned(Doc &&doc) {
++  native_write_profile::Timer upsert_timer(
++      native_write_profile::Stage::kSegmentOwnedUpsert);
++  native_write_profile::Timer lock_wait_timer(
++      native_write_profile::Stage::kSegmentLockWait);
+   std::lock_guard lock(seg_mtx_);
++  lock_wait_timer.finish();
+   if (!options_.fresh_staging_ || options_.enable_wal_) {
+     return Status::FailedPrecondition(
+         "owned prechecked upsert requires a WAL-free fresh staging segment");
+   }
+   doc.set_operator(Operator::UPSERT);
+-  auto fingerprint_status = prepare_doc_fingerprint(doc);
++  Status fingerprint_status;
++  {
++    native_write_profile::Timer timer(
++        native_write_profile::Stage::kFingerprint);
++    fingerprint_status = prepare_doc_fingerprint(doc);
++  }
+   CHECK_RETURN_STATUS(fingerprint_status);
+   return internal_insert(doc, true);
+ }
+diff --git a/src/db/index/storage/memory_forward_store.cc b/src/db/index/storage/memory_forward_store.cc
+index 897feea..45f8164 100644
+--- a/src/db/index/storage/memory_forward_store.cc
++++ b/src/db/index/storage/memory_forward_store.cc
+@@ -27,6 +27,7 @@
+ #include <arrow/util/async_generator.h>
+ #include <zvec/ailego/logger/logger.h>
+ #include "db/common/constants.h"
++#include "db/common/native_write_profile.h"
+ #include "db/index/storage/base_forward_store.h"
+ 
+ 
+@@ -137,6 +138,10 @@ Status MemForwardStore::insert(Doc &&doc) {
+ Status MemForwardStore::insert_impl(Doc &&doc) {
+   std::lock_guard lock(cache_mtx_);
+   const auto doc_bytes = doc.memory_usage();
++  native_write_profile::add(
++      native_write_profile::Counter::kForwardAppendedRows);
++  native_write_profile::add(
++      native_write_profile::Counter::kForwardAppendedDocMemoryBytes, doc_bytes);
+   cache_.emplace_back(std::move(doc));
+   num_rows_++;
+   total_cache_bytes_ = total_cache_bytes_ + (uint32_t)doc_bytes;
+@@ -144,16 +149,21 @@ Status MemForwardStore::insert_impl(Doc &&doc) {
+     return Status::OK();
+   }
+   // Flush cache when it reaches max size
+-  auto rb_builder = create_builder();
+-  auto status = convert_to_builder(rb_builder);
+-  if (!status.ok()) {
+-    return Status::InternalError("convertToBuilder error: ", status.ToString());
+-  }
+-  auto result = rb_builder->Flush(false);
+-  if (!result.ok()) {
+-    return Status::InternalError("flush error: ", result.status().ToString());
++  RecordBatchPtr batch;
++  {
++    native_write_profile::Timer build_timer(
++        native_write_profile::Stage::kForwardArrowBuild);
++    auto rb_builder = create_builder();
++    auto status = convert_to_builder(rb_builder);
++    if (!status.ok()) {
++      return Status::InternalError("convertToBuilder error: ", status.ToString());
++    }
++    auto result = rb_builder->Flush(false);
++    if (!result.ok()) {
++      return Status::InternalError("flush error: ", result.status().ToString());
++    }
++    batch = result.ValueOrDie();
+   }
+-  auto batch = result.ValueOrDie();
+   if (bulk_mode_) {
+     // Streamed straight to the block file and evicted: in a fresh build the
+     // in-memory copy has no reader before the persist store opens the file.
+@@ -369,7 +379,10 @@ Status MemForwardStore::append_cache_batch_locked() {
+         "forward store writer not open, cannot flush [", path_, "]");
+   }
+ 
++  native_write_profile::Timer build_timer(
++      native_write_profile::Stage::kForwardArrowBuild);
+   auto result = convert_to_record_batch();
++  build_timer.finish();
+   if (!result.ok()) {
+     return Status::InternalError("failed to convert cache to RecordBatch: ",
+                                  result.status().ToString());
+@@ -396,14 +409,26 @@ Status MemForwardStore::write_and_evict_batch(const RecordBatchPtr &batch) {
+     return Status::InternalError(
+         "forward store writer not open, cannot stream bulk batch");
+   }
++  native_write_profile::Timer write_timer(
++      native_write_profile::Stage::kForwardArrowWrite);
+   auto status = writer_->write(*batch);
++  write_timer.finish();
+   if (!status.ok()) {
+     return Status::InternalError("failed to write bulk RecordBatch to file: ",
+                                   status.ToString());
+   }
+   flushed_batches_++;
+   evicted_rows_ += batch->num_rows();
+-  total_rb_bytes_ = total_rb_bytes_ + (uint32_t)MemorySize(*batch);
++  const auto batch_bytes = MemorySize(*batch);
++  total_rb_bytes_ = total_rb_bytes_ + (uint32_t)batch_bytes;
++  native_write_profile::add(
++      native_write_profile::Counter::kForwardEvictedBatches);
++  native_write_profile::add(
++      native_write_profile::Counter::kForwardEvictedRows,
++      static_cast<std::uint64_t>(batch->num_rows()));
++  native_write_profile::add(
++      native_write_profile::Counter::kForwardEvictedRecordBatchBytes,
++      static_cast<std::uint64_t>(batch_bytes));
+   return Status::OK();
+ }
+ 

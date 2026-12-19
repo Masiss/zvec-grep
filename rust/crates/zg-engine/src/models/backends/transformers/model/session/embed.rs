@@ -48,7 +48,9 @@ pub(in crate::models::backends::transformers::model) fn embed_batch(
     }
 }
 
-pub(in crate::models::backends::transformers::model) fn merge_prepared_batches(batches: &[&PreparedBatch]) -> Result<PreparedBatch, ModelError> {
+pub(in crate::models::backends::transformers::model) fn merge_prepared_batches(
+    batches: &[&PreparedBatch],
+) -> Result<PreparedBatch, ModelError> {
     let sequence_length = batches
         .iter()
         .map(|batch| batch.sequence_length)
@@ -186,7 +188,10 @@ pub(in crate::models::backends::transformers::model) fn complete_coreml_batch(
     }
 }
 
-pub(in crate::models::backends::transformers::model) fn complete_coreml_request(request: &CoreMlBatchRequest, result: Result<EmbeddingResult, String>) {
+pub(in crate::models::backends::transformers::model) fn complete_coreml_request(
+    request: &CoreMlBatchRequest,
+    result: Result<EmbeddingResult, String>,
+) {
     *lock_std_mutex(&request.result) = Some(result);
     request.changed.notify_one();
 }
@@ -481,7 +486,10 @@ pub(super) fn invalid_tensor(entry: TransformersConfig, shape: &[i64]) -> ModelE
     )
 }
 
-pub(super) fn tokenization_error(entry: TransformersConfig, cause: impl std::fmt::Display) -> ModelError {
+pub(super) fn tokenization_error(
+    entry: TransformersConfig,
+    cause: impl std::fmt::Display,
+) -> ModelError {
     ModelError::new(
         crate::EngineError::INTERNAL,
         "Transformers tokenization failed",
@@ -490,7 +498,9 @@ pub(super) fn tokenization_error(entry: TransformersConfig, cause: impl std::fmt
     .with_cause(cause)
 }
 
-pub(in crate::models::backends::transformers::model) fn check_cancelled(signal: Option<&CancellationToken>) -> Result<(), ModelError> {
+pub(in crate::models::backends::transformers::model) fn check_cancelled(
+    signal: Option<&CancellationToken>,
+) -> Result<(), ModelError> {
     if signal.is_some_and(CancellationToken::is_cancelled) {
         return Err(ModelError::cancelled(
             "Transformers embedding was cancelled",
@@ -499,15 +509,21 @@ pub(in crate::models::backends::transformers::model) fn check_cancelled(signal: 
     Ok(())
 }
 
-pub(in crate::models::backends::transformers::model) fn lock_session(session: &StdMutex<Session>) -> StdMutexGuard<'_, Session> {
+pub(in crate::models::backends::transformers::model) fn lock_session(
+    session: &StdMutex<Session>,
+) -> StdMutexGuard<'_, Session> {
     lock_std_mutex(session)
 }
 
-pub(in crate::models::backends::transformers::model) fn lock_std_mutex<T>(mutex: &StdMutex<T>) -> StdMutexGuard<'_, T> {
+pub(in crate::models::backends::transformers::model) fn lock_std_mutex<T>(
+    mutex: &StdMutex<T>,
+) -> StdMutexGuard<'_, T> {
     crate::utils::lock_mutex(&mutex)
 }
 
-pub(in crate::models::backends::transformers::model) fn onnx_artifact(dtype: &str) -> Result<&'static str, ModelError> {
+pub(in crate::models::backends::transformers::model) fn onnx_artifact(
+    dtype: &str,
+) -> Result<&'static str, ModelError> {
     match dtype {
         "fp32" => Ok("onnx/model.onnx"),
         "q8" => Ok("onnx/model_quantized.onnx"),
@@ -517,4 +533,3 @@ pub(in crate::models::backends::transformers::model) fn onnx_artifact(dtype: &st
         ))),
     }
 }
-

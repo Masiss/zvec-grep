@@ -1,19 +1,20 @@
 //! Foreground and background index submission and refresh reconciliation.
 
-use std::{
-    sync::{Arc, atomic::Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 use zg_engine::{
     EngineError,
-    api::index::{IndexOptions, options::{ScanRulesUpdate, WorkspaceChange as IndexChange}},
+    api::index::{
+        IndexOptions,
+        options::{ScanRulesUpdate, WorkspaceChange as IndexChange},
+    },
 };
 
 use super::{
-    DetachedCompletion, RuntimeIndexSubmission, WorkspaceRuntimeError,
-    canonical_root, index_template,
+    DetachedCompletion, RuntimeIndexSubmission, WorkspaceRuntimeError, canonical_root,
+    index_template,
     lifecycle::RuntimeActivity,
     observability::{lifecycle_profiler, record_watcher_batch},
     search::ensure_refresh_succeeded,

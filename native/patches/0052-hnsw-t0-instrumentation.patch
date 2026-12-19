@@ -1,0 +1,406 @@
+--- /dev/null
++++ b/src/core/algorithm/hnsw/hnsw_t0.h
+@@ -0,0 +1,192 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#pragma once
++
++// T0 instrumentation (HNSW improvement plan B1). Measurement-only code must
++// be compiled with -DZVEC_HNSW_T0; without it every hook is an inline no-op.
++#include <cstdint>
++#include <cstdio>
++#include <ctime>
++#include <memory>
++#include <mutex>
++#include <sstream>
++#include <string>
++#include <vector>
++#include <zvec/ailego/logger/logger.h>
++
++namespace zvec {
++namespace core {
++namespace hnsw_t0 {
++
++enum Stage : uint32_t {
++  kSearch = 0,
++  kSelect = 1,
++  kPruneForward = 2,
++  kReverseCenter = 3,
++  kReversePairwise = 4,
++  kUnstaged = 5,
++  kStageCount = 6
++};
++
++#ifdef ZVEC_HNSW_T0
++
++struct Counters {
++  uint64_t pairs[kStageCount]{};
++  uint64_t fetches[kStageCount]{};
++  uint64_t batch_calls[kStageCount]{};
++  uint64_t stage_ns[kStageCount]{};
++  uint64_t stage_entries[kStageCount]{};
++};
++
++inline const char *stage_name(Stage s) {
++  switch (s) {
++    case kSearch: return "search";
++    case kSelect: return "select";
++    case kPruneForward: return "prune_forward";
++    case kReverseCenter: return "reverse_center";
++    case kReversePairwise: return "reverse_pairwise";
++    case kUnstaged: return "unstaged";
++    default: return "unknown";
++  }
++}
++
++inline std::mutex &registry_mutex() {
++  static std::mutex m;
++  return m;
++}
++inline std::vector<std::shared_ptr<Counters>> &registry() {
++  static std::vector<std::shared_ptr<Counters>> r;
++  return r;
++}
++inline Counters &counters() {
++  thread_local std::shared_ptr<Counters> own;
++  if (!own) {
++    own = std::make_shared<Counters>();
++    std::lock_guard<std::mutex> lk(registry_mutex());
++    registry().push_back(own);
++  }
++  return *own;
++}
++inline thread_local Stage current_stage = kUnstaged;
++inline thread_local timespec stage_start{};
++
++inline void read_thread_clock(timespec *ts) {
++  clock_gettime(CLOCK_THREAD_CPUTIME_ID, ts);
++}
++inline uint64_t elapsed_ns(const timespec &a, const timespec &b) {
++  if (b.tv_sec < a.tv_sec ||
++      (b.tv_sec == a.tv_sec && b.tv_nsec < a.tv_nsec)) {
++    return 0;
++  }
++  return static_cast<uint64_t>(b.tv_sec - a.tv_sec) * 1000000000ULL +
++         static_cast<uint64_t>(b.tv_nsec - a.tv_nsec);
++}
++
++struct StageScope {
++  Stage prev{};
++  bool active{false};
++  explicit StageScope(Stage s) {
++    if (current_stage == s) {
++      return;  // Avoid double attribution for nested same-stage helpers.
++    }
++    timespec now;
++    read_thread_clock(&now);
++    prev = current_stage;
++    if (prev != kUnstaged) {
++      counters().stage_ns[prev] += elapsed_ns(stage_start, now);
++    }
++    current_stage = s;
++    counters().stage_entries[s] += 1;
++    stage_start = now;
++    active = true;
++  }
++  ~StageScope() {
++    if (!active) {
++      return;
++    }
++    timespec now;
++    read_thread_clock(&now);
++    counters().stage_ns[current_stage] += elapsed_ns(stage_start, now);
++    current_stage = prev;
++    stage_start = now;
++  }
++};
++
++inline void add_pairs(uint64_t n = 1) {
++  counters().pairs[current_stage] += n;
++}
++inline void add_fetch(uint64_t n = 1) {
++  counters().fetches[current_stage] += n;
++}
++inline void add_batch(uint64_t n) {
++  counters().batch_calls[current_stage] += 1;
++  counters().pairs[current_stage] += n;
++}
++
++inline void log_snapshot(const char *tag, uint64_t docs) {
++  Counters sum{};
++  {
++    std::lock_guard<std::mutex> lk(registry_mutex());
++    for (const auto &c : registry()) {
++      for (uint32_t s = 0; s < kStageCount; ++s) {
++        sum.pairs[s] += c->pairs[s];
++        sum.fetches[s] += c->fetches[s];
++        sum.batch_calls[s] += c->batch_calls[s];
++        sum.stage_ns[s] += c->stage_ns[s];
++        sum.stage_entries[s] += c->stage_entries[s];
++      }
++    }
++  }
++  uint64_t pairs_total = 0, fetches_total = 0, batch_total = 0, ns_total = 0;
++  std::ostringstream os;
++  os << "{\"tag\":\"" << (tag ? tag : "")
++     << "\",\"docs\":" << docs << ",\"stages\":{";
++  for (uint32_t s = 0; s < kStageCount; ++s) {
++    pairs_total += sum.pairs[s];
++    fetches_total += sum.fetches[s];
++    batch_total += sum.batch_calls[s];
++    ns_total += sum.stage_ns[s];
++    if (s) os << ",";
++    os << "\"" << stage_name(static_cast<Stage>(s)) << "\":{"
++       << "\"pairs\":" << sum.pairs[s]
++       << ",\"fetches\":" << sum.fetches[s]
++       << ",\"batch_calls\":" << sum.batch_calls[s]
++       << ",\"stage_ns\":" << sum.stage_ns[s]
++       << ",\"stage_entries\":" << sum.stage_entries[s] << "}";
++  }
++  os << "},\"totals\":{\"pairs\":" << pairs_total
++     << ",\"fetches\":" << fetches_total
++     << ",\"batch_calls\":" << batch_total
++     << ",\"stage_ns\":" << ns_total << "}}";
++  const std::string line = os.str();
++  LOG_INFO("ZVEC_HNSW_T0 %s", line.c_str());
++  std::fprintf(stderr, "ZVEC_HNSW_T0 %s\n", line.c_str());
++  std::fflush(stderr);
++}
++
++#else  // !ZVEC_HNSW_T0
++
++struct StageScope {
++  explicit StageScope(Stage) {}
++};
++inline void add_pairs(uint64_t = 1) {}
++inline void add_fetch(uint64_t = 1) {}
++inline void add_batch(uint64_t) {}
++inline void log_snapshot(const char *, uint64_t = 0) {}
++
++#endif  // ZVEC_HNSW_T0
++
++}  // namespace hnsw_t0
++}  // namespace core
++}  // namespace zvec
+--- a/src/core/algorithm/hnsw/hnsw_dist_calculator.h
++++ b/src/core/algorithm/hnsw/hnsw_dist_calculator.h
+@@ -18,6 +18,7 @@
+ #include <zvec/core/framework/index_metric.h>
+ #include <zvec/core/framework/index_provider.h>
+ #include "hnsw_entity.h"
++#include "hnsw_t0.h"
+ 
+ namespace zvec {
+ namespace core {
+@@ -118,6 +119,7 @@
+       error_ = true;
+       return 0.0f;
+     }
++    hnsw_t0::add_pairs(1);
+     distance_(vec_lhs, vec_rhs, dim_, &score);
+ 
+     return score;
+@@ -203,6 +205,7 @@
+       std::fill(distances, distances + num, 0.0f);
+       return;
+     }
++    hnsw_t0::add_batch(num);
+     batch_distance_(vecs, query_, num, dim_, distances, extra_values);
+   }
+ 
+@@ -220,6 +223,7 @@
+       error_ = true;
+       return 0.0f;
+     }
++    hnsw_t0::add_batch(1);
+     if (extra_values != nullptr) {
+       batch_distance_(&feat, query_, 1, dim_, &score, &extra_values);
+     } else {
+@@ -267,6 +271,7 @@
+ 
+   //! Get a vector by node id, from the provider when set
+   int get_vector(node_id_t id, IndexStorage::MemoryBlock &block) const {
++    hnsw_t0::add_fetch(1);
+     if (provider_) {
+       key_t key = entity_->get_key(id);
+       if (ailego_unlikely(key == kInvalidKey)) {
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.cc
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+@@ -12,6 +12,7 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ #include "hnsw_algorithm.h"
++#include "hnsw_t0.h"
+ 
+ namespace zvec {
+ namespace core {
+@@ -106,6 +107,7 @@
+                                                    node_id_t *entry_point,
+                                                    dist_t *dist,
+                                                    HnswContext *ctx) const {
++  hnsw_t0::StageScope t0_scope(hnsw_t0::kSelect);
+   const auto &entity = static_cast<const EntityType &>(ctx->get_entity());
+   HnswDistCalculator &dc = ctx->dist_calculator();
+   const bool use_provider = dc.has_provider();
+@@ -126,6 +128,7 @@
+     if (ailego_unlikely(use_provider)) {
+       ret = dc.get_vector(&neighbors[0], size, provider_vec_blocks);
+     } else {
++      hnsw_t0::add_fetch(size);
+       ret = entity.get_vector_typed(&neighbors[0], size, neighbor_vec_blocks);
+     }
+     if (ailego_unlikely(ctx->debugging())) {
+@@ -343,6 +346,7 @@
+     if (unvisited_count == 0) continue;
+ 
+     neighbor_vec_blocks.clear();
++    hnsw_t0::add_fetch(unvisited_count);
+     if (ailego_unlikely(entity.get_vector_typed(neighbor_ids.data(),
+                                                 unvisited_count,
+                                                 neighbor_vec_blocks) != 0)) {
+@@ -462,6 +466,7 @@
+     if (ailego_unlikely(use_provider)) {
+       ret = dc.get_vector(neighbor_ids.data(), size, provider_vec_blocks);
+     } else {
++      hnsw_t0::add_fetch(size);
+       ret = entity.get_vector_typed(neighbor_ids.data(), size,
+                                     neighbor_vec_blocks);
+     }
+@@ -527,6 +532,7 @@
+                                                  node_id_t *entry_point,
+                                                  dist_t *dist, TopkHeap &topk,
+                                                  HnswContext *ctx) const {
++  hnsw_t0::StageScope t0_scope(hnsw_t0::kSearch);
+   const auto &entity = static_cast<const EntityType &>(ctx->get_entity());
+   HnswDistCalculator &dc = ctx->dist_calculator();
+ 
+@@ -549,6 +555,7 @@
+ template <typename EntityType>
+ int HnswAlgorithm<EntityType>::dispatch_search_neighbors(
+     node_id_t entry_point, dist_t entry_dist, HnswContext *ctx) const {
++  hnsw_t0::StageScope t0_scope(hnsw_t0::kSearch);
+   const auto &entity = static_cast<const EntityType &>(ctx->get_entity());
+   const uint32_t prefetch_lines =
+       ctx->pl() > 0 ? ctx->pl() : (entity.vector_size() + 63) / 64;
+@@ -657,6 +664,7 @@
+       }
+ 
+       std::vector<MemBlockType> neighbor_vec_blocks;
++      hnsw_t0::add_fetch(size);
+       int ret = entity.get_vector_typed(neighbor_ids.data(), size,
+                                         neighbor_vec_blocks);
+       if (ailego_unlikely(ctx->debugging())) {
+@@ -708,6 +716,7 @@
+                                                  node_id_t id, level_t level,
+                                                  TopkHeap &topk_heap,
+                                                  HnswContext *ctx) {
++  hnsw_t0::StageScope t0_scope(hnsw_t0::kPruneForward);
+   topk_heap.sort();
+ 
+   uint32_t max_neighbor_cnt = entity_.neighbor_cnt(level);
+@@ -734,11 +743,14 @@
+     prune_blocks.clear();
+     // The active build metric may describe the provider's original vectors,
+     // not the representation stored in the BufferPool entity.
+-    const int ret =
+-        dc.has_provider()
+-            ? dc.get_vector(prune_ids.data(), prune_ids.size(), prune_blocks)
+-            : read_entity.get_vector_for_prune(prune_ids.data(),
+-                                               prune_ids.size(), prune_blocks);
++    int ret;
++    if (dc.has_provider()) {
++      ret = dc.get_vector(prune_ids.data(), prune_ids.size(), prune_blocks);
++    } else {
++      hnsw_t0::add_fetch(prune_ids.size());
++      ret = read_entity.get_vector_for_prune(prune_ids.data(), prune_ids.size(),
++                                             prune_blocks);
++    }
+     if (ailego_unlikely(ret != 0)) {
+       dc.set_error();
+       return;
+@@ -850,6 +862,7 @@
+ void HnswAlgorithm<EntityType>::reverse_update_neighbors(
+     HnswDistCalculator &dc, node_id_t id, level_t level, node_id_t link_id,
+     dist_t dist, TopkHeap &update_heap, HnswContext *ctx) {
++  hnsw_t0::StageScope t0_center_scope(hnsw_t0::kReverseCenter);
+   const size_t max_neighbor_cnt = entity_.neighbor_cnt(level);
+ 
+   const uint32_t lock_idx = id & kLockMask;
+@@ -883,12 +896,15 @@
+     }
+ 
+     candidate_blocks.clear();
+-    const int ret =
+-        dc.has_provider()
+-            ? dc.get_vector(candidate_ids.data(), candidate_ids.size(),
+-                            candidate_blocks)
+-            : read_entity.get_vector_for_prune(
+-                  candidate_ids.data(), candidate_ids.size(), candidate_blocks);
++    int ret;
++    if (dc.has_provider()) {
++      ret = dc.get_vector(candidate_ids.data(), candidate_ids.size(),
++                          candidate_blocks);
++    } else {
++      hnsw_t0::add_fetch(candidate_ids.size());
++      ret = read_entity.get_vector_for_prune(
++          candidate_ids.data(), candidate_ids.size(), candidate_blocks);
++    }
+     if (ailego_unlikely(ret != 0)) {
+       dc.set_error();
+       return;
+@@ -906,6 +922,7 @@
+     }
+     update_heap.sort();
+ 
++    hnsw_t0::StageScope t0_pairwise_scope(hnsw_t0::kReversePairwise);
+     size_t selected_count = 0;
+     for (size_t i = 0; i < update_heap.size(); ++i) {
+       const node_id_t candidate_block_index = update_heap[i].first;
+@@ -975,6 +992,7 @@
+     }
+     update_heap.sort();
+ 
++    hnsw_t0::StageScope t0_pairwise_scope(hnsw_t0::kReversePairwise);
+     size_t selected_count = 0;
+     for (size_t i = 0; i < update_heap.size(); ++i) {
+       const node_id_t candidate_block_index = update_heap[i].first;
+--- a/src/core/algorithm/hnsw/hnsw_streamer.cc
++++ b/src/core/algorithm/hnsw/hnsw_streamer.cc
+@@ -12,6 +12,7 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ #include "hnsw_streamer.h"
++#include "hnsw_t0.h"
+ #include <iostream>
+ #include <ailego/internal/cpu_features.h>
+ #include <ailego/pattern/defer.h>
+@@ -585,6 +586,7 @@
+ int HnswStreamer::close() {
+   LOG_INFO("HnswStreamer close");
+ 
++  hnsw_t0::log_snapshot("hnsw_close", entity_ ? entity_->doc_cnt() : 0);
+   stats_.clear();
+   if (metric_) {
+     meta_.set_metric(metric_->name(), 0, metric_->params());
+@@ -606,7 +608,9 @@
+     meta_.set_metric(metric_->name(), 0, metric_->params());
+   }
+   entity_->set_index_meta(meta_);
+-  return entity_->flush(checkpoint);
++  int ret = entity_->flush(checkpoint);
++  hnsw_t0::log_snapshot("hnsw_flush", entity_->doc_cnt());
++  return ret;
+ }
+ 
+ int HnswStreamer::dump(const IndexDumper::Pointer &dumper) {

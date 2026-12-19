@@ -1,6 +1,31 @@
 //! Watch directory planning (extracted from planning.rs).
 
-use super::*;
+use std::{
+    collections::BTreeSet,
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex as StdMutex},
+    time::Duration,
+};
+
+use notify::{
+    Event, EventKind,
+    event::{ModifyKind, RemoveKind, RenameMode},
+};
+use tokio::sync::mpsc;
+use tokio::{task::JoinHandle, time::Instant};
+use tokio_util::sync::CancellationToken;
+
+use crate::{
+    HostError,
+    api::{RootSpec, TaskControl, WorkspaceChange, WorkspaceChangeBatch},
+    change_set::ChangeSet,
+};
+
+use super::{
+    NativeWatcherConfig, WatchAliases, WatchPlan, WatcherEvent, WatcherObserver, watcher_error,
+};
 
 pub(in crate::watcher) fn watch_directories(
     root: &RootSpec,
@@ -55,7 +80,10 @@ pub(super) fn control_watch_directories(
     Ok(directories)
 }
 
-pub(super) fn add_existing_parent(path: &Path, directories: &mut BTreeSet<PathBuf>) -> Result<(), HostError> {
+pub(super) fn add_existing_parent(
+    path: &Path,
+    directories: &mut BTreeSet<PathBuf>,
+) -> Result<(), HostError> {
     let mut parent = path.parent();
     while let Some(path) = parent {
         if watch_path_result(path, "inspect parent directory", fs::metadata(path))?
@@ -361,7 +389,11 @@ pub(super) fn is_removed_path(kind: EventKind, index: usize) -> bool {
     ) || (matches!(kind, EventKind::Modify(ModifyKind::Name(RenameMode::Both))) && index == 0)
 }
 
-pub(super) fn relative_change_path(root: &RootSpec, root_is_file: bool, path: &Path) -> Option<PathBuf> {
+pub(super) fn relative_change_path(
+    root: &RootSpec,
+    root_is_file: bool,
+    path: &Path,
+) -> Option<PathBuf> {
     if root_is_file && path == root.path {
         return root.path.file_name().map(PathBuf::from);
     }
@@ -381,7 +413,10 @@ pub(in crate::watcher) fn schedule_flush(
     max_wait_deadline.get_or_insert(now + config.max_wait);
 }
 
-pub(in crate::watcher) fn record_watcher_event(observer: &Option<Arc<dyn WatcherObserver>>, stage: &'static str) {
+pub(in crate::watcher) fn record_watcher_event(
+    observer: Option<&Arc<dyn WatcherObserver>>,
+    stage: &'static str,
+) {
     if let Some(observer) = observer {
         let _ = observer.try_record(WatcherEvent {
             stage,
@@ -454,4 +489,3 @@ pub(in crate::watcher) fn lock_task(
         Err(poisoned) => poisoned.into_inner(),
     }
 }
-

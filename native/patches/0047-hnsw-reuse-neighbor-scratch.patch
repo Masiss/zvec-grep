@@ -1,0 +1,181 @@
+diff --git a/src/core/algorithm/hnsw/hnsw_context.h b/src/core/algorithm/hnsw/hnsw_context.h
+--- a/src/core/algorithm/hnsw/hnsw_context.h
++++ b/src/core/algorithm/hnsw/hnsw_context.h
+@@ -349,6 +349,29 @@
+     return update_heap_;
+   }
+ 
++  //! Per-context temporary buffers reused by sequential neighbor searches.
++  //! MemoryBlocks stay local to each call so buffer-pool pins are released
++  //! immediately after distance calculation.
++  struct NeighborSearchScratch {
++    std::vector<node_id_t> ids;
++    std::vector<float> distances;
++    std::vector<const void *> vectors;
++    std::vector<const void *> extra_values;
++
++    void resize(size_t size, bool has_extra_values) {
++      ids.resize(size);
++      distances.resize(size);
++      vectors.resize(size);
++      if (has_extra_values) {
++        extra_values.resize(size);
++      }
++    }
++  };
++
++  inline NeighborSearchScratch &neighbor_search_scratch() {
++    return neighbor_search_scratch_;
++  }
++
+   //! Reusable construction scratch.  Keeping this on the per-worker context
+   //! avoids function-local thread_local ownership and lets the algorithm pin
+   //! all candidates once for a full-neighbor diversity prune.
+@@ -653,6 +676,7 @@
+   std::vector<IndexGroupDocumentList> group_results_{};
+   SearchHeap search_heap_{};
+   TopkHeap update_heap_{};
++  NeighborSearchScratch neighbor_search_scratch_{};
+   std::vector<node_id_t> prune_ids_{};
+   std::vector<IndexStorage::MemoryBlock> prune_blocks_{};
+   std::vector<size_t> prune_selected_indices_{};
+diff --git a/src/core/algorithm/hnsw/hnsw_algorithm.cc b/src/core/algorithm/hnsw_algorithm.cc
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.cc
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+@@ -137,10 +137,11 @@
+ 
+     bool find_closer = false;
+ 
+-    std::vector<float> dists(size);
+-    std::vector<const void *> neighbor_vecs(size);
+-    std::vector<const void *> neighbor_extra_values(has_extra_values ? size
+-                                                                     : 0);
++    auto &scratch = ctx->neighbor_search_scratch();
++    scratch.resize(size, has_extra_values);
++    auto &dists = scratch.distances;
++    auto &neighbor_vecs = scratch.vectors;
++    auto &neighbor_extra_values = scratch.extra_values;
+     if (ailego_unlikely(use_provider)) {
+       for (uint32_t i = 0; i < size; ++i) {
+         neighbor_vecs[i] = provider_vec_blocks[i].data();
+@@ -228,12 +229,13 @@
+   pool.push_block(&entry_dist, &entry_point, 1);
+ 
+   uint32_t buf_capacity = max_deg;
+-  std::vector<node_id_t> neighbor_ids(buf_capacity);
+-  std::vector<float> dists(buf_capacity);
+-  std::vector<const void *> neighbor_vecs(buf_capacity);
+   const bool has_extra_values = ctx->has_extra_values();
+-  std::vector<const void *> neighbor_extra_values(
+-      has_extra_values ? buf_capacity : 0);
++  auto &scratch = ctx->neighbor_search_scratch();
++  scratch.resize(buf_capacity, has_extra_values);
++  auto &neighbor_ids = scratch.ids;
++  auto &dists = scratch.distances;
++  auto &neighbor_vecs = scratch.vectors;
++  auto &neighbor_extra_values = scratch.extra_values;
+ 
+   while (pool.has_next()) {
+     auto current_node = pool.pop();
+@@ -243,12 +245,7 @@
+ 
+     if (neighbors.size() > buf_capacity) {
+       buf_capacity = neighbors.size();
+-      neighbor_ids.resize(buf_capacity);
+-      dists.resize(buf_capacity);
+-      neighbor_vecs.resize(buf_capacity);
+-      if (has_extra_values) {
+-        neighbor_extra_values.resize(buf_capacity);
+-      }
++      scratch.resize(buf_capacity, has_extra_values);
+     }
+ 
+     const uint32_t po =
+@@ -315,14 +312,15 @@
+   pool.push_block(&entry_dist, &entry_point, 1);
+ 
+   uint32_t buf_capacity = max_deg;
+-  std::vector<node_id_t> neighbor_ids(buf_capacity);
+-  std::vector<float> dists(buf_capacity);
+-  std::vector<const void *> neighbor_vecs(buf_capacity);
++  const bool has_extra_values = ctx->has_extra_values();
++  auto &scratch = ctx->neighbor_search_scratch();
++  scratch.resize(buf_capacity, has_extra_values);
++  auto &neighbor_ids = scratch.ids;
++  auto &dists = scratch.distances;
++  auto &neighbor_vecs = scratch.vectors;
++  auto &neighbor_extra_values = scratch.extra_values;
+   std::vector<MemBlockType> neighbor_vec_blocks;
+   neighbor_vec_blocks.reserve(buf_capacity);
+-  const bool has_extra_values = ctx->has_extra_values();
+-  std::vector<const void *> neighbor_extra_values(
+-      has_extra_values ? buf_capacity : 0);
+ 
+   while (pool.has_next()) {
+     const auto current_node = pool.pop();
+@@ -331,13 +329,8 @@
+ 
+     if (neighbors.size() > buf_capacity) {
+       buf_capacity = neighbors.size();
+-      neighbor_ids.resize(buf_capacity);
+-      dists.resize(buf_capacity);
+-      neighbor_vecs.resize(buf_capacity);
++      scratch.resize(buf_capacity, has_extra_values);
+       neighbor_vec_blocks.reserve(buf_capacity);
+-      if (has_extra_values) {
+-        neighbor_extra_values.resize(buf_capacity);
+-      }
+     }
+ 
+     uint32_t unvisited_count = 0;
+@@ -393,15 +386,16 @@
+       ctx->pl() > 0 ? ctx->pl() : (entity.vector_size() + 63) / 64;
+ 
+   uint32_t buf_capacity = entity.max_degree(level);
+-  std::vector<node_id_t> neighbor_ids(buf_capacity);
++  const bool has_extra_values = ctx->has_extra_values();
++  auto &scratch = ctx->neighbor_search_scratch();
++  scratch.resize(buf_capacity, has_extra_values);
++  auto &neighbor_ids = scratch.ids;
++  auto &dists = scratch.distances;
++  auto &neighbor_vecs = scratch.vectors;
++  auto &neighbor_extra_values = scratch.extra_values;
+   std::vector<MemBlockType> neighbor_vec_blocks;
+   neighbor_vec_blocks.reserve(buf_capacity);
+   std::vector<IndexStorage::MemoryBlock> provider_vec_blocks;
+-  std::vector<float> dists(buf_capacity);
+-  std::vector<const void *> neighbor_vecs(buf_capacity);
+-  const bool has_extra_values = ctx->has_extra_values();
+-  std::vector<const void *> neighbor_extra_values(
+-      has_extra_values ? buf_capacity : 0);
+ 
+   const bool use_provider = dc.has_provider();
+   if (ailego_unlikely(use_provider)) {
+@@ -642,7 +636,10 @@
+         (*ctx->mutable_stats_get_neighbors())++;
+       }
+ 
+-      std::vector<node_id_t> neighbor_ids(neighbors.size());
++      const bool has_extra_values = ctx->has_extra_values();
++      auto &scratch = ctx->neighbor_search_scratch();
++      scratch.resize(neighbors.size(), has_extra_values);
++      auto &neighbor_ids = scratch.ids;
+       uint32_t size = 0;
+       for (uint32_t i = 0; i < neighbors.size(); ++i) {
+         node_id_t node = neighbors[i];
+@@ -669,11 +666,10 @@
+         break;
+       }
+ 
+-      std::vector<float> dists(size);
+-      std::vector<const void *> neighbor_vecs(size);
+-      const bool has_extra_values = ctx->has_extra_values();
+-      std::vector<const void *> neighbor_extra_values(has_extra_values ? size
+-                                                                       : 0);
++      scratch.resize(size, has_extra_values);
++      auto &dists = scratch.distances;
++      auto &neighbor_vecs = scratch.vectors;
++      auto &neighbor_extra_values = scratch.extra_values;
+       for (uint32_t i = 0; i < size; ++i) {
+         neighbor_vecs[i] = neighbor_vec_blocks[i].data();
+         if (has_extra_values) {

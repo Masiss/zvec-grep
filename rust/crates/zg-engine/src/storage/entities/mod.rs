@@ -14,7 +14,8 @@ use crate::{
 
 use super::zvec::{
     WRITE_BATCH, collect_entity_ids, corrupt, delete_keys, doc_key, fetch_map, native,
-    open_collection_with_wal, scalar, string_field, u32_field, write_docs,
+    open_collection_with_staging, open_collection_with_wal, scalar, string_field, u32_field,
+    write_docs,
 };
 use crate::utils::directory_exists;
 
@@ -25,6 +26,7 @@ pub(super) struct Entities {
     read_only: bool,
     segment_max_docs: u64,
     enable_wal: bool,
+    staging_root: Option<PathBuf>,
     /// Opened on first use so a pass with no entity work never pays for the
     /// native collection (the E1/no-op audit measured ~8 ms here, and the same
     /// pattern removes the much larger vector-collection cost).
@@ -51,6 +53,7 @@ impl Entities {
             read_only,
             crate::domain::MaintenanceConfig::default_for_new_index().segment_max_docs(),
             true,
+            None,
         )
     }
 
@@ -59,12 +62,14 @@ impl Entities {
         read_only: bool,
         segment_max_docs: u64,
         enable_wal: bool,
+        staging_root: Option<&Path>,
     ) -> EngineResult<Self> {
         let entities = Self {
             path: path.to_path_buf(),
             read_only,
             segment_max_docs,
             enable_wal,
+            staging_root: staging_root.map(Path::to_path_buf),
             collection: OnceLock::new(),
         };
         // New storage must publish a complete layout immediately; existing
@@ -104,6 +109,11 @@ impl Entities {
         native(zg_zvec_fp16::seal(collection), "seal entities")
     }
 
+    pub(super) fn finish_staging(&self) -> EngineResult<()> {
+        let collection = self.ensure_collection()?;
+        native(collection.finish_staging(), "finish entities staging")
+    }
+
     pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {
         let collection = self.ensure_collection()?;
         native(
@@ -116,13 +126,18 @@ impl Entities {
         if let Some(collection) = self.collection.get() {
             return Ok(collection);
         }
-        let opened = Arc::new(open_collection_with_wal(
-            &self.path.join("entities"),
-            schema()?,
-            self.read_only,
-            self.segment_max_docs,
-            self.enable_wal,
-        )?);
+        let path = self.path.join("entities");
+        let opened = Arc::new(if let Some(staging_root) = &self.staging_root {
+            open_collection_with_staging(&path, schema()?, self.segment_max_docs, staging_root)?
+        } else {
+            open_collection_with_wal(
+                &path,
+                schema()?,
+                self.read_only,
+                self.segment_max_docs,
+                self.enable_wal,
+            )?
+        });
         let _ = self.collection.set(opened);
         Ok(self.collection.get().expect("initialized"))
     }
@@ -164,7 +179,9 @@ impl Entities {
     pub(super) fn collection_handle(&self) -> EngineResult<Arc<Collection>> {
         let _ = self.ensure_collection()?;
         Ok(Arc::clone(
-            self.collection.get().expect("initialized by ensure_collection"),
+            self.collection
+                .get()
+                .expect("initialized by ensure_collection"),
         ))
     }
 

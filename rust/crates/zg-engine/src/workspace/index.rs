@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::manifest::write_workspace_manifest;
+use super::manifest::{is_readable_published_index_manifest, write_workspace_manifest};
 use crate::{
     EngineError,
     domain::{Workspace, WorkspaceLayout},
@@ -167,17 +167,25 @@ impl BuildRecord {
 /// Whether a rebuild is staging a new generation while the previously
 /// published generation remains intact and readable (P2). True only with a
 /// validated build record that has not entered publication, a previous
-/// index directory, and a manifest. Any doubt (missing or corrupt record,
-/// filesystem trouble) is false: readers keep polling through the normal
-/// admission path or trigger recovery there instead.
-pub(crate) fn rebuild_staging_published(layout: &WorkspaceLayout) -> bool {
+/// index directory, and an unchanged compatible manifest. Any doubt (missing
+/// or corrupt record, incompatible metadata, filesystem trouble) is false:
+/// readers keep polling through the normal admission path or trigger recovery
+/// there instead.
+pub(crate) fn rebuild_staging_published(source_root: &Path, layout: &WorkspaceLayout) -> bool {
     let Ok(Some(record)) = read_record(layout) else {
         return false;
     };
     if !record.had_index || record.publishing {
         return false;
     }
-    layout.has_manifest().is_ok_and(|present| present)
+    let Some(expected_manifest) = record.previous_manifest.as_deref() else {
+        return false;
+    };
+    let Ok(Some(manifest)) = read_optional(layout.manifest_path()) else {
+        return false;
+    };
+    sha256_hex(&manifest) == expected_manifest
+        && is_readable_published_index_manifest(source_root, layout, &manifest)
         && crate::utils::directory_exists(layout.index_dir()).is_ok_and(|exists| exists)
 }
 

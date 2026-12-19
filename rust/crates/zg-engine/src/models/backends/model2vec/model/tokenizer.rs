@@ -217,4 +217,3 @@ pub(super) fn file_name(path: &str) -> Result<&str, ModelError> {
             ModelError::storage_failure(format!("Model artifact has no file name: {path}"))
         })
 }
-

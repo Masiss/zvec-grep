@@ -476,6 +476,7 @@ impl WorkspaceIndexService {
                 retry_paths: None,
                 resolve_ids: false,
                 published_ms,
+                allow_read_only: true,
             },
         )
         .await;

@@ -1,0 +1,73 @@
+--- a/src/db/common/native_write_profile.h
++++ b/src/db/common/native_write_profile.h
+@@ -133,6 +133,7 @@
+   kFtsMetaPrefixReuseRows,
+   kFtsMetaPrefixReusedTokens,
+   kFtsMetaPrefixReusedTerms,
++  kFtsLowercaseAsciiFastTokens,
+   kCount,
+ };
+ 
+@@ -243,7 +244,8 @@
+                      "fts_duplicate_reuse_fallback_rows",
+                      "fts_meta_prefix_reuse_rows",
+                      "fts_meta_prefix_reused_tokens",
+-                     "fts_meta_prefix_reused_terms"};
++                     "fts_meta_prefix_reused_terms",
++                     "fts_lowercase_ascii_fast_tokens"};
+ 
+ struct StageStats {
+   std::atomic<std::uint64_t> calls{0};
+--- a/src/db/index/column/fts_column/tokenizer/token_filter.cc
++++ b/src/db/index/column/fts_column/tokenizer/token_filter.cc
+@@ -15,12 +15,38 @@
+ #include "token_filter.h"
+ #include <utf8proc.h>
+ #include <string>
++#include "db/common/native_write_profile.h"
+ 
+ namespace zvec::fts {
+ 
+ std::vector<Token> LowercaseTokenFilter::filter(
+     std::vector<Token> tokens) const {
++#if defined(__linux__)
++  uint64_t ascii_fast_tokens = 0;
++#endif
+   for (auto &token : tokens) {
++    bool ascii = true;
++    bool has_uppercase = false;
++    for (unsigned char ch : token.text) {
++      if ((ch & 0x80U) != 0) {
++        ascii = false;
++        break;
++      }
++      has_uppercase |= ch >= 'A' && ch <= 'Z';
++    }
++    if (ascii) {
++      if (has_uppercase) {
++        for (char &ch : token.text) {
++          if (ch >= 'A' && ch <= 'Z') {
++            ch = static_cast<char>(ch + ('a' - 'A'));
++          }
++        }
++      }
++#if defined(__linux__)
++      ++ascii_fast_tokens;
++#endif
++      continue;
++    }
+     std::string result;
+     result.reserve(token.text.size());
+     const auto *str =
+@@ -45,6 +71,11 @@
+     }
+     token.text = std::move(result);
+   }
++#if defined(__linux__)
++  native_write_profile::add(
++      native_write_profile::Counter::kFtsLowercaseAsciiFastTokens,
++      ascii_fast_tokens);
++#endif
+   return tokens;
+ }
+ 

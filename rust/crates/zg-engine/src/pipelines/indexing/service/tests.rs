@@ -197,8 +197,7 @@ fn saved_credentials_are_decrypted_only_when_selected_for_execution() {
         allow_remote: true,
         ..IndexOptions::default()
     };
-    let acquired =
-        super::acquire_index_models(&models, None, &options).expect("model metadata");
+    let acquired = super::acquire_index_models(&models, None, &options).expect("model metadata");
     let workspace = super::index_workspace_state(
         directory.path(),
         &layout,
@@ -254,10 +253,8 @@ fn saved_credentials_are_decrypted_only_when_selected_for_execution() {
 
 #[test]
 fn rejects_incompatible_index_versions() {
-    crate::workspace::manifest::require_current_index_version(Some(
-        super::CURRENT_INDEX_VERSION,
-    ))
-    .expect("current index");
+    crate::workspace::manifest::require_current_index_version(Some(super::CURRENT_INDEX_VERSION))
+        .expect("current index");
     for version in [None, Some(0), Some(1), Some(2), Some(4), Some(u32::MAX)] {
         let error = crate::workspace::manifest::require_current_index_version(version)
             .expect_err("incompatible index format");
@@ -393,19 +390,13 @@ async fn completion_progress_is_sent_only_after_successful_publication() {
                             assert!(!progress_layout.manifest_path().exists());
                         }
                         if progress.phase == IndexProgressPhase::Finalizing {
-                            captured_finalizing
-                                .store(true, std::sync::atomic::Ordering::Release);
+                            captured_finalizing.store(true, std::sync::atomic::Ordering::Release);
                         }
                         if progress.phase == IndexProgressPhase::Done {
-                            assert!(
-                                captured_finalizing.load(std::sync::atomic::Ordering::Acquire)
-                            );
+                            assert!(captured_finalizing.load(std::sync::atomic::Ordering::Acquire));
                             assert!(
                                 super::read_workspace_manifest(
-                                    progress_layout
-                                        .storage_dir()
-                                        .parent()
-                                        .expect("source root"),
+                                    progress_layout.storage_dir().parent().expect("source root"),
                                     &progress_layout
                                 )
                                 .expect("published metadata")
@@ -453,9 +444,8 @@ async fn update_moved_workspace_index(
     moved: &Path,
     before: &Workspace,
 ) -> (Workspace, bool) {
-    let clean_scan_supported =
-        super::clean_scan::eligible(&IndexOptions::default()).eligible
-            && !before.scan().follow_symlinks();
+    let clean_scan_supported = super::clean_scan::eligible(&IndexOptions::default()).eligible
+        && !before.scan().follow_symlinks();
     service
         .index(
             models,
@@ -1260,8 +1250,7 @@ async fn assert_nested_index_keeps_parent(model: &str, rebuild: bool) {
         .expect("parent index");
     let parent_layout = WorkspaceLayout::new(root.join(".zvec-grep")).expect("layout");
     let parent_home = parent_layout.storage_dir().to_path_buf();
-    let parent_bytes =
-        std::fs::read(parent_home.join("manifest.json")).expect("parent manifest");
+    let parent_bytes = std::fs::read(parent_home.join("manifest.json")).expect("parent manifest");
     let parent = super::read_workspace_manifest(
         parent_layout.storage_dir().parent().expect("source root"),
         &parent_layout,
@@ -1317,9 +1306,7 @@ async fn assert_nested_index_keeps_parent(model: &str, rebuild: bool) {
         std::fs::read(parent_home.join("manifest.json")).expect("parent manifest"),
         parent_bytes
     );
-    assert!(
-        super::directory_exists(parent.layout().index_dir()).expect("parent storage remains")
-    );
+    assert!(super::directory_exists(parent.layout().index_dir()).expect("parent storage remains"));
     assert_eq!(
         service
             .info(InfoOptions {
@@ -1887,65 +1874,63 @@ async fn composes_workspace_lifecycle_around_the_indexing_pipeline() {
     assert_ne!(rebuilt.storage_generation(), manifest.storage_generation());
 
     assert!(service.drop_index(&info_options).await.expect("drop index"));
-    assert!(
-        !super::directory_exists(rebuilt.layout().index_dir()).expect("storage was deleted")
-    );
+    assert!(!super::directory_exists(rebuilt.layout().index_dir()).expect("storage was deleted"));
     models.close();
 }
 
 #[cfg(test)]
 mod e8_device_guard_tests {
-use super::super::*;
+    use super::super::*;
 
-#[test]
-fn legacy_auto_and_accelerator_incremental_writes_fail_closed() {
-    for rebuilding in [false, true] {
-        assert!(
-            WorkspaceIndexService::ensure_device_write_is_safe(Some(Device::Auto), rebuilding)
-                .is_err()
-        );
+    #[test]
+    fn legacy_auto_and_accelerator_incremental_writes_fail_closed() {
+        for rebuilding in [false, true] {
+            assert!(
+                WorkspaceIndexService::ensure_device_write_is_safe(Some(Device::Auto), rebuilding)
+                    .is_err()
+            );
+        }
+        for device in [Device::Vulkan, Device::Cuda, Device::Metal] {
+            assert!(
+                WorkspaceIndexService::ensure_device_write_is_safe(Some(device), false).is_err()
+            );
+            assert!(WorkspaceIndexService::ensure_device_write_is_safe(Some(device), true).is_ok());
+        }
+        for rebuilding in [false, true] {
+            assert!(
+                WorkspaceIndexService::ensure_device_write_is_safe(Some(Device::Cpu), rebuilding)
+                    .is_ok()
+            );
+            assert!(WorkspaceIndexService::ensure_device_write_is_safe(None, rebuilding).is_ok());
+        }
     }
-    for device in [Device::Vulkan, Device::Cuda, Device::Metal] {
-        assert!(
-            WorkspaceIndexService::ensure_device_write_is_safe(Some(device), false).is_err()
-        );
-        assert!(WorkspaceIndexService::ensure_device_write_is_safe(Some(device), true).is_ok());
-    }
-    for rebuilding in [false, true] {
-        assert!(
-            WorkspaceIndexService::ensure_device_write_is_safe(Some(Device::Cpu), rebuilding)
-                .is_ok()
-        );
-        assert!(WorkspaceIndexService::ensure_device_write_is_safe(None, rebuilding).is_ok());
-    }
-}
 
-#[test]
-fn device_change_requires_rebuild_guard() {
-    assert!(!device_change_requires_rebuild(
-        Some(Device::Cpu),
-        Some(Device::Cpu),
-        false
-    ));
-    assert!(device_change_requires_rebuild(
-        Some(Device::Cpu),
-        Some(Device::Vulkan),
-        false
-    ));
-    assert!(!device_change_requires_rebuild(
-        Some(Device::Cpu),
-        Some(Device::Vulkan),
-        true
-    ));
-    assert!(!device_change_requires_rebuild(
-        None,
-        Some(Device::Vulkan),
-        false
-    ));
-    assert!(!device_change_requires_rebuild(
-        Some(Device::Cpu),
-        Some(Device::Auto),
-        false
-    ));
-}
+    #[test]
+    fn device_change_requires_rebuild_guard() {
+        assert!(!device_change_requires_rebuild(
+            Some(Device::Cpu),
+            Some(Device::Cpu),
+            false
+        ));
+        assert!(device_change_requires_rebuild(
+            Some(Device::Cpu),
+            Some(Device::Vulkan),
+            false
+        ));
+        assert!(!device_change_requires_rebuild(
+            Some(Device::Cpu),
+            Some(Device::Vulkan),
+            true
+        ));
+        assert!(!device_change_requires_rebuild(
+            None,
+            Some(Device::Vulkan),
+            false
+        ));
+        assert!(!device_change_requires_rebuild(
+            Some(Device::Cpu),
+            Some(Device::Auto),
+            false
+        ));
+    }
 }

@@ -87,7 +87,10 @@ pub(super) fn load_gpu_model(
         })
 }
 
-pub(super) fn load_cpu_model(backend: &LlamaBackend, path: &Path) -> Result<LoadedLlamaModel, ModelError> {
+pub(super) fn load_cpu_model(
+    backend: &LlamaBackend,
+    path: &Path,
+) -> Result<LoadedLlamaModel, ModelError> {
     let params = cpu_model_params()?;
     LlamaModel::load_from_file(backend, path, &params)
         .map(|model| loaded_llama_model(model, path, false, false))

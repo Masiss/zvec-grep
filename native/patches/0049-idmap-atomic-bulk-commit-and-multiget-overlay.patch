@@ -1,0 +1,147 @@
+--- a/src/db/index/common/id_map.h
++++ b/src/db/index/common/id_map.h
+@@ -124,6 +124,9 @@
+   static constexpr size_t kBulkPendingLimit = 262144;
+   Status commit_pending();
+   Status commit_pending_locked();
++  Status commit_pending_with_extra_locked(const std::string_view *extra_keys,
++                                          const uint64_t *extra_ids,
++                                          size_t count);
+   mutable std::mutex pending_mtx_;
+   std::unordered_map<std::string, uint64_t, TransparentStringHash> pending_;
+ };
+--- a/src/db/index/common/id_map.cc
++++ b/src/db/index/common/id_map.cc
+@@ -125,19 +125,44 @@
+   return Status::OK();
+ }
+ 
++Status IDMap::commit_pending_with_extra_locked(
++    const std::string_view *extra_keys, const uint64_t *extra_ids,
++    size_t count) {
++  rocksdb::WriteBatch batch;
++  for (const auto &[key, doc_id] : pending_) {
++    batch.Put(key, rocksdb::Slice((const char *)&doc_id, sizeof(uint64_t)));
++  }
++  for (size_t i = 0; i < count; ++i) {
++    const rocksdb::Slice key(extra_keys[i].data(), extra_keys[i].size());
++    batch.Put(key,
++              rocksdb::Slice((const char *)&extra_ids[i], sizeof(uint64_t)));
++  }
++  auto s = rocksdb_context_.db_->Write(rocksdb_context_.write_opts_, &batch);
++  if (!s.ok()) {
++    LOG_ERROR("Failed to commit bulk IDMap batch[%s]: %s",
++              working_dir_.c_str(), s.ToString().c_str());
++    return Status::InternalError();
++  }
++  pending_.clear();
++  return Status::OK();
++}
++
+ Status IDMap::upsert(const std::string &key, uint64_t doc_id) {
+   if (!opened_) {
+     return Status::InternalError();
+   }
+ 
+   if (bulk_mode_) {
+-    bool should_commit = false;
+-    {
+-      std::lock_guard lock(pending_mtx_);
++    std::lock_guard lock(pending_mtx_);
++    if (pending_.size() + 1 < kBulkPendingLimit) {
+       pending_[key] = doc_id;
+-      should_commit = pending_.size() >= kBulkPendingLimit;
++      return Status::OK();
+     }
+-    return should_commit ? commit_pending() : Status::OK();
++    // The key that reaches the limit commits together with the pending map;
++    // on failure neither side is mutated, so a failed upsert is not later
++    // persisted by an unrelated flush.
++    const std::string_view key_view(key);
++    return commit_pending_with_extra_locked(&key_view, &doc_id, 1);
+   }
+ 
+   rocksdb::Slice value((const char *)&doc_id, sizeof(uint64_t));
+@@ -189,11 +214,35 @@
+   }
+ 
+   std::lock_guard lock(pending_mtx_);
+-  for (size_t i = 0; i < keys.size(); ++i) {
+-    pending_[std::string(keys[i])] = doc_ids[i];
+-    if (pending_.size() >= kBulkPendingLimit) {
+-      results[i] = commit_pending_locked();
++  size_t i = 0;
++  while (i < keys.size()) {
++    const size_t remaining = kBulkPendingLimit - pending_.size();
++    if (remaining == 0) {
++      const auto status = commit_pending_locked();
++      if (!status.ok()) {
++        std::fill(results.begin() + i, results.end(), status);
++        return results;
++      }
++      continue;
+     }
++    const size_t count = std::min(keys.size() - i, remaining);
++    if (count < remaining) {
++      for (size_t j = 0; j < count; ++j) {
++        pending_[std::string(keys[i + j])] = doc_ids[i + j];
++      }
++      i += count;
++      continue;
++    }
++    // This range fills the pending buffer. Commit it atomically with the
++    // already-buffered keys; a failed write leaves pending_ and the new range
++    // untouched so no failed row is silently persisted by a later flush.
++    const auto status = commit_pending_with_extra_locked(
++        keys.data() + i, doc_ids.data() + i, count);
++    if (!status.ok()) {
++      std::fill(results.begin() + i, results.end(), status);
++      return results;
++    }
++    i += count;
+   }
+   return results;
+ }
+@@ -242,6 +291,22 @@
+     return Status::InvalidArgument();
+   }
+ 
++  // Snapshot the pending overlay before reading RocksDB. If a concurrent
++  // commit clears pending_ between the DB read and a later overlay lookup,
++  // a key that was already buffered here must not be reported missing.
++  std::vector<std::pair<size_t, uint64_t>> pending_hits;
++  if (bulk_mode_) {
++    std::lock_guard lock(pending_mtx_);
++    for (size_t i = 0; i < keys.size(); ++i) {
++      // C++17 unordered_map has no heterogeneous find; the temporary
++      // string is SSO-cheap for typical pks and this path is bulk-only.
++      auto it = pending_.find(std::string(keys[i]));
++      if (it != pending_.end()) {
++        pending_hits.emplace_back(i, it->second);
++      }
++    }
++  }
++
+   std::vector<rocksdb::Slice> slice_keys;
+   slice_keys.reserve(keys.size());
+   for (const auto &key : keys) {
+@@ -271,17 +336,8 @@
+       return Status::InternalError();
+     }
+   }
+-
+-  if (bulk_mode_) {
+-    std::lock_guard lock(pending_mtx_);
+-    for (size_t i = 0; i < keys.size(); i++) {
+-      // C++17 unordered_map has no heterogeneous find; the temporary
+-      // string is SSO-cheap for typical pks and this path is bulk-only.
+-      auto it = pending_.find(std::string(keys[i]));
+-      if (it != pending_.end()) {
+-        (*doc_ids)[i] = it->second;
+-      }
+-    }
++  for (const auto &[index, doc_id] : pending_hits) {
++    (*doc_ids)[index] = doc_id;
+   }
+ 
+   return Status::OK();

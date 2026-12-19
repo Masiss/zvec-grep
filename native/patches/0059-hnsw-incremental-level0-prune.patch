@@ -1,0 +1,385 @@
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.h
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.h
+@@ -18,6 +18,7 @@
+ #include <cstdlib>
+ #include <type_traits>
+ #include <shared_mutex>
++#include <unordered_map>
+ #include <vector>
+ #include <ailego/parallel/lock.h>
+ #include "hnsw_context.h"
+@@ -88,6 +89,9 @@
+ 
+   //! Initiate HnswAlgorithm
+   int init() override {
++    for (auto &base : l0_prune_base_size_) {
++      base.clear();
++    }
+     level_probas_.clear();
+     double level_mult =
+         1 / std::log(static_cast<double>(entity_.scaling_factor()));
+@@ -140,6 +144,20 @@
+   void search_neighbors(level_t level, node_id_t *entry_point, dist_t *dist,
+                         TopkHeap &topk, HnswContext *ctx) const;
+ 
++  //! Transient level-0 state: prefix length of the list that is a fixed
++  //! point of the diversity prune.  Later add_neighbor() appends leave this
++  //! prefix intact, so a reverse prune skips known base-base comparisons and
++  //! only evaluates pairs involving appended/new links.
++  bool l0_prune_base_size(node_id_t id, uint32_t *size);
++  void set_l0_prune_base_size(node_id_t id, uint32_t size);
++  void clear_l0_prune_base_size(node_id_t id);
++  bool try_incremental_reverse_prune(
++      HnswDistCalculator &dc, node_id_t id, level_t level, node_id_t link_id,
++      const Neighbors &neighbors,
++      const std::vector<node_id_t> &candidate_ids,
++      const std::vector<IndexStorage::MemoryBlock> &candidate_blocks,
++      TopkHeap &update_heap, size_t max_neighbor_cnt, uint32_t base_size);
++
+   //! Update the node's neighbors
+   void update_neighbors(HnswDistCalculator &dc, node_id_t id, level_t level,
+                         TopkHeap &topk_heap, HnswContext *ctx);
+@@ -178,6 +196,11 @@
+   // Per-node data plane: writers take unique for the neighbor-list write;
+   // readers take shared while copying a node's adjacency header/list.
+   mutable std::vector<std::shared_mutex> neighbor_rw_pool_{};
++  // Level-0 fixed-point prefix lengths of neighbor lists.  Only transient
++  // build state; never persisted in the index format.  Each map is protected
++  // by its node lock stripe, so different stripes never contend.
++  std::vector<std::unordered_map<node_id_t, uint32_t>> l0_prune_base_size_{
++      kLockCnt};
+ };
+ 
+ }  // namespace core
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.cc
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+@@ -752,11 +752,132 @@
+ }
+ 
+ template <typename EntityType>
++bool HnswAlgorithm<EntityType>::l0_prune_base_size(node_id_t id,
++                                                   uint32_t *size) {
++  // Caller holds the node's lock_pool_ stripe.
++  const auto &map = l0_prune_base_size_[id & kLockMask];
++  auto it = map.find(id);
++  if (it == map.end()) {
++    return false;
++  }
++  *size = it->second;
++  return true;
++}
++
++template <typename EntityType>
++void HnswAlgorithm<EntityType>::set_l0_prune_base_size(node_id_t id,
++                                                       uint32_t size) {
++  // Caller holds the node's lock_pool_ stripe.
++  l0_prune_base_size_[id & kLockMask][id] = size;
++}
++
++template <typename EntityType>
++void HnswAlgorithm<EntityType>::clear_l0_prune_base_size(node_id_t id) {
++  // Caller holds the node's lock_pool_ stripe.
++  l0_prune_base_size_[id & kLockMask].erase(id);
++}
++
++template <typename EntityType>
++bool HnswAlgorithm<EntityType>::try_incremental_reverse_prune(
++    HnswDistCalculator &dc, node_id_t id, level_t level, node_id_t link_id,
++    const Neighbors &neighbors, const std::vector<node_id_t> &candidate_ids,
++    const std::vector<IndexStorage::MemoryBlock> &candidate_blocks,
++    TopkHeap &update_heap, size_t max_neighbor_cnt, uint32_t base_size) {
++  const size_t old_size = neighbors.size();
++  if (old_size != max_neighbor_cnt ||
++      update_heap.size() != old_size + 1U ||
++      base_size > old_size ||
++      candidate_ids.size() < old_size + 2U ||
++      candidate_blocks.size() < old_size + 2U) {
++    return false;
++  }
++  for (size_t i = 0; i < old_size; ++i) {
++    if (neighbors[i] == link_id) {
++      return false;
++    }
++  }
++  // The known fixed-point base prefix must keep its relative center-distance
++  // order after sorting.  Any tie/reorder falls back to the full prune.
++  // Appended tail/new entries may sort freely anywhere around that prefix.
++  size_t base_seen = 0;
++  bool saw_new = false;
++  for (size_t i = 0; i < update_heap.size(); ++i) {
++    const node_id_t key = update_heap[i].first;
++    if (key == 1U) {
++      if (saw_new) {
++        return false;
++      }
++      saw_new = true;
++    } else if (key >= 2U && key <= base_size + 1U) {
++      if (key != static_cast<node_id_t>(base_seen + 2U)) {
++        return false;
++      }
++      ++base_seen;
++    } else if (key < base_size + 2U ||
++               key > static_cast<node_id_t>(old_size + 1U)) {
++      return false;
++    }
++  }
++  if (!saw_new || base_seen != base_size) {
++    return false;
++  }
++
++  // Re-run the full prune decision order while omitting only base-base pair
++  // evaluations, which are already known to pass from the fixed point.
++  size_t selected_count = 0;
++  for (size_t i = 0; i < update_heap.size(); ++i) {
++    const node_id_t candidate_key = update_heap[i].first;
++    const dist_t candidate_distance = update_heap[i].second;
++    const bool candidate_is_base =
++        candidate_key >= 2U && candidate_key <= base_size + 1U;
++    bool good = true;
++    for (size_t j = 0; j < selected_count; ++j) {
++      const node_id_t selected_key = update_heap[j].first;
++      const bool selected_is_base =
++          selected_key >= 2U && selected_key <= base_size + 1U;
++      if (candidate_is_base && selected_is_base) {
++        continue;
++      }
++      const dist_t pair_distance =
++          dc.dist(candidate_blocks[candidate_key].data(),
++                  candidate_blocks[selected_key].data());
++      if (pair_distance <= candidate_distance) {
++        good = false;
++        break;
++      }
++    }
++    if (good) {
++      if (selected_count != i) {
++        update_heap.mutable_at(selected_count) = {candidate_key,
++                                                  candidate_distance};
++      }
++      ++selected_count;
++      if (selected_count >= max_neighbor_cnt) {
++        break;
++      }
++    }
++  }
++  update_heap.truncate(selected_count);
++  for (auto &selected : update_heap.mutable_container()) {
++    selected.first = candidate_ids[selected.first];
++  }
++  {
++    std::unique_lock<std::shared_mutex> neighbor_lock(
++        neighbor_rw_pool_[id & kLockMask]);
++    entity_.update_neighbors(level, id, update_heap.container());
++  }
++  return true;
++}
++
++template <typename EntityType>
+ void HnswAlgorithm<EntityType>::update_neighbors(HnswDistCalculator &dc,
+                                                  node_id_t id, level_t level,
+                                                  TopkHeap &topk_heap,
+                                                  HnswContext *ctx) {
+   hnsw_t0::StageScope t0_scope(hnsw_t0::kPruneForward);
++  if (level == 0) {
++    clear_l0_prune_base_size(id);
++  }
+   topk_heap.sort();
+ 
+   uint32_t max_neighbor_cnt = entity_.neighbor_cnt(level);
+@@ -877,6 +998,7 @@
+   // we use this strategy to make-up enough edges
+   // not only just make-up out-degrees
+   // we also make-up enough in-degrees
++  const uint32_t pruned_count = cur_size;
+   uint32_t min_neighbors = entity_.min_neighbor_cnt();
+   for (size_t k = cur_size; cur_size < min_neighbors && k < topk_heap.size();
+        ++k) {
+@@ -900,6 +1022,13 @@
+         neighbor_rw_pool_[id & kLockMask]);
+     entity_.update_neighbors(level, id, topk_heap.container());
+   }
++  if (level == 0) {
++    if (cur_size == pruned_count) {
++      set_l0_prune_base_size(id, cur_size);
++    } else {
++      clear_l0_prune_base_size(id);
++    }
++  }
+ 
+   return;
+ }
+@@ -920,6 +1049,8 @@
+     std::unique_lock<std::shared_mutex> neighbor_lock(
+         neighbor_rw_pool_[lock_idx]);
+     entity_.add_neighbor(level, id, size, link_id);
++    // A fixed-point base prefix stays valid when a link is appended; the
++    // tail is validated on the next prune that reaches max_neighbor_cnt.
+     return;
+   }
+ 
+@@ -971,41 +1102,54 @@
+     update_heap.sort();
+ 
+     hnsw_t0::StageScope t0_pairwise_scope(hnsw_t0::kReversePairwise);
+-    size_t selected_count = 0;
+-    for (size_t i = 0; i < update_heap.size(); ++i) {
+-      const node_id_t candidate_block_index = update_heap[i].first;
+-      const dist_t candidate_distance = update_heap[i].second;
+-      bool good = true;
+-      if (selected_count != 0) {
+-        for (size_t j = 0; j < selected_count; ++j) {
+-          const dist_t pair_distance =
+-              dc.dist(candidate_blocks[candidate_block_index].data(),
+-                      candidate_blocks[update_heap[j].first].data());
+-          if (pair_distance <= candidate_distance) {
+-            good = false;
+-            break;
++    bool handled = false;
++    uint32_t base_size = 0;
++    if (level == 0 && l0_prune_base_size(id, &base_size)) {
++      handled = try_incremental_reverse_prune(
++          dc, id, level, link_id, neighbors, candidate_ids, candidate_blocks,
++          update_heap, max_neighbor_cnt, base_size);
++    }
++    if (!handled) {
++      size_t selected_count = 0;
++      for (size_t i = 0; i < update_heap.size(); ++i) {
++        const node_id_t candidate_block_index = update_heap[i].first;
++        const dist_t candidate_distance = update_heap[i].second;
++        bool good = true;
++        if (selected_count != 0) {
++          for (size_t j = 0; j < selected_count; ++j) {
++            const dist_t pair_distance =
++                dc.dist(candidate_blocks[candidate_block_index].data(),
++                        candidate_blocks[update_heap[j].first].data());
++            if (pair_distance <= candidate_distance) {
++              good = false;
++              break;
++            }
+           }
+         }
+-      }
+ 
+-      if (good) {
+-        update_heap.mutable_at(selected_count) = {candidate_block_index,
+-                                                  candidate_distance};
+-        ++selected_count;
+-        if (selected_count >= max_neighbor_cnt) {
+-          break;
++        if (good) {
++          update_heap.mutable_at(selected_count) = {candidate_block_index,
++                                                    candidate_distance};
++          ++selected_count;
++          if (selected_count >= max_neighbor_cnt) {
++            break;
++          }
+         }
+       }
+-    }
+ 
+-    update_heap.truncate(selected_count);
+-    for (auto &selected : update_heap.mutable_container()) {
+-      selected.first = candidate_ids[selected.first];
++      update_heap.truncate(selected_count);
++      for (auto &selected : update_heap.mutable_container()) {
++        selected.first = candidate_ids[selected.first];
++      }
++      {
++        std::unique_lock<std::shared_mutex> neighbor_lock(
++            neighbor_rw_pool_[lock_idx]);
++        entity_.update_neighbors(level, id, update_heap.container());
++      }
+     }
+-    {
+-      std::unique_lock<std::shared_mutex> neighbor_lock(
+-          neighbor_rw_pool_[lock_idx]);
+-      entity_.update_neighbors(level, id, update_heap.container());
++    if (level == 0) {
++      set_l0_prune_base_size(
++          id, static_cast<uint32_t>(update_heap.size()));
+     }
+ 
+     node_lock.unlock();
+@@ -1045,41 +1189,54 @@
+     update_heap.sort();
+ 
+     hnsw_t0::StageScope t0_pairwise_scope(hnsw_t0::kReversePairwise);
+-    size_t selected_count = 0;
+-    for (size_t i = 0; i < update_heap.size(); ++i) {
+-      const node_id_t candidate_block_index = update_heap[i].first;
+-      const dist_t candidate_distance = update_heap[i].second;
+-      bool good = true;
+-      if (selected_count != 0) {
+-        for (size_t j = 0; j < selected_count; ++j) {
+-          const dist_t tmp_dist =
+-              dc.dist(candidate_blocks[candidate_block_index].data(),
+-                      candidate_blocks[update_heap[j].first].data());
+-          if (tmp_dist <= candidate_distance) {
+-            good = false;
+-            break;
++    bool handled = false;
++    uint32_t base_size = 0;
++    if (level == 0 && l0_prune_base_size(id, &base_size)) {
++      handled = try_incremental_reverse_prune(
++          dc, id, level, link_id, neighbors, candidate_ids, candidate_blocks,
++          update_heap, max_neighbor_cnt, base_size);
++    }
++    if (!handled) {
++      size_t selected_count = 0;
++      for (size_t i = 0; i < update_heap.size(); ++i) {
++        const node_id_t candidate_block_index = update_heap[i].first;
++        const dist_t candidate_distance = update_heap[i].second;
++        bool good = true;
++        if (selected_count != 0) {
++          for (size_t j = 0; j < selected_count; ++j) {
++            const dist_t tmp_dist =
++                dc.dist(candidate_blocks[candidate_block_index].data(),
++                        candidate_blocks[update_heap[j].first].data());
++            if (tmp_dist <= candidate_distance) {
++              good = false;
++              break;
++            }
+           }
+         }
+-      }
+ 
+-      if (good) {
+-        update_heap.mutable_at(selected_count) = {candidate_block_index,
+-                                                  candidate_distance};
+-        ++selected_count;
+-        if (selected_count >= max_neighbor_cnt) {
+-          break;
++        if (good) {
++          update_heap.mutable_at(selected_count) = {candidate_block_index,
++                                                    candidate_distance};
++          ++selected_count;
++          if (selected_count >= max_neighbor_cnt) {
++            break;
++          }
+         }
+       }
+-    }
+ 
+-    update_heap.truncate(selected_count);
+-    for (auto &selected : update_heap.mutable_container()) {
+-      selected.first = candidate_ids[selected.first];
++      update_heap.truncate(selected_count);
++      for (auto &selected : update_heap.mutable_container()) {
++        selected.first = candidate_ids[selected.first];
++      }
++      {
++        std::unique_lock<std::shared_mutex> neighbor_lock(
++            neighbor_rw_pool_[lock_idx]);
++        entity_.update_neighbors(level, id, update_heap.container());
++      }
+     }
+-    {
+-      std::unique_lock<std::shared_mutex> neighbor_lock(
+-          neighbor_rw_pool_[lock_idx]);
+-      entity_.update_neighbors(level, id, update_heap.container());
++    if (level == 0) {
++      set_l0_prune_base_size(
++          id, static_cast<uint32_t>(update_heap.size()));
+     }
+     node_lock.unlock();
+     update_heap.clear();

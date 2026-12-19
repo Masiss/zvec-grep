@@ -1,0 +1,1316 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -100,164 +100,6 @@
+   return bytes;
+ }
+ 
+-struct FtsMetaCacheEntry {
+-  const std::string *source_text{nullptr};
+-  size_t prefix_len{0};
+-  std::shared_ptr<fts::PreparedFtsGrouped> grouped;
+-};
+-
+-size_t shared_grouped_storage_bytes(const fts::PreparedFtsGrouped &grouped) {
+-  size_t bytes = sizeof(fts::PreparedFtsGrouped) + 64U;
+-  bytes += grouped.terms.capacity() * sizeof(fts::PreparedFtsTerm);
+-  bytes += grouped.positions.capacity() * sizeof(uint32_t);
+-  for (const auto &term : grouped.terms) {
+-    bytes += term.term.capacity();
+-  }
+-  return bytes;
+-}
+-
+-size_t inline_row_grouped_bytes(const fts::PreparedFtsValue &row) {
+-  size_t bytes = row.terms.capacity() * sizeof(fts::PreparedFtsTerm) +
+-                 row.positions.capacity() * sizeof(uint32_t);
+-  for (const auto &term : row.terms) {
+-    bytes += term.term.capacity();
+-  }
+-  return bytes;
+-}
+-
+-void sort_fts_token_order(const std::vector<fts::Token> &tokens,
+-                          std::vector<uint32_t> *order) {
+-  order->resize(tokens.size());
+-  for (size_t i = 0; i < tokens.size(); ++i) {
+-    (*order)[i] = static_cast<uint32_t>(i);
+-  }
+-  std::sort(order->begin(), order->end(),
+-            [&tokens](uint32_t a, uint32_t b) {
+-              const int term_order = tokens[a].text.compare(tokens[b].text);
+-              if (term_order != 0) {
+-                return term_order < 0;
+-              }
+-              return tokens[a].position < tokens[b].position;
+-            });
+-}
+-
+-void fts_group_stats(const std::vector<fts::Token> &tokens,
+-                     const std::vector<uint32_t> &order, size_t *group_count,
+-                     size_t *group_term_bytes) {
+-  *group_count = 0;
+-  *group_term_bytes = 0;
+-  for (size_t begin = 0; begin < order.size();) {
+-    size_t end = begin + 1;
+-    while (end < order.size() &&
+-           tokens[order[end]].text == tokens[order[begin]].text) {
+-      ++end;
+-    }
+-    ++*group_count;
+-    *group_term_bytes += tokens[order[begin]].text.capacity();
+-    begin = end;
+-  }
+-}
+-
+-void group_sorted_fts_tokens(std::vector<fts::Token> *tokens,
+-                             const std::vector<uint32_t> &order,
+-                             fts::PreparedFtsGrouped *grouped) {
+-  grouped->doc_length = static_cast<uint32_t>(tokens->size());
+-  grouped->terms.clear();
+-  grouped->positions.clear();
+-  size_t group_count = 0;
+-  for (size_t begin = 0; begin < order.size();) {
+-    size_t end = begin + 1;
+-    while (end < order.size() &&
+-           (*tokens)[order[end]].text == (*tokens)[order[begin]].text) {
+-      ++end;
+-    }
+-    ++group_count;
+-    begin = end;
+-  }
+-  grouped->terms.reserve(group_count);
+-  grouped->positions.reserve(tokens->size());
+-  for (size_t begin = 0; begin < order.size();) {
+-    size_t end = begin + 1;
+-    while (end < order.size() &&
+-           (*tokens)[order[end]].text == (*tokens)[order[begin]].text) {
+-      ++end;
+-    }
+-    fts::PreparedFtsTerm term;
+-    term.term = std::move((*tokens)[order[begin]].text);
+-    term.position_offset = static_cast<uint32_t>(grouped->positions.size());
+-    term.position_count = static_cast<uint32_t>(end - begin);
+-    for (size_t position = begin; position < end; ++position) {
+-      grouped->positions.push_back((*tokens)[order[position]].position);
+-    }
+-    grouped->terms.emplace_back(std::move(term));
+-    begin = end;
+-  }
+-}
+-
+-void merge_fts_metadata_and_content(
+-    const fts::PreparedFtsGrouped &meta,
+-    fts::PreparedFtsGrouped &&content,
+-    fts::PreparedFtsGrouped *merged) {
+-  const uint32_t content_position_base = meta.doc_length;
+-  merged->doc_length = meta.doc_length + content.doc_length;
+-  merged->terms.clear();
+-  merged->positions.clear();
+-  merged->terms.reserve(meta.terms.size() + content.terms.size());
+-  merged->positions.reserve(meta.positions.size() + content.positions.size());
+-  size_t meta_index = 0;
+-  size_t content_index = 0;
+-  while (meta_index < meta.terms.size() ||
+-         content_index < content.terms.size()) {
+-    const bool take_meta_only =
+-        content_index == content.terms.size() ||
+-        (meta_index < meta.terms.size() &&
+-         meta.terms[meta_index].term < content.terms[content_index].term);
+-    const bool take_content_only =
+-        meta_index == meta.terms.size() ||
+-        (content_index < content.terms.size() &&
+-         content.terms[content_index].term < meta.terms[meta_index].term);
+-    if (take_meta_only) {
+-      const auto &source = meta.terms[meta_index++];
+-      fts::PreparedFtsTerm term;
+-      term.term = source.term;
+-      term.position_offset = static_cast<uint32_t>(merged->positions.size());
+-      term.position_count = source.position_count;
+-      const auto first = meta.positions.begin() + source.position_offset;
+-      merged->positions.insert(merged->positions.end(), first,
+-                               first + source.position_count);
+-      merged->terms.emplace_back(std::move(term));
+-    } else if (take_content_only) {
+-      auto &source = content.terms[content_index++];
+-      fts::PreparedFtsTerm term;
+-      term.term = std::move(source.term);
+-      term.position_offset = static_cast<uint32_t>(merged->positions.size());
+-      term.position_count = source.position_count;
+-      const auto first = content.positions.begin() + source.position_offset;
+-      for (auto it = first; it != first + source.position_count; ++it) {
+-        merged->positions.push_back(*it + content_position_base);
+-      }
+-      merged->terms.emplace_back(std::move(term));
+-    } else {
+-      const auto &meta_term = meta.terms[meta_index++];
+-      auto &content_term = content.terms[content_index++];
+-      fts::PreparedFtsTerm term;
+-      term.term = std::move(content_term.term);
+-      term.position_offset = static_cast<uint32_t>(merged->positions.size());
+-      term.position_count = meta_term.position_count + content_term.position_count;
+-      const auto meta_first = meta.positions.begin() + meta_term.position_offset;
+-      merged->positions.insert(merged->positions.end(), meta_first,
+-                               meta_first + meta_term.position_count);
+-      const auto content_first =
+-          content.positions.begin() + content_term.position_offset;
+-      for (auto it = content_first;
+-           it != content_first + content_term.position_count; ++it) {
+-        merged->positions.push_back(*it + content_position_base);
+-      }
+-      merged->terms.emplace_back(std::move(term));
+-    }
+-  }
+-}
+-
+ template <typename T>
+ std::string encode_staging_scalar(const T &value, DataType data_type) {
+   if constexpr (std::is_same_v<T, bool>) {
+@@ -274,257 +116,6 @@
+ bool exceeds_preparation_budget(size_t used, size_t additional) {
+   return used > kStagingPreparedBytesLimit ||
+          additional > kStagingPreparedBytesLimit - used;
+-}
+-
+-bool build_prepared_fts_sorted_runs(PreparedFtsFieldBatch *batch,
+-                                    size_t *prepared_bytes) {
+-  struct TermRef {
+-    uint32_t row_index;
+-    uint32_t term_index;
+-  };
+-
+-  if (batch->rows.size() > std::numeric_limits<uint32_t>::max()) {
+-    native_write_profile::add(
+-        native_write_profile::Counter::kFtsRunBuildFallbacks);
+-    return false;
+-  }
+-
+-  size_t term_count = 0;
+-  size_t old_term_bytes = 0;
+-  std::unordered_map<const fts::PreparedFtsGrouped *, bool> shared_term_bytes;
+-  for (const auto &row : batch->rows) {
+-    const auto &row_terms = row.grouped_terms();
+-    if (!row.prepared || (row.has_value && !row.grouped) ||
+-        (!row.has_value && !row_terms.empty())) {
+-      native_write_profile::add(
+-          native_write_profile::Counter::kFtsRunBuildFallbacks);
+-      return false;
+-    }
+-    if (!row.has_value) {
+-      continue;
+-    }
+-    if (row_terms.size() > std::numeric_limits<uint32_t>::max() - term_count) {
+-      native_write_profile::add(
+-          native_write_profile::Counter::kFtsRunBuildFallbacks);
+-      return false;
+-    }
+-    term_count += row_terms.size();
+-    if (row.shared_grouped) {
+-      if (!shared_term_bytes.emplace(row.shared_grouped.get(), true).second) {
+-        continue;
+-      }
+-    }
+-    old_term_bytes += row_terms.capacity() * sizeof(fts::PreparedFtsTerm);
+-    for (const auto &term : row_terms) {
+-      old_term_bytes += term.term.capacity();
+-    }
+-  }
+-  if (term_count == 0) {
+-    batch->sorted_runs_ready = true;
+-    return true;
+-  }
+-  if (*prepared_bytes < old_term_bytes) {
+-    native_write_profile::add(
+-        native_write_profile::Counter::kFtsRunBuildFallbacks);
+-    return false;
+-  }
+-  if (term_count > std::numeric_limits<size_t>::max() / sizeof(TermRef) ||
+-      term_count > std::numeric_limits<size_t>::max() /
+-                       sizeof(fts::PreparedFtsPostingRef)) {
+-    native_write_profile::add(
+-        native_write_profile::Counter::kFtsRunBuildFallbacks);
+-    return false;
+-  }
+-
+-  const size_t ref_bytes = term_count * sizeof(TermRef);
+-  if (exceeds_preparation_budget(*prepared_bytes, ref_bytes)) {
+-    native_write_profile::add(
+-        native_write_profile::Counter::kFtsRunBuildFallbacks);
+-    return false;
+-  }
+-  std::vector<TermRef> refs(term_count);
+-  size_t ref_index = 0;
+-  for (size_t row_index = 0; row_index < batch->rows.size(); ++row_index) {
+-    const auto &row = batch->rows[row_index];
+-    const auto &row_terms = row.grouped_terms();
+-    for (size_t term_index = 0; term_index < row_terms.size(); ++term_index) {
+-      refs[ref_index++] = {static_cast<uint32_t>(row_index),
+-                           static_cast<uint32_t>(term_index)};
+-    }
+-  }
+-  const auto term_for = [batch](const TermRef &ref) -> const std::string & {
+-    return batch->rows[ref.row_index].grouped_terms()[ref.term_index].term;
+-  };
+-  // Every row already stores its grouped terms in lexicographic order. Merge
+-  // the sorted row lists with a row-count-sized heap instead of sorting all
+-  // term references globally; ties keep the exact row_index/term_index order
+-  // used by the previous full sort.
+-  struct MergeCursor {
+-    uint32_t row_index;
+-    uint32_t term_index;
+-  };
+-  const auto cursor_after = [&](const MergeCursor &left,
+-                                const MergeCursor &right) {
+-    const int term_order =
+-        batch->rows[left.row_index]
+-            .grouped_terms()[left.term_index]
+-            .term.compare(
+-                batch->rows[right.row_index]
+-                    .grouped_terms()[right.term_index]
+-                    .term);
+-    if (term_order != 0) {
+-      return term_order > 0;
+-    }
+-    if (left.row_index != right.row_index) {
+-      return left.row_index > right.row_index;
+-    }
+-    return left.term_index > right.term_index;
+-  };
+-  bool rows_sorted = true;
+-  for (const auto &row : batch->rows) {
+-    const auto &row_terms = row.grouped_terms();
+-    for (size_t i = 1; i < row_terms.size(); ++i) {
+-      if (row_terms[i].term < row_terms[i - 1].term) {
+-        rows_sorted = false;
+-        break;
+-      }
+-    }
+-    if (!rows_sorted) break;
+-  }
+-  if (rows_sorted) {
+-    std::priority_queue<MergeCursor, std::vector<MergeCursor>,
+-                        decltype(cursor_after)>
+-        heap(cursor_after);
+-    for (size_t row_index = 0; row_index < batch->rows.size();
+-         ++row_index) {
+-      if (!batch->rows[row_index].grouped_terms().empty()) {
+-        heap.push(MergeCursor{static_cast<uint32_t>(row_index), 0});
+-      }
+-    }
+-    size_t merged = 0;
+-    while (!heap.empty()) {
+-      const auto cursor = heap.top();
+-      heap.pop();
+-      refs[merged++] = {cursor.row_index, cursor.term_index};
+-      const auto next_term = cursor.term_index + 1;
+-      if (next_term <
+-          batch->rows[cursor.row_index].grouped_terms().size()) {
+-        heap.push(MergeCursor{cursor.row_index, next_term});
+-      }
+-    }
+-  } else {
+-    std::sort(refs.begin(), refs.end(),
+-              [&](const TermRef &left, const TermRef &right) {
+-                const int term_order =
+-                    term_for(left).compare(term_for(right));
+-                if (term_order != 0) {
+-                  return term_order < 0;
+-                }
+-                if (left.row_index != right.row_index) {
+-                  return left.row_index < right.row_index;
+-                }
+-                return left.term_index < right.term_index;
+-              });
+-  }
+-
+-  size_t run_count = 1;
+-  for (size_t i = 1; i < refs.size(); ++i) {
+-    if (term_for(refs[i - 1]) != term_for(refs[i])) {
+-      ++run_count;
+-    }
+-  }
+-  if (run_count >
+-      std::numeric_limits<size_t>::max() / sizeof(fts::PreparedFtsTermRun)) {
+-    native_write_profile::add(
+-        native_write_profile::Counter::kFtsRunBuildFallbacks);
+-    return false;
+-  }
+-  const size_t posting_bytes = term_count * sizeof(fts::PreparedFtsPostingRef);
+-  const size_t run_bytes = run_count * sizeof(fts::PreparedFtsTermRun);
+-  size_t copied_run_term_bytes = 0;
+-  for (size_t i = 0; i < refs.size();) {
+-    size_t end = i + 1;
+-    while (end < refs.size() && term_for(refs[end]) == term_for(refs[i])) {
+-      ++end;
+-    }
+-    const auto &first_row = batch->rows[refs[i].row_index];
+-    if (first_row.shared_grouped) {
+-      copied_run_term_bytes += term_for(refs[i]).capacity();
+-    }
+-    i = end;
+-  }
+-  const size_t max_size = std::numeric_limits<size_t>::max();
+-  if (ref_bytes > max_size - posting_bytes ||
+-      posting_bytes > max_size - run_bytes ||
+-      ref_bytes + posting_bytes > max_size - run_bytes ||
+-      exceeds_preparation_budget(
+-          *prepared_bytes,
+-          ref_bytes + posting_bytes + run_bytes + copied_run_term_bytes)) {
+-    native_write_profile::add(
+-        native_write_profile::Counter::kFtsRunBuildFallbacks);
+-    return false;
+-  }
+-
+-  std::vector<fts::PreparedFtsPostingRef> postings(term_count);
+-  std::vector<fts::PreparedFtsTermRun> runs;
+-  runs.reserve(run_count);
+-  size_t begin = 0;
+-  while (begin < refs.size()) {
+-    size_t end = begin + 1;
+-    while (end < refs.size() && term_for(refs[end]) == term_for(refs[begin])) {
+-      ++end;
+-    }
+-
+-    const auto first_ref = refs[begin];
+-    auto &first_row = batch->rows[first_ref.row_index];
+-    fts::PreparedFtsTermRun run;
+-    if (first_row.shared_grouped) {
+-      run.term =
+-          first_row.grouped_terms()[first_ref.term_index].term;
+-    } else {
+-      run.term = std::move(first_row.terms[first_ref.term_index].term);
+-    }
+-    run.posting_offset = begin;
+-    run.posting_count = end - begin;
+-    runs.emplace_back(std::move(run));
+-
+-    for (size_t i = begin; i < end; ++i) {
+-      const auto &ref = refs[i];
+-      const auto &term =
+-          batch->rows[ref.row_index].grouped_terms()[ref.term_index];
+-      postings[i] = {ref.row_index, term.position_offset, term.position_count};
+-    }
+-    begin = end;
+-  }
+-
+-  size_t run_term_bytes = 0;
+-  for (const auto &run : runs) {
+-    run_term_bytes += run.term.capacity();
+-  }
+-  for (auto &row : batch->rows) {
+-    if (row.shared_grouped) {
+-      std::vector<fts::PreparedFtsTerm>().swap(row.shared_grouped->terms);
+-    } else {
+-      std::vector<fts::PreparedFtsTerm>().swap(row.terms);
+-    }
+-  }
+-
+-  const size_t old_metadata_bytes = old_term_bytes;
+-  const size_t new_metadata_bytes =
+-      postings.capacity() * sizeof(fts::PreparedFtsPostingRef) +
+-      runs.capacity() * sizeof(fts::PreparedFtsTermRun) + run_term_bytes;
+-  *prepared_bytes = *prepared_bytes - old_metadata_bytes + new_metadata_bytes;
+-  batch->sorted_postings = std::move(postings);
+-  batch->sorted_runs = std::move(runs);
+-  batch->sorted_runs_ready = true;
+-  native_write_profile::add(
+-      native_write_profile::Counter::kFtsPreparedRunTermGroups, run_count);
+-  native_write_profile::add(
+-      native_write_profile::Counter::kFtsPreparedRunPostings, term_count);
+-  native_write_profile::add(
+-      native_write_profile::Counter::kFtsPreparedRunMetadataBytes,
+-      new_metadata_bytes);
+-  return true;
+ }
+ 
+ template <typename T>
+@@ -666,9 +257,7 @@
+       // Duplicate detection/planning lives in Rust and reuses the embedding
+       // input fingerprint. Native only holds the local grouped representation
+       // for a key within this staging batch and verifies exact text bytes.
+-      std::unordered_map<std::string, std::vector<uint32_t>> grouped_text_cache;
+-      std::unordered_map<size_t, std::vector<FtsMetaCacheEntry>> meta_cache;
+-      size_t meta_cache_bytes = 0;
++      std::unordered_map<size_t, std::vector<uint32_t>> grouped_text_cache;
+       for (size_t i = 0; i < docs.size(); ++i) {
+         auto &row = field_batch.rows[i];
+         const std::string *text =
+@@ -687,13 +276,15 @@
+         const bool has_group_key =
+             docs[i].fts_group_key(field->name(), &fts_group_key) &&
+             fts_group_key && !fts_group_key->empty();
++        const size_t group_hash =
++            has_group_key ? std::hash<std::string_view>{}(*fts_group_key) : 0;
+         if (has_group_key) {
+           native_write_profile::add(
+               native_write_profile::Counter::kFtsGroupKeyRows);
+         }
+         bool reused_grouped = false;
+         if (has_group_key) {
+-          auto cache_it = grouped_text_cache.find(*fts_group_key);
++          auto cache_it = grouped_text_cache.find(group_hash);
+           if (cache_it != grouped_text_cache.end()) {
+             bool saw_exact_text = false;
+             for (const uint32_t candidate_index : cache_it->second) {
+@@ -740,12 +331,11 @@
+             }
+             if (!reused_grouped) {
+               if (!saw_exact_text) {
+-                native_write_profile::add(
+-                    native_write_profile::Counter::kFtsDuplicateKeyMismatchRows);
++                native_write_profile::add(native_write_profile::Counter::
++                                              kFtsDuplicateKeyMismatchRows);
+               } else {
+-                native_write_profile::add(
+-                    native_write_profile::Counter::
+-                        kFtsDuplicateReuseFallbackRows);
++                native_write_profile::add(native_write_profile::Counter::
++                                              kFtsDuplicateReuseFallbackRows);
+               }
+             }
+           }
+@@ -766,223 +356,6 @@
+           native_write_profile::add(
+               native_write_profile::Counter::kFtsUnpreparedRows);
+           continue;
+-        }
+-
+-        size_t prefix_len = 0;
+-        const bool has_meta_prefix =
+-            pipeline->preserves_newline_boundary() &&
+-            docs[i].fts_prefix_length(field->name(), &prefix_len) &&
+-            prefix_len > 0 && prefix_len < text->size() &&
+-            (*text)[prefix_len - 1] == '\n';
+-        if (has_meta_prefix) {
+-          bool split_prepared = false;
+-          bool meta_prefix_reused = false;
+-          size_t meta_prefix_reused_tokens = 0;
+-          size_t meta_prefix_reused_terms = 0;
+-          const auto try_split = [&]() -> bool {
+-            const std::string_view prefix_view(text->data(), prefix_len);
+-            const size_t prefix_hash =
+-                std::hash<std::string_view>{}(prefix_view);
+-            std::shared_ptr<fts::PreparedFtsGrouped> meta_grouped;
+-            size_t meta_new_tokens = 0;
+-            size_t meta_new_terms = 0;
+-            auto cache_it = meta_cache.find(prefix_hash);
+-            if (cache_it != meta_cache.end()) {
+-              for (const auto &entry : cache_it->second) {
+-                if (entry.prefix_len == prefix_len &&
+-                    std::string_view(entry.source_text->data(), prefix_len) ==
+-                        prefix_view) {
+-                  meta_grouped = entry.grouped;
+-                  if (meta_grouped) {
+-                    meta_prefix_reused = true;
+-                    meta_prefix_reused_tokens = meta_grouped->doc_length;
+-                    meta_prefix_reused_terms = meta_grouped->terms.size();
+-                  }
+-                  break;
+-                }
+-              }
+-            }
+-            if (!meta_grouped) {
+-              std::vector<fts::Token> meta_tokens;
+-              {
+-                native_write_profile::Timer timer(
+-                    native_write_profile::Stage::kFtsTokenize);
+-                meta_tokens = pipeline->process(text->substr(0, prefix_len));
+-              }
+-              const size_t meta_token_bytes =
+-                  estimate_prepared_fts_bytes(meta_tokens);
+-              if (exceeds_preparation_budget(prepared_bytes, scratch_bytes) ||
+-                  exceeds_preparation_budget(prepared_bytes + scratch_bytes,
+-                                             meta_token_bytes)) {
+-                return false;
+-              }
+-              if (meta_tokens.size() > order.capacity()) {
+-                const size_t requested = meta_tokens.size() * sizeof(uint32_t);
+-                if (exceeds_preparation_budget(
+-                        prepared_bytes + meta_token_bytes,
+-                        scratch_bytes + requested)) {
+-                  return false;
+-                }
+-                order.reserve(meta_tokens.size());
+-              }
+-              sort_fts_token_order(meta_tokens, &order);
+-              const size_t actual_meta_scratch =
+-                  order.capacity() * sizeof(uint32_t);
+-              if (exceeds_preparation_budget(prepared_bytes,
+-                                             meta_token_bytes) ||
+-                  exceeds_preparation_budget(prepared_bytes + meta_token_bytes,
+-                                             actual_meta_scratch)) {
+-                return false;
+-              }
+-              size_t meta_group_count = 0;
+-              size_t meta_group_term_bytes = 0;
+-              fts_group_stats(meta_tokens, order, &meta_group_count,
+-                              &meta_group_term_bytes);
+-              const size_t meta_group_bytes =
+-                  meta_group_count * sizeof(fts::PreparedFtsTerm) +
+-                  meta_tokens.size() * sizeof(uint32_t) +
+-                  meta_group_term_bytes;
+-              const size_t meta_object_bytes =
+-                  sizeof(fts::PreparedFtsGrouped) + 64U;
+-              if (exceeds_preparation_budget(
+-                      prepared_bytes + meta_token_bytes +
+-                          actual_meta_scratch,
+-                      meta_group_bytes) ||
+-                  exceeds_preparation_budget(
+-                      prepared_bytes + meta_token_bytes +
+-                          actual_meta_scratch + meta_group_bytes,
+-                      meta_object_bytes)) {
+-                return false;
+-              }
+-              auto grouped = std::make_shared<fts::PreparedFtsGrouped>();
+-              {
+-                native_write_profile::Timer timer(
+-                    native_write_profile::Stage::kFtsGroup);
+-                group_sorted_fts_tokens(&meta_tokens, order, grouped.get());
+-              }
+-              meta_new_tokens = meta_tokens.size();
+-              meta_new_terms = meta_group_count;
+-              meta_grouped = std::move(grouped);
+-              const size_t stored_bytes =
+-                  shared_grouped_storage_bytes(*meta_grouped);
+-              meta_cache[prefix_hash].push_back(
+-                  FtsMetaCacheEntry{text, prefix_len, meta_grouped});
+-              meta_cache_bytes += stored_bytes;
+-              prepared_bytes += stored_bytes;
+-            }
+-
+-            std::vector<fts::Token> suffix_tokens;
+-            {
+-              native_write_profile::Timer timer(
+-                  native_write_profile::Stage::kFtsTokenize);
+-              suffix_tokens = pipeline->process(text->substr(prefix_len));
+-            }
+-            const size_t suffix_token_bytes =
+-                estimate_prepared_fts_bytes(suffix_tokens);
+-            if (exceeds_preparation_budget(prepared_bytes, scratch_bytes) ||
+-                exceeds_preparation_budget(prepared_bytes + scratch_bytes,
+-                                           suffix_token_bytes)) {
+-              return false;
+-            }
+-            if (suffix_tokens.size() > order.capacity()) {
+-              const size_t requested =
+-                  suffix_tokens.size() * sizeof(uint32_t);
+-              if (exceeds_preparation_budget(
+-                      prepared_bytes + suffix_token_bytes,
+-                      scratch_bytes + requested)) {
+-                return false;
+-              }
+-              order.reserve(suffix_tokens.size());
+-            }
+-            const size_t actual_scratch =
+-                order.capacity() * sizeof(uint32_t);
+-            if (exceeds_preparation_budget(prepared_bytes,
+-                                           suffix_token_bytes) ||
+-                exceeds_preparation_budget(prepared_bytes + suffix_token_bytes,
+-                                           actual_scratch)) {
+-              return false;
+-            }
+-            {
+-              native_write_profile::Timer timer(
+-                  native_write_profile::Stage::kFtsGroup);
+-              sort_fts_token_order(suffix_tokens, &order);
+-            }
+-            size_t suffix_group_count = 0;
+-            size_t suffix_group_term_bytes = 0;
+-            fts_group_stats(suffix_tokens, order, &suffix_group_count,
+-                            &suffix_group_term_bytes);
+-            const size_t suffix_group_bytes =
+-                suffix_group_count * sizeof(fts::PreparedFtsTerm) +
+-                suffix_tokens.size() * sizeof(uint32_t) +
+-                suffix_group_term_bytes;
+-            if (exceeds_preparation_budget(
+-                    prepared_bytes + suffix_token_bytes + actual_scratch,
+-                    suffix_group_bytes)) {
+-              return false;
+-            }
+-            fts::PreparedFtsGrouped suffix_grouped;
+-            {
+-              native_write_profile::Timer timer(
+-                  native_write_profile::Stage::kFtsGroup);
+-              group_sorted_fts_tokens(&suffix_tokens, order, &suffix_grouped);
+-            }
+-            const size_t merged_upper_bound =
+-                (meta_grouped->terms.size() + suffix_grouped.terms.size()) *
+-                    sizeof(fts::PreparedFtsTerm) +
+-                (meta_grouped->doc_length + suffix_grouped.doc_length) *
+-                    sizeof(uint32_t) +
+-                shared_grouped_storage_bytes(*meta_grouped) +
+-                suffix_group_bytes;
+-            if (exceeds_preparation_budget(prepared_bytes,
+-                                           suffix_group_bytes) ||
+-                exceeds_preparation_budget(prepared_bytes + suffix_group_bytes,
+-                                           merged_upper_bound)) {
+-              return false;
+-            }
+-            fts::PreparedFtsGrouped merged;
+-            {
+-              native_write_profile::Timer timer(
+-                  native_write_profile::Stage::kFtsGroup);
+-              merge_fts_metadata_and_content(*meta_grouped,
+-                                             std::move(suffix_grouped),
+-                                             &merged);
+-            }
+-            row = fts::PreparedFtsValue{};
+-            row.has_value = true;
+-            row.prepared = true;
+-            row.grouped = true;
+-            row.doc_length = merged.doc_length;
+-            row.terms = std::move(merged.terms);
+-            row.positions = std::move(merged.positions);
+-            prepared_bytes += inline_row_grouped_bytes(row);
+-            native_write_profile::add(
+-                native_write_profile::Counter::kFtsPreparedTokens,
+-                meta_new_tokens + suffix_tokens.size());
+-            native_write_profile::add(
+-                native_write_profile::Counter::kFtsPreparedTerms,
+-                meta_new_terms + suffix_group_count);
+-            native_write_profile::add(
+-                native_write_profile::Counter::kFtsGroupedRows);
+-            if (has_group_key) {
+-              grouped_text_cache[*fts_group_key].push_back(
+-                  static_cast<uint32_t>(i));
+-            }
+-            if (meta_prefix_reused) {
+-              native_write_profile::add(
+-                  native_write_profile::Counter::kFtsMetaPrefixReuseRows);
+-              native_write_profile::add(
+-                  native_write_profile::Counter::kFtsMetaPrefixReusedTokens,
+-                  meta_prefix_reused_tokens);
+-              native_write_profile::add(
+-                  native_write_profile::Counter::kFtsMetaPrefixReusedTerms,
+-                  meta_prefix_reused_terms);
+-            }
+-            split_prepared = true;
+-            return true;
+-          };
+-          if (try_split()) {
+-            continue;
+-          }
+         }
+ 
+         std::vector<fts::Token> tokens;
+@@ -1035,22 +408,20 @@
+         }
+         native_write_profile::Timer group_timer(
+             native_write_profile::Stage::kFtsGroup);
++        size_t group_count = 0;
++        size_t group_term_bytes = 0;
+         for (uint32_t token_index = 0; token_index < tokens.size();
+              ++token_index) {
+           order[token_index] = token_index;
+         }
+-        std::sort(order.begin(), order.end(),
+-                  [&tokens](uint32_t a, uint32_t b) {
+-                    const int term_order =
+-                        tokens[a].text.compare(tokens[b].text);
+-                    if (term_order != 0) {
+-                      return term_order < 0;
+-                    }
+-                    return tokens[a].position < tokens[b].position;
+-                  });
+-
+-        size_t group_count = 0;
+-        size_t group_term_bytes = 0;
++        std::sort(
++            order.begin(), order.end(), [&tokens](uint32_t a, uint32_t b) {
++              const int term_order = tokens[a].text.compare(tokens[b].text);
++              if (term_order != 0) {
++                return term_order < 0;
++              }
++              return tokens[a].position < tokens[b].position;
++            });
+         for (size_t begin = 0; begin < order.size();) {
+           size_t end = begin + 1;
+           while (end < order.size() &&
+@@ -1094,9 +465,9 @@
+         // observes the original strings.
+         const size_t grouped_bytes =
+             grouped.terms.capacity() * sizeof(fts::PreparedFtsTerm) +
+-            grouped.positions.capacity() * sizeof(uint32_t) +
+-            group_term_bytes;
+-        if (exceeds_preparation_budget(prepared_bytes, actual_scratch_bytes) ||
++            grouped.positions.capacity() * sizeof(uint32_t) + group_term_bytes;
++        if (exceeds_preparation_budget(prepared_bytes,
++                                       actual_scratch_bytes) ||
+             exceeds_preparation_budget(prepared_bytes + actual_scratch_bytes,
+                                        grouped_bytes)) {
+           row.doc_length = static_cast<uint32_t>(tokens.size());
+@@ -1129,20 +500,11 @@
+             native_write_profile::Counter::kFtsGroupedRows);
+         prepared_bytes += grouped_bytes;
+         if (has_group_key) {
+-          grouped_text_cache[*fts_group_key].push_back(static_cast<uint32_t>(i));
++          grouped_text_cache[group_hash].push_back(
++              static_cast<uint32_t>(i));
+         }
+       }
+-      meta_cache.clear();
+-      if (meta_cache_bytes <= prepared_bytes) {
+-        prepared_bytes -= meta_cache_bytes;
+-      }
+-      meta_cache_bytes = 0;
+       std::vector<uint32_t>().swap(order);
+-      {
+-        native_write_profile::Timer timer(
+-            native_write_profile::Stage::kFtsPrepareRuns);
+-        build_prepared_fts_sorted_runs(&field_batch, &prepared_bytes);
+-      }
+       prepared.fts_fields.emplace_back(std::move(field_batch));
+     } else {
+       native_write_profile::add(
+@@ -1452,8 +814,7 @@
+       const CollectionSchema::Ptr &schema,
+       const std::vector<Segment::Ptr> &segments, int concurrency,
+       const IndexFilter::Ptr filter, bool merge_segments,
+-      bool seal_only = false,
+-      const std::vector<uint64_t> &forced_segments = {},
++      bool seal_only = false, const std::vector<uint64_t> &forced_segments = {},
+       uint64_t output_target = 0);
+ 
+   Status execute_compact_task(std::vector<SegmentTask::Ptr> &tasks) const;
+--- a/src/db/common/native_write_profile.h
++++ b/src/db/common/native_write_profile.h
+@@ -59,8 +59,6 @@
+   kFtsSpill,
+   kFtsFinish,
+   kFtsAccumulate,
+-  kFtsPositionAppend,
+-  kFtsPrepareRuns,
+   kFtsSpillSort,
+   kFtsSpillSerializeWrite,
+   kFtsFinishSort,
+@@ -103,13 +101,9 @@
+   kFtsTokenFallbackRows,
+   kFtsUnpreparedRows,
+   kScalarPreparedRows,
+-  kFtsPreparedRunCalls,
+-  kFtsPreparedRunTermGroups,
+-  kFtsPreparedRunPostings,
+-  kFtsRunBuildFallbacks,
+-  kFtsPreparedRunMetadataBytes,
+   kFtsInputPostings,
+   kFtsInputPositions,
++  kFtsStoredPositions,
+   kFtsOrderedDocIdFastpathRuns,
+   kFtsPostingGroupSorts,
+   kFtsMergePostings,
+@@ -177,8 +171,6 @@
+                    "fts_spill",
+                    "fts_finish",
+                    "fts_accumulate",
+-                   "fts_position_append",
+-                   "fts_prepare_runs",
+                    "fts_spill_sort",
+                    "fts_spill_serialize_write",
+                    "fts_finish_sort",
+@@ -220,13 +212,9 @@
+                      "fts_token_fallback_rows",
+                      "fts_unprepared_rows",
+                      "scalar_prepared_rows",
+-                     "fts_prepared_run_calls",
+-                     "fts_prepared_run_term_groups",
+-                     "fts_prepared_run_postings",
+-                     "fts_run_build_fallbacks",
+-                     "fts_prepared_run_metadata_bytes",
+                      "fts_input_postings",
+                      "fts_input_positions",
++                     "fts_stored_positions",
+                      "fts_ordered_docid_fastpath_runs",
+                      "fts_posting_group_sorts",
+                      "fts_merge_postings",
+@@ -414,8 +402,6 @@
+   kFtsSpill,
+   kFtsFinish,
+   kFtsAccumulate,
+-  kFtsPositionAppend,
+-  kFtsPrepareRuns,
+   kFtsSpillSort,
+   kFtsSpillSerializeWrite,
+   kFtsFinishSort,
+@@ -456,13 +442,9 @@
+   kFtsTokenFallbackRows,
+   kFtsUnpreparedRows,
+   kScalarPreparedRows,
+-  kFtsPreparedRunCalls,
+-  kFtsPreparedRunTermGroups,
+-  kFtsPreparedRunPostings,
+-  kFtsRunBuildFallbacks,
+-  kFtsPreparedRunMetadataBytes,
+   kFtsInputPostings,
+   kFtsInputPositions,
++  kFtsStoredPositions,
+   kFtsOrderedDocIdFastpathRuns,
+   kFtsPostingGroupSorts,
+   kFtsMergePostings,
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -901,16 +901,6 @@
+     const std::vector<uint64_t> &seg_doc_ids,
+     const std::vector<std::string_view> &texts,
+     const std::vector<const PreparedFtsValue *> &prepared_values) {
+-  return insert_bulk_batch(seg_doc_ids, texts, prepared_values, nullptr, 0,
+-                           nullptr);
+-}
+-
+-std::vector<Status> FtsColumnIndexer::insert_bulk_batch(
+-    const std::vector<uint64_t> &seg_doc_ids,
+-    const std::vector<std::string_view> &texts,
+-    const std::vector<const PreparedFtsValue *> &prepared_values,
+-    const PreparedFtsFieldBatch *prepared_field, size_t prepared_input_offset,
+-    const std::vector<uint64_t> *prepared_row_doc_ids) {
+   if (seg_doc_ids.size() != texts.size() ||
+       seg_doc_ids.size() != prepared_values.size()) {
+     return {Status::InvalidArgument(
+@@ -940,55 +930,10 @@
+   } bulk_guard{insert_bulk_active};
+   insert_bulk_active = true;
+ #endif
+-  if (prepared_field && prepared_field->sorted_runs_ready) {
+-    Status mapping_error;
+-    size_t doc_index = 0;
+-    if (!prepared_row_doc_ids ||
+-        prepared_input_offset > prepared_field->rows.size() ||
+-        prepared_row_doc_ids->size() >
+-            prepared_field->rows.size() - prepared_input_offset) {
+-      mapping_error = Status::InternalError(
+-          "FTS sorted runs have invalid row-to-doc mapping. field=",
+-          field_name_);
+-    } else {
+-      const uint64_t missing_doc_id = std::numeric_limits<uint64_t>::max();
+-      for (size_t row_index = 0;
+-           row_index < prepared_row_doc_ids->size() && mapping_error.ok();
+-           ++row_index) {
+-        const uint64_t doc_id = (*prepared_row_doc_ids)[row_index];
+-        if (doc_id == missing_doc_id) {
+-          continue;
+-        }
+-        const size_t prepared_index = prepared_input_offset + row_index;
+-        const auto *expected = &prepared_field->rows[prepared_index];
+-        if (doc_index >= seg_doc_ids.size() ||
+-            seg_doc_ids[doc_index] != doc_id ||
+-            prepared_values[doc_index] != expected || !expected->prepared ||
+-            !expected->grouped || !expected->has_value) {
+-          mapping_error = Status::InternalError(
+-              "FTS sorted runs do not match prepared rows. field=",
+-              field_name_);
+-          break;
+-        }
+-        ++doc_index;
+-      }
+-      if (mapping_error.ok() && doc_index != seg_doc_ids.size()) {
+-        mapping_error = Status::InternalError(
+-            "FTS sorted runs row mapping cardinality mismatch. field=",
+-            field_name_);
+-      }
+-    }
+-    if (!mapping_error.ok()) {
+-      results.assign(seg_doc_ids.size(), mapping_error);
+-      return results;
+-    }
+-    auto status = insert_bulk_sorted_runs(
+-        *prepared_field, prepared_input_offset, *prepared_row_doc_ids);
+-    results.assign(seg_doc_ids.size(), status ? Status::OK() : status.error());
+-    return results;
+-  }
+   std::vector<uint32_t> order;
+   std::vector<Token> local_tokens;
++  std::unordered_map<const PreparedFtsGrouped *, uint32_t>
++      shared_position_bases;
+   for (size_t i = 0; i < seg_doc_ids.size(); ++i) {
+     const auto *prepared = prepared_values[i];
+     Result<void> status;
+@@ -1000,7 +945,12 @@
+       }
+       status = insert_bulk_one(seg_doc_ids[i], local_tokens, order);
+     } else if (prepared->grouped) {
+-      status = insert_bulk_grouped_one(seg_doc_ids[i], *prepared);
++      const size_t runs_before = bulk_runs_.size();
++      status = insert_bulk_grouped_one(seg_doc_ids[i], *prepared,
++                                       &shared_position_bases);
++      if (bulk_runs_.size() != runs_before) {
++        shared_position_bases.clear();
++      }
+     } else {
+       status = insert_bulk_one(seg_doc_ids[i], prepared->tokens, order);
+     }
+@@ -1053,8 +1003,8 @@
+       bulk_positions_.push_back(tokens[order[k]].position);
+     }
+     entries.push_back(entry);
+-    bulk_est_bytes_ += term.size() + sizeof(BulkEntry) + tf * sizeof(uint32_t) +
+-                       (entries.size() == 1 ? 64 : 0);
++    bulk_est_bytes_ += sizeof(BulkEntry) + tf * sizeof(uint32_t) +
++                       (entries.size() == 1 ? term.size() + 64 : 0);
+     ++input_postings;
+     begin = end;
+   }
+@@ -1067,7 +1017,8 @@
+ }
+ 
+ Result<void> FtsColumnIndexer::insert_bulk_grouped_one(
+-    uint64_t seg_doc_id, const PreparedFtsValue &value) {
++    uint64_t seg_doc_id, const PreparedFtsValue &value,
++    std::unordered_map<const PreparedFtsGrouped *, uint32_t> *shared_bases) {
+   native_write_profile::Timer timer(
+       native_write_profile::Stage::kFtsAccumulate);
+   const auto &value_terms = value.grouped_terms();
+@@ -1076,10 +1027,34 @@
+   for (const auto &term : value_terms) {
+     if (term.position_count == 0 ||
+         term.position_offset > value_positions.size() ||
+-        term.position_count >
+-            value_positions.size() - term.position_offset) {
++        term.position_count > value_positions.size() - term.position_offset) {
+       return tl::make_unexpected(Status::InternalError(
+           "invalid prepared FTS position range. field=", field_name_));
++    }
++  }
++
++  uint32_t position_base = static_cast<uint32_t>(bulk_positions_.size());
++  bool stored_positions = true;
++  if (value.shared_grouped && shared_bases) {
++    const auto found = shared_bases->find(value.shared_grouped.get());
++    if (found != shared_bases->end()) {
++      position_base = found->second;
++      stored_positions = false;
++    }
++  }
++  if (stored_positions) {
++    if (bulk_positions_.size() > std::numeric_limits<uint32_t>::max() ||
++        value_positions.size() >
++            std::numeric_limits<uint32_t>::max() - bulk_positions_.size()) {
++      return tl::make_unexpected(Status::InternalError(
++          "FTS position buffer exceeds posting offset range. field=",
++          field_name_));
++    }
++    position_base = static_cast<uint32_t>(bulk_positions_.size());
++    bulk_positions_.insert(bulk_positions_.end(), value_positions.begin(),
++                           value_positions.end());
++    if (value.shared_grouped && shared_bases) {
++      shared_bases->emplace(value.shared_grouped.get(), position_base);
+     }
+   }
+ 
+@@ -1091,172 +1066,24 @@
+     entry.doc_id = doc_id_32;
+     entry.tf = term.position_count;
+     entry.doc_len = value_doc_length;
+-    entry.pos_off = static_cast<uint32_t>(bulk_positions_.size());
++    entry.pos_off = position_base + term.position_offset;
+     entry.pos_cnt = term.position_count;
+-    const auto first = value_positions.begin() + term.position_offset;
+-    const auto last = first + term.position_count;
+-    bulk_positions_.insert(bulk_positions_.end(), first, last);
+     entries.push_back(entry);
+-    bulk_est_bytes_ += term.term.size() + sizeof(BulkEntry) +
+-                       term.position_count * sizeof(uint32_t) +
+-                       (entries.size() == 1 ? 64 : 0);
++    bulk_est_bytes_ +=
++        sizeof(BulkEntry) +
++        (stored_positions ? term.position_count * sizeof(uint32_t) : 0) +
++        (entries.size() == 1 ? term.term.size() + 64 : 0);
++  }
++  native_write_profile::add(native_write_profile::Counter::kFtsInputPostings,
++                            value_terms.size());
++  native_write_profile::add(native_write_profile::Counter::kFtsInputPositions,
++                            value_positions.size());
++  if (stored_positions) {
++    native_write_profile::add(
++        native_write_profile::Counter::kFtsStoredPositions,
++        value_positions.size());
+   }
+   return finish_bulk_doc(value_doc_length);
+-}
+-
+-Result<void> FtsColumnIndexer::insert_bulk_sorted_runs(
+-    const PreparedFtsFieldBatch &prepared_field, size_t prepared_input_offset,
+-    const std::vector<uint64_t> &prepared_row_doc_ids) {
+-  if (prepared_input_offset > prepared_field.rows.size() ||
+-      prepared_row_doc_ids.size() >
+-          prepared_field.rows.size() - prepared_input_offset) {
+-    return tl::make_unexpected(Status::InternalError(
+-        "FTS sorted-run input range is invalid. field=", field_name_));
+-  }
+-
+-  constexpr uint64_t kMissingDocId = std::numeric_limits<uint64_t>::max();
+-  std::vector<uint32_t> position_bases(prepared_row_doc_ids.size(), 0);
+-  size_t added_positions = 0;
+-  for (size_t row_index = 0; row_index < prepared_row_doc_ids.size();
+-       ++row_index) {
+-    const uint64_t doc_id = prepared_row_doc_ids[row_index];
+-    if (doc_id == kMissingDocId) {
+-      continue;
+-    }
+-    if (doc_id > std::numeric_limits<uint32_t>::max()) {
+-      return tl::make_unexpected(Status::InternalError(
+-          "FTS segment doc id exceeds posting format. field=", field_name_));
+-    }
+-    const auto &row = prepared_field.rows[prepared_input_offset + row_index];
+-    if (!row.prepared || !row.grouped || !row.has_value) {
+-      return tl::make_unexpected(Status::InternalError(
+-          "FTS sorted-run row is not grouped. field=", field_name_));
+-    }
+-    const auto &row_positions = row.grouped_positions();
+-    if (row_positions.size() >
+-        std::numeric_limits<size_t>::max() - added_positions) {
+-      return tl::make_unexpected(Status::InternalError(
+-          "FTS sorted-run positions size overflow. field=", field_name_));
+-    }
+-    added_positions += row_positions.size();
+-  }
+-  if (bulk_positions_.size() > std::numeric_limits<uint32_t>::max() ||
+-      added_positions >
+-          std::numeric_limits<uint32_t>::max() - bulk_positions_.size()) {
+-    return tl::make_unexpected(Status::InternalError(
+-        "FTS position buffer exceeds posting offset range. field=",
+-        field_name_));
+-  }
+-
+-  {
+-    native_write_profile::Timer timer(
+-        native_write_profile::Stage::kFtsPositionAppend);
+-    bulk_positions_.reserve(bulk_positions_.size() + added_positions);
+-    for (size_t row_index = 0; row_index < prepared_row_doc_ids.size();
+-         ++row_index) {
+-      const uint64_t doc_id = prepared_row_doc_ids[row_index];
+-      if (doc_id == kMissingDocId) {
+-        continue;
+-      }
+-      const auto &row = prepared_field.rows[prepared_input_offset + row_index];
+-      note_bulk_doc_id(static_cast<uint32_t>(doc_id));
+-      position_bases[row_index] = static_cast<uint32_t>(bulk_positions_.size());
+-      const auto &row_positions = row.grouped_positions();
+-      bulk_positions_.insert(bulk_positions_.end(), row_positions.begin(),
+-                             row_positions.end());
+-    }
+-  }
+-  native_write_profile::add(
+-      native_write_profile::Counter::kFtsPreparedRunCalls);
+-  native_write_profile::add(native_write_profile::Counter::kFtsInputPositions,
+-                            added_positions);
+-
+-  size_t input_postings = 0;
+-  {
+-    native_write_profile::Timer timer(
+-        native_write_profile::Stage::kFtsAccumulate);
+-    const size_t input_end =
+-        prepared_input_offset + prepared_row_doc_ids.size();
+-    const bool consumes_all_rows =
+-        prepared_input_offset == 0 &&
+-        prepared_row_doc_ids.size() == prepared_field.rows.size();
+-    for (const auto &run : prepared_field.sorted_runs) {
+-      if (run.posting_offset > prepared_field.sorted_postings.size() ||
+-          run.posting_count >
+-              prepared_field.sorted_postings.size() - run.posting_offset) {
+-        return tl::make_unexpected(Status::InternalError(
+-            "FTS sorted-run posting range is invalid. field=", field_name_));
+-      }
+-      const auto run_begin =
+-          prepared_field.sorted_postings.begin() + run.posting_offset;
+-      const auto run_end = run_begin + run.posting_count;
+-      auto first = run_begin;
+-      auto last = run_end;
+-      if (!consumes_all_rows) {
+-        first = std::lower_bound(
+-            run_begin, run_end, prepared_input_offset,
+-            [](const PreparedFtsPostingRef &posting, size_t row_index) {
+-              return posting.row_index < row_index;
+-            });
+-        last = std::lower_bound(
+-            first, run_end, input_end,
+-            [](const PreparedFtsPostingRef &posting, size_t row_index) {
+-              return posting.row_index < row_index;
+-            });
+-      }
+-      if (first == last) {
+-        continue;
+-      }
+-
+-      auto &entries = bulk_terms_[run.term];
+-      for (auto posting = first; posting != last; ++posting) {
+-        const size_t local_row = posting->row_index - prepared_input_offset;
+-        if (local_row >= prepared_row_doc_ids.size()) {
+-          return tl::make_unexpected(Status::InternalError(
+-              "FTS sorted-run row index is out of range. field=", field_name_));
+-        }
+-        const uint64_t doc_id = prepared_row_doc_ids[local_row];
+-        if (doc_id == kMissingDocId) {
+-          continue;
+-        }
+-        const auto &row = prepared_field.rows[posting->row_index];
+-        const auto &row_positions = row.grouped_positions();
+-        if (posting->position_offset > row_positions.size() ||
+-            posting->position_count >
+-                row_positions.size() - posting->position_offset) {
+-          return tl::make_unexpected(Status::InternalError(
+-              "FTS sorted-run positions range is invalid. field=",
+-              field_name_));
+-        }
+-        BulkEntry entry;
+-        entry.doc_id = static_cast<uint32_t>(doc_id);
+-        entry.tf = posting->position_count;
+-        entry.doc_len = row.grouped_doc_length();
+-        entry.pos_off = position_bases[local_row] + posting->position_offset;
+-        entry.pos_cnt = posting->position_count;
+-        entries.push_back(entry);
+-        bulk_est_bytes_ += run.term.size() + sizeof(BulkEntry) +
+-                           posting->position_count * sizeof(uint32_t) +
+-                           (entries.size() == 1 ? 64 : 0);
+-        ++input_postings;
+-      }
+-    }
+-  }
+-  native_write_profile::add(native_write_profile::Counter::kFtsInputPostings,
+-                            input_postings);
+-
+-  for (size_t row_index = 0; row_index < prepared_row_doc_ids.size();
+-       ++row_index) {
+-    if (prepared_row_doc_ids[row_index] == kMissingDocId) {
+-      continue;
+-    }
+-    auto result = finish_bulk_doc(
+-        prepared_field.rows[prepared_input_offset + row_index].grouped_doc_length());
+-    if (!result) {
+-      return tl::make_unexpected(result.error());
+-    }
+-  }
+-  return {};
+ }
+ 
+ Result<void> FtsColumnIndexer::finish_bulk_doc(uint32_t doc_len) {
+--- a/src/db/index/column/fts_column/fts_column_indexer.h
++++ b/src/db/index/column/fts_column/fts_column_indexer.h
+@@ -177,12 +177,6 @@
+       const std::vector<uint64_t> &seg_doc_ids,
+       const std::vector<std::string_view> &texts,
+       const std::vector<const PreparedFtsValue *> &prepared_values);
+-  std::vector<Status> insert_bulk_batch(
+-      const std::vector<uint64_t> &seg_doc_ids,
+-      const std::vector<std::string_view> &texts,
+-      const std::vector<const PreparedFtsValue *> &prepared_values,
+-      const PreparedFtsFieldBatch *prepared_field, size_t prepared_input_offset,
+-      const std::vector<uint64_t> *prepared_row_doc_ids);
+ 
+   /*! Flush in-memory statistics to RocksDB (called before segment dump)
+    *  \return Result<void> on success, or Status on failure
+@@ -252,11 +246,9 @@
+   Result<void> insert_bulk_one(uint64_t seg_doc_id,
+                                const std::vector<Token> &tokens,
+                                std::vector<uint32_t> &order);
+-  Result<void> insert_bulk_grouped_one(uint64_t seg_doc_id,
+-                                       const PreparedFtsValue &value);
+-  Result<void> insert_bulk_sorted_runs(
+-      const PreparedFtsFieldBatch &prepared_field, size_t prepared_input_offset,
+-      const std::vector<uint64_t> &prepared_row_doc_ids);
++  Result<void> insert_bulk_grouped_one(
++      uint64_t seg_doc_id, const PreparedFtsValue &value,
++      std::unordered_map<const PreparedFtsGrouped *, uint32_t> *shared_bases);
+   Result<void> finish_bulk_doc(uint32_t doc_len);
+   void note_bulk_doc_id(uint32_t doc_id) noexcept {
+     if (bulk_has_last_doc_id_ && doc_id < bulk_last_doc_id_) {
+--- a/src/db/index/column/fts_column/fts_prepared.h
++++ b/src/db/index/column/fts_column/fts_prepared.h
+@@ -60,24 +60,9 @@
+   }
+ };
+ 
+-struct PreparedFtsPostingRef {
+-  uint32_t row_index{0};
+-  uint32_t position_offset{0};
+-  uint32_t position_count{0};
+-};
+-
+-struct PreparedFtsTermRun {
+-  std::string term;
+-  size_t posting_offset{0};
+-  size_t posting_count{0};
+-};
+-
+ struct PreparedFtsFieldBatch {
+   std::string field_name;
+   std::vector<PreparedFtsValue> rows;
+-  std::vector<PreparedFtsPostingRef> sorted_postings;
+-  std::vector<PreparedFtsTermRun> sorted_runs;
+-  bool sorted_runs_ready{false};
+ };
+ 
+ }  // namespace zvec::fts
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -1748,7 +1748,6 @@
+       std::vector<std::string_view> texts;
+       std::vector<const fts::PreparedFtsValue *> prepared_values;
+       std::vector<const Row *> field_rows;
+-      std::vector<uint64_t> prepared_row_doc_ids;
+       segment_doc_ids.reserve(fts_rows.size());
+       texts.reserve(fts_rows.size());
+       prepared_values.reserve(fts_rows.size());
+@@ -1764,14 +1763,6 @@
+           }
+         }
+       }
+-      const bool use_sorted_runs =
+-          prepared_field && prepared_field->sorted_runs_ready &&
+-          input_offset <= prepared_field->rows.size() &&
+-          docs.size() <= prepared_field->rows.size() - input_offset;
+-      if (use_sorted_runs) {
+-        prepared_row_doc_ids.assign(docs.size(),
+-                                    std::numeric_limits<uint64_t>::max());
+-      }
+ 
+       for (const auto *row : fts_rows) {
+         if (!results[row->input_index].ok()) {
+@@ -1791,9 +1782,6 @@
+           continue;
+         }
+         segment_doc_ids.push_back(row->segment_doc_id);
+-        if (use_sorted_runs) {
+-          prepared_row_doc_ids[row->input_index] = row->segment_doc_id;
+-        }
+         texts.emplace_back(
+             text && (!prepared_value || !prepared_value->prepared)
+                 ? std::string_view(*text)
+@@ -1820,9 +1808,8 @@
+       native_write_profile::add(native_write_profile::Counter::kFtsBatchCalls);
+       native_write_profile::add(native_write_profile::Counter::kFtsBatchRows,
+                                 texts.size());
+-      auto lane_results = indexer->insert_bulk_batch(
+-          segment_doc_ids, texts, prepared_values, prepared_field, input_offset,
+-          use_sorted_runs ? &prepared_row_doc_ids : nullptr);
++      auto lane_results =
++          indexer->insert_bulk_batch(segment_doc_ids, texts, prepared_values);
+       if (lane_results.size() != field_rows.size()) {
+         const auto error = Status::InternalError(
+             "FTS batch result cardinality mismatch: ", field->name());
+--- a/src/include/zvec/db/doc.h
++++ b/src/include/zvec/db/doc.h
+@@ -17,6 +17,7 @@
+ #include <optional>
+ #include <sstream>
+ #include <string>
++#include <string_view>
+ #include <unordered_map>
+ #include <variant>
+ #include <zvec/ailego/utility/float_helper.h>
+@@ -148,14 +149,15 @@
+   // planner. Native FTS preparation still verifies exact text equality before
+   // sharing a grouped representation.
+   void set_fts_group_key(const std::string &field_name,
+-                         const std::string &group_key) {
++                         std::string_view group_key) {
+     for (auto &entry : fts_group_keys_) {
+       if (entry.first == field_name) {
+-        entry.second = group_key;
++        entry.second.assign(group_key.data(), group_key.size());
+         return;
+       }
+     }
+-    fts_group_keys_.emplace_back(field_name, group_key);
++    fts_group_keys_.emplace_back(
++        field_name, std::string(group_key.data(), group_key.size()));
+   }
+ 
+   bool fts_group_key(const std::string &field_name,

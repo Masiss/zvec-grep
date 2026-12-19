@@ -149,13 +149,16 @@ impl ModelRuntimeManager {
     }
 
     pub(super) fn lock_state(&self) -> MutexGuard<'_, ManagerState> {
-        crate::utils::lock_mutex(&self.inner
-            .state)
+        crate::utils::lock_mutex(&self.inner.state)
     }
 }
 
 impl ManagerState {
-    pub(super) fn retire_idle(&mut self, policy: CachePolicy, now: Instant) -> Vec<Arc<ModelRuntimeEntry>> {
+    pub(super) fn retire_idle(
+        &mut self,
+        policy: CachePolicy,
+        now: Instant,
+    ) -> Vec<Arc<ModelRuntimeEntry>> {
         let mut candidates = self
             .entries
             .iter()
@@ -199,7 +202,10 @@ impl ManagerState {
 }
 
 impl ManagerInner {
-    pub(super) fn start_maintenance(self: &Arc<Self>, state: &mut ManagerState) -> Result<(), ModelError> {
+    pub(super) fn start_maintenance(
+        self: &Arc<Self>,
+        state: &mut ManagerState,
+    ) -> Result<(), ModelError> {
         if state.maintenance.is_none() {
             let (sender, receiver) = mpsc::sync_channel(1);
             let weak = Arc::downgrade(self);
@@ -288,7 +294,10 @@ impl ModelRuntimeLease {
 
     pub(super) fn acquire_twin(&self) -> Self {
         let previous = self.entry.leases.fetch_add(1, Ordering::AcqRel);
-        debug_assert!(previous < usize::MAX / 2, "model runtime lease count overflow");
+        debug_assert!(
+            previous < usize::MAX / 2,
+            "model runtime lease count overflow"
+        );
         Self {
             key: self.key.clone(),
             entry: Arc::clone(&self.entry),
@@ -459,7 +468,11 @@ impl ModelRuntimeKey {
         }
     }
 
-    pub(super) fn for_request(reference: &str, options: &ModelConfig, concurrency: Option<usize>) -> Self {
+    pub(super) fn for_request(
+        reference: &str,
+        options: &ModelConfig,
+        concurrency: Option<usize>,
+    ) -> Self {
         let mut key = Self::new(reference, options);
         key.local_limit = local_runtime_limit(reference, concurrency);
         key
@@ -498,4 +511,3 @@ pub(super) fn manager_closed() -> ModelError {
         None,
     )
 }
-

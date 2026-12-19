@@ -58,8 +58,10 @@ fn load_rejects_missing_or_inconsistent_parent_records() {
                 .expect("wrong parent");
             write_docs(
                 &directories.collection,
-                vec![encode_directory_doc(&SourcePath::new("src").expect("parent"), &ids)
-                    .expect("parent document")],
+                vec![
+                    encode_directory_doc(&SourcePath::new("src").expect("parent"), &ids)
+                        .expect("parent document"),
+                ],
                 "write parent",
             )
             .expect("parent");

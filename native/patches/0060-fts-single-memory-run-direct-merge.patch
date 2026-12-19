@@ -1,0 +1,339 @@
+--- a/src/db/index/column/fts_column/fts_column_indexer.cc
++++ b/src/db/index/column/fts_column/fts_column_indexer.cc
+@@ -1432,6 +1432,7 @@
+     bool memory_mode{false};
+     const std::unordered_map<std::string, std::vector<BulkEntry>> *memory_terms{};
+     const std::vector<uint32_t> *memory_positions{};
++    const std::vector<BulkEntry> *memory_entries{nullptr};
+     std::vector<const std::string *> memory_keys;
+     size_t memory_term_index{0};
+     size_t memory_entry_index{0};
+@@ -1473,17 +1474,17 @@
+           return false;
+         }
+         term = *key;
+-        remaining_in_group = static_cast<uint32_t>(found->second.size());
++        memory_entries = &found->second;
++        remaining_in_group = static_cast<uint32_t>(memory_entries->size());
+         memory_entry_index = 0;
+       }
+-      const auto found = memory_terms->find(term);
+-      if (found == memory_terms->end() ||
+-          memory_entry_index >= found->second.size()) {
++      if (memory_entries == nullptr ||
++          memory_entry_index >= memory_entries->size()) {
+         truncated = true;
+         valid = false;
+         return false;
+       }
+-      entry = found->second[memory_entry_index++];
++      entry = (*memory_entries)[memory_entry_index++];
+       packed_positions.clear();
+       uint32_t previous = 0;
+       for (uint32_t i = 0; i < entry.pos_cnt; ++i) {
+@@ -1589,47 +1590,9 @@
+   std::vector<RunReader> readers;
+   readers.reserve(bulk_runs_.size() + (merge_final_in_memory ? 1 : 0));
+   bool merge_ok = true;
+-  for (const auto &run_path : bulk_runs_) {
+-    RunReader reader;
+-    reader.file = std::fopen(run_path.c_str(), "rb");
+-    if (!reader.file) {
+-      merge_ok = false;
+-      break;
+-    }
+-    // G1: readers are all open at once during merge; 256 KiB each still
+-    // amortizes the old 4 KiB syscalls 64x without 1 MiB x num_runs RSS.
+-    reader.buffer = std::make_unique<char[]>(1 << 18);
+-    if (std::setvbuf(reader.file, reader.buffer.get(), _IOFBF, 1 << 18) != 0) {
+-      std::fclose(reader.file);
+-      merge_ok = false;
+-      break;
+-    }
+-    reader.advance();
+-    readers.push_back(std::move(reader));
+-  }
+   const uint64_t final_pointer_bytes = merge_final_in_memory
+       ? static_cast<uint64_t>(bulk_terms_.size()) * sizeof(const std::string *)
+       : 0;
+-  if (merge_final_in_memory) {
+-    RunReader reader;
+-    reader.memory_mode = true;
+-    reader.memory_terms = &bulk_terms_;
+-    reader.memory_positions = &bulk_positions_;
+-    reader.memory_keys.reserve(bulk_terms_.size());
+-    native_write_profile::Timer sort_timer(
+-        native_write_profile::Stage::kFtsFinishSort);
+-    for (const auto &[term, entries] : bulk_terms_) {
+-      (void)entries;
+-      reader.memory_keys.push_back(&term);
+-    }
+-    std::sort(reader.memory_keys.begin(), reader.memory_keys.end(),
+-              [](const std::string *left, const std::string *right) {
+-                return *left < *right;
+-              });
+-    sort_timer.finish();
+-    reader.advance();
+-    readers.push_back(std::move(reader));
+-  }
+ 
+   rocksdb::WriteBatch batch;
+   size_t batch_bytes = 0;
+@@ -1652,82 +1615,197 @@
+     return ok;
+   };
+ 
+-  struct CursorCmp {
+-    const std::vector<RunReader> *readers;
+-    bool operator()(size_t left, size_t right) const {
+-      const RunReader &a = (*readers)[left];
+-      const RunReader &b = (*readers)[right];
+-      if (a.term != b.term) {
+-        return a.term > b.term;
+-      }
+-      return a.entry.doc_id > b.entry.doc_id;
+-    }
+-  };
+-  std::priority_queue<size_t, std::vector<size_t>, CursorCmp> heap{
+-      CursorCmp{&readers}};
+-  for (size_t i = 0; i < readers.size(); ++i) {
+-    if (readers[i].valid) {
+-      heap.push(i);
+-    }
+-  }
+-
+   std::vector<uint32_t> doc_ids;
+   std::vector<uint32_t> tfs;
+   std::vector<uint32_t> doc_lens;
+   std::string term;
+   std::string doc_term_key;
+   uint64_t merge_postings = 0;
+-  while (merge_ok && !heap.empty()) {
+-    term.assign(readers[heap.top()].term);
+-    doc_ids.clear();
+-    tfs.clear();
+-    doc_lens.clear();
+-    bool term_truncated = false;
+-    while (!heap.empty() && readers[heap.top()].term == term) {
+-      const size_t src = heap.top();
+-      heap.pop();
+-      RunReader &reader = readers[src];
+-      doc_ids.push_back(reader.entry.doc_id);
+-      ++merge_postings;
+-      tfs.push_back(reader.entry.tf);
+-      doc_lens.push_back(reader.entry.doc_len);
+-      // Reuse the term buffer and the term+doc_id key buffer across postings;
+-      // WriteBatch copies the slice before the buffer is reused.
+-      doc_term_key.clear();
+-      append_doc_term_key(term, reader.entry.doc_id, &doc_term_key);
+-      batch.Put(positions_cf_, doc_term_key, reader.packed_positions);
+-      batch_bytes += doc_term_key.size() + reader.packed_positions.size() + 64;
+-      reader.advance();
+-      if (reader.truncated) {
+-        term_truncated = true;
++
++  if (spill_run_count == 0 && merge_final_in_memory) {
++    // The final in-memory run is the only source. Iterate its sorted keys once
++    // and emit postings/positions directly, avoiding the single-cursor merge
++    // heap, repeated term copies, and a second hash lookup per posting.
++    std::vector<const std::string *> keys;
++    keys.reserve(bulk_terms_.size());
++    {
++      native_write_profile::Timer sort_timer(
++          native_write_profile::Stage::kFtsFinishSort);
++      for (const auto &[key_term, entries] : bulk_terms_) {
++        (void)entries;
++        keys.push_back(&key_term);
++      }
++      std::sort(keys.begin(), keys.end(),
++                [](const std::string *left, const std::string *right) {
++                  return *left < *right;
++                });
++    }
++    std::string packed_positions;
++    for (const std::string *key : keys) {
++      auto found = bulk_terms_.find(*key);
++      if (found == bulk_terms_.end() || found->second.empty()) {
+         merge_ok = false;
+         break;
+       }
+-      if (reader.valid) {
+-        heap.push(src);
++      const auto &entries = found->second;
++      const size_t count = entries.size();
++      doc_ids.resize(count);
++      tfs.resize(count);
++      doc_lens.resize(count);
++      for (size_t idx = 0; idx < count; ++idx) {
++        const BulkEntry &entry = entries[idx];
++        doc_ids[idx] = entry.doc_id;
++        tfs[idx] = entry.tf;
++        doc_lens[idx] = entry.doc_len;
++        ++merge_postings;
++        packed_positions.clear();
++        uint32_t previous = 0;
++        for (uint32_t i = 0; i < entry.pos_cnt; ++i) {
++          uint32_t value =
++              bulk_positions_[entry.pos_off + i] - previous;
++          previous = bulk_positions_[entry.pos_off + i];
++          while (value >= 0x80u) {
++            packed_positions.push_back(
++                static_cast<char>((value & 0x7fu) | 0x80u));
++            value >>= 7;
++          }
++          packed_positions.push_back(static_cast<char>(value));
++        }
++        doc_term_key.clear();
++        append_doc_term_key(*key, entry.doc_id, &doc_term_key);
++        batch.Put(positions_cf_, doc_term_key, packed_positions);
++        batch_bytes +=
++            doc_term_key.size() + packed_positions.size() + 64;
++        if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
++          merge_ok = false;
++          break;
++        }
+       }
+-      // Flush positions mid-term so one extremely common term cannot grow
+-      // the write batch without bound. Positions written early are safe:
+-      // the segment is only trusted after bulk_finish completes, and a
+-      // re-driven merge rewrites the same keys. The postings entry below
+-      // is still written once, when the term completes.
++      if (!merge_ok) {
++        break;
++      }
++      std::string packed = BitPackedPostingList::encode(
++          doc_ids.data(), tfs.data(), doc_lens.data(), doc_ids.size(),
++          doc_ids.size(), *scorer_);
++      batch.Put(postings_cf_, *key, packed);
++      batch_bytes += packed.size() + key->size();
+       if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
+-        term_truncated = true;
+         merge_ok = false;
+         break;
+       }
+     }
+-    if (term_truncated) {
+-      break;
++  } else {
++    for (const auto &run_path : bulk_runs_) {
++      RunReader reader;
++      reader.file = std::fopen(run_path.c_str(), "rb");
++      if (!reader.file) {
++        merge_ok = false;
++        break;
++      }
++      // G1: readers are all open at once during merge; 256 KiB each still
++      // amortizes the old 4 KiB syscalls 64x without 1 MiB x num_runs RSS.
++      reader.buffer = std::make_unique<char[]>(1 << 18);
++      if (std::setvbuf(reader.file, reader.buffer.get(), _IOFBF, 1 << 18) != 0) {
++        std::fclose(reader.file);
++        merge_ok = false;
++        break;
++      }
++      reader.advance();
++      readers.push_back(std::move(reader));
+     }
+-    std::string packed = BitPackedPostingList::encode(
+-        doc_ids.data(), tfs.data(), doc_lens.data(), doc_ids.size(),
+-        doc_ids.size(), *scorer_);
+-    batch.Put(postings_cf_, term, packed);
+-    batch_bytes += packed.size() + term.size();
+-    if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
+-      merge_ok = false;
+-      break;
++    if (merge_final_in_memory) {
++      RunReader reader;
++      reader.memory_mode = true;
++      reader.memory_terms = &bulk_terms_;
++      reader.memory_positions = &bulk_positions_;
++      reader.memory_keys.reserve(bulk_terms_.size());
++      native_write_profile::Timer sort_timer(
++          native_write_profile::Stage::kFtsFinishSort);
++      for (const auto &[term_name, entries] : bulk_terms_) {
++        (void)entries;
++        reader.memory_keys.push_back(&term_name);
++      }
++      std::sort(reader.memory_keys.begin(), reader.memory_keys.end(),
++                [](const std::string *left, const std::string *right) {
++                  return *left < *right;
++                });
++      sort_timer.finish();
++      reader.advance();
++      readers.push_back(std::move(reader));
++    }
++
++    struct CursorCmp {
++      const std::vector<RunReader> *readers;
++      bool operator()(size_t left, size_t right) const {
++        const RunReader &a = (*readers)[left];
++        const RunReader &b = (*readers)[right];
++        if (a.term != b.term) {
++          return a.term > b.term;
++        }
++        return a.entry.doc_id > b.entry.doc_id;
++      }
++    };
++    std::priority_queue<size_t, std::vector<size_t>, CursorCmp> heap{
++        CursorCmp{&readers}};
++    for (size_t i = 0; i < readers.size(); ++i) {
++      if (readers[i].valid) {
++        heap.push(i);
++      }
++    }
++
++    while (merge_ok && !heap.empty()) {
++      term.assign(readers[heap.top()].term);
++      doc_ids.clear();
++      tfs.clear();
++      doc_lens.clear();
++      bool term_truncated = false;
++      while (!heap.empty() && readers[heap.top()].term == term) {
++        const size_t src = heap.top();
++        heap.pop();
++        RunReader &reader = readers[src];
++        doc_ids.push_back(reader.entry.doc_id);
++        ++merge_postings;
++        tfs.push_back(reader.entry.tf);
++        doc_lens.push_back(reader.entry.doc_len);
++        // Reuse the term buffer and the term+doc_id key buffer across postings;
++        // WriteBatch copies the slice before the buffer is reused.
++        doc_term_key.clear();
++        append_doc_term_key(term, reader.entry.doc_id, &doc_term_key);
++        batch.Put(positions_cf_, doc_term_key, reader.packed_positions);
++        batch_bytes +=
++            doc_term_key.size() + reader.packed_positions.size() + 64;
++        reader.advance();
++        if (reader.truncated) {
++          term_truncated = true;
++          merge_ok = false;
++          break;
++        }
++        if (reader.valid) {
++          heap.push(src);
++        }
++        // Flush positions mid-term so one extremely common term cannot grow
++        // the write batch without bound. Positions written early are safe:
++        // the segment is only trusted after bulk_finish completes, and a
++        // re-driven merge rewrites the same keys. The postings entry below
++        // is still written once, when the term completes.
++        if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
++          term_truncated = true;
++          merge_ok = false;
++          break;
++        }
++      }
++      if (term_truncated) {
++        break;
++      }
++      std::string packed = BitPackedPostingList::encode(
++          doc_ids.data(), tfs.data(), doc_lens.data(), doc_ids.size(),
++          doc_ids.size(), *scorer_);
++      batch.Put(postings_cf_, term, packed);
++      batch_bytes += packed.size() + term.size();
++      if (batch_bytes > kBulkBatchBytes && !flush_batch()) {
++        merge_ok = false;
++        break;
++      }
+     }
+   }
+   if (merge_ok && !flush_batch()) {

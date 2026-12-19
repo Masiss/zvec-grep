@@ -30,6 +30,7 @@ e4-experiment = []
 
 [dependencies]
 async-trait.workspace = true
+code-outline = { git = "https://github.com/Masiss/code-outline", tag = "v0.1.0" }
 base64 = "0.23.1"
 chacha20poly1305 = { version = "0.10.1", features = ["std"] }
 encoding_rs = "0.8.35"
@@ -62,16 +63,6 @@ tokenizers = { version = "0.23.1", default-features = false, features = ["fancy-
 unicode-normalization = "0.1"
 unicode_categories = "0.1"
 tracing.workspace = true
-tree-sitter.workspace = true
-tree-sitter-c.workspace = true
-tree-sitter-c-sharp.workspace = true
-tree-sitter-cpp.workspace = true
-tree-sitter-go.workspace = true
-tree-sitter-java.workspace = true
-tree-sitter-javascript.workspace = true
-tree-sitter-python.workspace = true
-tree-sitter-rust.workspace = true
-tree-sitter-typescript.workspace = true
 uuid.workspace = true
 zg-engine-macros = { path = "macros" }
 zg-host-native = { path = "../zg-host-native" }
@@ -94,6 +85,9 @@ sha2.workspace = true
 
 [dev-dependencies]
 zg-engine = { path = ".", features = ["graph"] }
+# Test-only RAG research fixture uses Tree-sitter independently of code extraction.
+tree-sitter = "0.27.0"
+tree-sitter-c-sharp = "0.23.5"
 # Count SQLite VM instructions in graph query performance regression tests.
 rusqlite = { version = "0.37", features = ["hooks"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

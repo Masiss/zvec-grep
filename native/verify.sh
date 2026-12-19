@@ -16,11 +16,17 @@ case "$(uname -s)" in
      fi ;;
 esac
 [ -f "$LIB" ] || { echo "missing $LIB" >&2; exit 1; }
-for symbol in maintenance_plan seal build_indexes optimize_segments options_set_enable_wal; do
+for symbol in maintenance_plan seal build_indexes optimize_segments options_set_enable_wal \
+              options_set_fresh_staging upsert_staging_owned finish_staging; do
   if ! grep -q "zvec_collection_${symbol}" <<<"$SYMS"; then
     echo "SDK is missing required patched API zvec_collection_${symbol}" >&2
     echo "Rebuild with native/build.sh and set ZVEC_LIB_DIR." >&2
     exit 1
   fi
 done
+if ! grep -q "zvec_doc_add_string_parts" <<<"$SYMS"; then
+  echo "SDK is missing required patched API zvec_doc_add_string_parts" >&2
+  echo "Rebuild with native/build.sh and set ZVEC_LIB_DIR." >&2
+  exit 1
+fi
 echo "SDK symbols OK: $LIB"

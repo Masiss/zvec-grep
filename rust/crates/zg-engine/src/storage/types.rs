@@ -50,10 +50,20 @@ pub(crate) fn estimated_entity_bytes(entity: &Entity) -> usize {
 }
 
 /// Approximate encoded size of one fragment row, for bulk write windows.
-pub(crate) fn estimated_fragment_bytes(entry: &IndexedFragment) -> usize {
-    entry
-        .fts_text
-        .capacity()
+/// The lexical (FTS) text is no longer carried on the entry: it is derived
+/// at encode time from the owning entity's content slice + metadata, whose
+/// bytes the entity windows already account for. What stays resident per
+/// row is the entry overhead plus the transient lexical text materialized
+/// into the `Doc`, approximated here by its exact length
+/// ([`crate::extraction::lexical_fragment_text_len`]) so the byte window still
+/// bounds encoded `Doc`s between flushes.
+pub(crate) fn estimated_fragment_bytes(
+    entry: &IndexedFragment,
+    owner: &Entity,
+    fragment: &EntityFragment,
+) -> crate::EngineResult<usize> {
+    let lexical_len = crate::extraction::lexical_fragment_text_len(owner, fragment)?;
+    Ok(lexical_len
         .saturating_add(
             entry
                 .vector
@@ -62,7 +72,7 @@ pub(crate) fn estimated_fragment_bytes(entry: &IndexedFragment) -> usize {
         )
         .saturating_add(entry.input_fingerprint.len())
         .saturating_add(entry.model.len())
-        .saturating_add(512)
+        .saturating_add(512))
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -143,7 +153,6 @@ pub(crate) struct IndexedFragment {
     /// Empty only in tests/legacy write fixtures; such rows are never reusable.
     pub input_fingerprint: String,
     pub vector: Vec<f32>,
-    pub fts_text: String,
     /// True only when the pipeline verified this exact fragment/model vector
     /// against the completed file row and native canonical fingerprint.
     pub vector_reused: bool,
@@ -266,11 +275,7 @@ pub(crate) struct StoredSearchData {
 impl StoredSearchData {
     pub(crate) fn fragment(&self, fragment_id: &str) -> Option<&EntityFragment> {
         let (entity_id, index) = self.fragment_index.get(fragment_id)?;
-        self.entities
-            .get(entity_id)?
-            .entity
-            .fragments()
-            .get(*index)
+        self.entities.get(entity_id)?.entity.fragments().get(*index)
     }
 }
 

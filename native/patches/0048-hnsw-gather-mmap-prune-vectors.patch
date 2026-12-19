@@ -1,0 +1,145 @@
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.cc
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.cc
+@@ -771,12 +771,35 @@
+     }
+     prune_blocks.clear();
+   } else {
++    // Resolve every candidate vector once for this prune instead of fetching
++    // both endpoints again for every pairwise comparison. The distance call
++    // order and early-exit rule stay identical to the scalar path.
++    auto &prune_ids = ctx->prune_ids();
++    auto &prune_blocks = ctx->prune_blocks();
++    auto &selected_indices = ctx->prune_selected_indices();
++
++    prune_ids.clear();
++    prune_ids.reserve(topk_heap.size());
++    for (const auto &candidate : topk_heap) {
++      prune_ids.emplace_back(candidate.first);
++    }
++    prune_blocks.clear();
++    if (ailego_unlikely(dc.get_vector(prune_ids.data(), prune_ids.size(),
++                                      prune_blocks) != 0)) {
++      prune_blocks.clear();
++      dc.set_error();
++      return;
++    }
++    selected_indices.clear();
++    selected_indices.reserve(max_neighbor_cnt);
++
+     for (size_t i = 0; i < topk_heap.size(); ++i) {
+       node_id_t cur_node = topk_heap[i].first;
+       dist_t cur_node_dist = topk_heap[i].second;
+       bool good = true;
+-      for (uint32_t j = 0; j < cur_size; ++j) {
+-        dist_t tmp_dist = dc.dist(cur_node, topk_heap[j].first);
++      for (const size_t selected : selected_indices) {
++        const dist_t tmp_dist =
++            dc.dist(prune_blocks[i].data(), prune_blocks[selected].data());
+         if (tmp_dist <= cur_node_dist) {
+           good = false;
+           break;
+@@ -786,12 +809,14 @@
+       if (good) {
+         topk_heap.mutable_at(cur_size).first = cur_node;
+         topk_heap.mutable_at(cur_size).second = cur_node_dist;
++        selected_indices.emplace_back(i);
+         cur_size++;
+         if (cur_size >= max_neighbor_cnt) {
+           break;
+         }
+       }
+     }
++    prune_blocks.clear();
+   }
+ 
+   // when after-prune neighbor count is too seldom,
+@@ -919,40 +944,72 @@
+     // Release BufferStorage pins before this worker consumes its next node.
+     candidate_blocks.clear();
+   } else {
+-    update_heap.emplace(link_id, dist);
++    // Resolve the center, the new link, and every existing neighbor once.
++    // Keeping the blocks alive through the prune removes the repeated
++    // vector fetches of dist(node_id, node_id) while preserving the scalar
++    // distance calls and their left/right order exactly.
++    auto &candidate_ids = ctx->prune_ids();
++    auto &candidate_blocks = ctx->prune_blocks();
++    candidate_ids.clear();
++    candidate_ids.reserve(size + 2);
++    candidate_ids.emplace_back(id);
++    candidate_ids.emplace_back(link_id);
+     for (size_t i = 0; i < size; ++i) {
+-      node_id_t node = neighbors[i];
+-      dist_t cur_dist = dc.dist(id, node);
+-      update_heap.emplace(node, cur_dist);
++      candidate_ids.emplace_back(neighbors[i]);
++    }
++    candidate_blocks.clear();
++    if (ailego_unlikely(dc.get_vector(candidate_ids.data(),
++                                      candidate_ids.size(),
++                                      candidate_blocks) != 0)) {
++      candidate_blocks.clear();
++      dc.set_error();
++      return;
+     }
+ 
++    update_heap.clear();
++    update_heap.emplace(1, dist);
++    for (size_t i = 0; i < size; ++i) {
++      const dist_t cur_dist =
++          dc.dist(candidate_blocks[0].data(), candidate_blocks[i + 2].data());
++      update_heap.emplace(static_cast<node_id_t>(i + 2), cur_dist);
++    }
+     update_heap.sort();
+-    size_t cur_size = 0;
++
++    size_t selected_count = 0;
+     for (size_t i = 0; i < update_heap.size(); ++i) {
+-      node_id_t cur_node = update_heap[i].first;
+-      dist_t cur_node_dist = update_heap[i].second;
++      const node_id_t candidate_block_index = update_heap[i].first;
++      const dist_t candidate_distance = update_heap[i].second;
+       bool good = true;
+-      for (size_t j = 0; j < cur_size; ++j) {
+-        dist_t tmp_dist = dc.dist(cur_node, update_heap[j].first);
+-        if (tmp_dist <= cur_node_dist) {
+-          good = false;
+-          break;
++      if (selected_count != 0) {
++        for (size_t j = 0; j < selected_count; ++j) {
++          const dist_t tmp_dist =
++              dc.dist(candidate_blocks[candidate_block_index].data(),
++                      candidate_blocks[update_heap[j].first].data());
++          if (tmp_dist <= candidate_distance) {
++            good = false;
++            break;
++          }
+         }
+       }
+ 
+       if (good) {
+-        update_heap.mutable_at(cur_size).first = cur_node;
+-        update_heap.mutable_at(cur_size).second = cur_node_dist;
+-        cur_size++;
+-        if (cur_size >= max_neighbor_cnt) {
++        update_heap.mutable_at(selected_count) = {candidate_block_index,
++                                                  candidate_distance};
++        ++selected_count;
++        if (selected_count >= max_neighbor_cnt) {
+           break;
+         }
+       }
+     }
+ 
+-    update_heap.truncate(cur_size);
++    update_heap.truncate(selected_count);
++    for (auto &selected : update_heap.mutable_container()) {
++      selected.first = candidate_ids[selected.first];
++    }
+     entity_.update_neighbors(level, id, update_heap.container());
++    node_lock.unlock();
+     update_heap.clear();
++    candidate_blocks.clear();
+   }
+ 
+   return;

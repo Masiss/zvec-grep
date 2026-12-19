@@ -1,0 +1,176 @@
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+@@ -276,6 +276,7 @@
+         if (sc.selected.size() >= local_cap) break;
+         if (sc.chosen[cand.idx]) continue;
+         bool good = true;
++        float blocker_dist = kMissingDist;
+         const void *lhs = At(sc, cand.idx);
+         for (uint32_t sel : sc.selected_idx) {
+           float pair_dist = 0.0f;
+@@ -284,6 +285,7 @@
+           hnsw_t0::add_pairs(1);
+           if (pair_dist <= cand.dist * kL0PruneAlpha) {
+             good = false;
++            blocker_dist = pair_dist;
+             break;
+           }
+         }
+@@ -291,6 +293,11 @@
+           sc.chosen[cand.idx] = 1;
+           sc.selected_idx.push_back(cand.idx);
+           sc.selected.push_back(pool[cand.idx]);
++        } else {
++          // Candidate center distances are copied into sc.cands already, so
++          // the scratch distance slot can retain this exact blocker distance.
++          sc.chosen[cand.idx] = 2;
++          sc.dists[cand.idx] = blocker_dist;
+         }
+       }
+       // Fill remaining local budget under progressively relaxed diversity
+@@ -301,16 +308,23 @@
+         const float alpha = kL0PruneAlpha * relax;
+         for (const auto &cand : sc.cands) {
+           if (sc.selected.size() >= local_cap) break;
+-          if (sc.chosen[cand.idx]) continue;
++          if (sc.chosen[cand.idx] == 1) continue;
++          const float threshold = cand.dist * alpha;
++          if (sc.chosen[cand.idx] == 2 && sc.dists[cand.idx] <= threshold) {
++            hnsw_t0::add_reused_prune();
++            continue;
++          }
+           bool good = true;
++          float blocker_dist = kMissingDist;
+           const void *lhs = At(sc, cand.idx);
+           for (uint32_t sel : sc.selected_idx) {
+             float pair_dist = 0.0f;
+             dist(lhs, At(sc, sel), dim, &pair_dist);
+             wc.prune_pairs += 1;
+             hnsw_t0::add_pairs(1);
+-            if (pair_dist <= cand.dist * alpha) {
++            if (pair_dist <= threshold) {
+               good = false;
++              blocker_dist = pair_dist;
+               break;
+             }
+           }
+@@ -318,6 +332,9 @@
+             sc.chosen[cand.idx] = 1;
+             sc.selected_idx.push_back(cand.idx);
+             sc.selected.push_back(pool[cand.idx]);
++          } else {
++            sc.chosen[cand.idx] = 2;
++            sc.dists[cand.idx] = blocker_dist;
+           }
+         }
+       }
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+@@ -94,6 +94,7 @@
+   for (const auto &cand : sc.cands) {
+     if (sc.selected.size() >= local_cap) break;
+     bool good = true;
++    float blocker_dist = kMissingDist;
+     const void *lhs = At(sc, cand.idx);
+     for (uint32_t sel : sc.selected_idx) {
+       float pair_dist = 0.0f;
+@@ -102,6 +103,7 @@
+       hnsw_t0::add_pairs(1);
+       if (pair_dist <= cand.dist * kPruneAlpha) {
+         good = false;
++        blocker_dist = pair_dist;
+         break;
+       }
+     }
+@@ -109,6 +111,9 @@
+       sc.chosen[cand.idx] = 1;
+       sc.selected_idx.push_back(cand.idx);
+       sc.selected.push_back(pool[cand.idx]);
++    } else {
++      sc.chosen[cand.idx] = 2;
++      sc.dists[cand.idx] = blocker_dist;
+     }
+   }
+   // Relax diversity progressively instead of blindly appending rejected
+@@ -118,16 +123,23 @@
+     const float alpha = kPruneAlpha * relax;
+     for (const auto &cand : sc.cands) {
+       if (sc.selected.size() >= local_cap) break;
+-      if (sc.chosen[cand.idx]) continue;
++      if (sc.chosen[cand.idx] == 1) continue;
++      const float threshold = cand.dist * alpha;
++      if (sc.chosen[cand.idx] == 2 && sc.dists[cand.idx] <= threshold) {
++        hnsw_t0::add_reused_prune();
++        continue;
++      }
+       bool good = true;
++      float blocker_dist = kMissingDist;
+       const void *lhs = At(sc, cand.idx);
+       for (uint32_t sel : sc.selected_idx) {
+         float pair_dist = 0.0f;
+         dist(lhs, At(sc, sel), dim, &pair_dist);
+         counts.upper_pairs += 1;
+         hnsw_t0::add_pairs(1);
+-        if (pair_dist <= cand.dist * alpha) {
++        if (pair_dist <= threshold) {
+           good = false;
++          blocker_dist = pair_dist;
+           break;
+         }
+       }
+@@ -135,6 +147,9 @@
+         sc.chosen[cand.idx] = 1;
+         sc.selected_idx.push_back(cand.idx);
+         sc.selected.push_back(pool[cand.idx]);
++      } else {
++        sc.chosen[cand.idx] = 2;
++        sc.dists[cand.idx] = blocker_dist;
+       }
+     }
+   }
+--- a/src/core/algorithm/hnsw/hnsw_t0.h
++++ b/src/core/algorithm/hnsw/hnsw_t0.h
+@@ -65,6 +65,7 @@
+   uint64_t candidates[kStageCount]{};
+   uint64_t cap_hits[kStageCount]{};
+   uint64_t degree_sum[kStageCount]{};
++  uint64_t reused_prune[kStageCount]{};
+ };
+ 
+ inline const char *stage_name(Stage s) {
+@@ -181,6 +182,9 @@
+ inline void add_degree(uint64_t n) {
+   counters().degree_sum[current_stage] += n;
+ }
++inline void add_reused_prune(uint64_t n = 1) {
++  counters().reused_prune[current_stage] += n;
++}
+ 
+ inline void log_snapshot(const char *tag, uint64_t docs) {
+   Counters sum{};
+@@ -199,6 +203,7 @@
+         sum.candidates[s] += c->candidates[s];
+         sum.cap_hits[s] += c->cap_hits[s];
+         sum.degree_sum[s] += c->degree_sum[s];
++        sum.reused_prune[s] += c->reused_prune[s];
+       }
+     }
+   }
+@@ -223,7 +228,8 @@
+        << ",\"duplicates\":" << sum.duplicates[s]
+        << ",\"candidates\":" << sum.candidates[s]
+        << ",\"cap_hits\":" << sum.cap_hits[s]
+-       << ",\"degree_sum\":" << sum.degree_sum[s] << "}";
++       << ",\"degree_sum\":" << sum.degree_sum[s]
++       << ",\"reused_prune\":" << sum.reused_prune[s] << "}";
+   }
+   os << "},\"totals\":{\"pairs\":" << pairs_total
+      << ",\"fetches\":" << fetches_total
+@@ -249,6 +255,7 @@
+ inline void add_candidates(uint64_t) {}
+ inline void add_cap_hit(uint64_t = 1) {}
+ inline void add_degree(uint64_t) {}
++inline void add_reused_prune(uint64_t = 1) {}
+ inline void log_snapshot(const char *, uint64_t = 0) {}
+ 
+ #endif  // ZVEC_HNSW_T0

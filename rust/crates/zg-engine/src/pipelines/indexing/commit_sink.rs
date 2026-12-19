@@ -59,10 +59,12 @@ fn pending_commit_payload_bytes(commit: &PendingFileCommit) -> usize {
             .saturating_add(content_payload_bytes(entity.content()))
             .saturating_add(entity.metadata().map_or(0, metadata_payload_bytes));
     }
+    // Entries carry no lexical text anymore: it is derived at commit from
+    // entity content + metadata, both counted above. Entry accounting is
+    // the struct itself, fingerprint and vector payload only.
     for entry in &commit.entries {
         bytes = bytes
             .saturating_add(std::mem::size_of::<IndexedFragment>())
-            .saturating_add(entry.fts_text.capacity())
             .saturating_add(entry.input_fingerprint.len())
             .saturating_add(entry.vector.len() * std::mem::size_of::<f32>());
     }
@@ -393,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn payload_bytes_grow_with_entry_text_and_vector() {
+    fn payload_bytes_grow_with_entry_and_vector() {
         let base = pending("a.rs");
         let base_bytes = pending_commit_payload_bytes(&base);
         assert!(base_bytes >= std::mem::size_of_val(&base.file));
@@ -406,12 +408,12 @@ mod tests {
             model: "fixture/model".to_owned(),
             input_fingerprint: "abcd".to_owned(),
             vector: vec![0.5; 8],
-            fts_text: "some searchable text".to_owned(),
             vector_reused: false,
         });
         let grown = pending_commit_payload_bytes(&with_entry);
         assert!(grown > base_bytes);
-        // The entry's own struct, fingerprint and vector payload are counted.
+        // The entry's own struct, fingerprint and vector payload are counted
+        // (lexical text is derived from entity content, counted on entities).
         assert!(
             grown
                 >= base_bytes

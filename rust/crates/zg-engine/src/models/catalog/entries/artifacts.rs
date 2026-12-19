@@ -221,4 +221,3 @@ pub(super) const CODERANKEMBED_Q8_ARTIFACTS: &[ArtifactConfig] = &[ArtifactConfi
     size: 146_029_792,
     sha256: "666db8df27c88570cdc07adca28646260038b8ca65354911d57b936ebf56efaa",
 }];
-

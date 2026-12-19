@@ -1,0 +1,118 @@
+--- a/src/core/algorithm/hnsw/hnsw_algorithm.h
++++ b/src/core/algorithm/hnsw/hnsw_algorithm.h
+@@ -15,6 +15,7 @@
+ 
+ #include <stdint.h>
+ #include <chrono>
++#include <cstdlib>
+ #include <type_traits>
+ #include <vector>
+ #include <ailego/parallel/lock.h>
+@@ -49,7 +50,20 @@
+   //! Constructor
+   explicit HnswAlgorithm(EntityType &entity)
+       : entity_(entity),
++#ifdef ZVEC_HNSW_TEST_SEED
++        mt_(([&]() {
++          uint64_t seed = 0;
++          if (const char *env = std::getenv("ZVEC_HNSW_LEVEL_SEED")) {
++            seed = std::strtoull(env, nullptr, 10);
++          } else {
++            seed = static_cast<uint64_t>(
++                std::chrono::system_clock::now().time_since_epoch().count());
++          }
++          return std::mt19937(static_cast<std::mt19937::result_type>(seed));
++        })()),
++#else
+         mt_(std::chrono::system_clock::now().time_since_epoch().count()),
++#endif
+         lock_pool_(kLockCnt) {}
+ 
+   //! Destructor
+--- a/src/core/algorithm/hnsw/hnsw_streamer_entity.h
++++ b/src/core/algorithm/hnsw/hnsw_streamer_entity.h
+@@ -193,6 +193,11 @@
+     return HnswEntity::doc_cnt();
+   }
+ 
++#ifdef ZVEC_HNSW_TEST_SEED
++  //! Test-only deterministic digest of the complete graph adjacency.
++  uint64_t edge_hash() const;
++#endif
++
+   void print_key_map() const {
+     std::cout << "key map begins" << std::endl;
+ 
+--- a/src/core/algorithm/hnsw/hnsw_streamer_entity.cc
++++ b/src/core/algorithm/hnsw/hnsw_streamer_entity.cc
+@@ -381,6 +381,44 @@
+   return;
+ }
+ 
++#ifdef ZVEC_HNSW_TEST_SEED
++uint64_t HnswStreamerEntity::edge_hash() const {
++  uint64_t h = 1469598103934665603ULL;
++  auto mix = [&](uint64_t v) {
++    for (int i = 0; i < 8; ++i) {
++      h ^= (v >> (i * 8)) & 0xFFULL;
++      h *= 1099511628211ULL;
++    }
++  };
++  const node_id_t docs = doc_cnt();
++  mix(docs);
++  mix(static_cast<uint64_t>(cur_max_level()));
++  mix(static_cast<uint64_t>(entry_point()));
++  for (node_id_t id = 0; id < docs; ++id) {
++    level_t node_level = 0;
++    {
++      std::shared_lock<std::shared_mutex> lk(*upper_neighbor_rw_mutex_);
++      auto it = upper_neighbor_index_->find(id);
++      if (it != upper_neighbor_index_->end()) {
++        auto meta =
++            reinterpret_cast<const UpperNeighborIndexMeta *>(&it->second);
++        node_level = static_cast<level_t>(meta->bits.level);
++      }
++    }
++    for (level_t lvl = 0; lvl <= node_level; ++lvl) {
++      const Neighbors nbrs = get_neighbors(lvl, id);
++      mix(static_cast<uint64_t>(id));
++      mix(static_cast<uint64_t>(lvl));
++      mix(static_cast<uint64_t>(nbrs.size()));
++      for (size_t i = 0; i < nbrs.size(); ++i) {
++        mix(static_cast<uint64_t>(nbrs[i]));
++      }
++    }
++  }
++  return h;
++}
++#endif
++
+ int HnswStreamerEntity::init_chunks(const Chunk::Pointer &header_chunk) {
+   if (header_chunk->data_size() < header_size()) {
+     LOG_ERROR("Invalid header chunk size");
+--- a/src/core/algorithm/hnsw/hnsw_streamer.cc
++++ b/src/core/algorithm/hnsw/hnsw_streamer.cc
+@@ -12,6 +12,7 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ #include "hnsw_streamer.h"
++#include <cstdio>
+ #include "hnsw_t0.h"
+ #include <iostream>
+ #include <ailego/internal/cpu_features.h>
+@@ -610,6 +611,15 @@
+   entity_->set_index_meta(meta_);
+   int ret = entity_->flush(checkpoint);
+   hnsw_t0::log_snapshot("hnsw_flush", entity_->doc_cnt_snapshot());
++#ifdef ZVEC_HNSW_TEST_SEED
++  if (entity_) {
++    const uint64_t h = entity_->edge_hash();
++    std::fprintf(stderr, "ZVEC_HNSW_EDGE_HASH docs=%u hash=%016llx\n",
++                 static_cast<unsigned>(entity_->doc_cnt_snapshot()),
++                 static_cast<unsigned long long>(h));
++    std::fflush(stderr);
++  }
++#endif
+   return ret;
+ }
+ 

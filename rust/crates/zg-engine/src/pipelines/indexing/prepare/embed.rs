@@ -18,9 +18,7 @@ use crate::{
 };
 
 use super::super::embedding_control::{EmbeddingScheduler, embed_with_retry};
-use super::super::pipeline::{
-    IndexEmbeddingRuntime, describe_files, report_embedding_progress,
-};
+use super::super::pipeline::{IndexEmbeddingRuntime, describe_files, report_embedding_progress};
 use super::{EMBEDDING_FINGERPRINT_VERSION, PreparedFile, PreparedFragment};
 
 pub(in crate::pipelines::indexing) fn embedding_dedup_enabled() -> bool {
@@ -66,7 +64,9 @@ pub(in crate::pipelines::indexing) enum EmbeddingInputKey {
 /// copies made), deduplicated by model+fingerprint/content identity. No
 /// fragment-owned text exists to move or restore, so error fallback simply
 /// re-materializes per file.
-pub(in crate::pipelines::indexing) fn plan_embedding_batch(files: &[PreparedFile]) -> Result<EmbeddingDedup, ModelError> {
+pub(in crate::pipelines::indexing) fn plan_embedding_batch(
+    files: &[PreparedFile],
+) -> Result<EmbeddingDedup, ModelError> {
     let mut plan = EmbeddingDedup::default();
     // key -> (unique-content index, first file that requested it)
     let mut indices: HashMap<EmbeddingInputKey, (usize, usize)> = HashMap::new();
@@ -123,8 +123,7 @@ pub(in crate::pipelines::indexing) fn embedding_input_key(
     }
     // Same-pass dedup does not authorize persisted reuse. Hashing each part's
     // own fingerprint avoids serializing the content.
-    let fingerprints: Vec<[u8; 32]> =
-        contents.iter().map(|part| part.fingerprint()).collect();
+    let fingerprints: Vec<[u8; 32]> = contents.iter().map(|part| part.fingerprint()).collect();
     let version = EMBEDDING_FINGERPRINT_VERSION.to_le_bytes();
     let count = (fingerprints.len() as u64).to_le_bytes();
     let mut parts: Vec<&[u8]> = Vec::with_capacity(2 + fingerprints.len());
@@ -160,33 +159,26 @@ pub(in crate::pipelines::indexing) async fn embed_single_prepared_file(
     scheduler: &EmbeddingScheduler,
     started: Instant,
 ) -> Result<EmbeddingBatchOutcome, ModelError> {
-    let (outcome, requests, unique_inputs) = match embed_file(
-        &file,
-        model,
-        scheduler,
-        signal.as_ref(),
-        progress.clone(),
-    )
-    .await
-    {
-        Ok(result) => (
-            EmbeddedFileOutcome::Success {
-                file,
-                vectors: result.embedding.vectors,
-            },
-            result.requests,
-            result.unique_inputs,
-        ),
-        Err(error) if error.should_fail_fast() => return Err(error),
-        Err(error) => (
-            EmbeddedFileOutcome::Failed {
-                file,
-                reason: model_error_text(&error),
-            },
-            0,
-            0,
-        ),
-    };
+    let (outcome, requests, unique_inputs) =
+        match embed_file(&file, model, scheduler, signal.as_ref(), progress.clone()).await {
+            Ok(result) => (
+                EmbeddedFileOutcome::Success {
+                    file,
+                    vectors: result.embedding.vectors,
+                },
+                result.requests,
+                result.unique_inputs,
+            ),
+            Err(error) if error.should_fail_fast() => return Err(error),
+            Err(error) => (
+                EmbeddedFileOutcome::Failed {
+                    file,
+                    reason: model_error_text(&error),
+                },
+                0,
+                0,
+            ),
+        };
     Ok(EmbeddingBatchOutcome {
         outcomes: vec![outcome],
         duration: started.elapsed(),
@@ -220,7 +212,8 @@ pub(in crate::pipelines::indexing) async fn embed_prepared_files(
         && files[0].pending_embedding_count() > model.info().model().max_batch_size()
     {
         let file = files.into_iter().next().expect("one prepared file");
-        return embed_single_prepared_file(file, &model, signal, progress, &scheduler, started).await;
+        return embed_single_prepared_file(file, &model, signal, progress, &scheduler, started)
+            .await;
     }
     let plan = plan_embedding_batch(&files)?;
     let EmbeddingDedup {
@@ -391,7 +384,6 @@ pub(in crate::pipelines::indexing) fn split_embedding(
         })
         .collect()
 }
-
 
 #[derive(Debug)]
 pub(in crate::pipelines::indexing) struct EmbedFileResult {

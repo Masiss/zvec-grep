@@ -1,0 +1,18 @@
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -4082,6 +4082,15 @@
+     // readers retry, and a writable reopen rebuilds from forward.
+     auto seal_status = segment->seal_indexes();
+     if (!seal_status.ok()) {
++      if (options_.fresh_staging_) {
++        // Disposable private staging must never report successful
++        // finalization while a segment still lacks its sealed indexes.
++        staging_failed_.store(true, std::memory_order_release);
++        LOG_ERROR("fresh rollover seal for segment %lld failed: %s",
++                  static_cast<long long>(segment->id()),
++                  seal_status.message().c_str());
++        return seal_status;
++      }
+       LOG_WARN("rollover seal for segment %lld deferred: %s",
+                static_cast<long long>(segment->id()),
+                seal_status.message().c_str());

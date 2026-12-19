@@ -5,19 +5,19 @@
 
 use std::{
     borrow::Cow,
-    collections::{HashMap},
+    collections::HashMap,
     sync::Arc,
     time::{Duration, Instant},
 };
 
-use zg_host_native::{TaskControl};
+use zg_host_native::TaskControl;
 
 use crate::{
     EngineError,
     domain::{
-        Content, ContentKind, Entity, EntityFragment, EntityId, EntityMetadata, FileGraphResult, FileId, FileIndexStatus, FileRecord, FileSnapshot,
-        FragmentId, Language, Range,
-        },
+        Content, ContentKind, Entity, EntityFragment, EntityId, FileGraphResult, FileId,
+        FileIndexStatus, FileRecord, FileSnapshot, FragmentId, Range,
+    },
     extraction::{
         ExtractedEntity, ExtractionProfile, SourceKind, TextSource, extract_for_indexing,
         source_kind, vector_content_for_fragment,
@@ -25,6 +25,8 @@ use crate::{
     storage::types::IndexedFragment,
     utils::{DecodeFailure, collapse_whitespace, decode_index_text, sha256},
 };
+
+pub(super) use crate::extraction::slice_fragment_content;
 
 use super::input_budget::index_chunk_options;
 use super::pipeline::{
@@ -50,33 +52,6 @@ pub(super) struct PreparedFragment {
     pub(super) reusable_vector: Option<Vec<f32>>,
     /// Set only when that verified vector came from this exact fragment key.
     pub(super) reusable_same_identity: bool,
-}
-
-/// The fragment's slice of its entity content, borrowed for Full ranges and
-/// owned for byte ranges (which are a minority of fragments).
-pub(super) fn slice_fragment_content<'a>(
-    entity: &'a Entity,
-    fragment: &EntityFragment,
-) -> Result<Cow<'a, Content>, EngineError> {
-    match (fragment.range, entity.content()) {
-        (Range::Full, content) => Ok(Cow::Borrowed(content)),
-        (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
-            let start = usize::try_from(range.start_offset()).map_err(|_| {
-                EngineError::invalid_argument("fragment start offset exceeds platform limits")
-            })?;
-            let end = usize::try_from(range.end_offset()).map_err(|_| {
-                EngineError::invalid_argument("fragment end offset exceeds platform limits")
-            })?;
-            let selected = crate::utils::slice_text(text, start, end)?.to_owned();
-            Ok(Cow::Owned(match entity.content() {
-                Content::Code(_) => Content::Code(selected),
-                _ => Content::Text(selected),
-            }))
-        }
-        _ => Err(EngineError::invalid_argument(
-            "fragments use Full or entity-relative byte ranges for text and code; images require Full",
-        )),
-    }
 }
 
 /// Effective embedding input for one entity fragment (metadata-prefixed
@@ -158,7 +133,6 @@ pub(super) enum PreparedCandidate {
     Skipped(FileRecord),
 }
 
-
 pub(super) fn prepare_file_commit(
     file: PreparedFile,
     vectors: Vec<Vec<f32>>,
@@ -185,8 +159,6 @@ pub(super) fn prepare_file_commit(
         let entity = &entities[fragment.entity_index as usize];
         let entity_id = entity.id().clone();
         let fragment_id = FragmentId::new(&entity_id, fragment.fragment_ordinal);
-        let entity_fragment = &entity.fragments()[fragment.fragment_ordinal as usize];
-        let content = slice_fragment_content(entity, entity_fragment)?;
         let vector_reused = fragment.reusable_same_identity;
         let vector = match fragment.reusable_vector {
             Some(vector) => vector,
@@ -198,7 +170,6 @@ pub(super) fn prepare_file_commit(
             model: fragment.model.to_string(),
             entity_id,
             fragment_id,
-            fts_text: lexical_text(&content, entity.metadata()),
             input_fingerprint: fragment.embedding_fingerprint,
             vector,
             vector_reused,
@@ -275,9 +246,10 @@ pub(super) fn prepare_candidate_file(
 pub(super) fn embedding_routes(
     context: &IndexingContext<'_>,
 ) -> Result<HashMap<ContentKind, String>, EngineError> {
-    let index = context.workspace.index().descriptor().ok_or_else(|| {
-        EngineError::invalid_argument("indexing requires an enabled workspace")
-    })?;
+    let index =
+        context.workspace.index().descriptor().ok_or_else(|| {
+            EngineError::invalid_argument("indexing requires an enabled workspace")
+        })?;
     let mut routes = HashMap::new();
     for kind in [ContentKind::Text, ContentKind::Code] {
         if let Some(info) = index.model_for(kind) {
@@ -326,45 +298,29 @@ pub(super) async fn prepare_candidate(
         CandidateFileState::Unchanged(file) => return Ok(PreparedCandidate::Unchanged(file)),
         CandidateFileState::Changed(file) => file,
     };
-    let source_bytes = source.bytes;
-    // CPU preparation (decode/extract/bind/fingerprint/reconcile) runs on
-    // the blocking pool when the context carries owned storage/scanner
-    // handles (production). The driver task suspends while it runs, so
-    // Tokio runtime workers stay available for embedding tasks instead of
-    // burning a worker on parse/walk. Preparation remains strictly
-    // sequential: the driver awaits each file before preparing the next.
-    // Without owned handles (unit tests) it runs inline as before.
+    let mut source_bytes = source.bytes;
+    // CPU preparation runs on a blocking worker when the context carries
+    // owned storage handles. The production window path uses a scanner-owned
+    // blocking worker to chain each read directly into this CPU stage; this
+    // single-file entry point remains for sequential callers and tests.
     if let Some(storage_arc) = &context.commit_storage {
-        let routes = Arc::clone(routes);
-        let embedding_models = Arc::clone(&context.embedding_models);
-        let storage = Arc::clone(storage_arc);
-        let (result, scratch) = tokio::task::spawn_blocking(move || {
-            let mut scratch = Metrics {
-                timings: Vec::new(),
-                counters: Vec::new(),
-            };
-            let result = prepare_candidate_cpu(
-                &candidate,
-                file,
-                source_bytes,
-                &embedding_models,
-                &routes,
-                &*storage,
-                &mut scratch,
-            );
-            (result, scratch)
-        })
+        let (result, scratch) = spawn_prepare_candidate_cpu(
+            Arc::clone(storage_arc),
+            Arc::clone(&context.embedding_models),
+            Arc::clone(routes),
+            candidate,
+            file,
+            source_bytes,
+        )
         .await
-        .map_err(|error| {
-            EngineError::internal(format!("prepare task failed to join: {error}"))
-        })?;
+        .map_err(|error| EngineError::internal(format!("prepare task failed to join: {error}")))?;
         metrics.merge(scratch);
         return result;
     }
     prepare_candidate_cpu(
         &candidate,
         file,
-        source_bytes,
+        &mut source_bytes,
         &context.embedding_models,
         routes,
         context.storage,
@@ -372,15 +328,45 @@ pub(super) async fn prepare_candidate(
     )
 }
 
+/// Spawn one file's CPU preparation on the blocking pool.
+///
+/// The candidate, file record and source bytes are owned by the task;
+/// `routes` and `embedding_models` are shared read-only `Arc`s, and
+/// `storage` is `Arc<dyn IndexStorage>` (`Send + Sync`). The CPU stage only
+/// reads model metadata and reusable vectors; inference stays in the embedding
+/// stage. Metrics are returned as per-task scratch for the driver to merge.
+pub(super) fn spawn_prepare_candidate_cpu(
+    storage: Arc<dyn IndexStorage>,
+    embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]>,
+    routes: Arc<HashMap<ContentKind, String>>,
+    candidate: IndexCandidate,
+    file: FileRecord,
+    source_bytes: Vec<u8>,
+) -> tokio::task::JoinHandle<(Result<PreparedCandidate, EngineError>, Metrics)> {
+    tokio::task::spawn_blocking(move || {
+        let mut scratch = Metrics {
+            timings: Vec::new(),
+            counters: Vec::new(),
+            peak_counters: Vec::new(),
+        };
+        let mut source_bytes = source_bytes;
+        let result = prepare_candidate_cpu(
+            &candidate,
+            file,
+            &mut source_bytes,
+            &embedding_models,
+            &routes,
+            &*storage,
+            &mut scratch,
+        );
+        (result, scratch)
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 mod embed;
 
-pub(super) use embed::{
-    EmbeddingBatchOutcome,
-    EmbeddedFileOutcome,
-    embed_prepared_files_owned,
-    
-};
+pub(super) use embed::{EmbeddedFileOutcome, EmbeddingBatchOutcome, embed_prepared_files_owned};
 
 #[cfg(test)]
 pub(super) use embed::{embed_file, plan_embedding_batch};
@@ -389,4 +375,4 @@ mod reuse;
 pub(super) use reuse::*;
 
 mod cpu;
-use cpu::*;
+pub(super) use cpu::prepare_candidate_cpu;

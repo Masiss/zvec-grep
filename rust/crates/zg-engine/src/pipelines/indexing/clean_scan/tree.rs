@@ -123,7 +123,11 @@ pub(super) fn hash_metadata(hash: &mut Sha256, metadata: &fs::Metadata) -> Engin
 }
 
 #[cfg(test)]
-pub(super) fn hash_tree(root: &Path, excluded: Option<&Path>, allow_symlinks: bool) -> EngineResult<String> {
+pub(super) fn hash_tree(
+    root: &Path,
+    excluded: Option<&Path>,
+    allow_symlinks: bool,
+) -> EngineResult<String> {
     hash_tree_with_limits(root, excluded, allow_symlinks, DEFAULT_SEAL_LIMITS, None)
 }
 
@@ -528,4 +532,3 @@ pub(crate) fn publish(
         let _ = sync_directory(home);
     }
 }
-

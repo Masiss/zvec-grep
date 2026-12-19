@@ -16,15 +16,14 @@ use crate::{
     },
     models::ModelError,
     storage::types::{
-        StoragePathFilter, StorageSearchFilter, StorageSearchHit, StorageSearchPath,
-        StoredEntity, StoredFileAttributes, StoredSearchData,
+        StoragePathFilter, StorageSearchFilter, StorageSearchHit, StorageSearchPath, StoredEntity,
+        StoredFileAttributes, StoredSearchData,
     },
 };
 
 use super::{
     Candidate, GlobMatcher, InternalEvidence, MatchedBy, QueryFilter, RecallEntry,
-    SearchEmbeddingRuntime,
-    SearchPlan, SearchRoute, SearchRouteMode, SearchStorage,
+    SearchEmbeddingRuntime, SearchPlan, SearchRoute, SearchRouteMode, SearchStorage,
     compile_path_filter, search_workspace_index,
 };
 
@@ -588,8 +587,7 @@ fn skips_missing_fragments_without_discarding_other_evidence() {
             score: 1.0,
             rank: 1,
         };
-        let result =
-            super::candidate_to_hit(candidate, 1, false, &mut data).expect("partial load");
+        let result = super::candidate_to_hit(candidate, 1, false, &mut data).expect("partial load");
         if keep_fragment {
             let result = result.expect("surviving evidence");
             assert_eq!(result.evidence.len(), 1);
@@ -834,10 +832,9 @@ fn format_filters_push_down_without_enumerating_files() {
     ] {
         let mut plan = plan(Vec::new());
         plan.filter = query;
-        let filter =
-            super::search_plan_to_storage_filter(Path::new("/missing"), &plan, &storage)
-                .expect("pushdown")
-                .expect("filter");
+        let filter = super::search_plan_to_storage_filter(Path::new("/missing"), &plan, &storage)
+            .expect("pushdown")
+            .expect("filter");
         assert!(filter.path.is_some());
         assert!(filter.file_ids.is_none());
     }
@@ -921,13 +918,10 @@ fn formats_and_categories_use_stored_names_with_any_exclusion_taking_precedence(
     plan.filter.excluded_categories = vec![FileCategory::Document];
     plan.filter.excluded_formats = vec![FileFormat::C];
     // Only catalog-registered spellings match, without source I/O.
-    let filter = super::search_plan_to_storage_filter(
-        Path::new("/nonexistent/workspace"),
-        &plan,
-        &storage,
-    )
-    .expect("stored names")
-    .expect("filter");
+    let filter =
+        super::search_plan_to_storage_filter(Path::new("/nonexistent/workspace"), &plan, &storage)
+            .expect("stored names")
+            .expect("filter");
     assert_eq!(selected_file_ids(&storage, &filter), vec![FileId::new(3)]);
 
     let categories = QueryFilter {
@@ -1016,33 +1010,24 @@ fn modification_time_filters_use_light_attributes_and_exclude_unknown_times() {
     let mut plan = plan(Vec::new());
     plan.filter.modified_after_epoch_ms = Some(0);
     plan.filter.modified_before_epoch_ms = Some(20);
-    let filter = super::search_plan_to_storage_filter(
-        Path::new("/nonexistent/workspace"),
-        &plan,
-        &storage,
-    )
-    .expect("light time projection")
-    .expect("filter");
+    let filter =
+        super::search_plan_to_storage_filter(Path::new("/nonexistent/workspace"), &plan, &storage)
+            .expect("light time projection")
+            .expect("filter");
     assert_eq!(filter.file_ids, Some(vec![FileId::new(1), FileId::new(2)]));
     plan.filter.modified_after_epoch_ms = Some(20);
-    let filter = super::search_plan_to_storage_filter(
-        Path::new("/nonexistent/workspace"),
-        &plan,
-        &storage,
-    )
-    .expect("inclusive time range")
-    .expect("filter");
+    let filter =
+        super::search_plan_to_storage_filter(Path::new("/nonexistent/workspace"), &plan, &storage)
+            .expect("inclusive time range")
+            .expect("filter");
     assert_eq!(filter.file_ids, Some(vec![FileId::new(2)]));
     plan.filter.modified_after_epoch_ms = None;
     plan.filter.modified_before_epoch_ms = None;
     plan.filter.categories = vec![FileCategory::Code];
-    let filter = super::search_plan_to_storage_filter(
-        Path::new("/nonexistent/workspace"),
-        &plan,
-        &storage,
-    )
-    .expect("unknown times need no exclusion without a time filter")
-    .expect("filter");
+    let filter =
+        super::search_plan_to_storage_filter(Path::new("/nonexistent/workspace"), &plan, &storage)
+            .expect("unknown times need no exclusion without a time filter")
+            .expect("filter");
     assert_eq!(
         selected_file_ids(&storage, &filter),
         vec![FileId::new(1), FileId::new(2), FileId::new(3)]
@@ -1111,10 +1096,9 @@ fn common_globs_do_not_enumerate_file_ids() {
     for (patterns, expected) in cases {
         let mut plan = plan(Vec::new());
         plan.filter.globs = glob_rules(&patterns);
-        let result =
-            super::search_plan_to_storage_filter(Path::new("/workspace"), &plan, &storage)
-                .expect("planned filter")
-                .expect("filter");
+        let result = super::search_plan_to_storage_filter(Path::new("/workspace"), &plan, &storage)
+            .expect("planned filter")
+            .expect("filter");
         assert_eq!(result.path, Some(expected), "{patterns:?}");
         assert!(result.file_ids.is_none(), "{patterns:?}");
     }
@@ -1345,8 +1329,7 @@ fn fallback_preserves_glob_escaping_case_order_and_invalid_pattern_errors() {
         globs: glob_rules(&[r"\!literal.rs"]),
         ..QueryFilter::default()
     };
-    let matcher =
-        GlobMatcher::new(Path::new("/workspace"), &filter.globs).expect("valid fixture");
+    let matcher = GlobMatcher::new(Path::new("/workspace"), &filter.globs).expect("valid fixture");
     assert!(matcher.matches_path(Path::new("nested/!literal.rs")));
     assert!(!matcher.matches_path(Path::new("literal.rs")));
 
@@ -1365,8 +1348,7 @@ fn fallback_preserves_glob_escaping_case_order_and_invalid_pattern_errors() {
     );
 
     filter.globs.extend(glob_rules(&["!main.rs"]));
-    let excluded =
-        GlobMatcher::new(Path::new("/workspace"), &filter.globs).expect("mixed rules");
+    let excluded = GlobMatcher::new(Path::new("/workspace"), &filter.globs).expect("mixed rules");
     assert!(!excluded.matches_path(Path::new("src/main.rs")));
     filter.globs.reverse();
     let included =

@@ -1,5 +1,29 @@
+#![allow(clippy::wildcard_imports)]
+use super::planning::{
+    NativeWatcher, WatchAliases, WatchBackend, create_watcher, enqueue_event, normalize_event,
+    record_watcher_event, retry_delay, watch_directories,
+};
 use super::*;
-use crate::PathPolicy;
+use crate::{
+    HostError, PathPolicy,
+    api::{RootSpec, WorkspaceChange, WorkspaceChangeBatch},
+};
+use notify::{
+    Config as NotifyConfig, Event, EventKind, PollWatcher,
+    event::{ModifyKind, RemoveKind, RenameMode},
+};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+use tokio::sync::{Notify, mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
 struct TestObserver(AtomicUsize);
 
@@ -12,10 +36,10 @@ impl WatcherObserver for TestObserver {
 
 #[test]
 fn watcher_observer_is_default_off_and_receives_events_when_configured() {
-    let disabled: Option<Arc<dyn WatcherObserver>> = None;
-    record_watcher_event(&disabled, "watcher.flush");
+    record_watcher_event(None, "watcher.flush");
     let observer = Arc::new(TestObserver(AtomicUsize::new(0)));
-    record_watcher_event(&Some(observer.clone()), "watcher.flush");
+    let type_erased: Arc<dyn WatcherObserver> = observer.clone();
+    record_watcher_event(Some(&type_erased), "watcher.flush");
     assert_eq!(observer.0.load(Ordering::Relaxed), 1);
 }
 use notify::event::{AccessKind, AccessMode, CreateKind, Flag};

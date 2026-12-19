@@ -256,12 +256,8 @@ async fn decodes_unicode_sources_strictly_and_preserves_context_line_endings() {
         assert_eq!(excerpt.start_byte_column(), 13);
         assert_eq!(excerpt.end_byte_column(), 19);
         assert_eq!(
-            crate::utils::slice_text(
-                text,
-                excerpt.start_byte_offset(),
-                excerpt.end_byte_offset()
-            )
-            .expect("matched range"),
+            crate::utils::slice_text(text, excerpt.start_byte_offset(), excerpt.end_byte_offset())
+                .expect("matched range"),
             "你好"
         );
         let line = text.lines().nth(1).expect("matched line");

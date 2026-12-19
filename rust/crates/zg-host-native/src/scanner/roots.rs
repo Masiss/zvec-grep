@@ -1,6 +1,25 @@
 //! Root scanning (extracted from scanner.rs).
 
-use super::*;
+use std::{
+    collections::HashSet,
+    fs::{self, File, Metadata},
+    io::{ErrorKind, Read},
+    path::{Component, Path, PathBuf},
+    time::{Instant, UNIX_EPOCH},
+};
+
+use same_file::Handle;
+
+use crate::{
+    HostError,
+    api::{
+        DiscoveredFile, REUSABLE_SOURCE_BUFFER_LIMIT_BYTES, ReadBatchRequest, RootSpec,
+        ScanDiagnostics, SkippedFile, SkippedFileReason, SourceBatchVisitor, SourceFile,
+        SourceReadView, TaskControl,
+    },
+};
+
+use super::{MAX_SKIPPED_FILE_SAMPLES, ScanDomain, ScanScope, control_check};
 
 pub(super) fn scan_root_file(
     root: &RootSpec,
@@ -206,20 +225,7 @@ pub(super) fn read_batch_sync(
     let mut sources = Vec::with_capacity(request.files.len());
     for file in &request.files {
         control_check(control)?;
-        validate_relative_path(&file.relative_path)?;
-        let root_metadata = fs::metadata(&file.root)
-            .map_err(|error| scan_error("inspect workspace root", &file.root, error))?;
-        let absolute_path = if root_metadata.is_file() {
-            file.root.clone()
-        } else {
-            file.root.join(&file.relative_path)
-        };
-        let handle = File::open(&absolute_path).map_err(|error| {
-            HostError::storage_failure(
-                "native-scanner",
-                format!("could not open source {}: {error}", absolute_path.display()),
-            )
-        })?;
+        let (absolute_path, handle) = open_discovered_source(file)?;
         let (bytes, source_fingerprint) = read_source_snapshot(&absolute_path, handle)?;
         control_check(control)?;
         sources.push(SourceFile {
@@ -232,6 +238,92 @@ pub(super) fn read_batch_sync(
     Ok(sources)
 }
 
+/// One blocking worker reads one file under the scanner slot, releases the
+/// slot, then runs the synchronous visitor before reusing its source buffer.
+pub(super) fn visit_batch_sync<F, P>(
+    request: &ReadBatchRequest,
+    control: &TaskControl,
+    mut visitor: Box<dyn SourceBatchVisitor>,
+    mut acquire_slot: F,
+) -> Result<(), HostError>
+where
+    F: FnMut() -> Result<P, HostError>,
+{
+    let mut bytes = Vec::new();
+    for requested in &request.files {
+        control_check(control)?;
+        let permit = acquire_slot()?;
+        let read_started = Instant::now();
+        let source = read_discovered_source_into(requested, control, &mut bytes);
+        let read_elapsed = read_started.elapsed();
+        drop(permit);
+        control_check(control)?;
+        match source {
+            Ok(source_fingerprint) => visitor.visit_source(
+                requested,
+                SourceReadView {
+                    root: &requested.root,
+                    relative_path: &requested.relative_path,
+                    bytes: &mut bytes,
+                    source_fingerprint: &source_fingerprint,
+                    read_elapsed,
+                },
+            )?,
+            Err(error) if is_operation_termination(&error) => return Err(error),
+            Err(error) => {
+                reset_source_buffer(&mut bytes);
+                visitor.visit_error(requested, error, read_elapsed)?;
+            }
+        }
+        reset_source_buffer(&mut bytes);
+    }
+    visitor.finish()
+}
+
+fn is_operation_termination(error: &HostError) -> bool {
+    matches!(
+        error,
+        HostError::Cancelled { .. } | HostError::DeadlineExceeded { .. }
+    )
+}
+
+fn reset_source_buffer(bytes: &mut Vec<u8>) {
+    if bytes.capacity() > REUSABLE_SOURCE_BUFFER_LIMIT_BYTES {
+        *bytes = Vec::new();
+    } else {
+        bytes.clear();
+    }
+}
+
+fn open_discovered_source(file: &DiscoveredFile) -> Result<(PathBuf, File), HostError> {
+    validate_relative_path(&file.relative_path)?;
+    let root_metadata = fs::metadata(&file.root)
+        .map_err(|error| scan_error("inspect workspace root", &file.root, error))?;
+    let absolute_path = if root_metadata.is_file() {
+        file.root.clone()
+    } else {
+        file.root.join(&file.relative_path)
+    };
+    let handle = File::open(&absolute_path).map_err(|error| {
+        HostError::storage_failure(
+            "native-scanner",
+            format!("could not open source {}: {error}", absolute_path.display()),
+        )
+    })?;
+    Ok((absolute_path, handle))
+}
+
+fn read_discovered_source_into(
+    requested: &DiscoveredFile,
+    control: &TaskControl,
+    bytes: &mut Vec<u8>,
+) -> Result<String, HostError> {
+    let (absolute_path, handle) = open_discovered_source(requested)?;
+    let source_fingerprint = read_source_snapshot_into(&absolute_path, handle, bytes)?;
+    control_check(control)?;
+    Ok(source_fingerprint)
+}
+
 pub(super) fn scan_error(action: &str, path: &Path, error: impl std::fmt::Display) -> HostError {
     HostError::storage_failure(
         "native-scanner",
@@ -239,7 +331,20 @@ pub(super) fn scan_error(action: &str, path: &Path, error: impl std::fmt::Displa
     )
 }
 
-pub(super) fn read_source_snapshot(path: &Path, mut file: File) -> Result<(Vec<u8>, String), HostError> {
+pub(super) fn read_source_snapshot(
+    path: &Path,
+    file: File,
+) -> Result<(Vec<u8>, String), HostError> {
+    let mut bytes = Vec::new();
+    let source_fingerprint = read_source_snapshot_into(path, file, &mut bytes)?;
+    Ok((bytes, source_fingerprint))
+}
+
+fn read_source_snapshot_into(
+    path: &Path,
+    mut file: File,
+    bytes: &mut Vec<u8>,
+) -> Result<String, HostError> {
     let inspect = |file: &File| {
         file.metadata().map_err(|error| {
             HostError::storage_failure(
@@ -255,8 +360,8 @@ pub(super) fn read_source_snapshot(path: &Path, mut file: File) -> Result<(Vec<u
             path.display()
         )));
     }
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).map_err(|error| {
+    bytes.clear();
+    file.read_to_end(bytes).map_err(|error| {
         HostError::storage_failure(
             "native-scanner",
             format!("could not read source {}: {error}", path.display()),
@@ -284,10 +389,7 @@ pub(super) fn read_source_snapshot(path: &Path, mut file: File) -> Result<(Vec<u
             format!("source was replaced while reading: {}", path.display()),
         ));
     }
-    Ok((
-        bytes,
-        source_fingerprint(after.len(), modified_epoch_ms(&after)),
-    ))
+    Ok(source_fingerprint(after.len(), modified_epoch_ms(&after)))
 }
 
 pub(super) fn validate_source_snapshot(
@@ -362,4 +464,3 @@ pub(super) fn record_skipped(
         });
     }
 }
-

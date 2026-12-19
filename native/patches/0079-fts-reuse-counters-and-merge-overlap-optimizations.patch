@@ -1,0 +1,543 @@
+--- a/src/db/common/native_write_profile.h
++++ b/src/db/common/native_write_profile.h
+@@ -130,6 +130,23 @@
+   kForwardBatchCalls,
+   kForwardBatchRows,
+   kStagingBatchErrors,
++  kFtsGroupKeyRows,
++  kFtsDuplicateReuseRows,
++  kFtsDuplicateReusedTokens,
++  kFtsDuplicateReusedTerms,
++  kFtsDuplicateKeyMismatchRows,
++  kFtsDuplicateReuseFallbackRows,
++  kFtsSourceSpanRows,
++  kFtsOverlapReuseRows,
++  kFtsOverlapReusedTokens,
++  kFtsOverlapBoundaryTokens,
++  kFtsOverlapCacheSources,
++  kFtsOverlapCacheTokens,
++  kFtsOverlapSkippedDuplicateRows,
++  kFtsOverlapFallbackRows,
++  kFtsMetaPrefixReuseRows,
++  kFtsMetaPrefixReusedTokens,
++  kFtsMetaPrefixReusedTerms,
+   kCount,
+ };
+ 
+@@ -237,7 +254,24 @@
+                      "vector_batch_rows",
+                      "forward_batch_calls",
+                      "forward_batch_rows",
+-                     "staging_batch_errors"};
++                     "staging_batch_errors",
++                     "fts_group_key_rows",
++                     "fts_duplicate_reuse_rows",
++                     "fts_duplicate_reused_tokens",
++                     "fts_duplicate_reused_terms",
++                     "fts_duplicate_key_mismatch_rows",
++                     "fts_duplicate_reuse_fallback_rows",
++                     "fts_source_span_rows",
++                     "fts_overlap_reuse_rows",
++                     "fts_overlap_reused_tokens",
++                     "fts_overlap_boundary_tokens",
++                     "fts_overlap_cache_sources",
++                     "fts_overlap_cache_tokens",
++                     "fts_overlap_skipped_duplicate_rows",
++                     "fts_overlap_fallback_rows",
++                     "fts_meta_prefix_reuse_rows",
++                     "fts_meta_prefix_reused_tokens",
++                     "fts_meta_prefix_reused_terms"};
+ 
+ struct StageStats {
+   std::atomic<std::uint64_t> calls{0};
+@@ -464,7 +498,24 @@
+   kVectorBatchRows,
+   kForwardBatchCalls,
+   kForwardBatchRows,
+-  kStagingBatchErrors
++  kStagingBatchErrors,
++  kFtsGroupKeyRows,
++  kFtsDuplicateReuseRows,
++  kFtsDuplicateReusedTokens,
++  kFtsDuplicateReusedTerms,
++  kFtsDuplicateKeyMismatchRows,
++  kFtsDuplicateReuseFallbackRows,
++  kFtsSourceSpanRows,
++  kFtsOverlapReuseRows,
++  kFtsOverlapReusedTokens,
++  kFtsOverlapBoundaryTokens,
++  kFtsOverlapCacheSources,
++  kFtsOverlapCacheTokens,
++  kFtsOverlapSkippedDuplicateRows,
++  kFtsOverlapFallbackRows,
++  kFtsMetaPrefixReuseRows,
++  kFtsMetaPrefixReusedTokens,
++  kFtsMetaPrefixReusedTerms
+ };
+ class Timer {
+  public:
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -355,18 +355,77 @@
+   const auto term_for = [batch](const TermRef &ref) -> const std::string & {
+     return batch->rows[ref.row_index].grouped_terms()[ref.term_index].term;
+   };
+-  std::sort(refs.begin(), refs.end(),
+-            [&](const TermRef &left, const TermRef &right) {
+-              const int term_order =
+-                  term_for(left).compare(term_for(right));
+-              if (term_order != 0) {
+-                return term_order < 0;
+-              }
+-              if (left.row_index != right.row_index) {
+-                return left.row_index < right.row_index;
+-              }
+-              return left.term_index < right.term_index;
+-            });
++  // Every row already stores its grouped terms in lexicographic order. Merge
++  // the sorted row lists with a row-count-sized heap instead of sorting all
++  // term references globally; ties keep the exact row_index/term_index order
++  // used by the previous full sort.
++  struct MergeCursor {
++    uint32_t row_index;
++    uint32_t term_index;
++  };
++  const auto cursor_after = [&](const MergeCursor &left,
++                                const MergeCursor &right) {
++    const int term_order =
++        batch->rows[left.row_index]
++            .grouped_terms()[left.term_index]
++            .term.compare(
++                batch->rows[right.row_index]
++                    .grouped_terms()[right.term_index]
++                    .term);
++    if (term_order != 0) {
++      return term_order > 0;
++    }
++    if (left.row_index != right.row_index) {
++      return left.row_index > right.row_index;
++    }
++    return left.term_index > right.term_index;
++  };
++  bool rows_sorted = true;
++  for (const auto &row : batch->rows) {
++    const auto &row_terms = row.grouped_terms();
++    for (size_t i = 1; i < row_terms.size(); ++i) {
++      if (row_terms[i].term < row_terms[i - 1].term) {
++        rows_sorted = false;
++        break;
++      }
++    }
++    if (!rows_sorted) break;
++  }
++  if (rows_sorted) {
++    std::priority_queue<MergeCursor, std::vector<MergeCursor>,
++                        decltype(cursor_after)>
++        heap(cursor_after);
++    for (size_t row_index = 0; row_index < batch->rows.size();
++         ++row_index) {
++      if (!batch->rows[row_index].grouped_terms().empty()) {
++        heap.push(MergeCursor{static_cast<uint32_t>(row_index), 0});
++      }
++    }
++    size_t merged = 0;
++    while (!heap.empty()) {
++      const auto cursor = heap.top();
++      heap.pop();
++      refs[merged++] = {cursor.row_index, cursor.term_index};
++      const auto next_term = cursor.term_index + 1;
++      if (next_term <
++          batch->rows[cursor.row_index].grouped_terms().size()) {
++        heap.push(MergeCursor{cursor.row_index, next_term});
++      }
++    }
++  } else {
++    std::sort(refs.begin(), refs.end(),
++              [&](const TermRef &left, const TermRef &right) {
++                const int term_order =
++                    term_for(left).compare(term_for(right));
++                if (term_order != 0) {
++                  return term_order < 0;
++                }
++                if (left.row_index != right.row_index) {
++                  return left.row_index < right.row_index;
++                }
++                return left.term_index < right.term_index;
++              });
++  }
+ 
+   size_t run_count = 1;
+   for (size_t i = 1; i < refs.size(); ++i) {
+@@ -593,6 +652,7 @@
+   // when present.
+   std::vector<std::pair<size_t, size_t>> line_segments;
+   size_t storage_bytes{0};
++  bool tokens_sorted_by_offset{true};
+ };
+ 
+ struct FtsOverlapDocInfo {
+@@ -602,11 +662,20 @@
+   uint64_t source_end{0};
+ };
+ 
++struct FtsOverlapBuildStats {
++  size_t reused_tokens{0};
++  size_t boundary_tokens{0};
++};
++
+ bool build_fts_overlap_tokens(const FtsOverlapTokenCache &cache,
+                               uint64_t source_start, uint64_t source_end,
+                               const fts::TokenizerPipeline &pipeline,
+-                              std::vector<fts::Token> *out_tokens) {
++                              std::vector<fts::Token> *out_tokens,
++                              FtsOverlapBuildStats *stats = nullptr) {
+   out_tokens->clear();
++  if (stats) {
++    *stats = FtsOverlapBuildStats{};
++  }
+   if (source_start > source_end || source_end > cache.source.size()) {
+     return false;
+   }
+@@ -618,14 +687,19 @@
+   bool found_full = false;
+   size_t first_full = 0;
+   size_t last_full_end = 0;
+-  for (const auto &segment : cache.line_segments) {
+-    if (segment.first >= slice_start && segment.second <= slice_end) {
+-      if (!found_full) {
+-        first_full = segment.first;
+-        found_full = true;
+-      }
+-      last_full_end = segment.second;
++  auto segment_it = std::lower_bound(
++      cache.line_segments.begin(), cache.line_segments.end(), slice_start,
++      [](const std::pair<size_t, size_t> &segment, size_t start) {
++        return segment.first < start;
++      });
++  for (; segment_it != cache.line_segments.end() &&
++         segment_it->second <= slice_end;
++       ++segment_it) {
++    if (!found_full) {
++      first_full = segment_it->first;
++      found_full = true;
+     }
++    last_full_end = segment_it->second;
+   }
+   if (!found_full) {
+     return false;
+@@ -635,6 +709,9 @@
+     std::vector<fts::Token> prefix_tokens =
+         pipeline.process(cache.source.substr(slice_start,
+                                              first_full - slice_start));
++    if (stats) {
++      stats->boundary_tokens += prefix_tokens.size();
++    }
+     for (auto &token : prefix_tokens) {
+       token.position = next_position++;
+     }
+@@ -642,8 +719,24 @@
+                        std::make_move_iterator(prefix_tokens.begin()),
+                        std::make_move_iterator(prefix_tokens.end()));
+   }
+-  for (const auto &token : cache.tokens) {
+-    if (token.offset < first_full || token.offset >= last_full_end) {
++  auto token_begin = cache.tokens.begin();
++  auto token_end = cache.tokens.end();
++  if (cache.tokens_sorted_by_offset) {
++    token_begin = std::lower_bound(
++        cache.tokens.begin(), cache.tokens.end(), first_full,
++        [](const fts::Token &token, size_t offset) {
++          return token.offset < offset;
++        });
++    token_end = std::lower_bound(
++        token_begin, cache.tokens.end(), last_full_end,
++        [](const fts::Token &token, size_t offset) {
++          return token.offset < offset;
++        });
++  }
++  for (auto it = token_begin; it != token_end; ++it) {
++    const auto &token = *it;
++    if (!cache.tokens_sorted_by_offset &&
++        (token.offset < first_full || token.offset >= last_full_end)) {
+       continue;
+     }
+     fts::Token prepared;
+@@ -651,11 +744,17 @@
+     prepared.offset = static_cast<uint32_t>(token.offset - slice_start);
+     prepared.position = next_position++;
+     out_tokens->push_back(std::move(prepared));
++    if (stats) {
++      stats->reused_tokens += 1;
++    }
+   }
+   if (slice_end > last_full_end) {
+     std::vector<fts::Token> suffix_tokens =
+         pipeline.process(cache.source.substr(last_full_end,
+                                              slice_end - last_full_end));
++    if (stats) {
++      stats->boundary_tokens += suffix_tokens.size();
++    }
+     for (auto &token : suffix_tokens) {
+       token.offset = static_cast<uint32_t>(
+           token.offset + (last_full_end - slice_start));
+@@ -679,6 +778,7 @@
+     return;
+   }
+   std::unordered_map<std::string, std::vector<FtsOverlapDocInfo>> groups;
++  std::unordered_map<std::string, std::vector<size_t>> seen_group_docs;
+   for (size_t i = 0; i < docs.size(); ++i) {
+     const std::string *source_key = nullptr;
+     uint64_t source_start = 0;
+@@ -717,6 +817,30 @@
+          (*text)[content_offset + static_cast<size_t>(span_len)] != '\n')) {
+       continue;
+     }
++    // Later exact duplicates already reuse the first row's grouped
++    // representation; building/tokenizing an overlap union for them would do
++    // tokenizer work no row consumes. Verify exact text before excluding.
++    const std::string *group_key = nullptr;
++    if (docs[i].fts_group_key(field_name, &group_key) && group_key &&
++        !group_key->empty()) {
++      auto &seen = seen_group_docs[*group_key];
++      bool duplicate_of_seen = false;
++      for (const size_t prior : seen) {
++        const std::string *prior_text =
++            docs[prior].get_ref_ptr<std::string>(field_name);
++        if (prior_text && *prior_text == *text) {
++          duplicate_of_seen = true;
++          break;
++        }
++      }
++      if (duplicate_of_seen) {
++        native_write_profile::add(
++            native_write_profile::Counter::
++                kFtsOverlapSkippedDuplicateRows);
++        continue;
++      }
++      seen.push_back(i);
++    }
+     groups[*source_key].push_back(FtsOverlapDocInfo{
+         i, content_offset, source_start, source_end});
+   }
+@@ -813,12 +937,31 @@
+               cache->union_start = first.source_start;
+               cache->union_end = current_end;
+               cache->tokens = std::move(union_tokens);
++              cache->tokens_sorted_by_offset = true;
++              for (size_t token_index = 1;
++                   token_index < cache->tokens.size(); ++token_index) {
++                if (cache->tokens[token_index].offset <
++                    cache->tokens[token_index - 1].offset) {
++                  cache->tokens_sorted_by_offset = false;
++                  break;
++                }
++              }
+               size_t line_start = 0;
+-              for (size_t pos = 0; pos < cache->source.size(); ++pos) {
+-                if (cache->source[pos] == '\n') {
+-                  cache->line_segments.emplace_back(line_start, pos + 1);
+-                  line_start = pos + 1;
++              size_t search_from = 0;
++              const size_t source_size = cache->source.size();
++              while (search_from < source_size) {
++                const char *next_newline = static_cast<const char *>(
++                    std::memchr(cache->source.data() + search_from, '\n',
++                                source_size - search_from));
++                if (!next_newline) {
++                  break;
+                 }
++                const size_t newline_pos = static_cast<size_t>(
++                    next_newline - cache->source.data());
++                cache->line_segments.emplace_back(line_start,
++                                                  newline_pos + 1);
++                line_start = newline_pos + 1;
++                search_from = line_start;
+               }
+               if (line_start < cache->source.size()) {
+                 cache->line_segments.emplace_back(line_start,
+@@ -834,6 +977,11 @@
+                                                *cache_bytes + stored)) {
+                 *prepared_bytes += stored;
+                 *cache_bytes += stored;
++                native_write_profile::add(
++                    native_write_profile::Counter::kFtsOverlapCacheSources);
++                native_write_profile::add(
++                    native_write_profile::Counter::kFtsOverlapCacheTokens,
++                    cache->tokens.size());
+                 for (size_t k = component_begin; k < component_end; ++k) {
+                   (*doc_caches)[infos[k].doc_index] = cache;
+                 }
+@@ -898,20 +1046,38 @@
+               native_write_profile::Counter::kFtsUnpreparedRows);
+           continue;
+         }
++        const std::string *source_key_hint = nullptr;
++        uint64_t source_span_start = 0;
++        uint64_t source_span_end = 0;
++        const bool source_span_hinted =
++            docs[i].fts_source_span(field->name(), &source_key_hint,
++                                    &source_span_start, &source_span_end) &&
++            source_key_hint && !source_key_hint->empty() &&
++            source_span_end > source_span_start;
++        if (source_span_hinted) {
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsSourceSpanRows);
++        }
+         const std::string *fts_group_key = nullptr;
+         const bool has_group_key =
+             docs[i].fts_group_key(field->name(), &fts_group_key) &&
+             fts_group_key && !fts_group_key->empty();
++        if (has_group_key) {
++          native_write_profile::add(
++              native_write_profile::Counter::kFtsGroupKeyRows);
++        }
+         bool reused_grouped = false;
+         if (has_group_key) {
+           auto cache_it = grouped_text_cache.find(*fts_group_key);
+           if (cache_it != grouped_text_cache.end()) {
++            bool saw_exact_text = false;
+             for (const uint32_t candidate_index : cache_it->second) {
+               const std::string *candidate_text =
+                   docs[candidate_index].get_ref_ptr<std::string>(field->name());
+               if (!candidate_text || *candidate_text != *text) {
+                 continue;
+               }
++              saw_exact_text = true;
+               auto &candidate = field_batch.rows[candidate_index];
+               if (!candidate.prepared || !candidate.grouped ||
+                   !candidate.has_value) {
+@@ -937,8 +1103,26 @@
+               row.doc_length = candidate.doc_length;
+               row.shared_grouped = candidate.shared_grouped;
+               reused_grouped = true;
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsDuplicateReuseRows);
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsDuplicateReusedTokens,
++                  row.doc_length);
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsDuplicateReusedTerms,
++                  row.shared_grouped->terms.size());
+               break;
+             }
++            if (!reused_grouped) {
++              if (!saw_exact_text) {
++                native_write_profile::add(
++                    native_write_profile::Counter::kFtsDuplicateKeyMismatchRows);
++              } else {
++                native_write_profile::add(
++                    native_write_profile::Counter::
++                        kFtsDuplicateReuseFallbackRows);
++              }
++            }
+           }
+         }
+         if (reused_grouped) {
+@@ -967,6 +1151,11 @@
+             (*text)[prefix_len - 1] == '\n';
+         if (has_meta_prefix) {
+           bool split_prepared = false;
++          bool meta_prefix_reused = false;
++          size_t meta_prefix_reused_tokens = 0;
++          size_t meta_prefix_reused_terms = 0;
++          bool meta_suffix_overlap_reused = false;
++          FtsOverlapBuildStats meta_suffix_overlap_stats;
+           const auto try_split = [&]() -> bool {
+             const std::string_view prefix_view(text->data(), prefix_len);
+             const size_t prefix_hash =
+@@ -981,6 +1170,11 @@
+                     std::string_view(entry.source_text->data(), prefix_len) ==
+                         prefix_view) {
+                   meta_grouped = entry.grouped;
++                  if (meta_grouped) {
++                    meta_prefix_reused = true;
++                    meta_prefix_reused_tokens = meta_grouped->doc_length;
++                    meta_prefix_reused_terms = meta_grouped->terms.size();
++                  }
+                   break;
+                 }
+               }
+@@ -1056,6 +1250,7 @@
+ 
+             std::vector<fts::Token> suffix_tokens;
+             bool suffix_from_overlap = false;
++            FtsOverlapBuildStats suffix_overlap_stats;
+             if (overlap_doc_caches[i]) {
+               const std::string *source_key = nullptr;
+               uint64_t source_start = 0;
+@@ -1066,8 +1261,11 @@
+                       *overlap_doc_caches[i],
+                       source_start - overlap_doc_caches[i]->union_start,
+                       source_end - overlap_doc_caches[i]->union_start,
+-                      *pipeline, &suffix_tokens)) {
++                      *pipeline, &suffix_tokens,
++                      &suffix_overlap_stats)) {
+                 suffix_from_overlap = true;
++                meta_suffix_overlap_reused = true;
++                meta_suffix_overlap_stats = suffix_overlap_stats;
+               }
+             }
+             if (!suffix_from_overlap) {
+@@ -1165,6 +1363,29 @@
+               grouped_text_cache[*fts_group_key].push_back(
+                   static_cast<uint32_t>(i));
+             }
++            if (meta_prefix_reused) {
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsMetaPrefixReuseRows);
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsMetaPrefixReusedTokens,
++                  meta_prefix_reused_tokens);
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsMetaPrefixReusedTerms,
++                  meta_prefix_reused_terms);
++            }
++            if (meta_suffix_overlap_reused) {
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsOverlapReuseRows);
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsOverlapReusedTokens,
++                  meta_suffix_overlap_stats.reused_tokens);
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsOverlapBoundaryTokens,
++                  meta_suffix_overlap_stats.boundary_tokens);
++            } else if (source_span_hinted) {
++              native_write_profile::add(
++                  native_write_profile::Counter::kFtsOverlapFallbackRows);
++            }
+             split_prepared = true;
+             return true;
+           };
+@@ -1175,6 +1396,7 @@
+ 
+         std::vector<fts::Token> tokens;
+         bool tokens_from_overlap = false;
++        FtsOverlapBuildStats overlap_stats;
+         if (overlap_doc_caches[i]) {
+           const std::string *source_key = nullptr;
+           uint64_t source_start = 0;
+@@ -1185,11 +1407,23 @@
+                   *overlap_doc_caches[i],
+                   source_start - overlap_doc_caches[i]->union_start,
+                   source_end - overlap_doc_caches[i]->union_start,
+-                  *pipeline, &tokens)) {
++                  *pipeline, &tokens, &overlap_stats)) {
+             tokens_from_overlap = true;
++            native_write_profile::add(
++                native_write_profile::Counter::kFtsOverlapReuseRows);
++            native_write_profile::add(
++                native_write_profile::Counter::kFtsOverlapReusedTokens,
++                overlap_stats.reused_tokens);
++            native_write_profile::add(
++                native_write_profile::Counter::kFtsOverlapBoundaryTokens,
++                overlap_stats.boundary_tokens);
+           }
+         }
+         if (!tokens_from_overlap) {
++          if (source_span_hinted) {
++            native_write_profile::add(
++                native_write_profile::Counter::kFtsOverlapFallbackRows);
++          }
+           native_write_profile::Timer timer(
+               native_write_profile::Stage::kFtsTokenize);
+           tokens = pipeline->process(*text);

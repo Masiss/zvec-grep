@@ -1,0 +1,12 @@
+diff --git a/src/core/algorithm/hnsw/hnsw_context.cc b/src/core/algorithm/hnsw/hnsw_context.cc
+index be69a5c..500f034 100644
+--- a/src/core/algorithm/hnsw/hnsw_context.cc
++++ b/src/core/algorithm/hnsw/hnsw_context.cc
+@@ -127,6 +127,7 @@ int HnswContext::update(const ailego::Params &params) {
+       need_update = true;
+     }
+     if (need_update) {
++      negative_probability_ = prob;
+       visit_filter_.destroy();
+       int max_doc_cnt = 0;
+       if (type_ == kSearcherContext) {

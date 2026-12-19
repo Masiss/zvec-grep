@@ -117,7 +117,10 @@ mod parse;
 mod update;
 use parse::*;
 use update::*;
-pub use update::{DaemonLogOptions, DaemonSchedulerOptions, daemon_log_options, daemon_scheduler_options, set_model, set_provider};
+pub use update::{
+    DaemonLogOptions, DaemonSchedulerOptions, daemon_log_options, daemon_scheduler_options,
+    set_model, set_provider,
+};
 pub(crate) use update::{GlobalConfig, default_runtime_device, model_cache, runtime_device};
 
 #[cfg(test)]

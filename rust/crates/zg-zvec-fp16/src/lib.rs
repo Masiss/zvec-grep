@@ -189,6 +189,7 @@ pub fn add_string_bytes(doc: &mut Doc, name: &str, value: &[u8]) -> Result<()> {
 pub struct EmbeddingScratch(Vec<f16>);
 
 impl EmbeddingScratch {
+    #[must_use]
     pub fn new() -> Self {
         Self(Vec::new())
     }
@@ -200,6 +201,10 @@ impl Default for EmbeddingScratch {
     }
 }
 
+/// # Errors
+///
+/// Returns an error if the field name contains an interior NUL byte or the
+/// native document update rejects the embedding field.
 pub fn add_embedding(doc: &mut Doc, name: &str, vector: &[f32]) -> Result<()> {
     let c_name = to_cstring(name)?;
     let mut scratch = EmbeddingScratch::new();
@@ -207,6 +212,10 @@ pub fn add_embedding(doc: &mut Doc, name: &str, vector: &[f32]) -> Result<()> {
 }
 
 /// `add_embedding` with a caller-owned encode buffer and field name.
+///
+/// # Errors
+///
+/// Returns an error if the native document update rejects the embedding field.
 pub fn add_embedding_with_scratch(
     doc: &mut Doc,
     name: &CStr,
@@ -542,6 +551,7 @@ pub fn allocator_stats() -> Option<AllocatorStats> {
 ///
 /// Returns `true` when glibc reported releasing memory. Absent `malloc_trim`
 /// this returns `false` and does nothing.
+#[must_use]
 pub fn trim_heap() -> bool {
     let Some(trim) = resolve::<MallocTrimFn>(c"malloc_trim") else {
         return false;

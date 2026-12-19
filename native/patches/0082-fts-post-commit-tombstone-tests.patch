@@ -1,0 +1,162 @@
+--- a/tests/c/c_api_test.c
++++ b/tests/c/c_api_test.c
+@@ -8365,6 +8365,151 @@
+ }
+ 
+ 
++void test_scalar_post_commit_failure_tombstone_and_retry(void) {
++  TEST_START();
++  const char *temp_dir = "./zvec_test_scalar_post_commit_fault";
++  cleanup_temp_directory(temp_dir);
++  zvec_collection_schema_t *schema =
++      zvec_collection_schema_create("scalar_post_commit_fault");
++  zvec_field_schema_t *tag_field =
++      zvec_field_schema_create("tag", ZVEC_DATA_TYPE_STRING, false, 0);
++  zvec_index_params_t *invert =
++      zvec_test_create_default_invert_params(true);
++  TEST_ASSERT(schema && tag_field && invert);
++  if (!schema || !tag_field || !invert) {
++    if (invert) zvec_index_params_destroy(invert);
++    if (tag_field) zvec_field_schema_destroy(tag_field);
++    if (schema) zvec_collection_schema_destroy(schema);
++    cleanup_temp_directory(temp_dir);
++    TEST_END();
++    return;
++  }
++  zvec_field_schema_set_index_params(tag_field, invert);
++  TEST_ASSERT(zvec_collection_schema_add_field(schema, tag_field) == ZVEC_OK);
++  zvec_field_schema_destroy(tag_field);
++  zvec_index_params_destroy(invert);
++
++  zvec_collection_t *collection = NULL;
++  TEST_ASSERT(zvec_collection_create_and_open(temp_dir, schema, NULL,
++                                              &collection) == ZVEC_OK);
++  const size_t total = 4;
++  zvec_doc_t **docs = (zvec_doc_t **)calloc(total, sizeof(zvec_doc_t *));
++  char (*pk_storage)[32] = calloc(total, sizeof(*pk_storage));
++  const char **pk_ptrs = (const char **)calloc(total, sizeof(const char *));
++  TEST_ASSERT(collection && docs && pk_storage && pk_ptrs);
++  if (collection && docs && pk_storage && pk_ptrs) {
++    bool ready = true;
++    for (size_t i = 0; i < total; ++i) {
++      docs[i] = zvec_doc_create();
++      if (!docs[i]) {
++        ready = false;
++        break;
++      }
++      snprintf(pk_storage[i], sizeof(pk_storage[i]), "scalar_post_fault_%04zu", i);
++      zvec_doc_set_pk(docs[i], pk_storage[i]);
++      pk_ptrs[i] = pk_storage[i];
++      char tag[32];
++      snprintf(tag, sizeof(tag), "post_fault_tag_%04zu", i);
++      if (zvec_doc_add_field_by_value(docs[i], "tag", ZVEC_DATA_TYPE_STRING,
++                                      tag, strlen(tag)) != ZVEC_OK) {
++        ready = false;
++        break;
++      }
++    }
++    TEST_ASSERT(ready);
++    if (ready) {
++      // Fail after the scalar indexer commits row 1, exercising id-map /
++      // forward reservation and tombstone visibility across close/reopen.
++      TEST_ASSERT(setenv("ZVEC_TEST_FAIL_AFTER_SCALAR_INSERT", "2", 1) == 0);
++      zvec_write_result_t *results = NULL;
++      size_t result_count = 0;
++      zvec_error_code_t err = zvec_collection_upsert_with_results(
++          collection, (const zvec_doc_t **)docs, total, &results,
++          &result_count);
++      TEST_ASSERT(err == ZVEC_OK);
++      TEST_ASSERT(result_count == total && results != NULL);
++      size_t failed_count = 0;
++      zvec_doc_t **retry_docs =
++          (zvec_doc_t **)calloc(total, sizeof(zvec_doc_t *));
++      TEST_ASSERT(retry_docs != NULL);
++      if (results && result_count == total && retry_docs) {
++        for (size_t i = 0; i < total; ++i) {
++          if (results[i].code != ZVEC_OK) {
++            retry_docs[failed_count++] = docs[i];
++          }
++        }
++      }
++      TEST_ASSERT(failed_count == 1);
++      zvec_write_results_free(results, result_count);
++      TEST_ASSERT(unsetenv("ZVEC_TEST_FAIL_AFTER_SCALAR_INSERT") == 0);
++
++      if (retry_docs && failed_count == 1) {
++        zvec_collection_close(collection);
++        collection = NULL;
++        TEST_ASSERT(zvec_collection_open(temp_dir, NULL, &collection) ==
++                    ZVEC_OK);
++        TEST_ASSERT(collection != NULL);
++        if (collection) {
++          zvec_doc_t **fetched = NULL;
++          size_t found = 0;
++          TEST_ASSERT(zvec_collection_fetch(collection, pk_ptrs, total, NULL, 0,
++                                            false, &fetched, &found) ==
++                      ZVEC_OK);
++          TEST_ASSERT(found == total - 1);
++          zvec_docs_free(fetched, found);
++
++          results = NULL;
++          result_count = 0;
++          err = zvec_collection_upsert_with_results(
++              collection, (const zvec_doc_t **)retry_docs, failed_count,
++              &results, &result_count);
++          TEST_ASSERT(err == ZVEC_OK);
++          TEST_ASSERT(result_count == failed_count && results != NULL);
++          if (results) {
++            TEST_ASSERT(results[0].code == ZVEC_OK);
++          }
++          zvec_write_results_free(results, result_count);
++
++          TEST_ASSERT(zvec_collection_fetch(collection, pk_ptrs, total, NULL, 0,
++                                            false, &fetched, &found) ==
++                      ZVEC_OK);
++          TEST_ASSERT(found == total);
++          zvec_docs_free(fetched, found);
++
++          for (size_t i = 0; i < total; ++i) {
++            char filter[80];
++            snprintf(filter, sizeof(filter),
++                     "tag = 'post_fault_tag_%04zu'", i);
++            TEST_ASSERT(zvec_collection_delete_by_filter(collection, filter) ==
++                        ZVEC_OK);
++            fetched = NULL;
++            found = 0;
++            TEST_ASSERT(zvec_collection_fetch(collection, pk_ptrs, total, NULL,
++                                              0, false, &fetched, &found) ==
++                        ZVEC_OK);
++            TEST_ASSERT(found == total - i - 1);
++            zvec_docs_free(fetched, found);
++          }
++        }
++      }
++      free(retry_docs);
++    }
++  }
++  if (docs) {
++    for (size_t i = 0; i < total; ++i) {
++      if (docs[i]) zvec_doc_destroy(docs[i]);
++    }
++    free(docs);
++  }
++  free(pk_storage);
++  free(pk_ptrs);
++  if (collection) zvec_collection_destroy(collection);
++  zvec_collection_schema_destroy(schema);
++  cleanup_temp_directory(temp_dir);
++  TEST_END();
++}
++
++
+ // ============================================================================
+ // FTS Rust-hinted grouping / source-aware overlap + fault-injection tests
+ // ============================================================================
+@@ -8788,6 +8933,7 @@
+   test_fresh_staging_finish_failure_poison();
+   test_fresh_staging_fts_metadata_prefix_reuse();
+   test_scalar_batch_write_failure_and_retry();
++  test_scalar_post_commit_failure_tombstone_and_retry();
+   test_fts_rust_hints_and_overlap_parity();
+   test_fresh_staging_fts_failure_modes_poison();
+   test_fresh_staging_scalar_write_failure_poison();

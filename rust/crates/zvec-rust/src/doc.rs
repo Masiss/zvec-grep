@@ -1,8 +1,36 @@
-use std::ffi::CStr;
+use std::ffi::{CStr, c_char};
 use std::os::raw::c_void;
 
-use crate::error::{check_error, to_cstring, Error, ErrorCode, Result};
+use crate::error::{Error, ErrorCode, Result, check_error, to_cstring};
 use crate::types::DataType;
+
+const MAX_STRING_PARTS: usize = 12;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct ZvecStringPart {
+    data: *const u8,
+    size: usize,
+}
+
+extern "C" {
+    fn zvec_doc_add_string_parts(
+        doc: *mut zvec_rust_sys::zvec_doc_t,
+        field_name: *const c_char,
+        parts: *const ZvecStringPart,
+        part_count: usize,
+    ) -> u32;
+    fn zvec_doc_set_fts_prefix_length(
+        doc: *mut zvec_rust_sys::zvec_doc_t,
+        field_name: *const c_char,
+        prefix_bytes: usize,
+    ) -> u32;
+    fn zvec_doc_set_fts_group_key(
+        doc: *mut zvec_rust_sys::zvec_doc_t,
+        field_name: *const c_char,
+        group_key: *const c_char,
+    ) -> u32;
+}
 
 /// A document in a zvec collection.
 ///
@@ -146,6 +174,71 @@ impl Doc {
                 value.as_ptr() as *const c_void,
                 value.len(),
             )
+        })
+    }
+
+    /// Adds a string field from borrowed UTF-8 pieces, replacing NUL bytes with
+    /// spaces as required by lexical indexing. Native code owns the result.
+    pub fn add_string_parts_borrowed(&mut self, name: &CStr, parts: &[&str]) -> Result<()> {
+        if parts.len() > MAX_STRING_PARTS {
+            return Err(Error {
+                code: ErrorCode::InvalidArgument,
+                message: format!("string parts exceed maximum of {MAX_STRING_PARTS}"),
+            });
+        }
+        let mut native_parts = [ZvecStringPart {
+            data: std::ptr::null(),
+            size: 0,
+        }; MAX_STRING_PARTS];
+        for (native, part) in native_parts.iter_mut().zip(parts) {
+            *native = ZvecStringPart {
+                data: part.as_ptr(),
+                size: part.len(),
+            };
+        }
+        check_error(unsafe {
+            zvec_doc_add_string_parts(
+                self.handle,
+                name.as_ptr(),
+                native_parts.as_ptr(),
+                parts.len(),
+            )
+        })
+    }
+
+    /// Records a transient FTS staging prefix boundary on this in-memory doc.
+    pub fn set_fts_prefix_length(&mut self, name: &CStr, prefix_bytes: usize) -> Result<()> {
+        check_error(unsafe {
+            zvec_doc_set_fts_prefix_length(self.handle, name.as_ptr(), prefix_bytes)
+        })
+    }
+
+    /// Records a transient FTS duplicate-group key on this in-memory doc.
+    pub fn set_fts_group_key(&mut self, name: &CStr, group_key: &str) -> Result<()> {
+        if group_key.len() <= 64 {
+            let bytes = group_key.as_bytes();
+            if bytes.contains(&0) {
+                return Err(Error {
+                    code: ErrorCode::InvalidArgument,
+                    message: "string contains null byte".into(),
+                });
+            }
+            let mut storage = [0u8; 65];
+            storage[..bytes.len()].copy_from_slice(bytes);
+            let c_group_key =
+                CStr::from_bytes_with_nul(&storage[..bytes.len() + 1]).map_err(|_| Error {
+                    code: ErrorCode::InvalidArgument,
+                    message: "string contains null byte".into(),
+                })?;
+            return self.set_fts_group_key_cstr(name, c_group_key);
+        }
+        let group_key = to_cstring(group_key)?;
+        self.set_fts_group_key_cstr(name, &group_key)
+    }
+
+    fn set_fts_group_key_cstr(&mut self, name: &CStr, group_key: &CStr) -> Result<()> {
+        check_error(unsafe {
+            zvec_doc_set_fts_group_key(self.handle, name.as_ptr(), group_key.as_ptr())
         })
     }
 

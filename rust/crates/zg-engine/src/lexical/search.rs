@@ -122,7 +122,10 @@ pub(super) fn stop_parallel_search(
     WalkState::Quit
 }
 
-pub(super) fn load_patterns(root: &Path, request: &LexicalSearchRequest) -> Result<Vec<String>, EngineError> {
+pub(super) fn load_patterns(
+    root: &Path,
+    request: &LexicalSearchRequest,
+) -> Result<Vec<String>, EngineError> {
     let mut patterns = request.patterns.clone();
     for pattern_file in &request.pattern_files {
         let path = resolve_path(root, pattern_file);
@@ -281,7 +284,9 @@ pub(super) fn build_walker(
     Ok(walker)
 }
 
-pub(super) fn build_file_types(request: &LexicalSearchRequest) -> Result<ignore::types::Types, EngineError> {
+pub(super) fn build_file_types(
+    request: &LexicalSearchRequest,
+) -> Result<ignore::types::Types, EngineError> {
     let mut builder = TypesBuilder::new();
     builder.add_defaults();
     for name in &request.options.file_types {
@@ -372,5 +377,3 @@ pub(super) fn search_file(
     collected.append_to(absolute_path, relative_path, results);
     Ok(())
 }
-
-

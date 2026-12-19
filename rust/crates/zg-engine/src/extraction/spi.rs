@@ -78,6 +78,9 @@ pub(crate) struct ExtractedEntityFragment {
 pub(crate) struct ExtractionProfile {
     pub parser: Duration,
     pub code_ast_walk: Duration,
+    pub arena_collect: Duration,
+    pub arena_dp: Duration,
+    pub extraction_walk: Duration,
     pub code_walk_classify: Duration,
     pub code_walk_scan: Duration,
     pub code_walk_kind: Duration,
@@ -98,6 +101,8 @@ pub(crate) struct ExtractionProfile {
     pub parser_calls: usize,
     pub code_parse_error_fallbacks: usize,
     pub code_ast_walk_calls: usize,
+    pub arena_collect_calls: usize,
+    pub arena_dp_calls: usize,
     pub code_script_scan_calls: usize,
     pub markdown_structure_calls: usize,
     pub chunking_calls: usize,

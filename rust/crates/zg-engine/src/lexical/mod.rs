@@ -290,7 +290,6 @@ use search::*;
 #[cfg(test)]
 mod tests;
 
-
 #[cfg(test)]
 mod cancellation_tests {
     use super::*;

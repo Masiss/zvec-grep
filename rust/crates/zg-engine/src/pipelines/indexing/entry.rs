@@ -241,16 +241,13 @@ pub(crate) async fn index_workspace_with_digest(
     );
     resource_profile::snapshot("finalize_start", json!({}));
     let finalize_started = Instant::now();
-    let optimize_stages = context
-        .storage
-        .finalize()
-        .map_err(|error| {
-            if error.code() == EngineError::RESOURCE_BUSY {
-                error
-            } else {
-                EngineError::storage_failure(format!("failed to finalize index storage: {error}"))
-            }
-        })?;
+    let optimize_stages = context.storage.finalize().map_err(|error| {
+        if error.code() == EngineError::RESOURCE_BUSY {
+            error
+        } else {
+            EngineError::storage_failure(format!("failed to finalize index storage: {error}"))
+        }
+    })?;
     metrics.record("index_optimize", finalize_started.elapsed(), 1);
     resource_profile::snapshot(
         "finalize_end",
@@ -459,6 +456,7 @@ fn build_index_result(
     let first = &passes[0];
     let final_pass = passes.last().expect("an index pass is always present");
     record_reconcile_timings(&mut metrics, passes);
+    let (timings, counters) = metrics.into_profile();
     IndexResult {
         files_scanned: first.files_scanned,
         files_added: passes.iter().map(|pass| pass.diff.added).sum(),
@@ -479,8 +477,8 @@ fn build_index_result(
             .collect(),
         entities_created: passes.iter().map(|pass| pass.stats.entities_created).sum(),
         duration_micros: duration.as_micros().try_into().unwrap_or(u64::MAX),
-        timings: metrics.timings,
-        counters: metrics.counters,
+        timings,
+        counters,
         skipped: first.skipped.clone(),
         skipped_counts: first.skipped_counts.clone(),
     }

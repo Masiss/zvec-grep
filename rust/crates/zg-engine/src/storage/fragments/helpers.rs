@@ -43,7 +43,10 @@ pub(in crate::storage) fn retrieval_schema(name: &str) -> EngineResult<Collectio
     Ok(schema)
 }
 
-pub(in crate::storage) fn fragments_schema(dimension: u32, metric: MetricType) -> EngineResult<CollectionSchema> {
+pub(in crate::storage) fn fragments_schema(
+    dimension: u32,
+    metric: MetricType,
+) -> EngineResult<CollectionSchema> {
     let mut schema = retrieval_schema("fragments")?;
     let mut text = native(
         FieldSchema::new("text", DataType::String, false, 0),
@@ -93,7 +96,52 @@ pub(in crate::storage) fn fragments_schema(dimension: u32, metric: MetricType) -
     Ok(schema)
 }
 
-pub(in crate::storage) fn identity_doc(entity: &Entity, fragment: &EntityFragment) -> EngineResult<Doc> {
+/// Field-name CStrings created once per encode batch instead of per row,
+/// mirroring the entity path's `EntityFieldNames`. The borrowed add API is
+/// length-delimited and the C API copies the value bytes during the call,
+/// so stored bytes are identical to the former `add_string(&str, &str)`;
+/// only the per-call name/value `CString` copies are gone.
+pub(in crate::storage) struct FragmentFieldNames {
+    pub(in crate::storage) entity_id: std::ffi::CString,
+    pub(in crate::storage) document_id: std::ffi::CString,
+    pub(in crate::storage) text: std::ffi::CString,
+    metadata: Vec<(IndexField, std::ffi::CString)>,
+}
+
+impl FragmentFieldNames {
+    pub(in crate::storage) fn new() -> EngineResult<Self> {
+        fn name(value: &str) -> EngineResult<std::ffi::CString> {
+            std::ffi::CString::new(value).map_err(|_| corrupt("field name contains null byte"))
+        }
+        Ok(Self {
+            entity_id: name("entity_id")?,
+            document_id: name("document_id")?,
+            text: name("text")?,
+            metadata: EntityMetadata::index_schema()
+                .map(|field| Ok((field, name(field.name())?)))
+                .collect::<EngineResult<Vec<_>>>()?,
+        })
+    }
+
+    fn metadata_name(&self, field: IndexField) -> EngineResult<&std::ffi::CStr> {
+        self.metadata
+            .iter()
+            .find(|(known, _)| *known == field)
+            .map(|(_, name)| name.as_c_str())
+            .ok_or_else(|| {
+                EngineError::invalid_argument(format!(
+                    "metadata index field {:?} has no cached field name",
+                    field.name()
+                ))
+            })
+    }
+}
+
+pub(in crate::storage) fn identity_doc(
+    entity: &Entity,
+    fragment: &EntityFragment,
+    names: &FragmentFieldNames,
+) -> EngineResult<Doc> {
     let mut doc = native(Doc::new(), "create fragment record")?;
     doc.set_pk(fragment.id.as_str());
     native(
@@ -101,11 +149,11 @@ pub(in crate::storage) fn identity_doc(entity: &Entity, fragment: &EntityFragmen
         "encode source identity",
     )?;
     native(
-        doc.add_string("entity_id", entity.id().as_str()),
+        doc.add_string_borrowed(&names.entity_id, entity.id().as_str()),
         "encode entity identity",
     )?;
     native(
-        doc.add_string("document_id", fragment.id.as_str()),
+        doc.add_string_borrowed(&names.document_id, fragment.id.as_str()),
         "encode document identity",
     )?;
     Ok(doc)
@@ -117,19 +165,23 @@ pub(in crate::storage) fn fragment_doc(
     file: &FileRecord,
     directories: &[DirectoryId],
     fields: &[(IndexField, String)],
+    names: &FragmentFieldNames,
 ) -> EngineResult<Doc> {
-    let mut doc = identity_doc(entity, fragment)?;
+    let mut doc = identity_doc(entity, fragment, names)?;
     file_membership_doc(&mut doc, file, directories)?;
     for (field, value) in fields {
         native(
-            doc.add_string(field.name(), value),
+            doc.add_string_borrowed(names.metadata_name(*field)?, value),
             "encode metadata index field",
         )?;
     }
     Ok(doc)
 }
 
-pub(in crate::storage) fn same_non_vector_projection(expected: &Doc, stored: &Doc) -> EngineResult<bool> {
+pub(in crate::storage) fn same_non_vector_projection(
+    expected: &Doc,
+    stored: &Doc,
+) -> EngineResult<bool> {
     if doc_key(expected)? != doc_key(stored)? {
         return Ok(false);
     }
@@ -169,7 +221,10 @@ pub(in crate::storage) fn same_non_vector_projection(expected: &Doc, stored: &Do
     Ok(true)
 }
 
-pub(in crate::storage) fn decode_search_hit(doc: &Doc, path: StorageSearchPath) -> EngineResult<StorageSearchHit> {
+pub(in crate::storage) fn decode_search_hit(
+    doc: &Doc,
+    path: StorageSearchPath,
+) -> EngineResult<StorageSearchHit> {
     let document_id = FragmentId::from_string(string_field(doc, "document_id")?);
     let entity_id = EntityId::from_string(string_field(doc, "entity_id")?);
     if doc_key(doc)? != document_id.as_str() {
@@ -259,7 +314,9 @@ pub(in crate::storage) fn build_filter(
     Ok((!clauses.is_empty()).then(|| clauses.join(" AND ")))
 }
 
-pub(in crate::storage) fn encode_metadata_fields(metadata: &serde_json::Value) -> EngineResult<Vec<(IndexField, String)>> {
+pub(in crate::storage) fn encode_metadata_fields(
+    metadata: &serde_json::Value,
+) -> EngineResult<Vec<(IndexField, String)>> {
     let mut fields = Vec::new();
     for field in EntityMetadata::index_schema() {
         let Some(value) = metadata.get(field.name()).filter(|value| !value.is_null()) else {
@@ -285,14 +342,20 @@ pub(in crate::storage) fn encode_metadata_value(field: IndexField, value: &str) 
     }
 }
 
-pub(in crate::storage) fn metadata_in_filter<'a>(field: IndexField, values: impl Iterator<Item = &'a str>) -> String {
+pub(in crate::storage) fn metadata_in_filter<'a>(
+    field: IndexField,
+    values: impl Iterator<Item = &'a str>,
+) -> String {
     in_filter(
         field.name(),
         values.map(|value| encode_metadata_value(field, value)),
     )
 }
 
-pub(in crate::storage) fn in_filter(field: &str, values: impl Iterator<Item = impl AsRef<str>>) -> String {
+pub(in crate::storage) fn in_filter(
+    field: &str,
+    values: impl Iterator<Item = impl AsRef<str>>,
+) -> String {
     format!(
         "{field} IN ({})",
         values
@@ -425,6 +488,17 @@ pub(in crate::storage) fn index_text(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// Legacy allocating lexical-text path retained as a test oracle. Production
+/// commit preparation uses borrowed parts from `lexical_fragment_text_parts`.
+#[cfg(test)]
+pub(in crate::storage) fn fragment_lexical_text(
+    owner: &Entity,
+    fragment: &EntityFragment,
+) -> EngineResult<String> {
+    let content = crate::extraction::slice_fragment_content(owner, fragment)?;
+    Ok(crate::extraction::lexical_text(&content, owner.metadata()))
+}
+
 pub(in crate::storage) fn reject_foreign_ids(
     collection: &Collection,
     keys: &[String],
@@ -483,4 +557,3 @@ pub(in crate::storage) fn validate_projections(
     }
     Ok(())
 }
-

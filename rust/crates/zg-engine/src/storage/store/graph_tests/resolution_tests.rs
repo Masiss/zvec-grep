@@ -51,7 +51,6 @@ fn candidates_are_complete_and_distinct_without_loading_source_bodies() {
                 model: "fixture/graph".into(),
                 input_fingerprint: String::new(),
                 vector: vec![1.0, 0.0, 0.0],
-                fts_text: "target'quoted".into(),
                 vector_reused: false,
             })
         })

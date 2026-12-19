@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::ptr;
 
 use crate::doc::Doc;
-use crate::error::{check_error, to_cstring, Error, ErrorCode, Result};
+use crate::error::{Error, ErrorCode, Result, check_error, to_cstring};
 use crate::multi_query::MultiQuery;
 use crate::query::{GroupBySearchQuery, SearchQuery};
 use crate::schema::{CollectionSchema, FieldSchema, IndexParams};
@@ -19,6 +19,13 @@ type UpsertOwnedFn = unsafe extern "C" fn(
     usize,
     *mut *mut zvec_rust_sys::zvec_write_result_t,
     *mut usize,
+) -> zvec_rust_sys::zvec_error_code_t;
+type FreshStagingUpsertFn = UpsertOwnedFn;
+type FreshStagingFinishFn =
+    unsafe extern "C" fn(*mut zvec_rust_sys::zvec_collection_t) -> zvec_rust_sys::zvec_error_code_t;
+type SetFreshStagingFn = unsafe extern "C" fn(
+    *mut zvec_rust_sys::zvec_collection_options_t,
+    *const std::ffi::c_char,
 ) -> zvec_rust_sys::zvec_error_code_t;
 
 #[cfg(not(unix))]
@@ -61,8 +68,7 @@ fn upsert_owned_entry() -> Result<UpsertOwnedFn> {
     {
         resolve_upsert_owned().ok_or_else(|| Error {
             code: ErrorCode::NotSupported,
-            message: "native SDK lacks zvec_collection_upsert_owned                       (requires zvec native >= patch 0028)"
-                .into(),
+            message: "native SDK lacks zvec_collection_upsert_owned (requires patch 0028)".into(),
         })
     }
     #[cfg(not(unix))]
@@ -71,9 +77,96 @@ fn upsert_owned_entry() -> Result<UpsertOwnedFn> {
     }
 }
 
+#[cfg(unix)]
+fn resolve_staging_symbol<T: Copy>(name: &'static std::ffi::CStr) -> Option<T> {
+    use std::sync::OnceLock;
+    extern "C" {
+        fn dlsym(
+            handle: *mut std::ffi::c_void,
+            symbol: *const std::ffi::c_char,
+        ) -> *mut std::ffi::c_void;
+    }
+    static FRESH_UPSERT: OnceLock<Option<usize>> = OnceLock::new();
+    static FINISH: OnceLock<Option<usize>> = OnceLock::new();
+    static SETTER: OnceLock<Option<usize>> = OnceLock::new();
+    let slot = if name.to_bytes() == b"zvec_collection_upsert_staging_owned" {
+        &FRESH_UPSERT
+    } else if name.to_bytes() == b"zvec_collection_finish_staging" {
+        &FINISH
+    } else {
+        &SETTER
+    };
+    let address = (*slot.get_or_init(|| {
+        let symbol = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
+        (!symbol.is_null()).then_some(symbol as usize)
+    }))?;
+    Some(unsafe { std::mem::transmute_copy::<usize, T>(&address) })
+}
+
+fn staging_upsert_entry() -> Result<FreshStagingUpsertFn> {
+    #[cfg(unix)]
+    {
+        resolve_staging_symbol(c"zvec_collection_upsert_staging_owned").ok_or_else(|| Error {
+            code: ErrorCode::NotSupported,
+            message: "native SDK lacks fresh-staging owned upsert (requires patch 0037)".into(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(zvec_collection_upsert_staging_owned as FreshStagingUpsertFn)
+    }
+}
+
+fn staging_finish_entry() -> Result<FreshStagingFinishFn> {
+    #[cfg(unix)]
+    {
+        resolve_staging_symbol(c"zvec_collection_finish_staging").ok_or_else(|| Error {
+            code: ErrorCode::NotSupported,
+            message: "native SDK lacks staging finalization (requires patch 0037)".into(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(zvec_collection_finish_staging as FreshStagingFinishFn)
+    }
+}
+
+fn fresh_staging_setter() -> Result<SetFreshStagingFn> {
+    #[cfg(unix)]
+    {
+        resolve_staging_symbol(c"zvec_collection_options_set_fresh_staging").ok_or_else(|| Error {
+            code: ErrorCode::NotSupported,
+            message: "native SDK lacks fresh-staging options (requires patch 0037)".into(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(zvec_collection_options_set_fresh_staging as SetFreshStagingFn)
+    }
+}
+
+#[cfg(not(unix))]
+extern "C" {
+    fn zvec_collection_upsert_staging_owned(
+        collection: *mut zvec_rust_sys::zvec_collection_t,
+        docs: *mut *mut zvec_rust_sys::zvec_doc_t,
+        doc_count: usize,
+        results: *mut *mut zvec_rust_sys::zvec_write_result_t,
+        result_count: *mut usize,
+    ) -> zvec_rust_sys::zvec_error_code_t;
+    fn zvec_collection_finish_staging(
+        collection: *mut zvec_rust_sys::zvec_collection_t,
+    ) -> zvec_rust_sys::zvec_error_code_t;
+    fn zvec_collection_options_set_fresh_staging(
+        options: *mut zvec_rust_sys::zvec_collection_options_t,
+        staging_root: *const std::ffi::c_char,
+    ) -> zvec_rust_sys::zvec_error_code_t;
+}
+
 /// Options for creating or opening a collection.
 pub struct CollectionOptions {
     pub(crate) handle: *mut zvec_rust_sys::zvec_collection_options_t,
+    pub(crate) fresh_staging: bool,
 }
 
 impl CollectionOptions {
@@ -86,7 +179,19 @@ impl CollectionOptions {
                 message: "failed to create collection options".into(),
             });
         }
-        Ok(CollectionOptions { handle })
+        Ok(CollectionOptions {
+            handle,
+            fresh_staging: false,
+        })
+    }
+
+    /// Restricts writes to the owned fresh-build staging API for this root.
+    pub fn set_fresh_staging(&mut self, root: &str) -> Result<()> {
+        let root = to_cstring(root)?;
+        let setter = fresh_staging_setter()?;
+        check_error(unsafe { setter(self.handle, root.as_ptr()) })?;
+        self.fresh_staging = true;
+        Ok(())
     }
 
     /// Sets whether to enable memory mapping.
@@ -213,6 +318,7 @@ impl fmt::Debug for SearchGroup {
 /// The collection is automatically closed when dropped.
 pub struct Collection {
     handle: *mut zvec_rust_sys::zvec_collection_t,
+    fresh_staging: bool,
 }
 
 impl Collection {
@@ -230,7 +336,10 @@ impl Collection {
     /// The caller must ensure the handle is valid and was created by the zvec C API.
     /// The `Collection` takes ownership and will call `zvec_collection_close` on drop.
     pub unsafe fn from_raw(handle: *mut zvec_rust_sys::zvec_collection_t) -> Self {
-        Collection { handle }
+        Collection {
+            handle,
+            fresh_staging: false,
+        }
     }
 
     /// Creates a new collection and opens it.
@@ -252,7 +361,10 @@ impl Collection {
             )
         })?;
 
-        Ok(Collection { handle })
+        Ok(Collection {
+            handle,
+            fresh_staging: options.is_some_and(|value| value.fresh_staging),
+        })
     }
 
     /// Opens an existing collection.
@@ -265,7 +377,22 @@ impl Collection {
             zvec_rust_sys::zvec_collection_open(c_path.as_ptr(), c_options, &mut handle)
         })?;
 
-        Ok(Collection { handle })
+        Ok(Collection {
+            handle,
+            fresh_staging: options.is_some_and(|value| value.fresh_staging),
+        })
+    }
+
+    /// Finalizes native indexes for a private staging generation.
+    pub fn finish_staging(&self) -> Result<()> {
+        if !self.fresh_staging {
+            return Err(Error {
+                code: ErrorCode::FailedPrecondition,
+                message: "collection was not opened in fresh-staging mode".into(),
+            });
+        }
+        let finish = staging_finish_entry()?;
+        check_error(unsafe { finish(self.handle) })
     }
 
     /// Flushes collection data to disk.
