@@ -304,3 +304,8 @@ The implementation alignment ledger [`docs/specifications/alignment-plan.md`](do
 - Post-alignment `deslop-please` has 0 module-cycle findings (baseline 16), 5 tangle, 11 field-leak, 7 shallow-module, 9 wide-directory and 5 long-file findings. Retained findings are internal pure-codec/policy helper tangles, data-only workspace/scan/query structures, cohesive boundary modules and scenario-sized tests; they are not suppressed in an allowlist and do not justify getter churn, new DTO layers or mechanical file splitting.
 
 No open approved target-architecture correction from this ledger remains. Preserved native, ranking, embedding-default, index-format and recovery contracts are unchanged; verification evidence is in the task receipts and reported with the checkpoint.
+
+
+## Reset milestone status
+
+Architecture Reset was merged fast-forward into `main` at `3e2fb92f9a287392cb84dda1b021c73bb315f05a`; final alignment qualification receipt SHA-256 `49e8b1e69fd6e9b97b28d393182848cca96691757eb69483e4454cd1133c445d`. Current measured E2E baseline and the pre-existing code-outline duplicate-entity failure limitation are recorded in [`docs/post-reset-e2e-baseline-20261219.md`](docs/post-reset-e2e-baseline-20261219.md). This status note does not change target architecture or contracts.

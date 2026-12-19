@@ -1,6 +1,6 @@
 # Architecture Knowledge & Debt Reconciliation
 
-Status: reconciliation ledger (2026-12-19, updated at the implementation alignment checkpoint). It records concrete deviations from [`ARCHITECTURE.md`](../../ARCHITECTURE.md), implementation slices, and what must not be "fixed" merely for a static-analysis score. Implementation alignment is complete at this checkpoint; retained findings are documented below.
+Status: reconciliation ledger (2026-12-19, updated at implementation alignment closure 2026-12-20). It records concrete deviations from [`ARCHITECTURE.md`](../../ARCHITECTURE.md), implementation slices, and what must not be "fixed" merely for a static-analysis score. Implementation alignment is complete at code checkpoint `44cb67fb67abfade47f83b760c4f488a532f67ee` and merged fast-forward into `main` at `3e2fb92f9a287392cb84dda1b021c73bb315f05a`; qualification receipt `scripts/check.sh` (`alignment-check-sh-clean.log`) verified SHA-256 `49e8b1e69fd6e9b97b28d393182848cca96691757eb69483e4454cd1133c445d`. Retained findings are documented below.
 
 Inputs: [`docs/refactor/architecture-discovery-20261219.md`](../refactor/architecture-discovery-20261219.md), reset/qualification evidence, current source/tests, and `deslop-please` default run at checkpoint `1d9b0b93` (receipt: `/home/masis/.cache/zvec-grep/architecture-reset-20261219/receipts/deslop-default.log`, SHA-256 `2705c994ebc4dcd01e7faa26173b84c35e2d8e64d81d4b70874fd14e96dcd862`; baseline 51 findings: 16 module-cycle, 11 field-leak, 9 wide-directory, 5 tangle, 5 shallow-module, 5 long-file). Diagnostic counts are inputs, not acceptance gates.
 
@@ -84,3 +84,10 @@ Completed reviewable slices from reset checkpoint `1d9b0b93`:
 - `44cb67fb67abfade47f83b760c4f488a532f67ee` MCP CLI-decoupling through engine-owned shared path/rg-option/FTS-only/canonical presentation helpers, plus `RgGlob` ownership cycle removal.
 
 Final disposition: `deslop-please` reports 37 findings (baseline 51): 0 module-cycle (baseline 16), 5 tangle, 11 field-leak, 7 shallow-module, 9 wide-directory, 5 long-file. The additional shallow-module readings are cohesive boundary/leaf surfaces (`zg_cli::render` CLI diagnostic/warning facade and `zg_engine::domain` contract module) rather than misplaced ownership; retained findings do not justify mechanical splitting, getter wrappers or extra common/DTO layers. Path-specific persistence/recovery and native invariants are preserved; native/model qualification was not rerun because no native patch, model, storage/ranking or persisted-format change was made. Comprehensive `scripts/check.sh` result is recorded in the task receipt for this checkpoint.
+
+
+## Milestone closure (2026-12-20)
+
+- `architecture-reset-20261219` was fast-forward merged into `main` at `3e2fb92f9a287392cb84dda1b021c73bb315f05a` from pre-reset `main` `05ca52797a905092e8f186b86e5477a66624ba94`; commit history and all research/worktree assets were preserved.
+- Final qualification receipt: `/home/masis/.cache/zvec-grep/architecture-reset-20261219/receipts/alignment-check-sh-clean.log`, SHA-256 `49e8b1e69fd6e9b97b28d393182848cca96691757eb69483e4454cd1133c445d`.
+- Post-merge E2E baseline: [../post-reset-e2e-baseline-20261219.md](../post-reset-e2e-baseline-20261219.md). The single HIS_EMR fresh-index pass recorded 62.31 s wall, 1,860,804 kB max RSS, 287,717 entities, and **10 failed/10 pending files** (`validate: duplicate entity id`, code-outline integration already present at pre-reset `05ca5279`). This is a documented correctness limitation requiring owner decision before claiming a clean all-files baseline; it does not reopen the structural alignment ledger.

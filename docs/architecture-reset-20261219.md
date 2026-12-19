@@ -1,9 +1,7 @@
 # ZVEC-GREP architecture and repository reset — 2026-12-19
 
-Status: complete (R0–R6 verified on the reset branch; local commits only, not pushed). Baseline: `main` at
-`05ca52797a905092e8f186b86e5477a66624ba94`. Integration branch:
-`architecture-reset-20261219`. Discovery input:
-[`refactor/architecture-discovery-20261219.md`](refactor/architecture-discovery-20261219.md).
+Status: complete; implementation alignment checkpoint `3e2fb92f9a287392cb84dda1b021c73bb315f05a` merged fast-forward into `main` from pre-reset baseline `05ca52797a905092e8f186b86e5477a66624ba94` on 2026-12-19/20, preserving commit history. All R0–R6 and alignment work remains local (not pushed). Discovery input:
+[`refactor/architecture-discovery-20261219.md`](refactor/architecture-discovery-20261219.md). Post-merge measurement and its caveat: [`post-reset-e2e-baseline-20261219.md`](post-reset-e2e-baseline-20261219.md).
 
 ## R0 — outstanding-work reconciliation
 
@@ -156,6 +154,12 @@ Commit `db8e8ed0` (plus formatting commit `5eade9ec`):
 - No performance benchmark was run: this reset changes repository/package
   layout, dead/test-only code, docs, checks and narrow test/install fixes; it
   does not claim retrieval throughput changes.
+
+## Post-merge closure (2026-12-20)
+
+- `architecture-reset-20261219` fast-forwarded `main` from `05ca52797a905092e8f186b86e5477a66624ba94` to `3e2fb92f9a287392cb84dda1b021c73bb315f05a`; branch/stash/worktree/research assets were not deleted; no push, merge commit, release, install or runtime restart occurred.
+- Verified final alignment qualification receipt `alignment-check-sh-clean.log` SHA-256 `49e8b1e69fd6e9b97b28d393182848cca96691757eb69483e4454cd1133c445d` (working tree clean at merge; binding code checkpoint `44cb67fb`).
+- Post-merge single HIS_EMR E2E baseline: `docs/post-reset-e2e-baseline-20261219.md`; raw evidence `/home/masis/.cache/zvec-grep/architecture-reset-baseline-20261219/`. It records 62.31 s index wall, 1.86 GB max RSS, 2.385 GiB physical writes, 13,901/13,911 files covered and 10 `duplicate entity id` failures (pre-existing code-outline integration at `05ca5279`, not fixed here; clean baseline requires owner decision).
 
 ## Residuals / deferred tracks
 

@@ -42,7 +42,7 @@ Do not mechanically classify old ZVEC-GREP documents as obsolete. Prefer preserv
 | Area | Records |
 |---|---|
 | RAG design/constraints/rejected options | [`rag/README.md`](rag/README.md), [`rag/adr/`](rag/adr/README.md), [`rag/results`](rag/RESULTS-SUMMARY-20261129.md), selector/pipeline audits |
-| Architecture/reset discovery & decisions | [`refactor/`](refactor/), [`architecture-reset-20261219.md`](architecture-reset-20261219.md) |
+| Architecture/reset discovery & decisions | [`refactor/`](refactor/), [`architecture-reset-20261219.md`](architecture-reset-20261219.md), [`post-reset-e2e-baseline-20261219.md`](post-reset-e2e-baseline-20261219.md) |
 | Release/package qualification evidence | [`release/`](release/) (dated package/readiness/benchmark records; current status is in `PLAN.md`) |
 | Retrieval/index/native/embedding evaluations | Dated reports under `docs/` (E3–E8, native write/FTS/HNSW/allocation audits, RAG evidence benchmarks) and [`research/`](../research/) |
 | Pre-reset project history | [`archive/v1/`](archive/v1/), [`archive/workspace-history/`](archive/workspace-history/) |
