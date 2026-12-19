@@ -725,14 +725,10 @@ mod tests {
                 "empty extraction for {relative}"
             );
             eprintln!(
-                "EXTRACTION_PROFILE_SAMPLE path={relative} format={format:?} source_bytes={} total_us={total_us} parser_us={} parser_calls={} arena_collect_us={} arena_collect_calls={} arena_dp_us={} arena_dp_calls={} ast_walk_us={} ast_walk_calls={} script_scan_us={} script_scan_calls={} code_emit_us={} markdown_structure_us={} markdown_structure_calls={} markdown_emit_us={} text_emit_us={} chunk_us={} chunk_calls={} validate_us={} entities={} fragments={} retained_capacity_bytes={} temporary_capacity_bytes={}",
+                "EXTRACTION_PROFILE_SAMPLE path={relative} format={format:?} source_bytes={} total_us={total_us} parser_us={} parser_calls={} ast_walk_us={} ast_walk_calls={} script_scan_us={} script_scan_calls={} code_emit_us={} markdown_structure_us={} markdown_structure_calls={} markdown_emit_us={} text_emit_us={} chunk_us={} chunk_calls={} validate_us={} entities={} fragments={} retained_capacity_bytes={} temporary_capacity_bytes={}",
                 source.text.len(),
                 profile.parser.as_micros(),
                 profile.parser_calls,
-                profile.arena_collect.as_micros(),
-                profile.arena_collect_calls,
-                profile.arena_dp.as_micros(),
-                profile.arena_dp_calls,
                 profile.code_ast_walk.as_micros(),
                 profile.code_ast_walk_calls,
                 profile.code_script_scan.as_micros(),
@@ -766,10 +762,8 @@ mod tests {
         assert!(!code_output.fragments.is_empty());
         assert!(code_profile.parser > std::time::Duration::ZERO);
         assert!(code_profile.code_ast_walk > std::time::Duration::ZERO);
-        assert_eq!(code_profile.arena_collect_calls, 1);
-        assert_eq!(code_profile.arena_dp_calls, 1);
-        assert!(code_profile.arena_collect > std::time::Duration::ZERO);
-        assert!(code_profile.arena_dp > std::time::Duration::ZERO);
+        assert_eq!(code_profile.parser_calls, 1);
+        assert_eq!(code_profile.code_ast_walk_calls, 1);
         assert!(code_profile.chunking > std::time::Duration::ZERO);
         assert_eq!(code_profile.entities, code_output.fragments.len());
         assert!(code_profile.retained_capacity_bytes > code.text.len());
