@@ -1306,36 +1306,48 @@ fn extracts_named_modules_and_values_without_local_variable_expansion() {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(names, ["limit", "run"]);
+    // Phase 8: top-level destructuring bindings are indexed as values, while
+    // variables inside function bodies remain opaque to the outline extractor.
+    assert_eq!(names, ["limit", "run", "nested"]);
 }
 
 #[test]
-fn value_declarations_preserve_anonymous_class_methods() {
-    for (format, text) in [
-        (FileFormat::JavaScript, "const Worker = class { run() {} };"),
-        (FileFormat::TypeScript, "const Worker = class { run() {} };"),
+fn anonymous_class_methods_remain_searchable_in_host_entity_source() {
+    // Accepted Phase 3/4 contract: anonymous class and object-expression
+    // bodies are opaque to the outline frontend. The host declaration keeps
+    // the complete source range, so the nested method stays indexed as part
+    // of the host entity rather than as a separate metadata entity.
+    for (format, text, host) in [
+        (
+            FileFormat::JavaScript,
+            "const Worker = class { run() {} };",
+            "Worker",
+        ),
+        (
+            FileFormat::TypeScript,
+            "const Worker = class { run() {} };",
+            "Worker",
+        ),
         (
             FileFormat::JavaScript,
             "class Host { Worker = class { run() {} }; }",
+            "Worker",
         ),
         (
             FileFormat::Java,
             "class Host { Object worker = new Object() { void run() {} }; }",
+            "worker",
         ),
     ] {
         let source = test_source(format, "fixture", text);
         let fragments =
             extract(&source, ChunkOptions::default()).expect("anonymous class extraction");
-        assert!(
-            matches!(
-                test_metadata(named(&fragments, "run")),
-                Some(EntityMetadata::Code(CodeMetadata {
-                    symbol_type: Some(SymbolType::Function),
-                    ..
-                }))
-            ),
-            "{format:?}: {text}"
-        );
+        let entity = named(&fragments, host);
+        assert_source_backed(&source, entity);
+        let Content::Code(content) = &entity.content else {
+            panic!("code content expected");
+        };
+        assert!(content.contains("run("), "{format:?}: {text}");
     }
 }
 
@@ -1765,26 +1777,36 @@ fn python_decorated_function_nested_def_is_not_duplicated() {
 }
 
 #[test]
-fn javascript_nested_function_declaration_is_entity() {
+fn javascript_nested_function_stays_inside_opaque_function_entity() {
+    // Accepted Phase 3/4 contract: JS/TS function bodies are opaque. The
+    // nested declaration is not a separate entity, but its complete source
+    // remains searchable inside the outer function entity.
     let source = test_source(
         FileFormat::JavaScript,
         "nested.js",
         "function outer() {\n  function inner() { return 1; }\n  return inner();\n}",
     );
     let fragments = extract(&source, ChunkOptions::default()).expect("javascript extraction");
-    let inner = named(&fragments, "inner");
-    assert!(matches!(
-        test_metadata(inner).cloned(),
-        Some(EntityMetadata::Code(CodeMetadata {
-            symbol_type: Some(SymbolType::Function),
-            scope: Some(scope),
-            ..
-        })) if scope == "outer"
-    ));
+    let outer = named(&fragments, "outer");
+    assert_source_backed(&source, outer);
+    let Content::Code(content) = &outer.content else {
+        panic!("code content expected");
+    };
+    assert!(content.contains("function inner()"));
+    assert!(
+        !fragments.iter().any(|fragment| matches!(
+            test_metadata(fragment),
+            Some(EntityMetadata::Code(CodeMetadata { symbol_name: Some(name), .. })) if name == "inner"
+        )),
+        "nested JS function is intentionally part of the opaque outer body"
+    );
 }
 
 #[test]
-fn syntax_error_falls_back_to_plain_text_without_bogus_symbols() {
+fn syntax_error_has_bounded_recovery_and_keeps_source_searchable() {
+    // Phase 4 contract: malformed input has bounded recovery instead of
+    // discarding all structure via a whole-file fallback. The recovered
+    // declaration stays source-backed and keeps the malformed body searchable.
     let source = test_source(
         FileFormat::Python,
         "broken.py",
@@ -1792,28 +1814,17 @@ fn syntax_error_falls_back_to_plain_text_without_bogus_symbols() {
     );
     let mut profile = ExtractionProfile::default();
     let output = extract_for_indexing(&source, ChunkOptions::default(), &mut profile)
-        .expect("fallback extraction");
-    assert_eq!(profile.code_parse_error_fallbacks, 1);
+        .expect("bounded recovery extraction");
+    assert_eq!(profile.code_parse_error_fallbacks, 0);
     assert!(!output.fragments.is_empty());
-    assert!(
-        output
-            .fragments
-            .iter()
-            .all(|fragment| test_metadata(fragment).is_none()),
-        "no entities are fabricated from the ERROR tree"
-    );
-    let text = output
-        .fragments
-        .iter()
-        .map(|fragment| match test_content(fragment) {
-            Content::Code(text) => text.clone(),
-            _ => panic!("code fallback expected"),
-        })
-        .collect::<String>();
-    assert!(
-        text.contains("def broken"),
-        "fallback keeps source searchable"
-    );
+    for fragment in &output.fragments {
+        assert_source_backed(&source, fragment);
+    }
+    let broken = named(&output.fragments, "broken");
+    let Content::Code(text) = &broken.content else {
+        panic!("recovered code entity expected");
+    };
+    assert!(text.contains("def broken"));
     assert!(text.contains("BROKEN_TOKEN_XYZZY"));
 }
 
@@ -1915,5 +1926,74 @@ fn unsupported_and_declaration_free_code_fall_back_to_plain_text() {
             Content::Code(source.text.into_owned())
         );
         assert!(test_metadata(&fragments[0]).is_none());
+    }
+}
+#[test]
+fn multi_declarator_fields_and_c_typedef_unions_have_unique_entity_ranges() {
+    let fixtures = [
+        (
+            FileFormat::C,
+            "types.h",
+            "typedef union _Mode { int value; } Mode; typedef struct _Info { int x; } Info;",
+            &["Mode", "Info"][..],
+            &["_Mode", "_Info"][..],
+        ),
+        (
+            FileFormat::C,
+            "multi.c",
+            "struct Pair { int a; } first, second;",
+            &["first", "second"][..],
+            &[][..],
+        ),
+        (
+            FileFormat::Go,
+            "vars.go",
+            "package p\nvar A, B []string\n",
+            &["A", "B"][..],
+            &[][..],
+        ),
+        (
+            FileFormat::Java,
+            "Fields.java",
+            "class Fields { protected String[] getters, setters; }",
+            &["getters", "setters"][..],
+            &[][..],
+        ),
+        (
+            FileFormat::CSharp,
+            "Fields.cs",
+            "class Fields { private const short A = 1, B = 2, C = 3; }",
+            &["A", "B", "C"][..],
+            &[][..],
+        ),
+    ];
+    for (format, path, text, present, absent) in fixtures {
+        let source = test_source(format, path, text);
+        let entities = extract_for_indexing(
+            &source,
+            ChunkOptions::default(),
+            &mut ExtractionProfile::default(),
+        )
+        .expect("extraction")
+        .fragments;
+        let mut ranges = std::collections::HashSet::new();
+        let mut names = std::collections::HashSet::new();
+        for entity in &entities {
+            let Some(EntityMetadata::Code(metadata)) = test_metadata(entity) else {
+                continue;
+            };
+            let name = metadata.symbol_name.clone().unwrap_or_default();
+            assert!(
+                ranges.insert(format!("{:?}", entity.source_range)),
+                "{format:?}: duplicate range for {name}"
+            );
+            names.insert(name);
+        }
+        for name in present {
+            assert!(names.contains(*name), "{format:?}: missing {name}");
+        }
+        for name in absent {
+            assert!(!names.contains(*name), "{format:?}: unexpected {name}");
+        }
     }
 }

@@ -55,7 +55,7 @@ fn stored_language_takes_precedence_over_filename() {
 
 #[test]
 fn stored_functions_keep_syntactic_calls_in_source_order() {
-    let source = "TEST_F(QueryInfoTest, Aggregation) {\n  auto engine = SQLEngine::create();\n  engine->parse_request();\n  ASSERT_EQ(meta_.get(), meta_.get());\n}";
+    let source = "void query_info_test() {\n  auto engine = SQLEngine::create();\n  engine->parse_request();\n  ASSERT_EQ(meta_.get(), meta_.get());\n}";
     let extracted = crate::extraction::extract_for_indexing(
         &crate::extraction::TextSource {
             relative_path: crate::domain::SourcePath::new("missing.cpp").expect("source path"),
@@ -67,7 +67,7 @@ fn stored_functions_keep_syntactic_calls_in_source_order() {
     )
     .expect("C++ extraction");
     let entity = extracted.fragments.iter().find(|entity| {
-            matches!(&entity.metadata, Some(EntityMetadata::Code(code)) if code.symbol_name.as_deref() == Some("TEST_F"))
+            matches!(&entity.metadata, Some(EntityMetadata::Code(code)) if code.symbol_name.as_deref() == Some("query_info_test"))
         }).expect("test function entity");
     let outline = code_outline(
         Path::new("missing.cpp"),
@@ -77,7 +77,7 @@ fn stored_functions_keep_syntactic_calls_in_source_order() {
     .expect("outline from stored source");
     assert_eq!(
         outline,
-        "TEST_F(QueryInfoTest, Aggregation) {\n\ncalls: SQLEngine::create, engine->parse_request, ASSERT_EQ, meta_.get"
+        "void query_info_test() {\n\ncalls: SQLEngine::create, engine->parse_request, ASSERT_EQ, meta_.get"
     );
 }
 
