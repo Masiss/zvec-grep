@@ -13,9 +13,8 @@ use zg_engine::{
 };
 
 use super::{
-    DetachedCompletion, RuntimeIndexSubmission, WorkspaceRuntimeError, canonical_root,
-    index_template,
-    lifecycle::RuntimeActivity,
+    DetachedCompletion, RuntimeActivity, RuntimeIndexSubmission, WorkspaceRuntimeError,
+    canonical_root, index_template,
     observability::{lifecycle_profiler, record_watcher_batch},
     search::ensure_refresh_succeeded,
 };

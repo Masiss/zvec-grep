@@ -14,9 +14,9 @@ use zg_engine::{
 };
 
 use super::{
-    DetachedCompletion, RuntimeIndexSubmission, RuntimeManagerSnapshot, WorkspaceRuntimeError,
-    WorkspaceRuntimeSnapshot, completions::MAX_RETAINED_DETACHED_COMPLETIONS,
-    lifecycle::RuntimeActivity, lock,
+    DetachedCompletion, RuntimeActivity, RuntimeIndexSubmission, RuntimeManagerSnapshot,
+    WorkspaceRuntimeError, WorkspaceRuntimeSnapshot,
+    completions::MAX_RETAINED_DETACHED_COMPLETIONS, lock,
 };
 use crate::job_scheduler::{IndexJobSnapshot, JobState};
 

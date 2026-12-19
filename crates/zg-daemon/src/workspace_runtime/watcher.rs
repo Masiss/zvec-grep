@@ -22,9 +22,8 @@ use zg_host_native::{
 };
 
 use super::{
-    RuntimeManagerInner, WorkspaceRuntime, WorkspaceRuntimeError, WorkspaceRuntimeManager,
-    lifecycle::RuntimeActivity,
-    lock, map_host_error,
+    RuntimeActivity, RuntimeManagerInner, WorkspaceRuntime, WorkspaceRuntimeError,
+    WorkspaceRuntimeManager, lock, map_host_error,
     observability::{lifecycle_profiler, record_watcher_batch},
 };
 use crate::job_scheduler::JobReason;
@@ -333,5 +332,20 @@ pub(super) async fn watch_loop(
     if let Some(runtime) = weak_runtime.upgrade() {
         runtime.require_reconciliation();
         runtime.watcher_active.store(false, Ordering::Release);
+    }
+}
+
+impl WorkspaceRuntimeManager {
+    pub(super) async fn close_watcher(
+        runtime: &WorkspaceRuntime,
+    ) -> Result<(), WorkspaceRuntimeError> {
+        let handle = runtime.watcher.lock().await.take();
+        let Some(handle) = handle else {
+            return Ok(());
+        };
+        runtime
+            .watcher_active
+            .store(false, std::sync::atomic::Ordering::Release);
+        handle.close().await
     }
 }

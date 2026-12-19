@@ -1,80 +1,15 @@
 //! Foreground activity and idle retirement for resident workspace resources.
 
-use std::{ops::Deref, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use tokio::time::Instant;
 
-use super::{WorkspaceRuntime, WorkspaceRuntimeManager, lock};
+use super::{WorkspaceRuntimeManager, lock};
 
 const DEFAULT_IDLE_TTL: Duration = Duration::from_hours(4);
 const MAINTENANCE_INTERVAL: Duration = Duration::from_mins(1);
 /// Deferred maintenance waits for a quiet period before settling idle debt.
 const MAINTENANCE_QUIET: Duration = Duration::from_mins(10);
-
-pub(super) struct RuntimeLifecycle {
-    last_used: Instant,
-    active: usize,
-    retired: bool,
-}
-
-impl Default for RuntimeLifecycle {
-    fn default() -> Self {
-        Self {
-            last_used: Instant::now(),
-            active: 0,
-            retired: false,
-        }
-    }
-}
-
-/// An admitted operation protects its runtime until completion or cancellation.
-pub(super) struct RuntimeActivity {
-    runtime: Arc<WorkspaceRuntime>,
-    foreground: bool,
-}
-
-impl RuntimeActivity {
-    pub(super) fn continuation(&self) -> Self {
-        lock(&self.runtime.lifecycle).active += 1;
-        Self {
-            runtime: Arc::clone(&self.runtime),
-            foreground: false,
-        }
-    }
-
-    pub(super) fn begin(runtime: &Arc<WorkspaceRuntime>, foreground: bool) -> Option<Self> {
-        let mut state = lock(&runtime.lifecycle);
-        if state.retired {
-            return None;
-        }
-        state.active += 1;
-        if foreground {
-            state.last_used = Instant::now();
-        }
-        Some(Self {
-            runtime: Arc::clone(runtime),
-            foreground,
-        })
-    }
-}
-
-impl Deref for RuntimeActivity {
-    type Target = Arc<WorkspaceRuntime>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.runtime
-    }
-}
-
-impl Drop for RuntimeActivity {
-    fn drop(&mut self) {
-        let mut state = lock(&self.runtime.lifecycle);
-        state.active -= 1;
-        if self.foreground {
-            state.last_used = Instant::now();
-        }
-    }
-}
 
 impl WorkspaceRuntimeManager {
     pub(crate) const DEFAULT_IDLE_TTL: Duration = DEFAULT_IDLE_TTL;
@@ -154,16 +89,6 @@ impl WorkspaceRuntimeManager {
     }
 }
 
-impl WorkspaceRuntime {
-    pub(super) fn retire(&self) {
-        lock(&self.lifecycle).retired = true;
-    }
-
-    pub(super) fn is_retired(&self) -> bool {
-        lock(&self.lifecycle).retired
-    }
-}
-
 fn maintenance_quiet_with(get: impl Fn(&str) -> Option<String>) -> Duration {
     get("ZVEC_GREP_DAEMON_MAINTENANCE_QUIET_SECS")
         .and_then(|value| value.parse::<u64>().ok())
@@ -218,20 +143,5 @@ mod tests {
             maintenance_quiet_with(|_| Some("0".to_owned())),
             MAINTENANCE_QUIET
         );
-    }
-}
-
-impl WorkspaceRuntimeManager {
-    pub(super) async fn close_watcher(
-        runtime: &WorkspaceRuntime,
-    ) -> Result<(), super::WorkspaceRuntimeError> {
-        let handle = runtime.watcher.lock().await.take();
-        let Some(handle) = handle else {
-            return Ok(());
-        };
-        runtime
-            .watcher_active
-            .store(false, std::sync::atomic::Ordering::Release);
-        handle.close().await
     }
 }

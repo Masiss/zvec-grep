@@ -2,6 +2,7 @@
 
 use std::{
     collections::HashMap,
+    ops::Deref,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -11,6 +12,7 @@ use std::{
 
 use thiserror::Error;
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use zg_engine::{
     EngineError, ZvecGrep,
@@ -45,7 +47,6 @@ use adapters::{EngineWatcherFactory, ZvecGrepIndexExecutor};
 use completions::DetachedCompletion;
 use freshness::{Freshness, SearchFreshness};
 use helpers::{canonical_root, index_template, lock, map_host_error};
-use lifecycle::{RuntimeActivity, RuntimeLifecycle};
 #[cfg(test)]
 use search::{set_search_freshness, wait_for_search_refresh};
 use status::{CachedIndexStatus, StatusFlight};
@@ -87,6 +88,84 @@ struct WorkspaceRuntime {
 impl WorkspaceRuntime {
     fn invalidate_status(&self) {
         lock(&self.index_status).invalidate();
+    }
+}
+
+pub(in crate::workspace_runtime) struct RuntimeLifecycle {
+    last_used: Instant,
+    active: usize,
+    retired: bool,
+}
+
+impl Default for RuntimeLifecycle {
+    fn default() -> Self {
+        Self {
+            last_used: Instant::now(),
+            active: 0,
+            retired: false,
+        }
+    }
+}
+
+/// An admitted operation protects its runtime until completion or cancellation.
+pub(in crate::workspace_runtime) struct RuntimeActivity {
+    runtime: Arc<WorkspaceRuntime>,
+    foreground: bool,
+}
+
+impl RuntimeActivity {
+    pub(in crate::workspace_runtime) fn continuation(&self) -> Self {
+        lock(&self.runtime.lifecycle).active += 1;
+        Self {
+            runtime: Arc::clone(&self.runtime),
+            foreground: false,
+        }
+    }
+
+    pub(in crate::workspace_runtime) fn begin(
+        runtime: &Arc<WorkspaceRuntime>,
+        foreground: bool,
+    ) -> Option<Self> {
+        let mut state = lock(&runtime.lifecycle);
+        if state.retired {
+            return None;
+        }
+        state.active += 1;
+        if foreground {
+            state.last_used = Instant::now();
+        }
+        Some(Self {
+            runtime: Arc::clone(runtime),
+            foreground,
+        })
+    }
+}
+
+impl Deref for RuntimeActivity {
+    type Target = Arc<WorkspaceRuntime>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.runtime
+    }
+}
+
+impl Drop for RuntimeActivity {
+    fn drop(&mut self) {
+        let mut state = lock(&self.runtime.lifecycle);
+        state.active -= 1;
+        if self.foreground {
+            state.last_used = Instant::now();
+        }
+    }
+}
+
+impl WorkspaceRuntime {
+    pub(in crate::workspace_runtime) fn retire(&self) {
+        lock(&self.lifecycle).retired = true;
+    }
+
+    pub(in crate::workspace_runtime) fn is_retired(&self) -> bool {
+        lock(&self.lifecycle).retired
     }
 }
 
