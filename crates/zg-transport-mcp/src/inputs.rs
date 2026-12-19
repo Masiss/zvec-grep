@@ -1,6 +1,6 @@
 //! Tool request input types accepted from MCP clients.
 
-use crate::{normalize::*, search_format::SearchPreview, toolset::*};
+use crate::search_format::SearchPreview;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -217,7 +217,23 @@ pub struct EmptyInput {}
 
 /// Output state type: the shared job state itself (its serde and
 /// `JsonSchema` derives produce the same wire shape this enum used to).
-pub(crate) type IndexJobState = IndexOperationState;
+pub(crate) type IndexJobState = zg_daemon_protocol::JobViewState;
+
+pub(crate) const MAX_QUERY_GROUPS: usize = 32;
+pub(crate) const MAX_QUERY_CHARS: usize = 4_000;
+pub(crate) const MAX_PATH_FILTERS: usize = 128;
+pub(crate) const MAX_PATH_CHARS: usize = 1_024;
+pub(crate) const MAX_SEARCH_LIMIT: usize = 50;
+
+pub(crate) fn validate_text(name: &str, value: &str, min: usize, max: usize) -> Result<(), String> {
+    let length = value.encode_utf16().count();
+    if length < min || length > max {
+        return Err(format!(
+            "{name} must contain between {min} and {max} characters"
+        ));
+    }
+    Ok(())
+}
 
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(untagged)]

@@ -6,8 +6,6 @@ use std::{
     sync::Arc,
 };
 
-use crate::results::request_root;
-
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use zg_engine::{
@@ -79,12 +77,6 @@ pub const FULL_INSTRUCTIONS: &str = concat!(
     "- Use zvec_grep_index with drop: true, or zvec_grep_index_drop, only when index deletion is explicitly requested.\n",
     "- Call zvec_grep_server_status only for daemon diagnostics, not before ordinary searches.",
 );
-
-pub(crate) const MAX_QUERY_GROUPS: usize = 32;
-pub(crate) const MAX_QUERY_CHARS: usize = 4_000;
-pub(crate) const MAX_PATH_FILTERS: usize = 128;
-pub(crate) const MAX_PATH_CHARS: usize = 1_024;
-pub(crate) const MAX_SEARCH_LIMIT: usize = 50;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -212,4 +204,8 @@ impl IndexOperationProvider for DirectIndexOperationProvider {
     async fn drop_index(&self, options: InfoOptions) -> Result<bool, EngineError> {
         self.engine.drop_index(options).await
     }
+}
+
+pub(crate) fn request_root(root: Option<&Path>) -> PathBuf {
+    root.map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }

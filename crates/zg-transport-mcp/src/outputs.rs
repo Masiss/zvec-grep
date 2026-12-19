@@ -2,10 +2,7 @@
 
 use std::path::Path;
 
-use crate::{
-    inputs::{GlobInput, IndexJobState},
-    results::is_false,
-};
+use crate::inputs::{GlobInput, IndexJobState};
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -303,4 +300,9 @@ pub(crate) struct ServerStatusOutput {
 pub(crate) struct ModelStatusOutput {
     pub(crate) loaded: usize,
     pub(crate) active_leases: usize,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+pub(crate) const fn is_false(value: &bool) -> bool {
+    !*value
 }

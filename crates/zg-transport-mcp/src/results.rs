@@ -1,6 +1,6 @@
 //! Conversion of engine replies into MCP tool results.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::{inputs::IndexJobState, outputs::*, rg_format, toolset::*};
 
@@ -40,10 +40,6 @@ pub(crate) fn structured_result(value: impl Serialize) -> CallToolResult {
             EngineError::INTERNAL
         ))]),
     }
-}
-
-pub(crate) fn request_root(root: Option<&Path>) -> PathBuf {
-    root.map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
 
 pub(crate) fn index_operation_to_result(
@@ -328,11 +324,6 @@ pub(crate) fn index_policy_label(policy: WorkspaceIndexPolicy) -> &'static str {
         WorkspaceIndexPolicy::Disabled => "disabled",
         WorkspaceIndexPolicy::Uninitialized => "uninitialized",
     }
-}
-
-#[allow(clippy::trivially_copy_pass_by_ref)]
-pub(crate) const fn is_false(value: &bool) -> bool {
-    !*value
 }
 
 pub(crate) fn query_identity(request: &ContextOptions) -> (String, usize, Vec<serde_json::Value>) {

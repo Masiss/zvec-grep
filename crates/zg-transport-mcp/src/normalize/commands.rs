@@ -229,16 +229,6 @@ pub(crate) fn normalize_path_list(
     Ok(values)
 }
 
-pub(crate) fn validate_text(name: &str, value: &str, min: usize, max: usize) -> Result<(), String> {
-    let length = value.encode_utf16().count();
-    if length < min || length > max {
-        return Err(format!(
-            "{name} must contain between {min} and {max} characters"
-        ));
-    }
-    Ok(())
-}
-
 pub(crate) fn parse_optional_time(
     value: Option<TimeInput>,
     name: &str,
