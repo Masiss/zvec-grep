@@ -5,9 +5,8 @@ use crate::{
     api::context::result::{ContentRange, ContextItem, ContextItemKind, ContextQueryGroupMatch},
 };
 
-use super::super::pipeline::SearchPlanResult;
+use super::super::types::SearchPlanResult;
 use super::NormalizedContextGroup;
-use super::selection::range_overlap_ratio;
 use super::target::{context_item_target, file_freshness_status};
 
 pub(super) fn search_plan_to_context_items(
@@ -68,6 +67,27 @@ pub(super) fn search_plan_to_context_items(
 
 fn same_source(left: &ContextItem, right: &ContextItem) -> bool {
     left.relative_path == right.relative_path && left.file_sha256 == right.file_sha256
+}
+
+pub(super) fn range_overlap_ratio(left: &ContentRange, right: &ContentRange) -> f64 {
+    let (Some(ls), Some(le), Some(rs), Some(re)) = (
+        left.start_line(),
+        left.last_line(),
+        right.start_line(),
+        right.last_line(),
+    ) else {
+        return 0.0;
+    };
+    if ls > re || rs > le {
+        return 0.0;
+    }
+    let overlap = le.min(re).saturating_sub(ls.max(rs)) + 1;
+    let union = le.saturating_sub(ls.min(rs)) + 1;
+    if union == 0 {
+        0.0
+    } else {
+        overlap as f64 / union as f64
+    }
 }
 
 pub(super) fn source_overlap_ratio(item: &ContextItem, other: &ContextItem) -> f64 {

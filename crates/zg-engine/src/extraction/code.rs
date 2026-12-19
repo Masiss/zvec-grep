@@ -44,7 +44,7 @@ fn extract_code(
     options: ChunkOptions,
     profile: &mut ExtractionProfile,
 ) -> Result<ExtractionOutput, EngineError> {
-    if !super::service::is_code_source(&source.formats) {
+    if !super::is_code_source(&source.formats) {
         return Ok(ExtractionOutput {
             fragments: Vec::new(),
             graph: None,

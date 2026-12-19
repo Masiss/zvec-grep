@@ -598,7 +598,6 @@ use index_entry::{
 use models::normalize_model_paths;
 use options::{epoch_millis, resolve_scan};
 
-pub(crate) use models::embedding_reference;
 pub(in crate::pipelines) use models::{assert_embedding_compatible, environment_api_key};
 
 #[cfg(test)]

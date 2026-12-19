@@ -2,22 +2,17 @@ use std::env;
 
 use crate::{
     EngineError,
-    api::index::{IndexOptions, options::EmbeddingModelSpec},
+    api::index::IndexOptions,
     domain::{
         IndexDescriptor, Workspace,
         model::{Device, EncryptedApiKey, ModelConfig},
     },
-    models::{
-        ModelError, ModelRuntimeLease, ModelRuntimeManager, ModelRuntimeRequest,
-        ResolveEmbeddingReferenceOptions, resolve_embedding_reference,
-    },
+    models::{ModelError, ModelRuntimeLease, ModelRuntimeManager, ModelRuntimeRequest},
     utils::resolve_directory,
     workspace::credentials::decrypt_api_key,
 };
 
 use super::device_change_requires_rebuild;
-
-const DEFAULT_LOCAL_EMBEDDING: &str = "local/potion-code-16m-v2";
 
 pub(super) fn normalize_model_paths(options: &mut IndexOptions) -> Result<(), EngineError> {
     for cache_dir in options
@@ -167,7 +162,7 @@ pub(super) fn acquire_model(
     existing: Option<&Workspace>,
     options: &IndexOptions,
 ) -> Result<ModelRuntimeLease, EngineError> {
-    let reference = embedding_reference(existing, options.embedding.as_ref())?;
+    let reference = crate::config::embedding_reference(existing, options.embedding.as_ref())?;
     validate_model_options(&reference, options)?;
     let config = crate::config::GlobalConfig::load()?;
     let provider = reference.split('/').next().unwrap_or_default();
@@ -245,29 +240,6 @@ pub(super) fn acquire_model(
             options.embedding_concurrency,
         ))
         .map_err(ModelError::into_engine_error)
-}
-
-pub(crate) fn embedding_reference(
-    existing: Option<&Workspace>,
-    requested: Option<&EmbeddingModelSpec>,
-) -> Result<String, EngineError> {
-    let config = crate::config::GlobalConfig::load()?;
-    resolve_embedding_reference(ResolveEmbeddingReferenceOptions {
-        explicit: requested.map(|embedding| embedding.reference.clone()),
-        existing: existing
-            .and_then(|workspace| {
-                workspace
-                    .index()
-                    .descriptor()
-                    .map(IndexDescriptor::default_embedding_model)
-            })
-            .map(|embedding| embedding.model().reference()),
-        global_default: config.default_embedding().map(str::to_owned),
-        fallback: Some(DEFAULT_LOCAL_EMBEDDING.to_owned()),
-        ..ResolveEmbeddingReferenceOptions::default()
-    })
-    .map_err(ModelError::into_engine_error)?
-    .ok_or_else(|| EngineError::internal("default embedding model is not configured"))
 }
 
 pub(in crate::pipelines) fn environment_api_key() -> Option<String> {

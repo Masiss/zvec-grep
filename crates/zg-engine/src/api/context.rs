@@ -5,6 +5,7 @@ pub use result::ContextResult;
 
 /// Options accepted by [`crate::ZvecGrep::context`].
 pub mod options;
+pub(crate) mod request;
 
 /// Values returned by [`crate::ZvecGrep::context`].
 pub mod result;

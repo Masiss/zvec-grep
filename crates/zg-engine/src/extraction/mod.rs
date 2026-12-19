@@ -26,7 +26,10 @@ pub(crate) use spi::{
 
 use crate::{
     EngineError,
-    domain::{CodeMetadata, Content, EntityMetadata, FileFormat, MarkdownMetadata, TextRange},
+    domain::{
+        CodeMetadata, Content, EntityMetadata, FileCategory, FileFormat, MarkdownMetadata,
+        TextRange,
+    },
     utils::{collapse_whitespace, take_utf16, utf16_len},
 };
 
@@ -42,7 +45,44 @@ pub(crate) use service::{
 use service::{test_content, test_metadata, test_source};
 
 pub(crate) fn source_kind(formats: &[FileFormat]) -> Option<SourceKind> {
-    service::source_kind(formats)
+    if let Some(format) = formats
+        .iter()
+        .find(|format| format.categories().contains(&FileCategory::Image))
+    {
+        return Some(SourceKind::Image(*format));
+    }
+    if has_category(formats, FileCategory::Code)
+        || has_category(formats, FileCategory::Data)
+        || formats.iter().any(|format| {
+            matches!(
+                format,
+                FileFormat::AsciiDoc
+                    | FileFormat::Eml
+                    | FileFormat::Markdown
+                    | FileFormat::Mhtml
+                    | FileFormat::Org
+                    | FileFormat::Rst
+                    | FileFormat::Rtf
+                    | FileFormat::Srt
+                    | FileFormat::Text
+                    | FileFormat::WebVtt
+            )
+        })
+    {
+        Some(SourceKind::Text)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn is_code_source(formats: &[FileFormat]) -> bool {
+    !has_category(formats, FileCategory::Data) && has_category(formats, FileCategory::Code)
+}
+
+fn has_category(formats: &[FileFormat], category: FileCategory) -> bool {
+    formats
+        .iter()
+        .any(|format| format.categories().contains(&category))
 }
 
 pub(crate) fn extract<'source>(

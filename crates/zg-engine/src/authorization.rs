@@ -78,10 +78,7 @@ fn authorization_for_manifest(
     workspace_root: &Path,
     existing: Option<&Workspace>,
 ) -> Result<Option<IndexAuthorization>, EngineError> {
-    let model = crate::pipelines::indexing::service::embedding_reference(
-        existing,
-        options.embedding.as_ref(),
-    )?;
+    let model = crate::config::embedding_reference(existing, options.embedding.as_ref())?;
     if options.allow_remote || model.starts_with("local/") {
         return Ok(None);
     }
@@ -158,7 +155,7 @@ pub fn query_authorizations(
     if options.rg {
         return Ok(Vec::new());
     }
-    let request = crate::pipelines::indexed_search::context::normalize_context_request(options)?;
+    let request = crate::api::context::request::normalize_context_request(options)?;
     let query_text = request
         .routes
         .iter()

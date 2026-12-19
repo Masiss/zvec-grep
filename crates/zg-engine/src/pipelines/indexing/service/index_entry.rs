@@ -17,7 +17,7 @@ use crate::{
     },
 };
 
-use super::models::{IndexModels, acquire_index_models, embedding_reference};
+use super::models::{IndexModels, acquire_index_models};
 use super::options::{epoch_millis, saved_embedding_config};
 
 pub(super) fn acquire_compatible_index_models(
@@ -48,7 +48,7 @@ pub(super) fn prepare_index_options(
     }
     // Resolve at the shared index boundary; query runtimes never read these overrides.
     options.embedding_concurrency = resolve_index_concurrency(
-        &embedding_reference(existing, options.embedding.as_ref())?,
+        &crate::config::embedding_reference(existing, options.embedding.as_ref())?,
         options.embedding_concurrency,
     )
     .map_err(ModelError::into_engine_error)?;

@@ -6,7 +6,7 @@ use crate::{
     domain::{Content, FileRecord, Range, TextRange},
 };
 
-use super::super::pipeline::SearchHit;
+use super::super::types::SearchHit;
 
 pub(super) struct ContextItemTarget {
     pub(super) content: String,

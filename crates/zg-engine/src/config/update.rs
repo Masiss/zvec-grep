@@ -1,7 +1,14 @@
 //! Config update/write API (extracted from config.rs).
 
 use super::*;
-use crate::models::{EmbeddingCatalogEntry, get_embedding_model_catalog_entry};
+use crate::{
+    api::index::options::EmbeddingModelSpec,
+    domain::{IndexDescriptor, Workspace},
+    models::{
+        EmbeddingCatalogEntry, ModelError, ResolveEmbeddingReferenceOptions,
+        get_embedding_model_catalog_entry, resolve_embedding_reference,
+    },
+};
 use std::env;
 
 pub(super) fn json_integer_in_range(value: &Value, minimum: u64, maximum: u64) -> Option<u64> {
@@ -392,6 +399,31 @@ pub(crate) fn remote_endpoint(
         url.set_path(&format!("{path}/embeddings"));
     }
     Ok(url.to_string())
+}
+
+const DEFAULT_LOCAL_EMBEDDING: &str = "local/potion-code-16m-v2";
+
+pub(crate) fn embedding_reference(
+    existing: Option<&Workspace>,
+    requested: Option<&EmbeddingModelSpec>,
+) -> Result<String, EngineError> {
+    let config = crate::config::GlobalConfig::load()?;
+    resolve_embedding_reference(ResolveEmbeddingReferenceOptions {
+        explicit: requested.map(|embedding| embedding.reference.clone()),
+        existing: existing
+            .and_then(|workspace| {
+                workspace
+                    .index()
+                    .descriptor()
+                    .map(IndexDescriptor::default_embedding_model)
+            })
+            .map(|embedding| embedding.model().reference()),
+        global_default: config.default_embedding().map(str::to_owned),
+        fallback: Some(DEFAULT_LOCAL_EMBEDDING.to_owned()),
+        ..ResolveEmbeddingReferenceOptions::default()
+    })
+    .map_err(ModelError::into_engine_error)?
+    .ok_or_else(|| EngineError::internal("default embedding model is not configured"))
 }
 
 pub(crate) fn model_cache(

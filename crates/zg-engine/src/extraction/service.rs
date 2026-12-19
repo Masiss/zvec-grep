@@ -2,9 +2,10 @@
 
 #[cfg(test)]
 use super::TextSource;
+use super::is_code_source;
 use super::{
     ChunkOptions, ExtractedEntity, ExtractedEntityFragment, ExtractionOutput, ExtractionProfile,
-    Source, SourceKind, code, image, markdown, text,
+    Source, code, image, markdown, text,
 };
 use std::time::Instant;
 
@@ -12,9 +13,7 @@ use std::borrow::Cow;
 
 use crate::{
     EngineError,
-    domain::{
-        Content, Entity, EntityFragment, EntityMetadata, FileCategory, FileFormat, Language, Range,
-    },
+    domain::{Content, Entity, EntityFragment, EntityMetadata, FileFormat, Language, Range},
     utils::slice_text,
 };
 
@@ -142,47 +141,6 @@ fn metadata_capacity(metadata: Option<&EntityMetadata>) -> usize {
         }
         None => 0,
     }
-}
-
-pub(super) fn source_kind(formats: &[FileFormat]) -> Option<SourceKind> {
-    if let Some(format) = formats
-        .iter()
-        .find(|format| format.categories().contains(&FileCategory::Image))
-    {
-        return Some(SourceKind::Image(*format));
-    }
-    if has_category(formats, FileCategory::Code)
-        || has_category(formats, FileCategory::Data)
-        || formats.iter().any(|format| {
-            matches!(
-                format,
-                FileFormat::AsciiDoc
-                    | FileFormat::Eml
-                    | FileFormat::Markdown
-                    | FileFormat::Mhtml
-                    | FileFormat::Org
-                    | FileFormat::Rst
-                    | FileFormat::Rtf
-                    | FileFormat::Srt
-                    | FileFormat::Text
-                    | FileFormat::WebVtt
-            )
-        })
-    {
-        Some(SourceKind::Text)
-    } else {
-        None
-    }
-}
-
-pub(super) fn is_code_source(formats: &[FileFormat]) -> bool {
-    !has_category(formats, FileCategory::Data) && has_category(formats, FileCategory::Code)
-}
-
-fn has_category(formats: &[FileFormat], category: FileCategory) -> bool {
-    formats
-        .iter()
-        .any(|format| format.categories().contains(&category))
 }
 
 pub(super) fn vector_content_for_fragment(
@@ -521,6 +479,7 @@ pub(super) fn test_content(entity: &ExtractedEntity) -> Content {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::extraction::{SourceKind, is_code_source, source_kind};
 
     #[test]
     fn routes_supported_sources_without_confusing_formats_and_reader_capabilities() {

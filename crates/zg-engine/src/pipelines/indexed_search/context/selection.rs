@@ -7,7 +7,7 @@ use crate::{
     api::evidence::{EvidenceBudget, EvidenceRequest, assemble as assemble_evidence},
 };
 
-use super::items::{clip_fragment_overlap, source_overlap_ratio};
+use super::items::{clip_fragment_overlap, range_overlap_ratio, source_overlap_ratio};
 
 const DEFAULT_CONTEXT_PRIORITY_LIMIT: usize = 6;
 const CONTEXT_GROUP_RRF_K: f64 = 60.0;
@@ -235,27 +235,6 @@ pub(super) fn rag_budget_select(items: Vec<ContextItem>) -> Vec<ContextItem> {
         selected.push(item);
     }
     selected
-}
-
-pub(super) fn range_overlap_ratio(left: &ContentRange, right: &ContentRange) -> f64 {
-    let (Some(ls), Some(le), Some(rs), Some(re)) = (
-        left.start_line(),
-        left.last_line(),
-        right.start_line(),
-        right.last_line(),
-    ) else {
-        return 0.0;
-    };
-    if ls > re || rs > le {
-        return 0.0;
-    }
-    let overlap = le.min(re).saturating_sub(ls.max(rs)) + 1;
-    let union = le.saturating_sub(ls.min(rs)) + 1;
-    if union == 0 {
-        0.0
-    } else {
-        overlap as f64 / union as f64
-    }
 }
 
 pub(super) fn write_verified_pack(

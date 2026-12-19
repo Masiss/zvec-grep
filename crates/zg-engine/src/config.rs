@@ -121,7 +121,9 @@ pub use update::{
     DaemonLogOptions, DaemonSchedulerOptions, daemon_log_options, daemon_scheduler_options,
     set_model, set_provider,
 };
-pub(crate) use update::{GlobalConfig, model_cache, remote_endpoint, runtime_device};
+pub(crate) use update::{
+    GlobalConfig, embedding_reference, model_cache, remote_endpoint, runtime_device,
+};
 
 #[cfg(test)]
 mod tests;

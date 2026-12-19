@@ -9,6 +9,7 @@ use async_trait::async_trait;
 
 use crate::{
     EngineResult,
+    api::context::result::MatchedBy,
     domain::{
         Content, Entity, EntityFragment, EntityId, FileCategory, FileFormat, FileId,
         FileIndexStatus, FileRecord, FileSnapshot, FragmentId, GlobRule, Range, TextRange,
@@ -22,9 +23,9 @@ use crate::{
 };
 
 use super::{
-    Candidate, GlobMatcher, InternalEvidence, MatchedBy, QueryFilter, RecallEntry,
-    SearchEmbeddingRuntime, SearchPlan, SearchRoute, SearchRouteMode, SearchStorage,
-    compile_path_filter, search_workspace_index,
+    Candidate, GlobMatcher, InternalEvidence, QueryFilter, RecallEntry, SearchEmbeddingRuntime,
+    SearchPlan, SearchRoute, SearchRouteMode, SearchStorage, compile_path_filter,
+    search_workspace_index,
 };
 
 struct FixtureModel {

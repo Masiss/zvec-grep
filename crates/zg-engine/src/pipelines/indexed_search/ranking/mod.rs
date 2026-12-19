@@ -5,7 +5,7 @@ mod support;
 
 use std::collections::HashMap;
 
-use super::pipeline::{ResolvedSearchRoute, SearchHit};
+use super::types::{ResolvedSearchRoute, SearchHit};
 use crate::api::context::options::ContextRouteMode as SearchRouteMode;
 use crate::{
     api::context::{options::QueryFilter, result::SearchRankingTrace},
