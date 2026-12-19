@@ -1,0 +1,248 @@
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+@@ -117,6 +117,8 @@
+   std::vector<float> dists;
+   std::vector<Candidate> cands;
+   std::vector<uint8_t> chosen;
++  std::vector<uint32_t> active_cands;
++  std::vector<uint32_t> next_active_cands;
+   IndexStorage::MemoryBlock center_block;
+ };
+ 
+@@ -138,6 +140,7 @@
+   level_t max_level;
+   uint32_t concurrency;
+   bool raw_vectors{false};
++  bool cosine_fp16_batch{false};
+   std::vector<std::shared_mutex> locks;
+   Stats stats;
+ 
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
+@@ -13,6 +13,7 @@
+ // limitations under the License.
+ #include "hnsw_bulk_graph_builder_impl.h"
+ 
++#include <ailego/math/cosine_distance_fp16_batch.h>
+ #include <zvec/ailego/logger/logger.h>
+ #include "hnsw_t0.h"
+ 
+@@ -45,7 +46,12 @@
+       concurrency(concurrency_in ? concurrency_in : 1),
+       raw_vectors(entity_in.storage_mode() == HnswStorageMode::kMmap ||
+                   entity_in.storage_mode() == HnswStorageMode::kContiguous),
+-      locks(kLockCount) {}
++      locks(kLockCount) {
++  cosine_fp16_batch =
++      metric && metric->name() == "Cosine" &&
++      data_size == static_cast<size_t>(dim) * sizeof(ailego::Float16) &&
++      ailego::CosineDistanceFp16BatchAvailable();
++}
+ 
+ void HnswBulkGraphBuilder::Impl::MergeCounts(const Counts &c) {
+   stats.nn_pair_evals += c.nn_pairs;
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+@@ -16,6 +16,8 @@
+ #include <atomic>
+ #include <cstring>
+ 
++#include <ailego/math/cosine_distance_fp16_batch.h>
++
+ #include <zvec/ailego/logger/logger.h>
+ #include "hnsw_t0.h"
+ 
+@@ -272,48 +274,10 @@
+       sc.selected.reserve(target_degree);
+       sc.selected_idx.reserve(local_cap);
+       hnsw_t0::StageScope prune_stage(hnsw_t0::kBulkL0Prune);
+-      for (const auto &cand : sc.cands) {
+-        if (sc.selected.size() >= local_cap) break;
+-        if (sc.chosen[cand.idx]) continue;
+-        bool good = true;
+-        float blocker_dist = kMissingDist;
+-        const void *lhs = At(sc, cand.idx);
+-        for (uint32_t sel : sc.selected_idx) {
+-          float pair_dist = 0.0f;
+-          dist(lhs, At(sc, sel), dim, &pair_dist);
+-          wc.prune_pairs += 1;
+-          hnsw_t0::add_pairs(1);
+-          if (pair_dist <= cand.dist * kL0PruneAlpha) {
+-            good = false;
+-            blocker_dist = pair_dist;
+-            break;
+-          }
+-        }
+-        if (good) {
+-          sc.chosen[cand.idx] = 1;
+-          sc.selected_idx.push_back(cand.idx);
+-          sc.selected.push_back(pool[cand.idx]);
+-        } else {
+-          // Candidate center distances are copied into sc.cands already, so
+-          // the scratch distance slot can retain this exact blocker distance.
+-          sc.chosen[cand.idx] = 2;
+-          sc.dists[cand.idx] = blocker_dist;
+-        }
+-      }
+-      // Fill remaining local budget under progressively relaxed diversity
+-      // thresholds instead of blindly appending rejected candidates. This
+-      // keeps the graph degree adaptive and preserves the diversity ordering.
+-      for (float relax : {kFillRelaxScale1, kFillRelaxScale2}) {
+-        if (sc.selected.size() >= local_cap) break;
+-        const float alpha = kL0PruneAlpha * relax;
++      if (!cosine_fp16_batch) {
+         for (const auto &cand : sc.cands) {
+           if (sc.selected.size() >= local_cap) break;
+-          if (sc.chosen[cand.idx] == 1) continue;
+-          const float threshold = cand.dist * alpha;
+-          if (sc.chosen[cand.idx] == 2 && sc.dists[cand.idx] <= threshold) {
+-            hnsw_t0::add_reused_prune();
+-            continue;
+-          }
++          if (sc.chosen[cand.idx]) continue;
+           bool good = true;
+           float blocker_dist = kMissingDist;
+           const void *lhs = At(sc, cand.idx);
+@@ -322,7 +286,7 @@
+             dist(lhs, At(sc, sel), dim, &pair_dist);
+             wc.prune_pairs += 1;
+             hnsw_t0::add_pairs(1);
+-            if (pair_dist <= threshold) {
++            if (pair_dist <= cand.dist * kL0PruneAlpha) {
+               good = false;
+               blocker_dist = pair_dist;
+               break;
+@@ -333,10 +297,133 @@
+             sc.selected_idx.push_back(cand.idx);
+             sc.selected.push_back(pool[cand.idx]);
+           } else {
++            // Candidate center distances are copied into sc.cands already, so
++            // the scratch distance slot can retain this exact blocker distance.
+             sc.chosen[cand.idx] = 2;
+             sc.dists[cand.idx] = blocker_dist;
+           }
+         }
++        // Fill remaining local budget under progressively relaxed diversity
++        // thresholds instead of blindly appending rejected candidates. This
++        // keeps the graph degree adaptive and preserves the diversity ordering.
++        for (float relax : {kFillRelaxScale1, kFillRelaxScale2}) {
++          if (sc.selected.size() >= local_cap) break;
++          const float alpha = kL0PruneAlpha * relax;
++          for (const auto &cand : sc.cands) {
++            if (sc.selected.size() >= local_cap) break;
++            if (sc.chosen[cand.idx] == 1) continue;
++            const float threshold = cand.dist * alpha;
++            if (sc.chosen[cand.idx] == 2 && sc.dists[cand.idx] <= threshold) {
++              hnsw_t0::add_reused_prune();
++              continue;
++            }
++            bool good = true;
++            float blocker_dist = kMissingDist;
++            const void *lhs = At(sc, cand.idx);
++            for (uint32_t sel : sc.selected_idx) {
++              float pair_dist = 0.0f;
++              dist(lhs, At(sc, sel), dim, &pair_dist);
++              wc.prune_pairs += 1;
++              hnsw_t0::add_pairs(1);
++              if (pair_dist <= threshold) {
++                good = false;
++                blocker_dist = pair_dist;
++                break;
++              }
++            }
++            if (good) {
++              sc.chosen[cand.idx] = 1;
++              sc.selected_idx.push_back(cand.idx);
++              sc.selected.push_back(pool[cand.idx]);
++            } else {
++              sc.chosen[cand.idx] = 2;
++              sc.dists[cand.idx] = blocker_dist;
++            }
++          }
++        }
++      } else {
++        // Transposed RNG prune: apply each selected column to every active
++        // candidate in order, sharing the selected-vector conversions across
++        // eight independent, bit-identical FP16 dot products. Decisions and
++        // pair counts match the candidate-major loop for every processed
++        // candidate; once the local budget is reached, processing stops as
++        // before.
++        auto run_sweep = [&](float alpha, bool main_pass) {
++          constexpr size_t kBlock = 32;
++          for (size_t block_begin = 0; block_begin < sc.cands.size();) {
++            if (sc.selected.size() >= local_cap) break;
++            const size_t block_end =
++                std::min(block_begin + kBlock, sc.cands.size());
++            sc.active_cands.clear();
++            for (uint32_t pos = static_cast<uint32_t>(block_begin);
++                 pos < block_end; ++pos) {
++              const auto &cand = sc.cands[pos];
++              if (main_pass) {
++                if (sc.chosen[cand.idx] != 0) continue;
++              } else {
++                if (sc.chosen[cand.idx] == 1) continue;
++                if (sc.chosen[cand.idx] == 2 &&
++                    sc.dists[cand.idx] <= cand.dist * alpha) {
++                  hnsw_t0::add_reused_prune();
++                  continue;
++                }
++              }
++              sc.active_cands.push_back(pos);
++            }
++            block_begin = block_end;
++            if (sc.active_cands.empty()) continue;
++            size_t col = 0;
++            size_t head = 0;
++            while (!sc.active_cands.empty()) {
++              if (col < sc.selected_idx.size()) {
++                const uint32_t sel = sc.selected_idx[col];
++                const void *q = At(sc, sel);
++                sc.next_active_cands.clear();
++                const size_t active_size = sc.active_cands.size();
++                for (size_t base = head; base < active_size; base += 8) {
++                  const size_t n = std::min<size_t>(8, active_size - base);
++                  const void *mvec[8];
++                  for (size_t j = 0; j < n; ++j) {
++                    mvec[j] =
++                        At(sc, sc.cands[sc.active_cands[base + j]].idx);
++                  }
++                  float d[8];
++                  ailego::CosineDistanceFp16Batch(mvec, q, n, dim, d);
++                  wc.prune_pairs += n;
++                  hnsw_t0::add_pairs(n);
++                  for (size_t j = 0; j < n; ++j) {
++                    const auto &cand =
++                        sc.cands[sc.active_cands[base + j]];
++                    if (d[j] <= cand.dist * alpha) {
++                      sc.chosen[cand.idx] = 2;
++                      sc.dists[cand.idx] = d[j];
++                    } else {
++                      sc.next_active_cands.push_back(
++                          sc.active_cands[base + j]);
++                    }
++                  }
++                }
++                sc.active_cands.swap(sc.next_active_cands);
++                head = 0;
++                ++col;
++                continue;
++              }
++              if (sc.selected.size() >= local_cap) break;
++              const uint32_t pos = sc.active_cands[head];
++              const Candidate &cand = sc.cands[pos];
++              sc.chosen[cand.idx] = 1;
++              sc.selected_idx.push_back(cand.idx);
++              sc.selected.push_back(pool[cand.idx]);
++              ++head;
++              if (sc.selected.size() >= local_cap) break;
++            }
++          }
++        };
++        run_sweep(kL0PruneAlpha, true);
++        for (float relax : {kFillRelaxScale1, kFillRelaxScale2}) {
++          if (sc.selected.size() >= local_cap) break;
++          run_sweep(kL0PruneAlpha * relax, false);
++        }
+       }
+       const uint32_t global_limit = std::min<uint32_t>(
+           l0_max_neighbors,

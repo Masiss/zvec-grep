@@ -1,0 +1,246 @@
+--- /dev/null
++++ b/src/ailego/math/cosine_distance_fp16_batch.h
+@@ -0,0 +1,36 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#pragma once
++
++#include <cstddef>
++#include <zvec/ailego/utility/float_helper.h>
++
++namespace zvec {
++namespace ailego {
++
++// True when the batched FP16 cosine path uses the same AVX arithmetic
++// sequence as CosineDistanceMatrix<Float16, 1, 1>::Compute on this host.
++bool CosineDistanceFp16BatchAvailable();
++
++// Computes the same value as
++//   CosineDistanceMatrix<Float16, 1, 1>::Compute(m[i], q, dim, out + i)
++// for every i. Multiple independent dot products are interleaved so the
++// repeated conversion of q is shared and dependent FMA chains are hidden.
++// The scalar fallback preserves existing ISA dispatch where the AVX batch
++// order is unavailable.
++void CosineDistanceFp16Batch(const void *const *m, const void *q,
++                             size_t count, size_t dim, float *out);
++
++}  // namespace ailego
++}  // namespace zvec
+--- a/src/ailego/math/inner_product_matrix_fp16_avx.cc
++++ b/src/ailego/math/inner_product_matrix_fp16_avx.cc
+@@ -12,6 +12,8 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
++#include <immintrin.h>
++#include "cosine_distance_fp16_batch.h"
+ #include "distance_matrix_accum_fp16.i"
+ #include "distance_matrix_inner_product_utility.i"
+ #include "inner_product_matrix.h"
+@@ -19,6 +21,117 @@
+ namespace zvec {
+ namespace ailego {
+ 
++
++#if defined(__AVX2__) && defined(__F16C__) && defined(__FMA__)
++// Exact 8-lane variant of ACCUM_FP16_1X1_AVX. Every lane executes the same
++// per-vector sequence (16-half chunks low then high, optional 8-half chunk,
++// masked tail, then the same horizontal sum), while q is loaded/converted once
++// for all eight lanes.
++template <size_t kLanes>
++void CosineDistanceFp16BatchAvxN(const void *const *m, const void *q,
++                                 size_t dim, float *out) {
++  const Float16 *qf = static_cast<const Float16 *>(q);
++  __m256 acc[kLanes];
++  for (size_t i = 0; i < kLanes; ++i) {
++    acc[i] = _mm256_setzero_ps();
++  }
++
++  const Float16 *qe = qf + dim;
++  const Float16 *qe_aligned = qf + ((dim >> 4) << 4);
++  const Float16 *qp = qf;
++  for (; qp != qe_aligned; qp += 16) {
++    const size_t offset = static_cast<size_t>(qp - qf);
++    __m256i qi = _mm256_loadu_si256(
++        reinterpret_cast<const __m256i *>(qp));
++    __m256 q1 = _mm256_cvtph_ps(_mm256_castsi256_si128(qi));
++    __m256 q2 = _mm256_cvtph_ps(_mm256_extractf128_si256(qi, 1));
++#pragma GCC unroll 16
++    for (size_t lane = 0; lane < kLanes; ++lane) {
++      const Float16 *ml = static_cast<const Float16 *>(m[lane]);
++      __m256i mi = _mm256_loadu_si256(
++          reinterpret_cast<const __m256i *>(ml + offset));
++      __m256 x = _mm256_cvtph_ps(_mm256_castsi256_si128(mi));
++      acc[lane] = _mm256_fmadd_ps(x, q1, acc[lane]);
++      x = _mm256_cvtph_ps(_mm256_extractf128_si256(mi, 1));
++      acc[lane] = _mm256_fmadd_ps(x, q2, acc[lane]);
++    }
++  }
++  if (qe >= qe_aligned + 8) {
++    const size_t offset = static_cast<size_t>(qe_aligned - qf);
++    __m256 q8 = _mm256_cvtph_ps(_mm_loadu_si128(
++        reinterpret_cast<const __m128i *>(qe_aligned)));
++#pragma GCC unroll 16
++    for (size_t lane = 0; lane < kLanes; ++lane) {
++      const Float16 *ml = static_cast<const Float16 *>(m[lane]);
++      __m256 x = _mm256_cvtph_ps(_mm_loadu_si128(
++          reinterpret_cast<const __m128i *>(ml + offset)));
++      acc[lane] = _mm256_fmadd_ps(x, q8, acc[lane]);
++    }
++    qp = qe_aligned + 8;
++  } else {
++    qp = qe_aligned;
++  }
++  const size_t tail = static_cast<size_t>(qe - qp);
++  if (tail != 0) {
++    const size_t offset = static_cast<size_t>(qp - qf);
++    // The cosine layout has two trailing Float16 norm slots; for the common
++    // dimension layout the masked tail is six elements. For every tail width,
++    // stage only the live half values with zero-filled high lanes.
++    alignas(16) uint16_t qbuf[8] = {0, 0, 0, 0, 0, 0, 0, 0};
++    for (size_t k = 0; k < tail; ++k) {
++      qbuf[k] = reinterpret_cast<const uint16_t *>(qp)[k];
++    }
++    __m256 qr = _mm256_cvtph_ps(
++        _mm_load_si128(reinterpret_cast<const __m128i *>(qbuf)));
++#pragma GCC unroll 16
++    for (size_t lane = 0; lane < kLanes; ++lane) {
++      alignas(16) uint16_t mbuf[8] = {0, 0, 0, 0, 0, 0, 0, 0};
++      const Float16 *ml = static_cast<const Float16 *>(m[lane]);
++      const uint16_t *src =
++          reinterpret_cast<const uint16_t *>(ml + offset);
++      for (size_t k = 0; k < tail; ++k) {
++        mbuf[k] = src[k];
++      }
++      __m256 x = _mm256_cvtph_ps(
++          _mm_load_si128(reinterpret_cast<const __m128i *>(mbuf)));
++      acc[lane] = _mm256_fmadd_ps(x, qr, acc[lane]);
++    }
++  }
++  for (size_t lane = 0; lane < kLanes; ++lane) {
++    out[lane] = 1.0f - HorizontalAdd_FP32_V256(acc[lane]);
++  }
++}
++
++template <size_t L>
++void CosineDistanceFp16BatchPadded(const void *const *m, const void *q,
++                                   size_t rem, size_t dim, float *out) {
++  const void *padded[L];
++  for (size_t j = 0; j < rem; ++j) padded[j] = m[j];
++  for (size_t j = rem; j < L; ++j) padded[j] = m[rem - 1];
++  float tmp[L];
++  CosineDistanceFp16BatchAvxN<L>(padded, q, dim, tmp);
++  for (size_t j = 0; j < rem; ++j) out[j] = tmp[j];
++}
++
++void CosineDistanceFp16BatchAvx(const void *const *m, const void *q,
++                                size_t count, size_t dim, float *out) {
++  size_t i = 0;
++  for (; i + 8 <= count; i += 8) {
++    CosineDistanceFp16BatchAvxN<8>(m + i, q, dim, out + i);
++  }
++  const size_t rem = count - i;
++  if (rem >= 5) {
++    CosineDistanceFp16BatchPadded<8>(m + i, q, rem, dim, out + i);
++  } else if (rem >= 3) {
++    CosineDistanceFp16BatchPadded<4>(m + i, q, rem, dim, out + i);
++  } else if (rem == 2) {
++    CosineDistanceFp16BatchAvxN<2>(m + i, q, dim, out + i);
++  } else if (rem == 1) {
++    CosineDistanceFp16BatchPadded<2>(m + i, q, 1, dim, out + i);
++  }
++}
++#endif
++
+ //--------------------------------------------------
+ // Dense
+ //--------------------------------------------------
+--- a/src/ailego/math/inner_product_matrix_fp16_dispatch.cc
++++ b/src/ailego/math/inner_product_matrix_fp16_dispatch.cc
+@@ -13,6 +13,7 @@
+ // limitations under the License.
+ 
+ #include <ailego/internal/cpu_features.h>
++#include "cosine_distance_fp16_batch.h"
+ #include "inner_product_matrix.h"
+ 
+ namespace zvec {
+@@ -29,6 +30,12 @@
+ 
+ #if defined(__AVX__)
+ float InnerProductFp16AVX(const Float16 *lhs, const Float16 *rhs, size_t size);
++#endif
++#if defined(__AVX2__) && defined(__F16C__) && defined(__FMA__)
++void CosineDistanceFp16BatchAvx(const void *const *m, const void *q,
++                                size_t count, size_t dim, float *out);
++#endif
++#if defined(__AVX__)
+ float MinusInnerProductFp16AVX(const Float16 *lhs, const Float16 *rhs,
+                                size_t size);
+ #endif
+@@ -175,5 +182,54 @@
+                                                q_sparse_index, q_sparse_value);
+ }
+ 
++
++//--------------------------------------------------
++// Dense batch helpers
++//--------------------------------------------------
++bool CosineDistanceFp16BatchAvailable() {
++#if defined(__AVX2__) && defined(__F16C__) && defined(__FMA__)
++#if defined(__AVX512FP16__)
++  if (internal::CpuFeatures::static_flags_.AVX512_FP16) {
++    return false;
++  }
++#endif
++#if defined(__AVX512F__)
++  if (internal::CpuFeatures::static_flags_.AVX512F) {
++    return false;
++  }
++#endif
++  return internal::CpuFeatures::static_flags_.AVX;
++#else
++  return false;
++#endif
++}
++
++void CosineDistanceFp16Batch(const void *const *m, const void *q,
++                             size_t count, size_t dim, float *out) {
++  constexpr size_t kExtraDim = sizeof(float) / sizeof(Float16);
++  const Float16 *qf = static_cast<const Float16 *>(q);
++  if (dim < kExtraDim) {
++    for (size_t i = 0; i < count; ++i) {
++      InnerProductMatrix<Float16, 1, 1>::Compute(
++          static_cast<const Float16 *>(m[i]), qf, dim, out + i);
++      out[i] = 1.0f - out[i];
++    }
++    return;
++  }
++  const size_t data_dim = dim - kExtraDim;
++  if (CosineDistanceFp16BatchAvailable()) {
++#if defined(__AVX2__) && defined(__F16C__) && defined(__FMA__)
++    CosineDistanceFp16BatchAvx(m, q, count, data_dim, out);
++    return;
++#endif
++  }
++  for (size_t i = 0; i < count; ++i) {
++    float ip = 0.0f;
++    InnerProductMatrix<Float16, 1, 1>::Compute(
++        static_cast<const Float16 *>(m[i]), qf, data_dim, &ip);
++    out[i] = 1.0f - ip;
++  }
++}
++
+ }  // namespace ailego
+ }  // namespace zvec
