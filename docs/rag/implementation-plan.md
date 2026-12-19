@@ -1,6 +1,6 @@
 # Pipeline v2 — kế hoạch RAG và graph mã nguồn
 
-> **Historical evidence — not current product authority.** This document records earlier RAG research/design or decision context. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and product-wide ADRs in [`docs/decisions/`](../decisions/README.md). Paths/commands/status in this file may describe pre-reset or experimental code and are not current instructions.
+> **Project knowledge — RAG design/research evidence (not standalone canonical specification).** This document records ZVEC-GREP work accumulated during development; it is not obsolete merely because dated. Current canonical contracts are in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../../docs/specifications/README.md), and product-wide [`docs/decisions/`](../../docs/decisions/README.md). Specific proposals/statuses/paths here may be dated or superseded by later decisions/current source; technical rationale, constraints, measurements, and rejected approaches remain project knowledge and may be cited by canonical specs.
 
 **2026-12-13 · Thiết kế đề xuất trên `main@f2fa677a` · Chưa đo trên bản này.**
 [Phạm vi sản phẩm](README.md) · [Spec](11-PRODUCT-ARCHITECTURE-SPEC.md) · [ADR](adr/README.md) · [Pilot HRM2.0](hrm2-pilot.md)

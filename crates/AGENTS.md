@@ -9,15 +9,21 @@ override the root repository policy.
 - This guidance applies to the repository root Rust workspace and its crates.
   The workspace and production crates live at the repository root (`Cargo.toml`,
   `crates/`); `crates/zvec-rust` remains excluded from workspace members.
-- Authoritative product/architecture/engineering knowledge is in root
+- Canonical product/architecture/engineering knowledge is in root
   `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`,
   `docs/specifications/` and `docs/decisions/`; `README.md`, `CONTRIBUTING.md`
-  and `PLAN.md` are operational/status guides subordinate to them. Historical
-  handoffs, plans, architecture discovery, release snapshots and research
-  evidence live under `docs/refactor/`, `docs/archive/`, `docs/rag/`,
-  `docs/release/`, `docs/` dated reports and `research/`; their paths,
-  branches and status statements are historical evidence, not current
-  instructions or product authority.
+  and `PLAN.md` are operational/status guides subordinate to them.
+- Our accumulated **project knowledge** lives under `docs/refactor/`,
+  `docs/rag/`, `docs/release/`, `docs/` dated reports, `docs/archive/v1/`,
+  `docs/archive/workspace-history/`, `research/`, project benchmark
+  suites/evidence, and `native/` rationale. It is not obsolete merely because
+  dated: validity depends on content/source/decisions, and canonical specs cite
+  it for constraints/rationale/evidence. Individual old paths/statuses may be
+  superseded; preserve provenance and do not erase records.
+- **Upstream documentation** (`docs/archive/typescript-legacy/`, upstream
+  benchmark docs/suites, vendored `crates/zvec-rust/README*`, inherited README
+  portions) is separated by location/authority and does not define current
+  product architecture. `docs/README.md` maps all three groups.
 - Do not change production defaults, storage format, zvec pin, dependency lock,
   benchmark authorization, or release policy without explicit authorization.
 
@@ -108,21 +114,20 @@ unpatched crates.io SDK when verifying maintenance or staging paths.
 
 ## Documentation placement
 
-- Canonical product/architecture/engineering: root `PRODUCT.md`,
-  `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, and
-  `docs/decisions/`. Operational/status guides: `README.md`,
-  `CONTRIBUTING.md`, and `PLAN.md` (subordinate to the specifications).
-- Current subsystem/contract/native/verification details:
-  `docs/specifications/`; architecture discovery/task reports:
-  `docs/refactor/`; m4-specific research policy/evidence stays under
-  `research/m4-native/`.
-- Historical RAG research/design and RAG ADRs: `docs/rag/` (superseded for
-  product-wide decisions); release-candidate snapshots: `docs/release/`.
-- Historical handoffs, performance records, upstream audits, pre-reset plans
-  and retired implementations: `docs/archive/` (`workspace-history/`,
-  `v1/`, `typescript-legacy/`). Preserve them as evidence; do not overwrite
-  historical receipts or rely on archived/upstream paths or status as current
-  instructions.
+- Canonical specs: root `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`,
+  `docs/specifications/`, `docs/decisions/`. Operational/status: `README.md`,
+  `CONTRIBUTING.md`, `PLAN.md` (subordinate to specs/source).
+- Project knowledge: `docs/rag/` (RAG constraints/ADRs/evidence),
+  `docs/refactor/` (discovery/reset/task reports), `docs/release/` (dated
+  package/qualification evidence), dated reports under `docs/`, `research/`
+  (including `research/m4-native/`), project benchmark suites/evidence,
+  `native/README.md`/patches, and pre-reset project history
+  (`docs/archive/v1/`, `docs/archive/workspace-history/`). Preserve and cite;
+  evaluate validity by content/source/decisions rather than age alone.
+- Upstream docs: `docs/archive/typescript-legacy/`, upstream benchmark docs
+  suites under `benchmarks/`, vendored dependency docs (`crates/zvec-rust`),
+  inherited portions of the root README. These are provenance/upstream context,
+  not current product authority. See `docs/README.md`.
 - Do not create new root-level handoff files; update the canonical docs above
   and record current verification in the active task report.
 

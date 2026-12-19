@@ -6,8 +6,8 @@ Authority: [`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), and
 ## Current checkpoint
 
 - Repository reset baseline: `1d9b0b93` (qualified architecture/repository reset from `main` at `05ca52797a905092e8f186b86e5477a66624ba94`).
-- Canonical specification baseline: completed in this worktree (product, architecture, engineering, subsystem/contract/native/verification specifications, ADR set, documentation authority reconciliation). No runtime semantics, index format, ranking, embedding defaults, native patches, or release state changed.
-- Evidence: architecture discovery [`docs/refactor/architecture-discovery-20261219.md`](docs/refactor/architecture-discovery-20261219.md), reset report [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md), previous structural diagnostics, and qualification receipts under the task cache. Historical research and release records remain preserved under `docs/rag/`, `docs/release/`, `docs/archive/`, and `research/`.
+- Canonical specification baseline: established at `15d630f9`, then corrected after owner review (dependency kinds, resource ownership, path-specific persistence/recovery, preserved implementation design constraints, and three-group knowledge provenance). No runtime semantics, index format, ranking, embedding defaults, native patches, or release state changed.
+- Evidence: architecture discovery [`docs/refactor/architecture-discovery-20261219.md`](docs/refactor/architecture-discovery-20261219.md), reset report [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md), project knowledge under `docs/rag/`, `docs/release/`, `docs/refactor/`, `research/`, dated reports, and qualification receipts. Upstream documentation/provenance remains separate under the locations mapped in [`docs/README.md`](docs/README.md).
 
 ## Active engineering work: structural refinement
 
@@ -36,11 +36,11 @@ See [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md)
 
 ## Deferred work (requires separate authorization)
 
-- Retrieval/native optimization campaigns and benchmark claims; existing experiments are evidence only.
+- Retrieval/native optimization campaigns and new benchmark claims; existing experiments are project knowledge/evidence, not pending product work.
 - Parser decomposition or alternative semantic frontends beyond integrated production `code-outline`.
 - Flat RAM/graph capability promotion; they remain optional/experimental at baseline status.
 - Public API/schema/index-format changes and release/publish/package rollout.
-- Upstream/legacy migration beyond historical compatibility evidence.
+- Upstream/legacy migration beyond preserved compatibility evidence.
 
 ## Completion criteria for the current phase
 

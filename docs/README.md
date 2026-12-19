@@ -1,49 +1,61 @@
-# Documentation map
+# Documentation and Knowledge Map
 
-## Canonical product knowledge (authoritative)
+This repository keeps three kinds of documentation distinct by origin, location, and authority. They inform each other, but they are not interchangeable.
 
-Start with the root specifications. They define the current product and override upstream documentation, archived notes, old research designs, release snapshots, and dated reports:
+## 1. Knowledge groups
 
-- [`PRODUCT.md`](../PRODUCT.md) — product identity, capabilities, quality requirements, boundaries, and non-goals.
-- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — target architecture, responsibilities, dependency direction, data flow, ownership, lifecycle, persistence, security, and current deviations.
-- [`ENGINEERING.md`](../ENGINEERING.md) — engineering principles, compatibility, resource efficiency, verification, native, and documentation obligations.
-- [`CONTRIBUTING.md`](../CONTRIBUTING.md) — practical build/test/contribution commands and conventions.
-- [`PLAN.md`](../PLAN.md) — current roadmap/status and active refinement scope.
-- [`README.md`](../README.md) — user/operational behavior, builds, packaging, and CLI/MCP usage guide (subordinate to the specifications and current source/tests).
-- [`AGENTS.md`](../AGENTS.md) and [`crates/AGENTS.md`](../crates/AGENTS.md) — repository-scoped operational guidance for agents.
+| Group | What it is | Locations | Authority |
+|---|---|---|---|
+| **Canonical specifications** | Current normative product, architecture, engineering, subsystem, contract, and product-wide decision definitions for ZVEC-GREP | Root [`PRODUCT.md`](../PRODUCT.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`ENGINEERING.md`](../ENGINEERING.md); [`specifications/`](specifications/README.md); product-wide [`decisions/`](decisions/README.md); operational contracts in [`README.md`](../README.md)/[`CONTRIBUTING.md`](../CONTRIBUTING.md)/[`PLAN.md`](../PLAN.md) | Normative for target/contracts. Canonical specs inherit and cite project knowledge for rationale/evidence rather than replacing it. |
+| **Project knowledge** | Technical knowledge accumulated while developing ZVEC-GREP: design rationale, algorithms, architecture decisions, RAG research, benchmark/evaluation evidence, optimization constraints, rejected approaches, native/patch rationale, handoffs, qualification records | [`rag/`](rag/), [`refactor/`](refactor/), [`release/`](release/), dated reports directly under `docs/`, [`archive/v1/`](archive/v1/), [`archive/workspace-history/`](archive/workspace-history/), [`research/`](../research/), project benchmark suites/evidence under `benchmarks/` (`harness-v2`, `rag-impact`, `retrieval-evidence`, `recover-rag-evidence`, `discovery-selection`, …), [`native/README.md`](../native/README.md) and patch/provenance records | Evidence and engineering knowledge, not automatically obsolete by age. Validity is judged by content, current source/tests, and established decisions. Some proposals/status/paths are dated/superseded; rationale, constraints, rejected paths, measurements, and provenance remain valuable and are cited by canonical specs. Does not override canonical specs on current contracts. |
+| **Upstream documentation** | Material inherited from original ZVEC-GREP repositories or upstream dependencies | [`archive/typescript-legacy/`](archive/typescript-legacy/) (upstream TypeScript product archive); upstream benchmark docs/suites introduced before the project fork (`benchmarks/README.md`, `README_CN.md`, `shared`, `browse-comp-plus`, `swe-qa-bench`, `zg-retrieval`); vendored dependency docs (e.g. [`crates/zvec-rust/README.md`](../crates/zvec-rust/README.md)); upstream links/context in mixed docs | Upstream provenance/context only, not current product authority or project knowledge. Factual dependency/API information can matter where our code still integrates it and has not changed it; verify against vendored code/current source. |
 
-## Source-of-truth matrix
+**Mixed documents** preserve provenance and distinguish applicable parts:
 
-| Question | Authoritative source |
+- Root [`README.md`](../README.md) is the operational/user guide evolved from the upstream Rust README plus our project behavior/build/packaging additions. Current operational statements are verified against canonical specs/current source; inherited upstream links/branding/benchmark/community context does not define product architecture.
+- [`benchmarks/`](../benchmarks/) contains both upstream-inherited suites/docs and project-added benchmark/evidence suites; the child directory indicates ownership/provenance as listed above.
+- [`compat/`](../compat/) contains the machine-readable compatibility contract/fixtures inherited from the TypeScript-oracle era and used by current tests; it is compatibility evidence, not architectural authority.
+- `native/` contains our pinned/patch build knowledge; `crates/zvec-rust/` is vendored upstream dependency code/docs whose docs are upstream material and whose behavior is modified only by our patch stack when selected.
+
+Do not mechanically classify old ZVEC-GREP documents as obsolete. Prefer preserving technical rationale/evidence and marking specific superseded claims/statuses. Do not create parallel copies of evidence or delete upstream/project provenance.
+
+## 2. Authority and conflict resolution
+
+1. **Canonical specifications** define target architecture, product contracts, ownership, and engineering obligations.
+2. **Current Rust source/tests** define AS-IS implemented behavior. Differences from target are debt/corrections tracked in [`specifications/alignment-plan.md`](specifications/alignment-plan.md), not silently assumed to be target behavior.
+3. **Project knowledge** supplies rationale, measurements, rejected alternatives, and implementation constraints. Cite it rather than copying entire research histories; if current source/specs contradict a dated proposal, the dated proposal's status is limited, but its validated technical lessons remain available.
+4. **Upstream documentation** never overrides current product specs. It may explain upstream code/dependency APIs or original benchmark methodology where still relevant.
+
+## 3. Canonical specification index
+
+- [`PRODUCT.md`](../PRODUCT.md) — product identity, capabilities, quality requirements, boundaries, non-goals.
+- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — dependency kinds, ownership, state/resource relations, execution paths, persistence/publication/recovery by path, security/native, preserved design constraints, TO-BE deviations.
+- [`ENGINEERING.md`](../ENGINEERING.md) — engineering principles, compatibility, resource efficiency, verification, native, documentation provenance/hygiene.
+- [`specifications/README.md`](specifications/README.md) — subsystem index and reading order:
+  - workspace/config/authorization; indexing/storage; extraction/code-outline; retrieval/context/RAG; models/artifacts; interfaces/daemon/installer; observability/host integration;
+  - [`contracts.md`](specifications/contracts.md); [`native.md`](specifications/native.md); [`verification.md`](specifications/verification.md); [`alignment-plan.md`](specifications/alignment-plan.md).
+- [`decisions/README.md`](decisions/README.md) — product-wide ADRs 0001–0009 (including knowledge provenance).
+- [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`PLAN.md`](../PLAN.md), [`AGENTS.md`](../AGENTS.md), [`crates/AGENTS.md`](../crates/AGENTS.md) — practical workflow, current status/roadmap, and scoped agent guidance.
+
+## 4. Project knowledge starting points
+
+| Area | Records |
 |---|---|
-| What is the product/promise/boundary/non-goal? | [`PRODUCT.md`](../PRODUCT.md) |
-| How is it structured; what owns what; allowed dependencies/data flow/lifecycle/security? | [`ARCHITECTURE.md`](../ARCHITECTURE.md) and subsystem specs |
-| How must changes be engineered, verified, instrumented, and documented? | [`ENGINEERING.md`](../ENGINEERING.md), [`specifications/verification.md`](specifications/verification.md), practical commands in [`CONTRIBUTING.md`](../CONTRIBUTING.md) |
-| What is the exact contract of a subsystem or boundary? | Relevant file under [`specifications/`](specifications/README.md) |
-| Why was a durable architecture choice made? | Product-wide ADR under [`decisions/`](decisions/README.md); historical RAG ADRs under [`rag/adr/`](rag/adr/README.md) are research history only |
-| What is being worked on now and what is known debt? | [`PLAN.md`](../PLAN.md), [`specifications/alignment-plan.md`](specifications/alignment-plan.md) and current source/tests |
-| How do I operate/build/package/use CLI/MCP? | [`README.md`](../README.md) (subordinate to specs/source) |
-| What was researched, measured, archived, or released in the past? | `docs/archive/`, `docs/rag/`, `docs/release/`, `docs/refactor/`, dated reports, `research/`, `benchmarks/` — evidence only |
+| RAG design/constraints/rejected options | [`rag/README.md`](rag/README.md), [`rag/adr/`](rag/adr/README.md), [`rag/results`](rag/RESULTS-SUMMARY-20261129.md), selector/pipeline audits |
+| Architecture/reset discovery & decisions | [`refactor/`](refactor/), [`architecture-reset-20261219.md`](architecture-reset-20261219.md) |
+| Release/package qualification evidence | [`release/`](release/) (dated package/readiness/benchmark records; current status is in `PLAN.md`) |
+| Retrieval/index/native/embedding evaluations | Dated reports under `docs/` (E3–E8, native write/FTS/HNSW/allocation audits, RAG evidence benchmarks) and [`research/`](../research/) |
+| Pre-reset project history | [`archive/v1/`](archive/v1/), [`archive/workspace-history/`](archive/workspace-history/) |
+| Project benchmark suites/evidence | `benchmarks/harness-v2`, `rag-impact`, `recover-rag-evidence`, `retrieval-evidence`, `discovery-selection` |
+| Native patch/build rationale | [`native/README.md`](../native/README.md), [`native/patches/`](../native/patches/), [`specifications/native.md`](specifications/native.md) |
 
-## Detailed specifications
+For source-verified constraints that structural refactors must not accidentally discard, start with `ARCHITECTURE.md` section 9 and each subsystem's "Design constraints and preserved simplifications" section. Evidence citations point back to project knowledge above.
 
-- [`specifications/README.md`](specifications/README.md) — reading order and scope.
-- [`specifications/subsystems/`](specifications/subsystems/) — workspace/config/authorization, indexing/storage, extraction, retrieval/context/RAG, models/artifacts, interfaces/daemon.
-- [`specifications/contracts.md`](specifications/contracts.md) — cross-subsystem API, error, persistence, protocol, cancellation, security, compatibility, and observability contracts.
-- [`specifications/native.md`](specifications/native.md) — pinned zvec/native/model SDK boundary and qualification.
-- [`specifications/verification.md`](specifications/verification.md) — verification matrix and performance/resource evidence protocol.
-- [`specifications/alignment-plan.md`](specifications/alignment-plan.md) — AS-IS/TO-BE reconciliation ledger, deslop-please disposition rules, and safety boundaries.
+## 5. Upstream documentation locations
 
-## Product-wide decisions
+- Original TypeScript implementation/docs archive: [`archive/typescript-legacy/`](archive/typescript-legacy/) (upstream product docs/capture scripts; pre-reset Rust/workspace notes within are our archival edits, not upstream).
+- Upstream-inherited benchmark docs/suites: root `benchmarks/README.md`/`README_CN.md`, `benchmarks/shared`, `benchmarks/browse-comp-plus`, `benchmarks/swe-qa-bench`, `benchmarks/zg-retrieval`.
+- Vendored dependency documentation: `crates/zvec-rust/README*.md` and upstream comments/licenses in dependency crates.
+- Upstream SDK/API references and website links quoted in mixed docs; upstream patches originate from `native/zvec-pin.txt` and are applied/tracked by project `native/patches/`.
 
-- [`decisions/README.md`](decisions/README.md) — architecture decision records 0001–0009 for implementation language/monolith, retrieval path separation, API/boundaries, index ownership/publication/recovery, code-outline, native pin/optional capabilities, models/authorization, daemon/interfaces, and canonical knowledge authority.
-
-## Historical evidence (preserved, non-authoritative)
-
-- [`archive/`](archive/) — retired TypeScript implementation, v1 artifacts, and pre-reset workspace/history handoffs.
-- [`refactor/`](refactor/) — dated architecture discovery, reset planning, and earlier refactor checkpoints. [`architecture-reset-20261219.md`](architecture-reset-20261219.md) records reset qualifications/rollback evidence.
-- [`rag/`](rag/) — dated RAG research, design proposals, experiment reports, pipeline handoffs, and historical RAG ADRs. Superseded for product decisions by root specs/`decisions/`; paths may refer to pre-reset layout.
-- [`release/`](release/) — historical release-candidate package/qualification records (not current release status).
-- Dated reports/diagnostic files at this directory level and under `research/`/`benchmarks/` — performance, investigation, and benchmark evidence. Do not derive current product requirements from them.
-
-Historical material is kept for provenance and auditability. Where it conflicts with current Rust source/tests or canonical specifications, current source/specifications govern.
+These remain in place where package/tool/test paths require them; their provenance/authority is separated by the notices above and at the relevant document entry points.

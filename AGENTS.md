@@ -16,12 +16,13 @@ Follow the active user request, its stated requirements, and the repository's es
 
 When instructions conflict, preserve higher-priority safety and correctness requirements and make the conflict explicit. Do not silently reinterpret contracts.
 
-### Repository knowledge authority
+### Repository knowledge authority and provenance
 
-- Authoritative current product/architecture/engineering knowledge is in `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, and product-wide ADRs in `docs/decisions/`. Current Rust source/tests define implemented behavior; specifications distinguish target invariants and known TO-BE deviations (`docs/specifications/alignment-plan.md`).
-- `README.md`, `CONTRIBUTING.md`, and `PLAN.md` are practical operational/status guides subordinate to those specifications.
-- Historical research, experiments, release snapshots, archived implementations, upstream material, and old handoffs under `docs/rag/`, `docs/release/`, `docs/archive/`, `docs/refactor/`, `research/`, and dated reports are preserved evidence, not current product authority. Do not derive architecture/requirements from them or let them override current specs/source.
-- Update the relevant authoritative specification or ADR when behavior, ownership, persisted contracts, or durable engineering decisions change. Do not legitimize accidental implementation details by editing specs without an intentional decision.
+- Current canonical knowledge is in `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, and product-wide ADRs in `docs/decisions/`. Current Rust source/tests define implemented AS-IS behavior; specs distinguish target invariants and known TO-BE deviations (`docs/specifications/alignment-plan.md`).
+- Project knowledge is our accumulated design/research/benchmark/decision/qualification knowledge (`docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1/`, `docs/archive/workspace-history/`, `research/`, project benchmark suites/evidence, native rationale). Do not treat it as obsolete by age or discard it; it is valid by content/source/decisions, cited for constraints/rationale, and does not override current canonical contracts when superseded.
+- Upstream documentation (original TypeScript archive under `docs/archive/typescript-legacy/`, upstream benchmark suites/docs under `benchmarks/`, vendored dependency docs such as `crates/zvec-rust/README*`, inherited portions of mixed root README) preserves upstream provenance/facts only; it does not define current product architecture. Mixed documents must keep provenance/applicability clear.
+- `docs/README.md` is the canonical origin/location/authority map. `README.md`, `CONTRIBUTING.md`, and `PLAN.md` are operational/status guides subordinate to canonical specs/source.
+- Update the relevant canonical specification/ADR when behavior, ownership, persisted contracts, or durable decisions change, citing project knowledge for rationale instead of copying whole histories. Do not legitimize accidental implementation details or modify evidence to erase provenance.
 
 ## 2. Task scope and delegated autonomy
 

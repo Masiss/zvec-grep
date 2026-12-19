@@ -58,6 +58,13 @@ Convert selected workspace files into bounded, source-addressable text/Markdown/
 - Cancellation → stop between files/chunks/declarations, return no partially published state (indexing owns staging rollback).
 - Internal extraction invariant violation (e.g., range outside source) is treated as an implementation error and surfaced, not silently clamped into wrong evidence.
 
+## Design constraints and preserved simplifications
+
+- Production structural metadata has one frontend (`code-outline` crate) and one extraction owner; parser decomposition/alternative semantic frontends remain rejected research, not fallback production paths (`docs/refactor/architecture-discovery-20261219.md`, reset report).
+- Preserve source-addressable bounded chunks, declaration metadata reuse for symbol retrieval, deterministic plain-text fallback, and per-file failure containment. Do not add per-surface parsers or reparse stored symbols on query.
+- Preserve streaming/bounded extraction and token-density detection semantics across UTF-16 windows; avoid materializing duplicate full-file copies or adding unbounded chunk/outline buffers without measured need.
+- Markdown/code/plain dispatch and language metadata stay in extraction/format ownership; callers consume extracted entities rather than re-deriving format/outline rules.
+
 ## Verification requirements
 
 - Fixture tests for every supported code language and Markdown: declarations, scope/signature/docs/visibility, language mapping, outline rendering, and plain-text fallback cases.

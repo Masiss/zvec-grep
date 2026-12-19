@@ -1,25 +1,27 @@
-# ADR 0009: Canonical product knowledge and historical evidence separation
+# ADR 0009: Canonical product knowledge and provenance separation
 
-- Status: Accepted (2026-12-19)
+- Status: Accepted (2026-12-19; refined after owner review)
 - Scope: documentation, knowledge management, engineering decisions
 
 ## Context
 
-Inherited upstream documentation, archived implementation notes, historical RAG architecture specs, release snapshots, benchmark reports, and handoffs coexisted with current Rust code. They contained stale paths/status and could be mistaken for current authority, causing agents/engineers to derive decisions from obsolete sources.
+Inherited upstream documentation, accumulated project research/design/benchmarks, and the new canonical specifications coexisted with stale paths/status and differing authority. A blanket "old = obsolete" rule would discard valuable project rationale/measurements; treating upstream material as product authority would let inherited docs override the Rust-native product.
 
 ## Decision
 
-- Authoritative current knowledge lives in `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, and product-wide ADRs in `docs/decisions/`, supported by current Rust source/tests.
-- Historical material under `docs/archive/`, `docs/rag/`, `docs/release/`, `docs/refactor/` dated reports, `research/`, and archived workspace history is preserved as evidence with no product authority. Upstream documentation describes upstream, not this product.
-- Product-wide ADRs are distinct from historical RAG ADRs (`docs/rag/adr/`) and research decisions. When old material conflicts, current specs/source govern; conflicts are documented rather than silently choosing the convenient version.
-- Specifications distinguish AS-IS, target invariants, and TO-BE corrections (see `alignment-plan.md`). Update authority docs/ADRs with behavior/ownership changes; do not rewrite historical evidence to pretend past plans were implemented.
+- Maintain three distinct groups by origin/location/authority (mapped in `docs/README.md`):
+  1. **Canonical specifications:** `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, product-wide `docs/decisions/`.
+  2. **Project knowledge:** our accumulated design/research/benchmark/decision/qualification knowledge (`docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1/`, `docs/archive/workspace-history/`, `research/`, project benchmark suites/evidence, native rationale). It is not automatically obsolete or historical by age; validity depends on content/current source/established decisions. Canonical specs inherit/cite its rationale, constraints, evidence, and rejected approaches.
+  3. **Upstream documentation:** original TypeScript archive (`docs/archive/typescript-legacy/`), inherited upstream benchmark docs/suites, vendored dependency docs (`crates/zvec-rust`), and upstream portions of mixed docs/README. Preserve provenance; it does not define current product architecture, though factual dependency/API behavior matters where integrated unchanged.
+- Mixed documents preserve provenance and mark applicable/current parts. Do not create parallel copies, delete evidence, or mechanically classify older ZVEC-GREP docs as obsolete.
+- Specifications distinguish canonical target/contracts from AS-IS source/tests and TO-BE corrections (`alignment-plan.md`). Individual superseded claims/statuses are marked/limited without discarding technical lessons.
 
 ## Alternatives considered
 
-- Treat upstream/old research docs as authority: rejected, contradicts independent Rust-native product and causes stale decisions.
-- Delete historical evidence: rejected, loses provenance, benchmarks, rejected approaches, and auditability.
-- Keep undifferentiated docs tree: rejected, continued ambiguity for engineers/agents.
+- Treat all inherited/old docs as obsolete: rejected, loses rationale, constraints, benchmarks, rejected approaches, and auditability.
+- Treat upstream/old project docs as authority: rejected, contradicts current Rust-native product/decisions and causes stale decisions.
+- Copy research history into canonical specs: rejected, creates duplication and authority confusion; cite project knowledge for depth instead.
 
 ## Consequences / verification
 
-`docs/README.md` maps canonical vs evidence sources; legacy/spec conflicts are marked superseded/scope-limited. Documentation changes verify links/commands and avoid claiming unperformed implementation/qualification.
+`docs/README.md` maps groups/locations/authority and mixed-document provenance. Canonical specs cite project knowledge for design constraints; project evidence is preserved; upstream docs remain clearly scoped. Documentation changes verify links/provenance and avoid claiming unperformed implementation/qualification.

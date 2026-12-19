@@ -1,3 +1,4 @@
+<!-- provenance: upstream documentation inherited from the original repository; not current project architecture authority. Project benchmark suites/evidence are separately documented under benchmarks/harness-v2, rag-impact, recover-rag-evidence, retrieval-evidence, discovery-selection. Canonical specs: PRODUCT.md, ARCHITECTURE.md, docs/specifications/; map: docs/README.md. -->
 <p align="right">
   <a href="./README.md">English</a> | 中文
 </p>

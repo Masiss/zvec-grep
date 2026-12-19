@@ -87,6 +87,13 @@ Expose the engine's typed operations through user and agent interfaces while cen
 - Client disconnect/shutdown → cancel unowned work, release session/runtime resources, keep persisted state consistent.
 - Installer migration failure → leave existing package/runtime usable, report details; never delete unrelated agent configuration.
 
+## Design constraints and preserved simplifications
+
+- Engine writer admission remains cross-process source of truth; daemon scheduler lanes/dedupe/watcher coalescing reduce duplicate work but do not replace workspace locks or create a second writer authority. One active daemon instance per user state location coordinates daemon processes; direct CLI/MCP still compete through engine locks.
+- Preserve scheduler/execution-model placement constraints rather than moving blocking work/spawning based on intuition; project knowledge [`docs/execution-model-20261210.md`](../../../docs/execution-model-20261210.md) and [`docs/daemon-job-state-20261210.md`](../../../docs/daemon-job-state-20261210.md). Terminal job state/progress/result must be published consistently, never derived from stale transition fields.
+- Do not merge distinct job/runtime/workspace/model locks or remove watcher decision/event coalescing/borrow sessions unless equivalence is proven. MCP/daemon/CLI remain adapters; shared query/path/config behavior moves to engine ownership instead of new DTO/common layers.
+- Keep installer/setup migrations bounded/idempotent and independent from daemon/model/index startup; preserve user config on failure/opt-out and avoid destructive launcher rewrites.
+
 ## Verification requirements
 
 - CLI parsing/output/exit-code tests for direct/server parity, machine-readable schemas, cancellation/progress, and error mappings.

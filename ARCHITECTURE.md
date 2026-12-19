@@ -1,34 +1,34 @@
 # ZVEC-GREP Architecture Specification
 
-Status: **authoritative architecture specification** (2026-12-19).
-Authority: this document defines the target architecture and binding invariants for the Rust-native product described in [`PRODUCT.md`](PRODUCT.md). Engineering obligations are in [`ENGINEERING.md`](ENGINEERING.md). Subsystem details are in [`docs/specifications/`](docs/specifications/README.md).
+Status: **authoritative architecture specification** (2026-12-19, corrected after owner review).
+Authority: this document defines target architecture and binding invariants for the Rust-native product in [`PRODUCT.md`](PRODUCT.md). Engineering obligations are in [`ENGINEERING.md`](ENGINEERING.md). Subsystem details are in [`docs/specifications/`](docs/specifications/README.md). Project knowledge and upstream material are classified and linked in [`docs/README.md`](docs/README.md).
 
 ## 1. Scope and interpretation
 
-The repository is an engine-centered **modular monolith**. One engine library owns retrieval semantics, indexing, persistence coordination, models, authorization, and recovery. User-facing surfaces (CLI, daemon, MCP, host integration) adapt inputs and outputs; they do not implement competing retrieval or storage paths.
+ZVEC-GREP is an engine-centered **modular monolith**. One engine library owns retrieval semantics, indexing orchestration, ownership coordination, persistence policy, models, authorization, and recovery. CLI, daemon, MCP, and host integration adapt inputs/outputs; they do not implement competing retrieval or storage engines.
 
 This document distinguishes:
 
-- **AS-IS**: what the current source implements at this checkpoint.
-- **Target invariants**: rules all implementation must satisfy going forward.
-- **TO-BE corrections**: known deviations scheduled in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md). Until corrected, existing behavior is preserved, not silently reinterpreted.
-
-Crate names and module paths in this document describe current ownership. Moving logic between modules inside the engine or removing a redundant dependency is preferred over adding new crates, traits, DTO layers, or abstract services.
+- **AS-IS**: current source/tests at the documentation checkpoint.
+- **Target invariants**: rules the architecture and future changes must preserve.
+- **TO-BE corrections**: known structural debt scheduled in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md). Existing behavior is preserved until corrected explicitly.
+- **Project knowledge**: our accumulated design rationale, research, benchmarks, decisions, and technical evidence (see [`docs/README.md`](docs/README.md)). Canonical specifications inherit and cite it; it is not discarded merely because it predates the 2026-12 specification reset.
+- **Upstream documentation**: material inherited from upstream ZVEC-GREP or dependencies. It describes upstream context/dependencies, not authority over this product, except dependency behavior that our code actually integrates and has not changed.
 
 ## 2. Architecture stance
 
-1. **Engine-centered ownership.** `ZvecGrep` is the typed application boundary. Indexing, retrieval, context assembly, configuration, authorization, model management, and lifecycle services live behind it.
-2. **Two distinct retrieval paths.** Direct lexical search and indexed retrieval remain separate mechanisms with separate cost/availability properties. They may share pure primitives (file matching, text ranges, formatting), not an execution pipeline.
-3. **Explicit boundary adapters only.** Keep boundaries that carry real value: native FFI, daemon protocol, MCP schemas, CLI rendering, and host-native integration. Do not create generic adapter frameworks around in-process calls.
-4. **State follows the component that mutates it.** Workspace index state has one writer owner; readers use snapshots/sessions; model runtimes are owned by a runtime manager; daemon job/watch state is owned by the daemon.
-5. **Dependency direction is one-way.** Public API and protocol types may flow upward to surfaces; policy and mutation logic stay in the engine or the owning subsystem. No cycles across modules or crates.
-6. **Storage is an implementation detail.** Retrieval and indexing speak engine domain types. Native index calls, SQLite sidecars, row encoding, leases, and FP16 vector layout stay behind storage modules.
-7. **Fail explicitly, publish atomically.** Readers never observe partial publication. Missing/stale/unsupported state is surfaced as a typed condition or documented recovery path.
-8. **No speculative abstractions.** Merge artificially separated responsibilities and move logic to its real owner rather than adding getters, wrapper types, traits, helper modules, or crates to satisfy static analysis.
+1. **Engine-centered ownership.** `ZvecGrep` is the typed application boundary. Indexing, retrieval, context/RAG, configuration, authorization, model management, ownership/admission, and lifecycle services live behind it.
+2. **Two distinct retrieval paths.** Direct lexical search and indexed retrieval remain separate mechanisms with distinct cost/availability properties. They may share pure primitives (file matching, path/range normalization, evidence formatting), not execution pipelines.
+3. **Real boundaries only.** Keep boundaries that carry actual value: native FFI, on-disk formats, daemon wire protocol, MCP schemas, CLI rendering, host integration. Do not add generic in-process adapter layers, duplicate DTOs, conversion layers, wrappers/getters, or common/shared modules merely to satisfy dependency or static-analysis graphs.
+4. **State follows its owner.** Workspace identity/layout, writer admission, native handles, reader leases, model runtime leases, artifact caches, configuration/authorization state, and daemon jobs are distinct resources with explicit owners and lifetimes. One unified writer *owner* coordinates workspace mutation; it does not collapse all locks, leases, or sessions into one object.
+5. **Dependency direction is about architecture, not just imports.** Distinguish crate dependencies, architectural dependencies, and internal module coupling (section 3.3). Prevent reverse architectural dependencies, orchestration/policy/ownership cycles, and leaked internals. Do not treat every internal data-type cycle or static-analysis metric as an architectural defect.
+6. **Storage is an implementation detail.** Retrieval/indexing speak engine domain/service contracts. Native calls, sidecar rows, row encoding, locks, and FP16 vector layout stay behind storage/model adapters.
+7. **Silence is not a guarantee.** Define persistence/publication/recovery guarantees per execution path. Full rebuild publication and in-place incremental mutation have different mechanics and failure behavior.
+8. **No speculative abstraction or optimization.** Prefer moving logic to its real owner, deleting redundant state/work, and reusing proven paths over adding layers. Preserve implementation design constraints and removed unnecessary work recorded in section 9 and [`alignment-plan.md`](docs/specifications/alignment-plan.md).
 
 ## 3. System decomposition
 
-### 3.1 Workspace and execution topology
+### 3.1 Runtime topology
 
 ```
                    ┌──────────────────────────────┐
@@ -64,175 +64,236 @@ Crate names and module paths in this document describe current ownership. Moving
                  └───────────┘   └────────┘ └──────────┘ └─────────────┘
 ```
 
-The resident topology is a local loopback daemon that owns workspace runtimes and job schedulers, or short-lived CLI/MCP processes that use the engine directly where no resident state is needed. Both paths execute the same engine operations.
+Resident mode uses one local loopback daemon to share workspace runtimes, watchers, jobs, and model/index residency. Direct CLI/MCP runs use the engine directly where resident state is not needed. Both execute the same engine operations and workspace admission rules.
 
-### 3.2 Crate and module ownership (AS-IS ownership)
+### 3.2 Crate and module ownership
 
 | Owner | Responsibility | Must not own |
 |---|---|---|
-| `zg` | Binary entry, mode selection, process wiring, signal/shutdown glue | retrieval/index logic, CLI rendering details |
+| `zg` | Binary entry, mode selection, process wiring, signal/shutdown glue | retrieval/index logic or rendering details |
 | `zg-cli` | Argument parsing, direct/server dispatch, terminal/JSON rendering, installer/MCP setup commands, prompts | index storage, retrieval algorithms, model execution, daemon policy |
-| `zg-daemon` | Loopback server, workspace runtime registry, watcher/job scheduler, client protocol connection, MCP stream hosting, authorization UI endpoints | duplicate retrieval/ranking/index logic, independent configuration semantics |
-| `zg-daemon-protocol` | Daemon request/reply/event wire types, framing/version negotiation, serialization | server lifecycle, retrieval behavior |
-| `zg-transport-mcp` | MCP tool schemas, stdio/HTTP session framing, mapping tool calls to engine/daemon operations, progress/elicitation bridges | CLI command execution, filesystem/index access, ranking |
-| `zg-engine` | Typed public API, authorization/config domain, indexing orchestration, extraction, lexical/indexed retrieval, context assembly, RAG orchestration, model catalog/artifacts/runtime leases, index session/recovery, storage abstraction | CLI formatting, daemon HTTP transport, MCP schemas |
-| `zg-observability` | Redaction, sanitization, tracing/log formatting primitives shared by surfaces | engine policy or lifecycle ownership |
-| `zg-host-native` | Host process/file native integration primitives | retrieval semantics |
-| `zvec-rust` | Native index binding and storage protocol mapping | workspace policy, engine types |
-| `zg-zvec-fp16` | FP16 vector representation/conversion used by storage and model code | model lifecycle |
-| `zg-llama-native` | Optional llama.cpp native loading/bridge | semantic ranking or model selection policy |
+| `zg-daemon` | Loopback server, workspace runtime registry, watcher/job scheduler, MCP stream hosting, authorization UI endpoints, daemon lifecycle | duplicate retrieval/index/config semantics |
+| `zg-daemon-protocol` | Daemon request/reply/event wire types, framing/version negotiation | server lifecycle or retrieval behavior |
+| `zg-transport-mcp` | MCP tool schemas, stdio/HTTP session plumbing, translation to engine/daemon operations, progress/consent bridges | CLI command execution or direct filesystem/index access |
+| `zg-engine` | `ZvecGrep` API, domain/config/auth, indexing coordination, extraction, retrieval/context/RAG, models, storage/session recovery | CLI formatting, HTTP transport, MCP schemas |
+| `zg-observability` | Shared redaction/sanitization and logging primitives | engine policy/lifecycle ownership |
+| `zg-host-native` | Host filesystem/process native primitives | retrieval semantics |
+| `zvec-rust` (vendored, outside workspace members) | Native zvec binding/storage protocol mapping | workspace policy or engine types |
+| `zg-zvec-fp16` | FP16 vector representation/conversion | model lifecycle |
+| `zg-llama-native` | Optional llama.cpp native bridge | model selection or ranking |
 | `code-outline` (external production crate) | Language frontend returning declarations/outline facts | indexing, chunking, storage, retrieval |
 | `zg-testkit` / `zg-engine-macros` | Test support and internal compile-time helpers | production policy |
 
-`models` (model catalog, artifact cache/verification, runtime manager), `authorization`, `config`, `storage`, `extraction`, `pipelines/indexing`, and `pipelines/indexed_search` are private engine modules. `api` exposes typed request/result contracts; `ZvecGrep` is the orchestration entry point. A crate or surface that needs behavior currently inside another crate must move the concrete implementation to its proper owner, not export engine internals or add a pass-through module.
+`models`, `authorization`, `config`, `storage`, `extraction`, `pipelines/indexing`, and `pipelines/indexed_search` are private engine modules. `api` exposes typed boundary data; orchestration remains in `ZvecGrep` services.
 
-### 3.3 Dependency direction rules
+### 3.3 Dependency kinds and direction rules
 
-Allowed target directions (a dependency means compile-time crate dependency, not a call across a process boundary):
+**Crate compile-time dependency** (Cargo manifests/public exports):
 
-- `zg` → `zg-cli`, `zg-daemon`, `zg-daemon-protocol`, `zg-engine`, `zg-observability`.
-- `zg-cli` → `zg-engine` (public API), `zg-daemon-protocol`, `zg-observability`. It must not depend on daemon server internals.
-- `zg-daemon` → `zg-engine`, `zg-daemon-protocol`, `zg-transport-mcp`, `zg-host-native`, `zg-observability`.
-- `zg-transport-mcp` → `zg-engine`, `zg-daemon-protocol`, `zg-observability`; **not** `zg-cli` (TO-BE correction: shared MCP setup values move to their proper owner).
-- `zg-daemon-protocol` → public `zg-engine` API types only; it does not reach private modules.
-- `zg-engine` → `zvec-rust`, `zg-zvec-fp16`, `zg-host-native`, `zg-llama-native`, `zg-observability`, external production extraction/model libraries.
-- Leaf infrastructure crates (`zg-observability`, `zg-host-native`, `zg-zvec-fp16`, `zg-llama-native`, `zvec-rust`) must not depend on `zg-engine`.
-- Within `zg-engine`, the dependency direction is: `api` → orchestration/services → domain/pipelines/extraction/models → storage/native adapters → pure utilities. Lower layers never import `api` or surface crates. `api` is the only public module surface; internal modules stay `pub(crate)` unless a real cross-module ownership boundary requires otherwise.
+- Allowed directions follow the topology: `zg` → `zg-cli`/`zg-daemon`/`zg-daemon-protocol`/`zg-engine`/`zg-observability`; `zg-cli` → `zg-engine` public API + protocol/observability; `zg-daemon` → engine/protocol/MCP/host-native/observability; `zg-transport-mcp` → engine/protocol/observability (not `zg-cli`; TO-BE correction); `zg-daemon-protocol` → public engine boundary types only.
+- `zg-engine` → storage/model/native/observability dependencies; leaf crates (`zg-observability`, `zg-host-native`, `zg-zvec-fp16`, `zg-llama-native`, `zvec-rust`) never depend on engine or surfaces.
+- Eliminating crate edges must not create duplicate DTOs, mirror layers, or a generic "common" crate. If MCP and CLI both need a query/path/config rule, it belongs to the engine/domain owner that defines the semantics; rendering stays with the surface.
 
-Module cycles are defects unless they express a genuinely shared data type in the domain layer (for example, a domain enum used by two sibling modules), in which case the shared type belongs in the lower domain module, not in an orchestration module. Runtime callbacks are not a license to form a policy cycle; move the orchestration decision to one owner.
+**Architectural dependency** (who calls whom, who may read/mutate state, which policy/I/O/side effects flow):
+
+- Direction is from boundary consumers toward engine services, and from orchestration/policy toward domain primitives, storage, models, and native adapters. Lower layers must not depend upward on API orchestration, CLI/MCP schemas, daemon jobs, or policy owned above them.
+- No reverse dependency of storage/models/extraction on indexing orchestration or transports; no transport implementing policy/locks/retrieval; no policy cycle between config/authorization/models/indexing/query. One owner owns each policy decision and state transition.
+- Cross-subsystem calls should pass the owning domain/service contract directly. Do not introduce parallel internal request/response DTO/conversion layers between in-process engine modules when they can share the owning typed contract. Wire/schema DTOs exist only where serialization/versioning across a process/protocol boundary requires them.
+
+**Internal module/subsystem coupling** (imports/function calls inside `zg-engine`):
+
+- Not every module cycle is forbidden. Two modules may reference a shared domain/evidence/options type, or mutually recursive pure data/parser helpers may be organized around one owner. Shared data should live in the owning domain module rather than being duplicated.
+- A cycle is an architectural defect when it inverts policy/ownership/orchestration, hides mutation/locks/admission, makes cleanup/lifecycle ambiguous, forces exports solely to break imports, or couples an orchestration service to a lower layer's callback. Resolve those by relocating the policy/state or moving shared data to the owner.
+- API modules are boundary contracts, not an orchestration hub; orchestration services should not become a dependency of domain/storage logic, and API types must not be imported merely to reuse an unrelated domain type.
+
+These rules prioritize ownership and one-way policy flow over graph purity. Genuine shared data coupling and transport/API boundaries are documented rather than "fixed" with duplicate wrappers.
 
 ## 4. Execution paths and data flow
 
 ### 4.1 Direct lexical search
 
-1. CLI/daemon validates options and resolves workspace/scan scope.
-2. File selection and scan rules produce deterministic file traversal/filtering.
-3. Lexical search executes directly over files using embedded search primitives.
-4. Results are normalized into typed evidence/match records with path, line, range, preview, and truncation metadata; renderers format them.
-5. No index lock, no model initialization, no embedding, and no daemon dependency is required.
+Options → workspace/file scope resolution → direct source search using embedded lexical primitives → normalized match/evidence records (path, range/line, preview, truncation) → renderer. No index writer/admission lock, no model init, no daemon requirement, no embedding.
 
-Direct lexical search may use shared pure helpers for path normalization, file types, source ranges, and rendering. It must not call indexed retrieval or mutate index state.
+Shared pure helpers cover file selection/types, path/range normalization, and evidence display fields. Direct search never calls indexed retrieval or mutates workspace state.
 
-### 4.2 Indexing path
+### 4.2 Indexing paths
 
-Indexing is an engine-owned per-workspace state machine:
+All mutation resolves the workspace, obtains engine writer admission under the path-specific lock mode, and checks manifest/index format compatibility before any recovery or storage mutation. The workspace write-intent lock and workspace/read-cache reservation exclude conflicting processes/readers according to path:
 
-1. **Resolve and authorize.** Resolve workspace root, effective config, model/embedding mode, index generation, and scan rules.
-2. **Acquire writer ownership.** Obtain the workspace writer lease/session. If another writer owns the workspace, wait/queue or report busy according to the operation contract; never run concurrent mutations.
-3. **Plan/freshness.** Determine whether a no-op, incremental refresh, or rebuild is required from persisted manifest/generation, configured scan identity, and file-state evidence. Validate compatibility of index format/embedding configuration.
-4. **Scan and extract.** Enumerate selected files deterministically, read supported files under size/encoding rules, extract chunks/metadata/code outline, and compute source hashes. Unsupported or failed files are recorded with reasons; unchanged files reuse prior rows.
-5. **Embed lazily.** Only when semantic vectors are required, obtain a verified model artifact/runtime and embed bounded batches, reusing cached vectors. Model runtime acquisition and download follow model/artifact policy and cancellation.
-6. **Stage and commit.** Write index additions/updates/deletions to staging/temporary state in bounded micro-batches with backpressure and checkpoint/recovery metadata. Do not expose staged rows to readers as a complete generation.
-7. **Finalize and publish.** Apply deletions/renames, reconcile sidecar metadata, flush durable state, and atomically publish the new generation/checkpoint. Record outcomes and progress.
-8. **Recover/cleanup.** On failure or cancellation, preserve the prior published generation, release resources, and leave recoverable staging/temporary state for retry/cleanup.
+1. **Fresh/full build and rebuild (`rebuild`/no usable prior state):**
+   - Validate compatibility/options and rebuild free-space preflight where a prior active index exists (current floor: one active-index copy; conservative same-size target `2 × active + 4 GiB`; warning band between floor/target; failed build retains prior active index).
+   - Create a durable build record (`indexVersion`, generation, previous manifest hash, `hadIndex`, `publishing=false`) and stage the new index/manifest under `.zvec-grep/temp/` (`staged-index`). Fresh build streams through the store micro-batch writer; rebuild streams to staged storage without dropping the active index.
+   - For rebuild with a valid prior published index, P2 staging releases the workspace/read-cache *reservation barrier* after preparing the durable build record/staged directory, while keeping exclusive writer intent. Readers of the verified published generation remain admitted while the new staged index is built; new writers/builds are excluded. Any doubt about record/manifest/index validity fails closed (readers wait/error rather than reading staging).
+   - Before publication re-acquire the exclusive workspace/read-cache barrier so active readers/cached handles drain. Mark build record `publishing` with staged manifest; move active index → backup, staged → active, then atomically replace `manifest.json` with staged manifest. Only this manifest commit makes the new generation visible; committed record allows backup cleanup.
+   - Cancellation/error before publication discards only this build's staging when ownership is proven (generation/record match), preserving the previously published index. Recovery after crash/publication interruption is defined in section 6.
+2. **Incremental refresh (existing compatible active index):**
+   - Acquire exclusive writer admission and hold the workspace/read-cache barrier for the whole pass. Existing readers finish/drain before mutation; new readers wait/error according to lock policy.
+   - Open the active index in incremental mode, extract/embed as needed, and apply insert/update/delete changes through bounded commit batches/bulk native paths. The active index is mutated **in place**; there is no full copy-on-write generation swap.
+   - Flush/close storage before updating the manifest. Failures/cancellation before publication may leave partially applied native rows/WAL state; they do not provide prior-generation rollback. Next status/search/refresh recovers native WAL where supported and freshness/index refresh converges workspace state.
+3. **Maintenance (`maintain`):**
+   - Idle maintenance acquires exclusive workspace admission, opens the active index read/write without scan/model/embedding, flushes dirty collections, settles deferred maintenance, and runs at most one global maintenance action per invocation.
+   - Fragment optimize runs outside the store state lock; directory/entity/file/scalar collection optimization stays under the store state lock. Workspace writer exclusion remains separate from the store state lock. Durable `optimize.pending` and writer-generation guards prevent stale finalization; daemon quiet/active-job gates preserve deferral policy (see `crates/AGENTS.md` and `native/README.md`).
 
-Index publication is the linearization point. Readers use a published generation/session snapshot and must tolerate concurrent refresh.
+Freshness sidecar is optional and settled by bracketing metadata captures; whole-tree passes reuse plan discovery instead of a second full walk where source supports it. No sidecar is treated as canonical index state.
 
-### 4.3 Indexed retrieval path
+### 4.3 Indexed retrieval
 
-1. Engine validates request, resolves workspace(s), config, freshness policy, filters, and limits.
-2. If refresh-on-query policy requires it, freshness check may trigger/await indexing within the same ownership rules; otherwise explicit stale state is returned or handled per contract.
-3. Query planning selects routes: lexical/FTS, semantic/vector (if model/vector capability is selected), structural/symbol, and any metadata filters. Capability absence is explicit; the planner does not silently substitute a different semantic model.
-4. Each route executes against the published index session using bounded retrieval depth and deterministic tie-breaking.
-5. Fusion/ranking combines candidate evidence according to the ranking contract (reciprocal-rank style fusion and documented structural/path/lexical adjustments); it preserves stable identity fields and explanations/features where exposed.
-6. Post-processing applies deduplication, grouping/filters, context windows, previews, and limit/pagination.
-7. The typed result carries coordinates, scores/ranks, freshness/index identity, and gap/truncation information.
+1. Validate request/workspace/config; require or perform refresh through the shared engine indexing/writer path when freshness policy demands it.
+2. Reader admission holds the workspace shared read lock and checks recovery/valid published manifest before opening a read session. Resident read-handle caching is keyed by storage home + generation; a query leases an existing/new `IndexStore` read session. Native handles must close before cache residency lock release, and writer admission drains cached handles before in-place mutation or publication.
+3. Query planning selects lexical/FTS, semantic/vector (when configured/available), structural/symbol, and filters. Missing optional capability is explicit; no silent model substitution.
+4. Routes execute over the read session with bounded candidate depth. Ranking/fusion scores the whole recalled candidate entity pool before limit selection using shared deterministic rule-ranking policy (normalized RRF + bounded documented symbol/path/file-diversity adjustments); trace details are built only when requested. Structural queries read persisted metadata rather than scanning source.
+5. Evidence results carry paths/ranges/scores/rank/freshness/gaps/truncation and remain addressable to source. Path/dedup/context windows happen after ranking without mutating scores implicitly.
 
-Structural symbol queries use the same index/session ownership; they are a retrieval surface over persisted structural metadata, not a second index.
+Readers never observe storage during an incompatible in-place writer pass because workspace admission excludes them; they may read the prior verified generation during rebuild staging P2 because that generation remains active/published until swap. This is admission + publication ordering, not universal MVCC snapshot semantics.
 
 ### 4.4 Context assembly and RAG
 
-Context assembly takes retrieval candidates (or executes retrieval internally through the same engine request) and selects/orders fragments under explicit budgets. It maintains citation/evidence identity, prefers complete addressable fragments, applies deduplication/overlap handling, and reports unselected/truncated candidates. RAG composes this context with optional model execution and authorization; it owns orchestration only, not a parallel index or ranking implementation.
+Context consumes retrieved candidates (or an engine request internally) and performs bounded selection/packing: prefer addressable whole fragments/coverage, deduplicate overlapping ranges, honor explicit byte/token/item budgets, preserve order/evidence, and report omitted/truncated coverage. It does not run another ranker over raw source or duplicate ranking policy. RAG composes context + optional authorized model generation; it owns no separate index/retrieval path and returns evidence/partial failure honestly.
 
 ### 4.5 Extraction and model execution
 
-Extraction is dispatched by file format/category. Text/code/Markdown extractors produce bounded entities/chunks and typed metadata. Code-outline supplies declaration metadata for supported languages; plain text fallback preserves coverage for files that cannot be structurally parsed. Archive/image/binary categories follow explicit skip or bounded extraction rules; they are never parsed by loading unbounded data into memory.
+Extraction dispatches by format/category under configured scan/size limits. Markdown produces heading/scoped fragments; supported code uses production `code-outline` for declarations/outline metadata while retaining source-addressable chunks; plain/other text uses bounded chunks. Unsupported/binary/oversized/undecodable inputs produce skip/failure reasons. Parsing failure is contained per file with deterministic plain-text fallback where permitted. Extraction does not depend on storage/CLI/models.
 
-Model execution is owned by the models subsystem:
+Models own catalog/artifact verification/cache and runtime lifecycle behind engine services. A `ModelRuntimeManager` owned by an engine instance shares lazy backends by key (reference/config/credential fingerprint/endpoint/cache/device/concurrency limit), leases counted handles, bounds idle/cache capacity, reuses scratch/batch admission, and releases on idle/shutdown/cancellation. Artifact cache locks are separate from workspace and runtime locks. Callers request embedding operations rather than constructing model paths/native handles.
 
-- catalog entries describe model identity, runtime kind, reference, dimensions, and artifact/verification rules;
-- artifact management downloads/caches/verifies model files using per-entry locks and atomic placement;
-- runtime management lazily instantiates backends (Model2Vec, Transformers/ORT, llama.cpp) behind engine-owned runtime handles;
-- embeddings are batched and cancelled cooperatively; vectors are stored in the index's compact FP16 representation;
-- runtimes are reused per resident owner with bounded idle lifetime and clean teardown.
+### 4.6 Daemon, jobs, MCP, and CLI
 
-### 4.6 Daemon and MCP paths
+Daemon workspace runtime registry owns per-workspace watcher state, dirty/indexed revision, scheduler jobs, and idle eviction. Scheduler lanes bound manual/watch concurrency, deduplicate/coalesce jobs, and expose queued/running/terminal progress/cancel state; daemon job state does not replace engine writer admission—direct CLI/processes and the daemon still coordinate through engine workspace locks/sessions. A daemon job can finish/fail independently of a cancellation; terminal state is published through one consistent snapshot contract.
 
-`zg-daemon` receives protocol requests on loopback, authenticates/validates them, resolves the target workspace runtime, and executes engine operations through the runtime/scheduler. The runtime registry owns per-workspace dirty/index revisions, watcher state, and scheduler jobs; it also owns idle eviction/shutdown. Indexing jobs are deduplicated/serialized per workspace, while reads can proceed against safe snapshots.
+Watcher events are hints; daemon/engine reconcile workspace state/freshness rather than trusting event completeness. CLI renders direct/server outcomes; MCP maps schemas/sessions/progress/consent to the same engine/daemon operations. Installer/setup commands are explicit, idempotent, and do not implicitly start indexing/model downloads/daemons.
 
-`zg-transport-mcp` maps MCP tool schemas to engine/daemon calls. MCP sessions are stateless with respect to the index; persistent state lives in the daemon/engine. Progress, cancellations, elicitation/consent, and errors are bridged explicitly. A stdio MCP server must not require a daemon when its operations can execute directly through the engine under the same ownership rules.
+## 5. Resource ownership and concurrency
 
-## 5. State ownership and concurrency
+One writer *owner* means workspace mutation has a single engine-mediated admission/coordination path. It does **not** mean every lock, lease, cache, session, or state object becomes one object or is removed.
 
-| State | Owner | Lifetime | Serialization/isolation |
+| Resource/state | Owner and representation (AS-IS) | Lifetime / isolation | Relationship and do-not-conflate rule |
 |---|---|---|---|
-| Published index generation, manifest, vector/FTS data, sidecar | Workspace storage under `zg-engine` | Durable until rebuild/removal | One writer lease/session per workspace; readers open snapshots |
-| Staging/temp index state and checkpoints | Indexing service | Until publish/cleanup | Writer-only; invisible to published readers |
-| Workspace lock/lease files | Engine storage/session subsystem | Process/operation lifetime | OS/file lock + engine protocol; crash stale-lock recovery |
-| Model runtime instances and embedding caches | Engine model runtime manager | Lazy to idle TTL or shutdown | Shared handle with safe concurrent embed calls; bounded capacity |
-| Model artifacts and cache locks | Engine artifact manager | Durable cache | Per-entry/download lock; verify-before-use; atomic install |
-| Effective configuration/authorization view | Engine config/auth modules | Per request/resolution | Immutable snapshots per operation; writes use storage locking |
-| Daemon runtime registry (workspace, dirty revision, watcher) | `zg-daemon` runtime manager | Daemon lifetime with idle eviction | Per-workspace lookup/create is synchronized; no global lock across I/O |
-| Jobs and progress | `zg-daemon` scheduler | Queued→terminal or cancel/shutdown | Bounded queue; cancellation tokens; dedupe per workspace policy |
-| MCP sessions/tool calls | `zg-transport-mcp` / daemon session | Connection/session lifetime | Per-call isolation; engine/daemon owns mutable workspace state |
-| Logs and telemetry | `zg-observability` consumers | Per process/file rotation | Append-safe, redacted at emission |
+| Workspace identity/layout | Domain `WorkspaceLayout`/`Workspace` snapshot from manifest/config | Per operation/value (manifest refreshed on open) | Pure identity/paths/config/generation; grants no write authority by itself |
+| Writer admission/registration | Engine indexing service locks (`LockWait`/`LockGuard`) + `WriterContexts` registry + `WriterSession` | One mutating pass per workspace; `WriterRegistration` ends/retires session, active `WriterLease` borrowers drain before retire | `WriterSession` holds storage handle(s), model leases, workspace snapshot, private `_home_lock`; indexed-search refresh may lease active session. Keep this shared session ownership; do not duplicate or collapse locks without proving scope equivalence |
+| Workspace/write-intent/read-cache locks | `workspace/lock.rs` OS advisory file locks under `.zvec-grep/locks/` | Released by OS when file handles close/process dies; lock file paths remain stable | Write intent (shared normally/exclusive rebuild), workspace shared/exclusive barrier, read-cache residency lock protect different transitions. Do not "clean stale locks" by deleting in-use lock files |
+| Native storage handles (`IndexStore`) | Storage wrapper opened in writer session or via read-session cache; raw native handles inside | Per opened writer/read session; closed before residency lock release/publish/shutdown | Native handle safety/threading belongs to wrapper; store object-state lock (protects in-process collection state during optimize etc.) is separate from workspace admission and must not be held across avoidable I/O |
+| Reader leases/resident cache | `ReadSessionCache` (per workspace home/instance) with `ReadSessionLease` per query; cached handle guarded by generation + workspace read guard + cache residency lock | Query lease, idle timeout/reap thread; invalidated/drained before incompatible writes | Reuses open read handles; not an MVCC snapshot or a source of writer authority. Writer barrier drains it before in-place mutation/publication; rebuild P2 admits old generation only when verified |
+| Model runtime leases | `ModelRuntimeManager` (engine-instance scope) with `ModelRuntimeLease`/entry keyed by model config/endpoint/credential fingerprint/device/limit | Lazy create, counted lease, idle timeout/capacity eviction, active-embedding/batch admission; drop releases lease | Lease may be held by `WriterSession`/queries; idle eviction must respect active leases. Do not equate runtime cache with workspace writer/read sessions |
+| Artifact cache/download locks | Model artifact manager per-entry lock + verified cache files | Durable cache under configured model cache root, separate from workspace | Atomic verify/install/locking per artifact; never protected by workspace index lock |
+| Config/authorization state | Config/auth modules + separate authorization lock/store | Resolved snapshot per request; explicit grant/revoke writes | Not part of index lock; credentials/secrets separated from query/index records |
+| Daemon runtime registry | `WorkspaceRuntimeManager` per-workspace runtime entries (watcher, revisions, scheduler) | Daemon lifetime, idle TTL, clean shutdown | Scheduling/admission UI only; engine locks remain source of cross-process writer truth |
+| Daemon jobs | `JobScheduler` job entries/queue/lane execution state | Queued→running→terminal or cancelled/evicted; bounded concurrency | Job active state is not an engine lock or durable index generation; cancellation must not delete another owner's state |
+| Maintenance pending/generation debt | Persisted `optimize.pending`/manifest generation guard, storage/daemon maintenance policy | Durable until successful generation-unchanged finalization | Separate from reader/writer session caches; never clear based on wall-clock age or failed pass |
+| Observability/redaction | Leaf observability primitives; process/daemon log sinks | Per process/sink | No ownership over engine state |
 
-Concurrency rules:
+Concurrency invariants:
 
-- Do not hold synchronous locks across `.await`, filesystem I/O, network/model calls, or user interaction. Use narrow critical sections and release before awaiting.
-- CPU/blocking work (hashing, parsing, indexing, embedding prep, native calls) runs on appropriate blocking/worker contexts without starving async transport tasks.
-- Shared mutable state uses engine-owned concurrency primitives with documented invariants; avoid duplicated locks/caches between CLI, MCP, daemon, and engine.
-- Watcher events are hints; convergence is established by comparing workspace state/generation, not by trusting event order or completeness.
-- Cancellation is cooperative and checked at stage boundaries and inside long loops; dropping a future must not leave locks held or partial state visible.
+- Do not hold synchronous locks across `.await`, filesystem I/O, network/model calls, or user interaction unless the lock is explicitly an admission/file-lock protocol with documented whole-pass scope. Release state locks before expensive native/I/O work where the implementation already does so.
+- Writer whole-pass workspace locks and store-state locks have different scopes; fragment optimize releases store-state lock while native/workspace writer exclusion remains.
+- CPU/blocking work runs on worker/blocking contexts without starving async transport tasks; cancellation is cooperative at stage/batch boundaries.
+- Reader admission/cache retirement is part of the race-free publication protocol. Removing a resident read cache, generation check, lock barrier, or writer-session borrow requires evidence that the exact visibility/lifetime invariant remains (not merely that a lock looks redundant).
 
-## 6. Persistence, publication, and recovery
+## 6. Persistence, publication, and recovery contracts (AS-IS)
 
-- **Index format/version.** Persisted index layout, metadata schema, sidecar schema, and embedding config are versioned. A reader validates compatibility before use. Incompatible or corrupt layouts fail with an actionable error or require explicit rebuild; no silent fallback that changes semantics.
-- **Atomic publication.** All writes for a generation complete and flush before the manifest/pointer switches. Sidecar state is auxiliary and reconciled to the published generation; a missing/stale sidecar triggers safe rebuild/reconciliation rather than incorrect results.
-- **Crash recovery.** On startup/open, the engine distinguishes published state from abandoned staging/temp state, validates locks/leases, and cleans or quarantines only unreferenced partial artifacts. Previous published state remains usable.
-- **Freshness.** Persisted file identity/state (path, content hash/size/mtime as implemented) detects changes. Deletions and renames remove stale rows during refresh; watchers and explicit indexing both converge through the same planner.
-- **Configuration and authorization.** Config precedence is deterministic. Authorization records are keyed by destination/workspace scope and checked before remote calls; revocation/expiry affects new requests without rewriting unrelated state.
-- **Daemon state.** Durable user/workspace files are written atomically with restrictive permissions where secrets are involved. In-memory jobs, runtimes, and watcher state are rebuilt on restart.
-- **Native storage.** `zvec-rust` owns the native index protocol and resource lifecycle. Engine code must not assume native handles are `Send`/`Sync` unless the wrapper guarantees it; all native opens/writes/closes follow the storage wrapper's thread-safety and shutdown rules.
+These are current, path-specific guarantees to preserve during structural work; no TO-BE persistence change (for example atomic copy-on-write incremental generations) is approved here. A future change to these contracts requires an explicit architectural decision and compatibility/qualification evidence; do not infer such a guarantee from generic "atomic index" wording.
+
+### 6.1 State locations and relocation
+
+Workspace state lives in source-root `.zvec-grep/`:
+
+```text
+.zvec-grep/
+  manifest.json
+  index/        active published index (plus optional reconciliation/ and optimize.pending state)
+  temp/         staged index/manifest and durable build record during build/rebuild/publication
+  locks/        OS file locks for write intent/workspace/read-cache/authorization coordination
+  credentials.key          optional key for saved encrypted API credentials
+  authorization.json       optional remote-service consent records
+```
+
+User-level configuration/daemon/authorization/model cache/log locations are separate from workspace state (see config/user-state code paths). Moving/copying a workspace requires moving/copying the source directory together with `.zvec-grep`; moving/rearranging only `.zvec-grep` or its contents is unsupported. Manifest `sourceRoot`/version/generation are validated on open; relocation is not an excuse to reinterpret incompatible state or migrate in place. Do not treat a renamed unrelated directory with copied metadata as a separate workspace.
+
+### 6.2 Format/version/recovery order
+
+- Read/open validates manifest header, `sourceRoot`, schema/index/GC layout version and graph/storage compatibility **before** recovery or mutation. Unsupported index manifests return typed rebuild-required/upgrade errors; explicit rebuild may use readable settings but does not migrate incompatible index data in place. An index directory without manifest triggers rebuild-required unless a valid build record proves a fresh/pending build.
+- Format/index version changes require explicit compatibility/rebuild policy and tests, never silent reinterpretation.
+
+### 6.3 Full build/rebuild publication and recovery
+
+- Staging/publication use `.zvec-grep/temp/` build record + staged manifest/index, flushed and directory-synced before publication. First build has no prior active index; rebuild retains active index through staging.
+- `previousManifest` hash + generation ownership prevent stale completions from discarding a newer attempt or committed publication. P2 rebuild reader admission requires valid record, unchanged compatible manifest, readable published index, and presence of active index; any doubt fails closed.
+- Publication moves active→backup, staged→active, then atomically replaces `manifest.json`; committed detection is manifest `storageGeneration == record.generation`.
+- Crash/error during publication is detected before serving readers (`needs_recovery`): backup exists without valid record → fail closed; record `publishing` and manifest not committed and equals `previousManifest` → restore backup (or delete active if `!hadIndex`) then clean staging/record/backup; if manifest changed unexpectedly → fail closed. Invalid record during **explicit rebuild** may discard staging only when no backup exists. After commit, cleanup removes backup/staging/record; cleanup failure leaves committed record so next writer finishes. Failed build before publication preserves prior active index where path supports it; no broad guarantee beyond these checks.
+
+### 6.4 Incremental in-place mutation
+
+- Incremental refresh holds exclusive workspace/read-cache admission; it does not stage a replacement generation. It opens the existing native storage incrementally, applies bounded changes, flushes/retires writers, closes storage, then writes/updates manifest state on completion.
+- A native write/embedding/process error before manifest update leaves the active index potentially partially mutated; the previous manifest does not restore old rows. The persisted native WAL/collection state is recovered/flushed on the next storage open/query/status/refresh using the implemented WAL recovery path, and successful later refresh/freshness convergence repairs logical workspace state. This path offers neither atomic whole-generation publication nor rollback to prior bytes.
+- Deleting/changing only metadata without matching active collections is invalid; sidecar/optimize markers never substitute for native rows.
+
+### 6.5 Maintenance/optimize and deferred state
+
+- Maintenance/finalization outcome is guarded by persisted `optimize.pending` retry intent and writer-generation stamps; marker removal happens only after a successful generation-unchanged finalization.
+- Fragment optimize releases the store state lock; scalar collection optimize and directory/entity/file finalize operations remain under it as implemented. Patched native SDK may reject other native readers/writers during optimize; workspace writer/read admission still serializes product callers. Do not generalize fragment/outside-lock behavior to scalar maintenance.
+- The previously researched M3-B handle-based outside-lock scalar maintenance path is blocked on pinned/patched zvec 0.8.1 and must not be re-enabled without a separately qualified native decision. Daemon deferred-maintenance quiet/active-job gates remain policy-sensitive (`crates/AGENTS.md`).
+
+### 6.6 Reader visibility and cached handles
+
+- A reader holds workspace shared admission, runs recovery checks, then opens/leases an `IndexStore` read session against the validated published manifest/generation. The read-session cache may reuse native handles for the same workspace home/generation up to idle timeout; generation mismatch opens a fresh session and cache eviction closes native handles before releasing residency lock.
+- Incremental/maintenance writers exclude readers for the whole mutating pass and drain cached handles before mutation. Rebuild staging P2 permits readers of the verified old published index; publication reacquires exclusive barrier so active leases drain and no reader sees partial directory swap. This is lock+generation admission, not lock-free MVCC.
+
+### 6.7 Crash/process lock semantics
+
+- Workspace locks are OS advisory file locks on persistent paths; process death closes fds and releases locks. There is no safe lock-file age heuristic; do not delete/replace lock files to recover "stale" locks or reuse their paths while handles exist.
+- Native incremental WAL recovery is performed under workspace admission before reads/writes where implemented; failure returns storage errors rather than pretending success. Sidecar reconciliation/cache is optional/additive; missing/corrupt/oversized/incompatible/symlinked sidecars are non-fatal and never prerequisites for canonical queries.
+
+### 6.8 Daemon state
+
+Daemon jobs/watch registrations/resident runtimes are in-memory and reconstructed after restart; only explicitly persisted files are durable. Workspace index persistence remains engine-owned. Shutdown drains/cancels bounded work and releases locks/runtimes/native handles; forced termination leaves durable workspace recovery to the engine paths above.
 
 ## 7. Error handling, cancellation, and lifecycle
 
-Engine operations return typed `EngineError` categories (directly or through stable classification) rather than stringly failures or generic command wrappers. Boundaries map errors to their own protocol/tool/exit contracts without losing the actionable category.
-
-- Invalid arguments, unsupported format/index version, authorization/consent required/denied, model/runtime unavailable, busy/locked workspace, stale/missing state, cancellation, resource limit, and I/O/native failure are distinguishable.
-- Partial success (for example, some files failed indexing, some evidence gaps) is represented in the result with per-item reasons, not converted into silent success or total failure.
-- Cancellation propagates from transport through engine/scheduler to native/model loops where supported; cleanup runs on cancellation and shutdown.
-- Resources (file descriptors, native handles, model runtimes, temp files, locks, child processes) have an explicit owner and release path on success, error, cancel, and panic-safe drop where feasible.
-- Shutdown stops accepting work, cancels/joins owned jobs within bounded time, flushes durable state, releases writer leases/runtimes, and reports forced termination only as a last resort.
+- Engine returns typed `EngineError` categories (invalid argument, unsupported format, authorization/consent, unavailable model/runtime, busy/conflict, cancelled, resource limit, I/O/storage/native/recovery) rather than generic envelopes. Boundaries map to exit/tool/protocol errors without losing actionable category.
+- Partial success reports per-file skip/failure/gaps/truncation. Cancellation/error cleanup preserves state owned by that operation only: full build/rebuild discards staged state and preserves prior published index; incremental may leave partial native rows/WAL for recovery/convergence; daemon cancels/retires job-owned work.
+- Cancellation flows through admission waits, scan/extract/embed/write/finalize loops and model batches where supported; `WriterLease` borrowers retain session resources (storage/model leases/home lock) if indexing aborts until they drop. `WriterRegistration::retire` waits for active borrowers, then retirement closes storage/publishes; dropping registration unpublishes without letting another process bypass admission.
+- Shutdown stops intake, cancels/drains owned jobs/borrowers within bounded time, flushes durable state, releases runtimes/read caches/locks, reports forced termination honestly.
 
 ## 8. Security and native boundaries
 
-- Treat all filesystem, daemon, MCP, HTTP, model, and native inputs as untrusted until validated at their boundary (path roots, symlinks, sizes, encodings, schema versions, ranges, auth tokens).
-- Remote-capable model/embedding operations require explicit authorization policy and never leak credentials into logs, errors, persisted query records, or command lines where avoidable.
-- Daemon HTTP/MCP endpoints use loopback binding, token/origin protections, and request limits appropriate to the local trust model; MCP stdio inherits caller process privileges but still applies engine workspace/auth policy.
-- Native FFI is isolated behind safe wrappers. Unsafe blocks document their safety contract, validate lengths/pointers/UTF-8 boundaries, and do not cross unwind boundaries. Native SDK patches are tracked with pin/revision/provenance in `native/`; qualification is separate from ordinary Rust tests.
-- Logging/observability redacts secrets centrally; diagnostics expose enough context to debug without dumping sensitive content by default.
+- Validate filesystem paths/symlinks/roots, request schemas/limits, encodings/ranges, model artifacts, credentials, and native lengths/pointers at boundaries. Do not follow symlinks out of workspace or read unbounded content by default.
+- Remote-capable model/artifact/network use requires explicit authorization/config before network; credentials redacted and never persisted in URL/index/error records. Local capability unavailability yields typed errors rather than insecure/incorrect fallback.
+- Native FFI lives behind safe wrappers (`zvec-rust`, `zg-zvec-fp16`, `zg-llama-native`, model bridges) with documented safety contracts, no unwinding across FFI, explicit handle close/drop, and pinned SDK/patch provenance. Native mutations follow engine persistence/publication boundaries; wrapper thread-safety assumptions must be explicit.
+- Native qualification is separate from ordinary workspace tests; patched native behavior must not be inferred from crates.io/unpatched SDK or static analysis.
 
-## 9. Performance and resource invariants
+## 9. Implementation design constraints and preserved simplifications
 
-Architecture-level invariants (details in [`ENGINEERING.md`](ENGINEERING.md)):
+This section preserves selected hard-won rationale so structural refactoring does not reintroduce removed work. Detailed history/evidence remains project knowledge linked in [`docs/README.md`](docs/README.md); do not copy research campaigns into production specs.
 
-- Direct lexical path avoids index/model/daemon startup.
-- One mutable index writer per workspace; reads are snapshot-isolated.
-- Model/runtime artifacts are verified once, cached, and reused; runtimes are lazy and bounded.
-- Indexing/retrieval stream or batch with explicit budgets; no unbounded file/content/candidate collection in normal execution.
-- Native/FFI boundary calls batch where supported and avoid per-item lock/FFI overhead in hot paths.
-- Performance-sensitive changes require evidence at the affected boundary (startup/cold search, refresh throughput, memory/retained state, native call counts), not only unit-test PASS.
+### 9.1 Extraction and code-outline
+- One production structural frontend (`code-outline` crate) feeds declaration/outline metadata for supported languages; experimental parser decomposition remains rejected research, not a second production parser path.
+- Extraction is bounded/source-addressable, contains parse failures per file, and uses deterministic plain-text fallback rather than fabricating metadata. Symbols/bodies: declaration bodies are opaque to outline; metadata is persisted once and reused for symbol retrieval, not re-parsed per query.
+- Preserve single extraction/scanning ownership and streaming/bounded buffers; do not add duplicate parsers/extractors per surface or materialize whole files/corpora unnecessarily. Streaming token-density detection (whole-input UTF-16 semantics preserved across windows) is the kind of removed full-buffer work not to revert without measurement.
+
+### 9.2 Indexing, storage, and embeddings
+- Fresh builds stream source → extraction/embedding → native micro-batches instead of retaining all corpus rows in memory; incremental passes mutate active collections and reuse existing/vector data through verified M2 reconciliation (identity + content-addressed reuse), not unconditional re-embedding.
+- Reuse FP16 scratch buffers/row projections rather than allocate per row; same-pass embedding dedup is not persisted reuse authority. Reconcile reuse only with verified fragment identity/fingerprint; content-addressed reuse under a new fragment ID is a write, not read-only reuse.
+- Bound model batches/concurrency and prepare per-model-kind routes lazily and reuse them; keep cache/reuse under explicit model lease identity (endpoint/credential fingerprint/device/limit) rather than sharing incompatible runtimes.
+- Do not add a second staging/copy-on-write path to incremental mutation; only full build/rebuild stages generations. Preserve native bulk-streaming, generation guards, and cleanup/stale-completion protection rather than rewriting them as generic atomic snapshots.
+- Read-handle caching and writer-session borrowing are intentional performance/lifetime mechanisms (avoid repeated storage open/close and allow query refresh to share an active writer pass). Do not remove/merge them as "duplicate locks" without proving the cache/admission/lifetime invariant is preserved.
+- Preserve the settled-sidecar pre/post capture discipline and whole-tree plan reuse; do not add redundant full-tree scans or make optional sidecar repair mandatory.
+
+### 9.3 Native zvec, FTS, ANN, and maintenance
+- Pinned zvec 0.8.1 + ordered patch stack implement maintenance/WAL/integrity guards, fresh-staging bulk ingestion, rollover/IDMap/Arrow/FTS/scalar preparation/recovery, FTS sorted-run/grouped metadata/spill/buffer reuse, HNSW bulk/prune/query/lock fixes, and test-skip controls (`native/README.md`, `native/patches/`).
+- Preserve patch categories/invariants: native transactional ordering/tombstone/failure propagation, bounded bulk memory, safe stale-staging/recovery guards, FTS representation/posting reuse, and HNSW bulk/prune bounded lock behavior. Do not reintroduce a duplicate FTS representation/copy path or per-row commit scheme merely to simplify code.
+- Optimize/maintenance lock split is deliberate: fragment optimize outside store state lock; scalar/directory/entity finalization and collection maintenance under their implemented locks; M3-B outside-lock scalar maintenance remains blocked. Preserve durable pending markers/generation debt and daemon quiet/active-job gates.
+- Optional Flat/graph capabilities remain optional; promoting them or reopening native algorithm research requires separate authorization/qualification, not a refactor side effect.
+
+### 9.4 Retrieval, ranking, context/RAG
+- Shared indexed-search policy ranks the recalled entity pool centrally: normalized RRF plus bounded documented symbol/definition/path/file-diversity factors; unknown metadata neutral; no per-surface ranking implementation. Trace/explanation strings are built conditionally, not unconditionally on every query.
+- Rule ranking/replay uses the same scorer/policy for baseline/ablations rather than a parallel ranker. Do not add a second selection/rerank layer duplicating ranker position/coverage (historical RAG selector/reranker variants were measured as no-go/inconclusive; see `docs/rag/adr/0003-no-new-selection-layer.md`, `docs/rag/SELECTOR-BOTTLENECK-AUDIT-20261201.md`, `docs/rag/RESULTS-SUMMARY-20261129.md`).
+- Preserve single shared tokenization/normalization logic (`docs/rag/adr/0005-single-tokeniser.md`), deterministic sorted-prefix admission ledgers with exact counts (`docs/rag/adr/0007-admission-ledger-shape.md`), and no guessed source anchors for ambiguous names/paths (`docs/rag/adr/0006-no-guessing-anchors.md`). Experiment flags/gates for historical research are opt-in and must not silently change production defaults (`docs/rag/adr/0004-opt-in-flags-and-byte-gates.md`).
+- Context assembly uses explicit bounded selection/coverage/whole-fragment/truncation rules; avoid constructing duplicate candidate copies/explanation payloads beyond traced/selected output. RAG delivery experiments (delivery budget/selection) remain evidence for rationale, not automatic product defaults unless separately approved.
+
+### 9.5 Daemon execution model and observability
+- Scheduler/lane coalescing, watch debounce bounds, and job dedupe reduce duplicate work, but engine workspace locks remain cross-process writer truth. Do not alter execution model/spawn/blocking placement speculatively without measurements (`docs/execution-model-20261210.md`).
+- Terminal job state/progress/results use a single consistent publication snapshot; never derive terminal values from stale transition cells (`docs/daemon-job-state-20261210.md`).
+- Shared redaction/sanitization is centralized; do not duplicate ad-hoc masking in surfaces or emit raw secrets on error paths.
 
 ## 10. Current deviations (TO-BE reconciliation)
 
-The architecture above is normative. The current checkpoint still contains known coupling/debt to resolve without changing public contracts; each item has concrete scope, rationale, and verification in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md). Examples include:
-
-- `zg-transport-mcp → zg-cli` dependency for shared setup/toolset values;
-- engine module dependency cycles and misplaced ownership in API/query/indexing/model/authorization paths;
-- duplicated writer/session ownership between indexing and indexed search;
-- extraction dispatcher coupling and misplaced text/config/workspace helpers;
-- CLI/installer/daemon module cycles and overly broad `Workspace`/field exposure;
-- documentation/authority conflicts resolved by this specification set.
-
-No deviation permits a second retrieval implementation, persisted-format changes, ranking changes, or relaxed recovery/security semantics.
+Known structural/coupling debt is tracked with concrete scope, evidence, and retained-finding rationale in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md). Examples include MCP→CLI helper coupling, reverse/orchestration module dependencies in engine/CLI/daemon/installer, broad workspace field exposure, and duplicated advisory state *if* proven redundant. These do not authorize changing contracts, ranking, embedding defaults, native behavior, persisted formats, or recovery visibility. No implementation alignment is started by this specification.

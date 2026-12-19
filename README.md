@@ -2,18 +2,18 @@
 
 ZVEC-GREP is a local-first, Rust-native workspace retrieval engine with a CLI, resident daemon, MCP interface, typed Rust engine API, and native integration boundaries. It supports direct lexical search and persistent indexed retrieval (lexical, semantic, structural/code-outline, context assembly, and RAG helpers).
 
-## Documentation and authority
+## Documentation and knowledge provenance
 
-Start with the authoritative specifications; they define the product and its architecture over any historical or upstream material:
+Start with the canonical specifications and the full provenance map in [`docs/README.md`](docs/README.md):
 
 - [`PRODUCT.md`](PRODUCT.md) — product purpose, capabilities, quality requirements, boundaries, and non-goals.
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — target architecture, crate/module ownership, dependency direction, lifecycle, persistence, and security invariants.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — dependency kinds, ownership/resource relations, execution paths, path-specific persistence/recovery, security, and preserved design constraints.
 - [`ENGINEERING.md`](ENGINEERING.md) — engineering principles, compatibility, resource efficiency, verification, native, and documentation obligations.
 - [`docs/specifications/`](docs/specifications/README.md) — subsystem, contract, native, verification, and debt-reconciliation specifications.
 - [`docs/decisions/`](docs/decisions/README.md) — product-wide architecture decision records.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md), [`PLAN.md`](PLAN.md), and [`AGENTS.md`](AGENTS.md) — contributor workflow, current status/roadmap, and repository guidance.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md), [`PLAN.md`](PLAN.md), and [`AGENTS.md`](AGENTS.md) — workflow, status/roadmap, and repository guidance.
 
-This README is the operational/user-behavior and build/packaging guide; where it is stale or conflicts with the specifications or current Rust source/tests, the specifications and source/tests govern. Historical research, release snapshots, archived implementations, upstream references, and old handoffs under `docs/rag/`, `docs/release/`, `docs/archive/`, `docs/refactor/`, `research/`, and dated reports are preserved evidence, not current product authority. The retired TypeScript implementation is historical only (`docs/archive/typescript-legacy/`). The repository root is the Rust workspace.
+This README is a mixed operational/build/packaging guide evolved from the upstream Rust README plus our project behavior additions; current operational parts are subordinate to canonical specs/current source. **Project knowledge** under `docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1/`, `docs/archive/workspace-history/`, `research/`, project benchmark suites/evidence, and native rationale is our accumulated technical knowledge—not automatically obsolete historical material—and is cited by specs for constraints/evidence. **Upstream documentation** (`docs/archive/typescript-legacy/`, upstream benchmark suites/docs, vendored dependency READMEs, inherited upstream links/context) is separated by location/authority and does not set current product architecture. The repository root is the Rust workspace.
 
 The Rust CLI joins positional words into one hybrid query:
 `zg connection pool timeout` is equivalent to `zg "connection pool timeout"`.

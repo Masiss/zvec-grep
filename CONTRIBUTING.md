@@ -1,15 +1,18 @@
 # Rust contributor guide
 
 The Rust workspace lives at the repository root. Run the commands in this guide
-from the repository root. Product/architecture/engineering contracts are
-authoritative in [`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
+from the repository root. Canonical product/architecture/engineering contracts are in
+[`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
 [`ENGINEERING.md`](ENGINEERING.md), [`docs/specifications/`](docs/specifications/README.md),
 and [`docs/decisions/`](docs/decisions/README.md); this guide covers practical
-commands and contributor conventions. The operational user guide is
-[`README.md`](README.md), and current roadmap/status is in [`PLAN.md`](PLAN.md).
-The retired TypeScript implementation is historical evidence in
-`docs/archive/typescript-legacy/`; historical/upstream docs are not current
-product authority.
+commands and contributor conventions. [`docs/README.md`](docs/README.md) maps
+canonical specs, our accumulated project knowledge (`docs/rag`, `docs/refactor`,
+`docs/release`, dated reports, `research`, project benchmarks/evidence), and
+upstream documentation (`docs/archive/typescript-legacy`, upstream benchmark
+suites/docs, vendored dependency docs, inherited portions of mixed docs).
+Project knowledge remains valid by content/evidence and is cited for rationale;
+upstream documentation does not set current product architecture. The
+operational guide is [`README.md`](README.md) and current status is [`PLAN.md`](PLAN.md).
 
 ## Start
 
@@ -74,8 +77,8 @@ revisions and artifact fingerprints where applicable.
 
 ## Compatibility
 
-The retired TypeScript implementation and captured fixtures remain historical
-comparison baselines where parity is required; they are not an active
+The retired TypeScript implementation and captured fixtures remain legacy/upstream
+compatibility baselines where parity is required; they are not an active
 dependency. Current Rust APIs and regression tests define the Rust
 interface. Store stable, machine-readable cases under `compat/`, normalize paths,
 random identifiers and timings in the runner, and document intentional behavior

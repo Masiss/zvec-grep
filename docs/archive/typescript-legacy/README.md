@@ -1,3 +1,5 @@
+> **Upstream legacy documentation/implementation — provenance archive, not current product authority or project knowledge.** This archive preserves the inherited TypeScript product docs/capture scripts. The short banner immediately below was added by our project during the pre-reset retirement; the body is upstream documentation describing Node.js/TypeScript behavior and paths (including `rust/` references) from that archive. Current Rust-native specifications/knowledge are mapped in [`docs/README.md`](../../README.md); dependency/API facts here are upstream context only.
+
 > **Canonical development:** use branch `main`. It contains the qualified
 > `0.3.0-rc.3` implementation and the repository-consolidation handoff. Upstream
 > comparison refs are unchanged; retired recovery and research branches are

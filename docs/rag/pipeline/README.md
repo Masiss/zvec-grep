@@ -1,8 +1,8 @@
 # Pipeline — as-built, status and evidence
 
-> **Historical evidence — not current product authority.** This document records earlier RAG research/design or decision context. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../../PRODUCT.md), [`ARCHITECTURE.md`](../../../ARCHITECTURE.md), [`ENGINEERING.md`](../../../ENGINEERING.md), [`docs/specifications/`](../../../docs/specifications/README.md), and product-wide ADRs in [`docs/decisions/`](../../../docs/decisions/README.md). Paths/commands/status in this file may describe pre-reset or experimental code and are not current instructions.
+> **Project knowledge — RAG design/research evidence (not standalone canonical specification).** This document records ZVEC-GREP work accumulated during development; it is not obsolete merely because dated. Current canonical contracts are in [`PRODUCT.md`](../../../PRODUCT.md), [`ARCHITECTURE.md`](../../../ARCHITECTURE.md), [`ENGINEERING.md`](../../../ENGINEERING.md), [`docs/specifications/`](../../../docs/specifications/README.md), and product-wide [`docs/decisions/`](../../../docs/decisions/README.md). Specific proposals/statuses/paths here may be dated or superseded by later decisions/current source; technical rationale, constraints, measurements, and rejected approaches remain project knowledge and may be cited by canonical specs.
 
-> Historical research snapshot. For current work on `main`, use the [Pipeline v2 implementation plan](../implementation-plan.md) and its [decision gates](../implementation-plan.md#decision-gates).
+> Dated project-knowledge snapshot of the RAG pipeline/evidence. The linked [Pipeline v2 design](../implementation-plan.md) is part of that project knowledge, not the current implementation plan; canonical contracts/current work are governed by root specifications and [`PLAN.md`](../../../PLAN.md).
 
 This folder describes the **query pipeline at the 2026-12-01 checkpoint**: code paths, byte loss,
 experiments and open questions. Receipts stay in `../receipts/`.

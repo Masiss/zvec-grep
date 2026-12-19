@@ -1,8 +1,8 @@
 # ZVEC-GREP Specifications
 
-Status: normative supporting specifications under [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), and [`ENGINEERING.md`](../../ENGINEERING.md).
+Status: normative supporting specifications under [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), and [`ENGINEERING.md`](../../ENGINEERING.md). Provenance/authority groups (canonical specifications, project knowledge, upstream documentation) are mapped in [`docs/README.md`](../README.md); specs cite project knowledge for rationale/constraints without replacing it.
 
-These files turn the high-level architecture into concrete subsystem contracts. When a subsystem detail conflicts with the root specifications, the root specifications govern until this directory is corrected. When this directory is silent, source/tests define current behavior only after checking the governing product/architecture invariant; durable choices belong in the specifications or [`docs/decisions/`](../decisions/README.md).
+These files turn the high-level architecture into concrete subsystem contracts. When a subsystem detail conflicts with the root specifications, the root specifications govern until this directory is corrected. Source/tests establish AS-IS behavior; target invariants and path-specific persistence/recovery guarantees are stated explicitly, with deviations in [`alignment-plan.md`](alignment-plan.md). Durable choices belong in the specifications or [`docs/decisions/`](../decisions/README.md).
 
 ## Reading order
 

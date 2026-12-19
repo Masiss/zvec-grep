@@ -68,6 +68,13 @@ Context assembly consumes ranked candidates, applies coverage/relevance selectio
 - Budget exhaustion/truncation → explicit truncation/coverage fields; deterministic partial output, not unbounded expansion.
 - Cancellation → stop route/model/context work at safe checkpoints; release snapshots/runtime leases.
 
+## Design constraints and preserved simplifications
+
+- One central shared rule-ranking policy (normalized RRF + bounded documented symbol/definition/path/file-diversity terms) is used by direct/server/MCP and replay/ablation tests; do not introduce per-surface rankers or a parallel selection/rerender layer. Ranking loads bounded recalled entity metadata/content; trace/explanation strings are built only when requested, and ranking never scans source to widen recall.
+- Preserve single shared tokenization/normalization, deterministic sorted-prefix admission ledgers/exact counts, and no guessed anchors for ambiguous names/paths. These constraints come from project RAG design evidence (`docs/rag/adr/0003-no-new-selection-layer.md`, `0004`, `0005`, `0006`, `0007`) and benchmark/audit reports (`docs/rag/SELECTOR-BOTTLENECK-AUDIT-20261201.md`, `docs/rag/RESULTS-SUMMARY-20261129.md`).
+- Preserve whole-fragment/coverage/byte-budget context selection, overlap deduplication, and deterministic truncation/gap reporting; avoid duplicate candidate copies or unconditional trace payloads. Earlier RAG selector/delivery variants remain project knowledge and opt-in tests, not automatic product defaults.
+- Keep direct lexical and indexed paths separate; do not fold lexical search through model/index startup or add a shared route framework/duplicate DTO conversion layer.
+
 ## Verification requirements
 
 - Ranking/fusion regression fixtures with frozen inputs/index state; deterministic tie-break/dedup/filter tests; semantic-vs-lexical route selection and explicit unavailable-capability tests.

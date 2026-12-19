@@ -1,64 +1,79 @@
 # Subsystem: Native Integration and Model SDKs
 
-Sources of truth: [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md). Operational files: `native/`, `scripts/`, native bridge crates.
+Sources of truth: [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md). Operational files: `native/`, `scripts/`, native bridge crates. Current native profile is documented in [`native/README.md`](../../native/README.md).
 
 ## Purpose
 
-Safely bind the local Rust engine to native index storage and model runtime libraries while keeping native ABI/build/provenance concerns behind owned wrappers and qualified toolchains.
+Bind the local Rust engine safely to native index storage and model runtime libraries while keeping pinned ABI/build/provenance/qualification concerns behind owned wrappers.
 
 ## Responsibilities
 
-- Own native index binding/protocol mapping and handle lifecycle (`zvec-rust`), FP16 vector representation (`zg-zvec-fp16`), optional llama.cpp loading/execution (`zg-llama-native`), and host-native process/file primitives (`zg-host-native`).
-- Maintain the pinned zvec SDK source/patch stack, deterministic build/staging, native symbol/ABI checks, and provenance/stamp metadata under `native/`.
-- Stage/verify native runtime libraries (ONNX Runtime, llama.cpp/CUDA variants) used by model backends and packaging, with platform-specific selection documented in engine/model and packaging scripts.
-- Expose typed safe wrappers to engine storage/models; map native errors and lifecycle events to engine error/resource semantics.
-- Provide native qualification/build paths for Linux/other supported targets without forcing host-specific SDK rebuilds on ordinary Rust compilation where prebuilt/staged runtime selection is valid.
+- Own native index binding/protocol mapping/handles (`zvec-rust`), compact FP16 vector representation/conversion (`zg-zvec-fp16`), optional llama.cpp loading/execution bridge (`zg-llama-native`), and host-native process/filesystem primitives (`zg-host-native`).
+- Maintain pinned zvec SDK source/patch stack, deterministic build/staging, required native symbol/ABI/GLIBC checks, and provenance/stamps under `native/`.
+- Stage/verify model runtime libraries (ONNX Runtime, llama.cpp/CUDA variants) selected by engine/model packaging policy.
+- Expose safe opaque wrappers to engine storage/models; map native failures/lifetime to engine errors/resources.
+- Provide documented build/qualification paths without forcing host SDK rebuilds where prebuilt/staged runtime selection is valid.
 
 ## Non-responsibilities
 
-- Does not choose retrieval ranking, model defaults/catalog policy, indexing scheduling, workspace publication semantics, or scan rules; engine/services own those.
-- Does not expose raw native handles/library paths in engine public API or transport contracts.
-- Does not promote experimental Flat/graph capabilities or conduct SDK optimization campaigns; those remain separate decisions/research.
-- Does not replace ordinary workspace tests with native qualification or claim unsupported platform/toolchain/GPU coverage from a build alone.
+- Does not choose ranking/retrieval, model defaults/catalog policy, indexing scheduling, workspace writer/read admission, publication, or scan rules.
+- Does not expose raw native handles/library paths in public engine/transport contracts.
+- Does not promote experimental Flat/graph capabilities or reopen native optimization campaigns; no refactor authority to alter patch behavior.
+- Does not claim platform/GPU/native qualification from a compile/unit-test pass.
 
 ## Dependencies and ownership
 
-- Native crates are leaf infrastructure: they do not depend on `zg-engine` or surfaces. Engine storage/model services depend on them; daemon uses host-native/engine.
-- Native types/FFI declarations stay in their owning crate/module. Vendored `crates/zvec-rust` is excluded from workspace members; `native/` owns SDK pin/patch/build scripts.
-- Engine owns the safe policy boundary (which model/storage operation, when to load/close); native wrappers own ABI/lifetime/thread-safety mechanics.
+- Native crates are leaf infrastructure and must not depend on `zg-engine` or surfaces. Engine storage/models depend on them; daemon uses host-native/engine primitives.
+- Vendored `crates/zvec-rust` is excluded from workspace members and is upstream dependency code; upstream docs inside it are dependency provenance, not product authority. `native/` owns our pin/patch/build profile.
+- Engine owns policy (when/what to open/load/close); wrappers own ABI/handle/thread-safety/lifetime mechanics.
+- Native handle ownership follows `INDEXING-STORAGE` rules: writer/read sessions own opened storage handles; model leases own backend handles; optimize/finalize locks belong inside wrappers/storage policy, not a single global native lock.
 
 ## Data flow and algorithms
 
-### SDK patch/build flow
-1. Reconstruct/reset the pinned upstream tree in external cache (`native/zvec-pin.txt`: `8f6d600db769dcabf92f7af11a8242453b7ae5bf`).
-2. Apply ordered patches from `native/patches/` (currently 86 patches from 0001–0090 with retired numbers); build `zvec_c_api` with tests disabled and pinned toolchain profile.
-3. Atomically install the shared library/stamp for `ZVEC_LIB_DIR` selection; `native/build.sh --check` and `native/verify.sh` validate required symbols and platform/GLIBC constraints. Release CI uses the documented Ubuntu 20.04/gcc-10/static-OpenSSL container path (`native/ci-sdk.sh`) and cache keys tied to pin/patches/scripts.
+### Patch/build flow
+1. Reconstruct/reset pinned upstream source (`native/zvec-pin.txt`: `8f6d600db769dcabf92f7af11a8242453b7ae5bf`; current crate pins `zvec-rust = "=0.8.1"` / `zvec-rust-build = "=0.8.1"`).
+2. Apply ordered patches in `native/patches/` (86 patch files, numbers 0001–0090 with retired numbers); build only `zvec_c_api` with tests disabled on the documented pinned toolchain profile.
+3. Atomically install shared library/stamp; `native/build.sh --check` and `native/verify.sh` validate required symbols/GLIBC baseline. CI uses the documented Ubuntu 20.04/gcc-10/static OpenSSL container/cache path (`native/ci-sdk.sh`, workflows).
 
 ### Runtime/FFI flow
-1. Engine model/storage manager resolves an artifact/library path and acquires a typed handle through the owning native wrapper.
-2. Wrapper validates configuration/ABI, constructs native objects with safe initialization, and maps outputs/errors.
-3. Engine batches/cancels work at the service level; wrapper enforces handle/thread/lock contracts and releases native resources deterministically on drop/close/shutdown.
+1. Engine/query/storage wrapper resolves verified artifact/library path and acquires typed handle/lease.
+2. Wrapper validates configuration/ABI, safely initializes native object, and maps outputs/errors.
+3. Engine service batches/cancels at operation level; wrapper enforces handle/thread/lock contracts and closes/drops resources deterministically on error/cancel/shutdown/eviction.
 
 ## Invariants
 
-- The pinned zvec stack and patch provenance are reproducible; default Cargo dependency/version pin (`zvec-rust = "=0.8.1"` / `zvec-rust-build = "=0.8.1"` plus vendored binding crate) must not silently switch to an unpatched/different SDK when the native profile is required.
-- Unsafe FFI blocks are minimal, safety-documented, validate pointers/lengths/UTF-8/defaults, and never unwind across FFI. Native handles are not assumed `Send`/`Sync` unless the wrapper guarantees it.
-- Native resources (handles, libraries, model contexts, temp files, child processes) have explicit close/drop/shutdown semantics; cancellation/error paths release them.
-- Native writes cannot become visible as a published generation before the engine publication barrier. Partial native failures preserve recoverable prior state.
-- Model/native runtime artifacts are verified before load; missing runtime/device capability produces typed errors, never silent unsafe fallback or false qualification.
+- Pinned zvec stack/patch provenance is reproducible; no silent fallback to unpatched crates.io SDK on the native profile (configured default builds may resolve published 0.8.1 and lack patched symbols; profile is selected explicitly with `ZVEC_LIB_DIR`/build path per `native/README.md`).
+- Unsafe blocks are minimal, safety-documented, validate null/pointer/length/UTF-8/range preconditions, and never unwind across FFI. Native handles are not assumed `Send`/`Sync` beyond wrapper guarantees.
+- Each native resource (handle/library/context/temp file/child process) has explicit close/drop/release on normal/error/cancel/shutdown paths.
+- Native storage writes follow engine publication/recovery boundaries: build/rebuild staging/manifest commit for full path; incremental native flush/WAL recovery semantics without invented rollback; maintenance pending/generation guards.
+- Model/native artifacts are verified before use; missing runtime/device/credential capability returns typed errors; no false GPU/ABI qualification.
 
 ## Failure semantics
 
-- Build/patch failure, missing symbol/ABI mismatch, or staging/integrity failure → fail build/load with preserved log/receipt; clean incomplete staged output, do not reuse unverified artifact.
-- Native storage error/corruption/WAL issue → typed storage/recovery error at engine boundary; recovery follows storage publication rules, prior published generation remains intact.
-- FFI validation failure/null/oversized input → typed error before entering unsafe code; no UB/panic across boundary.
-- Model library load/device/OOM failure → typed runtime/model error; partially initialized native context is destroyed; daemon stays alive and subsequent valid requests work.
-- Cancellation/shutdown → stop new native work, close handles/join workers within bounded time; forced termination preserves recoverable on-disk state.
+- Build/patch/integrity/symbol/ABI failure → fail build/load with retained log/receipt; remove incomplete staged outputs; never use unverified artifact.
+- Native storage/WAL/state error → typed storage/recovery error; full rebuild preserves prior published generation where hooks are reached; incremental relies on native WAL recovery + convergent refresh; ambiguous build record/backup fails closed per `INDEXING-STORAGE`.
+- Null/invalid FFI input or unsafe-boundary check failure → typed error before entering unsafe code; no UB/panic across FFI.
+- Model load/device/OOM/native failure → typed model/runtime error; partial resources destroyed; daemon remains alive; subsequent valid request can retry.
+- Cancellation/shutdown → stop new native work, close handles/join owned workers within bounds; forced termination leaves recoverable on-disk state.
+
+## Design constraints and preserved simplifications
+
+- Patch categories are intentional engineering knowledge, not arbitrary diffs; preserve them and their patch-local tests/failure guards when refactoring around native boundaries:
+  - maintenance-plan/WAL/integrity/recovery guards and test-skip profile switch;
+  - fresh-staging owned upsert/bulk ingest/batched rollover/preparation and failure publication ordering;
+  - FTS sorted runs/spill/memory buffers/grouped posting metadata/reuse/ASCII tokenizer and dictionary fixes (avoid duplicate FTS representation/copy paths);
+  - scalar/IDMap/Arrow bulk batching/preflight/atomic commit/tombstone ordering;
+  - HNSW bulk build/prune/reuse/chunking/bounded lock/query fixes;
+  - Flat provider iterator/direct-merge correctness.
+  Evidence/context: `native/README.md`, `native/patches/` themselves are the source of truth, `docs/premerge-recovery-20261204/GC-MAINTENANCE-SPEC.md`, `docs/native-fresh-build-allocations-20261210.md`, `docs/native-write-path-io-audit-20261213.md`, `docs/native-fts-representation-reuse-20261217.md`, `docs/native-hnsw-final-handoff-20261217.md`, `docs/release/M3B-HANDLE-MAINTENANCE-FEASIBILITY.md`.
+- Preserve safe maintenance split: fragment optimize outside store state lock; scalar collection + directory/entity/file finalization under implemented lock scope; durable `optimize.pending`/generation debt. The M3-B handle-based outside-lock scalar maintenance path is **blocked** on patched zvec 0.8.1 and must not be re-enabled without new native qualification/decision.
+- Do not reintroduce removed/unjustified work: duplicate FTS representation/copy pipelines, per-row native commits/allocation in bulk paths, whole-buffer copies already handled by scratch/reuse/batching, or experimental Flat/graph promotion during structural refactors.
+- Keep native types/handles inside owning crates; do not duplicate DTOs or expose raw handles to avoid a crate dependency.
 
 ## Verification requirements
 
-- Build/provenance tests: clean pinned rebuild, patch order/application, stamp/symbol checks, GLIBC/ABI/linkage verification, container/toolchain reproducibility.
-- FFI/Rust boundary tests: null/invalid/edge inputs, error mapping, handle close/drop/shutdown, concurrent access allowed by wrapper contract, leak/orphan process checks where feasible.
-- Storage/native integration: WAL/crash/cancel/recovery, atomic publication with native errors, maintenance/finalization invariant tests through qualified SDK.
-- Model runtime qualification: Model2Vec CPU, ORT/Transformers, llama.cpp (and CUDA paths when affected) through existing qualified workflows/hardware; packaging linkage/audits.
-- Performance/resource evidence follows [`verification.md`](verification.md): frozen input, recorded host/build state, paired baseline/candidate where claiming improvement, raw receipts preserved.
+- Build/provenance: clean pinned rebuild, ordered patch application, stamp/symbol checks, GLIBC/ABI/linkage verification through documented container/CI environment.
+- FFI/wrapper: boundary invalid-input tests, error mapping, close/drop/shutdown, concurrent access allowed by wrapper contract, leak/orphan cleanup where tested.
+- Storage/native integration: build/rebuild/internal crash recovery, optimize marker/finalization/generation guards, fragment/scalar lock behavior, bulk failure/tombstone/WAL tests through real storage.
+- Model/runtime: Model2Vec CPU, ORT/Transformers, llama.cpp and CUDA paths when affected, through existing qualified hardware/workflows; packaging/linkage audits.
+- Performance/resource evidence follows [`verification.md`](verification.md); raw receipts retained, no claim without comparable baseline/candidate and recorded host/build state.

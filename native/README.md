@@ -1,3 +1,5 @@
+> **Project knowledge — native zvec profile/build/patch rationale.** This file and `native/patches/` record our pinned build and modifications over upstream zvec; upstream source/patch origins are provenance, not current product specification. Canonical native boundary/contracts live in [`docs/specifications/native.md`](../docs/specifications/native.md); project-knowledge/upstream separation is mapped in [`docs/README.md`](../docs/README.md).
+
 # Native zvec profile
 
 The GC maintenance plan, fresh-staging API and WAL recovery guards need a patched

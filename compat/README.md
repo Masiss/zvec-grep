@@ -1,3 +1,5 @@
+> **Mixed provenance — compatibility evidence, not architecture authority.** These fixtures/contracts originate from the inherited TypeScript-oracle compatibility work and are consumed by current Rust tests where applicable. They are project/cross-implementation compatibility evidence, not current product architecture or upstream product documentation. Canonical specs are mapped in [`docs/README.md`](../docs/README.md).
+
 # Compatibility fixtures
 
 This directory is the machine-readable contract between the TypeScript oracle

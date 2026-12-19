@@ -1,6 +1,6 @@
 # RAG workspace guidance — contracts, traps, and hard-won lessons
 
-> **Scope note:** this guidance applies only to the historical RAG research workspace under `docs/rag/`. It is not product-wide authority for current ZVEC-GREP implementation; see root [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), and [`docs/specifications/`](../specifications/README.md). Historical paths refer to the pre-reset layout where applicable.
+> **Scope note:** this guidance is project knowledge for the RAG research workspace under `docs/rag/`. Operational traps/lessons remain useful for that evidence workspace and related constrained work, but it is not product-wide canonical authority for current ZVEC-GREP implementation; canonical contracts are in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and [`docs/decisions/`](../decisions/README.md). Dated paths refer to the pre-reset layout where applicable.
 
 Scope: everything under `docs/rag/` and any engine measurement done to feed it. This file is not
 a plan; it records what is true about the machinery and what has already bitten us.

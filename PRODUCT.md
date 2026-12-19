@@ -8,7 +8,7 @@ Change control: product-level behavior changes require updating this document; a
 
 ZVEC-GREP is a **local-first, Rust-native workspace retrieval engine and command-line/agent interface**. It helps developers and coding agents find, inspect, and assemble relevant evidence from a local project workspace.
 
-It is an independent product, not a distribution or adaptation of the upstream `zvec-grep` project. Upstream material is historical context only. The product is implemented in Rust, runs on developer machines and CI hosts, and keeps workspace content and index storage under user control.
+It is an independent product, not a distribution or adaptation of the upstream `zvec-grep` project. Upstream material is provenance/context only, not current product authority. The product is implemented in Rust, runs on developer machines and CI hosts, and keeps workspace content and index storage under user control.
 
 The product exists to solve three linked problems efficiently:
 
@@ -93,7 +93,7 @@ A workspace owns a `.zvec-grep` directory with its index, staging, sidecar state
 
 ### 3.8 Compatibility
 
-Public CLI/MCP behavior, persisted index version handling, daemon framing/protocol compatibility, error semantics, ranking behavior, embedding defaults, and recovery behavior are contracts. Unsupported persisted formats must be rejected or require an explicit rebuild/migration as documented; they must not be silently interpreted with different semantics. The retired TypeScript implementation and captured fixtures are historical comparison evidence, not a runtime dependency or an authority over current Rust behavior.
+Public CLI/MCP behavior, persisted index version handling, daemon framing/protocol compatibility, error semantics, ranking behavior, embedding defaults, and recovery behavior are contracts. Unsupported persisted formats must be rejected or require an explicit rebuild/migration as documented; they must not be silently interpreted with different semantics. The retired TypeScript implementation and captured fixtures are legacy/upstream compatibility evidence, not a runtime dependency or an authority over current Rust behavior.
 
 ## 4. Explicit non-goals and boundaries
 
@@ -166,12 +166,14 @@ These are engineering objectives rather than fixed marketing numbers:
 
 ## 7. Documentation and authority
 
-The canonical authority for this product is:
+Current normative knowledge is in:
 
 1. [`PRODUCT.md`](PRODUCT.md) — what the product is and promises.
-2. [`ARCHITECTURE.md`](ARCHITECTURE.md) — authoritative target architecture, responsibilities, ownership, dependency direction, and invariants.
+2. [`ARCHITECTURE.md`](ARCHITECTURE.md) — target architecture, dependency rules, responsibilities/ownership, execution paths, persistence/recovery contracts, and preserved design constraints.
 3. [`ENGINEERING.md`](ENGINEERING.md) — engineering principles, verification, resource, native, and maintenance obligations.
-4. `docs/specifications/` — concrete subsystem, contract, native, verification, and alignment specifications implementing the above.
+4. `docs/specifications/` — subsystem/contract/native/verification/alignment specifications implementing the above.
 5. `docs/decisions/` — product-wide architecture decision records.
 
-Historical research, experiments, release snapshots, archived code, upstream documentation, and handoffs under `docs/archive/`, `docs/rag/`, `docs/release/`, `research/`, and dated reports are **evidence, not product authority**. Where they describe older layouts or findings, the current specifications and source/tests govern.
+Our accumulated technical design/research/benchmark/decision records are **project knowledge** (`docs/rag/`, `docs/refactor/`, `docs/release/`, `docs/archive/v1/`, `docs/archive/workspace-history/`, dated reports, `research/`, project benchmark suites/evidence, native rationale). They are inherited by and cited by canonical specifications; they are not automatically obsolete merely because dated, though individual proposals/statuses/paths may be superseded. Their rationale, constraints, measurements, and rejected approaches remain evidence.
+
+**Upstream documentation** (original TypeScript archive, upstream benchmark suites/docs, dependency docs, inherited/mixed README portions) is separated by location and authority: it preserves upstream provenance/tool facts but does not define current ZVEC-GREP product architecture. See [`docs/README.md`](docs/README.md) for the full origin/location/authority map.

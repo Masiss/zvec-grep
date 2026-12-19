@@ -9,7 +9,7 @@ The repository contained a retired TypeScript implementation, an upstream-influe
 
 ## Decision
 
-- Rust is the sole product implementation. The TypeScript implementation is retired and preserved only as historical archive/evidence.
+- Rust is the sole product implementation. The TypeScript implementation is retired and preserved only in the upstream legacy archive as provenance/evidence.
 - The Cargo workspace and production crates live at repository root.
 - `zg-engine` remains an engine-centered modular monolith: one public typed application boundary (`ZvecGrep`) and private internal modules for retrieval, indexing, extraction, models, storage coordination, config/authorization, and recovery.
 - CLI, daemon, MCP, and host integrations are boundary adapters, not alternative engines. Keep real native/protocol/schema boundaries; do not add generic internal abstraction layers.

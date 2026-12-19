@@ -1,3 +1,5 @@
+> **Upstream dependency documentation.** This README belongs to the vendored upstream `zvec-rust` crate/dependency and is preserved as upstream provenance/API context, not current ZVEC-GREP product specification or project knowledge. Our native SDK pin/patch/qualification rationale is in [`native/README.md`](../../native/README.md) and [`docs/specifications/native.md`](../../docs/specifications/native.md); current product specs are mapped in [`docs/README.md`](../../docs/README.md).
+
 # zvec-rust
 
 [![CI](https://github.com/zvec-ai/zvec-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/zvec-ai/zvec-rust/actions/workflows/ci.yml)

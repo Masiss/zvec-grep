@@ -1,6 +1,6 @@
 # Release candidate evidence — 0.3.0-rc.2
 
-> **Historical release evidence — not current status or product authority.** This directory records a dated release-candidate package. Current product/architecture/engineering contracts live in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and current status in [`PLAN.md`](../../PLAN.md).
+> **Project knowledge — dated release/qualification evidence (not standalone canonical specification or current status).** This directory records release-candidate packaging/qualification/benchmark knowledge from developing ZVEC-GREP; it is retained by content/provenance, not discarded as obsolete. Current package status is in [`PLAN.md`](../../PLAN.md); canonical product/architecture/engineering contracts are in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), [`docs/specifications/`](../specifications/README.md), and [`docs/decisions/`](../decisions/README.md). Dated status/gates below apply to that checkpoint.
 
 This directory holds the release-candidate package for `integration/upstream-rust`.
 Operational continuation checkpoints remain at the repository root.
