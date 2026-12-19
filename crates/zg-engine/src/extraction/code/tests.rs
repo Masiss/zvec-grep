@@ -1828,6 +1828,80 @@ fn syntax_error_has_bounded_recovery_and_keeps_source_searchable() {
     assert!(text.contains("BROKEN_TOKEN_XYZZY"));
 }
 
+#[test]
+fn javascript_and_typescript_multi_binding_declarations_have_unique_stable_ids() {
+    use std::collections::HashSet;
+
+    use crate::domain::{EntityId, FileId};
+
+    let fixtures = [
+        (
+            FileFormat::JavaScript,
+            "destructure.mjs",
+            "const { cdp, close } = await openChrome();\nconst [tab, extra] = process.argv.slice(2);",
+            &["cdp", "close", "tab", "extra"][..],
+        ),
+        (
+            FileFormat::JavaScript,
+            "declarators.js",
+            "const fs = require('fs'), os = require('os'), path = require('path');",
+            &["fs", "os", "path"][..],
+        ),
+        (
+            FileFormat::TypeScript,
+            "exported.ts",
+            "export const { dialogRef, headerRef: header, reset: resetPosition = noop, ...rest } = useDialog();",
+            &["dialogRef", "header", "resetPosition", "rest"][..],
+        ),
+        (
+            FileFormat::TypeScript,
+            "typed.ts",
+            "const { a, b: c }: Props = source, [d, e] = pair;",
+            &["a", "c", "d", "e"][..],
+        ),
+    ];
+    for (format, path, text, expected_names) in fixtures {
+        let source = test_source(format, path, text);
+        let extract_ids = || {
+            let fragments = extract_for_indexing(
+                &source,
+                ChunkOptions::default(),
+                &mut ExtractionProfile::default(),
+            )
+            .expect("code extraction")
+            .fragments;
+            let mut ids = Vec::new();
+            let mut names = HashSet::new();
+            for entity in &fragments {
+                let Some(EntityMetadata::Code(metadata)) = test_metadata(entity) else {
+                    panic!("{format:?}: code metadata expected");
+                };
+                let name = metadata.symbol_name.clone().expect("symbol name");
+                assert_source_backed(&source, entity);
+                let id = EntityId::new(FileId::new(7), &entity.content, entity.source_range)
+                    .expect("entity ID");
+                assert!(
+                    ids.iter().all(|existing: &String| existing != id.as_str()),
+                    "{format:?}: duplicate entity ID for {name}"
+                );
+                ids.push(id.as_str().to_owned());
+                names.insert(name);
+            }
+            (ids, names)
+        };
+        let (ids, names) = extract_ids();
+        let (repeated_ids, repeated_names) = extract_ids();
+        assert_eq!(ids, repeated_ids, "{format:?}: unstable entity IDs");
+        assert_eq!(names, repeated_names, "{format:?}: unstable entity names");
+        for expected in expected_names {
+            assert!(
+                names.contains(*expected),
+                "{format:?}: missing binding {expected}"
+            );
+        }
+    }
+}
+
 /// Equivalence gate for the arena-native experiment: dumps, for every
 /// extracted entity, one canonical JSONL line (relative path, byte
 /// range, serialized metadata). Run twice (baseline branch and arena

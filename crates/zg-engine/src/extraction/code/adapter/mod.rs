@@ -87,7 +87,23 @@ pub(super) fn records(
         .iter()
         .position(|declaration| declaration.parent_scope.is_none());
     let mut range_counts: HashMap<(usize, usize), usize> = HashMap::new();
+    let mut normalized_range_counts: HashMap<(usize, usize), usize> = HashMap::new();
     let mut alias_counts: HashMap<(usize, usize), usize> = HashMap::new();
+    // JavaScript/TypeScript declarations can include a leading export prefix;
+    // identity is based on the normalized source range, so count collisions after
+    // that normalization as well. Bindings in destructuring patterns and several
+    // declarators in one statement share the outline's full declaration range.
+    if matches!(format, FileFormat::JavaScript | FileFormat::TypeScript) {
+        for (declaration, name) in parsed.declarations.iter().zip(&names) {
+            if name.is_empty() {
+                continue;
+            }
+            let start = declaration.range.start() as usize;
+            let end = declaration.range.end() as usize;
+            let start = trim_export_prefix(source, start, end);
+            *normalized_range_counts.entry((start, end)).or_default() += 1;
+        }
+    }
     for declaration in &parsed.declarations {
         if format == FileFormat::Cpp && declaration.kind == SymbolKind::Module {
             continue;
@@ -134,34 +150,48 @@ pub(super) fn records(
             index,
             Some(index) == first_top_level,
         );
-        let (start, end, coverage) =
-            if format == FileFormat::CSharp && declaration.kind == SymbolKind::Module {
-                (
-                    declaration.name.start() as usize,
-                    declaration.name.end() as usize,
-                    csharp_namespace_coverage(source, declaration),
-                )
+        let (start, end, coverage) = if format == FileFormat::CSharp
+            && declaration.kind == SymbolKind::Module
+        {
+            (
+                declaration.name.start() as usize,
+                declaration.name.end() as usize,
+                csharp_namespace_coverage(source, declaration),
+            )
+        } else {
+            let mut start = declaration.range.start() as usize;
+            let mut end = declaration.range.end() as usize;
+            start = if matches!(format, FileFormat::JavaScript | FileFormat::TypeScript) {
+                trim_export_prefix(source, start, end)
             } else {
-                let mut start = declaration.range.start() as usize;
-                let mut end = declaration.range.end() as usize;
-                start = if matches!(format, FileFormat::JavaScript | FileFormat::TypeScript) {
-                    trim_export_prefix(source, start, end)
-                } else {
-                    start
-                };
-                // Multiple variables in one C/C#/Java/Go declaration share
-                // the outline's full declaration range. Narrow each name's
-                // range so every entity has a unique identity and useful content.
-                if range_counts.get(&(start, end)).copied().unwrap_or(0) > 1
-                    && matches!(
-                        format,
-                        FileFormat::C | FileFormat::CSharp | FileFormat::Go | FileFormat::Java
-                    )
-                {
-                    (start, end) = narrow_declarator_range(source, format, declaration, start, end);
-                }
-                (start, end, None)
+                start
             };
+            // Multiple variables/bindings in one declaration share the
+            // outline's full declaration range. Narrow each name's range so
+            // every entity has a unique identity and useful content.
+            let range_count = if matches!(format, FileFormat::JavaScript | FileFormat::TypeScript) {
+                normalized_range_counts
+                    .get(&(start, end))
+                    .copied()
+                    .unwrap_or(0)
+            } else {
+                range_counts.get(&(start, end)).copied().unwrap_or(0)
+            };
+            if range_count > 1
+                && matches!(
+                    format,
+                    FileFormat::C
+                        | FileFormat::CSharp
+                        | FileFormat::Go
+                        | FileFormat::Java
+                        | FileFormat::JavaScript
+                        | FileFormat::TypeScript
+                )
+            {
+                (start, end) = narrow_declarator_range(source, format, declaration, start, end);
+            }
+            (start, end, None)
+        };
         records.push(CodeRecord {
             kind,
             name,
