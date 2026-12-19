@@ -324,7 +324,7 @@ fn search_model_request(
     let endpoint = if local {
         None
     } else {
-        let endpoint = crate::authorization::remote_endpoint(
+        let endpoint = crate::config::remote_endpoint(
             &reference,
             options.endpoint.as_deref().or(runtime.endpoint.as_deref()),
         )?;

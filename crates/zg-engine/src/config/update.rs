@@ -1,6 +1,8 @@
 //! Config update/write API (extracted from config.rs).
 
 use super::*;
+use crate::models::{EmbeddingCatalogEntry, get_embedding_model_catalog_entry};
+use std::env;
 
 pub(super) fn json_integer_in_range(value: &Value, minimum: u64, maximum: u64) -> Option<u64> {
     let number = if let Some(number) = value.as_u64() {
@@ -348,23 +350,48 @@ pub(crate) fn runtime_device(
     else {
         return Ok(workspace
             .or_else(|| config.model_device(reference))
-            .or_else(default_runtime_device));
+            .or_else(crate::models::default_runtime_device));
     };
     serde_json::from_value(json!(value.trim().to_lowercase()))
         .map(Some)
         .map_err(|_| EngineError::invalid_argument("Invalid ZVEC_GREP_DEVICE"))
 }
 
-pub(crate) const fn default_runtime_device() -> Option<Device> {
-    if cfg!(all(
-        feature = "cuda",
-        any(target_os = "linux", target_os = "windows"),
-        target_arch = "x86_64"
-    )) {
-        Some(Device::Auto)
-    } else {
-        None
+pub(crate) fn remote_endpoint(
+    reference: &str,
+    endpoint: Option<&str>,
+) -> Result<String, EngineError> {
+    let Some(EmbeddingCatalogEntry::Qwen(entry)) = get_embedding_model_catalog_entry(reference)
+    else {
+        return Err(EngineError::invalid_argument(
+            "Authorization requires a supported remote embedding model",
+        ));
+    };
+    let config = crate::config::GlobalConfig::load()?;
+    let endpoint = endpoint
+        .map(str::to_owned)
+        .or_else(|| config.model_endpoint(reference).map(str::to_owned))
+        .or_else(|| env::var("ZVEC_GREP_ENDPOINT").ok())
+        .unwrap_or_else(|| entry.default_endpoint.to_string());
+    let mut url = reqwest::Url::parse(endpoint.trim())
+        .map_err(|_| EngineError::invalid_argument("Invalid remote embedding endpoint"))?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(EngineError::invalid_argument(
+            "Embedding endpoint must be an HTTP(S) URL without credentials or fragment",
+        ));
     }
+    // SDK examples provide an API base URL. Resolve it before consent is
+    // checked so the approved destination and the actual request URL agree.
+    let path = url.path().trim_end_matches('/');
+    if entry.kind == "text" && path.ends_with("/v1") {
+        url.set_path(&format!("{path}/embeddings"));
+    }
+    Ok(url.to_string())
 }
 
 pub(crate) fn model_cache(
@@ -422,7 +449,7 @@ pub fn set_model(
     }
     let mut patch = json!({});
     if let Some(endpoint) = endpoint {
-        crate::authorization::remote_endpoint(reference, Some(endpoint))?;
+        remote_endpoint(reference, Some(endpoint))?;
         patch["models"][reference]["endpoint"] = json!(endpoint);
     }
     if let Some(device) = device {

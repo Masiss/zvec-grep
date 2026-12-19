@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) fn resolve_execution_provider(device: Option<Device>) -> TransformersExecutionProvider {
-    match device.or_else(crate::config::default_runtime_device) {
+    match device.or_else(crate::models::default_runtime_device) {
         None | Some(Device::Cpu) => TransformersExecutionProvider::Cpu,
         Some(Device::Metal | Device::Auto) if cfg!(target_os = "macos") => {
             TransformersExecutionProvider::Cpu

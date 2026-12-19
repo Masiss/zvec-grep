@@ -93,7 +93,7 @@ pub struct ContextOptions {
     /// Exact destinations approved by interactive consent for this operation.
     /// Separate from the explicit blanket `allow_remote` option.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub authorized_remote: Vec<crate::authorization::IndexAuthorization>,
+    pub authorized_remote: Vec<crate::domain::IndexAuthorization>,
     #[serde(default)]
     pub api_key: Option<String>,
     #[serde(default)]

@@ -1,5 +1,6 @@
 //! Shared domain types for source content, indexing, and search.
 
+mod authorization;
 mod content;
 mod entity;
 mod glob;
@@ -9,6 +10,9 @@ mod metadata;
 pub(crate) mod model;
 mod source;
 mod workspace;
+
+// Authorization facts.
+pub use authorization::IndexAuthorization;
 
 // Content.
 pub use content::Content;

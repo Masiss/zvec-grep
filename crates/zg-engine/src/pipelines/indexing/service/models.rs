@@ -148,7 +148,7 @@ pub(super) fn resolve_connection(
     let endpoint = if local {
         endpoint
     } else {
-        let endpoint = crate::authorization::remote_endpoint(reference, endpoint.as_deref())?;
+        let endpoint = crate::config::remote_endpoint(reference, endpoint.as_deref())?;
         let root = resolve_directory(options.root.as_deref())?;
         crate::authorization::require_with_targets(
             &root,

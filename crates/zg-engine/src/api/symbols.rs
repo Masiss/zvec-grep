@@ -44,7 +44,7 @@ pub struct SymbolsOptions {
     /// Allows remote embedding when a refresh needs it, without persisting a grant.
     pub allow_remote: bool,
     /// Exact remote destinations approved for this refresh, without persisting grants.
-    pub authorized_remote: Vec<crate::authorization::IndexAuthorization>,
+    pub authorized_remote: Vec<crate::domain::IndexAuthorization>,
     /// Remote embedding key used only by a refresh and never saved.
     pub api_key: Option<String>,
     /// Index-only embedding concurrency for a refresh.

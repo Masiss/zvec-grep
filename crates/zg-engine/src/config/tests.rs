@@ -82,20 +82,6 @@ fn model_cache_skips_unusable_workspace_preferences() {
 }
 
 #[test]
-fn cuda_release_defaults_to_automatic_device_selection() {
-    let expected = if cfg!(all(
-        feature = "cuda",
-        any(target_os = "linux", target_os = "windows"),
-        target_arch = "x86_64"
-    )) {
-        Some(Device::Auto)
-    } else {
-        None
-    };
-    assert_eq!(default_runtime_device(), expected);
-}
-
-#[test]
 fn defaults_accept_only_current_single_model_settings() {
     let directory = tempfile::tempdir().expect("config directory");
     let path = directory.path().join("config.json");

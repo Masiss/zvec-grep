@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     api::index::{IndexOptions, options::EmbeddingModelSpec},
+    config::remote_endpoint,
     domain::model::Device,
 };
 

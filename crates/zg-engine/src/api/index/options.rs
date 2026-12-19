@@ -47,7 +47,7 @@ pub struct IndexOptions {
     /// Exact destinations approved by interactive consent for this operation.
     /// Separate from the explicit blanket `allow_remote` option.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub authorized_remote: Vec<crate::authorization::IndexAuthorization>,
+    pub authorized_remote: Vec<crate::domain::IndexAuthorization>,
     /// Encrypts and saves a remote API key in the workspace for subsequent operations.
     #[serde(default)]
     pub api_key: Option<String>,

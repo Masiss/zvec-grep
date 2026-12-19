@@ -61,7 +61,7 @@ pub(super) fn load_model_with_fallback(
 
 pub(super) const fn resolve_device(device: Option<Device>) -> Option<Device> {
     if device.is_none() {
-        crate::config::default_runtime_device()
+        crate::models::default_runtime_device()
     } else {
         device
     }

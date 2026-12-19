@@ -7,7 +7,6 @@
 use crate::{
     EngineError,
     domain::{Workspace, WorkspaceLayout},
-    models::{EmbeddingCatalogEntry, get_embedding_model_catalog_entry},
     utils::{
         atomic_write, current_username, ensure_directory, file_exists, reject_symlink,
         resolve_directory, sync_directory,
@@ -23,15 +22,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Resolved workspace and destination disclosed before an index operation.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct IndexAuthorization {
-    pub root: PathBuf,
-    pub workspace_roots: Vec<PathBuf>,
-    pub model: String,
-    pub endpoint: String,
-    pub endpoint_host: String,
-}
+pub use crate::domain::IndexAuthorization;
 
 /// Workspace consent matching the current environment, without terminal presentation details.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -94,7 +85,7 @@ fn authorization_for_manifest(
     if options.allow_remote || model.starts_with("local/") {
         return Ok(None);
     }
-    let endpoint = remote_endpoint(
+    let endpoint = crate::config::remote_endpoint(
         &model,
         options
             .endpoint
@@ -228,7 +219,7 @@ pub fn query_authorizations(
 /// Returns errors for invalid destinations, an unknown username, or inaccessible consent.
 pub fn grant_index(target: &IndexAuthorization) -> Result<(), EngineError> {
     let root = fs::canonicalize(&target.root).map_err(io)?;
-    let endpoint = remote_endpoint(&target.model, Some(&target.endpoint))?;
+    let endpoint = crate::config::remote_endpoint(&target.model, Some(&target.endpoint))?;
     persist_grant(Grant {
         version: 1,
         root,
@@ -298,43 +289,6 @@ fn root_path(root: &Path) -> Result<PathBuf, EngineError> {
     }
 }
 
-pub(crate) fn remote_endpoint(
-    reference: &str,
-    endpoint: Option<&str>,
-) -> Result<String, EngineError> {
-    let Some(EmbeddingCatalogEntry::Qwen(entry)) = get_embedding_model_catalog_entry(reference)
-    else {
-        return Err(EngineError::invalid_argument(
-            "Authorization requires a supported remote embedding model",
-        ));
-    };
-    let config = crate::config::GlobalConfig::load()?;
-    let endpoint = endpoint
-        .map(str::to_owned)
-        .or_else(|| config.model_endpoint(reference).map(str::to_owned))
-        .or_else(|| env::var("ZVEC_GREP_ENDPOINT").ok())
-        .unwrap_or_else(|| entry.default_endpoint.to_string());
-    let mut url = reqwest::Url::parse(endpoint.trim())
-        .map_err(|_| EngineError::invalid_argument("Invalid remote embedding endpoint"))?;
-    if !matches!(url.scheme(), "http" | "https")
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.fragment().is_some()
-    {
-        return Err(EngineError::invalid_argument(
-            "Embedding endpoint must be an HTTP(S) URL without credentials or fragment",
-        ));
-    }
-    // SDK examples provide an API base URL. Resolve it before consent is
-    // checked so the approved destination and the actual request URL agree.
-    let path = url.path().trim_end_matches('/');
-    if entry.kind == "text" && path.ends_with("/v1") {
-        url.set_path(&format!("{path}/embeddings"));
-    }
-    Ok(url.to_string())
-}
-
 /// Persists explicit workspace consent without loading a model or contacting a provider.
 ///
 /// # Errors
@@ -368,7 +322,7 @@ pub fn grant(
                 "Choose a remote model with --embedding or ZVEC_GREP_EMBEDDING",
             )
         })?;
-    let endpoint = remote_endpoint(
+    let endpoint = crate::config::remote_endpoint(
         &model,
         endpoint.or_else(|| {
             manifest
