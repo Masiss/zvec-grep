@@ -345,7 +345,8 @@ impl Entities {
         }
     }
 
-    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
+    /// Whole-collection optimize used only by the legacy maintenance tests.
+    #[cfg(test)]
     pub(super) fn optimize(&self) -> EngineResult<()> {
         match self.collection.get() {
             Some(collection) => native(collection.optimize(), "optimize entities"),

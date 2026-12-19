@@ -6,7 +6,6 @@
 //! runtime home; raw sensitive content is never captured by default.
 
 use std::{
-    collections::BTreeMap,
     error::Error,
     fs::{self, OpenOptions},
     io::Write,
@@ -18,7 +17,6 @@ use std::{
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use sha2::{Digest, Sha256};
 
 mod redact;
 mod resource;
@@ -417,7 +415,7 @@ fn prune(dir: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 mod sanitize;
-use sanitize::*;
+use sanitize::{insert_opt, sanitize};
 pub use sanitize::{evidence_id, hash, index_generation, maintain, new_id, resource_sample, short_hash, source_identity, summary};
 
 #[cfg(test)]

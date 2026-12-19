@@ -128,14 +128,6 @@ pub fn write_file_paths(
     writer.flush()
 }
 
-/// Writes a context reply in the stable CLI text layout.
-///
-/// # Errors
-///
-/// Returns the underlying writer error.
-pub fn write_context_result(writer: impl Write, result: &ContextResult) -> io::Result<()> {
-    write_rg_context_result(writer, result, false, |value| value)
-}
 
 fn write_rg_context_result(
     mut writer: impl Write,
@@ -306,7 +298,7 @@ pub fn write_context_with_options(
 
 
 mod help;
-pub use help::{HelpTopicError, help_text, print_help};
+pub use help::{help_text, print_help};
 
 #[cfg(test)]
 mod output_tests;

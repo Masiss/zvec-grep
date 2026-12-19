@@ -83,18 +83,6 @@ impl Fragments {
         Ok(())
     }
 
-    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
-    pub(in crate::storage) fn seal(&self, name: &str) -> EngineResult<()> {
-        self.run_optimize_hook()?;
-        let indexes = self.ensure_indexes()?;
-        let Some(index) = indexes.get(name) else {
-            return Err(crate::EngineError::storage_failure(format!(
-                "fragment collection {name} is not open"
-            )));
-        };
-        native(zg_zvec_fp16::seal(index), "seal fragment collection")
-    }
-
     pub(in crate::storage) fn optimize_segments(
         &self,
         name: &str,
@@ -118,7 +106,8 @@ impl Fragments {
         self.optimize_hook.run("injected fragment optimize failure")
     }
 
-    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
+    /// Whole-collection optimize used only by the legacy maintenance tests.
+    #[cfg(test)]
     pub(in crate::storage) fn optimize(&self) -> EngineResult<()> {
         self.run_optimize_hook()?;
         for index in self.ensure_indexes()?.values() {

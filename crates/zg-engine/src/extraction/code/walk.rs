@@ -4,7 +4,7 @@ use super::adapter::CodeRecord;
 use crate::{
     EngineError,
     domain::{CodeMetadata, Content, EntityMetadata, Range},
-    utils::{line_byte_offsets, text_range_from_offsets},
+    utils::text_range_from_offsets,
 };
 
 use super::super::{
@@ -151,9 +151,4 @@ fn append_gap(
         metadata: None,
     });
     Ok(())
-}
-
-#[allow(dead_code)]
-fn _line_offsets_marker() {
-    let _ = line_byte_offsets;
 }

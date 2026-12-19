@@ -23,11 +23,9 @@ use zg_engine::api::{
 
 use crate::{OutputOptions, theme::StatusTheme};
 
-/// Writes current-file lookup output and fallback or incomplete-coverage warnings.
-///
-/// # Errors
-/// Returns the underlying output or diagnostic writer error.
-pub fn write_path_lookup_result(
+/// Writes current-file lookup output for focused renderer tests.
+#[cfg(test)]
+fn write_path_lookup_result(
     writer: impl Write,
     diagnostics: impl Write,
     result: &PathLookupResult,

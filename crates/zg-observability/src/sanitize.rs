@@ -1,6 +1,16 @@
 //! Observability payload sanitization (extracted from lib.rs).
 
-use super::*;
+use std::{
+    collections::BTreeMap,
+    error::Error,
+    fs,
+    path::Path,
+};
+
+use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
+
+use super::{Capture, WRITE_LOCK, prune, resource};
 
 pub(super) fn sanitize(value: Value, capture: Capture, parent_key: Option<&str>) -> Value {
     match value {

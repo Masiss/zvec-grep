@@ -276,7 +276,8 @@ impl Files {
         native(self.collection.flush(), "flush source files")
     }
 
-    #[allow(dead_code)] // legacy path; retained for the non-Linux fallback
+    /// Whole-collection optimize used only by the legacy maintenance tests.
+    #[cfg(test)]
     pub(super) fn optimize(&self) -> EngineResult<()> {
         self.assert_writable()?;
         native(self.collection.optimize(), "optimize source files")

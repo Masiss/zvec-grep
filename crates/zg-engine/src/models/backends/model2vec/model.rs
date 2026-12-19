@@ -8,7 +8,9 @@ use std::{
 use async_trait::async_trait;
 use rayon::prelude::*;
 use serde_json::Value;
-use tokenizers::{Tokenizer, utils::parallelism::MaybeParallelIterator};
+use tokenizers::Tokenizer;
+#[cfg(test)]
+use tokenizers::utils::parallelism::MaybeParallelIterator;
 use tokio::{fs, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -326,9 +328,9 @@ struct Model2VecResolvedArtifacts {
 
 trait TokenizerRuntime: Send + Sync {
     fn encode(&self, text: &str) -> Result<Vec<u32>, ModelError>;
-    // Kept for the tokenizer parity tests; production embeds tok­enize per text
+    // Kept for the tokenizer parity tests; production tokenizes per text
     // inside the fused pooling pass.
-    #[allow(dead_code)]
+    #[cfg(test)]
     fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
         texts.par_iter().map(|text| self.encode(text)).collect()
     }

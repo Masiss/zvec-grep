@@ -41,10 +41,7 @@ use json_server::{
 };
 
 use selection::prompt_agent_selection;
-pub use upgrade::{
-    IntegrationUpgradeEntryKind, IntegrationUpgradeSummary, execute_upgrade_installed,
-    write_integration_upgrade_entry, write_integration_upgrade_summary,
-};
+pub use upgrade::execute_upgrade_installed;
 
 const CONFIG_START: &str = "# ZVEC_GREP_START";
 const CONFIG_END: &str = "# ZVEC_GREP_END";

@@ -25,6 +25,7 @@ impl TokenizerRuntime for HuggingFaceTokenizer {
             })
     }
 
+    #[cfg(test)]
     fn encode_batch(&self, texts: &[String]) -> Result<Vec<Vec<u32>>, ModelError> {
         if self.ascii.is_some() {
             // Only a tokenizer with no padding or post-processor uses this arm.

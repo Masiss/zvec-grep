@@ -88,8 +88,8 @@ pub(super) fn invalid_field(path: &str) -> EngineError {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct GlobalConfig {
-    #[allow(dead_code)]
-    version: u32,
+    #[serde(rename = "version")]
+    _version: u32,
     defaults: Option<DefaultsConfig>,
     providers: BTreeMap<String, ProviderConfig>,
     models: BTreeMap<String, ModelEntryConfig>,

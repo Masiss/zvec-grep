@@ -15,16 +15,10 @@ mod server;
 mod setup;
 mod toolset;
 
-pub use inputs::{
-    DeviceInput, EmptyInput, FreshnessInput, GlobInput, GlobListInput, IndexInput, PathListInput,
-    QueryListInput, RgInput, RootInput, SearchInput, SymbolTypeInput, TimeInput,
-};
-pub use search_format::SearchPreview;
 pub use server::ZvecGrepMcpServer;
 pub use toolset::{
-    AGENT_INSTRUCTIONS, AGENT_TOOL_NAME, FULL_INSTRUCTIONS, FULL_TOOL_NAMES, IndexOperationError,
-    IndexOperationProvider, IndexOperationResult, IndexOperationState, IndexRuntimeSnapshot,
-    McpToolset, ServerStatusProvider, ServerStatusSnapshot,
+    IndexOperationError, IndexOperationProvider, IndexOperationResult, IndexOperationState,
+    IndexRuntimeSnapshot, McpToolset, ServerStatusProvider, ServerStatusSnapshot,
 };
 
 pub(crate) use inputs::IndexToolRequest;

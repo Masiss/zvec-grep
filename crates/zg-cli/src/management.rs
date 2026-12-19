@@ -19,11 +19,9 @@ use crate::{
     },
 };
 
-/// Writes a completed index reply without terminal styling.
-///
-/// # Errors
-/// Returns the underlying writer error.
-pub fn write_index_result(writer: impl Write, root: &Path, result: &IndexResult) -> io::Result<()> {
+/// Writes a completed index reply without terminal styling for renderer tests.
+#[cfg(test)]
+fn write_index_result(writer: impl Write, root: &Path, result: &IndexResult) -> io::Result<()> {
     write_index_with_options(writer, root, result, None, OutputOptions::default(), false)
 }
 

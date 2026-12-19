@@ -22,9 +22,10 @@ struct ManifestFields {
     index: IndexState,
     #[serde(default)]
     maintenance_config: Option<MaintenanceConfig>,
-    /// Present only once a GC-capable writer has published this manifest.
-    #[allow(dead_code)]
-    gc_layout: Option<u32>,
+    /// Present only once a GC-capable writer has published this manifest;
+    /// accepted for schema compatibility even though reads use the layout version.
+    #[serde(rename = "gcLayout")]
+    _gc_layout: Option<u32>,
 }
 
 impl ManifestFields {

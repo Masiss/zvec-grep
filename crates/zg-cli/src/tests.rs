@@ -1,7 +1,10 @@
-use super::{
-    Cli, CliPlan, ClientMode, FileFormat, IndexOperation, QueryFilter, ServerPlan,
-    parse_byte_size, parse_modified_time,
+use super::{Cli, CliPlan, ClientMode, IndexOperation, ServerPlan};
+use crate::{
+    args::ScanArgs,
+    plan::CliError,
+    values::{parse_byte_size, parse_modified_time},
 };
+use zg_engine::api::context::options::{FileFormat, QueryFilter};
 use std::{ffi::OsString, path::PathBuf};
 
 fn plan(arguments: &[&str]) -> CliPlan {
@@ -594,7 +597,7 @@ fn preview_defaults_to_short_and_accepts_all_modes() {
             Cli::try_parse_from(arguments)
                 .expect("parse")
                 .into_plan(std::env::temp_dir()),
-            Err(super::CliError::RemovedCompact)
+            Err(CliError::RemovedCompact)
         ));
     }
     for arguments in [
@@ -605,7 +608,7 @@ fn preview_defaults_to_short_and_accepts_all_modes() {
             Cli::try_parse_from(arguments)
                 .expect("parse")
                 .into_plan(std::env::temp_dir()),
-            Err(super::CliError::RemovedHuman)
+            Err(CliError::RemovedHuman)
         ));
     }
 }
@@ -1088,13 +1091,13 @@ fn index_type_filters_preserve_omission_and_reject_unknown_formats_and_drop() {
             Cli::try_parse_from(["zg", "--index", option, "not-a-format"])
                 .expect("index type syntax")
                 .into_plan(std::env::temp_dir()),
-            Err(super::CliError::InvalidFileFormat(_))
+            Err(CliError::InvalidFileFormat(_))
         ));
         assert!(matches!(
             Cli::try_parse_from(["zg", "--index", "--drop", option, "rust"])
                 .expect("index drop syntax")
                 .into_plan(std::env::temp_dir()),
-            Err(super::CliError::DropWithIndexOptions)
+            Err(CliError::DropWithIndexOptions)
         ));
     }
 }
@@ -1162,7 +1165,7 @@ fn nested_git_is_an_index_only_option_with_explicit_false_and_omission() {
             Cli::try_parse_from(args)
                 .expect("query syntax")
                 .into_plan(PathBuf::from("/workspace")),
-            Err(super::CliError::NestedGitRequiresIndex)
+            Err(CliError::NestedGitRequiresIndex)
         ));
     }
 }
@@ -1293,7 +1296,7 @@ fn cli_glob_list_replaces_saved_insensitive_rules() {
             case_insensitive: true,
         },
     ];
-    let args = super::ScanArgs {
+    let args = ScanArgs {
         glob_rules: rules.clone(),
         ..Default::default()
     };
@@ -1710,7 +1713,7 @@ fn explicit_queries_and_non_query_arguments_do_not_trigger_merge_warning() {
         .expect("empty query syntax")
         .into_plan(std::env::temp_dir())
         .expect_err("empty query rejected");
-    assert!(matches!(error, super::CliError::MissingQuery));
+    assert!(matches!(error, CliError::MissingQuery));
 }
 
 #[test]

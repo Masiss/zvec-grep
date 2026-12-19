@@ -1,4 +1,5 @@
 use super::{Decision, EngineError, RequestContext, RoleServer, authorization};
+use crate::inputs::{IndexInput, SearchInput};
 use sha2::Digest;
 
 // Opaque continuation tokens reference server-owned request, caller and destination bindings.
@@ -43,7 +44,7 @@ impl ContinuationState {
         let mapping_error = |message| rmcp::ErrorData::invalid_params(message, None);
         let (targets, allow_fts) = match request.name.as_ref() {
             "zvec_grep_search" => {
-                let input: crate::SearchInput =
+                let input: SearchInput =
                     serde_json::from_value(arguments.clone()).map_err(parse_error)?;
                 let options = input.into_request().map_err(mapping_error)?;
                 (
@@ -55,7 +56,7 @@ impl ContinuationState {
                 )
             }
             "zvec_grep_index" => {
-                let input: crate::IndexInput =
+                let input: IndexInput =
                     serde_json::from_value(arguments.clone()).map_err(parse_error)?;
                 match input.into_request().map_err(mapping_error)? {
                     crate::IndexToolRequest::Index { options, .. } => (
@@ -312,7 +313,7 @@ mod tests {
             if let Some(required) = self.0.prepare(&request, &mut context)? {
                 return Ok(required);
             }
-            let input: crate::IndexInput = serde_json::from_value(serde_json::Value::Object(
+            let input: IndexInput = serde_json::from_value(serde_json::Value::Object(
                 request.arguments.expect("valid consent test fixture"),
             ))
             .expect("valid consent test fixture");

@@ -8,9 +8,15 @@ use rmcp::model::ContentBlock;
 use zg_engine::{EngineError, ZvecGrep};
 
 use super::{
-    AGENT_TOOL_NAME, FULL_TOOL_NAMES, FreshnessInput, IndexInput, IndexToolRequest,
-    QueryListInput, RgInput, SearchInput, ServerStatusProvider, ServerStatusSnapshot,
-    ZvecGrepMcpServer, error_result,
+    IndexToolRequest, ServerStatusProvider, ServerStatusSnapshot, ZvecGrepMcpServer, error_result,
+};
+use crate::{
+    inputs::{
+        FreshnessInput, GlobInput, GlobListInput, IndexInput, QueryListInput, RgInput,
+        SearchInput, SymbolTypeInput,
+    },
+    search_format::SearchPreview,
+    toolset::{AGENT_TOOL_NAME, FULL_TOOL_NAMES},
 };
 
 struct FixedStatus;
@@ -36,8 +42,8 @@ fn input() -> SearchInput {
         fts: Some(QueryListInput::One("run".to_owned())),
         vector: None,
         limit: Some(8),
-        preview: super::SearchPreview::Short,
-        globs: Some(super::GlobListInput::Rules(vec![super::GlobInput {
+        preview: SearchPreview::Short,
+        globs: Some(GlobListInput::Rules(vec![GlobInput {
             pattern: "*.rs".to_owned(),
             case_insensitive: false,
         }])),
@@ -318,7 +324,7 @@ fn search_accepts_all_symbol_types() {
     assert_eq!(schema["properties"]["symbolTypes"]["maxItems"], 7);
 
     let mut search = input();
-    search.symbol_types = vec![super::SymbolTypeInput::Enum; 8];
+    search.symbol_types = vec![SymbolTypeInput::Enum; 8];
     assert_eq!(
         search.into_request().expect_err("too many symbol types"),
         "symbolTypes accepts at most 7 values"
@@ -1238,7 +1244,7 @@ fn index_input() -> IndexInput {
         reset_paths: None,
         included_formats: None,
         excluded_formats: None,
-        globs: Some(super::GlobListInput::Rules(vec![super::GlobInput {
+        globs: Some(GlobListInput::Rules(vec![GlobInput {
             pattern: "*.rs".to_owned(),
             case_insensitive: false,
         }])),

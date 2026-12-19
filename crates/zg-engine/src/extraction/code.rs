@@ -17,7 +17,7 @@ use crate::{
 use self::walk::{append_csharp_gaps, append_record, records_capacity_bytes};
 use super::{
     ChunkOptions, ExtractedEntity, ExtractionOutput, ExtractionProfile, TextSource,
-    chunk_options_for_metadata, text::extract_plain_text_entities, validate_formats,
+    text::extract_plain_text_entities, validate_formats,
 };
 
 const DEFAULT_CODE_CHUNK_CHARS: usize = 3_600;
@@ -192,12 +192,5 @@ fn fallback(
     extract_plain_text_entities(source, max_chars, overlap_chars, profile)
 }
 
-// Keep the module-path visible to tests without exposing internal helpers.
-#[allow(dead_code)]
-fn _keep_chunk_options_reference() {
-    let _ = chunk_options_for_metadata;
-}
-
-#[cfg(test)]
 #[cfg(test)]
 mod tests;

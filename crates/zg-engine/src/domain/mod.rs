@@ -37,9 +37,6 @@ pub(crate) use metadata::IndexField;
 pub use metadata::Language;
 pub use metadata::MarkdownMetadata;
 pub use metadata::SymbolType;
-// Visibility has no consumers yet.
-#[allow(unused_imports)]
-pub use metadata::Visibility;
 
 // Shared graph contracts for extraction and persistence.
 #[cfg(feature = "graph")]

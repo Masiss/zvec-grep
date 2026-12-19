@@ -13,8 +13,10 @@ use zg_engine::{
     },
 };
 
+#[cfg(test)]
+use crate::ColorMode;
 use crate::{
-    ColorMode, OutputOptions, output_path,
+    OutputOptions, output_path,
     theme::{
         StatusTheme, clean, format_count, storage_path, unicode_supported, write_status_field,
     },
@@ -79,20 +81,6 @@ pub fn write_info_with_options(
     Ok(())
 }
 
-/// Writes workspace index status without ANSI colors.
-/// # Errors
-/// Returns the underlying writer error.
-pub fn write_info_result(writer: impl Write, result: &InfoResult) -> io::Result<()> {
-    write_info_with_options(
-        writer,
-        result,
-        OutputOptions {
-            color: ColorMode::Never,
-            ..OutputOptions::default()
-        },
-        false,
-    )
-}
 
 fn human_text(value: &str, terminal: bool) -> Cow<'_, str> {
     if terminal {
