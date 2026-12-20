@@ -12,9 +12,11 @@ deleting research artifacts.
 - Research worktree: `/home/masis/src/zvec-grep-perf-open-20261220`, branch
   `research/perf-open-threads-20261220` (not merged, not pushed).
 - Session base: `1bb6d5cc` (`docs: record post-fix E2E baseline and performance handoff`).
-- Latest code/default commit: **`3d91203e`** (`feat(index): default new vector collections to Flat`).
-  This checkpoint document is committed immediately after it; use `git log -1` for the
-  checkpoint-document commit.
+- Latest code/default commit before integration: **`3d91203e`** (`feat(index): default new vector collections to Flat`),
+  followed by targeted ownership fix **`2ff227d8`** (`refactor(engine): keep writer context and options helpers with owners`).
+  The research branch is fast-forwarded to `main` preserving all commits (no squash); the
+  checkpoint-document commit is the integration tip. Use `git rev-parse main` for the final
+  main HEAD and `git log --oneline --decorate` for the preserved history.
 - Session commit history (oldest to newest):
   - `e8216780` — avoid RocksDB read-only open thread fanout (H3; patches 0091/0092)
   - `e831d476` — transpose bulk L0 prune with exact FP16 cosine batches (H5; patches 0093/0094)
@@ -33,6 +35,8 @@ deleting research artifacts.
   - `6b369905` — preload lazy indexers before segment locks (H17 recovery fix; patch 0104)
   - `52ea1ae2` — skip prior ownership scans for new files
   - `3d91203e` — default new vector collections to Flat; ADR 0010 and canonical doc updates
+  - `2ff227d8` — return active-writer context access to `WorkspaceIndexService`/`WriterLease`
+    owners and move `IndexOptions` merge helpers to their owner (remove child-parent cycle)
 - Native SDK used for final verification/measurements: `candidate-h17/libzvec_c_api.so`
   sha256 `72969cd6216dfadce10c9a045f6f7631675c674452ee9cf9a07368fb89a26882` under
   `/home/masis/.cache/zvec-grep/perf-research-20261220/candidate-h17/`; `native/verify.sh`
@@ -173,9 +177,19 @@ Baseline and evidence are preserved under
   need dedicated qualification; initial Flat incremental add/modify/delete cycle passed.
 - HNSW path is preserved and readable, but HNSW-specific optimization is deprioritized unless
   Flat is rejected or further owner direction changes priorities.
-- One transient SIGSEGV was observed on the first serial storage-store suite run with H17 SDK,
-  then not reproduced on immediate rerun, graph tests, or full suite; retain as a watch item
-  (serial full suite clean; native parallel close/reopen LOCK race was previously noted).
+- **Transient SIGSEGV investigation (RESOLVED root cause, not merely rerun-PASS):**
+  systemd-coredump records at 18:24, 18:26, 18:33 and 18:43 all have the same stack:
+  `zvec_collection_seal` -> `CollectionImpl::optimize` -> `SegmentHelper::Execute` ->
+  `SegmentImpl::create_all_vector_indexes` -> `SegmentImpl::create_vector_index` at
+  `libzvec_c_api.so+0x518b23`. Disassembly of the crash site is `mov (%rdx),%rax` with
+  `rdx == 0`, the `doc_ids_.front()` access during vector block creation. The loaded
+  `target/release/libzvec_c_api.so` in those cores was the stale **H16** library, which
+  lacked patch 0104's `ensure_doc_ids_loaded()` guard; H17 adds that guard at the start of
+  `create_vector_index` (and the vector-merge/insert/recovery/alter paths), and the current
+  `target/release/libzvec_c_api.so` hash equals `candidate-h17` (`72969cd6…`). H17 also passed
+  10/10 repeated `busy_action_flushes_and_retains_retryable_debt` runs and the full serial
+  suite after this investigation. This is an identified stale-build/missing-guard cause, not
+  an unexplained H17 flake; no unresolved correctness blocker remains for integration.
 - Query default refresh still costs ~210 ms/query; residual forward table materialization and
   FTS metadata reads remain.
 
@@ -261,11 +275,12 @@ Engineering lessons / invariants to preserve:
 
 ## 8. Immediate next-session entrypoint
 
-Start from branch `research/perf-open-threads-20261220` in
-`/home/masis/src/zvec-grep-perf-open-20261220` at or after `3d91203e`; read this document and
-`docs/decisions/0010-default-flat-vector-index.md`; use the raw evidence map above instead of
-repeating completed investigations. Continue autonomous rolling highest-ROI research in the
-owner priority order in section 6, starting with default refresh/freshness, then selective
-forward/query lifecycle, then incremental amplification and Flat qualification. Preserve
-HNSW readability, existing evidence/worktrees, no auto-migration/rebuild, and all session
-constraints; do not merge/push/release/install/restart/cleanup without owner authorization.
+The research branch is integrated into `main` by fast-forward (all commits preserved; no
+squash). Start the next session from `main` at the final integration HEAD recorded by
+`git rev-parse main`; read this document and `docs/decisions/0010-default-flat-vector-index.md`;
+use the raw evidence map above instead of repeating completed investigations. Continue
+autonomous rolling highest-ROI research in the owner priority order in section 6, starting
+with default refresh/freshness, then selective forward/query lifecycle, then incremental
+amplification and Flat qualification. Preserve HNSW readability, existing evidence/worktrees,
+no auto-migration/rebuild, and all session constraints; no push/release/install/restart/
+production rebuild/cleanup without owner authorization.
