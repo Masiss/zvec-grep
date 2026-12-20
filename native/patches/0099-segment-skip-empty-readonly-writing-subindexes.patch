@@ -1,0 +1,54 @@
+--- a/src/include/zvec/db/options.h
++++ b/src/include/zvec/db/options.h
+@@ -67,6 +67,9 @@
+   // blocks, so open_reader must not refuse the partial DB.
+   bool allow_interrupted_bulk_fts_{false};
+   bool fresh_staging_{false};
++  // Read-only query open of an empty bulk writing segment: skip opening its
++  // scalar/FTS/vector sub-indexers because it has no documents to serve.
++  bool skip_empty_read_only_{false};
+ };
+ 
+ struct CreateIndexOptions {
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -636,6 +636,21 @@
+   filter_ =
+       std::make_shared<SegmentIndexFilter>(delete_store_, shared_from_this());
+ 
++  if (options_.skip_empty_read_only_ && segment_meta_->doc_count() == 0) {
++    bool wal_present = false;
++    if (auto writing_block = segment_meta_->writing_forward_block();
++        writing_block.has_value()) {
++      const std::string wal_path =
++          FileHelper::MakeWalPath(path_, segment_meta_->id(), writing_block->id_);
++      wal_present = FileHelper::FileExists(wal_path);
++    }
++    if (!wal_present) {
++      fresh_persist_block_offset();
++      fresh_persist_chunked_array();
++      return Status::OK();
++    }
++  }
++
+   // load persist forward blocks
+   auto s = load_persist_scalar_blocks();
+   CHECK_RETURN_STATUS(s);
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -3844,9 +3844,13 @@
+   seg_options.max_buffer_size_ = options_.max_buffer_size_;
+ 
+   // recover writing segment
++  const auto &writing_meta = *v.writing_segment_meta();
++  seg_options.skip_empty_read_only_ =
++      options_.read_only_ && writing_meta.doc_count() == 0;
+   auto writing_segment =
+-      Segment::Open(path_, *schema_, *v.writing_segment_meta(), id_map_,
+-                    delete_store_, version_manager_, seg_options);
++      Segment::Open(path_, *schema_, writing_meta, id_map_, delete_store_,
++                    version_manager_, seg_options);
++  seg_options.skip_empty_read_only_ = false;
+   if (!writing_segment) {
+     return writing_segment.error();
+   }

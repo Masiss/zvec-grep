@@ -1,0 +1,33 @@
+--- a/src/db/common/rocksdb_context.cc
++++ b/src/db/common/rocksdb_context.cc
+@@ -146,12 +146,14 @@
+   rocksdb::Status s;
+   std::vector<std::string> existing_cf_names{};
+   std::vector<rocksdb::ColumnFamilyDescriptor> cf_descriptors{};
+-  s = rocksdb::DB::ListColumnFamilies(create_opts_, args.db_path,
+-                                      &existing_cf_names);
+-  if (!s.ok()) {
+-    LOG_ERROR("Failed to list cf in RocksDB[%s], code[%d], reason[%s]",
+-              args.db_path.c_str(), s.code(), s.ToString().c_str());
+-    return Status::InternalError();
++  if (!read_only || args.column_names.empty()) {
++    s = rocksdb::DB::ListColumnFamilies(create_opts_, args.db_path,
++                                        &existing_cf_names);
++    if (!s.ok()) {
++      LOG_ERROR("Failed to list cf in RocksDB[%s], code[%d], reason[%s]",
++                args.db_path.c_str(), s.code(), s.ToString().c_str());
++      return Status::InternalError();
++    }
+   }
+ 
+   auto make_cf_options = [&](const std::string &cf_name) {
+@@ -170,7 +172,8 @@
+   } else {
+     bool has_default = false;
+     for (const auto &column_name : args.column_names) {
+-      if (std::find(existing_cf_names.begin(), existing_cf_names.end(),
++      if (!read_only &&
++          std::find(existing_cf_names.begin(), existing_cf_names.end(),
+                     column_name) == existing_cf_names.end()) {
+         LOG_ERROR("Column family[%s] does not exist in RocksDB[%s]",
+                   column_name.c_str(), args.db_path.c_str());
