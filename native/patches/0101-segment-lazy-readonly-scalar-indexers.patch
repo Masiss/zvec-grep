@@ -1,0 +1,81 @@
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -383,6 +383,9 @@
+   // Helper functions for Open()
+   Status load_persist_scalar_blocks();
+   Status load_scalar_index_blocks(bool create = false);
++  // Read-only query segments defer scalar index RocksDB opens until a scalar
++  // lookup actually needs them; fetch/FTS/vector paths never touch them.
++  void ensure_scalar_indexers_loaded() const;
+   Status load_vector_index_blocks() const;
+   // Lazily reloads durable vector indexers for `field` when meta says the
+   // field is indexed but no indexer is resident (post-unload state).
+@@ -504,8 +507,11 @@
+   MemForwardStore::Ptr memory_store_;
+   std::vector<BaseForwardStore::Ptr> persist_stores_;
+ 
+-  // scalar index (uses segment-local doc ID)
+-  InvertedIndexer::Ptr invert_indexers_;
++  // scalar index (uses segment-local doc ID); mutable because read-only
++  // query segments lazily open it from const scalar lookup getters.
++  mutable InvertedIndexer::Ptr invert_indexers_;
++  bool scalar_index_deferred_{false};
++  mutable bool scalar_index_load_attempted_{false};
+ 
+   // FTS index (uses segment-local doc ID)
+   FtsIndexer::Ptr fts_indexer_;
+@@ -656,8 +662,12 @@
+   CHECK_RETURN_STATUS(s);
+ 
+   // load scalar indexes
+-  s = load_scalar_index_blocks();
+-  CHECK_RETURN_STATUS(s);
++  if (options_.read_only_) {
++    scalar_index_deferred_ = true;
++  } else {
++    s = load_scalar_index_blocks();
++    CHECK_RETURN_STATUS(s);
++  }
+ 
+   // load FTS indexes
+   s = open_fts_indexers(false);
+@@ -2457,11 +2467,31 @@
+   return std::vector<VectorColumnIndexer::Ptr>();
+ }
+ 
++void SegmentImpl::ensure_scalar_indexers_loaded() const {
++  if (!scalar_index_deferred_ || scalar_index_load_attempted_ ||
++      invert_indexers_) {
++    return;
++  }
++  std::unique_lock<std::shared_mutex> lock(seg_mtx_);
++  if (!scalar_index_deferred_ || scalar_index_load_attempted_ ||
++      invert_indexers_) {
++    return;
++  }
++  auto s = const_cast<SegmentImpl *>(this)->load_scalar_index_blocks(false);
++  if (!s.ok()) {
++    LOG_WARN("lazy scalar index load failed for segment %lld: %s",
++             static_cast<long long>(id()), s.message().c_str());
++    return;
++  }
++  scalar_index_load_attempted_ = true;
++}
++
+ InvertedColumnIndexer::Ptr SegmentImpl::get_scalar_indexer(
+     const std::string &field_name) const {
+   // Bulk scalar buffers are not searchable until sealed (see
+   // dump_forward): a pending segment seals lazily on first touch.
+   ensure_indexes_sealed();
++  ensure_scalar_indexers_loaded();
+   if (invert_indexers_) {
+     return (*invert_indexers_)[field_name];
+   }
+@@ -3275,6 +3305,7 @@
+   if (sealed_ || !forward_dumped_) {
+     return;
+   }
++  ensure_scalar_indexers_loaded();
+   // Serialize with the rollover builder: whoever loses this race waits
+   // and then observes sealed_ == true. Lock order seal_mtx_ -> seg_mtx_
+   // matches seal_pending(); no path takes seg_mtx_ then seal_mtx_.
