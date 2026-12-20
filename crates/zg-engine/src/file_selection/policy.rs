@@ -23,6 +23,8 @@ const MAX_IGNORE_RULES: usize = 16_384;
 const MAX_CACHED_IGNORE_FILES: usize = 4_096;
 const MAX_CACHED_IGNORE_BYTES: usize = 4 * 1_048_576;
 const MAX_CACHED_DIRECTORIES: usize = 4_096;
+const MAX_CACHED_SELECTED_DIRECTORIES: usize = 65_536;
+const MAX_CACHED_IGNORE_CHAINS: usize = 65_536;
 const IGNORE_NAMES: [&str; 3] = [".gitignore", ".ignore", ".rgignore"];
 
 /// Workspace policy used while walking and registering filesystem watches.
@@ -36,6 +38,8 @@ pub(crate) struct ScanPolicy {
     defaults: Gitignore,
     control_paths: Mutex<Vec<PathBuf>>,
     cache: Mutex<IgnoreCache>,
+    selected_directories: Mutex<HashMap<PathBuf, bool>>,
+    ignore_chains: Mutex<HashMap<PathBuf, Arc<Vec<Arc<Gitignore>>>>>,
     repositories: Mutex<HashMap<PathBuf, bool>>,
 }
 
@@ -90,6 +94,8 @@ impl ScanPolicy {
             defaults: defaults.build().map_err(|error| ignore_error(&error))?,
             control_paths: Mutex::new(control_paths),
             cache: Mutex::new(IgnoreCache::default()),
+            selected_directories: Mutex::new(HashMap::new()),
+            ignore_chains: Mutex::new(HashMap::new()),
             repositories: Mutex::new(HashMap::new()),
         };
         policy
@@ -127,17 +133,38 @@ impl ScanPolicy {
             return Ok(false);
         }
         // Direct incremental scans obey the same ancestor boundaries as full walks.
-        for parent in relative
-            .parent()
-            .into_iter()
-            .flat_map(Path::ancestors)
-            .take_while(|parent| !parent.as_os_str().is_empty())
-        {
-            if !self.selected_entry(&self.root.join(parent), true)? {
-                return Ok(false);
-            }
+        if directory {
+            return self.directory_selected(path);
         }
-        self.selected_entry(path, directory)
+        if let Some(parent) = relative.parent()
+            && !parent.as_os_str().is_empty()
+            && !self.directory_selected(&self.root.join(parent))?
+        {
+            return Ok(false);
+        }
+        self.selected_entry(path, false)
+    }
+
+    fn directory_selected(&self, absolute: &Path) -> Result<bool, HostError> {
+        if let Some(selected) = crate::utils::lock_mutex(&self.selected_directories)
+            .get(absolute)
+            .copied()
+        {
+            return Ok(selected);
+        }
+        let parent_allowed = match absolute.parent() {
+            Some(parent) if parent != self.root && parent.starts_with(&self.root) => {
+                self.directory_selected(parent)?
+            }
+            _ => true,
+        };
+        let selected = parent_allowed && self.selected_entry(absolute, true)?;
+        let mut cache = crate::utils::lock_mutex(&self.selected_directories);
+        if cache.len() >= MAX_CACHED_SELECTED_DIRECTORIES {
+            cache.clear();
+        }
+        cache.insert(absolute.to_path_buf(), selected);
+        Ok(selected)
     }
 
     fn selected_entry(&self, absolute: &Path, directory: bool) -> Result<bool, HostError> {
@@ -173,6 +200,9 @@ impl ScanPolicy {
         }
         for file in self.ignore_files.iter().rev() {
             let rules = self.rules(file, true)?;
+            if rules.is_empty() {
+                continue;
+            }
             match rules.matched(absolute, directory) {
                 Match::Ignore(_) => return Ok(false),
                 Match::Whitelist(_) => return Ok(true),
@@ -180,21 +210,12 @@ impl ScanPolicy {
             }
         }
         if self.options.use_default_ignores() {
-            for parent in absolute
-                .parent()
-                .into_iter()
-                .flat_map(Path::ancestors)
-                .take_while(|parent| parent.starts_with(&self.root))
-            {
-                for name in IGNORE_NAMES.into_iter().rev() {
-                    match self
-                        .rules(&parent.join(name), false)?
-                        .matched(absolute, directory)
-                    {
-                        Match::Ignore(_) => return Ok(false),
-                        Match::Whitelist(_) => return Ok(true),
-                        Match::None => {}
-                    }
+            let parent = absolute.parent().unwrap_or(&self.root);
+            for rules in self.ignore_chain(parent)?.iter() {
+                match rules.matched(absolute, directory) {
+                    Match::Ignore(_) => return Ok(false),
+                    Match::Whitelist(_) => return Ok(true),
+                    Match::None => {}
                 }
             }
             if self.defaults.matched(absolute, directory).is_ignore() {
@@ -205,6 +226,34 @@ impl ScanPolicy {
             || !absolute
                 .file_name()
                 .is_some_and(|name| name.as_encoded_bytes().starts_with(b".")))
+    }
+
+    fn ignore_chain(&self, parent: &Path) -> Result<Arc<Vec<Arc<Gitignore>>>, HostError> {
+        if let Some(chain) = crate::utils::lock_mutex(&self.ignore_chains)
+            .get(parent)
+            .cloned()
+        {
+            return Ok(chain);
+        }
+        let mut chain = Vec::new();
+        for ancestor in parent
+            .ancestors()
+            .take_while(|ancestor| ancestor.starts_with(&self.root))
+        {
+            for name in IGNORE_NAMES.into_iter().rev() {
+                let rules = self.rules(&ancestor.join(name), false)?;
+                if !rules.is_empty() {
+                    chain.push(rules);
+                }
+            }
+        }
+        let chain = Arc::new(chain);
+        let mut cache = crate::utils::lock_mutex(&self.ignore_chains);
+        if cache.len() >= MAX_CACHED_IGNORE_CHAINS {
+            cache.clear();
+        }
+        cache.insert(parent.to_path_buf(), Arc::clone(&chain));
+        Ok(chain)
     }
 
     fn is_nested_repository(&self, directory: &Path) -> Result<bool, HostError> {
@@ -419,6 +468,8 @@ impl PathPolicy for ScanPolicy {
 
     fn invalidate(&self) -> Result<(), HostError> {
         crate::utils::lock_mutex(&self.repositories).clear();
+        crate::utils::lock_mutex(&self.selected_directories).clear();
+        crate::utils::lock_mutex(&self.ignore_chains).clear();
         *crate::utils::lock_mutex(&self.cache) = IgnoreCache::default();
         *crate::utils::lock_mutex(&self.control_paths) = control_paths(
             &self.root,
