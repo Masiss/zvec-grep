@@ -1,0 +1,317 @@
+--- a/src/ailego/math/cosine_distance_fp16_batch.h
++++ b/src/ailego/math/cosine_distance_fp16_batch.h
+@@ -32,5 +32,20 @@
+ void CosineDistanceFp16Batch(const void *const *m, const void *q,
+                              size_t count, size_t dim, float *out);
+ 
++// Prepared FP32 form of the same FP16 cosine batch path. The caller must gate
++// on CosineDistanceFp16BatchAvailable() and dim >= 2. Each prepared row stores
++// `CosineDistanceFp16PreparedStride(dim)` floats (the FP16 data converted in
++// order, zero-padded to eight floats). Distances are bitwise identical to
++// CosineDistanceFp16Batch, while conversion of each vector is paid once.
++inline size_t CosineDistanceFp16PreparedStride(size_t dim) {
++  const size_t data_dim = dim - 2;
++  return (data_dim + 7) & ~size_t(7);
++}
++
++void CosineDistanceFp16Prepare(const void *src, size_t dim, float *out);
++
++void CosineDistanceFp16PreparedBatch(const float *const *m, const float *q,
++                                     size_t count, size_t dim, float *out);
++
+ }  // namespace ailego
+ }  // namespace zvec
+--- a/src/ailego/math/inner_product_matrix_fp16_avx.cc
++++ b/src/ailego/math/inner_product_matrix_fp16_avx.cc
+@@ -130,6 +130,86 @@
+     CosineDistanceFp16BatchPadded<2>(m + i, q, 1, dim, out + i);
+   }
+ }
++
++void CosineDistanceFp16PrepareAvx(const void *src, size_t dim, float *out) {
++  const uint16_t *raw = reinterpret_cast<const uint16_t *>(src);
++  const size_t padded = (dim + 7) & ~size_t(7);
++  size_t i = 0;
++  for (; i + 8 <= dim; i += 8) {
++    __m128i h = _mm_loadu_si128(reinterpret_cast<const __m128i *>(raw + i));
++    _mm256_storeu_ps(out + i, _mm256_cvtph_ps(h));
++  }
++  if (i < dim) {
++    alignas(16) uint16_t hbuf[8] = {0, 0, 0, 0, 0, 0, 0, 0};
++    for (size_t k = 0; k < dim - i; ++k) hbuf[k] = raw[i + k];
++    alignas(32) float fbuf[8];
++    __m256 converted = _mm256_cvtph_ps(
++        _mm_load_si128(reinterpret_cast<const __m128i *>(hbuf)));
++    _mm256_store_ps(fbuf, converted);
++    for (size_t k = 0; k < dim - i; ++k) out[i + k] = fbuf[k];
++  }
++  for (size_t k = dim; k < padded; ++k) out[k] = 0.0f;
++}
++
++template <size_t kLanes>
++void CosineDistanceFp16PreparedAvxN(const float *const *m, const float *q,
++                                    size_t dim, float *out) {
++  const size_t padded = (dim + 7) & ~size_t(7);
++  __m256 acc[kLanes];
++  for (size_t i = 0; i < kLanes; ++i) acc[i] = _mm256_setzero_ps();
++  size_t off = 0;
++  for (; off + 16 <= padded; off += 16) {
++    const __m256 q0 = _mm256_loadu_ps(q + off);
++    const __m256 q1 = _mm256_loadu_ps(q + off + 8);
++#pragma GCC unroll 16
++    for (size_t lane = 0; lane < kLanes; ++lane) {
++      const __m256 a = _mm256_loadu_ps(m[lane] + off);
++      acc[lane] = _mm256_fmadd_ps(a, q0, acc[lane]);
++      const __m256 b = _mm256_loadu_ps(m[lane] + off + 8);
++      acc[lane] = _mm256_fmadd_ps(b, q1, acc[lane]);
++    }
++  }
++  if (off < padded) {
++    const __m256 q0 = _mm256_loadu_ps(q + off);
++#pragma GCC unroll 16
++    for (size_t lane = 0; lane < kLanes; ++lane) {
++      const __m256 a = _mm256_loadu_ps(m[lane] + off);
++      acc[lane] = _mm256_fmadd_ps(a, q0, acc[lane]);
++    }
++  }
++  for (size_t lane = 0; lane < kLanes; ++lane) {
++    out[lane] = 1.0f - HorizontalAdd_FP32_V256(acc[lane]);
++  }
++}
++
++template <size_t L>
++void CosineDistanceFp16PreparedPadded(const float *const *m, const float *q,
++                                      size_t rem, size_t dim, float *out) {
++  const float *padded[L];
++  for (size_t j = 0; j < rem; ++j) padded[j] = m[j];
++  for (size_t j = rem; j < L; ++j) padded[j] = m[rem - 1];
++  float tmp[L];
++  CosineDistanceFp16PreparedAvxN<L>(padded, q, dim, tmp);
++  for (size_t j = 0; j < rem; ++j) out[j] = tmp[j];
++}
++
++void CosineDistanceFp16PreparedBatchAvx(const float *const *m, const float *q,
++                                        size_t count, size_t dim, float *out) {
++  size_t i = 0;
++  for (; i + 8 <= count; i += 8) {
++    CosineDistanceFp16PreparedAvxN<8>(m + i, q, dim, out + i);
++  }
++  const size_t rem = count - i;
++  if (rem >= 5) {
++    CosineDistanceFp16PreparedPadded<8>(m + i, q, rem, dim, out + i);
++  } else if (rem >= 3) {
++    CosineDistanceFp16PreparedPadded<4>(m + i, q, rem, dim, out + i);
++  } else if (rem == 2) {
++    CosineDistanceFp16PreparedAvxN<2>(m + i, q, dim, out + i);
++  } else if (rem == 1) {
++    CosineDistanceFp16PreparedPadded<2>(m + i, q, 1, dim, out + i);
++  }
++}
+ #endif
+ 
+ //--------------------------------------------------
+--- a/src/ailego/math/inner_product_matrix_fp16_dispatch.cc
++++ b/src/ailego/math/inner_product_matrix_fp16_dispatch.cc
+@@ -34,6 +34,9 @@
+ #if defined(__AVX2__) && defined(__F16C__) && defined(__FMA__)
+ void CosineDistanceFp16BatchAvx(const void *const *m, const void *q,
+                                 size_t count, size_t dim, float *out);
++void CosineDistanceFp16PrepareAvx(const void *src, size_t dim, float *out);
++void CosineDistanceFp16PreparedBatchAvx(const float *const *m, const float *q,
++                                        size_t count, size_t dim, float *out);
+ #endif
+ #if defined(__AVX__)
+ float MinusInnerProductFp16AVX(const Float16 *lhs, const Float16 *rhs,
+@@ -231,5 +234,37 @@
+   }
+ }
+ 
++void CosineDistanceFp16Prepare(const void *src, size_t dim, float *out) {
++  const size_t data_dim = dim - 2;
++  const size_t padded = CosineDistanceFp16PreparedStride(dim);
++#if defined(__AVX2__) && defined(__F16C__) && defined(__FMA__)
++  if (CosineDistanceFp16BatchAvailable()) {
++    CosineDistanceFp16PrepareAvx(src, data_dim, out);
++    return;
++  }
++#endif
++  FloatHelper::ToFP32(static_cast<const uint16_t *>(src), data_dim, out);
++  for (size_t i = data_dim; i < padded; ++i) out[i] = 0.0f;
++}
++
++void CosineDistanceFp16PreparedBatch(const float *const *m, const float *q,
++                                     size_t count, size_t dim, float *out) {
++  const size_t data_dim = dim - 2;
++#if defined(__AVX2__) && defined(__F16C__) && defined(__FMA__)
++  if (CosineDistanceFp16BatchAvailable()) {
++    CosineDistanceFp16PreparedBatchAvx(m, q, count, data_dim, out);
++    return;
++  }
++#endif
++  const size_t padded = CosineDistanceFp16PreparedStride(dim);
++  for (size_t i = 0; i < count; ++i) {
++    float acc = 0.0f;
++    for (size_t off = 0; off < padded; ++off) {
++      acc += m[i][off] * q[off];
++    }
++    out[i] = 1.0f - acc;
++  }
++}
++
+ }  // namespace ailego
+ }  // namespace zvec
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+@@ -119,6 +119,8 @@
+   std::vector<uint8_t> chosen;
+   std::vector<uint32_t> active_cands;
+   std::vector<uint32_t> next_active_cands;
++  std::vector<float> prep_block;
++  std::vector<float> prep_selected;
+   IndexStorage::MemoryBlock center_block;
+ };
+ 
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
+@@ -48,7 +48,7 @@
+                   entity_in.storage_mode() == HnswStorageMode::kContiguous),
+       locks(kLockCount) {
+   cosine_fp16_batch =
+-      metric && metric->name() == "Cosine" &&
++      metric && metric->name() == "Cosine" && dim > 2 &&
+       data_size == static_cast<size_t>(dim) * sizeof(ailego::Float16) &&
+       ailego::CosineDistanceFp16BatchAvailable();
+ }
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+@@ -273,6 +273,9 @@
+       sc.chosen.assign(pool.size(), 0);
+       sc.selected.reserve(target_degree);
+       sc.selected_idx.reserve(local_cap);
++      const size_t prep_stride =
++          cosine_fp16_batch ? ailego::CosineDistanceFp16PreparedStride(dim) : 0;
++      if (cosine_fp16_batch) sc.prep_selected.clear();
+       hnsw_t0::StageScope prune_stage(hnsw_t0::kBulkL0Prune);
+       if (!cosine_fp16_batch) {
+         for (const auto &cand : sc.cands) {
+@@ -352,6 +355,7 @@
+           constexpr size_t kBlock = 32;
+           for (size_t block_begin = 0; block_begin < sc.cands.size();) {
+             if (sc.selected.size() >= local_cap) break;
++            const size_t block_start = block_begin;
+             const size_t block_end =
+                 std::min(block_begin + kBlock, sc.cands.size());
+             sc.active_cands.clear();
+@@ -372,34 +376,75 @@
+             }
+             block_begin = block_end;
+             if (sc.active_cands.empty()) continue;
++            if (cosine_fp16_batch) {
++              const size_t block_len = block_end - block_start;
++              sc.prep_block.resize(block_len * prep_stride);
++              for (uint32_t pos : sc.active_cands) {
++                ailego::CosineDistanceFp16Prepare(
++                    At(sc, sc.cands[pos].idx), dim,
++                    sc.prep_block.data() +
++                        static_cast<size_t>(pos - block_start) * prep_stride);
++              }
++            }
+             size_t col = 0;
+             size_t head = 0;
+             while (!sc.active_cands.empty()) {
+               if (col < sc.selected_idx.size()) {
+-                const uint32_t sel = sc.selected_idx[col];
+-                const void *q = At(sc, sel);
+                 sc.next_active_cands.clear();
+                 const size_t active_size = sc.active_cands.size();
+-                for (size_t base = head; base < active_size; base += 8) {
+-                  const size_t n = std::min<size_t>(8, active_size - base);
+-                  const void *mvec[8];
+-                  for (size_t j = 0; j < n; ++j) {
+-                    mvec[j] =
+-                        At(sc, sc.cands[sc.active_cands[base + j]].idx);
++                if (cosine_fp16_batch) {
++                  const float *q = sc.prep_selected.data() +
++                                   static_cast<size_t>(col) * prep_stride;
++                  for (size_t base = head; base < active_size; base += 8) {
++                    const size_t n = std::min<size_t>(8, active_size - base);
++                    const float *mvec[8];
++                    for (size_t j = 0; j < n; ++j) {
++                      const uint32_t pos = sc.active_cands[base + j];
++                      mvec[j] = sc.prep_block.data() +
++                                static_cast<size_t>(pos - block_start) *
++                                    prep_stride;
++                    }
++                    float d[8];
++                    ailego::CosineDistanceFp16PreparedBatch(mvec, q, n, dim,
++                                                            d);
++                    wc.prune_pairs += n;
++                    hnsw_t0::add_pairs(n);
++                    for (size_t j = 0; j < n; ++j) {
++                      const auto &cand =
++                          sc.cands[sc.active_cands[base + j]];
++                      if (d[j] <= cand.dist * alpha) {
++                        sc.chosen[cand.idx] = 2;
++                        sc.dists[cand.idx] = d[j];
++                      } else {
++                        sc.next_active_cands.push_back(
++                            sc.active_cands[base + j]);
++                      }
++                    }
+                   }
+-                  float d[8];
+-                  ailego::CosineDistanceFp16Batch(mvec, q, n, dim, d);
+-                  wc.prune_pairs += n;
+-                  hnsw_t0::add_pairs(n);
+-                  for (size_t j = 0; j < n; ++j) {
+-                    const auto &cand =
+-                        sc.cands[sc.active_cands[base + j]];
+-                    if (d[j] <= cand.dist * alpha) {
+-                      sc.chosen[cand.idx] = 2;
+-                      sc.dists[cand.idx] = d[j];
+-                    } else {
+-                      sc.next_active_cands.push_back(
+-                          sc.active_cands[base + j]);
++                } else {
++                  const uint32_t sel = sc.selected_idx[col];
++                  const void *q = At(sc, sel);
++                  for (size_t base = head; base < active_size; base += 8) {
++                    const size_t n = std::min<size_t>(8, active_size - base);
++                    const void *mvec[8];
++                    for (size_t j = 0; j < n; ++j) {
++                      mvec[j] =
++                          At(sc, sc.cands[sc.active_cands[base + j]].idx);
++                    }
++                    float d[8];
++                    ailego::CosineDistanceFp16Batch(mvec, q, n, dim, d);
++                    wc.prune_pairs += n;
++                    hnsw_t0::add_pairs(n);
++                    for (size_t j = 0; j < n; ++j) {
++                      const auto &cand =
++                          sc.cands[sc.active_cands[base + j]];
++                      if (d[j] <= cand.dist * alpha) {
++                        sc.chosen[cand.idx] = 2;
++                        sc.dists[cand.idx] = d[j];
++                      } else {
++                        sc.next_active_cands.push_back(
++                            sc.active_cands[base + j]);
++                      }
+                     }
+                   }
+                 }
+@@ -414,6 +459,15 @@
+               sc.chosen[cand.idx] = 1;
+               sc.selected_idx.push_back(cand.idx);
+               sc.selected.push_back(pool[cand.idx]);
++              if (cosine_fp16_batch && sc.selected.size() < local_cap) {
++                const size_t offset =
++                    static_cast<size_t>(sc.selected_idx.size() - 1) *
++                    prep_stride;
++                sc.prep_selected.resize(offset + prep_stride);
++                ailego::CosineDistanceFp16Prepare(At(sc, cand.idx), dim,
++                                                  sc.prep_selected.data() +
++                                                      offset);
++              }
+               ++head;
+               if (sc.selected.size() >= local_cap) break;
+             }
