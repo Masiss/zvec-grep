@@ -1,124 +1,271 @@
-# Performance research handoff — 2026-12-20
+# Performance research checkpoint and handoff — 2026-12-20
 
-Authoritative starting point for a new performance session. It summarizes state and evidence;
-it does not authorize reopening architecture refactors, restarting production, or deleting
-research assets.
+This is the authoritative entry point for the next performance session. It consolidates the
+session's accepted work, rejected/inconclusive work, measurement conditions, owner decisions,
+remaining qualification, evidence locations, and rolling ROI. It does not authorize merging,
+pushing, releasing, installing, restarting production, rebuilding production indexes, or
+deleting research artifacts.
 
-## 1. Current repository and runtime state
+## 1. Repository, checkpoint, and native identity
 
-- Branch `main`, clean working tree; local ahead of `origin/main` by 37 commits. No push,
-  merge beyond the approved fast-forward, release, install or production runtime change.
-- Architecture Reset merged at `3e2fb92f9a287392cb84dda1b021c73bb315f05a`; closing docs at
-  `1f497e20`; current code checkpoint **`7fc3b8ce55f8053d1d01eab4cdc1c72df99b8c6d`**
-  (`fix(extraction): narrow duplicate JS and TS declaration ranges`).
-- Canonical authority: `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`,
-  `docs/specifications/`, `docs/decisions/` and `docs/README.md`. Project research/evidence is
-  preserved; upstream docs have no architectural authority.
-- Code-outline fix: JS/TS duplicate ranges for destructuring/multi-declarator declarations now
-  narrowed in the existing adapter path; validator unchanged. Regression tests pass; repository
-  `scripts/check.sh` passed with clean observability env; all 10 previously failing files index.
-  The clean full HIS_EMR index now has 13,911 files, 287,823 entities, 0 failed/pending.
-  Cardinality versus the retired parser's 398,412 is intentional code-outline granularity,
-  not lost files; exact old-vs-new entity category diff was not reconstructed.
-- Benchmark workspace is a separate full clone at `ceadcafd` under
-  `/home/masis/.cache/zvec-grep/code-outline-duplicate-fix-20261220/`; it is **not** the live
-  production workspace or daemon. Probe was deleted and workspace Git is clean.
-- Production runtime/SDK/index were not changed. Qualified SDK
-  `1e80a44b…a6e3` (pin `8f6d600d…`, 86 patches, bundle `d5791466…`) and release binaries are
-  in the task cache; T0-only measurement SDK copy is `4d8de1af…e5d8`.
+- Main worktree: `/home/masis/src/zvec-grep` on `main` at `1bb6d5cc`; unchanged by this session.
+- Research worktree: `/home/masis/src/zvec-grep-perf-open-20261220`, branch
+  `research/perf-open-threads-20261220` (not merged, not pushed).
+- Session base: `1bb6d5cc` (`docs: record post-fix E2E baseline and performance handoff`).
+- Latest code/default commit: **`3d91203e`** (`feat(index): default new vector collections to Flat`).
+  This checkpoint document is committed immediately after it; use `git log -1` for the
+  checkpoint-document commit.
+- Session commit history (oldest to newest):
+  - `e8216780` — avoid RocksDB read-only open thread fanout (H3; patches 0091/0092)
+  - `e831d476` — transpose bulk L0 prune with exact FP16 cosine batches (H5; patches 0093/0094)
+  - `86e85355` — cache directory and ignore-chain scan policy decisions
+  - `1705d19b` — prepare FP32 cosine vectors for bulk L0 prune (patch 0095)
+  - `e706df23` — reuse prepared prune scratch buffers (patch 0096)
+  - `a63d40dd` — avoid scan path resolution and ignore-file probes
+  - `ad491809` — cache RocksDB hardware concurrency (patch 0097)
+  - `ded0e878` — open directory collection lazily for read-only sessions
+  - `9d10f914` — skip read-only empty segment and CF prelisting work (patches 0098/0099)
+  - `d20ece37` — skip Bloom filter preload on read-only query opens (patch 0100)
+  - `e79b84bb` — reuse preflight plan for writable incremental pass
+  - `e6291cec` — defer scalar index opens on read-only query segments (patch 0101)
+  - `3e1884f4` — lazily open segment forward stores and indexers (H15; patch 0102)
+  - `c53fec25` — count live docs from delete bitmap (H17; patch 0103)
+  - `6b369905` — preload lazy indexers before segment locks (H17 recovery fix; patch 0104)
+  - `52ea1ae2` — skip prior ownership scans for new files
+  - `3d91203e` — default new vector collections to Flat; ADR 0010 and canonical doc updates
+- Native SDK used for final verification/measurements: `candidate-h17/libzvec_c_api.so`
+  sha256 `72969cd6216dfadce10c9a045f6f7631675c674452ee9cf9a07368fb89a26882` under
+  `/home/masis/.cache/zvec-grep/perf-research-20261220/candidate-h17/`; `native/verify.sh`
+  PASS (`SDK symbols OK`). `candidate-h17f` is an identical copy with the same sha256.
+- Baseline qualified SDK (start of session): `/home/masis/.cache/zvec-grep/architecture-reset-baseline-20261219/sdk/libzvec_c_api.so`
+  sha256 prefix `1e80a44b…a6e3`; pinned zvec `8f6d600db769dcabf92f7af11a8242453b7ae5bf`.
+- Worktree state at checkpoint: clean after commits; no merge/push/release/install/restart,
+  no production index rebuild, no research-artifact cleanup.
 
-## 2. Clean E2E baseline and measurement semantics
+## 2. Owner decision — Flat default
 
-Full details and receipts: [`code-outline-fix-e2e-baseline-20261220.md`](code-outline-fix-e2e-baseline-20261220.md).
-Single clean fresh-index run from `7fc3b8ce`:
+Owner decision (2026-12-20), recorded in
+[`docs/decisions/0010-default-flat-vector-index.md`](decisions/0010-default-flat-vector-index.md):
 
-- **61.45 s process wall**, **681.77 s CPU** (670.64 user + 11.13 sys), max RSS 1,830,880 kB;
-  shared noisy 20-CPU host; no affinity; 13,911 files / 287,823 entities / 0 failed.
-- I/O: read_bytes 1,188,130,816 B; write_bytes 2,560,143,360 B; rchar 666,400,916;
-  wchar 1,826,503,839; index footprint 1,861,553,997 B; temp scratch empty.
-- Engine wall critical path: scan/diff ~1.36 s, streaming + ingestion 36.11 s, finalize
-  ~22.6 s (`index_optimize` 22.517 s, fragment seal 21.531 s, scalar seal 0.473 s), remaining
-  startup/publish/close. `index_commit` 64.660 s across 838 commits is additive concurrent wall,
-  not sequential stage time.
-- **CPU decomposition (avoid double counting):** HNSW T0 exclusive stages 554.93 s (81.4%);
-  model compute pool ~41.2–41.8 s; native `ffi_staging_upsert` 32.643 s; `fts_finish` 10.163 s;
-  RocksDB trace-attributed 17.605 s; remaining ~25.22 s. HNSW builder threads total ~567.3 s
-  (12.4 s outside T0 scopes). Process-minus-thread-trace gap ~41.8 s matches the persistent
-  model pool. RocksDB/remaining are not nested additions to T0 or FFI.
-- HNSW T0 dominant stage is `bulk_l0_prune` 402.801 s, 2.777B pairs; all T0 stages total
-  3.482B pairs, 523.4M fetches, 721,195 batches. Stage list is in the baseline report.
-- Metric semantics already reconciled: engine timings (`index_*`) are additive durations across
-  invocations/threads, never exclusive critical-path costs. Native `M4_NATIVE_WRITE_PROFILE`
-  stages are wall + thread-CPU additive timers with nested parent/child overlap.
-  `staging_write_total` (32.455 s) is root-inclusive, not a new independent bottleneck;
-  `ffi_staging_upsert` contains it. `fts_prepare` 13.905 s contains tokenize 5.986 + group
-  7.202; `collection_lock_held` 13.753 s contains dispatch 13.167 s. `fts_finish` 10.163 s
-  includes merge 8.396 s and finish batch write 4.866 s (overlap). Rust phase2
-  `bulk_store_encode_write` 36.403 s includes native `entity_write`+`fragment_write` 32.173 s;
-  do not add Rust and native totals.
-- Query (same single run, tracer enabled): `refresh=Off` 81 queries/30.20 s, steady p50
-  302.2 ms / p99 416.8 ms; default refresh 22 queries/31.45 s, p50 1,363.2 ms / p99 1,532.5 ms.
-  All returned 10 hits. Default refresh adds ~1.06 s/query freshness work. Query trace showed
-  ~3.0–3.1k short-lived threads per context query (parents mostly two `tokio-rt-worker`
-  threads); origin unresolved and tracer overhead not quantified — flag before using latency
-  as a narrow optimization target.
-- Incremental verification: add 1 file / 1 entity in 1.812 s engine (3.28 s process), coverage
-  13,912/13,912 ready, probe #1; delete 1 file / 0 entities in 1.522 s engine (4.02 s process),
-  restored 13,911/13,911 ready, probe `No matches.`, Git clean.
+- New vector fragment collections default to Flat (`IndexParams::flat(metric)`).
+- HNSW remains a supported optional backend; implementation, native patches, and research
+  are preserved.
+- Existing HNSW collections retain their persisted schema and remain readable/queryable;
+  no automatic migration or rebuild.
+- No persisted-format or storage-contract change beyond the default chosen at collection
+  creation. Flat scalability/crossover, memory lifecycle, and recovery qualification continue
+  in the next session.
+- Canonical updates: `PRODUCT.md`, ADR 0006 (default clause superseded in part by ADR 0010),
+  `docs/decisions/README.md`, `docs/README.md`, `docs/specifications/native.md`,
+  `docs/specifications/alignment-plan.md`, and
+  `docs/specifications/subsystems/indexing-storage.md`.
 
-## 3. Project research knowledge — what is known and what not to repeat
+Default-change verification performed:
 
-Consult the existing reports rather than re-running discovery:
-- Native ingestion and HNSW history: `docs/native-hnsw-final-handoff-20261217.md`,
-  `docs/native-algorithm-opportunities-20261213.md`,
-  `docs/native-and-rust-waste-audit-20261213.md`,
-  `docs/native-write-path-io-audit-20261213.md`,
-  `docs/native-bulk-lane-redesign-20261210.md`, `docs/native-fts-workload-investigation-20261217.md`,
-  `docs/native-fts-representation-reuse-20261217.md`, and `.research/cache-evidence-20261219/`.
-- Engine resource/IO history: `docs/index-resource-profile-20261209.md`,
-  `docs/index-engine-*profile*`, `docs/e7-indexing-scalability-20261114.md`,
-  `docs/e8-embedding-acceleration-20261114.md`, `docs/continuation-20261125-rc3-promotion.md`.
-- Extraction/parser and code-outline: `docs/architecture-discovery-20261219.md`,
-  `docs/specifications/subsystems/extraction.md`, `docs/decisions/0005-production-code-outline-boundary.md`;
-  experimental parser decomposition remains research-only and is not production.
-- Retrieval/RAG and ranking experiments: `docs/rag/EXPERIMENT-LEDGER.md`,
-  `docs/rag/RESULTS-SUMMARY-20261129.md`, `docs/rag/13-RAG-ANSWERABILITY-20261128.md`,
-  `docs/rag/15-RAG-ARCHITECTURE-AUDIT-AND-IMPLEMENTATION-PLAN.md` and sibling reports.
-  Preserve rejected/inconclusive hypotheses; do not rerun them without new evidence.
+- Regression test `storage::fragments::tests::new_fragment_collections_default_to_flat_vector_index`
+  asserts the default schema vector field is `IndexType::Flat`.
+- Full release `zg-engine` lib suite (serial, H17 SDK): **899 passed / 32 ignored / 0 failed**;
+  `cargo fmt --all -- --check` PASS.
+- Existing HNSW workspace query with the new `zg` binary succeeded (`refresh off`, limit 5,
+  5 non-empty hits) without rebuild or migration; workspace probe absent.
+- No large new benchmark campaign was run for the default change, per owner instruction.
 
-Known integrated decisions: Rust-native modular monolith; direct lexical and indexed retrieval
-are distinct paths; HNSW is default, Flat experimental, graph optional; native FFI only at real
-boundaries; canonical storage/fingerprint, recovery/publication, and resource lifecycle
-contracts in `ARCHITECTURE.md`/ADRs must be preserved. Known limits: native staging/scalar/FTS
-and HNSW costs are high; off-CPU lock-wait stacks and hardware counters were not captured;
-many historical micro-optimizations are already integrated, so measure scope before revisiting.
+## 3. Baseline, final results, and measurement conditions
 
-## 4. Rolling window — highest-ROI next steps
+Baseline and evidence are preserved under
+`/home/masis/.cache/zvec-grep/perf-research-20261220/` and
+`/home/masis/.cache/zvec-grep/code-outline-duplicate-fix-20261220/`.
 
-1. **Resolve query short-thread anomaly first** (small focused investigation): determine why
-   context queries spawn ~3k threads and quantify tracer-free latency. If real, reducing
-   per-query thread churn/resource use is likely higher ROI than broad re-benchmarking.
-2. **HNSW L0 prune/candidates attribution** using existing T0 + thread evidence: 81% process CPU
-   is already localized; validate whether algorithmic/parallel efficiency work is worthwhile
-   against qualification and resource invariants. Do not reopen Flat or parser decomposition.
-3. **Native FTS/staging wait analysis** only with existing instrumentation: distinguish
-   CPU in `staging_prepare` (17.0 s) / dispatch (13.2 s) from off-CPU collection-lock wait
-   (lock-held 13.75 s); obtain off-CPU evidence before claiming a wait bottleneck.
-4. **Model compute pool** (~41 s) is second-largest attributable bucket; investigate only
-   workload/representation evidence, not a generic model-speed campaign.
-5. Preserve baseline evidence; any new benchmark must state whether it is a new hypothesis,
-   single-run limitation, host load, SDK identity, and avoid rerunning expensive full indexes merely
-   for nicer metrics. Keep scratch under task cache or `.research/`, not `/tmp`.
+### Baseline / measurement correction
 
-## 5. Evidence and unresolved items
+- Initial handoff 61.45 s wall / 681.77 CPU-s included T0/tracer instrumentation.
+- Tracer-free qualified production-SDK fresh HNSW index baseline: **50.37 s wall, 573.44 CPU-s**
+  (568.59 user + 4.85 sys), RSS 1,932,020 kB, 13,911 files / 287,823 entities, 0 failed,
+  index ~1.8 GB (`index-prod-baseline/`).
+- T0 SDK without tracer: 50.64 s / 582.72 CPU-s — T0 overhead ~1.4%, so stage attribution is
+  representative. T0 stage counters are cumulative/additive and not entity counts.
+- Shared 20-logical-CPU host, no affinity, variable load and `powersave` governor; many runs
+  are single-run and host frequency/load differed. Prefer paired/alternating runs and ratios;
+  do not treat small differences as confirmed speedups. Raw host snapshots (`host-before.txt`,
+  `host-after.txt`), `/usr/bin/time -v`, and query JSONL are retained with each arm.
 
-- Evidence root: `/home/masis/.cache/zvec-grep/code-outline-duplicate-fix-20261220/`
-  (`run/index` valid clean index; `run/query_no_refresh`, `run/query_default_refresh`,
-  `run/incremental_add`, `run/incremental_delete`, `receipts/repository-check.log`,
-  `receipts/targeted-regression.log`, `t0-sdk/`).
-- Failed setup attempts (wrong source guard, incomplete clone, wrong CLI flags) are preserved
-  in receipts; they are not baseline measurements.
-- Not verified: production runtime behavior after fix (no install/restart), tracer-free query
-  latency, PSS/swap/perf-counter detail, off-CPU stacks, and exact old-parser-per-category
-  cardinality mapping.
-- No push/merge/install was performed. Owner decides publication and any next research campaign.
+### Latest key results
+
+- **Query short-thread root cause (H3)**: baseline ~3,028 short-lived threads/query from
+  RocksDB `LoadTableHandlers` (`max_file_opening_threads - 1`) plus process-wide background
+  pool resize thrash. H3: 10 s uncached p50 293.1 → 203.8 ms, CPU/query 426 → 255 ms (−40%),
+  ~0 threads/query in trace; writer pool config preserved. CLI output identical.
+- **HNSW bulk L0 prune (H5)**: exact FP16 cosine batch kernels + transposed block-32 prune;
+  final index run 43.42 s wall / 454.98 CPU-s vs baseline 573.44 CPU-s (−20.7% CPU, −13.8%
+  wall; single/noisy host caveat), bitwise-exactness verified across dimensions/counts, CLI
+  query output byte-identical. H4 resume-after-blocker and H6 medoid batch reuse were NO-GO;
+  full-active transpose and B16 were rejected/noisy.
+- **Default refresh scan-policy cache (Rust)**: p50 default refresh 1,136.9 → 437.8 ms
+  (−61.5%), CPU/query ~1.22 → 0.51 s in that arm; later H17 clean run: `refresh=off` p50
+  **176.5 ms** vs `refresh=on` **387.3 ms** (≈210 ms/query residual refresh walk/digest).
+- **Query storage lifecycle (H9–H17)**: 28 RocksDB DBs/query initially; H10 reduced missing-term
+  FTS preads 44.60 → 4.55 MB/query and total preads 49.19 → 7.13 MB/query; H10 skipped
+  read-only Bloom filter preload; H11/H15 deferred scalar indexers, forward stores, doc IDs,
+  and FTS indexers; H17 delete-bitmap live-doc count and recovery lock preloads. Remaining
+  query lifecycle cost still includes FTS/idmap opens, forward table materialization, syscalls,
+  and page faults.
+- **Matched Flat vs HNSW full indexing (current source, H8/H17-era evidence)**: Flat 38.06 s
+  wall / **155.76 CPU-s** (148.86 user + 6.90 sys), peak RSS 1,987,596 KiB, persisted
+  1,706,438,656 B; HNSW current 77.10 s / 827.17 CPU-s, RSS 1,927,156 KiB, persisted
+  1,846,353,920 B (host variance; Flat indexing CPU and persisted size much lower). Earlier
+  +439 MiB Flat peak-RSS anomaly did not reproduce; current peak was +~59 MiB (+3%).
+- **Matched Flat vs HNSW query (H17 SDK, 5 s paired, `refresh=off`, limit 10)**:
+  Flat p50 **147.2 / 146.7 ms**, 20/20 queries, RSS **1.19/1.18 GB**, system CPU
+  **1.41/1.36 s**, minor faults **342k/338k**; HNSW p50 167.7/168.5 ms, 19/19 queries,
+  RSS 1.32/1.29 GB, system CPU 1.68/1.69 s, minor faults 422k/377k; hits 10/10 both.
+  At 287,823 entities Flat is competitive/lower on these metrics; larger-cardinality crossover
+  is not yet qualified.
+- **Incremental/lazy open (H15/H17/Round 14)**: H15 reduced incremental add pass 1,397,723 →
+  362,860 µs, RSS 811,288 → 480,248 KiB, minor faults 130,752 → 70,967; H17 fixed lazy
+  recovery/lock paths; Round 14 skipped old entity/fragment ownership scans for new files:
+  add 411 → 374 ms, minor faults 48,406 → 41,307, RSS 479 → 451 MB (single-run shared-host
+  signal). Add/modify/delete cycle with H15 passed; residual optimize/maintenance cost remains.
+
+## 4. Decisions ledger (ACCEPT / NO-GO / INCONCLUSIVE)
+
+### ACCEPT (committed on research branch)
+
+- H3 `e8216780` — read-only RocksDB single table-opening thread + preserve writer background
+  config (`0091`, `0092`); removes ~3k short-lived threads/query.
+- H5 `e831d476` — exact FP16 cosine batch + transposed bulk L0 prune (`0093`, `0094`);
+  bitwise-exact, CPU −20.7% on the measured HNSW index run.
+- `86e85355` — cache directory selection/ignore-chain decisions in scan policy.
+- `1705d19b`, `e706df23` — prepared FP32 prune vectors and scratch reuse (`0095`, `0096`).
+- `a63d40dd` — avoid scan path resolution and ignore-file probes.
+- `ad491809` — cache RocksDB hardware concurrency (`0097`).
+- `ded0e878`, `9d10f914`, `d20ece37` — lazy directory collection, skip read-only empty
+  segment/CF prelisting, skip read-only Bloom filter preload (`0098`–`0100`).
+- `e79b84bb` — reuse preflight plan for writable incremental pass.
+- `e6291cec`, `3e1884f4` — defer scalar indexers and segment forward stores/doc IDs/FTS
+  indexers (`0101`, `0102`; H15).
+- `c53fec25`, `6b369905` — delete-bitmap live-doc count and lazy doc-ID/recovery lock preloads
+  (`0103`, `0104`; H17).
+- `52ea1ae2` — skip prior ownership scans for new files.
+- `3d91203e` — Flat default for new vector collections (owner decision, ADR 0010).
+
+### NO-GO / rejected / reverted
+
+- H4 resume prune after blocker: only ~3.5 CPU-s (~0.6%) saved; patch archived as
+  `archive-0093-h4-prune-resume-NOGO.patch`, not committed.
+- H6 reuse exact batch helper for medoid/center distances: worse/neutral in noisy run;
+  reverted; H5v2 SDK restored.
+- H5 full-active transpose: 2,407 CPU-s, lost cache/TLB locality; rejected.
+- H5 B16 small active lanes: lost batching under high load; B32 selected.
+- Lazy FTS metadata prototype (earlier research): caused read amplification to ~10.8 GB/query;
+  not adopted. H10 Bloom-filter skip adopted instead.
+- Default read-session caching was not used to hide open cost; ordinary uncached query path
+  preserved (owner decision).
+
+### INCONCLUSIVE / remaining qualification
+
+- Flat larger-cardinality query crossover, higher limits, concurrent workloads, and
+  memory-bandwidth scaling are not yet swept; current evidence only covers 287,823 entities
+  / limit 10.
+- Flat anonymous residency/allocator retention after finalize, close, and repeated incremental
+  indexing is not fully attributed; peak footprint looks acceptable but lifecycle qualification
+  remains.
+- Flat recovery/corruption/interrupted-write and broader incremental delete/modify edge cases
+  need dedicated qualification; initial Flat incremental add/modify/delete cycle passed.
+- HNSW path is preserved and readable, but HNSW-specific optimization is deprioritized unless
+  Flat is rejected or further owner direction changes priorities.
+- One transient SIGSEGV was observed on the first serial storage-store suite run with H17 SDK,
+  then not reproduced on immediate rerun, graph tests, or full suite; retain as a watch item
+  (serial full suite clean; native parallel close/reopen LOCK race was previously noted).
+- Query default refresh still costs ~210 ms/query; residual forward table materialization and
+  FTS metadata reads remain.
+
+## 5. Confirmed root causes, lessons, and invariants
+
+Root causes confirmed by evidence:
+
+1. RocksDB read-only opens spawn `max_file_opening_threads - 1` threads per CF and
+   `IncreaseParallelism` thrashes process-wide pools; set one opening thread and avoid
+   pool resize on read-only opens, preserve writer settings.
+2. HNSW bulk prune is FP16 conversion/FMA-pressure dominated; transpose and exact batched
+   kernels help only when active lanes are sufficiently batched; preserve exact arithmetic
+   order and blocker/selection ordering.
+3. Query cost is dominated by per-query native storage lifecycle (RocksDB opens, FTS
+   metadata preload, eager forward-store/table/doc-id materialization), not just search;
+   defer opens/materialization and skip provably unnecessary work.
+4. Default refresh proves freshness by stat-walk + digest; scan-policy caching helps, but
+   stat/digest work remains; do not replace freshness with stale caches or weaken semantics.
+5. Small updates paid workspace-wide ownership/planning scans and eager segment open costs;
+   skip only provably unnecessary queries/opens, keep recovery and lock ordering intact.
+6. Flat avoids HNSW graph construction CPU and is competitive at current query scale, but
+   indexing/query resource ratios are host/load-sensitive; keep paired evidence and caveats.
+
+Engineering lessons / invariants to preserve:
+
+- No persisted-format change without owner decision; existing HNSW schemas open as persisted
+  and are never auto-migrated/rebuilt. New collections use Flat per ADR 0010.
+- Preserve exact search/ranking/result semantics and native arithmetic order; bitwise/CLI
+  equivalence checks caught regressions.
+- Preserve lazy-loader lock discipline: preload deferred indexers/doc IDs before taking
+  segment locks/recovery/merge/alter paths (H17 fix).
+- Preserve writer background pool configuration; do not fix read-only behavior by globally
+  changing writer settings.
+- Keep evidence, raw receipts, candidate SDKs, worktrees, ignored research files, and
+  production/shared data untouched; no cleanup in this session.
+- Metric counters are additive/concurrent durations, not exclusive wall time; entity counts
+  are not invocation counts.
+
+## 6. Rolling ROI window (latest, owner priorities for next session)
+
+1. **Default refresh/freshness architecture** — ~210 ms/query residual on the matched query;
+   stat walk + digest/hash; optimize without weakening exact freshness semantics.
+2. **Selective forward storage access and query lifecycle** — remaining FTS/idmap opens,
+   `MmapForwardStore::open_ipc` full-table materialization, syscalls/page faults/system CPU;
+   target per-block/column access and provably unused opens.
+3. **Incremental/modify/delete amplification** — workspace-wide plan/scan/file-payload decode
+   and maintenance/optimize cost remain; preserve recovery and publication ordering.
+4. **Flat scalability, memory lifecycle, and recovery qualification** — synthetic cardinality
+   crossover, higher limits/concurrency, repeated incremental finalize/close retention,
+   interrupted-write/recovery qualification; no default/format change without owner decision.
+5. **FTS residual overhead** — only if ROI remains high after H10; remaining index-block
+   metadata reads and any persisted-format/ownership change need an architecture proposal and
+   owner decision.
+- HNSW-specific optimization is **not** a default priority; revisit only if Flat is rejected
+  or owner redirects.
+
+## 7. Raw evidence and artifact map (do not delete/move)
+
+- Main evidence root: `/home/masis/.cache/zvec-grep/perf-research-20261220/`
+  - Index arms: `index-prod-baseline/`, `index-prod-final/`, `index-prod-h5b32/`,
+    `index-prod-h7/`, `flat-current-20261220/` (`flat.index`, `hnsw.index`), etc.
+  - Query arms: `profile-h7-*`, `profile-h9b-*`, `profile-h10-query/`,
+    `profile-h15-*`, `query-h17-clean-{off,on}/`, `flat-scalability-20261220/`,
+    `flat-query-20261220/`, `flat-hnsw-h10-query/`.
+  - Incremental/lifecycle: `incremental-20261220/`, `incremental-profile-h11/`,
+    `incremental-cycle-h15/`, `incremental-add-h17-base/`,
+    `incremental-add-h18-skipids/`, `incremental-modify-opt-time/`.
+  - FTS/query traces: `profile-h7-final-syscalls/`, `profile-h7-final-spans/`,
+    `profile-h9d-query/`, `profile-lazydir-query/`, `profile-missing-query/`,
+    `retrieval-quality-20261220/`.
+  - Candidate SDKs: `candidate-h3`, `candidate-h5b32`, `candidate-h8`, `candidate-h9d`,
+    `candidate-h10`, `candidate-h11`, `candidate-h15`, `candidate-h16`, `candidate-h17`,
+    `candidate-h17f` (H17/f same library sha); build scripts/logs alongside.
+  - Tools: `tools/` (including thread trace/stack sampler and native profiling helpers),
+    `link_cmd.txt`, compile/link logs.
+- Ignored detailed research state (not committed): `/home/masis/src/zvec-grep/.research/performance-research-20261220/STATE.md`
+  (session round-by-round notes); raw evidence above is authoritative for measurements.
+- Prior baseline/handoff evidence:
+  `/home/masis/.cache/zvec-grep/code-outline-duplicate-fix-20261220/`
+  (`run/index`, `run/query_*`, `run/incremental_*`, `receipts/`, `t0-sdk/`).
+- Canonical documentation: `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`,
+  `docs/specifications/`, `docs/decisions/` (ADR 0010), `docs/README.md`.
+
+## 8. Immediate next-session entrypoint
+
+Start from branch `research/perf-open-threads-20261220` in
+`/home/masis/src/zvec-grep-perf-open-20261220` at or after `3d91203e`; read this document and
+`docs/decisions/0010-default-flat-vector-index.md`; use the raw evidence map above instead of
+repeating completed investigations. Continue autonomous rolling highest-ROI research in the
+owner priority order in section 6, starting with default refresh/freshness, then selective
+forward/query lifecycle, then incremental amplification and Flat qualification. Preserve
+HNSW readability, existing evidence/worktrees, no auto-migration/rebuild, and all session
+constraints; do not merge/push/release/install/restart/cleanup without owner authorization.
