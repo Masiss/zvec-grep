@@ -1,0 +1,19 @@
+--- a/thirdparty/rocksdb/rocksdb-8.1.1/util/core_local.h
++++ b/thirdparty/rocksdb/rocksdb-8.1.1/util/core_local.h
+@@ -41,9 +41,15 @@
+   int size_shift_;
+ };
+ 
++inline int CachedHardwareConcurrency() {
++  static const int num_cpus =
++      static_cast<int>(std::thread::hardware_concurrency());
++  return num_cpus;
++}
++
+ template <typename T>
+ CoreLocalArray<T>::CoreLocalArray() {
+-  int num_cpus = static_cast<int>(std::thread::hardware_concurrency());
++  int num_cpus = CachedHardwareConcurrency();
+   // find a power of two >= num_cpus and >= 8
+   size_shift_ = 3;
+   while (1 << size_shift_ < num_cpus) {
