@@ -1,0 +1,45 @@
+--- a/src/db/index/common/delete_store.h
++++ b/src/db/index/common/delete_store.h
+@@ -67,6 +67,10 @@
+       return delete_store_->is_deleted(id);
+     }
+ 
++    size_t range_count(uint64_t min_doc_id, uint64_t max_doc_id) const {
++      return delete_store_->range_count(min_doc_id, max_doc_id);
++    }
++
+    private:
+     const std::shared_ptr<const DeleteStore> delete_store_;
+   };
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -808,16 +808,23 @@
+ }
+ 
+ uint64_t SegmentImpl::doc_count(const IndexFilter::Ptr filter) {
+-  if (!filter && !doc_ids_loaded_) {
++  if (!filter) {
+     return segment_meta_->doc_count();
+   }
++  // DeleteStore filters cover the segment's global doc-id range; use the
++  // delete bitmap's range cardinality instead of materializing doc_ids_ or
++  // scanning every row for maintenance/statistics.
++  if (auto *delete_filter = dynamic_cast<DeleteStore::Filter *>(filter.get())) {
++    const uint64_t physical = segment_meta_->doc_count();
++    const uint64_t deleted = delete_filter->range_count(
++        segment_meta_->min_doc_id(), segment_meta_->max_doc_id());
++    return deleted >= physical ? 0 : physical - deleted;
++  }
+   ensure_doc_ids_loaded();
+   uint64_t doc_count = doc_ids_.size();
+-  if (filter) {
+-    for (const auto &doc_id : doc_ids_) {
+-      if (filter->is_filtered(doc_id)) {
+-        doc_count--;
+-      }
++  for (const auto &doc_id : doc_ids_) {
++    if (filter->is_filtered(doc_id)) {
++      doc_count--;
+     }
+   }
+ 
