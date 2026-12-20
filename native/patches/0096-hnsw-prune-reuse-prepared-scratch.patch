@@ -1,0 +1,43 @@
+--- a/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
++++ b/src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+@@ -275,7 +275,11 @@
+       sc.selected_idx.reserve(local_cap);
+       const size_t prep_stride =
+           cosine_fp16_batch ? ailego::CosineDistanceFp16PreparedStride(dim) : 0;
+-      if (cosine_fp16_batch) sc.prep_selected.clear();
++      if (cosine_fp16_batch &&
++          sc.prep_selected.size() <
++              static_cast<size_t>(local_cap) * prep_stride) {
++        sc.prep_selected.resize(static_cast<size_t>(local_cap) * prep_stride);
++      }
+       hnsw_t0::StageScope prune_stage(hnsw_t0::kBulkL0Prune);
+       if (!cosine_fp16_batch) {
+         for (const auto &cand : sc.cands) {
+@@ -353,6 +357,10 @@
+         // before.
+         auto run_sweep = [&](float alpha, bool main_pass) {
+           constexpr size_t kBlock = 32;
++          if (cosine_fp16_batch &&
++              sc.prep_block.size() < kBlock * prep_stride) {
++            sc.prep_block.resize(kBlock * prep_stride);
++          }
+           for (size_t block_begin = 0; block_begin < sc.cands.size();) {
+             if (sc.selected.size() >= local_cap) break;
+             const size_t block_start = block_begin;
+@@ -377,8 +385,6 @@
+             block_begin = block_end;
+             if (sc.active_cands.empty()) continue;
+             if (cosine_fp16_batch) {
+-              const size_t block_len = block_end - block_start;
+-              sc.prep_block.resize(block_len * prep_stride);
+               for (uint32_t pos : sc.active_cands) {
+                 ailego::CosineDistanceFp16Prepare(
+                     At(sc, sc.cands[pos].idx), dim,
+@@ -463,7 +469,6 @@
+                 const size_t offset =
+                     static_cast<size_t>(sc.selected_idx.size() - 1) *
+                     prep_stride;
+-                sc.prep_selected.resize(offset + prep_stride);
+                 ailego::CosineDistanceFp16Prepare(At(sc, cand.idx), dim,
+                                                   sc.prep_selected.data() +
+                                                       offset);
