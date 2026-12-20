@@ -35,6 +35,7 @@ use crate::{
 use super::clean_scan;
 use super::entry::index_workspace_with_digest;
 use super::execution::{IndexEmbeddingRuntime, IndexingContext};
+use super::pipeline::PlannedPass;
 
 #[cfg(test)]
 use crate::{
@@ -67,6 +68,11 @@ fn inspect_storage_freshness(storage_path: &Path) -> Result<(bool, bool), Engine
             .starts_with("fragments_")
     });
     Ok((fresh_storage, entries.is_empty()))
+}
+
+enum NoopPreflight {
+    Noop(IndexResult),
+    Work(PlannedPass),
 }
 
 #[derive(Clone)]
@@ -262,9 +268,11 @@ impl WorkspaceIndexService {
         .next_action(Request {
             rebuild: options.rebuild,
         });
+        let mut precomputed_plan = None;
         if action == Action::TryNoopPass
             && manifest_state_matches(&workspace, existing.as_ref(), &layout)
-            && let Some(result) = self
+        {
+            match self
                 .read_only_noop_pass(
                     &workspace,
                     &options,
@@ -272,31 +280,38 @@ impl WorkspaceIndexService {
                     existing.as_ref().map(Workspace::updated_epoch_ms),
                 )
                 .await?
-        {
-            // A no-op pass proves the tree against stored snapshots but must
-            // not leave a stale or missing clean-scan seal behind: without
-            // this, a workspace whose seal was lost (or whose settings
-            // changed, e.g. after being moved) would take the no-op path on
-            // every refresh and never re-arm the fast path. Publishing the
-            // seal is bounded by the seal limits and simply does nothing
-            // when the tree is too large to seal.
-            if clean_scan_eligible && source_before_pipeline.is_some() {
-                clean_scan::publish(
-                    workspace.layout().storage_dir(),
-                    &requested_root,
-                    workspace.layout().index_dir(),
-                    &workspace,
-                    &options,
-                    source_before_pipeline.as_deref(),
-                    options.signal.as_ref(),
-                );
+            {
+                Some(NoopPreflight::Noop(result)) => {
+                    // A no-op pass proves the tree against stored snapshots but must
+                    // not leave a stale or missing clean-scan seal behind: without
+                    // this, a workspace whose seal was lost (or whose settings
+                    // changed, e.g. after being moved) would take the no-op path on
+                    // every refresh and never re-arm the fast path. Publishing the
+                    // seal is bounded by the seal limits and simply does nothing
+                    // when the tree is too large to seal.
+                    if clean_scan_eligible && source_before_pipeline.is_some() {
+                        clean_scan::publish(
+                            workspace.layout().storage_dir(),
+                            &requested_root,
+                            workspace.layout().index_dir(),
+                            &workspace,
+                            &options,
+                            source_before_pipeline.as_deref(),
+                            options.signal.as_ref(),
+                        );
+                    }
+                    resource_profile::snapshot(
+                        "service_noop_done",
+                        json!({"elapsed_us": service_started.elapsed().as_micros()}),
+                    );
+                    report_index_completion(&options, None);
+                    return Ok(result);
+                }
+                Some(NoopPreflight::Work(planned)) if !rebuilding => {
+                    precomputed_plan = Some(planned);
+                }
+                Some(NoopPreflight::Work(_)) | None => {}
             }
-            resource_profile::snapshot(
-                "service_noop_done",
-                json!({"elapsed_us": service_started.elapsed().as_micros()}),
-            );
-            report_index_completion(&options, None);
-            return Ok(result);
         }
         if rebuilding {
             options.changes.clear();
@@ -341,6 +356,7 @@ impl WorkspaceIndexService {
                 acquired,
                 &options,
                 Arc::clone(&home_lock),
+                precomputed_plan,
             )
             .await;
         resource_profile::snapshot(
@@ -456,7 +472,7 @@ impl WorkspaceIndexService {
         options: &IndexOptions,
         _home_lock: Arc<LockGuard>,
         published_ms: Option<u64>,
-    ) -> Result<Option<IndexResult>, EngineError> {
+    ) -> Result<Option<NoopPreflight>, EngineError> {
         let started = std::time::Instant::now();
         let storage = match IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {
             storage_path: workspace.layout().index_dir().to_path_buf(),
@@ -492,8 +508,9 @@ impl WorkspaceIndexService {
         close?;
         if planned.has_work() || !planned.published_state_current {
             // Either there is work, or a previous pass committed rows without
-            // publishing: fall through so the pass publishes the manifest.
-            return Ok(None);
+            // publishing: hand the already-scanned plan to the writable pass
+            // instead of walking and classifying the whole tree again.
+            return Ok(Some(NoopPreflight::Work(planned)));
         }
         if let Some(reporter) = &options.on_progress {
             reporter.report(
@@ -504,14 +521,14 @@ impl WorkspaceIndexService {
                 .detail("index is already up to date"),
             );
         }
-        Ok(Some(IndexResult {
+        Ok(Some(NoopPreflight::Noop(IndexResult {
             files_scanned: planned.scanned_len,
             files_unchanged: planned.unchanged(),
             duration_micros: u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
             skipped: planned.skipped,
             skipped_counts: planned.skipped_counts,
             ..IndexResult::default()
-        }))
+        })))
     }
 
     fn ensure_incremental_write_is_safe(

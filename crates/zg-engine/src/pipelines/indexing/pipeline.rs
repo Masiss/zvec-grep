@@ -99,6 +99,38 @@ impl PlannedPass {
     pub(crate) fn unchanged(&self) -> usize {
         self.diff.unchanged
     }
+
+    /// Resolve pending file IDs for candidates after a read-only preflight
+    /// plan is handed to the writable pass. Unchanged files are never
+    /// materialized, so only candidate identities are needed here.
+    pub(crate) fn resolve_candidate_ids(
+        &mut self,
+        storage: &dyn IndexStorage,
+    ) -> Result<(), EngineError> {
+        let paths = self
+            .diff
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.scanned.id.is_none())
+            .map(|candidate| candidate.scanned.relative_path.to_path_buf())
+            .collect::<Vec<_>>();
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let ids = storage.resolve_file_ids(&paths)?;
+        if ids.len() != paths.len() {
+            return Err(EngineError::storage_failure(
+                "storage returned an incorrect number of file IDs",
+            ));
+        }
+        let mut ids = ids.into_iter();
+        for candidate in &mut self.diff.candidates {
+            if candidate.scanned.id.is_none() {
+                candidate.scanned.id = Some(ids.next().expect("resolved candidate ID"));
+            }
+        }
+        Ok(())
+    }
 }
 
 pub(super) struct IndexPassResult {
@@ -222,6 +254,7 @@ pub(super) async fn run_index_pass(
     progress_base: Option<ProgressBase>,
     retry_paths: &[PathBuf],
     model_prepared: &mut bool,
+    precomputed: Option<PlannedPass>,
 ) -> Result<IndexPassResult, EngineError> {
     throw_if_cancelled(context.signal.as_ref())?;
     report(
@@ -243,20 +276,26 @@ pub(super) async fn run_index_pass(
     );
 
     let plan_started = Instant::now();
-    let planned = plan_pass(
-        context.workspace,
-        context.storage,
-        context.scanner,
-        context.changes,
-        context.signal.clone(),
-        PlanOptions {
-            retry_paths: progress_base.is_some().then_some(retry_paths),
-            resolve_ids: true,
-            published_ms: None,
-            allow_read_only: false,
-        },
-    )
-    .await?;
+    let reused_preflight = precomputed.is_some();
+    let planned = match precomputed {
+        Some(planned) => planned,
+        None => {
+            plan_pass(
+                context.workspace,
+                context.storage,
+                context.scanner,
+                context.changes,
+                context.signal.clone(),
+                PlanOptions {
+                    retry_paths: progress_base.is_some().then_some(retry_paths),
+                    resolve_ids: true,
+                    published_ms: None,
+                    allow_read_only: false,
+                },
+            )
+            .await?
+        }
+    };
     metrics.record("index_scan", planned.scan_elapsed, planned.scanned_len);
     let fresh_build = planned.fresh_build;
     let mut diff = planned.diff;
@@ -265,7 +304,12 @@ pub(super) async fn run_index_pass(
     // per-file `index_scan`/`index_diff` aggregates above are sums of call
     // durations on their own threads; this span is the pass-wall share, so
     // phase walls sum (with streaming/optimize) to the pass wall.
-    metrics.record("index_plan", plan_started.elapsed(), 1);
+    let plan_elapsed = if reused_preflight {
+        planned.scan_elapsed + planned.diff_elapsed
+    } else {
+        plan_started.elapsed()
+    };
+    metrics.record("index_plan", plan_elapsed, 1);
     let mut skipped = planned.skipped;
     let mut skipped_counts = planned.skipped_counts;
     report(

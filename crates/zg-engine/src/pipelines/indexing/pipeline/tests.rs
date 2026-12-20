@@ -2092,6 +2092,59 @@ async fn classification_keeps_distinct_non_unicode_paths_and_existing_ids() {
     assert!(diff.deleted.is_empty());
 }
 
+#[test]
+fn preflight_plan_resolves_only_candidate_ids() {
+    let storage = MemoryStorage::default();
+    let relative = PathBuf::from("new.txt");
+    let scanned = super::super::scan::ScannedFile {
+        id: None,
+        relative_path: crate::domain::SourcePath::new("new.txt").expect("source path"),
+        formats: None,
+        discovered: DiscoveredFile {
+            root: PathBuf::from("/"),
+            relative_path: relative.clone(),
+            size_bytes: 1,
+            modified_epoch_ms: Some(1),
+            source_fingerprint: String::new(),
+        },
+        detection_error: None,
+    };
+    let mut diff = DiffPlan::default();
+    diff.added = 1;
+    diff.candidates.push(IndexCandidate {
+        kind: super::super::planning::CandidateKind::Added,
+        scanned,
+        existing: None,
+    });
+    let mut planned = PlannedPass {
+        diff,
+        skipped: Vec::new(),
+        skipped_counts: std::collections::BTreeMap::new(),
+        scanned_len: 1,
+        scan_elapsed: std::time::Duration::ZERO,
+        diff_elapsed: std::time::Duration::ZERO,
+        published_state_current: true,
+        fresh_build: false,
+        tree_digest: None,
+    };
+
+    planned
+        .resolve_candidate_ids(&storage)
+        .expect("resolve preflight candidate IDs");
+    let id = planned.diff.candidates[0]
+        .scanned
+        .id
+        .expect("candidate ID resolved");
+    assert_eq!(
+        crate::utils::lock_mutex(&storage.resolved_paths).clone(),
+        vec![vec![relative]]
+    );
+    assert_eq!(
+        crate::utils::lock_mutex(&storage.identities).get(&PathBuf::from("new.txt")),
+        Some(&id)
+    );
+}
+
 #[tokio::test]
 async fn unknown_mtime_uses_content_hash_and_reports_indexed_snapshot_bytes() {
     let directory = tempdir().expect("temporary directory");

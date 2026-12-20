@@ -29,7 +29,7 @@ use crate::{
 
 use super::embedding_control::resolve_index_batch_policy;
 use super::execution::{IndexingContext, Metrics, ProgressBase, report};
-use super::pipeline::{IndexPassResult, run_index_pass};
+use super::pipeline::{IndexPassResult, PlannedPass, run_index_pass};
 use super::planning::{compute_diff, resolve_status_modifications};
 use super::resource_profile;
 use super::scan::{
@@ -41,7 +41,7 @@ use super::storage::{IndexStorage, PlanScope};
 pub(crate) async fn index_workspace(
     context: &IndexingContext<'_>,
 ) -> Result<IndexResult, EngineError> {
-    index_workspace_with_digest(context)
+    index_workspace_with_digest(context, None)
         .await
         .map(|(result, _digest)| result)
 }
@@ -51,6 +51,7 @@ pub(crate) async fn index_workspace(
 /// the service does not need a separate pre-pass walk for the sidecar.
 pub(crate) async fn index_workspace_with_digest(
     context: &IndexingContext<'_>,
+    precomputed_plan: Option<PlannedPass>,
 ) -> Result<(IndexResult, Option<super::freshness_probe::TreeDigest>), EngineError> {
     validate_context(context)?;
     let started = Instant::now();
@@ -61,7 +62,15 @@ pub(crate) async fn index_workspace_with_digest(
     let mut metrics = Metrics::default();
     let mut model_prepared = false;
 
-    let first = run_index_pass(context, &mut metrics, None, &[], &mut model_prepared).await?;
+    let first = run_index_pass(
+        context,
+        &mut metrics,
+        None,
+        &[],
+        &mut model_prepared,
+        precomputed_plan,
+    )
+    .await?;
     let before_digest = first.tree_digest.clone();
     let mut passes = vec![first];
     if passes[0].stats.files_failed > 0 {
@@ -91,6 +100,7 @@ pub(crate) async fn index_workspace_with_digest(
                 }),
                 &passes[0].stats.failed_files,
                 &mut model_prepared,
+                None,
             )
             .await?,
         );

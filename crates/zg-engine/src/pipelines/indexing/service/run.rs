@@ -14,6 +14,7 @@ impl WorkspaceIndexService {
         models: Vec<ModelRuntimeLease>,
         options: &IndexOptions,
         home_lock: Arc<LockGuard>,
+        mut precomputed_plan: Option<PlannedPass>,
     ) -> Result<
         (
             (IndexResult, Option<freshness_probe::TreeDigest>),
@@ -57,6 +58,9 @@ impl WorkspaceIndexService {
         if rebuilding || fresh_storage {
             storage.force_maintenance()?;
         }
+        if let Some(planned) = precomputed_plan.as_mut() {
+            planned.resolve_candidate_ids(&storage)?;
+        }
         resource_profile::snapshot(
             "storage_opened",
             json!({
@@ -97,19 +101,21 @@ impl WorkspaceIndexService {
                 }
             })
         });
-        let result = index_workspace_with_digest(&IndexingContext {
-            workspace,
-            storage: &*writer.session.storage,
-            commit_storage: Some(
-                Arc::clone(&writer.session.storage) as Arc<dyn super::super::storage::IndexStorage>
-            ),
-            scanner: &self.scanner,
-            embedding_models: Arc::clone(&embedding_models),
-            embedding_concurrency: options.embedding_concurrency,
-            on_progress: pipeline_progress,
-            signal: options.signal.clone(),
-            changes: &options.changes,
-        })
+        let result = index_workspace_with_digest(
+            &IndexingContext {
+                workspace,
+                storage: &*writer.session.storage,
+                commit_storage: Some(Arc::clone(&writer.session.storage)
+                    as Arc<dyn super::super::storage::IndexStorage>),
+                scanner: &self.scanner,
+                embedding_models: Arc::clone(&embedding_models),
+                embedding_concurrency: options.embedding_concurrency,
+                on_progress: pipeline_progress,
+                signal: options.signal.clone(),
+                changes: &options.changes,
+            },
+            precomputed_plan,
+        )
         .await;
         #[cfg(test)]
         let result = result.and_then(|(indexed, tree_digest)| {
