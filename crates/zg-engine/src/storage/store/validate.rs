@@ -77,7 +77,12 @@ pub(super) fn replace_file(
     // us retain unchanged canonical entities and model projections while
     // deleting only records no longer present in the new file snapshot.
     let mut fragment_docs = Fragments::prepare(file, entities, entries, &directories)?;
-    let old_entity_ids = state.entities.list_ids_for_file(file.id())?;
+    // A new file cannot own prior rows; skip the two per-file ownership scans.
+    let old_entity_ids = if existing.is_some() {
+        state.entities.list_ids_for_file(file.id())?
+    } else {
+        Vec::new()
+    };
     let old_entity_set: HashSet<_> = old_entity_ids.iter().cloned().collect();
     let new_entity_set: HashSet<_> = entities
         .iter()
@@ -106,7 +111,11 @@ pub(super) fn replace_file(
         .cloned()
         .collect::<Vec<_>>();
 
-    let old_fragment_ids = state.fragments.list_ids_for_file(file.id())?;
+    let old_fragment_ids = if existing.is_some() {
+        state.fragments.list_ids_for_file(file.id())?
+    } else {
+        BTreeMap::new()
+    };
     let current_fragment_ids: BTreeMap<String, HashSet<String>> =
         entries.iter().fold(BTreeMap::new(), |mut by_model, entry| {
             by_model
