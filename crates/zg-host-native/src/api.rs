@@ -25,6 +25,23 @@ pub trait PathPolicy: Send + Sync + fmt::Debug {
     /// Returns an error when selection rules cannot be evaluated.
     fn can_descend(&self, absolute_path: &Path) -> Result<bool, HostError>;
 
+    /// Whether a directory can be descended into during a scan that observes
+    /// its entries immediately afterwards. Implementations may defer ignore-file
+    /// control discovery until `note_directory_entries`.
+    fn can_descend_for_scan(&self, absolute_path: &Path) -> Result<bool, HostError> {
+        self.can_descend(absolute_path)
+    }
+
+    /// Record directory entries already read by a scan so policies can avoid
+    /// probing for ignore files that do not exist.
+    fn note_directory_entries(
+        &self,
+        _directory: &Path,
+        _entries: &[std::fs::DirEntry],
+    ) -> Result<(), HostError> {
+        Ok(())
+    }
+
     /// Invalidate changed selection rules and return a root-relative rescan scope.
     ///
     /// # Errors

@@ -8,6 +8,9 @@ use std::{
     time::{Instant, UNIX_EPOCH},
 };
 
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+
 use same_file::Handle;
 
 use crate::{
@@ -20,6 +23,41 @@ use crate::{
 };
 
 use super::{MAX_SKIPPED_FILE_SAMPLES, ScanDomain, ScanScope, control_check};
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(super) enum DirectoryIdentity {
+    #[cfg(unix)]
+    Unix { device: u64, inode: u64 },
+    #[cfg(not(unix))]
+    Canonical(PathBuf),
+}
+
+fn directory_identity(path: &Path) -> Result<Option<DirectoryIdentity>, HostError> {
+    #[cfg(unix)]
+    {
+        match fs::metadata(path) {
+            Ok(metadata) => Ok(Some(directory_identity_from_metadata(metadata))),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(scan_error("resolve directory", path, error)),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        match fs::canonicalize(path) {
+            Ok(canonical) => Ok(Some(DirectoryIdentity::Canonical(canonical))),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(scan_error("resolve directory", path, error)),
+        }
+    }
+}
+
+#[cfg(unix)]
+fn directory_identity_from_metadata(metadata: fs::Metadata) -> DirectoryIdentity {
+    DirectoryIdentity::Unix {
+        device: metadata.dev(),
+        inode: metadata.ino(),
+    }
+}
 
 pub(super) fn scan_root_file(
     root: &RootSpec,
@@ -54,10 +92,19 @@ pub(super) fn scan_root_directory(
     if !scope.intersects_directory(&domain.root.path) {
         return Ok(());
     }
-    if !domain.root.policy.can_descend(&domain.root.path)? {
+    if !domain.root.policy.can_descend_for_scan(&domain.root.path)? {
         return Ok(());
     }
-    let mut visited = HashSet::from([domain.canonical_path.clone()]);
+    let root_identity = directory_identity(&domain.canonical_path)?.ok_or_else(|| {
+        HostError::storage_failure(
+            "native-scanner",
+            format!(
+                "workspace root disappeared while scanning: {}",
+                domain.root.path.display()
+            ),
+        )
+    })?;
+    let mut visited = HashSet::from([root_identity]);
     walk(
         &domain.root,
         scope,
@@ -76,7 +123,7 @@ pub(super) fn walk(
     scope: &ScanScope,
     current_path: &Path,
     depth: usize,
-    visited: &mut HashSet<PathBuf>,
+    visited: &mut HashSet<DirectoryIdentity>,
     files: &mut Vec<DiscoveredFile>,
     diagnostics: &mut ScanDiagnostics,
     control: &TaskControl,
@@ -88,6 +135,7 @@ pub(super) fn walk(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| scan_error("read directory entry", current_path, error))?;
     entries.sort_by_key(fs::DirEntry::file_name);
+    root.policy.note_directory_entries(current_path, &entries)?;
 
     for entry in entries {
         control_check(control)?;
@@ -103,6 +151,7 @@ pub(super) fn walk(
             Err(error) if error.kind() == ErrorKind::NotFound => continue,
             Err(error) => return Err(scan_error("inspect directory entry", &absolute_path, error)),
         };
+        let mut target_metadata = None;
         let (is_directory, is_file) = if file_type.is_symlink() {
             if !root.follow {
                 continue;
@@ -113,7 +162,11 @@ pub(super) fn walk(
                 continue;
             }
             match fs::metadata(&absolute_path) {
-                Ok(metadata) => (metadata.is_dir(), metadata.is_file()),
+                Ok(metadata) => {
+                    let kinds = (metadata.is_dir(), metadata.is_file());
+                    target_metadata = Some(metadata);
+                    kinds
+                }
                 Err(error) if error.kind() == ErrorKind::NotFound => continue,
                 Err(error) => return Err(scan_error("inspect link target", &absolute_path, error)),
             }
@@ -127,16 +180,31 @@ pub(super) fn walk(
             }
             if !root.recursive
                 || root.max_depth.is_some_and(|maximum| depth + 1 >= maximum)
-                || !root.policy.can_descend(&absolute_path)?
+                || !root.policy.can_descend_for_scan(&absolute_path)?
             {
                 continue;
             }
-            let canonical = match fs::canonicalize(&absolute_path) {
-                Ok(canonical) => canonical,
-                Err(error) if error.kind() == ErrorKind::NotFound => continue,
-                Err(error) => return Err(scan_error("resolve directory", &absolute_path, error)),
+            let metadata = match target_metadata.take() {
+                Some(metadata) => metadata,
+                None => match entry.metadata() {
+                    Ok(metadata) => metadata,
+                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                    Err(error) => {
+                        return Err(scan_error("resolve directory", &absolute_path, error));
+                    }
+                },
             };
-            if !visited.insert(canonical) {
+            #[cfg(unix)]
+            let identity = directory_identity_from_metadata(metadata);
+            #[cfg(not(unix))]
+            let identity = {
+                drop(metadata);
+                let Some(identity) = directory_identity(&absolute_path)? else {
+                    continue;
+                };
+                identity
+            };
+            if !visited.insert(identity) {
                 continue;
             }
             walk(
@@ -160,9 +228,22 @@ pub(super) fn walk(
         {
             continue;
         }
-        if let Some(file) =
-            read_file_info(root, &absolute_path, relative_path, diagnostics, control)?
-        {
+        let metadata = match target_metadata.take() {
+            Some(metadata) => metadata,
+            None => match entry.metadata() {
+                Ok(metadata) => metadata,
+                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                Err(error) => return Err(scan_error("inspect source", &absolute_path, error)),
+            },
+        };
+        if let Some(file) = read_file_info_with_metadata(
+            root,
+            &absolute_path,
+            relative_path,
+            &metadata,
+            diagnostics,
+            control,
+        )? {
             files.push(file);
         }
     }
@@ -182,6 +263,25 @@ pub(super) fn read_file_info(
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(scan_error("inspect source", absolute_path, error)),
     };
+    read_file_info_with_metadata(
+        root,
+        absolute_path,
+        relative_path,
+        &metadata,
+        diagnostics,
+        control,
+    )
+}
+
+fn read_file_info_with_metadata(
+    root: &RootSpec,
+    absolute_path: &Path,
+    relative_path: &Path,
+    metadata: &fs::Metadata,
+    diagnostics: &mut ScanDiagnostics,
+    control: &TaskControl,
+) -> Result<Option<DiscoveredFile>, HostError> {
+    control_check(control)?;
     if !metadata.is_file() {
         return Ok(None);
     }
@@ -207,7 +307,7 @@ pub(super) fn read_file_info(
         );
         return Ok(None);
     }
-    let modified_epoch_ms = modified_epoch_ms(&metadata);
+    let modified_epoch_ms = modified_epoch_ms(metadata);
     let source_fingerprint = source_fingerprint(metadata.len(), modified_epoch_ms);
     Ok(Some(DiscoveredFile {
         root: root.path.clone(),

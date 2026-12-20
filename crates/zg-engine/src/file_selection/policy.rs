@@ -40,6 +40,7 @@ pub(crate) struct ScanPolicy {
     cache: Mutex<IgnoreCache>,
     selected_directories: Mutex<HashMap<PathBuf, bool>>,
     ignore_chains: Mutex<HashMap<PathBuf, Arc<Vec<Arc<Gitignore>>>>>,
+    observed_ignore_files: Mutex<HashMap<PathBuf, u8>>,
     repositories: Mutex<HashMap<PathBuf, bool>>,
 }
 
@@ -96,6 +97,7 @@ impl ScanPolicy {
             cache: Mutex::new(IgnoreCache::default()),
             selected_directories: Mutex::new(HashMap::new()),
             ignore_chains: Mutex::new(HashMap::new()),
+            observed_ignore_files: Mutex::new(HashMap::new()),
             repositories: Mutex::new(HashMap::new()),
         };
         policy
@@ -228,6 +230,19 @@ impl ScanPolicy {
                 .is_some_and(|name| name.as_encoded_bytes().starts_with(b".")))
     }
 
+    fn ignore_file_may_exist(&self, directory: &Path, name: &str) -> bool {
+        let Some(index) = IGNORE_NAMES.iter().position(|candidate| *candidate == name) else {
+            return true;
+        };
+        let Some(mask) = crate::utils::lock_mutex(&self.observed_ignore_files)
+            .get(directory)
+            .copied()
+        else {
+            return true;
+        };
+        mask & (1 << index) != 0
+    }
+
     fn ignore_chain(&self, parent: &Path) -> Result<Arc<Vec<Arc<Gitignore>>>, HostError> {
         if let Some(chain) = crate::utils::lock_mutex(&self.ignore_chains)
             .get(parent)
@@ -241,6 +256,9 @@ impl ScanPolicy {
             .take_while(|ancestor| ancestor.starts_with(&self.root))
         {
             for name in IGNORE_NAMES.into_iter().rev() {
+                if !self.ignore_file_may_exist(ancestor, name) {
+                    continue;
+                }
                 let rules = self.rules(&ancestor.join(name), false)?;
                 if !rules.is_empty() {
                     chain.push(rules);
@@ -413,10 +431,51 @@ impl PathPolicy for ScanPolicy {
         // Discover ignore-file symlinks even when scanning does not follow links.
         if self.options.use_default_ignores() {
             for name in IGNORE_NAMES {
-                self.rules(&absolute_path.join(name), false)?;
+                if self.ignore_file_may_exist(absolute_path, name) {
+                    self.rules(&absolute_path.join(name), false)?;
+                }
             }
         }
         Ok(true)
+    }
+
+    fn can_descend_for_scan(&self, absolute_path: &Path) -> Result<bool, HostError> {
+        // The scanner records directory entries immediately after entering a
+        // directory, so control discovery can wait for the entry list instead
+        // of probing every ignore name with an openat.
+        self.selected(absolute_path, true)
+    }
+
+    fn note_directory_entries(
+        &self,
+        directory: &Path,
+        entries: &[std::fs::DirEntry],
+    ) -> Result<(), HostError> {
+        if !self.options.use_default_ignores() {
+            return Ok(());
+        }
+        let mut mask = 0u8;
+        for entry in entries {
+            let name = entry.file_name();
+            if let Some(index) = IGNORE_NAMES
+                .iter()
+                .position(|candidate| name == std::ffi::OsStr::new(candidate))
+            {
+                mask |= 1 << index;
+            }
+        }
+        let mut observed = crate::utils::lock_mutex(&self.observed_ignore_files);
+        if observed.len() >= MAX_CACHED_DIRECTORIES {
+            observed.clear();
+        }
+        observed.insert(directory.to_path_buf(), mask);
+        drop(observed);
+        for (index, name) in IGNORE_NAMES.iter().enumerate() {
+            if mask & (1 << index) != 0 {
+                self.rules(&directory.join(name), false)?;
+            }
+        }
+        Ok(())
     }
 
     fn control_file_changed(&self, absolute_path: &Path) -> Result<Option<PathBuf>, HostError> {
@@ -470,6 +529,7 @@ impl PathPolicy for ScanPolicy {
         crate::utils::lock_mutex(&self.repositories).clear();
         crate::utils::lock_mutex(&self.selected_directories).clear();
         crate::utils::lock_mutex(&self.ignore_chains).clear();
+        crate::utils::lock_mutex(&self.observed_ignore_files).clear();
         *crate::utils::lock_mutex(&self.cache) = IgnoreCache::default();
         *crate::utils::lock_mutex(&self.control_paths) = control_paths(
             &self.root,

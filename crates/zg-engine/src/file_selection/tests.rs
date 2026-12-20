@@ -761,6 +761,53 @@ fn nested_ignore_symlinks_are_controls_without_following_source_symlinks() {
 }
 
 #[cfg(unix)]
+#[test]
+fn observed_directory_entries_preserve_ignore_rules_and_symlink_controls() {
+    let temporary = tempfile::tempdir().expect("fixture");
+    let base = fs::canonicalize(temporary.path()).expect("canonical fixture");
+    let root = base.join("workspace");
+    fs::create_dir_all(root.join("src/blocked")).expect("workspace");
+    write(&base, "rules", "blocked/\n");
+    let target = base.join("rules");
+    std::os::unix::fs::symlink(&target, root.join("src/.gitignore")).expect("link rules");
+    write(&root, "src/keep.rs", "source");
+    write(&root, "src/blocked/hidden.rs", "hidden");
+
+    let policy = make_policy(&root, &[], &ScanRules::default()).expect("policy");
+    let root_entries: Vec<_> = fs::read_dir(&root)
+        .expect("root entries")
+        .collect::<Result<_, _>>()
+        .expect("root entries");
+    policy
+        .note_directory_entries(&root, &root_entries)
+        .expect("note root");
+    assert!(policy.can_descend_for_scan(&root.join("src")).expect("src"));
+    let src_entries: Vec<_> = fs::read_dir(root.join("src"))
+        .expect("src entries")
+        .collect::<Result<_, _>>()
+        .expect("src entries");
+    policy
+        .note_directory_entries(&root.join("src"), &src_entries)
+        .expect("note src");
+    assert!(policy.control_paths().contains(&target));
+    assert!(
+        policy
+            .includes_file(&root.join("src/keep.rs"))
+            .expect("keep")
+    );
+    assert!(
+        !policy
+            .includes_file(&root.join("src/blocked/hidden.rs"))
+            .expect("blocked")
+    );
+    assert!(
+        !policy
+            .can_descend_for_scan(&root.join("src/blocked"))
+            .expect("blocked directory")
+    );
+}
+
+#[cfg(unix)]
 #[tokio::test]
 async fn format_filtered_file_symlinks_do_not_fail_directory_policy_checks() {
     let temporary = tempfile::tempdir().expect("workspace");
