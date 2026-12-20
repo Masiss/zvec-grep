@@ -1,0 +1,26 @@
+--- a/src/db/common/rocksdb_context.cc
++++ b/src/db/common/rocksdb_context.cc
+@@ -132,6 +132,7 @@
+   }
+ 
+   create_opts_.create_if_missing = false;
++  read_only_ = read_only;
+   prepare_options(std::move(args.merge_op));
+   if (read_only) {
+     // Read-only opens are query sessions: keep table-handler loading serial
+@@ -280,8 +281,13 @@
+ 
+   rocksdb::BlockBasedTableOptions table_options;
+ 
+-  // Turn on bloom filters
+-  table_options.filter_policy.reset(rocksdb::NewBloomFilterPolicy(10, false));
++  // Read-only query opens do not amortize loading persisted Bloom filter
++  // blocks for every SST; skip the filter policy so table open only reads
++  // index metadata and lookups go directly to index/data blocks.
++  if (!read_only_) {
++    table_options.filter_policy.reset(
++        rocksdb::NewBloomFilterPolicy(10, false));
++  }
+ 
+   // Merge operator
+   if (merge_op) {
