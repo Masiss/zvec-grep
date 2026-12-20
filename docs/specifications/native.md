@@ -18,7 +18,7 @@ Bind the local Rust engine safely to native index storage and model runtime libr
 
 - Does not choose ranking/retrieval, model defaults/catalog policy, indexing scheduling, workspace writer/read admission, publication, or scan rules.
 - Does not expose raw native handles/library paths in public engine/transport contracts.
-- Does not promote experimental Flat/graph capabilities or reopen native optimization campaigns; no refactor authority to alter patch behavior.
+- Does not promote graph capabilities or reopen native optimization campaigns; Flat is the default new-collection backend per ADR 0010, while HNSW remains optional/readable. No refactor authority to alter patch behavior.
 - Does not claim platform/GPU/native qualification from a compile/unit-test pass.
 
 ## Dependencies and ownership
@@ -67,7 +67,7 @@ Bind the local Rust engine safely to native index storage and model runtime libr
   - Flat provider iterator/direct-merge correctness.
   Evidence/context: `native/README.md`, `native/patches/` themselves are the source of truth, `docs/premerge-recovery-20261204/GC-MAINTENANCE-SPEC.md`, `docs/native-fresh-build-allocations-20261210.md`, `docs/native-write-path-io-audit-20261213.md`, `docs/native-fts-representation-reuse-20261217.md`, `docs/native-hnsw-final-handoff-20261217.md`, `docs/release/M3B-HANDLE-MAINTENANCE-FEASIBILITY.md`.
 - Preserve safe maintenance split: fragment optimize outside store state lock; scalar collection + directory/entity/file finalization under implemented lock scope; durable `optimize.pending`/generation debt. The M3-B handle-based outside-lock scalar maintenance path is **blocked** on patched zvec 0.8.1 and must not be re-enabled without new native qualification/decision.
-- Do not reintroduce removed/unjustified work: duplicate FTS representation/copy pipelines, per-row native commits/allocation in bulk paths, whole-buffer copies already handled by scratch/reuse/batching, or experimental Flat/graph promotion during structural refactors.
+- Do not reintroduce removed/unjustified work: duplicate FTS representation/copy pipelines, per-row native commits/allocation in bulk paths, whole-buffer copies already handled by scratch/reuse/batching, or graph promotion/automatic HNSW migration during structural refactors; preserve Flat-default/HNSW-readable compatibility per ADR 0010.
 - Keep native types/handles inside owning crates; do not duplicate DTOs or expose raw handles to avoid a crate dependency.
 
 ## Verification requirements

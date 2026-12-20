@@ -73,11 +73,10 @@ pub(in crate::storage) fn fragments_schema(
         FieldSchema::new("embedding", DataType::VectorFp16, false, dimension),
         "define vector field",
     )?;
+    // New fragment collections default to Flat. Existing HNSW collections
+    // retain their persisted schema when reopened and are not migrated.
     native(
-        vector.set_index_params(&native(
-            IndexParams::hnsw(metric, 50, 500),
-            "define vector index",
-        )?),
+        vector.set_index_params(&native(IndexParams::flat(metric), "define vector index")?),
         "attach vector index",
     )?;
     native(schema.add_field(&vector), "add vector field")?;

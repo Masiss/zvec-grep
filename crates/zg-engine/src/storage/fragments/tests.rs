@@ -374,6 +374,16 @@ fn metadata_projection_skips_missing_and_null_fields_but_keeps_empty_strings() {
 }
 
 #[test]
+fn new_fragment_collections_default_to_flat_vector_index() {
+    let schema = fragments_schema(3, MetricType::Cosine).expect("fragment schema");
+    let field = schema
+        .field("embedding")
+        .expect("field lookup")
+        .expect("embedding field");
+    assert_eq!(field.index_type(), zvec_rust::IndexType::Flat);
+}
+
+#[test]
 fn metadata_projection_rejects_values_that_do_not_match_the_declared_type() {
     for field in EntityMetadata::index_schema() {
         for value in [

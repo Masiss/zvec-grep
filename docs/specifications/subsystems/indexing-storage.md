@@ -74,6 +74,7 @@ Build, update, maintain, read, and recover a persistent workspace index while pr
 - **Durability/order:** fresh/rebuild fsync/sync staged state, publication record, and atomic manifest replacement; incremental flushes native state before manifest update. Stale completions/generation changes guard cleanup/markers.
 - **Bounded resources:** streaming fresh build, bounded commit micro-batches, scratch buffer reuse, verified reuse instead of re-embedding, bounded caches/read leases, no full-corpus retention in normal paths.
 - **Native safety:** FFI handles not assumed thread-safe outside wrapper; optimize/finalization lock rules preserved; unpatched SDK or blocked M3-B path not substituted silently.
+- **Index backend compatibility:** new fragment collections default to Flat (`IndexParams::flat`); HNSW remains optional and existing HNSW collections are opened from their persisted schema without automatic migration or rebuild; graph remains optional/experimental (ADR 0010).
 
 ## Failure semantics
 

@@ -107,7 +107,7 @@ ZVEC-GREP is not:
 - a system that uploads source content, queries, or credentials by default;
 - a guarantee that every file format is parsed semantically. Unsupported files may be treated as opaque or text under file/scanning rules.
 
-Flat vector execution and graph capabilities remain optional/experimental integrations. HNSW remains the default index integration unless a separate product decision changes that contract.
+New vector fragment collections default to the Flat index integration (ADR 0010). HNSW remains an optional, supported backend and existing HNSW indexes remain readable without automatic migration or rebuild. Graph capabilities remain optional/experimental.
 
 ## 5. Quality requirements
 

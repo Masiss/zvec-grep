@@ -34,7 +34,7 @@ Do not mechanically classify old ZVEC-GREP documents as obsolete. Prefer preserv
 - [`specifications/README.md`](specifications/README.md) — subsystem index and reading order:
   - workspace/config/authorization; indexing/storage; extraction/code-outline; retrieval/context/RAG; models/artifacts; interfaces/daemon/installer; observability/host integration;
   - [`contracts.md`](specifications/contracts.md); [`native.md`](specifications/native.md); [`verification.md`](specifications/verification.md); [`alignment-plan.md`](specifications/alignment-plan.md).
-- [`decisions/README.md`](decisions/README.md) — product-wide ADRs 0001–0009 (including knowledge provenance).
+- [`decisions/README.md`](decisions/README.md) — product-wide ADRs 0001–0010 (including knowledge provenance and the Flat default).
 - [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`PLAN.md`](../PLAN.md), [`AGENTS.md`](../AGENTS.md), [`crates/AGENTS.md`](../crates/AGENTS.md) — practical workflow, current status/roadmap, and scoped agent guidance.
 
 ## 4. Project knowledge starting points
@@ -63,4 +63,4 @@ These remain in place where package/tool/test paths require them; their provenan
 ## Current clean E2E baseline
 
 - [`code-outline-fix-e2e-baseline-20261220.md`](code-outline-fix-e2e-baseline-20261220.md) — clean full HIS_EMR E2E, CPU attribution, queries and incremental checks after the JS/TS code-outline fix (supersedes the earlier post-reset baseline measurement).
-- [`performance-research-handoff-20261220.md`](performance-research-handoff-20261220.md) — standalone performance research handoff and rolling opportunities.
+- [`performance-research-handoff-20261220.md`](performance-research-handoff-20261220.md) — performance research checkpoint, evidence map, decisions, and rolling opportunities.

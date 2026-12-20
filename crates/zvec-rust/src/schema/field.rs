@@ -180,6 +180,15 @@ impl CollectionSchema {
         unsafe { zvec_rust_sys::zvec_collection_schema_has_field(self.handle, c_name.as_ptr()) }
     }
 
+    /// Returns a borrowed view of a field in the schema, if present.
+    pub fn field(&self, name: &str) -> Result<Option<FieldSchema>> {
+        let c_name = to_cstring(name)?;
+        let handle = unsafe {
+            zvec_rust_sys::zvec_collection_schema_get_field(self.handle, c_name.as_ptr())
+        };
+        Ok((!handle.is_null()).then(|| FieldSchema::from_borrowed(handle)))
+    }
+
     /// Checks if a field has an index.
     pub fn has_index(&self, field_name: &str) -> bool {
         let c_name = match to_cstring(field_name) {
