@@ -1,0 +1,523 @@
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -383,9 +383,12 @@
+   // Helper functions for Open()
+   Status load_persist_scalar_blocks();
+   Status load_scalar_index_blocks(bool create = false);
+-  // Read-only query segments defer scalar index RocksDB opens until a scalar
+-  // lookup actually needs them; fetch/FTS/vector paths never touch them.
++  // Segments defer scalar and FTS index RocksDB opens until a lookup or write
++  // actually needs them; fetch/vector paths never touch them.
+   void ensure_scalar_indexers_loaded() const;
++  void ensure_fts_indexers_loaded() const;
++  void ensure_doc_ids_loaded() const;
++  void ensure_persist_store_opened(size_t index) const;
+   Status load_vector_index_blocks() const;
+   // Lazily reloads durable vector indexers for `field` when meta says the
+   // field is indexed but no indexer is resident (post-unload state).
+@@ -506,6 +509,8 @@
+   // scalar forward (uses segment-local doc ID)
+   MemForwardStore::Ptr memory_store_;
+   std::vector<BaseForwardStore::Ptr> persist_stores_;
++  mutable std::vector<bool> persist_store_opened_;
++  mutable std::mutex persist_store_open_mtx_;
+ 
+   // scalar index (uses segment-local doc ID); mutable because read-only
+   // query segments lazily open it from const scalar lookup getters.
+@@ -513,8 +518,10 @@
+   bool scalar_index_deferred_{false};
+   mutable bool scalar_index_load_attempted_{false};
+ 
+-  // FTS index (uses segment-local doc ID)
+-  FtsIndexer::Ptr fts_indexer_;
++  // FTS index (uses segment-local doc ID); deferred like scalar indexers.
++  mutable FtsIndexer::Ptr fts_indexer_;
++  bool fts_index_deferred_{false};
++  mutable bool fts_index_load_attempted_{false};
+   bool has_fts_{false};
+ 
+   // vector index (uses block-local doc ID, each indexer starts from 0)
+@@ -549,7 +556,9 @@
+   DeleteStore::Ptr delete_store_;
+ 
+   // Maps segment-local doc ID (array index) to global doc ID (stored value)
+-  std::vector<uint64_t> doc_ids_;
++  mutable std::vector<uint64_t> doc_ids_;
++  mutable bool doc_ids_loaded_{false};
++  mutable std::mutex doc_ids_load_mtx_;
+ 
+   std::array<std::variant<std::vector<int>,
+                           std::unordered_map<std::string, std::vector<int>>>,
+@@ -652,7 +661,6 @@
+     }
+     if (!wal_present) {
+       fresh_persist_block_offset();
+-      fresh_persist_chunked_array();
+       return Status::OK();
+     }
+   }
+@@ -661,17 +669,11 @@
+   auto s = load_persist_scalar_blocks();
+   CHECK_RETURN_STATUS(s);
+ 
+-  // load scalar indexes
+-  if (options_.read_only_) {
+-    scalar_index_deferred_ = true;
+-  } else {
+-    s = load_scalar_index_blocks();
+-    CHECK_RETURN_STATUS(s);
+-  }
+-
+-  // load FTS indexes
+-  s = open_fts_indexers(false);
+-  CHECK_RETURN_STATUS(s);
++  // Defer scalar and FTS index RocksDB opens until a path actually touches
++  // them. Incremental writes only load the target segment's indexers.
++  scalar_index_deferred_ = true;
++  fts_index_deferred_ = true;
++  has_fts_ = false;
+ 
+   // load vector indexes
+   s = load_vector_index_blocks();
+@@ -707,8 +709,6 @@
+ 
+   fresh_persist_block_offset();
+ 
+-  fresh_persist_chunked_array();
+-
+   return Status::OK();
+ }
+ 
+@@ -778,6 +778,7 @@
+   // dropped before cleanup() removes the segment directory (on Windows
+   // open/mapped files cannot be deleted).
+   persist_stores_.clear();
++  persist_store_opened_.clear();
+   memory_store_.reset();
+   if (wal_file_) {
+     wal_file_->close();
+@@ -807,6 +808,10 @@
+ }
+ 
+ uint64_t SegmentImpl::doc_count(const IndexFilter::Ptr filter) {
++  if (!filter && !doc_ids_loaded_) {
++    return segment_meta_->doc_count();
++  }
++  ensure_doc_ids_loaded();
+   uint64_t doc_count = doc_ids_.size();
+   if (filter) {
+     for (const auto &doc_id : doc_ids_) {
+@@ -1350,6 +1355,9 @@
+ }
+ 
+ Status SegmentImpl::insert(Doc &doc) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+ 
+   if (id_map_ && id_map_->has(doc.pk_ref())) {
+@@ -1369,6 +1377,9 @@
+ }
+ 
+ Status SegmentImpl::update(Doc &doc) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+   uint64_t g_doc_id;
+   if (!id_map_->has(doc.pk_ref(), &g_doc_id)) {
+@@ -1393,6 +1404,9 @@
+       native_write_profile::Stage::kSegmentExistingUpsert);
+   native_write_profile::Timer lock_wait_timer(
+       native_write_profile::Stage::kSegmentLockWait);
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+   lock_wait_timer.finish();
+ 
+@@ -1416,6 +1430,9 @@
+   // The caller proved this pk absent and batch-unique under the collection
+   // write lock, so internal_upsert's has()/mark-deleted step is skipped.
+   // Fingerprint preparation, WAL append and insert match upsert() exactly.
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+ 
+   doc.set_operator(Operator::UPSERT);
+@@ -1434,6 +1451,9 @@
+       native_write_profile::Stage::kSegmentOwnedUpsert);
+   native_write_profile::Timer lock_wait_timer(
+       native_write_profile::Stage::kSegmentLockWait);
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+   lock_wait_timer.finish();
+   if (!options_.fresh_staging_ || options_.enable_wal_) {
+@@ -1511,6 +1531,9 @@
+   }
+   native_write_profile::Timer lock_wait_timer(
+       native_write_profile::Stage::kSegmentLockWait);
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+   lock_wait_timer.finish();
+   if (!options_.fresh_staging_ || options_.enable_wal_) {
+@@ -1766,6 +1789,9 @@
+       fts_rows.push_back(&row);
+     }
+   }
++  if (!fts_rows.empty()) {
++    ensure_fts_indexers_loaded();
++  }
+   if (has_fts_ && !fts_rows.empty()) {
+     native_write_profile::Timer timer(native_write_profile::Stage::kFtsBatch);
+     for (const auto &field : collection_schema_->fts_fields()) {
+@@ -1972,6 +1998,7 @@
+ }
+ 
+ Status SegmentImpl::Delete(const std::string &pk) {
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+ 
+   uint64_t g_doc_id;
+@@ -1997,6 +2024,7 @@
+ 
+ // Note: Here we have no way to determine if g_doc_id is valid
+ Status SegmentImpl::Delete(uint64_t g_doc_id) {
++  ensure_doc_ids_loaded();
+   std::lock_guard lock(seg_mtx_);
+   if (delete_store_->is_deleted(g_doc_id)) {
+     return Status::NotFound("g_doc_id:", g_doc_id, " already deleted");
+@@ -2020,6 +2048,7 @@
+   if (include_vector) {
+     ensure_all_vector_indexers_loaded();
+   }
++  ensure_doc_ids_loaded();
+   // Shared so concurrent Fetch calls do not serialize.
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+ 
+@@ -2486,6 +2515,23 @@
+   scalar_index_load_attempted_ = true;
+ }
+ 
++void SegmentImpl::ensure_fts_indexers_loaded() const {
++  if (!fts_index_deferred_ || fts_index_load_attempted_ || fts_indexer_) {
++    return;
++  }
++  std::unique_lock<std::shared_mutex> lock(seg_mtx_);
++  if (!fts_index_deferred_ || fts_index_load_attempted_ || fts_indexer_) {
++    return;
++  }
++  auto s = const_cast<SegmentImpl *>(this)->open_fts_indexers(false);
++  if (!s.ok()) {
++    LOG_WARN("lazy FTS index load failed for segment %lld: %s",
++             static_cast<long long>(id()), s.message().c_str());
++    return;
++  }
++  fts_index_load_attempted_ = true;
++}
++
+ InvertedColumnIndexer::Ptr SegmentImpl::get_scalar_indexer(
+     const std::string &field_name) const {
+   // Bulk scalar buffers are not searchable until sealed (see
+@@ -3023,6 +3069,9 @@
+                                         const IndexParams::Ptr &index_params,
+                                         SegmentMeta::Ptr *segment_meta,
+                                         InvertedIndexer::Ptr *scalar_indexer) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   // validate
+   std::vector<FieldSchema> fields;
+   std::vector<std::string> field_names;
+@@ -3155,6 +3204,9 @@
+ Status SegmentImpl::drop_scalar_index(const std::vector<std::string> &columns,
+                                       SegmentMeta::Ptr *segment_meta,
+                                       InvertedIndexer::Ptr *scalar_indexer) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   // validate
+   for (const auto &column : columns) {
+     auto field = collection_schema_->get_field(column);
+@@ -3950,6 +4002,7 @@
+     std::shared_ptr<arrow::Table> block_table;
+     if (block_index >= 0 &&
+         block_index < static_cast<int>(persist_stores_.size())) {
++      ensure_persist_store_opened(static_cast<size_t>(block_index));
+       block_table =
+           persist_stores_[block_index]->fetch(fetch_columns, fetch_block_rows);
+     } else if (block_index == -1 && memory_store_) {
+@@ -4178,6 +4231,7 @@
+     if (block_index != -1 && offset_idx > -1 &&
+         offset_idx < static_cast<int>(block_offsets.size())) {
+       int block_row = block_doc_id - block_offsets[offset_idx];
++      ensure_persist_store_opened(static_cast<size_t>(block_index));
+       return persist_stores_[block_index]->fetch(columns, block_row);
+     }
+ 
+@@ -4254,6 +4308,7 @@
+       continue;
+     }
+ 
++    ensure_persist_store_opened(i);
+     auto reader = store->scan(interested_cols);
+     if (!reader) {
+       continue;
+@@ -4529,6 +4584,9 @@
+ Status SegmentImpl::add_column(FieldSchema::Ptr column_schema,
+                                const std::string &expression,
+                                const AddColumnOptions & /*options*/) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   if (memory_store_) {
+     return Status::NotSupported(
+         "Add column is not supported for segment with memory store");
+@@ -4690,6 +4748,7 @@
+     auto s = forward_store->open();
+     CHECK_RETURN_STATUS(s);
+     persist_stores_.push_back(forward_store);
++    persist_store_opened_.push_back(true);
+     segment_meta_->add_persisted_block(block);
+   }
+ 
+@@ -4886,6 +4945,9 @@
+        idx >= 0; idx--) {
+     int local_idx = will_del_local_block_idx[idx];
+     persist_stores_.erase(persist_stores_.begin() + local_idx);
++    if (local_idx < static_cast<int>(persist_store_opened_.size())) {
++      persist_store_opened_.erase(persist_store_opened_.begin() + local_idx);
++    }
+   }
+ 
+   if (!options_.enable_mmap_) {
+@@ -4919,6 +4981,7 @@
+     auto s = forward_store->open();
+     CHECK_RETURN_STATUS(s);
+     persist_stores_.push_back(forward_store);
++    persist_store_opened_.push_back(true);
+     segment_meta_->add_persisted_block(block);
+   }
+ 
+@@ -4981,6 +5044,9 @@
+        idx >= 0; idx--) {
+     int local_idx = will_del_local_block_idx[idx];
+     persist_stores_.erase(persist_stores_.begin() + local_idx);
++    if (local_idx < static_cast<int>(persist_store_opened_.size())) {
++      persist_store_opened_.erase(persist_store_opened_.begin() + local_idx);
++    }
+   }
+ 
+   if (!options_.enable_mmap_) {
+@@ -5146,6 +5212,7 @@
+ 
+     for (size_t i = 0; i < block_metas.size(); ++i) {
+       auto &block_meta = block_metas[i];
++      ensure_persist_store_opened(i);
+       const auto table = persist_stores_[i]->get_table();
+       for (size_t j = 0; j < fields.size(); ++j) {
+         if (block_meta.contain_column(fields[j])) {
+@@ -5375,7 +5442,8 @@
+ }
+ 
+ Status SegmentImpl::load_persist_scalar_blocks() {
+-  doc_ids_.reserve(segment_meta_->doc_count());
++  doc_ids_.clear();
++  doc_ids_loaded_ = false;
+   for (const auto &block : segment_meta_->persisted_blocks()) {
+     if (block.type() == BlockType::SCALAR) {
+       auto forward_path = FileHelper::MakeForwardBlockPath(
+@@ -5387,40 +5455,105 @@
+       } else {
+         forward_store = std::make_shared<BufferPoolForwardStore>(forward_path);
+       }
+-      auto s = forward_store->open();
+-      CHECK_RETURN_STATUS(s);
+       persist_stores_.push_back(forward_store);
++      persist_store_opened_.push_back(false);
++    }
++  }
++  bool has_scalar = false;
++  for (const auto &block : segment_meta_->persisted_blocks()) {
++    if (block.type() == BlockType::SCALAR &&
++        block.contain_column(GLOBAL_DOC_ID)) {
++      has_scalar = true;
++      break;
++    }
++  }
++  if (!has_scalar) {
++    doc_ids_loaded_ = true;
++  }
++  return Status::OK();
++}
+ 
+-      if (!block.contain_column(GLOBAL_DOC_ID)) {
+-        continue;
+-      }
+-      auto rb_reader = forward_store->scan({GLOBAL_DOC_ID});
+-      while (true) {
+-        std::shared_ptr<arrow::RecordBatch> batch;
+-        auto status = rb_reader->ReadNext(&batch);
+-        if (!status.ok()) {
+-          LOG_ERROR("Read batch failed: %s", status.message().c_str());
+-          return Status::InternalError(status.message());
+-        }
+-
+-        if (batch == nullptr) {
+-          break;
+-        }
++void SegmentImpl::ensure_persist_store_opened(size_t index) const {
++  std::lock_guard<std::mutex> lock(persist_store_open_mtx_);
++  if (index >= persist_stores_.size()) {
++    return;
++  }
++  if (index < persist_store_opened_.size() && persist_store_opened_[index]) {
++    return;
++  }
++  auto s = persist_stores_[index]->open();
++  if (!s.ok()) {
++    LOG_WARN("lazy forward store open failed for segment %lld: %s",
++             static_cast<long long>(id()), s.message().c_str());
++    return;
++  }
++  if (persist_store_opened_.size() < persist_stores_.size()) {
++    persist_store_opened_.resize(persist_stores_.size(), false);
++  }
++  persist_store_opened_[index] = true;
++}
+ 
+-        auto uint64_array =
+-            std::dynamic_pointer_cast<arrow::UInt64Array>(batch->column(0));
+-        if (!uint64_array) {
+-          LOG_ERROR("Failed to cast column to UInt64Array");
+-          return Status::InternalError("Array type mismatch");
+-        }
+-        auto *values = uint64_array->raw_values();
+-        doc_ids_.insert(doc_ids_.end(), values,
+-                        values + uint64_array->length());
++void SegmentImpl::ensure_doc_ids_loaded() const {
++  if (doc_ids_loaded_) {
++    return;
++  }
++  std::lock_guard<std::mutex> lock(doc_ids_load_mtx_);
++  if (doc_ids_loaded_) {
++    return;
++  }
++  doc_ids_.reserve(segment_meta_->doc_count());
++  size_t store_index = 0;
++  for (const auto &block : segment_meta_->persisted_blocks()) {
++    if (block.type() != BlockType::SCALAR) {
++      continue;
++    }
++    const size_t index = store_index++;
++    if (!block.contain_column(GLOBAL_DOC_ID)) {
++      continue;
++    }
++    ensure_persist_store_opened(index);
++    BaseForwardStore::Ptr forward_store;
++    if (index < persist_stores_.size()) {
++      forward_store = persist_stores_[index];
++    } else {
++      auto forward_path = FileHelper::MakeForwardBlockPath(
++          path_, segment_meta_->id(), block.id_, !options_.enable_mmap_);
++      if (options_.enable_mmap_) {
++        forward_store = std::make_shared<MmapForwardStore>(forward_path);
++      } else {
++        forward_store = std::make_shared<BufferPoolForwardStore>(forward_path);
++      }
++      auto s = forward_store->open();
++      if (!s.ok()) {
++        LOG_WARN("lazy doc id forward open failed for segment %lld: %s",
++                 static_cast<long long>(id()), s.message().c_str());
++        return;
+       }
+     }
++    auto rb_reader = forward_store->scan({GLOBAL_DOC_ID});
++    while (true) {
++      std::shared_ptr<arrow::RecordBatch> batch;
++      auto status = rb_reader->ReadNext(&batch);
++      if (!status.ok()) {
++        LOG_WARN("lazy doc id scan failed for segment %lld: %s",
++                 static_cast<long long>(id()), status.message().c_str());
++        return;
++      }
++      if (batch == nullptr) {
++        break;
++      }
++      auto uint64_array =
++          std::dynamic_pointer_cast<arrow::UInt64Array>(batch->column(0));
++      if (!uint64_array) {
++        LOG_WARN("lazy doc id array type mismatch for segment %lld",
++                 static_cast<long long>(id()));
++        return;
++      }
++      auto *values = uint64_array->raw_values();
++      doc_ids_.insert(doc_ids_.end(), values, values + uint64_array->length());
++    }
+   }
+-
+-  return Status::OK();
++  doc_ids_loaded_ = true;
+ }
+ 
+ Status SegmentImpl::load_scalar_index_blocks(bool create) {
+@@ -5991,6 +6124,7 @@
+   s = persist_store->open();
+   CHECK_RETURN_STATUS(s);
+   persist_stores_.push_back(persist_store);
++  persist_store_opened_.push_back(true);
+ 
+   BlockMeta b{block.id_,         block.type_,      block.min_doc_id_,
+               block.max_doc_id_, block.doc_count_, block.columns_};
+@@ -6059,6 +6193,7 @@
+ }
+ 
+ Result<uint64_t> SegmentImpl::get_global_doc_id(uint32_t block_doc_id) const {
++  ensure_doc_ids_loaded();
+   // Read-only lookup into doc_ids_.
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+   if (block_doc_id >= doc_ids_.size()) {
+@@ -6186,7 +6321,8 @@
+   if (segment_doc_id == UINT32_MAX) {
+     segment_doc_id = static_cast<uint32_t>(doc_ids_.size());
+   }
+-  if (!has_fts_) {
++  ensure_fts_indexers_loaded();
++  if (!has_fts_ || !fts_indexer_) {
+     return Status::OK();
+   }
+   for (const auto &field : collection_schema_->fts_fields()) {
+@@ -6213,6 +6349,7 @@
+     const std::string &field_name) const {
+   // Bulk FTS postings reach the DB only at seal (bulk_finish): seal
+   // lazily before handing out the indexer for search or compaction.
++  ensure_fts_indexers_loaded();
+   ensure_indexes_sealed();
+   if (!fts_indexer_) {
+     return nullptr;
+@@ -6242,6 +6379,9 @@
+                                      const IndexParams::Ptr &index_params,
+                                      SegmentMeta::Ptr *out_segment_meta,
+                                      FtsIndexer::Ptr *out_fts_indexer) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   auto fts_params = std::dynamic_pointer_cast<FtsIndexParams>(index_params);
+   if (!fts_params) {
+     return Status::InvalidArgument("create_fts_index: not FtsIndexParams");
+@@ -6379,6 +6519,9 @@
+ Status SegmentImpl::drop_fts_index(const std::string &column,
+                                    SegmentMeta::Ptr *out_segment_meta,
+                                    FtsIndexer::Ptr *out_fts_indexer) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   auto field = collection_schema_->get_field(column);
+   if (!field) {
+     return Status::NotFound("drop_fts_index: field not found: ", column);
