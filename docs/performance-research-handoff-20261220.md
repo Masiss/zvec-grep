@@ -8,15 +8,18 @@ deleting research artifacts.
 
 ## 1. Repository, checkpoint, and native identity
 
-- Main worktree: `/home/masis/src/zvec-grep` on `main` at `1bb6d5cc`; unchanged by this session.
+- Main worktree: `/home/masis/src/zvec-grep` on `main`, fast-forwarded from `1bb6d5cc` to
+  **`da420c540c9bf924864e1be59da07adfcdbad9ab`** (`docs: record SIGSEGV root cause and integration checkpoint`).
+  All research commits are preserved; no squash. Main worktree was clean at verification.
 - Research worktree: `/home/masis/src/zvec-grep-perf-open-20261220`, branch
-  `research/perf-open-threads-20261220` (not merged, not pushed).
+  `research/perf-open-threads-20261220` at the same integrated commit `da420c54` (kept intact;
+  not pushed).
 - Session base: `1bb6d5cc` (`docs: record post-fix E2E baseline and performance handoff`).
-- Latest code/default commit before integration: **`3d91203e`** (`feat(index): default new vector collections to Flat`),
-  followed by targeted ownership fix **`2ff227d8`** (`refactor(engine): keep writer context and options helpers with owners`).
-  The research branch is fast-forwarded to `main` preserving all commits (no squash); the
-  checkpoint-document commit is the integration tip. Use `git rev-parse main` for the final
-  main HEAD and `git log --oneline --decorate` for the preserved history.
+- Latest code/default commits: **`3d91203e`** (`feat(index): default new vector collections to Flat`),
+  targeted ownership fix **`2ff227d8`** (`refactor(engine): keep writer context and options helpers with owners`),
+  and integration checkpoint **`da420c54`**. A final handoff-only documentation commit on `main`
+  follows this integration checkpoint; use `git rev-parse main` for the exact final main HEAD
+  and `git log --oneline --decorate` for the preserved history.
 - Session commit history (oldest to newest):
   - `e8216780` — avoid RocksDB read-only open thread fanout (H3; patches 0091/0092)
   - `e831d476` — transpose bulk L0 prune with exact FP16 cosine batches (H5; patches 0093/0094)
@@ -275,10 +278,14 @@ Engineering lessons / invariants to preserve:
 
 ## 8. Immediate next-session entrypoint
 
-The research branch is integrated into `main` by fast-forward (all commits preserved; no
-squash). Start the next session from `main` at the final integration HEAD recorded by
-`git rev-parse main`; read this document and `docs/decisions/0010-default-flat-vector-index.md`;
-use the raw evidence map above instead of repeating completed investigations. Continue
+The research branch is integrated into `main` by fast-forward at
+`da420c540c9bf924864e1be59da07adfcdbad9ab` (all commits preserved; no squash). Main is clean,
+Flat is the default for new collections (`IndexParams::flat`), and the H17 native SDK
+(`candidate-h17` sha256 `72969cd6216dfadce10c9a045f6f7631675c674452ee9cf9a07368fb89a26882`)
+matches the current `target/release/libzvec_c_api.so` and passes `native/verify.sh`. Start the
+next session from `main` at the final handoff commit recorded by `git rev-parse main`; read
+this document and `docs/decisions/0010-default-flat-vector-index.md`; use the raw evidence map
+above instead of repeating completed investigations. Continue
 autonomous rolling highest-ROI research in the owner priority order in section 6, starting
 with default refresh/freshness, then selective forward/query lifecycle, then incremental
 amplification and Flat qualification. Preserve HNSW readability, existing evidence/worktrees,
