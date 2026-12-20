@@ -1491,7 +1491,7 @@ fn maximum_u32_directory_id_survives_reopen_and_filters_both_retrieval_collectio
     )
     .expect("directory path");
     write_docs(
-        directory_table.collection(),
+        &directory_table.collection(),
         vec![doc],
         "seed maximum directory ID",
     )

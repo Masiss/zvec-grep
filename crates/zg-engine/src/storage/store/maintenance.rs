@@ -350,15 +350,20 @@ pub(super) fn open_tables(
     staging_root: Option<&Path>,
     hooks: &StoreHooks,
 ) -> EngineResult<(Files, Directories, Entities, Arc<Fragments>)> {
-    Ok((
-        Files::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal, staging_root)?,
+    let directories = if read_only && staging_root.is_none() {
+        Directories::open_lazy_read_only(path, segment_max_docs, enable_wal)
+    } else {
         Directories::open_with_segment_cap(
             path,
             read_only,
             segment_max_docs,
             enable_wal,
             staging_root,
-        )?,
+        )?
+    };
+    Ok((
+        Files::open_with_segment_cap(path, read_only, segment_max_docs, enable_wal, staging_root)?,
+        directories,
         Entities::open_with_segment_cap(
             path,
             read_only,

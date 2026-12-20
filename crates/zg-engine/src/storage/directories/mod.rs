@@ -1,7 +1,7 @@
 //! Directory identities and their parent relationships.
 
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
 };
 use zvec_rust::{Collection, CollectionSchema, DataType, Doc};
@@ -22,7 +22,11 @@ mod ids;
 use ids::DirectoryIds;
 
 pub(super) struct Directories {
-    collection: Arc<Collection>,
+    collection: Mutex<Option<Arc<Collection>>>,
+    root: PathBuf,
+    segment_max_docs: u64,
+    enable_wal: bool,
+    staging_root: Option<PathBuf>,
     ids: Mutex<Option<DirectoryIds>>,
     read_only: bool,
 }
@@ -46,37 +50,77 @@ impl Directories {
         enable_wal: bool,
         staging_root: Option<&Path>,
     ) -> EngineResult<Self> {
-        Ok(Self {
-            collection: Arc::new(if let Some(staging_root) = staging_root {
-                open_collection_with_staging(
-                    &root.join("directories"),
-                    directories_schema()?,
-                    segment_max_docs,
-                    staging_root,
-                )?
-            } else {
-                open_collection_with_wal(
-                    &root.join("directories"),
-                    directories_schema()?,
-                    read_only,
-                    segment_max_docs,
-                    enable_wal,
-                )?
-            }),
+        let directories = Self {
+            collection: Mutex::new(None),
+            root: root.to_path_buf(),
+            segment_max_docs,
+            enable_wal,
+            staging_root: staging_root.map(Path::to_path_buf),
             ids: Mutex::new(None),
             read_only,
-        })
+        };
+        directories.ensure_collection()?;
+        Ok(directories)
+    }
+
+    /// Read-only query sessions do not need directory identities unless a
+    /// path filter is actually applied. Delay opening the native collection
+    /// until the first lookup instead of opening it on every query.
+    pub(super) fn open_lazy_read_only(
+        root: &Path,
+        segment_max_docs: u64,
+        enable_wal: bool,
+    ) -> Self {
+        Self {
+            collection: Mutex::new(None),
+            root: root.to_path_buf(),
+            segment_max_docs,
+            enable_wal,
+            staging_root: None,
+            ids: Mutex::new(None),
+            read_only: true,
+        }
+    }
+
+    fn ensure_collection(&self) -> EngineResult<Arc<Collection>> {
+        let mut guard = self
+            .collection
+            .lock()
+            .map_err(|_| corrupt("directory collection lock poisoned"))?;
+        if let Some(collection) = guard.as_ref() {
+            return Ok(Arc::clone(collection));
+        }
+        let collection = Arc::new(if let Some(staging_root) = self.staging_root.as_deref() {
+            open_collection_with_staging(
+                &self.root.join("directories"),
+                directories_schema()?,
+                self.segment_max_docs,
+                staging_root,
+            )?
+        } else {
+            open_collection_with_wal(
+                &self.root.join("directories"),
+                directories_schema()?,
+                self.read_only,
+                self.segment_max_docs,
+                self.enable_wal,
+            )?
+        });
+        *guard = Some(Arc::clone(&collection));
+        Ok(collection)
     }
 
     #[cfg(test)]
-    pub(super) fn collection(&self) -> &Collection {
-        &self.collection
+    pub(super) fn collection(&self) -> Arc<Collection> {
+        self.ensure_collection()
+            .expect("open directories collection")
     }
 
     /// Clone a stable native handle for handle-lifetime regression tests.
     #[cfg(test)]
     pub(super) fn handle(&self) -> Arc<Collection> {
-        Arc::clone(&self.collection)
+        self.ensure_collection()
+            .expect("open directories collection")
     }
 
     pub(super) fn load(&self) -> EngineResult<()> {
@@ -98,9 +142,10 @@ impl Directories {
             .lock()
             .map_err(|_| corrupt("directory identity lock poisoned"))?;
         if ids.is_none() {
+            let collection = self.ensure_collection()?;
             let mut loaded = DirectoryIds::default();
             let iterator = native(
-                self.collection.iter_with_options(None, false),
+                collection.iter_with_options(None, false),
                 "iterate directories",
             )?;
             let mut parents = Vec::new();
@@ -136,6 +181,7 @@ impl Directories {
     }
     pub(super) fn ensure(&self, path: &SourcePath) -> EngineResult<Vec<DirectoryId>> {
         self.assert_writable()?;
+        let collection = self.ensure_collection()?;
         let mut guard = self.loaded_ids()?;
         let ids = guard.as_mut().expect("loaded directories");
         let result = (|| {
@@ -153,7 +199,7 @@ impl Directories {
             // so they can be retained if the subsequent file replacement fails.
             for path in missing.iter().rev() {
                 write_docs(
-                    &self.collection,
+                    &collection,
                     vec![encode_directory_doc(path, ids)?],
                     "write directory",
                 )?;
@@ -169,43 +215,46 @@ impl Directories {
 
     pub(super) fn flush(&self) -> EngineResult<()> {
         self.assert_writable()?;
-        native(self.collection.flush(), "flush directories")
+        let collection = self.ensure_collection()?;
+        native(collection.flush(), "flush directories")
     }
 
     pub(super) fn maintenance_plan(&self) -> EngineResult<(zg_zvec_fp16::MaintenancePlan, u64)> {
         self.assert_writable()?;
+        let collection = self.ensure_collection()?;
         let plan = native(
-            zg_zvec_fp16::maintenance_plan(&self.collection),
+            zg_zvec_fp16::maintenance_plan(&collection),
             "read directories maintenance plan",
         )?;
-        Ok((plan, segment_cap_docs(&self.collection)?))
+        Ok((plan, segment_cap_docs(&collection)?))
     }
 
     pub(super) fn build_indexes(&self) -> EngineResult<()> {
         self.assert_writable()?;
+        let collection = self.ensure_collection()?;
         native(
-            zg_zvec_fp16::build_indexes(&self.collection),
+            zg_zvec_fp16::build_indexes(&collection),
             "build directories segment indexes",
         )
     }
 
     pub(super) fn seal(&self) -> EngineResult<()> {
         self.assert_writable()?;
-        native(zg_zvec_fp16::seal(&self.collection), "seal directories")
+        let collection = self.ensure_collection()?;
+        native(zg_zvec_fp16::seal(&collection), "seal directories")
     }
 
     pub(super) fn finish_staging(&self) -> EngineResult<()> {
         self.assert_writable()?;
-        native(
-            self.collection.finish_staging(),
-            "finish directories staging",
-        )
+        let collection = self.ensure_collection()?;
+        native(collection.finish_staging(), "finish directories staging")
     }
 
     pub(super) fn optimize_segments(&self, ids: &[u64], target: u64) -> EngineResult<()> {
         self.assert_writable()?;
+        let collection = self.ensure_collection()?;
         native(
-            zg_zvec_fp16::optimize_segments(&self.collection, ids, target),
+            zg_zvec_fp16::optimize_segments(&collection, ids, target),
             "compact directories",
         )
     }
@@ -214,7 +263,8 @@ impl Directories {
     #[cfg(test)]
     pub(super) fn optimize(&self) -> EngineResult<()> {
         self.assert_writable()?;
-        native(self.collection.optimize(), "optimize directories")
+        let collection = self.ensure_collection()?;
+        native(collection.optimize(), "optimize directories")
     }
 
     fn assert_writable(&self) -> EngineResult<()> {
