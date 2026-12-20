@@ -1,0 +1,49 @@
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -1013,6 +1013,7 @@
+ 
+ Status SegmentImpl::insert_scalar_indexer(Doc &doc,
+                                           uint32_t segment_doc_id) {
++  ensure_doc_ids_loaded();
+   if (segment_doc_id == UINT32_MAX) {
+     segment_doc_id = static_cast<uint32_t>(doc_ids_.size());
+   }
+@@ -2618,6 +2619,7 @@
+   // (indexers unloaded after rollover publish) must reload first or the
+   // merge would consume an empty source list.
+   ensure_vector_indexers_loaded(column);
++  ensure_doc_ids_loaded();
+   auto field = collection_schema_->get_vector_field(column);
+   SegmentMeta::Ptr new_segment_meta;
+   if (*segment_meta == nullptr) {
+@@ -4774,6 +4776,9 @@
+ Status SegmentImpl::alter_column(const std::string &column_name,
+                                  const FieldSchema::Ptr &new_column_schema,
+                                  const AlterColumnOptions & /*options*/) {
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   if (memory_store_) {
+     return Status::NotSupported(
+         "Add column is not supported for segment with memory store");
+@@ -5966,6 +5971,12 @@
+   LOG_INFO("WAL recovery started: path[%s], segment[%d]", wal_file_path.c_str(),
+            id());
+ 
++  // Recovery replays rows through internal_insert while holding seg_mtx_;
++  // preload deferred indexers/doc IDs before taking the exclusive lock so the
++  // lazy loaders cannot re-enter seg_mtx_.
++  ensure_scalar_indexers_loaded();
++  ensure_fts_indexers_loaded();
++  ensure_doc_ids_loaded();
+   std::lock_guard<std::shared_mutex> lock(seg_mtx_);
+ 
+   while (true) {
+@@ -6325,6 +6336,7 @@
+ }
+ 
+ Status SegmentImpl::insert_fts_indexer(Doc &doc, uint32_t segment_doc_id) {
++  ensure_doc_ids_loaded();
+   if (segment_doc_id == UINT32_MAX) {
+     segment_doc_id = static_cast<uint32_t>(doc_ids_.size());
+   }
