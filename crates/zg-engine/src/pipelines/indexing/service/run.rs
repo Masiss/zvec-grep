@@ -69,6 +69,15 @@ impl WorkspaceIndexService {
                 "storage_is_empty": storage_is_empty,
             }),
         );
+        // Shared owners for spawned embedding tasks: the session keeps its
+        // own counted leases in `models`; these Arc leases share the same
+        // runtime entries without acquiring additional counted leases, so
+        // lease accounting (and idle retirement) is unchanged.
+        let embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]> = models
+            .iter()
+            .map(|model| Arc::clone(&model.shared_ref()) as Arc<dyn IndexEmbeddingRuntime>)
+            .collect::<Vec<_>>()
+            .into();
         let writer = self.writers.register(
             crate::workspace::writer::WriterSession::new(
                 storage,
@@ -78,17 +87,6 @@ impl WorkspaceIndexService {
             ),
             !rebuilding,
         );
-        // Shared owners for spawned embedding tasks: the session keeps its
-        // own counted leases in `models`; these Arc leases share the same
-        // runtime entries without acquiring additional counted leases, so
-        // lease accounting (and idle retirement) is unchanged.
-        let embedding_models: Arc<[Arc<dyn IndexEmbeddingRuntime>]> = writer
-            .session
-            .models
-            .iter()
-            .map(|model| Arc::clone(&model.shared_ref()) as Arc<dyn IndexEmbeddingRuntime>)
-            .collect::<Vec<_>>()
-            .into();
         let completion = Arc::new(Mutex::new(None));
         let pipeline_progress = options.on_progress.as_ref().map(|reporter| {
             let reporter = reporter.clone();
@@ -101,12 +99,14 @@ impl WorkspaceIndexService {
                 }
             })
         });
+        let (storage, commit_storage) = writer.storage_context();
         let result = index_workspace_with_digest(
             &IndexingContext {
                 workspace,
-                storage: &*writer.session.storage,
-                commit_storage: Some(Arc::clone(&writer.session.storage)
-                    as Arc<dyn super::super::storage::IndexStorage>),
+                storage,
+                commit_storage: Some(
+                    commit_storage as Arc<dyn super::super::storage::IndexStorage>,
+                ),
                 scanner: &self.scanner,
                 embedding_models: Arc::clone(&embedding_models),
                 embedding_concurrency: options.embedding_concurrency,
@@ -145,7 +145,7 @@ impl WorkspaceIndexService {
         // the completed generation.
         resource_profile::snapshot("storage_close_start", json!({}));
         writer.retire().await;
-        let close_result = writer.session.storage.close();
+        let close_result = writer.close_storage();
         resource_profile::snapshot(
             "storage_close_end",
             json!({"success": close_result.is_ok()}),

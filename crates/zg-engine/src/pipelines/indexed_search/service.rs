@@ -146,13 +146,13 @@ async fn try_writer_context(
     options: &ContextOptions,
     request: &super::context::NormalizedContextRequest,
 ) -> Result<Option<ContextResult>, EngineError> {
-    let Some(writer) = indexing.writers.borrow(layout.storage_dir()) else {
+    let Some(writer) = indexing.active_writer(layout.storage_dir()) else {
         return Ok(None);
     };
     let Some(active) = read_workspace_manifest(source_root, layout)? else {
         return Ok(None);
     };
-    let workspace = &writer.session.workspace;
+    let workspace = writer.workspace();
     if !active.index_enabled() || active.storage_generation() != workspace.storage_generation() {
         return Ok(None);
     }
@@ -165,12 +165,7 @@ async fn try_writer_context(
                 workspace_index_unavailable(source_root, "writer model information is missing")
             })?;
         let model_request = search_model_request(workspace, schema, options)?;
-        if !writer
-            .session
-            .models
-            .first()
-            .is_some_and(|model| model.matches_query_request(&model_request))
-        {
+        if !writer.matches_query_model(&model_request) {
             return Ok(None);
         }
         // Reuse the configuration that passed authorization and the writer-key check.
@@ -182,15 +177,9 @@ async fn try_writer_context(
     } else {
         Vec::new()
     };
-    query_storage(
-        &acquired,
-        workspace,
-        &*writer.session.storage,
-        options,
-        request,
-    )
-    .await
-    .map(Some)
+    query_storage(&acquired, workspace, writer.storage(), options, request)
+        .await
+        .map(Some)
 }
 
 fn uses_vectors(request: &super::context::NormalizedContextRequest) -> bool {

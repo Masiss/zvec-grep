@@ -11,7 +11,11 @@ use std::{
 use tokio::sync::Notify;
 
 use crate::{
-    domain::Workspace, models::ModelRuntimeLease, storage::IndexStore, workspace::lock::LockGuard,
+    EngineResult,
+    domain::Workspace,
+    models::{ModelRuntimeLease, ModelRuntimeRequest},
+    storage::IndexStore,
+    workspace::lock::LockGuard,
 };
 
 #[derive(Clone, Default)]
@@ -21,9 +25,9 @@ pub(crate) struct WriterContexts {
 
 pub(crate) struct WriterSession {
     // Borrowers retain all resources, including the home lock, if indexing is aborted.
-    pub(crate) storage: Arc<IndexStore>,
-    pub(crate) models: Vec<ModelRuntimeLease>,
-    pub(crate) workspace: Workspace,
+    storage: Arc<IndexStore>,
+    models: Vec<ModelRuntimeLease>,
+    workspace: Workspace,
     active: AtomicUsize,
     drained: Notify,
     _home_lock: Arc<LockGuard>,
@@ -31,11 +35,11 @@ pub(crate) struct WriterSession {
 
 pub(crate) struct WriterRegistration {
     contexts: WriterContexts,
-    pub(crate) session: Arc<WriterSession>,
+    session: Arc<WriterSession>,
 }
 
 pub(crate) struct WriterLease {
-    pub(crate) session: Arc<WriterSession>,
+    session: Arc<WriterSession>,
 }
 
 impl WriterSession {
@@ -80,6 +84,16 @@ impl WriterContexts {
 }
 
 impl WriterRegistration {
+    /// Borrow the indexing storage together with its commit handle without
+    /// exposing the session or its model/runtime resources.
+    pub(crate) fn storage_context(&self) -> (&IndexStore, Arc<IndexStore>) {
+        (&self.session.storage, Arc::clone(&self.session.storage))
+    }
+
+    pub(crate) fn close_storage(&self) -> EngineResult<()> {
+        self.session.storage.close()
+    }
+
     fn unpublish(&self) {
         let mut entries = crate::utils::lock_mutex(&self.contexts.entries);
         if entries
@@ -95,6 +109,23 @@ impl WriterRegistration {
         while self.session.active.load(Ordering::Acquire) != 0 {
             self.session.drained.notified().await;
         }
+    }
+}
+
+impl WriterLease {
+    pub(crate) fn workspace(&self) -> &Workspace {
+        &self.session.workspace
+    }
+
+    pub(crate) fn storage(&self) -> &IndexStore {
+        &self.session.storage
+    }
+
+    pub(crate) fn matches_query_model(&self, request: &ModelRuntimeRequest) -> bool {
+        self.session
+            .models
+            .first()
+            .is_some_and(|model| model.matches_query_request(request))
     }
 }
 

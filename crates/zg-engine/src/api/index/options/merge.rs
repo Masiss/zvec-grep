@@ -1,101 +1,11 @@
-//! IndexOptions merge helpers (extracted from options.rs).
+//! Index option transport/schema types (extracted from options.rs).
 
-use super::*;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-pub(super) fn has_selection_update(options: &IndexOptions) -> bool {
-    options.reset_paths || options.scan != ScanRulesUpdate::default()
-}
-
-pub(super) fn change_path(change: &WorkspaceChange) -> Option<&Path> {
-    match change {
-        WorkspaceChange::Upsert(path)
-        | WorkspaceChange::Delete(path)
-        | WorkspaceChange::RescanDirectory(path)
-        | WorkspaceChange::DeletePrefix(path) => Some(path),
-        WorkspaceChange::Rescan => None,
-    }
-}
-
-pub(super) fn merge_runtime_options(current: &mut IndexOptions, incoming: &mut IndexOptions) {
-    let destination_changed = incoming
-        .embedding
-        .as_ref()
-        .is_some_and(|model| current.embedding.as_ref() != Some(model))
-        || incoming
-            .endpoint
-            .as_ref()
-            .is_some_and(|endpoint| current.endpoint.as_ref() != Some(endpoint));
-    if destination_changed {
-        current.allow_remote = incoming.allow_remote;
-        current.authorized_remote.clear();
-        current.api_key = None;
-        current.runtime_api_key = None;
-        current.endpoint = None;
-    }
-    // A later saved setting replaces an earlier operation's temporary override.
-    // Incoming temporary values are merged below and still win within that request.
-    if incoming.api_key.is_some() {
-        current.runtime_api_key = None;
-    }
-    if incoming.device.is_some()
-        || (current.device.is_none()
-            && incoming
-                .embedding
-                .as_ref()
-                .is_some_and(|model| model.device != Device::Auto))
-    {
-        current.runtime_device = None;
-    }
-    if incoming.model_cache.is_some()
-        || (current.model_cache.is_none()
-            && incoming
-                .embedding
-                .as_ref()
-                .is_some_and(|model| model.cache_dir.is_some()))
-    {
-        current.runtime_model_cache = None;
-    }
-    // Runtime/model settings are explicit updates too. A filter-only request
-    // must not erase the model or credentials of an already queued manual job.
-    merge_update(&mut current.root, incoming.root.take());
-    merge_update(&mut current.embedding, incoming.embedding.take());
-    merge_update(&mut current.api_key, incoming.api_key.take());
-    merge_update(
-        &mut current.runtime_api_key,
-        incoming.runtime_api_key.take(),
-    );
-    merge_update(&mut current.endpoint, incoming.endpoint.take());
-    merge_update(&mut current.device, incoming.device.take());
-    merge_update(&mut current.runtime_device, incoming.runtime_device.take());
-    merge_update(&mut current.model_cache, incoming.model_cache.take());
-    merge_update(
-        &mut current.runtime_model_cache,
-        incoming.runtime_model_cache.take(),
-    );
-    merge_update(
-        &mut current.lock_timeout_ms,
-        incoming.lock_timeout_ms.take(),
-    );
-    merge_update(
-        &mut current.embedding_concurrency,
-        incoming.embedding_concurrency.take(),
-    );
-    merge_update(&mut current.signal, incoming.signal.take());
-    merge_update(&mut current.on_progress, incoming.on_progress.take());
-    // Consent is scoped to this coalesced job. Runtime watch templates clear it.
-    current.allow_remote |= incoming.allow_remote;
-    for target in incoming.authorized_remote.drain(..) {
-        if !current.authorized_remote.contains(&target) {
-            current.authorized_remote.push(target);
-        }
-    }
-}
-
-pub(super) fn merge_update<T>(current: &mut Option<T>, incoming: Option<T>) {
-    if incoming.is_some() {
-        *current = incoming;
-    }
-}
+use serde::{Deserialize, Serialize};
 
 pub use crate::domain::{ContentKind, FileFormat, GlobRule, ScanRules};
 

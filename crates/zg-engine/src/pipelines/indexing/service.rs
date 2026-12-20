@@ -77,7 +77,7 @@ enum NoopPreflight {
 
 #[derive(Clone)]
 pub(crate) struct WorkspaceIndexService {
-    pub(crate) writers: crate::workspace::writer::WriterContexts,
+    writers: crate::workspace::writer::WriterContexts,
     scanner: NativeScanner,
     #[cfg(test)]
     fail_index_completion: bool,
@@ -91,6 +91,13 @@ impl WorkspaceIndexService {
             #[cfg(test)]
             fail_index_completion: false,
         }
+    }
+
+    pub(crate) fn active_writer(
+        &self,
+        storage_dir: &Path,
+    ) -> Option<crate::workspace::writer::WriterLease> {
+        self.writers.borrow(storage_dir)
     }
 
     #[expect(
