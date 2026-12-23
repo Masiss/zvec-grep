@@ -20,7 +20,27 @@ One run is sufficient to screen scaling; no repeated runs unless an unexpected r
 
 ## Resource gate
 
-One Rust test-target build, using the existing external `.tmp/build/cargo-target` and SDK. Require at least 6 GiB MemAvailable and no concurrent Cargo/native build or `qmd embed`; ensure shared I/O pressure is quiescent. At 2026-12-23 15:26 +07, another worktree (`/home/masis/src/code-outline`) had `cargo test --features grammar-dev --test core_grammar_qualification -- --test-threads=1` active. `MemAvailable` was 7.7 GiB, but I/O PSI avg60 was 0.37 (full avg60 0.28); do not compete with the active build. No build or benchmark was started. The earlier 15:08 snapshot had only 3.7 GiB available. The Linux-only ignored test harness is prepared at `crates/zg-engine/src/workspace/read_session/tests/round24_cache_residency.rs` (SHA-256 4dffceaea6817fe0947b3265b0ab14e35d47b44f3116e7f7c41ea8d2837a815f) with one module declaration in `tests.rs`; it is source-only, uncompiled, and unrun. After a fresh safe preflight, run exactly `cargo test --offline -p zg-engine --release --lib workspace::read_session::tests::round24_cache_residency::round24_read_session_cache_residency_scaling -- --ignored --exact --nocapture --test-threads=1`, reusing `.tmp/build/cargo-target` and the existing `.tmp/build/round11-sdk` (the verified Round22 command used these). Set `TMPDIR` and `ZG_RESEARCH_TMP_ROOT` to absolute task-specific paths under this worktree's `.tmp`. Capture output under the Round24 receipt, archive the harness, then restore/remove the temporary test source and module declaration. If compilation fails, debug within scope but recheck the host before any retry. No broad benchmark or default-policy change.
+Require at least 6 GiB `MemAvailable`, no concurrent Cargo/native build or `qmd embed`, and quiescent shared I/O pressure. At 2026-12-23 15:26 +07, another worktree's grammar qualification Cargo test was active and I/O PSI avg60/full avg60 was 0.37/0.28; no build was started. At the 15:41 +07 re-check, the competing build had ended and `MemAvailable` was 7.2 GiB, but I/O PSI avg60/full avg60 remained 0.32/0.23; the gate stayed closed. No busy-wait or repeated polling.
 
+After a later safe preflight, create task-specific scratch/receipt directories, record host state before and after, and run exactly one focused test-target build/run. Reuse the verified Round22 target and SDK paths. `TMPDIR` and `ZG_RESEARCH_TMP_ROOT` must both be absolute paths under this worktree's `.tmp` (the test rejects `/tmp` and `~/.cache`).
 
-At 2026-12-23 15:41 +07, no competing build process remained and MemAvailable was 7.2 GiB, but I/O PSI avg60/full avg60 was 0.32/0.23, so the shared-I/O gate stayed closed. No busy-wait; continue source review until a later natural preflight.
+```bash
+set -euo pipefail
+R=/home/masis/src/zvec-grep-perf-open-20261220
+TMPDIR="$R/.tmp/tmp/round24-cache-residency"
+ZG_RESEARCH_TMP_ROOT="$R/.tmp/fixtures/round24-cache-residency"
+RECEIPT="$R/.research/perf-roi-20261222/receipts/round24-cache-residency"
+mkdir -p "$TMPDIR" "$ZG_RESEARCH_TMP_ROOT" "$RECEIPT"
+CARGO_TARGET_DIR="$R/.tmp/build/cargo-target" \
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_RELEASE_DEBUG=false \
+ZVEC_LIB_DIR="$R/.tmp/build/round11-sdk" \
+LD_LIBRARY_PATH="$R/.tmp/build/round11-sdk" \
+TMPDIR="$TMPDIR" ZG_RESEARCH_TMP_ROOT="$ZG_RESEARCH_TMP_ROOT" \
+timeout --signal=TERM --kill-after=5s 300s \
+cargo test --offline --locked -p zg-engine --release --lib \
+  workspace::read_session::tests::round24_cache_residency::round24_read_session_cache_residency_scaling \
+  -- --ignored --exact --nocapture --test-threads=1 \
+  2>&1 | tee "$RECEIPT/run-01.log"
+```
+
+Capture host/process/resource snapshots and hashes in that receipt; use a new numbered log for any later attempt, never overwrite a failed receipt. Archive the exact harness before restoring/removing the temporary test source and module declaration. The test enforces a 60-second end-to-end bound after setup. If compilation fails, repair within scope but re-check the resource gate before any retry. No broad benchmark, canonical-index access, or production/default-policy change.
