@@ -180,6 +180,9 @@ fn real_workspaces_co_resident() -> TestResult {
         .ok()
         .map(PathBuf::from);
     let out = std::env::var("ZG_MEASURE_OUT").ok().map(PathBuf::from);
+    let first_result_out = std::env::var("ZG_MEASURE_FIRST_RESULT_OUT")
+        .ok()
+        .map(PathBuf::from);
 
     let workers = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -216,8 +219,9 @@ fn real_workspaces_co_resident() -> TestResult {
             let query = query.clone();
             async move {
                 let mut latencies = Vec::new();
+                let mut first_result_error: Option<std::io::Error> = None;
                 if skip_query {
-                    return latencies;
+                    return (latencies, first_result_error);
                 }
                 while !stop.load(Ordering::Relaxed) {
                     let options = zg_engine::api::context::ContextOptions {
@@ -238,6 +242,14 @@ fn real_workspaces_co_resident() -> TestResult {
                     if latencies.is_empty()
                         && let Ok(result) = &outcome
                     {
+                        if let Some(path) = first_result_out.as_ref() {
+                            let write_result = serde_json::to_vec(&result.items)
+                                .map_err(std::io::Error::other)
+                                .and_then(|json| fs::write(path, json));
+                            if let Err(error) = write_result {
+                                first_result_error = Some(error);
+                            }
+                        }
                         let mut timings: Vec<String> = result
                             .diagnostics
                             .timings
@@ -260,7 +272,7 @@ fn real_workspaces_co_resident() -> TestResult {
                     latencies.push((elapsed, outcome.map(|r| r.items.len()).unwrap_or(0)));
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
-                latencies
+                (latencies, first_result_error)
             }
         });
 
@@ -284,7 +296,10 @@ fn real_workspaces_co_resident() -> TestResult {
         stop.store(true, Ordering::Relaxed);
 
         let lateness = sampler.await?;
-        let queries = querier.await?;
+        let (queries, first_result_error) = querier.await?;
+        if let Some(error) = first_result_error {
+            return Err(error.into());
+        }
         let wake = summarise(lateness, SAMPLE_INTERVAL);
         let mut query_us: Vec<u64> = queries.iter().map(|(us, _)| *us).collect();
         query_us.sort_unstable();
