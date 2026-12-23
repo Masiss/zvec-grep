@@ -1,0 +1,2389 @@
+warning: docs for function returning `Result` missing `# Errors` section
+  --> crates/zg-host-native/src/api.rs:45:5
+   |
+45 |     fn can_descend_for_scan(&self, absolute_path: &Path) -> Result<bool, HostError> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#missing_errors_doc
+   = note: `-W clippy::missing-errors-doc` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::missing_errors_doc)]`
+
+warning: docs for function returning `Result` missing `# Errors` section
+  --> crates/zg-host-native/src/api.rs:51:5
+   |
+51 | /     fn note_directory_entries(
+52 | |         &self,
+53 | |         _directory: &Path,
+54 | |         _entries: &[std::fs::DirEntry],
+55 | |     ) -> Result<(), HostError> {
+   | |______________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#missing_errors_doc
+
+warning: this argument is passed by value, but not consumed in the function body
+  --> crates/zg-host-native/src/scanner/roots.rs:55:47
+   |
+55 | fn directory_identity_from_metadata(metadata: fs::Metadata) -> DirectoryIdentity {
+   |                                               ^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_pass_by_value
+   = note: `-W clippy::needless-pass-by-value` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::needless_pass_by_value)]`
+help: consider taking a reference instead
+   |
+55 | fn directory_identity_from_metadata(metadata: &fs::Metadata) -> DirectoryIdentity {
+   |                                               +
+
+warning: this function has too many lines (122/100)
+   --> crates/zg-host-native/src/scanner/roots.rs:131:1
+    |
+131 | / pub(super) fn walk(
+132 | |     root: &RootSpec,
+133 | |     scope: &ScanScope,
+134 | |     current_path: &Path,
+...   |
+140 | |     include_source_fingerprint: bool,
+141 | | ) -> Result<(), HostError> {
+    | |__________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+    = note: `-W clippy::too-many-lines` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::too_many_lines)]`
+
+warning: `zg-host-native` (lib) generated 4 warnings
+    Checking zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+warning: binding's name is too similar to existing binding
+   --> crates/zg-engine/src/profiling.rs:451:13
+    |
+451 |             syscw,
+    |             ^^^^^
+    |
+note: existing binding defined here
+   --> crates/zg-engine/src/profiling.rs:450:13
+    |
+450 |             syscr,
+    |             ^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#similar_names
+    = note: `-W clippy::similar-names` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::similar_names)]`
+
+warning: binding's name is too similar to existing binding
+   --> crates/zg-engine/src/storage/store/validate.rs:150:17
+    |
+150 |             let stale = old_ids
+    |                 ^^^^^
+    |
+note: existing binding defined here
+   --> crates/zg-engine/src/storage/store/validate.rs:47:5
+    |
+ 47 |     state: &mut StoreState,
+    |     ^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#similar_names
+
+warning: this function could have a `#[must_use]` attribute
+   --> crates/zg-engine/src/api/context/rg_args.rs:299:8
+    |
+299 | pub fn takes_separate_value(argument: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+    = note: `-W clippy::must-use-candidate` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::must_use_candidate)]`
+help: add the attribute
+    |
+299 + #[must_use]
+300 | pub fn takes_separate_value(argument: &str) -> bool {
+    |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/config/parse.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{json, Map, Value, EngineError, check_known_fields, non_empty_string, non_empty_object, valid_provider_name, invalid_field, valid_model_reference, json_integer_in_range}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+  = note: `-W clippy::wildcard-imports` implied by `-W clippy::pedantic`
+  = help: to override `-W clippy::pedantic` add `#[allow(clippy::wildcard_imports)]`
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/config/update.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Deserialize, json, Value, Map, EngineError, BTreeMap, Device, read, PathBuf, global_config_path, Path, fs, read_at, parse_global_config, atomic_write, sync_directory}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/config.rs:118:5
+    |
+118 | use parse::*;
+    |     ^^^^^^^^ help: try: `parse::{parse_defaults, parse_providers, parse_models, parse_client, parse_server, parse_daemon, parse_log}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/config.rs:119:5
+    |
+119 | use update::*;
+    |     ^^^^^^^^^ help: try: `update::{check_known_fields, invalid_field, non_empty_string, non_empty_object, valid_provider_name, valid_model_reference, json_integer_in_range}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this argument is passed by value, but not consumed in the function body
+  --> crates/zg-engine/src/domain/entity.rs:65:18
+   |
+65 |         content: EntityContentRef<'_>,
+   |                  ^^^^^^^^^^^^^^^^^^^^
+   |
+help: or consider marking this type as `Copy`
+  --> crates/zg-engine/src/domain/entity.rs:19:1
+   |
+19 | pub(crate) enum EntityContentRef<'a> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_pass_by_value
+   = note: `-W clippy::needless-pass-by-value` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::needless_pass_by_value)]`
+help: consider taking a reference instead
+   |
+65 |         content: &EntityContentRef<'_>,
+   |                  +
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/domain/workspace/scan_rules.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{GlobRule, FileFormat, PathBuf, EngineResult, Path, SourcePath, EngineError}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: unnecessary map of the identity function
+   --> crates/zg-engine/src/extraction/code/adapter/docs.rs:140:63
+    |
+140 |             let Some(start) = source[..cursor - 2].rfind("/*").map(|offset| offset) else {
+    |                                                               ^^^^^^^^^^^^^^^^^^^^^ help: remove the call to `map`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#map_identity
+    = note: `-W clippy::map-identity` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::map_identity)]`
+
+warning: this `if` statement can be collapsed
+  --> crates/zg-engine/src/extraction/code/adapter/signature.rs:42:5
+   |
+42 | /     if matches!(format, FileFormat::C | FileFormat::Cpp) && is_typedef_aggregate(&cleaned) {
+43 | |         if let Some(rebuilt) = rebuild_c_typedef_aggregate(source, format, declaration) {
+44 | |             cleaned = rebuilt;
+45 | |         }
+46 | |     }
+   | |_____^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+   = note: `-W clippy::collapsible-if` implied by `-W clippy::all`
+   = help: to override `-W clippy::all` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+   |
+42 ~     if matches!(format, FileFormat::C | FileFormat::Cpp) && is_typedef_aggregate(&cleaned)
+43 ~         && let Some(rebuilt) = rebuild_c_typedef_aggregate(source, format, declaration) {
+44 |             cleaned = rebuilt;
+45 ~         }
+   |
+
+warning: this `if` statement can be collapsed
+  --> crates/zg-engine/src/extraction/code/adapter/signature.rs:54:5
+   |
+54 | /     if matches!(format, FileFormat::JavaScript | FileFormat::TypeScript) {
+55 | |         if let Some(rebuilt) = rebuild_js_variable(source, format, declaration, name) {
+56 | |             cleaned = rebuilt;
+57 | |         }
+58 | |     }
+   | |_____^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+   |
+54 ~     if matches!(format, FileFormat::JavaScript | FileFormat::TypeScript)
+55 ~         && let Some(rebuilt) = rebuild_js_variable(source, format, declaration, name) {
+56 |             cleaned = rebuilt;
+57 ~         }
+   |
+
+warning: assigning the result of `ToOwned::to_owned()` may be inefficient
+  --> crates/zg-engine/src/extraction/code/adapter/signature.rs:60:9
+   |
+60 |         cleaned = cleaned.trim_end_matches(';').trim().to_owned();
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `clone_into()`: `cleaned.trim_end_matches(';').trim().clone_into(&mut cleaned)`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#assigning_clones
+   = note: `-W clippy::assigning-clones` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::assigning_clones)]`
+
+warning: this `if` has identical blocks
+   --> crates/zg-engine/src/extraction/code/adapter/signature.rs:111:38
+    |
+111 |       } else if rest.starts_with("//") {
+    |  ______________________________________^
+112 | |         Some(2)
+113 | |     } else if rest.starts_with("/*") {
+    | |_____^
+    |
+note: same as this
+   --> crates/zg-engine/src/extraction/code/adapter/signature.rs:113:38
+    |
+113 |       } else if rest.starts_with("/*") {
+    |  ______________________________________^
+114 | |         Some(2)
+115 | |     } else {
+    | |_____^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#if_same_then_else
+    = note: `-W clippy::if-same-then-else` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::if_same_then_else)]`
+
+warning: this `if` statement can be collapsed
+   --> crates/zg-engine/src/extraction/code/adapter/signature.rs:257:9
+    |
+257 | /         if rest.starts_with("#[") {
+258 | |             if let Some(end) = skip_balanced_brackets(input, index + 1) {
+259 | |                 output.push(' ');
+260 | |                 index = end;
+...   |
+263 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+257 ~         if rest.starts_with("#[")
+258 ~             && let Some(end) = skip_balanced_brackets(input, index + 1) {
+259 |                 output.push(' ');
+260 |                 index = end;
+261 |                 continue;
+262 ~             }
+    |
+
+warning: this `if` statement can be collapsed
+   --> crates/zg-engine/src/extraction/code/adapter/signature.rs:282:9
+    |
+282 | /         if rest.starts_with("[[") {
+283 | |             if let Some(end) = skip_balanced_brackets(input, index) {
+284 | |                 output.push(' ');
+285 | |                 index = end;
+...   |
+288 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+282 ~         if rest.starts_with("[[")
+283 ~             && let Some(end) = skip_balanced_brackets(input, index) {
+284 |                 output.push(' ');
+285 |                 index = end;
+286 |                 continue;
+287 ~             }
+    |
+
+warning: this function has too many lines (121/100)
+  --> crates/zg-engine/src/extraction/code/adapter/mod.rs:74:1
+   |
+74 | / pub(super) fn records(
+75 | |     source: &str,
+76 | |     format: FileFormat,
+77 | |     parsed: &ParseResult,
+78 | |     language: Language,
+79 | | ) -> Vec<CodeRecord> {
+   | |____________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+   = note: `-W clippy::too-many-lines` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::too_many_lines)]`
+
+warning: these match arms have identical bodies
+   --> crates/zg-engine/src/extraction/code/adapter/mod.rs:374:13
+    |
+374 |             b',' if depth == 0 => return trim_end_bytes(source, index).max(start),
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+375 |             b';' if depth == 0 => return trim_end_bytes(source, index).max(start),
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: if this is unintentional make the arms return different values
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#match_same_arms
+    = note: `-W clippy::match-same-arms` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::match_same_arms)]`
+help: otherwise merge the patterns into a single arm
+    |
+374 ~             b',' | b';' if depth == 0 => return trim_end_bytes(source, index).max(start),
+375 ~             _ => {}
+    |
+
+warning: the following explicit lifetimes could be elided: 'a
+   --> crates/zg-engine/src/extraction/code/outline.rs:118:21
+    |
+118 | fn find_declaration<'a>(
+    |                     ^^
+119 |     declarations: &'a [Declaration],
+    |                    ^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_lifetimes
+    = note: `-W clippy::needless-lifetimes` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::needless_lifetimes)]`
+help: elide the lifetimes
+    |
+118 ~ fn find_declaration(
+119 ~     declarations: &[Declaration],
+    |
+
+warning: casting `usize` to `u32` may truncate the value on targets with 64-bit wide pointers
+   --> crates/zg-engine/src/extraction/code/outline.rs:140:79
+    |
+140 |         if declaration.parent_scope.map(code_outline::ScopeId::index) != Some(target as u32) {
+    |                                                                               ^^^^^^^^^^^^^
+    |
+    = help: if this is intentional allow the lint with `#[allow(clippy::cast_possible_truncation)]` ...
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_possible_truncation
+    = note: `-W clippy::cast-possible-truncation` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::cast_possible_truncation)]`
+help: ... or use `try_from` and handle the error accordingly
+    |
+140 -         if declaration.parent_scope.map(code_outline::ScopeId::index) != Some(target as u32) {
+140 +         if declaration.parent_scope.map(code_outline::ScopeId::index) != Some(u32::try_from(target)) {
+    |
+
+warning: single-character string constant used as pattern
+   --> crates/zg-engine/src/extraction/code/outline.rs:195:24
+    |
+195 |     if source.contains("{") {
+    |                        ^^^ help: consider using a `char`: `'{'`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#single_char_pattern
+    = note: `-W clippy::single-char-pattern` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::single_char_pattern)]`
+
+warning: unnecessary boolean `not` operation
+   --> crates/zg-engine/src/extraction/code/outline.rs:260:9
+    |
+260 | /         if !character.is_whitespace() {
+261 | |             previous_word = None;
+262 | |             index += character.len_utf8();
+263 | |         } else {
+264 | |             index += character.len_utf8();
+265 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#if_not_else
+    = note: `-W clippy::if-not-else` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::if_not_else)]`
+help: try
+    |
+260 ~         if character.is_whitespace() {
+261 +             index += character.len_utf8();
+262 +         } else {
+263 +             previous_word = None;
+264 +             index += character.len_utf8();
+265 +         }
+    |
+
+warning: redundant guard
+   --> crates/zg-engine/src/extraction/code/outline.rs:385:25
+    |
+385 |                 byte if byte == b'`' => return Some(end + 1 - index),
+    |                         ^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#redundant_guards
+    = note: `-W clippy::redundant-guards` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::redundant_guards)]`
+help: try
+    |
+385 -                 byte if byte == b'`' => return Some(end + 1 - index),
+385 +                 b'`' => return Some(end + 1 - index),
+    |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/extraction/code/script_blocks.rs:2:5
+  |
+2 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{FileFormat, TextSource, ExtractionProfile, ExtractedEntity, EngineError, Instant, extract_code, ChunkOptions}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this function has too many lines (114/100)
+  --> crates/zg-engine/src/extraction/code.rs:42:1
+   |
+42 | / fn extract_code(
+43 | |     source: &TextSource<'_>,
+44 | |     options: ChunkOptions,
+45 | |     profile: &mut ExtractionProfile,
+46 | | ) -> Result<ExtractionOutput, EngineError> {
+   | |__________________________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: the following explicit lifetimes could be elided: 'a
+   --> crates/zg-engine/src/extraction/service.rs:296:27
+    |
+296 | fn lexical_metadata_parts<'a>(metadata: Option<&'a EntityMetadata>) -> LexicalTextParts<'a> {
+    |                           ^^                    ^^                                      ^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#elidable_lifetime_names
+    = note: `-W clippy::elidable-lifetime-names` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::elidable_lifetime_names)]`
+help: elide the lifetimes
+    |
+296 - fn lexical_metadata_parts<'a>(metadata: Option<&'a EntityMetadata>) -> LexicalTextParts<'a> {
+296 + fn lexical_metadata_parts(metadata: Option<&EntityMetadata>) -> LexicalTextParts<'_> {
+    |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/lexical/sink.rs:2:5
+  |
+2 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{RegexMatcher, LexicalMatchBuilder, AtomicBool, Sink, io, SinkMatch, Read, line_byte_offsets, Matcher, Ordering, TextRange, Path, PathBuf, CheckedPaths, Component, HARD_IGNORED_DIRECTORIES, LexicalSearchRequest, LexicalSearchReply, LexicalCoverage, LexicalDiagnostics, EMBEDDED_BACKEND, EMBEDDED_COMMAND, Arc, decode_text, LexicalMatch, HashMap, UNIX_EPOCH}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/lexical/mod.rs:6:5
+  |
+6 | use sink::*;
+  |     ^^^^^^^ help: try: `sink::{is_hard_ignored_path, matches_modified_time, check_paths, empty_reply, resolve_path, expand_context, diagnostics, resolve_match_path, MatchSink}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/lexical/search.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Path, LexicalSearchRequest, RegexMatcher, WalkBuilder, AtomicBool, LexicalMatch, EngineError, Mutex, Ordering, WalkState, matches_modified_time, Matcher, SearcherBuilder, BinaryDetection, resolve_path, HashSet, RegexMatcherBuilder, CheckedPaths, resolve_match_path, is_hard_ignored_path, OverrideBuilder, Read, TypesBuilder, io, LexicalMatchBuilder, BufRead, decode_text, MatchSink, check_cancelled}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/lexical/mod.rs:288:5
+    |
+288 | use search::*;
+    |     ^^^^^^^^^ help: try: `search::{build_walker, load_patterns, build_matcher, search_paths_parallel, build_searcher, search_file}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/catalog/entries/artifacts.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::ArtifactConfig`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/models/catalog/entries.rs:527:5
+    |
+527 | use artifacts::*;
+    |     ^^^^^^^^^^^^ help: try: `artifacts::{EMBEDDINGGEMMA_ARTIFACTS, QWEN3_GGUF_ARTIFACTS, DEFAULT_QWEN_TEXT_EMBEDDING_ENDPOINT, DEFAULT_QWEN3_VL_EMBEDDING_ENDPOINT, BGE_SMALL_ARTIFACTS, MINILM_ARTIFACTS, POTION_RETRIEVAL_ARTIFACTS, POTION_MULTILINGUAL_ARTIFACTS, POTION_CODE_ARTIFACTS, MULTILINGUAL_E5_ARTIFACTS, JINA_CODE_ARTIFACTS, GTE_ARTIFACTS, NOMIC_ARTIFACTS}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/backends/llama_cpp/model/session.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Path, Device, ModelDownloadProgressReporter, LoadedLlamaModel, ModelError, lock_backend_registry, LlamaBackend, LlamaModelParams, LlamaModel, Arc, LlamaContextPool, LlamaBackendDevice, list_llama_ggml_backend_devices, LlamaBackendDeviceType, ModelProgress, NonZeroUsize, LlamaCppConfig, CancellationToken, EmbeddingResult, AddBos, PreparedLlamaInput, PreparedLlamaBatch, StdMutex, LlamaContextPoolState, Condvar, mpsc, LlamaWorkerJob, LlamaWorkerMessage, LlamaWorkerLease, Ordering, Duration, PoisonError, LlamaContextWorker, thread, AtomicBool, LlamaContextProfile, LlamaContext, LlamaContextParams, NonZeroU32, LlamaBatch, StdMutexGuard, EmbeddingPurpose, BackendRegistryGuard, LLAMA_BACKEND, InitializedBackend, fs}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/backends/llama_cpp/model/session/pool.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{LlamaContextPool, Arc, LlamaModel, StdMutex, LlamaContextPoolState, Condvar, PreparedLlamaBatch, CancellationToken, EmbeddingResult, ModelError, mpsc, LlamaWorkerJob, LlamaWorkerMessage, LlamaWorkerLease, Ordering, Duration, PoisonError, LlamaContextWorker, thread, AtomicBool, LlamaContextProfile, LlamaContext, lock_backend_registry, LlamaContextParams, NonZeroU32, LlamaBatch, StdMutexGuard, EmbeddingPurpose, LlamaCppConfig, BackendRegistryGuard, LlamaBackend, LLAMA_BACKEND, InitializedBackend, Path, fs}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+   --> crates/zg-engine/src/models/backends/llama_cpp/model/session/pool.rs:351:30
+    |
+351 |     crate::utils::lock_mutex(&mutex)
+    |                              ^^^^^^ help: change this to: `mutex`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrow
+    = note: `-W clippy::needless-borrow` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::needless_borrow)]`
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/models/backends/llama_cpp/model.rs:403:5
+    |
+403 | use session::*;
+    |     ^^^^^^^^^^ help: try: `session::{validate_gguf_file, load_model_with_fallback, report_warning, initialize_llama_backend, load_cpu_model, embed_error, format_text, embed_texts}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/models/backends/model2vec/model/tokenizer.rs:1:5
+  |
+1 | //! Model2Vec tokenizer runtime (extracted from model.rs).
+  |     ^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+  = note: `-W clippy::doc-markdown` implied by `-W clippy::pedantic`
+  = help: to override `-W clippy::pedantic` add `#[allow(clippy::doc_markdown)]`
+help: try
+  |
+1 - //! Model2Vec tokenizer runtime (extracted from model.rs).
+1 + //! `Model2Vec` tokenizer runtime (extracted from model.rs).
+  |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/backends/model2vec/model/tokenizer.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Tokenizer, FastWordPiece, TokenizerRuntime, ModelError, ParallelIterator, StaticEmbeddingTable, CancellationToken, EmbeddingResult, IndexedParallelIterator, IntoParallelRefIterator, Value, Path, fs}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/models/backends/model2vec/model.rs:444:5
+    |
+444 | use tokenizer::*;
+    |     ^^^^^^^^^^^^ help: try: `tokenizer::{is_usable_model_file, embed_model2vec_texts, file_name, resolve_unknown_token_id, HuggingFaceTokenizer}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/backends/qwen/model/http.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{async_trait, Value, CancellationToken, EmbeddingTraceHeaders, ModelError, REMOTE_TIMEOUT, QwenConfig, Duration, Content, FileFormat, MAX_MULTIMODAL_IMAGES}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/models/backends/qwen/model.rs:287:5
+    |
+287 | use http::*;
+    |     ^^^^^^^ help: try: `http::{QwenHttpClient, ReqwestQwenHttpClient, model_name, parse_response_body, provider_error, invalid_text_index, json_integer, index_out_of_range, parse_vector, collect_vectors, validate_multimodal_inputs, bytes_to_base64, multimodal_index_out_of_range, QwenHttpResponse, QwenHttpRequest}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/backends/transformers/model/session.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Device, TransformersExecutionProvider, Path, PrepackedWeights, Session, ModelError, GraphOptimizationLevel, LoadedTransformersModel, TransformersConfig, CancellationToken, Arc, ModelProgress, EmbeddingResult, PreparedBatch, CoreMlBatchRequest, HashMap, DynTensor, Tensor, Tokenizer, PreparedTokenizers, TruncationParams, TruncationDirection, PaddingParams, PaddingStrategy, PaddingDirection, StdMutex, StdMutexGuard}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/backends/transformers/model/session/embed.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{LoadedTransformersModel, TransformersConfig, CancellationToken, Arc, ModelProgress, EmbeddingResult, ModelError, TransformersExecutionProvider, PreparedBatch, CoreMlBatchRequest, Session, HashMap, DynTensor, Tensor, Tokenizer, PreparedTokenizers, TruncationParams, TruncationDirection, PaddingParams, PaddingStrategy, PaddingDirection, StdMutex, StdMutexGuard}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+   --> crates/zg-engine/src/models/backends/transformers/model/session/embed.rs:521:30
+    |
+521 |     crate::utils::lock_mutex(&mutex)
+    |                              ^^^^^^ help: change this to: `mutex`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrow
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/models/backends/transformers/model.rs:363:5
+    |
+363 | use session::*;
+    |     ^^^^^^^^^^ help: try: `session::{onnx_artifact, prepare_tokenizers, embed_batch, resolve_execution_provider, load_session, lock_std_mutex, lock_session, check_cancelled, complete_coreml_request, merge_prepared_batches, run_session, complete_coreml_batch}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/backends/transformers/model/pool.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{SessionPool, PathBuf, Device, ModelDownloadProgressReporter, ModelError, PrepackedWeights, resolve_execution_provider, TransformersExecutionProvider, load_session, StdMutex, SessionPoolState, Arc, SessionSlot, AtomicBool, Condvar, CoreMlBatcher, Session, lock_std_mutex, Ordering, lock_session, physical_session_limit, PoisonError, PreparedBatch, TransformersConfig, CancellationToken, EmbeddingResult, check_cancelled, CoreMlBatchRequest, thread, Duration, complete_coreml_request, merge_prepared_batches, run_session, complete_coreml_batch}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/models/runtime/manager/operations.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{ModelRuntimeManager, create_embedding_model, ModelConfig, ModelComputeRuntime, Arc, EmbeddingModel, ModelError, CachePolicy, ModelFactory, ManagerInner, Mutex, ManagerState, ModelRuntimeRequest, ModelRuntimeLease, ModelRuntimeKey, Instant, ModelRuntimeEntry, ModelRuntime, AtomicUsize, Semaphore, batch_concurrency, CachedRuntime, Ordering, OperationConcurrency, ModelRuntimeSnapshot, MutexGuard, mpsc, Weak, Receiver, RecvTimeoutError, fmt, Device, EmbeddingConcurrencyDefaults, EmbeddingModelInfo, EmbeddingPrepareOptions, ModelProgressReporter, Content, EmbeddingOptions, EmbeddingResult, CancellationToken, OwnedSemaphorePermit, local_runtime_limit, DefaultHasher, Hash, Hasher}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+  --> crates/zg-engine/src/pipelines/indexed_search/context/items.rs:89:9
+   |
+89 |         overlap as f64 / union as f64
+   |         ^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+   = note: `-W clippy::cast-precision-loss` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::cast_precision_loss)]`
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+  --> crates/zg-engine/src/pipelines/indexed_search/context/items.rs:89:26
+   |
+89 |         overlap as f64 / union as f64
+   |                          ^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: more than 3 bools in a struct
+  --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:20:1
+   |
+20 | / pub(super) struct SearchTuning {
+21 | |     pub(super) coverage_select: bool,
+22 | |     pub(super) fragment_select: bool,
+23 | |     pub(super) budget_select: bool,
+...  |
+28 | |     pub(super) select_byte_cap: Option<usize>,
+29 | | }
+   | |_^
+   |
+   = help: consider using a state machine or refactoring bools into two-variant enums
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#struct_excessive_bools
+   = note: `-W clippy::struct-excessive-bools` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::struct_excessive_bools)]`
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+  --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:91:13
+   |
+91 | /             terms
+92 | |                 .iter()
+93 | |                 .filter(|term| lower.contains(term.as_str()))
+94 | |                 .count() as f64
+   | |_______________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+  --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:95:19
+   |
+95 |                 / terms.len() as f64
+   |                   ^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:105:25
+    |
+105 |                 return -(item.rank as f64);
+    |                         ^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:113:27
+    |
+113 |                 - 0.05 * (item.content.len() as f64 / byte_budget.max(1) as f64)
+    |                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:113:55
+    |
+113 |                 - 0.05 * (item.content.len() as f64 / byte_budget.max(1) as f64)
+    |                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: redundant closure
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:149:18
+    |
+149 |             .map(|word| word.to_lowercase())
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace the closure with the method itself: `str::to_lowercase`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#redundant_closure_for_method_calls
+    = note: `-W clippy::redundant-closure-for-method-calls` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::redundant_closure_for_method_calls)]`
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:168:13
+    |
+168 | /             terms
+169 | |                 .iter()
+170 | |                 .filter(|term| lower.contains(term.as_str()))
+171 | |                 .count() as f64
+    | |_______________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:172:19
+    |
+172 |                 / terms.len() as f64
+    |                   ^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: this argument is passed by value, but not consumed in the function body
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:207:40
+    |
+207 | pub(super) fn rag_budget_select(items: Vec<ContextItem>) -> Vec<ContextItem> {
+    |                                        ^^^^^^^^^^^^^^^^ help: consider changing the type to: `&[ContextItem]`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_pass_by_value
+
+warning: this `if` statement can be collapsed
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:288:5
+    |
+288 | /     if let Ok(pack) = assemble_evidence(root, &requests, budget) {
+289 | |         if let Ok(text) = serde_json::to_string_pretty(&pack) {
+290 | |             let _ = fs::write(path, text);
+291 | |         }
+292 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+288 ~     if let Ok(pack) = assemble_evidence(root, &requests, budget)
+289 ~         && let Ok(text) = serde_json::to_string_pretty(&pack) {
+290 |             let _ = fs::write(path, text);
+291 ~         }
+    |
+
+warning: this `if` statement can be collapsed
+   --> crates/zg-engine/src/pipelines/indexed_search/context/selection.rs:474:5
+    |
+474 | /     if fragment_flow {
+475 | |         if let Some(fragment_id) = &item.fragment_id {
+476 | |             return format!("fragment:{fragment_id}");
+477 | |         }
+478 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+474 ~     if fragment_flow
+475 ~         && let Some(fragment_id) = &item.fragment_id {
+476 |             return format!("fragment:{fragment_id}");
+477 ~         }
+    |
+
+warning: consider adding a `;` to the last statement for consistent formatting
+   --> crates/zg-engine/src/pipelines/indexed_search/pipeline/fusion.rs:106:21
+    |
+106 |                     entry.signals.fts = entry.signals.fts.max(evidence.hit.score)
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: add a `;` here: `entry.signals.fts = entry.signals.fts.max(evidence.hit.score);`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+    = note: `-W clippy::semicolon-if-nothing-returned` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::semicolon_if_nothing_returned)]`
+
+warning: consider adding a `;` to the last statement for consistent formatting
+   --> crates/zg-engine/src/pipelines/indexed_search/pipeline/fusion.rs:109:21
+    |
+109 |                     entry.signals.vector = entry.signals.vector.max(evidence.hit.score)
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: add a `;` here: `entry.signals.vector = entry.signals.vector.max(evidence.hit.score);`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+
+warning: this function has too many lines (228/100)
+   --> crates/zg-engine/src/pipelines/indexed_search/pipeline.rs:162:1
+    |
+162 | / pub(crate) async fn search_workspace_index(
+163 | |     workspace_root: &Path,
+164 | |     plan: SearchPlan,
+165 | |     storage: &dyn SearchStorage,
+166 | |     embedding_models: &[&dyn SearchEmbeddingRuntime],
+167 | | ) -> Result<SearchPlanResult, EngineError> {
+    | |__________________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: called `map(<f>).unwrap_or_else(<g>)` on an `Option` value
+   --> crates/zg-engine/src/pipelines/indexed_search/pipeline.rs:277:38
+    |
+277 |             "range": format!("{:?}", hit.evidence.first().map(|e| e.fragment.range).unwrap_or_else(|| hit.entity.source_range())),
+    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `hit.evidence.first().map_or_else(|| hit.entity.source_range(), |e| e.fragment.range)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#map_unwrap_or
+    = note: `-W clippy::map-unwrap-or` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::map_unwrap_or)]`
+
+warning: this function has too many lines (113/100)
+  --> crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs:77:1
+   |
+77 | / pub(super) fn rank_fragments(
+78 | |     hits: Vec<SearchHit>,
+79 | |     routes: &[ResolvedSearchRoute],
+80 | |     maximum_rrf: f64,
+81 | | ) -> Vec<SearchHit> {
+   | |___________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: redundant closure
+   --> crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs:209:14
+    |
+209 |         .map(|word| word.to_lowercase())
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace the closure with the method itself: `str::to_lowercase`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#redundant_closure_for_method_calls
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs:226:5
+    |
+226 |     matched as f64 / terms.len() as f64
+    |     ^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `usize` to `f64` may cause a loss of precision (`usize` can be up to 64 bits wide depending on the target architecture, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs:226:22
+    |
+226 |     matched as f64 / terms.len() as f64
+    |                      ^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: these match arms have identical bodies
+   --> crates/zg-engine/src/pipelines/indexed_search/ranking/mod.rs:238:9
+    |
+238 |         Range::Full => content,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+...
+248 |         Range::Text(_) => content,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: if this is unintentional make the arms return different values
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+    |
+238 ~         Range::Byte(range) => {
+239 |             let Ok(start) = usize::try_from(range.start_offset()) else {
+...
+246 |         }
+247 ~         Range::Full | Range::Text(_) => content,
+    |
+
+warning: this function has too many lines (102/100)
+  --> crates/zg-engine/src/pipelines/indexed_search/service.rs:32:1
+   |
+32 | / pub(crate) async fn context(
+33 | |     indexing: &WorkspaceIndexService,
+34 | |     models: &ModelRuntimeManager,
+35 | |     options: &ContextOptions,
+36 | |     read_sessions: Option<&ReadSessionCache>,
+37 | |     refresh_completed: bool,
+38 | | ) -> Result<ContextResult, EngineError> {
+   | |_______________________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: unused `self` argument
+  --> crates/zg-engine/src/pipelines/indexing/budget.rs:49:39
+   |
+49 |     pub(super) fn source_file_exceeds(&self, source_bytes: u64) -> bool {
+   |                                       ^^^^^
+   |
+   = help: consider refactoring to an associated function
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#unused_self
+   = note: `-W clippy::unused-self` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::unused_self)]`
+
+warning: unused `self` argument
+  --> crates/zg-engine/src/pipelines/indexing/budget.rs:53:41
+   |
+53 |     pub(super) fn prepared_file_exceeds(&self, prepared_bytes: usize) -> bool {
+   |                                         ^^^^^
+   |
+   = help: consider refactoring to an associated function
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#unused_self
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/pipelines/indexing/clean_scan/tree.rs:1:54
+  |
+1 | //! Clean-scan tree snapshot helpers (extracted from clean_scan.rs).
+  |                                                      ^^^^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+  |
+1 - //! Clean-scan tree snapshot helpers (extracted from clean_scan.rs).
+1 + //! Clean-scan tree snapshot helpers (extracted from `clean_scan.rs`).
+  |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/pipelines/indexing/clean_scan/tree.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Path, SealLimits, CancellationToken, EngineResult, PathBuf, fs, Digest, check_cancelled, EngineError, budget_exceeded, Sha256, open_regular_file, Read, feed_path, Snapshot, path, MAX_HINT_BYTES, VERSION, IndexOptions, DEFAULT_SEAL_LIMITS, Workspace, settings_fingerprint, sync_directory, atomic_write}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import for enum variants
+   --> crates/zg-engine/src/pipelines/indexing/clean_scan/tree.rs:352:9
+    |
+352 |     use CleanScanIneligibility::*;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `CleanScanIneligibility::{UnsupportedPlatform, RebuildRequested, ResetPathsRequested, ExplicitChanges, CustomScanRules, EmbeddingConfigured, EmbeddingConcurrencyConfigured, RemoteAllowed, AuthorizedRemoteDestinations, SavedApiKey, RuntimeApiKey, EndpointConfigured, DeviceConfigured, RuntimeDeviceConfigured, ModelCacheConfigured, RuntimeModelCacheConfigured}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#enum_glob_use
+    = note: `-W clippy::enum-glob-use` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::enum_glob_use)]`
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs:1:5
+  |
+1 | //! CommitSink operations (extracted from commit_sink.rs).
+  |     ^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+  |
+1 - //! CommitSink operations (extracted from commit_sink.rs).
+1 + //! `CommitSink` operations (extracted from commit_sink.rs).
+  |
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs:1:43
+  |
+1 | //! CommitSink operations (extracted from commit_sink.rs).
+  |                                           ^^^^^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+  |
+1 - //! CommitSink operations (extracted from commit_sink.rs).
+1 + //! CommitSink operations (extracted from `commit_sink.rs`).
+  |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{json, CommitSink, CommitMode, Arc, IndexStorage, IndexingContext, DiffPlan, ProgressBase, Metrics, IndexWriteStats, Budget, PendingFileCommit, EngineError, Instant, commit_incremental_file, pending_commit_row_count, pending_commit_payload_bytes, QUEUED_COMMIT_FILES, QUEUED_COMMIT_ROWS, QUEUED_COMMIT_BYTES, resource_profile, MAX_IN_FLIGHT_FLUSHES, BULK_INGEST_NATIVE_ROW_LIMIT, commit_bulk_files, InFlightFlush, FlushBatchOutcome, Duration, apply_commit_delta, report_indexing}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this function has too many arguments (8/7)
+  --> crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs:31:5
+   |
+31 | /     pub(in crate::pipelines::indexing) async fn submit(
+32 | |         &mut self,
+33 | |         context: &IndexingContext<'_>,
+34 | |         diff: &DiffPlan,
+...  |
+39 | |         commit: PendingFileCommit,
+40 | |     ) -> Result<Option<String>, EngineError> {
+   | |____________________________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_arguments
+   = note: `-W clippy::too-many-arguments` implied by `-W clippy::all`
+   = help: to override `-W clippy::all` add `#[allow(clippy::too_many_arguments)]`
+
+warning: this function has too many arguments (8/7)
+   --> crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs:98:5
+    |
+ 98 | /     pub(in crate::pipelines::indexing) async fn flush(
+ 99 | |         &mut self,
+100 | |         context: &IndexingContext<'_>,
+101 | |         diff: &DiffPlan,
+...   |
+106 | |         reason: &'static str,
+107 | |     ) -> Result<(), EngineError> {
+    | |________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_arguments
+
+warning: unused `self` argument
+   --> crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs:237:9
+    |
+237 |         &self,
+    |         ^^^^^
+    |
+    = help: consider refactoring to an associated function
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#unused_self
+
+warning: this function has too many lines (118/100)
+  --> crates/zg-engine/src/pipelines/indexing/entry.rs:52:1
+   |
+52 | / pub(crate) async fn index_workspace_with_digest(
+53 | |     context: &IndexingContext<'_>,
+54 | |     precomputed_plan: Option<PlannedPass>,
+55 | | ) -> Result<(IndexResult, Option<super::freshness_probe::TreeDigest>), EngineError> {
+   | |___________________________________________________________________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: this function has too many lines (124/100)
+   --> crates/zg-engine/src/pipelines/indexing/pipeline.rs:251:1
+    |
+251 | / pub(super) async fn run_index_pass(
+252 | |     context: &IndexingContext<'_>,
+253 | |     metrics: &mut Metrics,
+254 | |     progress_base: Option<ProgressBase>,
+...   |
+257 | |     precomputed: Option<PlannedPass>,
+258 | | ) -> Result<IndexPassResult, EngineError> {
+    | |_________________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: the following explicit lifetimes could be elided: 'a, 'context
+   --> crates/zg-engine/src/pipelines/indexing/pipeline.rs:452:6
+    |
+452 | impl<'a, 'context> RunState<'a, 'context> {
+    |      ^^  ^^^^^^^^           ^^  ^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#elidable_lifetime_names
+help: elide the lifetimes
+    |
+452 - impl<'a, 'context> RunState<'a, 'context> {
+452 + impl RunState<'_, '_> {
+    |
+
+warning: this function has too many arguments (8/7)
+   --> crates/zg-engine/src/pipelines/indexing/pipeline.rs:691:1
+    |
+691 | / async fn index_candidates_inner<'context>(
+692 | |     context: &'context IndexingContext<'context>,
+693 | |     control: &TaskControl,
+694 | |     fresh_build: bool,
+...   |
+699 | |     running: &mut RunningEmbeddings,
+700 | | ) -> Result<IndexWriteStats, EngineError> {
+    | |_________________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_arguments
+
+warning: these match arms have identical bodies
+   --> crates/zg-engine/src/pipelines/indexing/pipeline.rs:726:9
+    |
+726 |         (Err(error), _) => Err(error),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+727 |         (Ok(()), Err(error)) => Err(error),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: if this is unintentional make the arms return different values
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#match_same_arms
+help: otherwise merge the patterns into a single arm
+    |
+726 -         (Err(error), _) => Err(error),
+727 -         (Ok(()), Err(error)) => Err(error),
+726 +         (Err(error), _) | (Ok(()), Err(error)) => Err(error),
+    |
+
+warning: you seem to be trying to use `match` for destructuring a single pattern. Consider using `if let`
+   --> crates/zg-engine/src/pipelines/indexing/pipeline.rs:831:18
+    |
+831 |       let routes = match &state.routes {
+    |  __________________^
+832 | |         Some(routes) => Arc::clone(routes),
+833 | |         None => {
+834 | |             let routes = Arc::new(embedding_routes(state.context)?);
+...   |
+838 | |     };
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#single_match_else
+    = note: `-W clippy::single-match-else` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::single_match_else)]`
+help: try
+    |
+831 ~     let routes = if let Some(routes) = &state.routes { Arc::clone(routes) } else {
+832 +         let routes = Arc::new(embedding_routes(state.context)?);
+833 +         state.routes = Some(Arc::clone(&routes));
+834 +         routes
+835 ~     };
+    |
+
+warning: matching over `()` is more explicit
+   --> crates/zg-engine/src/pipelines/indexing/pipeline.rs:912:48
+    |
+912 |                 acknowledged.send(()).map_err(|_| {
+    |                                                ^ help: use `()` instead of `_`: `()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#ignored_unit_patterns
+    = note: `-W clippy::ignored-unit-patterns` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::ignored_unit_patterns)]`
+
+warning: it is more concise to loop over references to containers instead of using explicit iteration methods
+  --> crates/zg-engine/src/pipelines/indexing/prepare/embed.rs:78:25
+   |
+78 |         for fragment in file.fragments.iter() {
+   |                         ^^^^^^^^^^^^^^^^^^^^^ help: to write this more concisely, try: `&file.fragments`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#explicit_iter_loop
+   = note: `-W clippy::explicit-iter-loop` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::explicit_iter_loop)]`
+
+warning: redundant closure
+   --> crates/zg-engine/src/pipelines/indexing/prepare/embed.rs:128:59
+    |
+128 |     let fingerprints: Vec<[u8; 32]> = contents.iter().map(|part| part.fingerprint()).collect();
+    |                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace the closure with the method itself: `crate::domain::content::Content::fingerprint`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#redundant_closure_for_method_calls
+
+warning: redundant closure
+   --> crates/zg-engine/src/pipelines/indexing/prepare/embed.rs:137:18
+    |
+137 |             .map(|fingerprint| fingerprint.as_slice()),
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace the closure with the method itself: `<[u8; 32]>::as_slice`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#redundant_closure_for_method_calls
+
+warning: redundant closure
+   --> crates/zg-engine/src/pipelines/indexing/prepare/embed.rs:326:49
+    |
+326 |     let total_pending: usize = files.iter().map(|f| f.pending_embedding_count()).sum();
+    |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace the closure with the method itself: `super::PreparedFile::pending_embedding_count`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#redundant_closure_for_method_calls
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/pipelines/indexing/prepare/reuse.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{IndexStorage, FileId, Entity, PreparedFragment, EngineError, Instant, HashMap, FragmentId, Duration, Content, EntityFragment, Range, embedding_contents_for, Arc, ExtractedEntity, EntityId, FileRecord, collapse_whitespace, FileStatusMark, IndexWriteStats}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: redundant closure
+   --> crates/zg-engine/src/pipelines/indexing/prepare/reuse.rs:162:18
+    |
+162 |             .map(|fingerprint| fingerprint.as_slice()),
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace the closure with the method itself: `<[u8; 32]>::as_slice`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#redundant_closure_for_method_calls
+
+warning: casting `usize` to `u32` may truncate the value on targets with 64-bit wide pointers
+   --> crates/zg-engine/src/pipelines/indexing/prepare/reuse.rs:237:31
+    |
+237 |                 entity_index: entity_index as u32,
+    |                               ^^^^^^^^^^^^^^^^^^^
+    |
+    = help: if this is intentional allow the lint with `#[allow(clippy::cast_possible_truncation)]` ...
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_possible_truncation
+help: ... or use `try_from` and handle the error accordingly
+    |
+237 -                 entity_index: entity_index as u32,
+237 +                 entity_index: u32::try_from(entity_index),
+    |
+
+warning: casting `usize` to `u32` may truncate the value on targets with 64-bit wide pointers
+   --> crates/zg-engine/src/pipelines/indexing/prepare/reuse.rs:238:35
+    |
+238 |                 fragment_ordinal: fragment_ordinal as u32,
+    |                                   ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: if this is intentional allow the lint with `#[allow(clippy::cast_possible_truncation)]` ...
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_possible_truncation
+help: ... or use `try_from` and handle the error accordingly
+    |
+238 -                 fragment_ordinal: fragment_ordinal as u32,
+238 +                 fragment_ordinal: u32::try_from(fragment_ordinal),
+    |
+
+warning: implicitly cloning a `String` by calling `to_owned` on its dereferenced type
+   --> crates/zg-engine/src/pipelines/indexing/prepare/reuse.rs:314:53
+    |
+314 |         .record_status(file, FileStatusMark::Failed(reason.to_owned()))
+    |                                                     ^^^^^^^^^^^^^^^^^ help: consider using: `reason.clone()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#implicit_clone
+    = note: `-W clippy::implicit-clone` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::implicit_clone)]`
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/pipelines/indexing/prepare/cpu.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{IndexCandidate, FileRecord, Arc, IndexEmbeddingRuntime, HashMap, ContentKind, IndexStorage, Metrics, PreparedCandidate, EngineError, source_kind, SourceKind, Instant, decode_index_text, DecodeFailure, Cow, model_for_kind, index_chunk_options, TextSource, ExtractionProfile, extract_for_indexing, bind_entities, prepare_fragments, embedding_fingerprint_prefix, embedding_fingerprint_for_fragment, CandidateKind, FileIndexStatus, reconcile_prepared_fragments, ReconcileStats, prepared_payload_bytes, PreparedFile}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this function has too many lines (304/100)
+  --> crates/zg-engine/src/pipelines/indexing/prepare/cpu.rs:5:1
+   |
+ 5 | / pub(in crate::pipelines::indexing) fn prepare_candidate_cpu(
+ 6 | |     candidate: &IndexCandidate,
+ 7 | |     file: FileRecord,
+ 8 | |     source_bytes: &mut Vec<u8>,
+...  |
+12 | |     metrics: &mut Metrics,
+13 | | ) -> Result<PreparedCandidate, EngineError> {
+   | |___________________________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+  --> crates/zg-engine/src/pipelines/indexing/prepare/cpu.rs:26:56
+   |
+26 |     let source_text = match decode_index_text(formats, &source_bytes) {
+   |                                                        ^^^^^^^^^^^^^ help: change this to: `source_bytes`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrow
+
+warning: usage of `contains_key` followed by `insert` on a `HashMap`
+   --> crates/zg-engine/src/pipelines/indexing/prepare/cpu.rs:221:9
+    |
+221 | /         if !model_by_kind.contains_key(&kind) {
+222 | |             let reference = model_for_kind(routes, embedding_models, kind)?
+223 | |                 .info()
+224 | |                 .model()
+225 | |                 .reference();
+226 | |             model_by_kind.insert(kind, Arc::from(reference.as_str()));
+227 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#map_entry
+    = note: `-W clippy::map-entry` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::map_entry)]`
+help: try
+    |
+221 ~         if let std::collections::hash_map::Entry::Vacant(e) = model_by_kind.entry(kind) {
+222 +             let reference = model_for_kind(routes, embedding_models, kind)?
+223 +                 .info()
+224 +                 .model()
+225 +                 .reference();
+226 +             e.insert(Arc::from(reference.as_str()));
+227 +         }
+    |
+
+warning: you seem to be trying to use `match` for destructuring a single pattern. Consider using `if let`
+   --> crates/zg-engine/src/pipelines/indexing/prepare/cpu.rs:248:22
+    |
+248 |           let prefix = match fingerprint_prefixes.get(model) {
+    |  ______________________^
+249 | |             Some(prefix) => *prefix,
+250 | |             None => {
+251 | |                 let runtime = embedding_models
+...   |
+268 | |         };
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#single_match_else
+help: try
+    |
+248 ~         let prefix = if let Some(prefix) = fingerprint_prefixes.get(model) { *prefix } else {
+249 +             let runtime = embedding_models
+250 +                 .iter()
+251 +                 .find(|runtime| runtime.info().model().reference() == model)
+252 +                 .ok_or_else(|| EngineError::internal("embedding runtime disappeared"))?;
+253 +             let computed = if runtime.identity_is_stable() {
+254 +                 match runtime.embedding_identity() {
+255 +                     Some(identity) => {
+256 +                         Some(embedding_fingerprint_prefix(runtime.info(), &identity)?)
+257 +                     }
+258 +                     None => None,
+259 +                 }
+260 +             } else {
+261 +                 None
+262 +             };
+263 +             fingerprint_prefixes.insert(model, computed);
+264 +             computed
+265 ~         };
+    |
+
+warning: manual slice size calculation
+   --> crates/zg-engine/src/pipelines/indexing/prepare.rs:417:33
+    |
+417 |                 .saturating_add(entity.fragments().len() * std::mem::size_of::<EntityFragment>())
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::mem::size_of_val(entity.fragments())`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#manual_slice_size_calculation
+    = note: `-W clippy::manual-slice-size-calculation` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::manual_slice_size_calculation)]`
+
+warning: this argument is passed by value, but not consumed in the function body
+  --> crates/zg-engine/src/pipelines/indexing/resource_profile.rs:73:14
+   |
+73 |     details: Value,
+   |              ^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_pass_by_value
+help: consider taking a reference instead
+   |
+73 |     details: &Value,
+   |              +
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+  --> crates/zg-engine/src/pipelines/indexing/resource_profile.rs:99:45
+   |
+99 |     let mut file = crate::utils::lock_mutex(&file);
+   |                                             ^^^^^ help: change this to: `file`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrow
+
+warning: case-sensitive file extension comparison
+   --> crates/zg-engine/src/pipelines/indexing/resource_profile.rs:281:42
+    |
+281 |     if path.contains("/model-cache/") || path.ends_with(".gguf") || path.ends_with(".safetensors") {
+    |                                          ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: consider using a case-insensitive comparison instead
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#case_sensitive_file_extension_comparisons
+    = note: `-W clippy::case-sensitive-file-extension-comparisons` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::case_sensitive_file_extension_comparisons)]`
+help: use std::path::Path
+    |
+281 ~     if path.contains("/model-cache/") || std::path::Path::new(path)
+282 +         .extension()
+283 ~         .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf")) || path.ends_with(".safetensors") {
+    |
+
+warning: case-sensitive file extension comparison
+   --> crates/zg-engine/src/pipelines/indexing/resource_profile.rs:284:8
+    |
+284 |     if path.ends_with(".so")
+    |        ^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: consider using a case-insensitive comparison instead
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#case_sensitive_file_extension_comparisons
+help: use std::path::Path
+    |
+284 ~     if std::path::Path::new(path)
+285 +         .extension()
+286 +         .is_some_and(|ext| ext.eq_ignore_ascii_case("so"))
+    |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/pipelines/indexing/service/run.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{json, WorkspaceIndexService, Workspace, ModelRuntimeLease, IndexOptions, Arc, LockGuard, PlannedPass, IndexResult, freshness_probe, IndexProgress, EngineError, inspect_storage_freshness, WorkspaceIndexStorageOptions, IndexEmbeddingRuntime, StoreMode, IndexStore, resource_profile, Mutex, index_workspace_with_digest, IndexingContext, DETAIL_SAVING_INDEX}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:20:12
+   |
+20 |     pub fn label(self, value: &str) -> String {
+   |            ^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+20 ~     #[must_use]
+21 ~     pub fn label(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:23:12
+   |
+23 |     pub fn path(self, value: &str) -> String {
+   |            ^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+23 ~     #[must_use]
+24 ~     pub fn path(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:26:12
+   |
+26 |     pub fn selected_tab(self, value: &str) -> String {
+   |            ^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+26 ~     #[must_use]
+27 ~     pub fn selected_tab(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:29:12
+   |
+29 |     pub fn metadata_label(self, value: &str) -> String {
+   |            ^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+29 ~     #[must_use]
+30 ~     pub fn metadata_label(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:32:12
+   |
+32 |     pub fn success(self, value: &str) -> String {
+   |            ^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+32 ~     #[must_use]
+33 ~     pub fn success(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:35:12
+   |
+35 |     pub fn index_accent(self, value: &str) -> String {
+   |            ^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+35 ~     #[must_use]
+36 ~     pub fn index_accent(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:39:12
+   |
+39 |     pub fn warning(self, value: &str) -> String {
+   |            ^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+39 ~     #[must_use]
+40 ~     pub fn warning(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:42:12
+   |
+42 |     pub fn danger(self, value: &str) -> String {
+   |            ^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+42 ~     #[must_use]
+43 ~     pub fn danger(self, value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:45:12
+   |
+45 |     pub fn accent(value: &str) -> String {
+   |            ^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+45 ~     #[must_use]
+46 ~     pub fn accent(value: &str) -> String {
+   |
+
+warning: this method could have a `#[must_use]` attribute
+  --> crates/zg-engine/src/presentation/theme.rs:48:12
+   |
+48 |     pub fn muted(self, value: &str) -> String {
+   |            ^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+   |
+48 ~     #[must_use]
+49 ~     pub fn muted(self, value: &str) -> String {
+   |
+
+warning: this function's return value is unnecessarily wrapped by `Option`
+   --> crates/zg-engine/src/profiling.rs:145:5
+    |
+145 |     fn percentile(&self, numerator: u64, denominator: u64) -> Option<u128> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#unnecessary_wraps
+    = note: `-W clippy::unnecessary-wraps` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::unnecessary_wraps)]`
+help: remove `Option` from the return type...
+    |
+145 -     fn percentile(&self, numerator: u64, denominator: u64) -> Option<u128> {
+145 +     fn percentile(&self, numerator: u64, denominator: u64) -> u128 {
+    |
+help: ...and then remove the surrounding `Some()` from returning expressions
+    |
+151 ~                 return match bucket {
+152 +                     0 => 0,
+153 +                     128 => u128::MAX,
+154 +                     _ => (1u128 << bucket) - 1,
+155 ~                 };
+156 |             }
+157 |         }
+158 ~         self.max
+    |
+
+warning: docs for function returning `Result` missing `# Errors` section
+   --> crates/zg-engine/src/profiling.rs:240:5
+    |
+240 | /     pub fn open(
+241 | |         mode: ProfileMode,
+242 | |         operation_id: impl Into<String>,
+243 | |         path: PathBuf,
+244 | |         metadata: ReceiptMetadata,
+245 | |         capacity: usize,
+246 | |     ) -> std::io::Result<Self> {
+    | |______________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#missing_errors_doc
+    = note: `-W clippy::missing-errors-doc` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::missing_errors_doc)]`
+
+warning: this function has too many lines (131/100)
+   --> crates/zg-engine/src/profiling.rs:240:5
+    |
+240 | /     pub fn open(
+241 | |         mode: ProfileMode,
+242 | |         operation_id: impl Into<String>,
+243 | |         path: PathBuf,
+244 | |         metadata: ReceiptMetadata,
+245 | |         capacity: usize,
+246 | |     ) -> std::io::Result<Self> {
+    | |______________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: variables can be used directly in the `format!` string
+   --> crates/zg-engine/src/profiling.rs:300:45
+    |
+300 | ...                   format!("{}|{}", name, semantics),
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#uninlined_format_args
+    = note: `-W clippy::uninlined-format-args` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::uninlined_format_args)]`
+help: change this to
+    |
+300 -                                             format!("{}|{}", name, semantics),
+300 +                                             format!("{name}|{semantics}"),
+    |
+
+warning: consider adding a `;` to the last statement for consistent formatting
+   --> crates/zg-engine/src/profiling.rs:310:33
+    |
+310 | ...                   write_record(&mut out, &r)
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ help: add a `;` here: `write_record(&mut out, &r);`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+
+warning: consider adding a `;` to the last statement for consistent formatting
+   --> crates/zg-engine/src/profiling.rs:343:21
+    |
+343 | /                     write_record(
+344 | |                         &mut out,
+345 | |                         &Record::Summary {
+346 | |                             operation_id,
+...   |
+369 | |                         },
+370 | |                     )
+    | |_____________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+help: add a `;` here
+    |
+343 |                     write_record(
+...
+369 |                         },
+370 ~                     );
+    |
+
+warning: casts from `u64` to `u128` can be expressed infallibly using `From`
+   --> crates/zg-engine/src/profiling.rs:337:54
+    |
+337 |                     let mean_duration_ns = d.total / d.count as u128;
+    |                                                      ^^^^^^^^^^^^^^^
+    |
+    = help: an `as` cast can become silently lossy if the types change in the future
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_lossless
+    = note: `-W clippy::cast-lossless` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::cast_lossless)]`
+help: use `u128::from` instead
+    |
+337 -                     let mean_duration_ns = d.total / d.count as u128;
+337 +                     let mean_duration_ns = d.total / u128::from(d.count);
+    |
+
+warning: consider adding a `;` to the last statement for consistent formatting
+   --> crates/zg-engine/src/profiling.rs:416:9
+    |
+416 | /         self.send(Record::Counter {
+417 | |             operation_id: self.operation_id.clone(),
+418 | |             name: name.into(),
+419 | |             value,
+420 | |         })
+    | |__________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+help: add a `;` here
+    |
+416 |         self.send(Record::Counter {
+...
+419 |             value,
+420 ~         });
+    |
+
+warning: this `if` statement can be collapsed
+   --> crates/zg-engine/src/profiling.rs:470:9
+    |
+470 | /         if let Some(tx) = &self.tx {
+471 | |             if matches!(
+472 | |                 tx.try_send(r),
+473 | |                 Err(TrySendError::Full(_) | TrySendError::Disconnected(_))
+...   |
+477 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+470 ~         if let Some(tx) = &self.tx
+471 ~             && matches!(
+472 |                 tx.try_send(r),
+...
+475 |                 self.dropped.fetch_add(1, Ordering::Relaxed);
+476 ~             }
+    |
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/zg-engine/src/profiling.rs:481:27
+    |
+481 |   fn process_resources() -> (
+    |  ___________________________^
+482 | |     Option<u64>,
+483 | |     Option<u64>,
+484 | |     Option<u64>,
+...   |
+489 | |     Option<u64>,
+490 | | ) {
+    | |_^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#type_complexity
+    = note: `-W clippy::type-complexity` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::type_complexity)]`
+
+warning: this method could have a `#[must_use]` attribute
+   --> crates/zg-engine/src/profiling.rs:560:12
+    |
+560 |     pub fn id(&self) -> u64 {
+    |            ^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+    |
+560 ~     #[must_use]
+561 ~     pub fn id(&self) -> u64 {
+    |
+
+warning: large future with a size of 17552 bytes
+  --> crates/zg-engine/src/service.rs:53:9
+   |
+53 |         self.context_with_refresh(options, false).await
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: consider `Box::pin` on it: `Box::pin(self.context_with_refresh(options, false))`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#large_futures
+   = note: `-W clippy::large-futures` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::large_futures)]`
+
+warning: large future with a size of 17552 bytes
+  --> crates/zg-engine/src/service.rs:60:9
+   |
+60 |         self.context_with_refresh(options, true).await
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: consider `Box::pin` on it: `Box::pin(self.context_with_refresh(options, true))`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#large_futures
+
+warning: item in documentation is missing backticks
+   --> crates/zg-engine/src/storage/entities/mod.rs:416:16
+    |
+416 | /// Field-name CStrings created once per encode batch instead of per row.
+    |                ^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+    |
+416 - /// Field-name CStrings created once per encode batch instead of per row.
+416 + /// Field-name `CStrings` created once per encode batch instead of per row.
+    |
+
+warning: item in documentation is missing backticks
+   --> crates/zg-engine/src/storage/files/mod.rs:146:56
+    |
+146 |     /// Relative paths of files whose stored status is NotIndexed or
+    |                                                        ^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+    |
+146 -     /// Relative paths of files whose stored status is NotIndexed or
+146 +     /// Relative paths of files whose stored status is `NotIndexed` or
+    |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/fragments/helpers.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{sha256_hex_parts, EmbeddingModelInfo, EngineResult, CollectionSchema, native, scalar, DataType, file_membership_schema, EntityMetadata, IndexField, MetricType, FieldSchema, jieba_dict_dir, IndexParams, FTS_CONFIG, corrupt, EngineError, Entity, EntityFragment, Doc, FileRecord, DirectoryId, file_membership_doc, doc_key, StorageSearchPath, StorageSearchHit, FragmentId, string_field, EntityId, FileId, u32_field, SearchQuery, StorageSearchFilter, SourcePath, StoragePathFilter, CodeMetadata, Cow, quote, MAX_TOP_K, Collection, fetch_map, IndexedFragment, HashMap, HashSet}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: item in documentation is missing backticks
+  --> crates/zg-engine/src/storage/fragments/helpers.rs:98:16
+   |
+98 | /// Field-name CStrings created once per encode batch instead of per row,
+   |                ^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+   |
+98 - /// Field-name CStrings created once per encode batch instead of per row,
+98 + /// Field-name `CStrings` created once per encode batch instead of per row,
+   |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/fragments/maintenance.rs:1:5
+  |
+1 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Fragments, EngineResult, native, segment_cap_docs, StorageSearchHit, fts_query_expression, index_text, Fts, SearchQuery, top_k, configure_query, decode_search_hit, StorageSearchPath, corrupt, EntityId, metadata_in_filter, CodeMetadata, BTreeSet, collect_entity_ids, Collection, EngineError}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/fragments/read.rs:1:5
+  |
+1 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Fragments, EngineResult, HashMap, native, doc_key, corrupt}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: item in documentation is missing backticks
+  --> crates/zg-engine/src/storage/health.rs:53:19
+   |
+53 | /// file's mtime. RocksDB rotates LOG/MANIFEST/OPTIONS and its WAL is transient,
+   |                   ^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+   |
+53 - /// file's mtime. RocksDB rotates LOG/MANIFEST/OPTIONS and its WAL is transient,
+53 + /// file's mtime. `RocksDB` rotates LOG/MANIFEST/OPTIONS and its WAL is transient,
+   |
+
+warning: called `map(<f>).unwrap_or(<a>)` on a `Result` value
+   --> crates/zg-engine/src/storage/health.rs:177:5
+    |
+177 | /     SystemTime::now()
+178 | |         .duration_since(UNIX_EPOCH)
+179 | |         .map(|duration| duration.as_secs())
+180 | |         .unwrap_or(0)
+    | |_____________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#map_unwrap_or
+help: use `map_or(<a>, <f>)` instead
+    |
+179 -         .map(|duration| duration.as_secs())
+180 -         .unwrap_or(0)
+179 +         .map_or(0, |duration| duration.as_secs())
+    |
+
+warning: these match arms have identical bodies
+   --> crates/zg-engine/src/storage/store/mod.rs:125:13
+    |
+125 |             Some("off") if cfg!(test) => MaintenanceLeaseMode::Bypass,
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+126 |             Some("on") => MaintenanceLeaseMode::Acquire,
+127 |             _ if cfg!(test) => MaintenanceLeaseMode::Bypass,
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the wildcard arm
+    |
+    = help: if this is unintentional make the arms return different values
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#match_same_arms
+help: otherwise remove the non-wildcard arm
+    |
+125 -             Some("off") if cfg!(test) => MaintenanceLeaseMode::Bypass,
+    |
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/storage/store/finalize.rs:1:5
+  |
+1 | //! IndexStore finalization and forced maintenance.
+  |     ^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+  |
+1 - //! IndexStore finalization and forced maintenance.
+1 + //! `IndexStore` finalization and forced maintenance.
+  |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/store/finalize.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{json, IndexStore, EngineResult, OptimizeStageTimings, write_record, DIRTY_FRAGMENTS, Arc, EngineError, maintenance, FRESH_STAGING_MARKER, fs, io_error, sync_directory, Fragments, resource_profile, Instant, optimize_with_backoff, DIRTY_DIRECTORIES, DIRTY_ENTITIES, DIRTY_FILES, MaintenanceRun, PlanCandidate, CollectionRef, effective_segment_cap, MaintenanceAction, decide_maintenance_with_policy, gc_policy, PlanAction, MaintenanceLease, is_iterator_exclusion, Duration}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: unnecessary boolean `not` operation
+   --> crates/zg-engine/src/storage/store/finalize.rs:91:13
+    |
+ 91 | /             if !settled.owes_work {
+ 92 | |                 if self.bulk_ingestion && forced {
+ 93 | |                     let staging_marker = shared.path.join(FRESH_STAGING_MARKER);
+ 94 | |                     fs::remove_file(&staging_marker).map_err(|error| {
+...   |
+108 | |                 state.maintenance.needs_optimize = true;
+109 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#if_not_else
+help: try
+    |
+ 91 ~             if settled.owes_work {
+ 92 +                 state.maintenance.needs_optimize = true;
+ 93 +             } else {
+ 94 +                 if self.bulk_ingestion && forced {
+ 95 +                     let staging_marker = shared.path.join(FRESH_STAGING_MARKER);
+ 96 +                     fs::remove_file(&staging_marker).map_err(|error| {
+ 97 +                         io_error("publish fresh staging marker", &staging_marker, &error)
+ 98 +                     })?;
+ 99 +                     sync_directory(&shared.path)?;
+100 +                 }
+101 +                 fs::remove_file(&state.maintenance.marker).map_err(|error| {
+102 +                     io_error(
+103 +                         "clear pending optimization",
+104 +                         &state.maintenance.marker,
+105 +                         &error,
+106 +                     )
+107 +                 })?;
+108 +                 state.maintenance.needs_optimize = false;
+109 +             }
+    |
+
+warning: it is more idiomatic to use `Option<&T>` instead of `&Option<T>`
+   --> crates/zg-engine/src/storage/store/finalize.rs:135:5
+    |
+135 | /     fn finish_forced_maintenance(
+136 | |         &self,
+137 | |         fragments: &Option<Arc<Fragments>>,
+138 | |         dirty: u8,
+...   |
+201 | |         Ok(timings)
+202 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#ref_option
+    = note: `-W clippy::ref-option` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::ref_option)]`
+help: change this to
+    |
+137 -         fragments: &Option<Arc<Fragments>>,
+137 +         fragments: Option<&Arc<Fragments>>,
+    |
+
+warning: this function has too many lines (233/100)
+   --> crates/zg-engine/src/storage/store/finalize.rs:205:5
+    |
+205 | /     fn run_maintenance(
+206 | |         &self,
+207 | |         fragments: &Option<Arc<Fragments>>,
+208 | |         dirty: u8,
+209 | |         forced: bool,
+210 | |     ) -> EngineResult<MaintenanceRun> {
+    | |_____________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: it is more idiomatic to use `Option<&T>` instead of `&Option<T>`
+   --> crates/zg-engine/src/storage/store/finalize.rs:205:5
+    |
+205 | /     fn run_maintenance(
+206 | |         &self,
+207 | |         fragments: &Option<Arc<Fragments>>,
+208 | |         dirty: u8,
+...   |
+457 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#ref_option
+help: change this to
+    |
+207 -         fragments: &Option<Arc<Fragments>>,
+207 +         fragments: Option<&Arc<Fragments>>,
+    |
+
+warning: this `if` statement can be collapsed
+   --> crates/zg-engine/src/storage/store/finalize.rs:214:9
+    |
+214 | /         if let Some(fragments) = fragments {
+215 | |             if dirty & DIRTY_FRAGMENTS != 0 {
+216 | |                 let started = Instant::now();
+217 | |                 fragments.flush()?;
+...   |
+220 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+214 ~         if let Some(fragments) = fragments
+215 ~             && dirty & DIRTY_FRAGMENTS != 0 {
+216 |                 let started = Instant::now();
+217 |                 fragments.flush()?;
+218 |                 timings.push(("index_flush_fragments".to_owned(), started.elapsed()));
+219 ~             }
+    |
+
+warning: called `map(<f>).unwrap_or(<a>)` on an `Option` value
+   --> crates/zg-engine/src/storage/store/finalize.rs:311:22
+    |
+311 |           let cursor = std::fs::read(&cursor_path)
+    |  ______________________^
+312 | |             .ok()
+313 | |             .and_then(|bytes| bytes.first().copied())
+314 | |             .map(usize::from)
+315 | |             .unwrap_or(0);
+    | |_________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#map_unwrap_or
+help: use `map_or(<a>, <f>)` instead
+    |
+314 -             .map(usize::from)
+315 -             .unwrap_or(0);
+314 +             .map_or(0, usize::from);
+    |
+
+warning: casting `u64` to `f64` may cause a loss of precision (`u64` is 64 bits wide, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/storage/store/maintenance.rs:227:33
+    |
+227 |             let garbage = 1.0 - segment.live_docs as f64 / segment.physical_docs as f64;
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `u64` to `f64` may cause a loss of precision (`u64` is 64 bits wide, but `f64`'s mantissa is only 52 bits wide)
+   --> crates/zg-engine/src/storage/store/maintenance.rs:227:60
+    |
+227 |             let garbage = 1.0 - segment.live_docs as f64 / segment.physical_docs as f64;
+    |                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_precision_loss
+
+warning: casting `i32` to `u64` may lose the sign of the value
+   --> crates/zg-engine/src/storage/store/maintenance.rs:238:22
+    |
+238 |             ids.push(segment.id as u64);
+    |                      ^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_sign_loss
+    = note: `-W clippy::cast-sign-loss` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::cast_sign_loss)]`
+
+warning: casting `i32` to `u64` may lose the sign of the value
+   --> crates/zg-engine/src/storage/store/maintenance.rs:260:26
+    |
+260 |                 ids.push(segment.id as u64);
+    |                          ^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_sign_loss
+
+warning: file opened with `create`, but `truncate` behavior not defined
+   --> crates/zg-engine/src/storage/store/maintenance.rs:317:10
+    |
+317 |         .create(true)
+    |          ^^^^^^^^^^^^- help: add: `.truncate(true)`
+    |
+    = help: if you intend to overwrite an existing file entirely, call `.truncate(true)`
+    = help: if you instead know that you may want to keep some parts of the old file, call `.truncate(false)`
+    = help: alternatively, use `.append(true)` to append to the file instead of overwriting it
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#suspicious_open_options
+    = note: `-W clippy::suspicious-open-options` implied by `-W clippy::all`
+    = help: to override `-W clippy::all` add `#[allow(clippy::suspicious_open_options)]`
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/storage/store/open.rs:1:5
+  |
+1 | //! IndexStore construction, lookup/lock plumbing, and lifecycle.
+  |     ^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+  |
+1 - //! IndexStore construction, lookup/lock plumbing, and lifecycle.
+1 + //! `IndexStore` construction, lookup/lock plumbing, and lifecycle.
+  |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/store/open.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{IndexStore, WorkspaceIndexStorageOptions, EngineResult, StoreMode, MaintenanceConfig, StoreHooks, validate_models, initialize, EngineError, Path, directory_exists, ensure_directory, fs, io_error, registry, Weak, Mutex, prepare_storage, FRESH_STAGING_MARKER, sync_directory, file_exists, open_tables, WAL_RECOVERY_REQUIRED, recover_wal, Arc, SharedStore, RwLock, StoreState, MaintenanceState, DIRTY_ALL, acquire_storage_lock, Instant, lock_state_read, assert_usable, lock_state_write, write_record, flush}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this function has too many lines (140/100)
+  --> crates/zg-engine/src/storage/store/open.rs:61:5
+   |
+61 | /     fn open_with_mode(
+62 | |         options: WorkspaceIndexStorageOptions,
+63 | |         graph_enabled: bool,
+64 | |         maintenance_config: Option<MaintenanceConfig>,
+65 | |         mode: StoreMode,
+66 | |         hooks: StoreHooks,
+67 | |     ) -> EngineResult<Self> {
+   | |___________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: matching over `()` is more explicit
+   --> crates/zg-engine/src/storage/store/open.rs:461:28
+    |
+461 |                 .and_then(|_| state.fragments.verify_storage());
+    |                            ^ help: use `()` instead of `_`: `()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#ignored_unit_patterns
+
+warning: this `if` statement can be collapsed
+   --> crates/zg-engine/src/storage/store/open.rs:474:9
+    |
+474 | /         if record_health {
+475 | |             if let Err(error) = crate::storage::health::write(&health_path) {
+476 | |                 tracing::warn!(%error, "could not record verified storage state");
+477 | |             }
+478 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+474 ~         if record_health
+475 ~             && let Err(error) = crate::storage::health::write(&health_path) {
+476 |                 tracing::warn!(%error, "could not record verified storage state");
+477 ~             }
+    |
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/storage/store/read.rs:1:5
+  |
+1 | //! IndexStore read entry points: file listing and search.
+  |     ^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+  |
+1 - //! IndexStore read entry points: file listing and search.
+1 + //! `IndexStore` read entry points: file listing and search.
+  |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/store/read.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{IndexStore, EngineResult, FileRecord, PathBuf, FileId, StoredFileAttributes, StorageSearchHit, StoredSearchData, load_search_hits, StoredSearchRankData, load_search_rank_data, StorageSearchFilter, fragments, validate_vector, model_schema}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: item in documentation is missing backticks
+ --> crates/zg-engine/src/storage/store/write.rs:1:5
+  |
+1 | //! IndexStore write entry points: replace, bulk ingest, and per-file updates.
+  |     ^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#doc_markdown
+help: try
+  |
+1 - //! IndexStore write entry points: replace, bulk ingest, and per-file updates.
+1 + //! `IndexStore` write entry points: replace, bulk ingest, and per-file updates.
+  |
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/store/write.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{json, IndexStore, FileId, EngineResult, HashMap, FileIndexStatus, FileRecord, Entity, IndexedFragment, FileGraphResult, validate_batch, HashSet, EngineError, now_epoch_ms, replace_file, BulkIngestFile, DirectoryId, graph_disabled, DIRTY_DIRECTORIES, resource_profile, assert_usable, estimated_entity_bytes, BULK_INGEST_NATIVE_ROW_LIMIT, BULK_INGEST_NATIVE_BYTE_LIMIT, Fragments, estimated_fragment_bytes, DIRTY_FILES, DIRTY_ENTITIES, DIRTY_FRAGMENTS, invalidation_entity_ids, Entities, write_docs}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: adding items after statements is confusing, since items exist from the start of the scope
+  --> crates/zg-engine/src/storage/store/write.rs:87:9
+   |
+87 | /         struct PreparedBulk {
+88 | |             directories: Vec<DirectoryId>,
+89 | |             completed_file: FileRecord,
+90 | |             #[cfg_attr(not(feature = "graph"), allow(dead_code))]
+91 | |             graph: FileGraphResult,
+92 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#items_after_statements
+   = note: `-W clippy::items-after-statements` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::items_after_statements)]`
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+  --> crates/zg-engine/src/storage/store/write.rs:93:34
+   |
+93 |           let (results, prepared): (
+   |  __________________________________^
+94 | |             Vec<Option<Result<(), EngineError>>>,
+95 | |             Vec<(usize, PreparedBulk)>,
+96 | |         ) = self.write(|state| {
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#type_complexity
+
+warning: calling `BTreeMap::default()` is more clear than this expression
+   --> crates/zg-engine/src/storage/store/write.rs:233:13
+    |
+233 |             Default::default();
+    |             ^^^^^^^^^^^^^^^^^^ help: try: `BTreeMap::default()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#default_trait_access
+    = note: `-W clippy::default-trait-access` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::default_trait_access)]`
+
+warning: calling `BTreeMap::default()` is more clear than this expression
+   --> crates/zg-engine/src/storage/store/write.rs:235:13
+    |
+235 |             Default::default();
+    |             ^^^^^^^^^^^^^^^^^^ help: try: `BTreeMap::default()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#default_trait_access
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+   --> crates/zg-engine/src/storage/store/write.rs:268:80
+    |
+268 |                 fragment_owners.measure(profiling, || Fragments::encode_owners(&input.entities))?;
+    |                                                                                ^^^^^^^^^^^^^^^ help: change this to: `input.entities`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrow
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+   --> crates/zg-engine/src/storage/store/write.rs:269:60
+    |
+269 |             let fragment_index = Fragments::fragment_index(&input.entities);
+    |                                                            ^^^^^^^^^^^^^^^ help: change this to: `input.entities`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrow
+
+warning: calling `BTreeMap::default()` is more clear than this expression
+   --> crates/zg-engine/src/storage/store/write.rs:274:21
+    |
+274 |                     Default::default();
+    |                     ^^^^^^^^^^^^^^^^^^ help: try: `BTreeMap::default()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#default_trait_access
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/store/validate.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{EmbeddingModelInfo, EngineResult, EngineError, HashSet, fragments, StoreState, FileRecord, Entity, IndexedFragment, FileGraphResult, DIRTY_FILES, DIRTY_ENTITIES, DIRTY_FRAGMENTS, DIRTY_DIRECTORIES, Fragments, Entities, BTreeMap, FileIndexStatus, FileId, StorageSearchHit, StoredSearchRankData, Arc, HashMap, corrupt, StoredSearchRankEntity, StoredSearchData, StoredEntity, Path, WorkspaceIndexStorageOptions, file_exists, SchemaRecord, directory_exists, fs, write_record, MutexGuard, PathBuf, Weak, SharedStore, STORES, Mutex, RwLockReadGuard, RwLockWriteGuard, File, reject_symlink, OpenOptions, SystemTime, UNIX_EPOCH}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this function has too many lines (114/100)
+  --> crates/zg-engine/src/storage/store/validate.rs:46:1
+   |
+46 | / pub(super) fn replace_file(
+47 | |     state: &mut StoreState,
+48 | |     file: &FileRecord,
+49 | |     entities: &[Entity],
+50 | |     entries: &[IndexedFragment],
+51 | |     graph: &FileGraphResult,
+52 | | ) -> EngineResult<()> {
+   | |_____________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+
+warning: binding to `_` prefixed variable with no side-effect
+   --> crates/zg-engine/src/storage/store/validate.rs:157:9
+    |
+157 |     let _old_ids = old_entity_ids;
+    |         ^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#no_effect_underscore_binding
+    = note: `-W clippy::no-effect-underscore-binding` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::no_effect_underscore_binding)]`
+
+warning: this function's return value is unnecessarily wrapped by `Result`
+   --> crates/zg-engine/src/storage/store/validate.rs:176:1
+    |
+176 | / pub(super) fn invalidation_entity_ids(
+177 | |     state: &StoreState,
+178 | |     file_id: FileId,
+179 | | ) -> EngineResult<Vec<String>> {
+    | |______________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#unnecessary_wraps
+help: remove `Result` from the return type...
+    |
+179 - ) -> EngineResult<Vec<String>> {
+179 + ) -> std::vec::Vec<std::string::String> {
+    |
+help: ...and then remove the surrounding `Ok()` from returning expressions
+    |
+195 -         Ok(Vec::new())
+195 +         Vec::new()
+    |
+
+warning: usage of wildcard import
+   --> crates/zg-engine/src/storage/store/mod.rs:301:5
+    |
+301 | use validate::*;
+    |     ^^^^^^^^^^^ help: try: `validate::{acquire_storage_lock, collection_names, prepare_storage, io_error, validate_models, registry, lock_state_read, assert_usable, lock_state_write, flush, load_search_hits, load_search_rank_data, validate_vector, model_schema, validate_batch, now_epoch_ms, replace_file, graph_disabled, invalidation_entity_ids}`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: usage of wildcard import
+ --> crates/zg-engine/src/storage/zvec/open.rs:3:5
+  |
+3 | use super::*;
+  |     ^^^^^^^^ help: try: `super::{Path, EngineResult, Collection, persisted_jieba_dict_dir, is_jieba_dict_dir, EngineError, CollectionOptions, WAL_RECOVERY_REQUIRED, actionable_storage_error, directory_exists, CollectionSchema, DataType, FieldSchema, IndexParams, HashMap, Doc, WRITE_BATCH, BTreeSet, Write, SearchQuery}`
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#wildcard_imports
+
+warning: this argument is passed by value, but not consumed in the function body
+   --> crates/zg-engine/src/storage/zvec/open.rs:452:50
+    |
+452 | pub(in crate::storage) fn classify_native(error: zvec_rust::Error, operation: &str) -> EngineError {
+    |                                                  ^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_pass_by_value
+help: consider taking a reference instead
+    |
+452 | pub(in crate::storage) fn classify_native(error: &zvec_rust::Error, operation: &str) -> EngineError {
+    |                                                  +
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+   --> crates/zg-engine/src/workspace/read_session.rs:339:30
+    |
+339 |     crate::utils::lock_mutex(&mutex)
+    |                              ^^^^^^ help: change this to: `mutex`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrow
+
+warning: casting `u128` to `u64` may truncate the value
+  --> crates/zg-engine/src/workspace/lock.rs:43:63
+   |
+43 |             retry_delay_ms: std::sync::atomic::AtomicU64::new(RETRY_INTERVAL.as_millis() as u64),
+   |                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: if this is intentional allow the lint with `#[allow(clippy::cast_possible_truncation)]` ...
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_possible_truncation
+help: ... or use `try_from` and handle the error accordingly
+   |
+43 -             retry_delay_ms: std::sync::atomic::AtomicU64::new(RETRY_INTERVAL.as_millis() as u64),
+43 +             retry_delay_ms: std::sync::atomic::AtomicU64::new(u64::try_from(RETRY_INTERVAL.as_millis())),
+   |
+
+warning: casting `u128` to `u64` may truncate the value
+  --> crates/zg-engine/src/workspace/lock.rs:85:22
+   |
+85 |                 .min(MAX_RETRY_INTERVAL.as_millis() as u64)
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: if this is intentional allow the lint with `#[allow(clippy::cast_possible_truncation)]` ...
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_possible_truncation
+help: ... or use `try_from` and handle the error accordingly
+   |
+85 -                 .min(MAX_RETRY_INTERVAL.as_millis() as u64)
+85 +                 .min(u64::try_from(MAX_RETRY_INTERVAL.as_millis()))
+   |
+
+warning: casting `u128` to `u64` may truncate the value
+  --> crates/zg-engine/src/workspace/lock.rs:86:22
+   |
+86 |                 .max(RETRY_INTERVAL.as_millis() as u64),
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: if this is intentional allow the lint with `#[allow(clippy::cast_possible_truncation)]` ...
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cast_possible_truncation
+help: ... or use `try_from` and handle the error accordingly
+   |
+86 -                 .max(RETRY_INTERVAL.as_millis() as u64),
+86 +                 .max(u64::try_from(RETRY_INTERVAL.as_millis())),
+   |
+
+warning: used underscore-prefixed binding
+  --> crates/zg-engine/src/workspace/lock_file.rs:50:14
+   |
+50 |         drop(self._read_cache.take());
+   |              ^^^^^^^^^^^^^^^^
+   |
+note: binding is defined here
+  --> crates/zg-engine/src/workspace/lock_file.rs:31:5
+   |
+31 |     pub(super) _read_cache: Option<File>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#used_underscore_binding
+   = note: `-W clippy::used-underscore-binding` implied by `-W clippy::pedantic`
+   = help: to override `-W clippy::pedantic` add `#[allow(clippy::used_underscore_binding)]`
+
+warning: used underscore-prefixed binding
+  --> crates/zg-engine/src/workspace/lock_file.rs:51:14
+   |
+51 |         drop(self._file.take());
+   |              ^^^^^^^^^^
+   |
+note: binding is defined here
+  --> crates/zg-engine/src/workspace/lock_file.rs:35:5
+   |
+35 |     pub(super) _file: Option<File>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#used_underscore_binding
+
+warning: this `if` statement can be collapsed
+  --> crates/zg-engine/src/workspace/manifest.rs:95:9
+   |
+95 | /         if let Some(layout) = self.gc_layout() {
+96 | |             if layout > super::GC_LAYOUT_VERSION {
+97 | |                 return Some(gc_layout_mismatch(layout));
+98 | |             }
+99 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+   |
+95 ~         if let Some(layout) = self.gc_layout()
+96 ~             && layout > super::GC_LAYOUT_VERSION {
+97 |                 return Some(gc_layout_mismatch(layout));
+98 ~             }
+   |
+
+warning: large future with a size of 18480 bytes
+  --> crates/zg-engine/src/lib.rs:84:9
+   |
+84 | /         self.service
+85 | |             .context(options)
+   | |_____________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#large_futures
+help: consider `Box::pin` on it
+   |
+84 ~         Box::pin(self.service
+85 +             .context(options))
+   |
+
+warning: large future with a size of 18480 bytes
+   --> crates/zg-engine/src/lib.rs:122:9
+    |
+122 | /         self.service
+123 | |             .context_after_refresh(options)
+    | |___________________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#large_futures
+help: consider `Box::pin` on it
+    |
+122 ~         Box::pin(self.service
+123 +             .context_after_refresh(options))
+    |
+
+warning: this lint expectation is unfulfilled
+  --> crates/zg-engine/src/pipelines/indexing/commit_sink.rs:27:5
+   |
+27 |     clippy::too_many_arguments,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: bounded bulk-commit batching updates timing, counters, and progress together
+   = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/zg-engine/src/pipelines/indexing/pipeline.rs:422:5
+    |
+422 |     clippy::too_many_lines,
+    |     ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: the bounded prepare/schedule/drain loop is clearest as one linear orchestration
+
+warning: `zg-engine` (lib) generated 188 warnings (run `cargo clippy --fix --lib -p zg-engine -- ` to apply 111 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.51s

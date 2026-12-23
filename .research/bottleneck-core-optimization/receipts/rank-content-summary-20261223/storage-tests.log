@@ -1,0 +1,243 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 208 tests
+test pipelines::indexing::storage::plan_read_tests::full_plan_epoch_reduction_matches_indexed_statuses_only ... ok
+test storage::directories::ids::tests::reconstructs_compact_membership_and_rejects_conflicts ... ok
+test storage::directories::ids::tests::u32_exhaustion_does_not_partially_allocate_ancestors ... ok
+test storage::directories::tests::load_rejects_missing_or_inconsistent_parent_records ... ok
+test storage::directories::tests::persisted_ancestors_keep_their_identities_after_reopen ... ok
+test storage::entities::codec::tests::code_records_preserve_content_and_validate_utf8_fragment_ranges ... ok
+test storage::entities::codec::tests::code_records_preserve_kind_without_metadata_and_validate_text_ranges ... ok
+test storage::entities::codec::tests::entity_records_preserve_image_content_ranges_and_external_metadata ... ok
+test storage::entities::codec::tests::fragment_selectors_preserve_utf8_slices_without_repeating_content_or_ownership ... ok
+test storage::entities::codec::tests::rank_projection_handles_escaped_text_and_validates_like_full_decode ... ok
+test storage::entities::codec::tests::rank_projection_summary_matches_full_utf8_validation_for_escaped_text ... ok
+test storage::entities::codec::tests::rejects_corrupt_identities_images_and_ranges ... ok
+test storage::entities::codec::tests::source_identities_round_trip_the_full_u32_range ... ok
+test storage::entities::codec::tests::stored_file_identities_reject_values_outside_u32 ... ok
+test storage::entities::tests::canonical_columns_reject_mismatched_identity_and_corrupt_metadata ... ok
+test storage::entities::tests::file_id_listing_rejects_inconsistent_indexed_identity ... ok
+test storage::entities::tests::file_ids_are_complete_isolated_and_preserved_across_reopen ... ok
+test storage::entities::tests::full_file_id_batch_handles_escaped_range_bounds ... ok
+test storage::entities::tests::rank_rows_reject_mismatched_entity_identity_fields ... ok
+test storage::entities::tests::table_preserves_entities_metadata_and_ownership_across_reopen ... ok
+test storage::files::codec::tests::file_status_round_trips_and_rejects_invalid_persisted_states ... ok
+test storage::files::codec::tests::source_identities_round_trip_the_full_u32_range ... ok
+test storage::files::codec::tests::source_records_preserve_snapshots_and_native_paths_without_formats ... ok
+test storage::files::codec::tests::stored_file_identities_reject_values_outside_u32 ... ok
+test storage::files::ids::tests::corrupt_or_missing_sequences_are_rejected_without_resetting_allocation ... ok
+test storage::files::ids::tests::failed_persistence_does_not_expose_an_unreserved_id ... ok
+test storage::files::ids::tests::non_unicode_paths_remain_distinct_and_deletion_clears_fallback ... ok
+test storage::files::ids::tests::rejects_conflicting_records ... ok
+test storage::files::ids::tests::rejects_invalid_paths_and_exhaustion_without_partial_allocation ... ok
+test storage::files::ids::tests::reservations_survive_reopen_without_any_stored_records ... ok
+test storage::files::ids::tests::restores_records_and_resolves_duplicates ... ok
+test storage::files::tests::deleting_preserves_file_projections_until_record_removal ... ok
+test storage::files::tests::full_file_decode_rejects_a_path_projection_from_another_file ... ok
+test storage::files::tests::full_range_ids_support_native_queries_membership_and_deletion ... ok
+test storage::files::tests::non_unicode_file_projection_keeps_native_path_without_a_lossy_query_value ... ok
+test storage::files::tests::query_projections_read_all_paths_and_optional_times_without_decoding_payloads ... ok
+test storage::files::tests::reader_opens_without_loading_the_file_identity_map ... ok
+test storage::files::tests::source_file_projection_preserves_paths_and_directory_membership_for_all_statuses ... ok
+test storage::fragments::tests::e5_fts_is_independent_of_embedding_values ... ok
+test storage::fragments::tests::embeddings_round_trip_as_fp16_and_remain_searchable ... ok
+test storage::fragments::tests::empty_selection_lists_compile_to_false_without_native_in_syntax ... ok
+test storage::fragments::tests::filename_like_matches_literals_and_case_before_and_after_reopen ... ok
+test storage::fragments::tests::filename_like_negation_propagates_native_query_errors ... [ERROR 2026-12-24 00:25:33 140563043055296 sqlengine_impl.cc:297] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-24 00:25:33 140563043055296 sqlengine_impl.cc:297] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-24 00:25:33 140563043055296 sqlengine_impl.cc:297] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-24 00:25:33 140563043055296 sqlengine_impl.cc:297] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+[ERROR 2026-12-24 00:25:33 140563043055296 sqlengine_impl.cc:297] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+[ERROR 2026-12-24 00:25:33 140563043055296 sqlengine_impl.cc:297] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+ok
+test storage::fragments::tests::filename_like_uses_single_wildcards_and_literal_escaping ... ok
+test storage::fragments::tests::fragment_ownership_is_checked_across_model_collections ... ok
+test storage::fragments::tests::fts_expression_quotes_terms_and_rejects_empty_queries ... ok
+test storage::fragments::tests::metadata_fields_are_indexed_and_allow_entities_without_filter_values ... ok
+test storage::fragments::tests::metadata_projection_rejects_values_that_do_not_match_the_declared_type ... ok
+test storage::fragments::tests::metadata_projection_skips_missing_and_null_fields_but_keeps_empty_strings ... ok
+test storage::fragments::tests::native_canonical_fingerprint_matrix_survives_flush_reopen ... ok
+test storage::fragments::tests::native_row_fingerprints_are_atomic_and_checked_against_canonical_bytes ... ok
+test storage::fragments::tests::negated_directory_contains_empty_root_arrays_before_and_after_reopen ... ok
+test storage::fragments::tests::new_fragment_collections_default_to_flat_vector_index ... ok
+test storage::fragments::tests::projection_validation_keeps_one_model_and_one_row_per_fragment ... ok
+test storage::fragments::tests::query_limits_and_nul_text_preserve_native_boundaries ... ok
+test storage::fragments::tests::reusable_vectors_are_loaded_by_fragment_identity_and_model ... ok
+test storage::fragments::tests::store_lexical_text_matches_former_pipeline_output ... ok
+test storage::fragments::tests::symbol_filters_distinguish_classes_enums_and_unclassified_entities ... ok
+test storage::graph::tests::contains_references_use_the_same_kinds_as_resolved_edges ... ok
+test storage::graph::tests::cross_file_resolution_is_idempotent_and_invalidation_requeues_refs ... ok
+test storage::graph::tests::deletion_chunks_large_entity_lists ... ok
+test storage::graph::tests::file_ids_round_trip_as_u32_and_sqlite_rejects_out_of_range_values ... ok
+test storage::graph::tests::file_level_import_targets_are_invalidated_without_entity_ids ... ok
+test storage::graph::tests::graph_queries_skip_unrelated_resolved_edges ... ok
+test storage::graph::tests::independent_connections_observe_commits_and_skip_deleted_refs ... ok
+test storage::graph::tests::invalid_and_stale_resolution_proposals_do_not_mutate_pending_refs ... ok
+test storage::graph::tests::local_queries_preserve_direction_kinds_order_metadata_and_call_sites ... ok
+test storage::graph::tests::neighborhood_filters_direction_and_kinds ... ok
+test storage::graph::tests::neighborhood_returns_all_edges_without_a_limit ... ok
+test storage::graph::tests::non_pending_reference_status_preserves_the_previous_snapshot ... ok
+test storage::graph::tests::ownership_validation_prevents_cross_file_snapshot_writes ... ok
+test storage::graph::tests::pagination_is_pending_only_and_readers_do_not_truncate_edges ... ok
+test storage::graph::tests::previous_development_schema_requires_rebuild_without_mutation ... ok
+test storage::graph::tests::readonly_connections_reopen_data_and_never_create_or_write ... ok
+test storage::graph::tests::reference_schema_defaults_and_state_constraints ... ok
+test storage::graph::tests::replaced_reference_ids_are_not_reused ... ok
+test storage::graph::tests::replacement_and_repeated_deletion_remove_only_owned_rows ... ok
+test storage::graph::tests::replacing_a_target_with_the_same_id_invalidates_resolutions ... ok
+test storage::graph::tests::resolution_and_invalidation_preserve_reference_evidence ... ok
+test storage::graph::tests::schema_contains_only_edges_and_enforces_json_objects ... ok
+test storage::graph::tests::schemas_reject_foreign_and_newer_databases_without_rewriting_versions ... ok
+test storage::graph::tests::sql_failure_rolls_back_an_entire_resolution_batch ... ok
+test storage::graph::tests::sql_failure_rolls_back_replacement_and_invalidation ... ok
+test storage::health::tests::a_fresh_record_is_trusted_until_the_state_changes ... ok
+test storage::health::tests::a_record_older_than_the_backstop_is_not_trusted ... ok
+test storage::health::tests::missing_schema_fails_closed ... ok
+test storage::health::tests::removing_an_absent_record_is_not_an_error ... ok
+test storage::health::tests::same_size_data_file_rename_invalidates_the_record ... ok
+test storage::path::tests::identity_keys_and_query_projections_use_portable_components ... ok
+test storage::store::fresh_staging_crash_tests::crash_after_fresh_staging_rollover ... ok
+test storage::store::graph_tests::default_storage_skips_graph_io_and_preserves_existing_database ... ZG-GC cand seg=0 phys=2 live=0 g=1.000 eff=inf
+ZG-GC drop seg=0
+ok
+test storage::store::graph_tests::disabled_graph_rejects_data_and_resolution_without_changing_files ... ok
+test storage::store::graph_tests::empty_relationships_clear_previous_local_edges_and_pending_refs ... ok
+test storage::store::graph_tests::failed_files_clear_their_graph_and_invalidate_incoming_references ... ok
+test storage::store::graph_tests::graph_and_entities_reopen_together_and_read_only_handles_reject_writes ... ok
+test storage::store::graph_tests::graph_ownership_is_validated_against_entities_before_either_store_changes ... ok
+test storage::store::graph_tests::missing_graph_is_created_without_rebuilding_indexed_files ... ok
+test storage::store::graph_tests::old_entity_ids_are_only_loaded_when_graph_relationships_exist ... ok
+test storage::store::graph_tests::process_exit_during_canonical_replacement_recovers_from_durable_status ... [ WARN 2026-12-24 00:25:47 140563043055296 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpGdCNeL/w/fragments_dd4e/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-24 00:25:47 140563043055296 segment.cc:5717] Index file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpGdCNeL/w/fragments_dd4e/0/embedding.index.3.proxima] already exists (possible crash residue); cleaning and overwriting.
+ok
+test storage::store::graph_tests::replacement_reads_old_ids_and_invalidates_cross_file_references ... ok
+test storage::store::graph_tests::resolution_tests::candidates_are_complete_and_distinct_without_loading_source_bodies ... ok
+test storage::store::graph_tests::resolution_tests::pending_pages_preserve_cursor_and_writeback_checks_both_endpoints ... ok
+test storage::store::graph_tests::retry_replaces_a_committed_graph_when_canonical_entities_are_still_old ... ok
+test storage::store::graph_tests::sqlite_insert_failure_preserves_entities_and_retries_after_reopen ... ok
+test storage::store::graph_tests::sqlite_invalidation_failure_keeps_old_ids_available_for_delete_retry ... ok
+test storage::store::graph_tests::unchanged_ids_and_deletion_both_invalidate_incoming_edges ... ok
+test storage::store::maintenance::tests::a_deferred_run_always_owes_work ... ok
+test storage::store::maintenance::tests::a_settled_run_never_owes_work ... ok
+test storage::store::maintenance::tests::the_settle_table ... ok
+test storage::store::tables_tests::bulk_rollover_builds_first_segment_and_lazy_loads_on_search ... ok
+test storage::store::tables_tests::compact_search_rank_data_matches_full_load_across_fetch_batches ... ok
+test storage::store::tables_tests::delta_write_set_skips_only_verified_identical_fragment_projections ... ok
+test storage::store::tables_tests::entity_content_is_canonical_and_fragments_have_one_model ... ok
+test storage::store::tables_tests::f3_bulk_fts_midterm_flush_preserves_common_term_postings ... ignored, controlled F3 probe: one term occurring 2500x in each of 8000 fragments crosses the native 16 MiB bulk-merge batch mid-term (positions alone exceed the cap); run explicitly with --ignored
+test storage::store::tables_tests::fragment_ids_cannot_be_reused_by_another_file_in_a_different_model_table ... ok
+test storage::store::tables_tests::fresh_build_bulk_ingestion_streams_a_single_file_larger_than_the_native_row_limit ... ok
+test storage::store::tables_tests::fresh_build_bulk_ingestion_writes_multiple_files_without_replacement ... ok
+test storage::store::tables_tests::fresh_build_retry_replaces_a_previously_failed_file_status ... ok
+test storage::store::tables_tests::fresh_staging_marker_blocks_open_until_forced_finalize ... ok
+test storage::store::tables_tests::interrupted_deletions_keep_identity_until_retry_finishes ... ok
+test storage::store::tables_tests::interrupted_replacements_remain_readable_and_retry_removes_stale_fragments ... ok
+test storage::store::tables_tests::maximum_u32_directory_id_survives_reopen_and_filters_both_retrieval_collections ... ok
+test storage::store::tables_tests::native_search_and_loading_preserve_compact_ids_without_reencoding ... ok
+test storage::store::tables_tests::probe_bulk_writer_batch_sizes ... ignored, controlled native bulk-writer batch-size probe; run explicitly with resource receipts
+test storage::store::tables_tests::resolving_file_ids_keeps_the_storage_trust_record ... ok
+test storage::store::tables_tests::result_loading_skips_missing_files_and_canonical_fragments ... ok
+test storage::store::tables_tests::retrieval_defers_corrupt_metadata_until_selected_details_are_loaded ... ok
+test storage::store::tables_tests::stores_shared_metadata_once_and_filters_windows_by_owner_fields ... ok
+test storage::store::tests::busy_action_flushes_and_retains_retryable_debt ... ok
+test storage::store::tests::close_preserves_failure_status ... ok
+test storage::store::tests::close_race_before_maintenance_lease_preserves_recovery ... ignored, waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md
+test storage::store::tests::close_waits_for_in_flight_fragment_optimization ... ok
+test storage::store::tests::close_waits_for_in_flight_scalar_optimization ... ok
+test storage::store::tests::colliding_model_collection_names_are_rejected_before_opening_storage ... ok
+test storage::store::tests::committed_rows_are_searchable_before_optimize_and_optimize_preserves_results ... ok
+test storage::store::tests::concurrent_store_reads_share_state_and_query_native_collections ... ok
+test storage::store::tests::configured_segment_cap_is_applied_to_every_new_native_collection ... ok
+test storage::store::tests::crash_marker_between_phase_a_and_c_reopens ... ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+ok
+test storage::store::tests::critical_storage_symlinks_are_rejected_before_opening_the_target ... ok
+test storage::store::tests::deleting_a_record_releases_its_path_but_never_reuses_a_live_id ... ok
+test storage::store::tests::deleting_the_highest_id_does_not_reuse_it_after_reopen ... ok
+test storage::store::tests::deletion_rejects_an_external_storage_lock_and_succeeds_after_release ... ok
+test storage::store::tests::directory_and_filename_filters_match_both_retrieval_collections ... ok
+test storage::store::tests::directory_collection_preserves_membership_after_reopen_and_replacement ... ok
+test storage::store::tests::dirty_optimize_failure_preserves_marker_and_retries_after_reopen ... ok
+test storage::store::tests::e2_real_index_vector_equivalence ... ignored, manual real-index vector equivalence
+test storage::store::tests::failed_files_retain_queryable_paths_and_directory_ownership ... ok
+test storage::store::tests::failed_write_invalidates_storage_trust_before_running ... ok
+test storage::store::tests::file_id_reservations_survive_reopen_and_rebuilds_are_independent ... ok
+test storage::store::tests::finalization_builds_every_model_index_in_reopened_flush_only_storage ... ok
+test storage::store::tests::finalization_preserves_replacements_and_deletions_after_reopen ... ok
+test storage::store::tests::finalize_reports_per_stage_optimize_telemetry ... ok
+test storage::store::tests::forced_fresh_index_maintenance_bypasses_machine_lease ... ok
+test storage::store::tests::fragment_optimize_allows_concurrent_writes_and_queries ... ok
+test storage::store::tests::fragment_optimize_failure_preserves_marker_and_retries_after_reopen ... ok
+test storage::store::tests::fragment_optimize_releases_the_store_state_lock_for_readers ... ok
+test storage::store::tests::gc_action_selection_covers_seal_build_evacuate_consolidate_and_drop ... ok
+test storage::store::tests::gc_kill_during_maintenance_child ... ok
+test storage::store::tests::gc_kill_during_maintenance_reopens_and_settles ... [ WARN 2026-12-24 00:26:37 140563043055296 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpbVYBXB/storage/files/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-24 00:26:37 140563043055296 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpbVYBXB/storage/fragments_438e/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-24 00:26:37 140563043055296 segment.cc:5717] Index file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpbVYBXB/storage/fragments_438e/0/embedding.index.3.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-24 00:26:38 140563043055296 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpbVYBXB/storage/entities/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+ok
+test storage::store::tests::gc_lease_child_holds_the_file_lock ... ok
+test storage::store::tests::gc_lease_is_exclusive_across_processes ... ok
+test storage::store::tests::gc_native_consolidation_merges_small_segments ... ZG-GC cand seg=0 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC cand seg=1 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC cand seg=2 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC compact segments=3 live_docs=3 output_target=10
+ok
+test storage::store::tests::gc_pending_marker_reopens_and_settles_without_losing_rows ... ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+ok
+test storage::store::tests::gc_policy_uses_persisted_config_or_native_legacy_cap ... ok
+test storage::store::tests::gc_seal_and_evacuate_preserve_queries_and_drop_dead_segments ... ZG-GC cand seg=0 phys=1 live=0 g=1.000 eff=inf
+ZG-GC cand seg=1 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC compact segments=1 live_docs=1 output_target=10
+ZG-GC drop seg=0
+ok
+test storage::store::tests::handle_keeps_collection_alive_across_close ... ok
+test storage::store::tests::initializes_schema_only_in_empty_storage ... ok
+test storage::store::tests::invalid_file_states_and_owners_leave_storage_unchanged ... ok
+test storage::store::tests::iterator_reads_wait_for_native_optimize ... ok
+test storage::store::tests::legacy_native_segment_caps_survive_open_without_manifest_config ... ok
+test storage::store::tests::maintenance_lease_is_exclusive_and_released ... ok
+test storage::store::tests::missing_or_malformed_collections_are_not_recreated ... ok
+test storage::store::tests::model_set_changes_require_rebuild_and_order_does_not ... ok
+test storage::store::tests::model_tables_partition_fragments_and_failed_files_clear_every_partition ... ok
+test storage::store::tests::native_path_schema_requires_rebuild_without_mutating_collections ... ok
+test storage::store::tests::native_query_and_write_during_optimize_on_pinned_zvec ... ignored, waived: zvec 0.8.1 native direct handle maintenance can SIGABRT; the product path is serialized by the engine gate; see GC-TEST-COVERAGE.md
+test storage::store::tests::no_action_passes_settle_without_machine_lease ... ok
+test storage::store::tests::no_deadlock_finalize_reads_writes_close ... ok
+test storage::store::tests::parallel_optimization_joins_every_collection_after_success_or_failure ... ok
+test storage::store::tests::partial_optimization_is_retried_on_the_same_store_and_after_reopening ... ok
+test storage::store::tests::persists_filters_and_replaces_complete_files ... ok
+test storage::store::tests::persists_zero_cosine_vector_without_failing_its_file ... ok
+test storage::store::tests::query_attributes_follow_replacement_failure_deletion_and_reopen ... ok
+test storage::store::tests::read_write_session_opens_entity_and_fragment_collections_lazily ... ok
+test storage::store::tests::rejects_corrupt_embedding_limits_before_opening_native_storage ... ok
+test storage::store::tests::rejects_existing_collections_without_schema_before_opening_them ... ok
+test storage::store::tests::rejects_invalid_writes_without_poisoning_storage ... ok
+test storage::store::tests::relocated_storage_preserves_identity_and_updates_only_the_snapshot ... ok
+test storage::store::tests::reopened_readers_detect_non_unicode_names_without_loading_the_allocation_cache ... ok
+test storage::store::tests::reusable_rows_are_hidden_until_the_indexed_completion_marker_is_published ... ok
+test storage::store::tests::reusable_vectors_are_scoped_to_their_owning_file ... ok
+test storage::store::tests::scalar_optimize_allows_concurrent_writes_and_queries ... ignored, waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md
+test storage::store::tests::scalar_optimize_failure_retries_after_reopen ... ok
+test storage::store::tests::scalar_optimize_generation_change_preserves_marker ... ignored, waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md
+test storage::store::tests::scalar_optimize_releases_the_store_state_lock_for_readers ... ignored, waived: zvec 0.8.1 native handle maintenance rejects readers/writers; engine gate is covered by iterator_reads_wait_for_native_optimize; see GC-TEST-COVERAGE.md
+test storage::store::tests::store_state_lock_wait_telemetry_is_recorded_and_resettable ... ok
+test storage::store::tests::stored_model_info_preserves_metadata_and_only_checks_index_fields ... ok
+test storage::store::tests::writes_fragments_across_native_batch_boundaries ... ok
+test storage::types::tests::storage_options_keep_mode_and_path_together ... ok
+test storage::zvec::tests::checksum_failure_carries_a_rebuild_instruction ... ok
+test storage::zvec::tests::corruption_classification_is_specific ... ok
+test storage::zvec::tests::dictionary_directory_requires_both_files ... ok
+test storage::zvec::tests::dictionary_resolution_prefers_environment_then_home_then_executable ... ok
+test storage::zvec::tests::missing_optional_dictionary_uses_embedded_native_defaults ... ok
+test storage::zvec::tests::persisted_dictionary_path_is_read_and_validated ... ok
+test storage::zvec::tests::persisted_dictionary_uses_highest_manifest_and_json_escapes ... ok
+test storage::zvec::tests::unrelated_storage_failure_is_unchanged ... ok
+test storage::zvec::tests::unusable_index_recognises_every_native_open_failure_shape ... ok
+
+test result: ok. 200 passed; 0 failed; 8 ignored; 0 measured; 735 filtered out; finished in 89.89s
+

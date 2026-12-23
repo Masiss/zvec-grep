@@ -60,17 +60,97 @@ enum RankContentRecord<'a> {
     Image(ImageContent),
 }
 
-/// Borrows unescaped JSON strings; escaped strings fall back to ownership.
+/// Borrows unescaped JSON strings; escaped strings retain only the compact
+/// validation summary needed for fragment checks, never the content bytes.
 enum RankText<'a> {
     Borrowed(&'a str),
-    Owned(String),
+    Summarized(RankTextSummary),
+}
+
+#[derive(Debug)]
+struct RankTextSummary {
+    len: usize,
+    has_value: bool,
+    /// Bits set at UTF-8 continuation byte offsets (only allocated when the
+    /// decoded content is not ASCII).
+    continuation: Vec<u64>,
+}
+
+impl RankTextSummary {
+    fn from_str(value: &str) -> Self {
+        let bytes = value.as_bytes();
+        let mut continuation = Vec::new();
+        if !value.is_ascii() {
+            continuation.resize(bytes.len().div_ceil(64), 0);
+            for (offset, byte) in bytes.iter().enumerate() {
+                if byte & 0xC0 == 0x80 {
+                    continuation[offset / 64] |= 1u64 << (offset % 64);
+                }
+            }
+        }
+        Self {
+            len: bytes.len(),
+            has_value: !value.trim().is_empty(),
+            continuation,
+        }
+    }
+
+    fn is_boundary(&self, offset: usize) -> bool {
+        offset <= self.len
+            && self
+                .continuation
+                .get(offset / 64)
+                .is_none_or(|word| word & (1u64 << (offset % 64)) == 0)
+    }
+
+    fn validate_content_and_fragments(&self, fragments: &[EntityFragment]) -> EngineResult<()> {
+        if !self.has_value || fragments.is_empty() {
+            return Err(EngineError::invalid_argument(
+                "entity requires content and at least one fragment",
+            ));
+        }
+        for fragment in fragments {
+            match fragment.range {
+                Range::Full => {}
+                Range::Byte(range) => {
+                    let start = usize::try_from(range.start_offset()).map_err(|_| {
+                        EngineError::invalid_argument(
+                            "fragment start offset exceeds platform limits",
+                        )
+                    })?;
+                    let end = usize::try_from(range.end_offset()).map_err(|_| {
+                        EngineError::invalid_argument("fragment end offset exceeds platform limits")
+                    })?;
+                    if !self.is_boundary(start) || !self.is_boundary(end) || start > end {
+                        return Err(EngineError::invalid_argument(format!(
+                            "cannot read text range {start}..{end}: offsets must be ordered, within the decoded source ({} bytes), and on UTF-8 character boundaries",
+                            self.len
+                        )));
+                    }
+                    if start == end {
+                        return Err(EngineError::invalid_argument(
+                            "fragment byte range must not be empty",
+                        ));
+                    }
+                }
+                Range::Text(_) => {
+                    return Err(EngineError::invalid_argument(
+                        "fragments use Full or entity-relative byte ranges for text and code; images require Full",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 impl RankText<'_> {
-    fn as_str(&self) -> &str {
+    fn validate(&self, fragments: &[EntityFragment]) -> EngineResult<()> {
         match self {
-            Self::Borrowed(value) => value,
-            Self::Owned(value) => value,
+            Self::Borrowed(text) => {
+                Entity::validate_content_and_fragments(EntityContentRef::Text(text), fragments)
+            }
+            Self::Summarized(summary) => summary.validate_content_and_fragments(fragments),
         }
     }
 }
@@ -94,11 +174,11 @@ impl<'de: 'a, 'a> Deserialize<'de> for RankText<'a> {
             }
 
             fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
-                Ok(RankText::Owned(value.to_owned()))
+                Ok(RankText::Summarized(RankTextSummary::from_str(value)))
             }
 
             fn visit_string<E: serde::de::Error>(self, value: String) -> Result<Self::Value, E> {
-                Ok(RankText::Owned(value))
+                Ok(RankText::Summarized(RankTextSummary::from_str(&value)))
             }
         }
 
@@ -135,12 +215,14 @@ fn assemble_rank_record(
             })
         })
         .collect::<EngineResult<Vec<_>>>()?;
-    let content = match content {
-        RankContentRecord::Text(text) => EntityContentRef::Text(text.as_str()),
-        RankContentRecord::Code(text) => EntityContentRef::Code(text.as_str()),
-        RankContentRecord::Image(_) => EntityContentRef::Image,
-    };
-    Entity::validate_content_and_fragments(content, &fragments)?;
+    match content {
+        RankContentRecord::Text(text) | RankContentRecord::Code(text) => {
+            text.validate(&fragments)?;
+        }
+        RankContentRecord::Image(_) => {
+            Entity::validate_content_and_fragments(EntityContentRef::Image, &fragments)?;
+        }
+    }
     Ok(RankEntityRecord {
         id: EntityId::from_string(id),
         file_id: FileId::new(file_id),

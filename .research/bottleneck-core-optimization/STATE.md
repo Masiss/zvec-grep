@@ -6,7 +6,16 @@
 
 Stage 1 only: detect and eliminate significant performance bottlenecks in the ZVEC-GREP core query/indexing execution pipeline. No public contract, persisted format, extraction granularity, ranking semantics, default model, production index, merge, push, or release change. Research branch/worktree: `/home/masis/src/zvec-grep-perf-open-20261220` (`research/bottleneck-core-optimization-20261223` at `9ff5f951`, based on main `da31f436`). Preserve main's newer guidance and uncommitted work.
 
-## Latest work package (2026-12-24 early): freshness scan policy prefilter
+## Latest work package (2026-12-24 early): rank content summary
+
+- `RankText` escaped-string fallback no longer retains a content-sized `String`;
+  stores compact UTF-8/fragment validation summary with exact error parity.
+- Codec tests 9 pass (offset parity matrix), storage tests 200 pass/8 ignored,
+  clippy no changed-code warnings. No timing claim (canonical memory gate).
+- Evidence: `findings/rank-content-summary-20261223.md`,
+  `receipts/rank-content-summary-20261223/`.
+
+## Previous work package (2026-12-24 early): freshness scan policy prefilter
 
 - Implemented conservative ignore-rule prefilters (`file_selection/prefilter.rs`),
   empty-glob fast path, and the scanner `includes_file_in_directory` hook.

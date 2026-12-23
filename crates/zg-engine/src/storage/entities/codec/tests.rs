@@ -308,3 +308,30 @@ fn rejects_corrupt_identities_images_and_ranges() {
     }
     assert!(decode_entity("not JSON", None).is_err());
 }
+
+#[test]
+fn rank_projection_summary_matches_full_utf8_validation_for_escaped_text() {
+    let content = Content::Text("line1\n\"quoted\"\t中文".into());
+    let entity = make_entity(FileId::new(7), content, Range::Full, None, &[Range::Full]);
+    let encoded = encode_entity(&entity).expect("encode entity");
+    let base: Value = serde_json::from_str(&encoded).expect("JSON");
+    // Byte length is 20; offsets inside the three-byte characters are 14..16.
+    for start in [0u64, 1, 13, 14, 15, 16, 18, 20, u64::MAX] {
+        for end in [0u64, 1, 13, 14, 15, 16, 18, 20, u64::MAX] {
+            let mut record = base.clone();
+            record["fragments"][0]["range"] = json!({
+                "kind": "byte",
+                "start_offset": start,
+                "end_offset": end,
+            });
+            let encoded = record.to_string();
+            let full = decode_entity(&encoded, None)
+                .map(|_| ())
+                .map_err(|error| error.to_string());
+            let rank = decode_rank_entity(&encoded)
+                .map(|_| ())
+                .map_err(|error| error.to_string());
+            assert_eq!(rank, full, "start={start} end={end}");
+        }
+    }
+}
