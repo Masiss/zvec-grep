@@ -1,0 +1,37 @@
+timestamp=2026-12-23T19:32:59+07:00
+branch=research/bottleneck-core-optimization-20261223
+head=3fd595140d7277491affa441534845d61196b9ca
+candidate_commit=3fd595140d7277491affa441534845d61196b9ca
+canonical_manifest=ff4b572cd5e1af1469ce07810642cf4e2f6f66c5a5c2ff3f3ac07ef171ef2387  /home/masis/itc/Ricons/.zvec-grep/manifest.json
+candidate_sdk=ca6bbb043a9212400369e782344895772c3beb19641da517af42ed3c50ff0463  .tmp/build/round21-sdk/libzvec_c_api.so
+MemAvailable_kB=6507964
+
+free/df:
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       9.1Gi       4.3Gi       1.3Gi       3.8Gi       6.2Gi
+Swap:           23Gi       3.5Gi        20Gi
+Filesystem             Size  Used Avail Use% Mounted on
+/dev/mapper/cryptroot  460G  408G   51G  89% /
+
+PSI:
+some avg10=0.00 avg60=0.00 avg300=0.00 total=1444789578
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.00 total=102287351
+full avg10=0.00 avg60=0.00 avg300=0.00 total=96732988
+some avg10=0.17 avg60=0.39 avg300=0.42 total=1449349635
+full avg10=0.15 avg60=0.29 avg300=0.34 total=1282811797
+
+E2E harness requirement:
+37:case "$bin" in
+38:  "$R"/.tmp/build/cargo-target/release/deps/runtime_starvation-*) ;;
+42:manifest_sha=$(sha256sum "$INDEX/manifest.json" | awk '{print $1}')
+43:[[ "$manifest_sha" == "ff4b572cd5e1af1469ce07810642cf4e2f6f66c5a5c2ff3f3ac07ef171ef2387" ]] || { echo "canonical manifest changed from frozen Ricons state" >&2; exit 2; }
+122:  echo "refusing to overlap an existing runtime_starvation query" >&2
+136:printf '%s\n' 96bc046120afd2a930d4f86c63d3edd1f0f7b98cbb7e14dfe8b2e80023dd152e > "$OUT/expected-test-binary.sha256"
+138:[[ "$actual_bin_sha" == "$(cat "$OUT/expected-test-binary.sha256")" ]] || { echo "unexpected runtime test binary identity" >&2; exit 2; }
+141:printf '%s  %s\n' "$manifest_sha" "$INDEX/manifest.json" > "$OUT/canonical-manifest.sha256"
+172:  echo "refusing to overlap an existing runtime_starvation query" >&2
+
+existing release integration binaries:
+runtime_starvation-991014f9fba93d46 29523136 bytes
+runtime_starvation-991014f9fba93d46.d 493 bytes
