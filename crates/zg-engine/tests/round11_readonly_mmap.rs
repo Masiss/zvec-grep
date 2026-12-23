@@ -17,7 +17,7 @@ use support::{EmbeddingServer, configure_remote_model, index_options};
 use zg_engine::{ZvecGrep, api::context::ContextOptions};
 use zvec_rust::{
     Collection, CollectionOptions, CollectionSchema, DataType, Doc, FieldSchema, IndexParams,
-    MetricType, SearchQuery, initialize,
+    MetricType, QuantizeType, SearchQuery, initialize,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -333,14 +333,27 @@ fn hnsw_readonly_open_query_close_preserves_index_contents() -> TestResult {
     let root = temporary.path().join("hnsw-collection");
     initialize(None)?;
 
+    let layout =
+        std::env::var("ZG_RESEARCH_HNSW_LAYOUT").unwrap_or_else(|_| "turbo-fp32".to_owned());
+    let index_params = match layout.as_str() {
+        "turbo-fp32" => IndexParams::hnsw(MetricType::Cosine, 16, 100)?,
+        "legacy-rotated-int8" => {
+            let mut params =
+                IndexParams::hnsw_with_quantize(MetricType::Cosine, 16, 100, QuantizeType::Int8)?;
+            params.set_quantizer_enable_rotate(true)?;
+            params
+        }
+        other => {
+            return Err(std::io::Error::other(format!(
+                "unsupported research HNSW layout {other:?}"
+            ))
+            .into());
+        }
+    };
+    eprintln!("HNSW_LAYOUT={layout}");
     let schema = CollectionSchema::builder("round14_hnsw_readonly")
         .add_field(FieldSchema::new("id", DataType::String, false, 0)?)
-        .add_vector_field(
-            "embedding",
-            DataType::VectorFp32,
-            4,
-            IndexParams::hnsw(MetricType::Cosine, 16, 100)?,
-        )
+        .add_vector_field("embedding", DataType::VectorFp32, 4, index_params)
         .build()?;
     let root_text = root.to_string_lossy();
     let writer = Collection::create_and_open(&root_text, &schema, None)?;
