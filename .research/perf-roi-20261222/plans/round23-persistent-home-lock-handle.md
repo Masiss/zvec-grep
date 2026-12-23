@@ -1,6 +1,6 @@
 # Round23 candidate plan — persistent home-lock descriptor
 
-**Status:** hypothesis only; no implementation or measurement yet. The 100-ms interval is NO-GO. This candidate preserves the 50-ms poll cadence.
+**Status:** one synthetic screening run completed; candidate not accepted. The 100-ms interval is NO-GO. This candidate preserved the 50-ms poll cadence, removed lock-path opens, but exposed a no-create/path-identity gap. Exact implementation patch is preserved under `receipts/round23-persistent-home-lock/`; source is restored.
 
 ## Question and basis
 
@@ -31,3 +31,13 @@ Candidate can be considered only if it materially reduces `openat` calls (target
 At the last preflight (2026-12-23 13:39+07), MemAvailable was 3.4 GiB; `qmd embed` was active (~688 MiB RSS), I/O PSI avg60 `some/full` was 0.71/0.56. This is below the task's 6-GiB memory floor and not a suitable compile window. Do not build now. Exact next authorized action after a fresh preflight meets the floor and shared I/O pressure subsides: implement this as a temporary candidate in the clean research worktree, build once, run the paired probe and focused tests, then restore the baseline if the decision rule fails. No canonical data access.
 
 Current main source worktree is clean at branch `research/perf-roi-20261222`, HEAD `d8a65138`.
+
+
+## Screening outcome (2026-12-23)
+
+Candidate removal of per-pass `.zvec-grep` `openat` was observed (456 baseline vs 0 candidate over ~3 s), while `statx` stayed similar and `flock` doubled (456 to 896) due explicit unlock. Three lock-probe tests and 19 read-session tests passed (2 ignored). The candidate retained eight additional FDs and showed no reliable latency benefit (five waits median 15.26 ms vs 33.76 ms baseline under different host load). Do not accept yet: its handle constructor uses `open_lock_file` (which creates path/directories), unlike the existing non-creating reaper check; an open-time unlink/replacement race could create a different lock inode. Next implementation, only if pursued, must use a no-create open and remove the Unix production dead-code warning. Raw result: `findings/round23-persistent-home-lock.md`.
+
+
+## Disposition
+
+No-go for default promotion and no planned requalification. The single synthetic run removed lock-path `openat` but showed no coarse CPU-tick reduction and doubled `flock` calls; it also adds one FD per resident session and its constructor has a create-enabled path. Only revisit if representative workload evidence identifies lock-path open overhead as material. The next independent lane is cache-residency scaling (Round24), not a repair of this candidate.
