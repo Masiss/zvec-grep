@@ -1,0 +1,31 @@
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.20s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 23 tests
+test file_selection::policy::prefilter_tests::default_ignore_prefilter_never_rejects_a_real_match ... ok
+test file_selection::policy::prefilter_tests::literal_prefilter_never_rejects_a_real_match ... ok
+test file_selection::tests::adversarial_globs_are_bounded_and_do_not_use_backtracking_regex ... ok
+test file_selection::tests::explicit_globs_override_ignores_but_scope_cannot_bypass_excluded_parents ... ok
+test file_selection::tests::explicit_ignore_files_below_regular_files_are_rejected ... ok
+test file_selection::tests::external_ignore_aliases_match_canonical_change_events ... ok
+test file_selection::tests::filename_formats_intersect_globs_and_preserve_scan_boundaries ... ok
+test file_selection::tests::fixed_index_and_its_symlink_aliases_are_never_source_files ... ok
+test file_selection::tests::format_filtered_file_symlinks_do_not_fail_directory_policy_checks ... ok
+test file_selection::tests::ignore_control_changes_invalidate_rules_even_when_not_selected ... ok
+test file_selection::tests::ignore_symlinks_watch_alias_and_target_and_refresh_after_retargeting ... ok
+test file_selection::tests::invalid_explicit_ignore_files_are_rejected_even_with_whitelist_globs ... ok
+test file_selection::tests::large_ignore_files_fail_explicitly_instead_of_unbounded_compilation ... ok
+test file_selection::tests::missing_explicit_ignore_files_are_skipped_and_reloaded ... ok
+test file_selection::tests::nested_git_switch_prunes_directory_and_file_markers_including_incremental_scopes ... ok
+test file_selection::tests::nested_ignore_symlinks_are_controls_without_following_source_symlinks ... ok
+test file_selection::tests::nested_repositories_are_selected_and_metadata_is_never_scanned ... ok
+test file_selection::tests::observed_directory_entries_preserve_ignore_rules_and_symlink_controls ... ok
+test file_selection::tests::reconciliation_refreshes_ignore_rules_after_a_missed_deletion_event ... ok
+test file_selection::tests::repository_marker_changes_reconcile_membership_without_affecting_workspace_root ... ok
+test file_selection::tests::results_directories_are_ignored_by_default_scan_policy ... ok
+test file_selection::tests::saved_ignore_files_preserve_internal_external_precedence ... ok
+test file_selection::tests::scan_and_query_use_identical_ordered_path_rules ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 919 filtered out; finished in 0.28s
+

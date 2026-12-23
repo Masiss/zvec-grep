@@ -1,0 +1,51 @@
+   Compiling log v0.4.34
+   Compiling futures-util v0.3.34
+   Compiling mio v1.2.2
+   Compiling rustix v1.1.4
+   Compiling tokio v1.53.1
+   Compiling serde_core v1.0.229
+   Compiling tracing-core v0.1.36
+   Compiling tokio-util v0.7.19
+   Compiling tempfile v3.27.0
+   Compiling thiserror v2.0.20
+   Compiling serde v1.0.229
+   Compiling notify v8.2.0
+   Compiling tracing v0.1.44
+   Compiling zg-host-native v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-host-native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.38s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_host_native-d24e4ec02b3bf4fe)
+
+running 30 tests
+test change_set::tests::compacts_event_storms_to_parent_directory_scans ... ok
+test change_set::tests::deleted_prefix_covers_descendant_changes ... ok
+test change_set::tests::full_rescan_supersedes_scoped_changes ... ok
+test change_set::tests::last_event_wins_for_the_same_directory_path ... ok
+test change_set::tests::last_event_wins_for_the_same_file_path ... ok
+test scanner::tests::discovery_without_fingerprints_preserves_compared_metadata ... ok
+test scanner::tests::source_snapshot_rejects_a_replaced_path_even_with_matching_size_and_time ... ok
+test scanner::tests::source_snapshot_rejects_changed_metadata_and_incorrect_byte_lengths ... ok
+test watcher::tests::a_dynamically_discovered_marker_keeps_only_the_rejected_directory_watch ... ok
+test watcher::tests::access_events_do_not_displace_changes_or_report_overflow ... ok
+test watcher::tests::actionable_events_still_report_raw_queue_overflow ... ok
+test watcher::tests::alias_snapshots_detect_intermediate_retargets_without_timestamp_changes ... ok
+test watcher::tests::canonical_directory_events_and_rename_sources_use_the_discovered_alias ... ok
+test watcher::tests::excluded_symlink_loops_do_not_block_registration_or_event_normalization ... ok
+test watcher::tests::external_control_changes_invalidate_policy_before_normal_filtering ... ok
+test watcher::tests::flush::failed_initial_registration_recovers_in_the_background ... ok
+test watcher::tests::flush::pending_flush_drains_delivered_events_without_promoting_them_to_rescan ... ok
+test watcher::tests::flush::pending_flush_preserves_overflow_and_backend_failure_reconciliation ... ok
+test watcher::tests::flush::reconciliation_barrier_reports_registration_failure_until_recovery ... ok
+test watcher::tests::ordinary_file_creation_does_not_reenumerate_all_watch_directories ... ok
+test watcher::tests::raw_queue_preserves_rescan_flags_and_backend_errors ... ok
+test watcher::tests::removed_or_renamed_sources_are_not_lost_to_current_selection_rules ... ok
+test watcher::tests::replacement_directories_discard_cached_ignore_rules_before_matching ... ok
+test watcher::tests::selected_symlink_loops_fail_only_when_following_is_enabled ... ok
+test watcher::tests::symlink_control_events_precede_ordinary_exclusion_rules ... ok
+test watcher::tests::unknown_events_discard_cached_rules_before_reconciliation ... ok
+test watcher::tests::watch_registration_prunes_excluded_trees_and_preserves_external_controls ... ok
+test watcher::tests::watch_registration_rejects_unreadable_subdirectories ... ok
+test watcher::tests::watcher_observer_is_default_off_and_receives_events_when_configured ... ok
+test watcher::tests::watcher_recovery_uses_node_backoff_schedule ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

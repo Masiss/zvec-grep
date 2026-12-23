@@ -1,0 +1,12 @@
+
+running 1 test
+test pipelines::indexing::freshness_probe::tests::measure_canonical_freshness_probe ... ZG_FRESHNESS_BREAKDOWN run=1 files=45139 discover_us=1784321 digest_us=50417 digest_files=45139 includes_n=52725 includes_us=350869 descend_n=0 descend_us=0 scan_descend_us=66876 note_us=14857
+ZG_FRESHNESS_BREAKDOWN run=2 files=45139 discover_us=613117 digest_us=24663 digest_files=45139 includes_n=105450 includes_us=591055 descend_n=0 descend_us=0 scan_descend_us=83682 note_us=26470
+ZG_FRESHNESS_BREAKDOWN run=3 files=45139 discover_us=427188 digest_us=24303 digest_files=45139 includes_n=158175 includes_us=780236 descend_n=0 descend_us=0 scan_descend_us=95395 note_us=33763
+ZG_FRESHNESS_PROBE run=1 elapsed_us=496443 result=unchanged
+ZG_FRESHNESS_PROBE run=2 elapsed_us=480461 result=unchanged
+ZG_FRESHNESS_PROBE run=3 elapsed_us=507719 result=unchanged
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 940 filtered out; finished in 4.44s
+

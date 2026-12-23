@@ -1,0 +1,7 @@
+2026-12-24T00:17:16+07:00
+ 00:17:16 up 3 days, 11:44,  1 user,  load average: 5.48, 5.38, 5.37
+               total        used        free      shared  buff/cache   available
+Mem:     16435544064  9520533504  2896297984  1142820864  5519765504  6915010560
+Swap:    25397551104  8887119872 16510431232
+some avg10=0.00 avg60=0.01 avg300=0.10 total=129642280
+full avg10=0.00 avg60=0.01 avg300=0.10 total=122713852

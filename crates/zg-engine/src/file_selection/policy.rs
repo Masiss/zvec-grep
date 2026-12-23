@@ -6,13 +6,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use ignore::{
-    Match,
-    gitignore::{Gitignore, GitignoreBuilder},
-};
+use ignore::{Match, gitignore::GitignoreBuilder};
 use zg_host_native::{HostError, PathPolicy, RootSpec};
 
-use super::GlobMatcher;
+use super::{GlobMatcher, IgnoreMatcher, IgnorePrefilter};
 use crate::{
     EngineError, EngineResult,
     domain::{FileFormat, ScanRules},
@@ -35,18 +32,18 @@ pub(crate) struct ScanPolicy {
     options: ScanRules,
     ignore_files: Vec<PathBuf>,
     matcher: GlobMatcher,
-    defaults: Gitignore,
+    defaults: IgnoreMatcher,
     control_paths: Mutex<Vec<PathBuf>>,
     cache: Mutex<IgnoreCache>,
     selected_directories: Mutex<HashMap<PathBuf, bool>>,
-    ignore_chains: Mutex<HashMap<PathBuf, Arc<Vec<Arc<Gitignore>>>>>,
+    ignore_chains: Mutex<HashMap<PathBuf, Arc<Vec<Arc<IgnoreMatcher>>>>>,
     observed_ignore_files: Mutex<HashMap<PathBuf, u8>>,
     repositories: Mutex<HashMap<PathBuf, bool>>,
 }
 
 #[derive(Debug, Default)]
 struct IgnoreCache {
-    entries: HashMap<PathBuf, Arc<Gitignore>>,
+    entries: HashMap<PathBuf, Arc<IgnoreMatcher>>,
     source_bytes: usize,
 }
 
@@ -72,16 +69,20 @@ impl ScanPolicy {
             .map(|path| control_alias(path))
             .collect::<Vec<_>>();
         let mut defaults = GitignoreBuilder::new(root);
+        let mut default_prefilter = IgnorePrefilter::default();
         if exclude_defaults {
             for name in DEFAULT_IGNORED_DIRECTORY_NAMES {
+                let line = format!("{name}/");
                 defaults
-                    .add_line(None, &format!("{name}/"))
+                    .add_line(None, &line)
                     .map_err(|error| ignore_error(&error))?;
+                default_prefilter.add_line(&line);
             }
             for pattern in DEFAULT_IGNORED_FILE_PATTERNS {
                 defaults
                     .add_line(None, pattern)
                     .map_err(|error| ignore_error(&error))?;
+                default_prefilter.add_line(pattern);
             }
         }
         let control_paths = control_paths(root, options.use_default_ignores(), &ignore_files);
@@ -92,7 +93,10 @@ impl ScanPolicy {
             options: options.clone(),
             ignore_files,
             matcher,
-            defaults: defaults.build().map_err(|error| ignore_error(&error))?,
+            defaults: IgnoreMatcher::new(
+                defaults.build().map_err(|error| ignore_error(&error))?,
+                default_prefilter,
+            ),
             control_paths: Mutex::new(control_paths),
             cache: Mutex::new(IgnoreCache::default()),
             selected_directories: Mutex::new(HashMap::new()),
@@ -206,8 +210,8 @@ impl ScanPolicy {
                 continue;
             }
             match rules.matched(absolute, directory) {
-                Match::Ignore(_) => return Ok(false),
-                Match::Whitelist(_) => return Ok(true),
+                Match::Ignore(()) => return Ok(false),
+                Match::Whitelist(()) => return Ok(true),
                 Match::None => {}
             }
         }
@@ -215,8 +219,8 @@ impl ScanPolicy {
             let parent = absolute.parent().unwrap_or(&self.root);
             for rules in self.ignore_chain(parent)?.iter() {
                 match rules.matched(absolute, directory) {
-                    Match::Ignore(_) => return Ok(false),
-                    Match::Whitelist(_) => return Ok(true),
+                    Match::Ignore(()) => return Ok(false),
+                    Match::Whitelist(()) => return Ok(true),
                     Match::None => {}
                 }
             }
@@ -243,7 +247,7 @@ impl ScanPolicy {
         mask & (1 << index) != 0
     }
 
-    fn ignore_chain(&self, parent: &Path) -> Result<Arc<Vec<Arc<Gitignore>>>, HostError> {
+    fn ignore_chain(&self, parent: &Path) -> Result<Arc<Vec<Arc<IgnoreMatcher>>>, HostError> {
         if let Some(chain) = crate::utils::lock_mutex(&self.ignore_chains)
             .get(parent)
             .cloned()
@@ -324,7 +328,7 @@ impl ScanPolicy {
         Ok(())
     }
 
-    fn rules(&self, path: &Path, explicit: bool) -> Result<Arc<Gitignore>, HostError> {
+    fn rules(&self, path: &Path, explicit: bool) -> Result<Arc<IgnoreMatcher>, HostError> {
         if let Some(value) = crate::utils::lock_mutex(&self.cache)
             .entries
             .get(path)
@@ -338,6 +342,7 @@ impl ScanPolicy {
             path.parent().unwrap_or(&self.root)
         };
         let mut builder = GitignoreBuilder::new(base);
+        let mut prefilter = IgnorePrefilter::default();
         let mut source_bytes = 0;
         let mut exists = false;
         match File::open(path) {
@@ -370,6 +375,7 @@ impl ScanPolicy {
                                 path.display()
                             ))
                         })?;
+                    prefilter.add_line(line);
                 }
             }
             Err(error) if error.kind() == ErrorKind::NotFound => {
@@ -385,9 +391,15 @@ impl ScanPolicy {
                 ));
             }
         }
-        let value = Arc::new(builder.build().map_err(|error| {
-            HostError::invalid_argument(format!("invalid ignore file {}: {error}", path.display()))
-        })?);
+        let value = Arc::new(IgnoreMatcher::new(
+            builder.build().map_err(|error| {
+                HostError::invalid_argument(format!(
+                    "invalid ignore file {}: {error}",
+                    path.display()
+                ))
+            })?,
+            prefilter,
+        ));
         if exists && std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink()) {
             let mut controls = crate::utils::lock_mutex(&self.control_paths);
             for path in std::iter::once(control_alias(path)).chain(std::fs::canonicalize(path).ok())
@@ -422,6 +434,32 @@ impl ScanPolicy {
 impl PathPolicy for ScanPolicy {
     fn includes_file(&self, absolute_path: &Path) -> Result<bool, HostError> {
         self.selected(absolute_path, false)
+    }
+
+    fn includes_file_in_directory(
+        &self,
+        directory: &Path,
+        absolute_path: &Path,
+    ) -> Result<bool, HostError> {
+        // The scanner has already entered `directory` through
+        // `can_descend_for_scan`, so ancestor selection and the directory cache
+        // lookup can be skipped for ordinary direct children. Keep the full
+        // check for links and non-child callers.
+        if self.options.follow_symlinks()
+            || absolute_path.parent() != Some(directory)
+            || !directory.starts_with(&self.root)
+        {
+            return self.includes_file(absolute_path);
+        }
+        if absolute_path.starts_with(&self.index_path)
+            || absolute_path.file_name().is_some_and(|name| {
+                name.to_str()
+                    .is_some_and(|name| matches!(name, ".git" | ".zvec-grep"))
+            })
+        {
+            return Ok(false);
+        }
+        self.selected_entry(absolute_path, false)
     }
 
     fn can_descend(&self, absolute_path: &Path) -> Result<bool, HostError> {
@@ -603,7 +641,7 @@ fn control_paths(root: &Path, use_default_ignores: bool, ignore_files: &[PathBuf
 fn ignore_error(error: &ignore::Error) -> EngineError {
     EngineError::invalid_argument(format!("invalid default ignore pattern: {error}"))
 }
-const DEFAULT_IGNORED_DIRECTORY_NAMES: [&str; 37] = [
+pub(super) const DEFAULT_IGNORED_DIRECTORY_NAMES: [&str; 37] = [
     "node_modules",
     "vendor",
     "thirdparty",
@@ -643,7 +681,7 @@ const DEFAULT_IGNORED_DIRECTORY_NAMES: [&str; 37] = [
     "results",
 ];
 
-const DEFAULT_IGNORED_FILE_PATTERNS: [&str; 23] = [
+pub(super) const DEFAULT_IGNORED_FILE_PATTERNS: [&str; 23] = [
     "*.lock",
     "*.lockb",
     "*-lock.json",

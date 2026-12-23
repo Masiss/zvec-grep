@@ -1,0 +1,63 @@
+    Checking tokio v1.53.1
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+    Checking zg-zvec-fp16 v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-zvec-fp16)
+   Compiling zg-engine-macros v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine/macros)
+    Checking tokio-util v0.7.19
+    Checking hyper v1.11.0
+    Checking zg-host-native v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-host-native)
+    Checking hyper-util v0.1.20
+    Checking tower v0.5.3
+error: docs for function returning `Result` missing `# Errors` section
+  --> crates/zg-host-native/src/api.rs:45:5
+   |
+45 |     fn can_descend_for_scan(&self, absolute_path: &Path) -> Result<bool, HostError> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#missing_errors_doc
+   = note: `-D clippy::missing-errors-doc` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::missing_errors_doc)]`
+
+error: docs for function returning `Result` missing `# Errors` section
+  --> crates/zg-host-native/src/api.rs:51:5
+   |
+51 | /     fn note_directory_entries(
+52 | |         &self,
+53 | |         _directory: &Path,
+54 | |         _entries: &[std::fs::DirEntry],
+55 | |     ) -> Result<(), HostError> {
+   | |______________________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#missing_errors_doc
+
+error: this argument is passed by value, but not consumed in the function body
+  --> crates/zg-host-native/src/scanner/roots.rs:55:47
+   |
+55 | fn directory_identity_from_metadata(metadata: fs::Metadata) -> DirectoryIdentity {
+   |                                               ^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_pass_by_value
+   = note: `-D clippy::needless-pass-by-value` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::needless_pass_by_value)]`
+help: consider taking a reference instead
+   |
+55 | fn directory_identity_from_metadata(metadata: &fs::Metadata) -> DirectoryIdentity {
+   |                                               +
+
+error: this function has too many lines (122/100)
+   --> crates/zg-host-native/src/scanner/roots.rs:131:1
+    |
+131 | / pub(super) fn walk(
+132 | |     root: &RootSpec,
+133 | |     scope: &ScanScope,
+134 | |     current_path: &Path,
+...   |
+140 | |     include_source_fingerprint: bool,
+141 | | ) -> Result<(), HostError> {
+    | |__________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#too_many_lines
+    = note: `-D clippy::too-many-lines` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::too_many_lines)]`
+
+error: could not compile `zg-host-native` (lib) due to 4 previous errors
+warning: build failed, waiting for other jobs to finish...

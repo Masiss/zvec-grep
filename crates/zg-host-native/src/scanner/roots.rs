@@ -236,7 +236,9 @@ pub(super) fn walk(
         }
         if !is_file
             || root.max_depth.is_some_and(|maximum| depth + 1 > maximum)
-            || !root.policy.includes_file(&absolute_path)?
+            || !root
+                .policy
+                .includes_file_in_directory(current_path, &absolute_path)?
         {
             continue;
         }

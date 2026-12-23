@@ -2,9 +2,11 @@
 
 mod matcher;
 mod policy;
+mod prefilter;
 
 pub(crate) use matcher::GlobMatcher;
 pub(crate) use policy::ScanPolicy;
+use prefilter::{IgnoreMatcher, IgnorePrefilter};
 
 #[cfg(test)]
 mod tests;

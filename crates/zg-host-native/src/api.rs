@@ -19,6 +19,20 @@ pub trait PathPolicy: Send + Sync + fmt::Debug {
     /// Returns an error when selection rules cannot be evaluated.
     fn includes_file(&self, absolute_path: &Path) -> Result<bool, HostError>;
 
+    /// Whether a direct child file of an already-selected scan directory
+    /// belongs in discovery. The default preserves callers that only implement
+    /// `includes_file`; directory policies may reuse the parent decision.
+    ///
+    /// # Errors
+    /// Returns an error when selection rules cannot be evaluated.
+    fn includes_file_in_directory(
+        &self,
+        _directory: &Path,
+        absolute_path: &Path,
+    ) -> Result<bool, HostError> {
+        self.includes_file(absolute_path)
+    }
+
     /// Whether traversal or watch registration may enter a directory.
     ///
     /// # Errors

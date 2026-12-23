@@ -6,6 +6,19 @@
 
 Stage 1 only: detect and eliminate significant performance bottlenecks in the ZVEC-GREP core query/indexing execution pipeline. No public contract, persisted format, extraction granularity, ranking semantics, default model, production index, merge, push, or release change. Research branch/worktree: `/home/masis/src/zvec-grep-perf-open-20261220` (`research/bottleneck-core-optimization-20261223` at `9ff5f951`, based on main `da31f436`). Preserve main's newer guidance and uncommitted work.
 
+## Latest work package (2026-12-24 early): freshness scan policy prefilter
+
+- Implemented conservative ignore-rule prefilters (`file_selection/prefilter.rs`),
+  empty-glob fast path, and the scanner `includes_file_in_directory` hook.
+- Canonical read-only Wait freshness probe (45,139 discovered files, Unchanged):
+  instrumented policy overhead ~240 ms -> ~102 ms per walk (2.2-2.4x);
+  full probe ~480-507 ms -> ~395-408 ms under load 4.5-5.5 (directional).
+- Verification: engine lib 909 pass/33 ignored, file_selection 23 pass,
+  zg-host-native 30 pass, fmt clean, clippy no new warnings from changed code.
+- Evidence and caveats: `findings/freshness-scan-prefilter-20261223.md` and
+  `receipts/freshness-scan-prefilter-20261223/`. Metadata walk floor (~190 ms)
+  remains; canonical E2E gate still blocked at <3 GiB MemAvailable.
+
 ## Current bottleneck and findings (updated 2026-12-23 late night)
 
 - Candidate D (research commit): read-side `RwLock` in

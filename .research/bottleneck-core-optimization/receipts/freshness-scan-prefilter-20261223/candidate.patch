@@ -1,0 +1,766 @@
+diff --git a/crates/zg-engine/src/file_selection/matcher.rs b/crates/zg-engine/src/file_selection/matcher.rs
+index 7a1f7683..c458d86a 100644
+--- a/crates/zg-engine/src/file_selection/matcher.rs
++++ b/crates/zg-engine/src/file_selection/matcher.rs
+@@ -15,6 +15,7 @@ const MAX_TOTAL_GLOB_BYTES: usize = 1_048_576;
+ #[derive(Clone, Debug)]
+ pub(crate) struct GlobMatcher {
+     paths: Override,
++    empty: bool,
+ }
+ 
+ impl GlobMatcher {
+@@ -26,6 +27,7 @@ impl GlobMatcher {
+                 "glob rules exceed the rule count or total pattern size limit",
+             ));
+         }
++        let empty = rules.is_empty();
+         let mut builder = OverrideBuilder::new(root);
+         for rule in rules {
+             if rule.pattern.is_empty() || rule.pattern == "!" || rule.pattern.len() > MAX_GLOB_BYTES
+@@ -44,10 +46,14 @@ impl GlobMatcher {
+         }
+         Ok(Self {
+             paths: builder.build().map_err(|error| glob_error(&error))?,
++            empty,
+         })
+     }
+ 
+     pub(crate) fn path_match(&self, path: &Path, is_directory: bool) -> Match<()> {
++        if self.empty {
++            return Match::None;
++        }
+         self.paths.matched(path, is_directory).map(|_| ())
+     }
+ 
+diff --git a/crates/zg-engine/src/file_selection/mod.rs b/crates/zg-engine/src/file_selection/mod.rs
+index 4d1eaf42..62e4ac55 100644
+--- a/crates/zg-engine/src/file_selection/mod.rs
++++ b/crates/zg-engine/src/file_selection/mod.rs
+@@ -2,9 +2,11 @@
+ 
+ mod matcher;
+ mod policy;
++mod prefilter;
+ 
+ pub(crate) use matcher::GlobMatcher;
+ pub(crate) use policy::ScanPolicy;
++use prefilter::{IgnoreMatcher, IgnorePrefilter};
+ 
+ #[cfg(test)]
+ mod tests;
+diff --git a/crates/zg-engine/src/file_selection/policy.rs b/crates/zg-engine/src/file_selection/policy.rs
+index 1740f1c7..5c529c4d 100644
+--- a/crates/zg-engine/src/file_selection/policy.rs
++++ b/crates/zg-engine/src/file_selection/policy.rs
+@@ -6,13 +6,10 @@ use std::{
+     sync::{Arc, Mutex},
+ };
+ 
+-use ignore::{
+-    Match,
+-    gitignore::{Gitignore, GitignoreBuilder},
+-};
++use ignore::{Match, gitignore::GitignoreBuilder};
+ use zg_host_native::{HostError, PathPolicy, RootSpec};
+ 
+-use super::GlobMatcher;
++use super::{GlobMatcher, IgnoreMatcher, IgnorePrefilter};
+ use crate::{
+     EngineError, EngineResult,
+     domain::{FileFormat, ScanRules},
+@@ -35,18 +32,18 @@ pub(crate) struct ScanPolicy {
+     options: ScanRules,
+     ignore_files: Vec<PathBuf>,
+     matcher: GlobMatcher,
+-    defaults: Gitignore,
++    defaults: IgnoreMatcher,
+     control_paths: Mutex<Vec<PathBuf>>,
+     cache: Mutex<IgnoreCache>,
+     selected_directories: Mutex<HashMap<PathBuf, bool>>,
+-    ignore_chains: Mutex<HashMap<PathBuf, Arc<Vec<Arc<Gitignore>>>>>,
++    ignore_chains: Mutex<HashMap<PathBuf, Arc<Vec<Arc<IgnoreMatcher>>>>>,
+     observed_ignore_files: Mutex<HashMap<PathBuf, u8>>,
+     repositories: Mutex<HashMap<PathBuf, bool>>,
+ }
+ 
+ #[derive(Debug, Default)]
+ struct IgnoreCache {
+-    entries: HashMap<PathBuf, Arc<Gitignore>>,
++    entries: HashMap<PathBuf, Arc<IgnoreMatcher>>,
+     source_bytes: usize,
+ }
+ 
+@@ -72,16 +69,20 @@ impl ScanPolicy {
+             .map(|path| control_alias(path))
+             .collect::<Vec<_>>();
+         let mut defaults = GitignoreBuilder::new(root);
++        let mut default_prefilter = IgnorePrefilter::default();
+         if exclude_defaults {
+             for name in DEFAULT_IGNORED_DIRECTORY_NAMES {
++                let line = format!("{name}/");
+                 defaults
+-                    .add_line(None, &format!("{name}/"))
++                    .add_line(None, &line)
+                     .map_err(|error| ignore_error(&error))?;
++                default_prefilter.add_line(&line);
+             }
+             for pattern in DEFAULT_IGNORED_FILE_PATTERNS {
+                 defaults
+                     .add_line(None, pattern)
+                     .map_err(|error| ignore_error(&error))?;
++                default_prefilter.add_line(pattern);
+             }
+         }
+         let control_paths = control_paths(root, options.use_default_ignores(), &ignore_files);
+@@ -92,7 +93,10 @@ impl ScanPolicy {
+             options: options.clone(),
+             ignore_files,
+             matcher,
+-            defaults: defaults.build().map_err(|error| ignore_error(&error))?,
++            defaults: IgnoreMatcher::new(
++                defaults.build().map_err(|error| ignore_error(&error))?,
++                default_prefilter,
++            ),
+             control_paths: Mutex::new(control_paths),
+             cache: Mutex::new(IgnoreCache::default()),
+             selected_directories: Mutex::new(HashMap::new()),
+@@ -206,8 +210,8 @@ impl ScanPolicy {
+                 continue;
+             }
+             match rules.matched(absolute, directory) {
+-                Match::Ignore(_) => return Ok(false),
+-                Match::Whitelist(_) => return Ok(true),
++                Match::Ignore(()) => return Ok(false),
++                Match::Whitelist(()) => return Ok(true),
+                 Match::None => {}
+             }
+         }
+@@ -215,8 +219,8 @@ impl ScanPolicy {
+             let parent = absolute.parent().unwrap_or(&self.root);
+             for rules in self.ignore_chain(parent)?.iter() {
+                 match rules.matched(absolute, directory) {
+-                    Match::Ignore(_) => return Ok(false),
+-                    Match::Whitelist(_) => return Ok(true),
++                    Match::Ignore(()) => return Ok(false),
++                    Match::Whitelist(()) => return Ok(true),
+                     Match::None => {}
+                 }
+             }
+@@ -243,7 +247,7 @@ impl ScanPolicy {
+         mask & (1 << index) != 0
+     }
+ 
+-    fn ignore_chain(&self, parent: &Path) -> Result<Arc<Vec<Arc<Gitignore>>>, HostError> {
++    fn ignore_chain(&self, parent: &Path) -> Result<Arc<Vec<Arc<IgnoreMatcher>>>, HostError> {
+         if let Some(chain) = crate::utils::lock_mutex(&self.ignore_chains)
+             .get(parent)
+             .cloned()
+@@ -324,7 +328,7 @@ impl ScanPolicy {
+         Ok(())
+     }
+ 
+-    fn rules(&self, path: &Path, explicit: bool) -> Result<Arc<Gitignore>, HostError> {
++    fn rules(&self, path: &Path, explicit: bool) -> Result<Arc<IgnoreMatcher>, HostError> {
+         if let Some(value) = crate::utils::lock_mutex(&self.cache)
+             .entries
+             .get(path)
+@@ -338,6 +342,7 @@ impl ScanPolicy {
+             path.parent().unwrap_or(&self.root)
+         };
+         let mut builder = GitignoreBuilder::new(base);
++        let mut prefilter = IgnorePrefilter::default();
+         let mut source_bytes = 0;
+         let mut exists = false;
+         match File::open(path) {
+@@ -370,6 +375,7 @@ impl ScanPolicy {
+                                 path.display()
+                             ))
+                         })?;
++                    prefilter.add_line(line);
+                 }
+             }
+             Err(error) if error.kind() == ErrorKind::NotFound => {
+@@ -385,9 +391,15 @@ impl ScanPolicy {
+                 ));
+             }
+         }
+-        let value = Arc::new(builder.build().map_err(|error| {
+-            HostError::invalid_argument(format!("invalid ignore file {}: {error}", path.display()))
+-        })?);
++        let value = Arc::new(IgnoreMatcher::new(
++            builder.build().map_err(|error| {
++                HostError::invalid_argument(format!(
++                    "invalid ignore file {}: {error}",
++                    path.display()
++                ))
++            })?,
++            prefilter,
++        ));
+         if exists && std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink()) {
+             let mut controls = crate::utils::lock_mutex(&self.control_paths);
+             for path in std::iter::once(control_alias(path)).chain(std::fs::canonicalize(path).ok())
+@@ -424,6 +436,32 @@ impl PathPolicy for ScanPolicy {
+         self.selected(absolute_path, false)
+     }
+ 
++    fn includes_file_in_directory(
++        &self,
++        directory: &Path,
++        absolute_path: &Path,
++    ) -> Result<bool, HostError> {
++        // The scanner has already entered `directory` through
++        // `can_descend_for_scan`, so ancestor selection and the directory cache
++        // lookup can be skipped for ordinary direct children. Keep the full
++        // check for links and non-child callers.
++        if self.options.follow_symlinks()
++            || absolute_path.parent() != Some(directory)
++            || !directory.starts_with(&self.root)
++        {
++            return self.includes_file(absolute_path);
++        }
++        if absolute_path.starts_with(&self.index_path)
++            || absolute_path.file_name().is_some_and(|name| {
++                name.to_str()
++                    .is_some_and(|name| matches!(name, ".git" | ".zvec-grep"))
++            })
++        {
++            return Ok(false);
++        }
++        self.selected_entry(absolute_path, false)
++    }
++
+     fn can_descend(&self, absolute_path: &Path) -> Result<bool, HostError> {
+         if !self.selected(absolute_path, true)? {
+             return Ok(false);
+@@ -603,7 +641,7 @@ fn control_paths(root: &Path, use_default_ignores: bool, ignore_files: &[PathBuf
+ fn ignore_error(error: &ignore::Error) -> EngineError {
+     EngineError::invalid_argument(format!("invalid default ignore pattern: {error}"))
+ }
+-const DEFAULT_IGNORED_DIRECTORY_NAMES: [&str; 37] = [
++pub(super) const DEFAULT_IGNORED_DIRECTORY_NAMES: [&str; 37] = [
+     "node_modules",
+     "vendor",
+     "thirdparty",
+@@ -643,7 +681,7 @@ const DEFAULT_IGNORED_DIRECTORY_NAMES: [&str; 37] = [
+     "results",
+ ];
+ 
+-const DEFAULT_IGNORED_FILE_PATTERNS: [&str; 23] = [
++pub(super) const DEFAULT_IGNORED_FILE_PATTERNS: [&str; 23] = [
+     "*.lock",
+     "*.lockb",
+     "*-lock.json",
+diff --git a/crates/zg-engine/src/file_selection/prefilter.rs b/crates/zg-engine/src/file_selection/prefilter.rs
+new file mode 100644
+index 00000000..b833ca0a
+--- /dev/null
++++ b/crates/zg-engine/src/file_selection/prefilter.rs
+@@ -0,0 +1,467 @@
++//! Conservative ignore-rule prefilters and compiled ignore matchers.
++
++use std::path::Path;
++
++use ignore::{Match, gitignore::Gitignore};
++
++/// A compiled ignore rule set plus a conservative literal prefilter. The
++/// prefilter only rejects paths that cannot contain every literal required by
++/// any one glob, so it never changes a match decision; it avoids running the
++/// glob set on the vast majority of source files.
++#[derive(Debug)]
++pub(super) struct IgnoreMatcher {
++    rules: Gitignore,
++    prefilter: IgnorePrefilter,
++}
++
++impl IgnoreMatcher {
++    pub(super) fn new(rules: Gitignore, prefilter: IgnorePrefilter) -> Self {
++        Self { rules, prefilter }
++    }
++
++    pub(super) fn is_empty(&self) -> bool {
++        self.rules.is_empty()
++    }
++
++    pub(super) fn matched(&self, path: &Path, is_dir: bool) -> Match<()> {
++        if !self
++            .prefilter
++            .may_match(path.as_os_str().as_encoded_bytes(), is_dir)
++        {
++            return Match::None;
++        }
++        match self.rules.matched(path, is_dir) {
++            Match::None => Match::None,
++            Match::Ignore(_) => Match::Ignore(()),
++            Match::Whitelist(_) => Match::Whitelist(()),
++        }
++    }
++}
++
++#[derive(Debug, Default)]
++pub(super) struct IgnorePrefilter {
++    all: PatternSet,
++    files: PatternSet,
++}
++
++impl IgnorePrefilter {
++    pub(super) fn add_line(&mut self, line: &str) {
++        let Some((rule, only_dir)) = classify_pattern(line) else {
++            return;
++        };
++        self.all.add_rule(&rule);
++        if !only_dir {
++            self.files.add_rule(&rule);
++        }
++    }
++
++    fn may_match(&self, path: &[u8], is_dir: bool) -> bool {
++        if is_dir {
++            self.all.may_match(path)
++        } else {
++            self.files.may_match(path)
++        }
++    }
++}
++
++#[derive(Debug, Default)]
++struct PatternSet {
++    suffixes: SuffixTrie,
++    contains: Vec<Vec<u8>>,
++    unconditional: bool,
++}
++
++impl PatternSet {
++    fn add_rule(&mut self, rule: &PrefilterRule) {
++        if self.unconditional {
++            return;
++        }
++        match rule {
++            PrefilterRule::Unconditional => {
++                self.unconditional = true;
++                self.contains.clear();
++                self.suffixes = SuffixTrie::default();
++            }
++            PrefilterRule::Suffix(suffix) => self.suffixes.insert(suffix),
++            PrefilterRule::Contains(literal) => self.contains.push(literal.clone()),
++        }
++    }
++
++    fn may_match(&self, path: &[u8]) -> bool {
++        if self.unconditional {
++            return true;
++        }
++        self.suffixes.matches(path)
++            || self
++                .contains
++                .iter()
++                .any(|literal| contains_bytes(path, literal))
++    }
++}
++
++/// Reversed-byte trie for suffix checks: one reverse walk of the path decides
++/// all suffixes at once.
++#[derive(Debug, Default)]
++struct SuffixTrie {
++    nodes: Vec<TrieNode>,
++}
++
++#[derive(Debug)]
++struct TrieNode {
++    terminal: bool,
++    edges: Vec<(u8, usize)>,
++}
++
++impl SuffixTrie {
++    fn insert(&mut self, suffix: &[u8]) {
++        if suffix.is_empty() {
++            return;
++        }
++        if self.nodes.is_empty() {
++            self.nodes.push(TrieNode {
++                terminal: false,
++                edges: Vec::new(),
++            });
++        }
++        let mut node = 0;
++        for byte in suffix.iter().rev().copied() {
++            let next = self.nodes[node]
++                .edges
++                .iter()
++                .find(|(edge, _)| *edge == byte)
++                .map(|(_, next)| *next);
++            node = if let Some(next) = next {
++                next
++            } else {
++                let next = self.nodes.len();
++                self.nodes.push(TrieNode {
++                    terminal: false,
++                    edges: Vec::new(),
++                });
++                self.nodes[node].edges.push((byte, next));
++                next
++            };
++        }
++        self.nodes[node].terminal = true;
++    }
++
++    fn matches(&self, path: &[u8]) -> bool {
++        if self.nodes.is_empty() {
++            return false;
++        }
++        let mut node = 0;
++        for byte in path.iter().rev().copied() {
++            let Some((_, next)) = self.nodes[node]
++                .edges
++                .iter()
++                .find(|(edge, _)| *edge == byte)
++            else {
++                return false;
++            };
++            node = *next;
++            if self.nodes[node].terminal {
++                return true;
++            }
++        }
++        false
++    }
++}
++
++#[derive(Debug)]
++enum PrefilterRule {
++    Unconditional,
++    Suffix(Vec<u8>),
++    Contains(Vec<u8>),
++}
++
++fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
++    if needle.is_empty() || needle.len() > haystack.len() {
++        return false;
++    }
++    let first = needle[0];
++    let mut position = 0;
++    while position + needle.len() <= haystack.len() {
++        let Some(offset) = haystack[position..].iter().position(|byte| *byte == first) else {
++            return false;
++        };
++        position += offset;
++        if position + needle.len() > haystack.len() {
++            return false;
++        }
++        if &haystack[position..position + needle.len()] == needle {
++            return true;
++        }
++        position += 1;
++    }
++    false
++}
++
++fn trim_trailing_unescaped_spaces(line: &str) -> &str {
++    let bytes = line.as_bytes();
++    let mut last_space = None;
++    let mut index = 0;
++    while index < bytes.len() {
++        match bytes[index] {
++            b'\\' => {
++                if index + 1 >= bytes.len() {
++                    return line;
++                }
++                index += 2;
++                last_space = None;
++            }
++            b' ' => {
++                if last_space.is_none() {
++                    last_space = Some(index);
++                }
++                index += 1;
++            }
++            _ => {
++                last_space = None;
++                index += 1;
++            }
++        }
++    }
++    &line[..last_space.unwrap_or(line.len())]
++}
++
++/// A cheap condition every path matched by one gitignore line must satisfy.
++/// `None` means a comment/no-op line; `Unconditional` disables filtering
++/// because the pattern shape cannot be reduced to a suffix or one substring.
++fn classify_pattern(raw: &str) -> Option<(PrefilterRule, bool)> {
++    if raw.starts_with('#') {
++        return None;
++    }
++    let line = trim_trailing_unescaped_spaces(raw);
++    if line.is_empty() {
++        return None;
++    }
++    let bytes = line.as_bytes();
++    let mut start = 0;
++    if bytes.starts_with(b"\\!") || bytes.starts_with(b"\\#") {
++        start = 1;
++    } else {
++        if bytes[start] == b'!' {
++            start += 1;
++        }
++        if bytes.get(start) == Some(&b'/') {
++            start += 1;
++        }
++    }
++    if start >= bytes.len() {
++        return None;
++    }
++    let mut pattern = &bytes[start..];
++    let mut only_dir = false;
++    if pattern.last() == Some(&b'/') {
++        only_dir = true;
++        pattern = &pattern[..pattern.len() - 1];
++        if pattern.last() == Some(&b'\\') {
++            pattern = &pattern[..pattern.len() - 1];
++        }
++    }
++    if pattern.is_empty() {
++        return Some((PrefilterRule::Unconditional, only_dir));
++    }
++    let mut tokens: Vec<Option<Vec<u8>>> = Vec::new();
++    let mut current = Vec::new();
++    let mut index = 0;
++    while index < pattern.len() {
++        match pattern[index] {
++            b'\\' => {
++                if index + 1 < pattern.len() && pattern[index + 1] != b'/' {
++                    current.push(pattern[index + 1]);
++                    index += 2;
++                } else {
++                    return Some((PrefilterRule::Unconditional, only_dir));
++                }
++            }
++            b'[' | b']' | b'{' | b'}' | b'?' => {
++                return Some((PrefilterRule::Unconditional, only_dir));
++            }
++            b'*' => {
++                if !current.is_empty() {
++                    tokens.push(Some(std::mem::take(&mut current)));
++                }
++                if !matches!(tokens.last(), Some(None)) {
++                    tokens.push(None);
++                }
++                index += 1;
++            }
++            byte => {
++                current.push(byte);
++                index += 1;
++            }
++        }
++    }
++    if !current.is_empty() {
++        tokens.push(Some(current));
++    }
++    let rule = match tokens.as_slice() {
++        [Some(literal)] => {
++            let mut suffix = Vec::with_capacity(literal.len() + 1);
++            suffix.push(b'/');
++            suffix.extend_from_slice(literal);
++            PrefilterRule::Suffix(suffix)
++        }
++        [None, Some(literal)] => PrefilterRule::Suffix(literal.clone()),
++        [Some(literal), None] => {
++            let mut needle = Vec::with_capacity(literal.len() + 1);
++            needle.push(b'/');
++            needle.extend_from_slice(literal);
++            PrefilterRule::Contains(needle)
++        }
++        [None, Some(literal), None] => PrefilterRule::Contains(literal.clone()),
++        _ => PrefilterRule::Unconditional,
++    };
++    Some((rule, only_dir))
++}
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::file_selection::policy::{
++        DEFAULT_IGNORED_DIRECTORY_NAMES, DEFAULT_IGNORED_FILE_PATTERNS,
++    };
++    use ignore::gitignore::GitignoreBuilder;
++    use std::path::PathBuf;
++
++    fn assert_safe(patterns: &[&str], paths: &[&str]) {
++        let root = PathBuf::from("/workspace/project");
++        let mut builder = GitignoreBuilder::new(&root);
++        let mut prefilter = IgnorePrefilter::default();
++        for pattern in patterns {
++            builder
++                .add_line(None, pattern)
++                .expect("valid ignore pattern");
++            prefilter.add_line(pattern);
++        }
++        let rules = builder.build().expect("gitignore");
++        for path in paths {
++            let absolute = root.join(path);
++            let bytes = absolute.as_os_str().as_encoded_bytes();
++            if !prefilter.may_match(bytes, false) {
++                assert!(
++                    matches!(rules.matched(&absolute, false), Match::None),
++                    "prefilter falsely rejected file {path} for {patterns:?}"
++                );
++            }
++            if !prefilter.may_match(bytes, true) {
++                assert!(
++                    matches!(rules.matched(&absolute, true), Match::None),
++                    "prefilter falsely rejected directory {path} for {patterns:?}"
++                );
++            }
++        }
++    }
++
++    #[test]
++    fn literal_prefilter_never_rejects_a_real_match() {
++        assert_safe(
++            &[
++                "bin/",
++                "obj/",
++                "*.log",
++                "*.tmp",
++                "packages/",
++                "*.user",
++                "/HRM2.0/Webs/media/cache.xml",
++                "*.min.*",
++                "*_pb2.*",
++                "*.g.*",
++                "!keep.log",
++            ],
++            &[
++                "src/Main.cs",
++                "src/app.log",
++                "src/keep.log",
++                "bin/tool",
++                "obj/debug/a.o",
++                "packages/pkg/index.js",
++                "HRM2.0/Webs/media/cache.xml",
++                "src/app.min.js",
++                "src/app_pb2.py",
++                "src/app.g.cs",
++                "src/nested/deep/file.txt",
++            ],
++        );
++        assert_safe(
++            &[
++                "[ab].txt",
++                "{foo,bar}.txt",
++                "**/generated/**",
++                "\\#literal",
++                "\\!bang",
++                "trailing\\ ",
++                "*.\\*",
++                "?",
++            ],
++            &[
++                "a.txt",
++                "foo.txt",
++                "x/generated/y.js",
++                "#literal",
++                "!bang",
++                "trailing ",
++                "x.*",
++            ],
++        );
++        assert_safe(
++            &["foo", "bar/baz", "!foo/keep", "a?b", "c*d"],
++            &[
++                "x/foo",
++                "foo",
++                "bar/baz",
++                "x/bar/baz",
++                "foo/keep",
++                "aXb",
++                "cXYZd",
++            ],
++        );
++    }
++
++    #[test]
++    fn default_ignore_prefilter_never_rejects_a_real_match() {
++        let root = PathBuf::from("/workspace/project");
++        let mut builder = GitignoreBuilder::new(&root);
++        let mut prefilter = IgnorePrefilter::default();
++        for name in DEFAULT_IGNORED_DIRECTORY_NAMES {
++            let line = format!("{name}/");
++            builder.add_line(None, &line).expect("default directory");
++            prefilter.add_line(&line);
++        }
++        for pattern in DEFAULT_IGNORED_FILE_PATTERNS {
++            builder.add_line(None, pattern).expect("default file");
++            prefilter.add_line(pattern);
++        }
++        let rules = builder.build().expect("defaults");
++        for path in [
++            "src/Main.cs",
++            "src/package.lock",
++            "src/package-lock.json",
++            "src/npm-shrinkwrap.json",
++            "src/go.sum",
++            "src/app.min.js",
++            "src/app_pb2.py",
++            "src/app.g.cs",
++            "src/app.pb.go",
++            "src/app.jpg",
++            "src/app.webp",
++            "bin/tool",
++            "node_modules/pkg/index.js",
++        ] {
++            let absolute = root.join(path);
++            let bytes = absolute.as_os_str().as_encoded_bytes();
++            if !prefilter.may_match(bytes, false) {
++                assert!(
++                    matches!(rules.matched(&absolute, false), Match::None),
++                    "default prefilter falsely rejected file {path}"
++                );
++            }
++            if !prefilter.may_match(bytes, true) {
++                assert!(
++                    matches!(rules.matched(&absolute, true), Match::None),
++                    "default prefilter falsely rejected directory {path}"
++                );
++            }
++        }
++    }
++}
+diff --git a/crates/zg-host-native/src/api.rs b/crates/zg-host-native/src/api.rs
+index 367bd4dc..de4435f0 100644
+--- a/crates/zg-host-native/src/api.rs
++++ b/crates/zg-host-native/src/api.rs
+@@ -19,6 +19,20 @@ pub trait PathPolicy: Send + Sync + fmt::Debug {
+     /// Returns an error when selection rules cannot be evaluated.
+     fn includes_file(&self, absolute_path: &Path) -> Result<bool, HostError>;
+ 
++    /// Whether a direct child file of an already-selected scan directory
++    /// belongs in discovery. The default preserves callers that only implement
++    /// `includes_file`; directory policies may reuse the parent decision.
++    ///
++    /// # Errors
++    /// Returns an error when selection rules cannot be evaluated.
++    fn includes_file_in_directory(
++        &self,
++        _directory: &Path,
++        absolute_path: &Path,
++    ) -> Result<bool, HostError> {
++        self.includes_file(absolute_path)
++    }
++
+     /// Whether traversal or watch registration may enter a directory.
+     ///
+     /// # Errors
+diff --git a/crates/zg-host-native/src/scanner/roots.rs b/crates/zg-host-native/src/scanner/roots.rs
+index ce7c9deb..7c651bb8 100644
+--- a/crates/zg-host-native/src/scanner/roots.rs
++++ b/crates/zg-host-native/src/scanner/roots.rs
+@@ -236,7 +236,9 @@ pub(super) fn walk(
+         }
+         if !is_file
+             || root.max_depth.is_some_and(|maximum| depth + 1 > maximum)
+-            || !root.policy.includes_file(&absolute_path)?
++            || !root
++                .policy
++                .includes_file_in_directory(current_path, &absolute_path)?
+         {
+             continue;
+         }

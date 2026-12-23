@@ -15,6 +15,7 @@ const MAX_TOTAL_GLOB_BYTES: usize = 1_048_576;
 #[derive(Clone, Debug)]
 pub(crate) struct GlobMatcher {
     paths: Override,
+    empty: bool,
 }
 
 impl GlobMatcher {
@@ -26,6 +27,7 @@ impl GlobMatcher {
                 "glob rules exceed the rule count or total pattern size limit",
             ));
         }
+        let empty = rules.is_empty();
         let mut builder = OverrideBuilder::new(root);
         for rule in rules {
             if rule.pattern.is_empty() || rule.pattern == "!" || rule.pattern.len() > MAX_GLOB_BYTES
@@ -44,10 +46,14 @@ impl GlobMatcher {
         }
         Ok(Self {
             paths: builder.build().map_err(|error| glob_error(&error))?,
+            empty,
         })
     }
 
     pub(crate) fn path_match(&self, path: &Path, is_directory: bool) -> Match<()> {
+        if self.empty {
+            return Match::None;
+        }
         self.paths.matched(path, is_directory).map(|_| ())
     }
 
