@@ -1,0 +1,32 @@
+timestamp=2026-12-23T19:05:40+07:00
+
+full_exit=0
+full_result=mode=full fused=307 returned=10 stage_elapsed_ns=1218012926 result_sha256=c35b24a8ddf0c084d076557578d16ad814a9d60634c04b865169e1e8fd35c829
+max_rss/time excerpt:
+	User time (seconds): 1.05
+	System time (seconds): 0.21
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.26
+	Maximum resident set size (kbytes): 1015544
+	File system inputs: 0
+	File system outputs: 8
+	Exit status: 0
+
+index hashes equal=yes
+index metadata equal=yes
+
+post-full resource state:
+MemAvailable:    5688668 kB
+Filesystem                1-blocks         Used   Available Capacity Mounted on
+/dev/mapper/cryptroot 493838401536 437915209728 54049976320      90% /
+some avg10=0.00 avg60=0.00 avg300=0.00 total=101826201
+full avg10=0.00 avg60=0.00 avg300=0.00 total=96279085
+some avg10=0.00 avg60=0.06 avg300=0.17 total=1430408792
+full avg10=0.00 avg60=0.03 avg300=0.08 total=1266212024
+    PID     ELAPSED %CPU   RSS COMMAND
+ 422518    11:44:24 20.5 1168164 zen-bin
+1255670    08:37:05  6.5 834740 Web Content
+1186204    08:53:37  5.3 1053236 Web Content
+2688074    03:08:36  4.8 818096 Web Content
+ 422935    11:44:22  4.8 1033996 Web Content
+2412260    20:12:40  4.6 333308 pi
+3030629  1-09:58:30  3.9 294812 pi

@@ -218,6 +218,69 @@ fn metadata_fragments(
     (source, vec![owner], entries)
 }
 
+#[test]
+fn compact_search_rank_data_matches_full_load_across_fetch_batches() {
+    const ENTITY_COUNT: usize = 65;
+    let home = tempfile::tempdir().expect("storage");
+    let store = metadata_store(home.path());
+    let source = file(0, "src/batched-rank.rs");
+    let mut entities = Vec::with_capacity(ENTITY_COUNT);
+    let mut entries = Vec::with_capacity(ENTITY_COUNT);
+    for index in 0..ENTITY_COUNT {
+        let content = Content::Text(format!("orchard entity_{index} harvest"));
+        let id = EntityId::new(source.id(), &content, Range::Full).expect("entity id");
+        let fragment = EntityFragment {
+            id: FragmentId::new(&id, 0),
+            range: Range::Full,
+        };
+        entities.push(
+            Entity::new(
+                id.clone(),
+                source.id(),
+                Range::Full,
+                content,
+                None,
+                vec![fragment.clone()],
+            )
+            .expect("entity"),
+        );
+        entries.push(IndexedFragment {
+            model: "fixture/fixture".to_owned(),
+            entity_id: id,
+            fragment_id: fragment.id.clone(),
+            input_fingerprint: crate::utils::sha256_hex(fragment.id.as_str().as_bytes()),
+            vector: vec![0.0, 1.0, 0.0],
+            vector_reused: false,
+        });
+    }
+    store
+        .apply_fixture_records(&source, &entities, &entries)
+        .expect("write multi-batch fixture");
+    let hits = store
+        .search_fts("orchard", ENTITY_COUNT, None)
+        .expect("search fixture");
+    assert_eq!(hits.len(), ENTITY_COUNT);
+
+    let full = store.load_search_hits(&hits).expect("full result load");
+    let compact = store
+        .load_search_rank_data(&hits)
+        .expect("bounded rank data load");
+    assert_eq!(compact.entities.len(), full.entities.len());
+    assert_eq!(compact.fragment_owners.len(), full.fragment_index.len());
+    for (id, stored) in &full.entities {
+        let view = compact.entities.get(id).expect("compact entity");
+        assert_eq!(view.file.snapshot(), stored.file.snapshot());
+        assert_eq!(view.source_range, stored.entity.source_range());
+        assert_eq!(view.metadata, stored.entity.metadata().cloned());
+    }
+    let expected_owners = full
+        .fragment_index
+        .iter()
+        .map(|(fragment_id, (owner, _))| (fragment_id.clone(), owner.clone()))
+        .collect::<std::collections::HashMap<_, _>>();
+    assert_eq!(compact.fragment_owners, expected_owners);
+}
+
 #[cfg(target_os = "linux")]
 fn proc_memory_field<'a>(contents: &'a str, name: &str) -> &'a str {
     contents
@@ -1320,6 +1383,13 @@ fn interrupted_replacements_remain_readable_and_retry_removes_stale_fragments() 
             .entities
             .is_empty()
     );
+    assert!(
+        store
+            .load_search_rank_data(&old_hits)
+            .expect("compact load skips missing old owners")
+            .entities
+            .is_empty()
+    );
     let new_hits = store.search_fts("Harvest", 10, None).expect("new results");
     assert_eq!(new_hits.len(), 1);
     assert_eq!(new_hits[0].entity_id, *replacement[0].id());
@@ -1428,6 +1498,13 @@ fn interrupted_deletions_keep_identity_until_retry_finishes() {
             .entities
             .is_empty()
     );
+    assert!(
+        store
+            .load_search_rank_data(&hits)
+            .expect("compact load skips missing entities")
+            .entities
+            .is_empty()
+    );
     store.delete_file(source.id()).expect("finish deleting");
     store.delete_file(source.id()).expect("repeat deletion");
     assert!(store.list_files().expect("no files").is_empty());
@@ -1464,6 +1541,10 @@ fn result_loading_skips_missing_files_and_canonical_fragments() {
         .load_search_hits(&hits)
         .expect("missing canonical fragment is skipped");
     assert!(!loaded.fragment_index.contains_key(&hits[0].document_id));
+    let compact = store
+        .load_search_rank_data(&hits)
+        .expect("compact load skips a missing canonical fragment");
+    assert!(!compact.fragment_owners.contains_key(&hits[0].document_id));
 
     store
         .write(|state| state.files.delete(source.id()))
@@ -1473,6 +1554,11 @@ fn result_loading_skips_missing_files_and_canonical_fragments() {
         .expect("missing owner file is skipped");
     assert!(loaded.entities.is_empty());
     assert!(loaded.fragment_index.is_empty());
+    let compact = store
+        .load_search_rank_data(&hits)
+        .expect("compact load skips a missing owner file");
+    assert!(compact.entities.is_empty());
+    assert!(compact.fragment_owners.is_empty());
 }
 
 #[test]

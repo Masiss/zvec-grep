@@ -5,7 +5,7 @@ mod support;
 
 use std::collections::HashMap;
 
-use super::types::{ResolvedSearchRoute, SearchHit};
+use super::types::{RankCandidate, ResolvedSearchRoute, SearchHit};
 use crate::api::context::options::ContextRouteMode as SearchRouteMode;
 use crate::{
     api::context::{options::QueryFilter, result::SearchRankingTrace},
@@ -49,7 +49,7 @@ impl Policy {
 }
 
 struct Scored {
-    hit: SearchHit,
+    hit: RankCandidate,
     base: f64,
     static_score: f64,
     symbol_match: &'static str,
@@ -62,7 +62,8 @@ struct Scored {
     overrides: Roles,
 }
 
-/// Rank without widening recall, inspecting source files, or loading a model.
+/// Full-hit adapter used by ranking regression tests.
+#[cfg(test)]
 pub(super) fn rank(
     hits: Vec<SearchHit>,
     routes: &[ResolvedSearchRoute],
@@ -248,6 +249,7 @@ fn fragment_text(hit: &SearchHit) -> &str {
     }
 }
 
+#[cfg(test)]
 fn rank_with_policy(
     hits: Vec<SearchHit>,
     routes: &[ResolvedSearchRoute],
@@ -259,6 +261,63 @@ fn rank_with_policy(
     if hits.is_empty() || limit == 0 {
         return Vec::new();
     }
+    let mut full_hits = hits.into_iter().map(Some).collect::<Vec<_>>();
+    let views = full_hits
+        .iter()
+        .enumerate()
+        .filter_map(|(source_index, hit)| {
+            hit.as_ref()
+                .map(|hit| rank_candidate_from_hit(source_index, hit))
+        })
+        .collect();
+    rank_candidates_with_policy(views, routes, filter, maximum_rrf, limit, policy)
+        .into_iter()
+        .filter_map(|view| {
+            let mut hit = full_hits.get_mut(view.source_index)?.take()?;
+            hit.score = view.score;
+            hit.rank = view.rank;
+            hit.trace = view.trace;
+            Some(hit)
+        })
+        .collect()
+}
+
+pub(super) fn rank_candidates(
+    hits: Vec<RankCandidate>,
+    routes: &[ResolvedSearchRoute],
+    filter: &QueryFilter,
+    maximum_rrf: f64,
+    limit: usize,
+) -> Vec<RankCandidate> {
+    rank_candidates_with_policy(hits, routes, filter, maximum_rrf, limit, Policy::CURRENT)
+}
+
+#[cfg(test)]
+fn rank_candidate_from_hit(source_index: usize, hit: &SearchHit) -> RankCandidate {
+    RankCandidate {
+        source_index,
+        entity_id: hit.entity.id().clone(),
+        file_id: hit.file.id(),
+        relative_path: hit.file.relative_path().to_path_buf(),
+        metadata: hit.entity.metadata().cloned(),
+        source_range: hit.entity.source_range(),
+        rank: hit.rank,
+        score: hit.score,
+        trace: hit.trace.clone(),
+    }
+}
+
+fn rank_candidates_with_policy(
+    hits: Vec<RankCandidate>,
+    routes: &[ResolvedSearchRoute],
+    filter: &QueryFilter,
+    maximum_rrf: f64,
+    limit: usize,
+    policy: Policy,
+) -> Vec<RankCandidate> {
+    if hits.is_empty() || limit == 0 {
+        return Vec::new();
+    }
     let mut queries = routes.iter().map(|r| r.query.as_str()).collect::<Vec<_>>();
     queries.sort_unstable();
     queries.dedup();
@@ -266,7 +325,7 @@ fn rank_with_policy(
     let mut overrides = Roles::overrides(&query, filter);
     let roles = hits
         .iter()
-        .map(|hit| Roles::from_path(&hit.file.relative_path().display().to_string()))
+        .map(|hit| Roles::from_path(&hit.relative_path.display().to_string()))
         .collect::<Vec<_>>();
     // A common dependency prior carries no information within this search scope.
     overrides.dependency |= roles.iter().all(|r| r.dependency);
@@ -274,13 +333,13 @@ fn rank_with_policy(
         .into_iter()
         .zip(roles)
         .map(|(hit, roles)| {
-            let (symbol_match, symbol_bonus, definition_bonus) = match hit.entity.metadata() {
+            let (symbol_match, symbol_bonus, definition_bonus) = match hit.metadata.as_ref() {
                 Some(EntityMetadata::Code(code)) => query.symbol_bonus_with(code, policy),
                 _ => ("none", 0.0, 0.0),
             };
             let base = hit.score / maximum_rrf;
-            let mut path_bonus = policy.path_weight
-                * query.path_affinity(&hit.file.relative_path().display().to_string());
+            let mut path_bonus =
+                policy.path_weight * query.path_affinity(&hit.relative_path.display().to_string());
             // Weak lexical coverage is one signal even when repeated in the path.
             if symbol_match == "tokens" {
                 path_bonus = (path_bonus - symbol_bonus).max(0.0);
@@ -314,7 +373,7 @@ fn select(
     query: &QueryFeatures,
     limit: usize,
     policy: Policy,
-) -> Vec<SearchHit> {
+) -> Vec<RankCandidate> {
     let file_decay = if std::env::var_os("ZVEC_RAG_NO_DIVERSITY").is_some()
         || std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some()
     {
@@ -324,7 +383,7 @@ fn select(
     };
     let single_file = scored
         .iter()
-        .all(|s| s.hit.file.id() == scored[0].hit.file.id());
+        .all(|s| s.hit.file_id == scored[0].hit.file_id);
     let mut selected_per_file = HashMap::<FileId, u32>::new();
     let mut output = Vec::with_capacity(limit.min(scored.len()));
     while output.len() < limit && !scored.is_empty() {
@@ -333,7 +392,7 @@ fn select(
                 0
             } else {
                 selected_per_file
-                    .get(&item.hit.file.id())
+                    .get(&item.hit.file_id)
                     .copied()
                     .unwrap_or(0)
             };
@@ -346,11 +405,11 @@ fn select(
                 effective(b)
                     .total_cmp(&effective(a))
                     .then_with(|| a.hit.rank.cmp(&b.hit.rank))
-                    .then_with(|| a.hit.entity.id().as_str().cmp(b.hit.entity.id().as_str()))
+                    .then_with(|| a.hit.entity_id.as_str().cmp(b.hit.entity_id.as_str()))
             })
             .map_or(0, |(index, _)| index);
         let mut item = scored.swap_remove(best);
-        let count = selected_per_file.entry(item.hit.file.id()).or_default();
+        let count = selected_per_file.entry(item.hit.file_id).or_default();
         let factor = if single_file {
             1.0
         } else {

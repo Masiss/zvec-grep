@@ -1,0 +1,9 @@
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.47s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 1 test
+test pipelines::indexed_search::pipeline::tests::loads_reordered_recall_candidates_then_hydrates_only_selected_result ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 935 filtered out; finished in 0.08s
+

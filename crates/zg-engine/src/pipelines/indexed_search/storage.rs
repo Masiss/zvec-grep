@@ -7,7 +7,10 @@ use crate::{
     domain::FileId,
     storage::{
         IndexStore,
-        types::{StorageSearchFilter, StorageSearchHit, StoredFileAttributes, StoredSearchData},
+        types::{
+            StorageSearchFilter, StorageSearchHit, StoredFileAttributes, StoredSearchData,
+            StoredSearchRankData,
+        },
     },
 };
 
@@ -16,6 +19,10 @@ pub(crate) trait SearchStorage: Send + Sync {
     fn list_file_attributes(&self) -> EngineResult<Vec<StoredFileAttributes>>;
     fn has_non_unicode_file_names(&self) -> EngineResult<bool>;
     fn load_search_hits(&self, hits: &[StorageSearchHit]) -> EngineResult<StoredSearchData>;
+    fn load_search_rank_data(
+        &self,
+        hits: &[StorageSearchHit],
+    ) -> EngineResult<StoredSearchRankData>;
     fn search_fts(
         &self,
         query: &str,
@@ -46,6 +53,13 @@ impl SearchStorage for IndexStore {
 
     fn load_search_hits(&self, hits: &[StorageSearchHit]) -> EngineResult<StoredSearchData> {
         self.load_search_hits(hits)
+    }
+
+    fn load_search_rank_data(
+        &self,
+        hits: &[StorageSearchHit],
+    ) -> EngineResult<StoredSearchRankData> {
+        self.load_search_rank_data(hits)
     }
 
     fn search_fts(

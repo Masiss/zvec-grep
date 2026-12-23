@@ -2,6 +2,8 @@
 
 use super::*;
 
+const SEARCH_RANK_BATCH_SIZE: usize = 32;
+
 pub(super) fn validate_models(embeddings: &[EmbeddingModelInfo]) -> EngineResult<()> {
     if embeddings.is_empty() {
         return Err(EngineError::invalid_argument(
@@ -204,6 +206,84 @@ pub(super) fn graph_error(error: graph::Error) -> EngineError {
         graph::Error::InvalidInput(message) => EngineError::invalid_argument(message),
         error => EngineError::storage_failure(format!("workspace graph operation failed: {error}")),
     }
+}
+
+pub(super) fn load_search_rank_data(
+    state: &StoreState,
+    hits: &[StorageSearchHit],
+) -> EngineResult<StoredSearchRankData> {
+    let mut seen_entities = HashSet::new();
+    let mut entity_ids = Vec::new();
+    for hit in hits {
+        if seen_entities.insert(&hit.entity_id) {
+            entity_ids.push(hit.entity_id.clone());
+        }
+    }
+    let mut seen_files = HashSet::new();
+    let mut file_ids = Vec::new();
+    for hit in hits {
+        if seen_files.insert(hit.file_id) {
+            file_ids.push(hit.file_id);
+        }
+    }
+    let mut pending = Vec::with_capacity(entity_ids.len());
+    for batch in entity_ids.chunks(SEARCH_RANK_BATCH_SIZE) {
+        for entity in state.entities.fetch(batch)?.into_values() {
+            pending.push((
+                entity.id().clone(),
+                entity.file_id(),
+                entity.source_range(),
+                entity.metadata().cloned(),
+                entity
+                    .fragments()
+                    .iter()
+                    .map(|fragment| fragment.id.as_str().to_owned())
+                    .collect::<Vec<_>>(),
+            ));
+        }
+    }
+    // Keep legacy error ordering and missing-file behavior: all entity batches
+    // decode first, and fragments from owners with no canonical file are ignored.
+    let files = state
+        .files
+        .fetch(&file_ids)?
+        .into_iter()
+        .map(|(id, file)| (id, Arc::new(file)))
+        .collect::<HashMap<_, _>>();
+    let mut entities = HashMap::with_capacity(pending.len());
+    let mut fragment_owners = HashMap::new();
+    for (entity_id, file_id, source_range, metadata, fragment_ids) in pending {
+        let Some(file) = files.get(&file_id) else {
+            continue;
+        };
+        for fragment_id in fragment_ids {
+            if fragment_owners
+                .insert(fragment_id, entity_id.clone())
+                .is_some()
+            {
+                return Err(corrupt("duplicate canonical fragment identity"));
+            }
+        }
+        entities.insert(
+            entity_id,
+            StoredSearchRankEntity {
+                file: Arc::clone(file),
+                source_range,
+                metadata,
+            },
+        );
+    }
+    for hit in hits {
+        if let Some(owner) = entities.get(&hit.entity_id)
+            && owner.file.id() != hit.file_id
+        {
+            return Err(corrupt("search identities differ from their stored entity"));
+        }
+    }
+    Ok(StoredSearchRankData {
+        entities,
+        fragment_owners,
+    })
 }
 
 pub(super) fn load_search_hits(

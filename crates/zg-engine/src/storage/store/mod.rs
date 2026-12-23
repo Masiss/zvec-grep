@@ -163,8 +163,8 @@ use super::{
     types::{
         BULK_INGEST_NATIVE_BYTE_LIMIT, BULK_INGEST_NATIVE_ROW_LIMIT, BulkIngestFile,
         IndexedFragment, StorageSearchFilter, StorageSearchHit, StoredEntity, StoredFileAttributes,
-        StoredSearchData, WorkspaceIndexStorageOptions, estimated_entity_bytes,
-        estimated_fragment_bytes,
+        StoredSearchData, StoredSearchRankData, StoredSearchRankEntity,
+        WorkspaceIndexStorageOptions, estimated_entity_bytes, estimated_fragment_bytes,
     },
     zvec::{
         WAL_RECOVERY_REQUIRED, corrupt, initialize, is_iterator_exclusion, recover_collection,

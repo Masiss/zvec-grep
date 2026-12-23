@@ -18,7 +18,7 @@ use crate::{
     models::ModelError,
     storage::types::{
         StoragePathFilter, StorageSearchFilter, StorageSearchHit, StorageSearchPath, StoredEntity,
-        StoredFileAttributes, StoredSearchData,
+        StoredFileAttributes, StoredSearchData, StoredSearchRankData, StoredSearchRankEntity,
     },
 };
 
@@ -27,6 +27,9 @@ use super::{
     SearchPlan, SearchRoute, SearchRouteMode, SearchStorage, compile_path_filter,
     search_workspace_index,
 };
+
+mod rank_view;
+mod rank_view_probe;
 
 struct FixtureModel {
     info: EmbeddingModelInfo,
@@ -198,6 +201,14 @@ impl SearchStorage for FixtureStorage {
             }
         }
         Ok(data)
+    }
+
+    fn load_search_rank_data(
+        &self,
+        hits: &[StorageSearchHit],
+    ) -> EngineResult<StoredSearchRankData> {
+        self.load_search_hits(hits)
+            .map(StoredSearchRankData::from_search_data)
     }
 
     fn search_fts(
@@ -402,7 +413,7 @@ fn keeps_best_recall_evidence_separate_for_each_route() {
 }
 
 #[tokio::test]
-async fn loads_reordered_recall_candidates_once_before_rule_ranking() {
+async fn loads_reordered_recall_candidates_then_hydrates_only_selected_result() {
     let source = file(1, "src/lib.rs", 100);
     let selected = entity(&source, "selected source");
     let discarded = entity(&source, "discarded source");
@@ -478,8 +489,12 @@ async fn loads_reordered_recall_candidates_once_before_rule_ranking() {
     assert_eq!(trace.recall.len(), 2);
     assert!(trace.recall.iter().all(|recall| recall.rank == Some(1)));
     let batches = storage.load_batches.lock().expect("load batches");
-    assert_eq!(batches.len(), 1);
-    assert_eq!(batches[0].len(), 206);
+    assert_eq!(
+        batches.len(),
+        2,
+        "rank projection followed by top-K hydration"
+    );
+    assert_eq!(batches[0].len(), 206, "all unique candidates are validated");
     assert_eq!(
         batches[0]
             .iter()
@@ -488,6 +503,16 @@ async fn loads_reordered_recall_candidates_once_before_rule_ranking() {
         205
     );
     assert!(batches[0].iter().any(|hit| hit.entity_id == discarded_id));
+    assert_eq!(
+        batches[1].len(),
+        205,
+        "unique evidence for the selected result"
+    );
+    assert!(
+        batches[1]
+            .iter()
+            .all(|hit| hit.entity_id == *selected.entity.id())
+    );
     assert_eq!(storage.filters.lock().expect("filters").len(), 4);
 }
 
@@ -538,6 +563,28 @@ async fn skips_missing_entities_but_rejects_mismatched_fragment_ownership() {
             score: 1.0,
             rank: 1,
         };
+        let rank_data = StoredSearchRankData {
+            entities: HashMap::from([(
+                stored.entity.id().clone(),
+                StoredSearchRankEntity {
+                    file: Arc::clone(&stored.file),
+                    source_range: stored.entity.source_range(),
+                    metadata: stored.entity.metadata().cloned(),
+                },
+            )]),
+            fragment_owners: HashMap::from([(
+                recalled.hit.document_id.clone(),
+                other.entity.id().clone(),
+            )]),
+        };
+        let rank_result =
+            super::rank_view::candidate_to_rank_candidate(&candidate, 0, 10, false, &rank_data);
+        assert!(
+            rank_result
+                .expect_err("invalid compact ownership")
+                .to_string()
+                .contains("inconsistent ownership")
+        );
         let result = super::candidate_to_hit(candidate, 10, false, &mut data);
         assert!(
             result

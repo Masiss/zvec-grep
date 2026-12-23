@@ -1,0 +1,70 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 63 tests
+test pipelines::indexed_search::context::tests::best_fragment_preserves_original_content_and_source_range ... ok
+test pipelines::indexed_search::context::tests::clipping_preserves_mid_line_endpoint_and_eof_without_newline ... ok
+test pipelines::indexed_search::context::tests::clipping_respects_utf8_character_boundaries ... ok
+test pipelines::indexed_search::context::tests::clipping_subtracts_byte_slices_on_the_same_line ... ok
+test pipelines::indexed_search::context::tests::coverage_selection_prefers_query_terms_and_keeps_whole_fragments ... ok
+test pipelines::indexed_search::context::tests::deduplicates_cross_group_hits_and_preserves_primary_coverage ... ok
+test pipelines::indexed_search::context::tests::explicit_fts_route_without_query_does_not_add_a_vector_route ... ok
+test pipelines::indexed_search::context::tests::fragment_budget_defaults_to_byte_primary_safeguard ... ok
+test pipelines::indexed_search::context::tests::fragment_clipping_keeps_both_non_overlapping_remainders ... ok
+test pipelines::indexed_search::context::tests::fragment_selection_clips_only_duplicate_source_lines ... ok
+test pipelines::indexed_search::context::tests::fragment_selection_respects_source_identity ... ok
+test pipelines::indexed_search::context::tests::markdown_eof_fragments_keep_their_own_source_coordinates ... ok
+test pipelines::indexed_search::context::tests::normalizes_primary_and_supplemental_query_groups_like_main ... ok
+test pipelines::indexed_search::context::tests::resolves_context_paths_and_freshness_after_workspace_relocation ... ok
+test pipelines::indexed_search::context::tests::source_freshness_requires_a_snapshot_mismatch_or_missing_file ... ok
+test pipelines::indexed_search::context::tests::utf8_bom_source_offsets_are_shifted_into_evidence_coordinates ... ok
+test pipelines::indexed_search::format_filter::tests::catalog_spellings_and_longest_extensions_compile_without_source_detection ... ok
+test pipelines::indexed_search::format_filter::tests::compiled_formats_agree_with_shared_filename_detection ... ok
+test pipelines::indexed_search::format_filter::tests::fallback_matches_registered_suffixes_on_native_names ... ok
+test pipelines::indexed_search::format_filter::tests::multiple_formats_categories_and_exclusions_keep_their_independent_meanings ... ok
+test pipelines::indexed_search::pipeline::tests::common_globs_do_not_enumerate_file_ids ... ok
+test pipelines::indexed_search::pipeline::tests::complex_globs_fall_back_with_ordered_reinclusion_and_directory_pruning ... ok
+test pipelines::indexed_search::pipeline::tests::complex_globs_only_read_the_path_projection ... ok
+test pipelines::indexed_search::pipeline::tests::excluded_formats_are_pushed_with_directory_globs ... ok
+test pipelines::indexed_search::pipeline::tests::fallback_matches_non_unicode_paths_without_lossy_conversion ... ok
+test pipelines::indexed_search::pipeline::tests::fallback_preserves_glob_escaping_case_order_and_invalid_pattern_errors ... ok
+test pipelines::indexed_search::pipeline::tests::format_filters_push_down_without_enumerating_files ... ok
+test pipelines::indexed_search::pipeline::tests::format_pushdown_composes_with_glob_and_time_fallbacks ... ok
+test pipelines::indexed_search::pipeline::tests::formats_and_categories_use_stored_names_with_any_exclusion_taking_precedence ... ok
+test pipelines::indexed_search::pipeline::tests::fragment_fusion_keeps_fragment_route_rank_and_score ... ok
+test pipelines::indexed_search::pipeline::tests::fuses_fts_and_vector_routes_with_main_compatible_rrf ... ok
+test pipelines::indexed_search::pipeline::tests::keeps_best_recall_evidence_separate_for_each_route ... ok
+test pipelines::indexed_search::pipeline::tests::loads_reordered_recall_candidates_then_hydrates_only_selected_result ... ok
+test pipelines::indexed_search::pipeline::tests::modification_time_filters_use_light_attributes_and_exclude_unknown_times ... ok
+test pipelines::indexed_search::pipeline::tests::multiple_models_are_rejected_before_query_embedding ... ok
+test pipelines::indexed_search::pipeline::tests::name_filters_preserve_special_names_and_multiple_formats_without_content_detection ... ok
+test pipelines::indexed_search::pipeline::tests::optimized_globs_match_ripgrep_walk_across_rule_combinations ... ok
+test pipelines::indexed_search::pipeline::tests::promotes_symbol_definition_before_result_cutoff ... ok
+test pipelines::indexed_search::pipeline::tests::pushed_globs_match_ripgrep_overrides_for_files_and_parent_directories ... ok
+test pipelines::indexed_search::pipeline::tests::pushes_file_and_symbol_filters_into_storage ... ok
+test pipelines::indexed_search::pipeline::tests::rank_view::compact_rank_views_match_full_hit_ranking_and_hydrate_only_rank_limit ... ok
+test pipelines::indexed_search::pipeline::tests::rank_view_probe::rank_view_memory_probe ... ignored, explicit B1 synthetic RSS/latency probe; see the research receipt
+test pipelines::indexed_search::pipeline::tests::resolves_globs_relative_to_the_current_workspace_root ... ok
+test pipelines::indexed_search::pipeline::tests::ripgrep_types_intersect_globs_and_use_the_path_projection ... ok
+test pipelines::indexed_search::pipeline::tests::skips_missing_entities_but_rejects_mismatched_fragment_ownership ... ok
+test pipelines::indexed_search::pipeline::tests::skips_missing_fragments_without_discarding_other_evidence ... ok
+test pipelines::indexed_search::ranking::replay::replay_rule_ablation ... ignored, requires local fixed candidate snapshots
+test pipelines::indexed_search::ranking::tests::constants_aliases_and_unicode_definitions_are_not_short_fragment_noise ... ok
+test pipelines::indexed_search::ranking::tests::dependency_only_scope_has_no_common_penalty ... ok
+test pipelines::indexed_search::ranking::tests::diversity_uses_selected_files_and_keeps_complementary_results ... ok
+test pipelines::indexed_search::ranking::tests::exact_names_and_qualified_scopes_outweigh_references ... ok
+test pipelines::indexed_search::ranking::tests::explicit_test_intent_and_narrow_filters_restore_path_prior ... ok
+test pipelines::indexed_search::ranking::tests::file_support_requires_independent_definitions_and_is_bounded ... ok
+test pipelines::indexed_search::ranking::tests::fragment_ranking_ignores_observability_trace ... ok
+test pipelines::indexed_search::ranking::tests::name_tokens_split_camel_case_without_counting_query_repetition ... ok
+test pipelines::indexed_search::ranking::tests::natural_language_paths_outweigh_an_incidental_property ... ok
+test pipelines::indexed_search::ranking::tests::path_affinity_respects_components_and_portable_separators ... ok
+test pipelines::indexed_search::ranking::tests::paths_use_components_and_do_not_stack_penalties ... ok
+test pipelines::indexed_search::ranking::tests::pure_symbol_definition_can_recover_from_a_low_fusion_rank ... ok
+test pipelines::indexed_search::ranking::tests::ranking_traces_default_omitted_evidence_fields ... ok
+test pipelines::indexed_search::ranking::tests::ties_and_missing_metadata_are_stable_and_trace_is_optional ... ok
+test pipelines::indexed_search::ranking::tests::usage_queries_and_explicit_types_control_definition_bonus ... ok
+test pipelines::indexed_search::ranking::tests::weak_property_match_does_not_beat_a_more_specific_function ... ok
+
+test result: ok. 61 passed; 0 failed; 2 ignored; 0 measured; 873 filtered out; finished in 0.54s
+

@@ -1,0 +1,24 @@
+=== compact_search_rank_data_matches_full_load_across_fetch_batches ===
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.47s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 1 test
+test storage::store::tables_tests::compact_search_rank_data_matches_full_load_across_fetch_batches ... FAILED
+
+failures:
+
+---- storage::store::tables_tests::compact_search_rank_data_matches_full_load_across_fetch_batches stdout ----
+
+thread 'storage::store::tables_tests::compact_search_rank_data_matches_full_load_across_fetch_batches' (3425713) panicked at crates/zg-engine/src/storage/store/tables_tests.rs:113:9:
+assertion `left == right` failed
+  left: [FileId(0)]
+ right: [FileId(1)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    storage::store::tables_tests::compact_search_rank_data_matches_full_load_across_fetch_batches
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 935 filtered out; finished in 0.35s
+
+error: test failed, to rerun pass `-p zg-engine --lib`

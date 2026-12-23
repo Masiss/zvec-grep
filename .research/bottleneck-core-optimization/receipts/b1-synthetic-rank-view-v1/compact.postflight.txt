@@ -1,0 +1,28 @@
+timestamp=2026-12-23T19:06:28+07:00
+
+compact_exit=0
+compact_result=mode=compact fused=307 returned=10 stage_elapsed_ns=1221409576 result_sha256=c35b24a8ddf0c084d076557578d16ad814a9d60634c04b865169e1e8fd35c829
+max_rss/time excerpt:
+	User time (seconds): 1.18
+	System time (seconds): 0.06
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.24
+	Maximum resident set size (kbytes): 452048
+	File system inputs: 0
+	File system outputs: 8
+	Exit status: 0
+
+index hashes equal=yes
+index metadata equal=yes
+
+result hashes full/compact:
+.research/bottleneck-core-optimization/receipts/b1-synthetic-rank-view-v1/full.stdout:mode=full fused=307 returned=10 stage_elapsed_ns=1218012926 result_sha256=c35b24a8ddf0c084d076557578d16ad814a9d60634c04b865169e1e8fd35c829
+.research/bottleneck-core-optimization/receipts/b1-synthetic-rank-view-v1/compact.stdout:mode=compact fused=307 returned=10 stage_elapsed_ns=1221409576 result_sha256=c35b24a8ddf0c084d076557578d16ad814a9d60634c04b865169e1e8fd35c829
+
+post-compact resource state:
+MemAvailable:    6470336 kB
+Filesystem                1-blocks         Used   Available Capacity Mounted on
+/dev/mapper/cryptroot 493838401536 437901103104 54064082944      90% /
+some avg10=0.00 avg60=0.00 avg300=0.00 total=101826966
+full avg10=0.00 avg60=0.00 avg300=0.00 total=96279830
+some avg10=0.11 avg60=0.09 avg300=0.15 total=1430705863
+full avg10=0.11 avg60=0.07 avg300=0.08 total=1266467494

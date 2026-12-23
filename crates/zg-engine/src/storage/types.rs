@@ -279,6 +279,52 @@ impl StoredSearchData {
     }
 }
 
+/// Entity fields needed for ranking after full payload decoding and validation.
+#[derive(Clone, Debug)]
+pub(crate) struct StoredSearchRankEntity {
+    pub file: Arc<FileRecord>,
+    pub source_range: Range,
+    pub metadata: Option<EntityMetadata>,
+}
+
+/// Compact search data retained between candidate validation and top-K hydration.
+#[derive(Default)]
+pub(crate) struct StoredSearchRankData {
+    pub entities: HashMap<EntityId, StoredSearchRankEntity>,
+    pub fragment_owners: HashMap<String, EntityId>,
+}
+
+impl StoredSearchRankData {
+    /// Test-adapter conversion. The production store builds this in bounded
+    /// batches instead of materializing `StoredSearchData` for the full pool.
+    #[cfg(test)]
+    pub(crate) fn from_search_data(data: StoredSearchData) -> Self {
+        let entities = data
+            .entities
+            .into_iter()
+            .map(|(id, stored)| {
+                (
+                    id,
+                    StoredSearchRankEntity {
+                        file: stored.file,
+                        source_range: stored.entity.source_range(),
+                        metadata: stored.entity.metadata().cloned(),
+                    },
+                )
+            })
+            .collect();
+        let fragment_owners = data
+            .fragment_index
+            .into_iter()
+            .map(|(fragment_id, (entity_id, _))| (fragment_id, entity_id))
+            .collect();
+        Self {
+            entities,
+            fragment_owners,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;

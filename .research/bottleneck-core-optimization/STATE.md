@@ -1,6 +1,6 @@
 # Bottleneck-Driven Core Optimization — persistent state
 
-**Status:** ACTIVE — Phase 0 attribution; B1 diagnostic complete. No implementation experiment started.
+**Status:** ACTIVE — B1 rank-view candidate passes the predeclared synthetic gate (one pair); production/end-to-end qualification remains open. No production benefit is claimed.
 
 ## Campaign identity and budget
 
@@ -9,7 +9,8 @@
 - Starting source baseline: `5f45a5364b935eaeefbe29175888e0b44f530fb6` (19 commits ahead of main; includes prior research-source candidates; this is an experimental research baseline, not promotion).
 - Main remains clean at `da31f43652ae9fa556d5cb739342d1e9939a1c85`.
 - Campaign start: 2026-12-23 16:06:54 +07 (session start); target elapsed 3 h, target stop 19:06:54 +07; absolute hard stop 20:06:54 +07. Reserve the final 30 min for integrated verification, scoped cleanup and handoff. No budget reset after compaction.
-- Limits frozen: max 3 active dominant investigations; max 8 substantive work packages; max 2 implementation experiments per speculative hypothesis. Current counts: 0 substantive packages, 0 implementation experiments, 0 accepted/rejected candidates in this campaign. Source reading and diagnostic profiling do not count as implementation experiments.
+- Continuation budget checkpoint at 2026-12-23T19:28:27+07:00: elapsed 3 h 21 min 33 s; 38 min 27 s remain to absolute hard stop 20:06:54. The final 30 min remains reserved for integrated verification/cleanup/handoff, leaving 8 min 27 s of active investigation budget. Original budget, not a reset.
+- Limits frozen: max 3 active dominant investigations; max 8 substantive work packages; max 2 implementation experiments per speculative hypothesis. Current counts: 1 substantive package (B1 rank-view), 1 implementation experiment, synthetic gate PASS, 0 production-accepted/rejected candidates. Source reading and diagnostic profiling do not count as implementation experiments.
 - No comprehensive audit, RAG work, production changes, main merge, push, release, canonical index rebuild, or persisted/public contract change.
 
 ## Preservation and baseline provenance
@@ -34,10 +35,10 @@ Freshness is not currently an active investigation: refresh-off default query is
 
 The freeze is in [`plans/initial-measurement-freeze.md`](plans/initial-measurement-freeze.md). Initial active investigations are capped at two:
 
-- **B1 Query:** diagnostic completed; see [`findings/b1-query-diagnostic-20261223.md`](findings/b1-query-diagnostic-20261223.md). Exact result parity and whole-index content/stable-metadata immutability passed. One trace-on first call showed 2,695 ms recall + 1,782 ms load-results, with 307 loaded candidates and 10 returned, but host memory/swap pressure makes timings non-baseline. Do not repeat canonical query in this host condition.
+- **B1 Query:** diagnostic completed; see [`findings/b1-query-diagnostic-20261223.md`](findings/b1-query-diagnostic-20261223.md). Exact result parity and whole-index content/stable-metadata immutability passed. One trace-on first call showed 2,695 ms recall + 1,782 ms load-results, with 307 loaded candidates and 10 returned, but diagnostic-time memory/swap pressure makes those timings non-baseline. The synthetic rank-view gate now passes; any representative candidate check must use a current-branch exact read-only path, refresh OFF, and fresh whole-index hashes before/after (the old Round3 runner rejects this branch/binary).
 - **B2 Incremental modify:** secondary; proceed only if B1 source analysis finds no safe/actionable query mechanism or if native build/headroom is blocked. Use a disposable synthetic fixture under `.tmp/` and matched add/modify; no canonical index mutation. Re-establish stage counts/maintenance scope on the current source before choosing any code change.
 
-No implementation choice is frozen yet. For each dominant bottleneck, analyze feasible elimination, execution-architecture, algorithm/data-structure, granularity and implementation-efficiency alternatives before implementation; use at least two genuinely different mechanisms where feasible. The Round4 selective IPC projection/full-table lazy-load design is NO-GO and must not be repeated. A materially different query mechanism would be a two-phase rank-metadata/payload path, subject to exact ranking-parity evidence. Do not change identity/persisted contracts without owner authorization.
+B1's implementation choice is frozen in the B1 finding: bounded fully validated rank views followed by top-K hydration. It passed the one-pair synthetic mechanism gate, but production benefit/repeatability are not qualified. The Round4 selective IPC projection/full-table lazy-load design remains NO-GO and must not be repeated. No identity or persisted contract changed. B2 remains reserved and unopened pending representative B1 disposition.
 
 ## Verification and artifact policy
 
@@ -49,4 +50,4 @@ No implementation choice is frozen yet. For each dominant bottleneck, analyze fe
 
 ## Current next action
 
-B1's first-call profile is diagnostic only, but the 307-loaded→10-returned gap is actionable. Competing mechanisms and the selected experiment are frozen in the B1 finding: bounded full-decode rank views with top-K hydration (retention reduction), native row-selective IPC (access elimination), and session cache reuse (amortization). Implement only the rank-view experiment first; it keeps full payload validation and changes no storage/public contract. Keep exact parity and the predeclared synthetic RSS/latency gate. Recheck build headroom; preserve the canonical index unchanged. If the candidate fails, revert and disposition B1 before using the reserved B2 synthetic maintenance probe.
+The B1 candidate passed the frozen synthetic gate: max RSS −55.49%, measured interval +0.279%, exact output hash; index hashes/stable metadata remained unchanged. Raw receipt: `receipts/b1-synthetic-rank-view-v1/summary.md`. This is one synthetic pair in fixed full→compact order, not production evidence. The task-local fixture has now been removed after preserving its manifest, hashes, commands, outputs and timings. Next: atomically checkpoint this B1 implementation and its synthetic-only qualification receipts. Then attempt a representative current-branch read-only end-to-end check only if it satisfies the canonical no-copy, refresh-off, exact SDK, and whole-index immutability constraints. The old Round3 runner is not directly reusable (it enforces another branch/binary contract). If blocked, record the exact blocker and continue an independent current-path pipeline such as incremental freshness/maintenance; B2 remains unopened until B1 is dispositioned. Do not claim production benefit.

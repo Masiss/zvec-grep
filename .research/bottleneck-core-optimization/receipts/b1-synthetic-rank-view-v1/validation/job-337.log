@@ -1,0 +1,57 @@
+=== compact_search_rank_data_matches_full_load_across_fetch_batches ===
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.06s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 1 test
+test storage::store::tables_tests::compact_search_rank_data_matches_full_load_across_fetch_batches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 935 filtered out; finished in 0.39s
+
+=== result_loading_skips_missing_files_and_canonical_fragments ===
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 1 test
+test storage::store::tables_tests::result_loading_skips_missing_files_and_canonical_fragments ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 935 filtered out; finished in 0.40s
+
+=== interrupted_ ===
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 10 tests
+test models::artifacts::downloader::tests::interrupted_stream_falls_back_and_removes_partial_file ... ok
+test storage::store::tables_tests::interrupted_deletions_keep_identity_until_retry_finishes ... ok
+test storage::store::tables_tests::interrupted_replacements_remain_readable_and_retry_removes_stale_fragments ... ok
+test workspace::index::tests::every_interrupted_publication_step_restores_the_previous_index ... ok
+test workspace::index::tests::interrupted_builds_are_discarded_before_a_fresh_attempt ... ok
+test workspace::index::tests::recovery_can_itself_be_interrupted_after_restoring_the_old_directory ... ok
+test workspace::index::tests::the_first_read_recovers_an_interrupted_swap_under_the_write_lock ... ok
+test workspace::lock::tests::interrupted_writer_releases_locks ... ok
+test workspace::read_session::tests::wal_recovery::first_search_recovers_interrupted_incremental_wal ... [ WARN 2026-12-23 18:49:00 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpRnyZIm/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:00 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpRnyZIm/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:00 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpRnyZIm/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:00 140668468983488 segment.cc:5717] Index file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpRnyZIm/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:01 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpGjAgJB/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:01 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpGjAgJB/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:01 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpGjAgJB/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:01 140668468983488 segment.cc:5717] Index file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpGjAgJB/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:02 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmparotbl/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:02 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmparotbl/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:02 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmparotbl/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:02 140668468983488 segment.cc:5717] Index file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmparotbl/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:03 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpd5UvED/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:03 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpd5UvED/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:03 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpd5UvED/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:03 140668468983488 segment.cc:5717] Index file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpd5UvED/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+ok
+test workspace::read_session::tests::wal_recovery::first_status_recovers_interrupted_incremental_wal ... [ WARN 2026-12-23 18:49:04 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpBMB7Kr/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:04 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpBMB7Kr/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:04 140668468983488 segment.cc:5835] ForwardBlock file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpBMB7Kr/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-23 18:49:04 140668468983488 segment.cc:5717] Index file[/home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpBMB7Kr/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 926 filtered out; finished in 6.31s
+

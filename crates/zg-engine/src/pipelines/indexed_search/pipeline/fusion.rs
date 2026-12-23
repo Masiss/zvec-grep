@@ -11,8 +11,8 @@ use crate::{
             MatchedBy, SearchFinalTrace, SearchFusionTrace, SearchHitTrace, SearchRecallTrace,
         },
     },
-    domain::{EntityFragment, EntityId, FileId},
-    storage::types::{StorageSearchHit, StorageSearchPath, StoredSearchData},
+    domain::{EntityId, FileId},
+    storage::types::{StorageSearchHit, StorageSearchPath},
 };
 
 use super::super::storage::SearchStorage;
@@ -245,116 +245,7 @@ pub(super) fn fuse_candidates(candidates: HashMap<EntityId, Candidate>) -> Vec<C
     )
 }
 
-pub(super) fn load_candidates(
-    candidates: Vec<Candidate>,
-    limit: usize,
-    trace: bool,
-    storage: &dyn SearchStorage,
-) -> Result<Vec<SearchHit>, EngineError> {
-    if candidates.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut seen = HashSet::new();
-    let hits = candidates
-        .iter()
-        .flat_map(|candidate| &candidate.evidence)
-        .filter(|evidence| seen.insert(evidence.hit.document_id.clone()))
-        .map(|evidence| evidence.hit.clone())
-        .collect::<Vec<_>>();
-    let mut data = storage.load_search_hits(&hits)?;
-    let mut loaded = Vec::with_capacity(candidates.len());
-    for candidate in candidates {
-        if let Some(hit) = candidate_to_hit(candidate, limit, trace, &mut data)? {
-            loaded.push(hit);
-        }
-    }
-    Ok(loaded)
-}
-
-pub(super) fn candidate_to_hit(
-    candidate: Candidate,
-    limit: usize,
-    trace: bool,
-    data: &mut StoredSearchData,
-) -> Result<Option<SearchHit>, EngineError> {
-    let matched_by = derive_matched_by(&candidate.sources);
-    let mut evidence = candidate.evidence;
-    evidence.sort_by(|left, right| {
-        left.rank
-            .cmp(&right.rank)
-            .then_with(|| route_mode_order(left.path).cmp(&route_mode_order(right.path)))
-            .then_with(|| left.route_id.cmp(&right.route_id))
-            .then_with(|| left.hit.document_id.cmp(&right.hit.document_id))
-    });
-    // Resolve fragments before the entity is removed from the map below:
-    // the index-based accessor resolves through `entities`, so after the
-    // remove it can no longer find this candidate's fragments. Cloning per
-    // materialized evidence (not per loaded fragment) keeps the old
-    // ownership-check semantics exactly.
-    let resolved: Vec<Option<EntityFragment>> = evidence
-        .iter()
-        .map(|evidence| data.fragment(&evidence.hit.document_id).cloned())
-        .collect();
-    let Some(stored) = data.entities.remove(&candidate.id) else {
-        // A file replacement may remove owners after recall has completed.
-        return Ok(None);
-    };
-    if stored.entity.id() != &candidate.id
-        || stored.entity.file_id() != candidate.file_id
-        || stored.file.id() != candidate.file_id
-    {
-        return Err(EngineError::storage_failure(
-            "loaded search entity has inconsistent ownership",
-        ));
-    }
-    let mut loaded_evidence = Vec::with_capacity(evidence.len());
-    for (evidence, resolved_fragment) in evidence.into_iter().zip(resolved) {
-        let Some(fragment) = resolved_fragment.as_ref() else {
-            continue;
-        };
-        if fragment.id.as_str() != evidence.hit.document_id
-            || !stored
-                .entity
-                .fragments()
-                .iter()
-                .any(|owned| owned == fragment)
-        {
-            return Err(EngineError::storage_failure(
-                "loaded search fragment has inconsistent ownership",
-            ));
-        }
-        loaded_evidence.push(SearchEvidence {
-            fragment: fragment.clone(),
-        });
-    }
-    if loaded_evidence.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(SearchHit {
-        entity: stored.entity,
-        file: (*stored.file).clone(),
-        evidence: loaded_evidence,
-        rank: candidate.rank,
-        score: candidate.score,
-        matched_by,
-        signals: None,
-        trace: trace.then_some(SearchHitTrace {
-            recall: recall_traces(&candidate.recall),
-            ranking: None,
-            fusion: SearchFusionTrace {
-                rank: candidate.rank,
-                score: candidate.score,
-                forced: false,
-            },
-            final_selection: SearchFinalTrace {
-                returned_by_limit: candidate.rank <= limit,
-                cutoff_rank: limit,
-            },
-        }),
-    }))
-}
-
-fn derive_matched_by(sources: &HashSet<SearchRouteMode>) -> MatchedBy {
+pub(super) fn derive_matched_by(sources: &HashSet<SearchRouteMode>) -> MatchedBy {
     match (
         sources.contains(&SearchRouteMode::Fts),
         sources.contains(&SearchRouteMode::Vector),
@@ -362,13 +253,6 @@ fn derive_matched_by(sources: &HashSet<SearchRouteMode>) -> MatchedBy {
         (true, true) => MatchedBy::FtsAndVector,
         (false, true) => MatchedBy::Vector,
         (true | false, false) => MatchedBy::Fts,
-    }
-}
-
-fn route_mode_order(mode: SearchRouteMode) -> u8 {
-    match mode {
-        SearchRouteMode::Fts => 0,
-        SearchRouteMode::Vector => 1,
     }
 }
 

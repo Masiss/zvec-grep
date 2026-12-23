@@ -1,0 +1,53 @@
+timestamp=2026-12-23T18:55:28+07:00
+
+branch=research/bottleneck-core-optimization-20261223
+head=a892f0f8fa242de62b16f2ae20c0d6fd9e749660
+
+plan_sha256=9fe1380f1a28c99f949b92d8b9ec3c8ffce8637214fca3e45f3d00fde9550cc4  .research/bottleneck-core-optimization/plans/b1-synthetic-rank-view-v1.md
+
+test_binary_sha256=1512649297eb3df3c4bdc60fd5fe628e18ffc7096ac99ec711bdc14cb7e1cd7a  .tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+
+expected_test= pipelines::indexed_search::pipeline::tests::rank_view_probe::rank_view_memory_probe
+
+SDK_SHA256=ca6bbb043a9212400369e782344895772c3beb19641da517af42ed3c50ff0463  .tmp/build/round21-sdk/libzvec_c_api.so
+
+LD resolution:
+	libzvec_c_api.so => /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round21-sdk/libzvec_c_api.so (0x00007f4f5a400000)
+
+Fixture path absent before retry: yes
+
+Resources:
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi        12Gi       867Mi       5.0Gi       7.8Gi       3.3Gi
+Swap:           23Gi       4.9Gi        18Gi
+Filesystem             Size  Used Avail Use% Mounted on
+/dev/mapper/cryptroot  460G  408G   51G  89% /
+
+Load:
+1.74 1.96 2.35 1/1569 3469495
+
+Pressure cpu/memory/io:
+some avg10=0.00 avg60=0.01 avg300=0.00 total=1435190669
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.02 avg60=0.20 avg300=0.12 total=101550280
+full avg10=0.02 avg60=0.20 avg300=0.12 total=96009964
+some avg10=0.29 avg60=0.45 avg300=0.34 total=1426098478
+full avg10=0.29 avg60=0.41 avg300=0.26 total=1262518352
+
+Top processes:
+    PID    PPID STAT %CPU %MEM   RSS COMMAND
+3465561 3465554 Sl+  32.1  3.9 626884 node-MainThread
+ 422518    2004 Sl+  20.4  7.7 1243772 zen-bin
+1255670  422754 Sl+   6.3  4.2 686332 Web Content
+1186204  422754 Sl+   5.3  4.0 644856 Web Content
+2412260   70842 Sl+   4.6  2.1 343416 pi
+2688074  422754 Sl+   4.5  3.4 546556 Web Content
+ 422935  422754 Sl+   4.5  2.2 357524 Web Content
+1497394  422754 Sl+   4.0  4.0 649492 Web Content
+3030629   70851 Sl+   3.9  2.2 364936 pi
+   2004    1936 Sl+   2.8  0.3 60156 Hyprland
+3029882  422754 Sl+   2.6  2.9 471220 Web Content
+
+CPU affinity:
+Cpus_allowed_list:	0-19
+Mems_allowed_list:	0

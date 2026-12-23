@@ -1,0 +1,7 @@
+
+running 1 test
+test pipelines::indexed_search::pipeline::tests::rank_view_probe::rank_view_memory_probe ... fixture_entities=307 content_bytes_each=1048576 entity_payload_bytes~321912832 index=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/b1-rank-view-synthetic-v1/index
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 935 filtered out; finished in 10.94s
+

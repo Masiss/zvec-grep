@@ -1,0 +1,11 @@
+
+running 1 test
+test pipelines::indexed_search::pipeline::tests::rank_view_probe::rank_view_memory_probe ... FAILED
+
+failures:
+
+failures:
+    pipelines::indexed_search::pipeline::tests::rank_view_probe::rank_view_memory_probe
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 935 filtered out; finished in 0.28s
+

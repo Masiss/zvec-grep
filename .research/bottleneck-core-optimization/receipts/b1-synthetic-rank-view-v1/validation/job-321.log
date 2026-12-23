@@ -1,0 +1,37 @@
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+   Compiling tracing-subscriber v0.3.23
+   Compiling tree-sitter v0.27.0
+   Compiling tree-sitter-c-sharp v0.23.5
+error[E0603]: function `candidate_to_rank_candidate` is private
+   --> crates/zg-engine/src/pipelines/indexed_search/pipeline/tests.rs:567:31
+    |
+567 |             super::rank_view::candidate_to_rank_candidate(&candidate, 0, 10, false, &rank_data);
+    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ private function
+    |
+note: the function `candidate_to_rank_candidate` is defined here
+   --> crates/zg-engine/src/pipelines/indexed_search/pipeline/rank_view.rs:121:1
+    |
+121 | / fn candidate_to_rank_candidate(
+122 | |     candidate: &Candidate,
+123 | |     source_index: usize,
+124 | |     limit: usize,
+...   |
+162 | |     }))
+163 | | }
+    | |_^
+
+error: lifetime may not live long enough
+   --> crates/zg-engine/src/pipelines/indexed_search/pipeline/tests/rank_view_probe.rs:270:9
+    |
+269 |       let field = |contents: &str, name: &str| {
+    |                              -               - return type of closure is &'2 str
+    |                              |
+    |                              let's call the lifetime of this reference `'1`
+270 | /         contents
+271 | |             .lines()
+272 | |             .find_map(|line| line.strip_prefix(name).map(str::trim))
+273 | |             .unwrap_or("unavailable")
+    | |_____________________________________^ returning this value requires that `'1` must outlive `'2`
+
+For more information about this error, try `rustc --explain E0603`.
+error: could not compile `zg-engine` (lib test) due to 2 previous errors

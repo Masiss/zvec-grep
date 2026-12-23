@@ -1,0 +1,5 @@
+removed_at=2026-12-23T19:12:00+07:00
+removed_path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/b1-rank-view-synthetic-v1
+bytes_before_removal=328147145
+reason=task-local synthetic B1 fixture; manifest/index hashes, pre/post metadata, commands, and raw full/compact receipts were recorded first
+preserved=build target, Round21 SDK, research receipts, canonical Ricons/HIS_EMR indexes

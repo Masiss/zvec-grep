@@ -1,0 +1,5 @@
+cd /home/masis/src/zvec-grep-perf-open-20261220
+OUT=.research/bottleneck-core-optimization/receipts/b1-synthetic-rank-view-v1
+BIN=.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+export TMPDIR="$PWD/.tmp/tmp" ZVEC_LIB_DIR="$PWD/.tmp/build/round21-sdk" LD_LIBRARY_PATH="$PWD/.tmp/build/round21-sdk${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ZVEC_RANK_VIEW_PROBE_MODE=full ZVEC_RANK_VIEW_FIXTURE="$PWD/.tmp/b1-rank-view-synthetic-v1"
+/usr/bin/time -v -o "$OUT/full.time.txt" "$BIN" --ignored --exact pipelines::indexed_search::pipeline::tests::rank_view_probe::rank_view_memory_probe --nocapture --test-threads=1 > "$OUT/full.stdout" 2> "$OUT/full.stderr"

@@ -1,6 +1,12 @@
 use super::storage::SearchStorage;
 
-use std::{collections::HashMap, fs::OpenOptions, io::Write, path::Path, time::Instant};
+use std::{
+    collections::HashMap,
+    fs::OpenOptions,
+    io::Write,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use async_trait::async_trait;
 
@@ -108,14 +114,15 @@ pub(crate) use super::types::{
 };
 
 mod fusion;
+mod rank_view;
 mod recall;
 mod routing;
 mod storage_filter;
 
-use fusion::{
-    fuse_candidates, fuse_fragment_candidates, load_candidates, load_fragment_candidates,
-    recall_traces,
-};
+use fusion::{fuse_candidates, fuse_fragment_candidates, load_fragment_candidates, recall_traces};
+use rank_view::{LoadedRankCandidates, hydrate_ranked_candidates, load_rank_candidates};
+#[cfg(test)]
+use rank_view::{candidate_to_hit, load_candidates};
 use recall::{build_recall_routes, collect_adaptive_recall, embed_vector_routes};
 
 #[cfg(test)]
@@ -123,8 +130,6 @@ use fusion::{Candidate, InternalEvidence, RecallEntry};
 use routing::{resolve_routes, validate_modified_range};
 use storage_filter::{filter_matches_no_files, search_plan_to_storage_filter};
 
-#[cfg(test)]
-use fusion::candidate_to_hit;
 #[cfg(test)]
 use recall::add_recall_hits;
 #[cfg(test)]
@@ -147,6 +152,11 @@ pub(crate) fn dump_stage(stage: &str, rows: Vec<serde_json::Value>) {
         }
         let _ = writeln!(file, "{value}");
     }
+}
+
+enum PendingSearchResults {
+    Fragments(Vec<SearchHit>),
+    Entities(LoadedRankCandidates),
 }
 
 pub(crate) async fn search_workspace_index(
@@ -237,7 +247,7 @@ pub(crate) async fn search_workspace_index(
 
     let fusion_started = Instant::now();
     let fragment_flow = std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some();
-    let (hits, fusion_duration, load_duration) = if fragment_flow {
+    let (pending, fusion_duration, mut load_duration) = if fragment_flow {
         let fused_fragments = fuse_fragment_candidates(&candidates);
         dump_stage(
             "fragment_fused",
@@ -269,7 +279,11 @@ pub(crate) async fn search_workspace_index(
             "score": hit.score,
             "trace": hit.trace,
         })).collect());
-        (loaded, fusion_duration, load_started.elapsed())
+        (
+            PendingSearchResults::Fragments(loaded),
+            fusion_duration,
+            load_started.elapsed(),
+        )
     } else {
         let fused = fuse_candidates(candidates);
         dump_stage("fused", fused.iter().map(|candidate| serde_json::json!({
@@ -282,16 +296,17 @@ pub(crate) async fn search_workspace_index(
         let fusion_duration = fusion_started.elapsed();
         let load_started = Instant::now();
         // Every recalled entity must be eligible for structural boosts before cutoff.
-        let loaded = load_candidates(fused, rank_limit, plan.trace, storage)?;
+        let loaded = load_rank_candidates(fused, rank_limit, plan.trace, storage)?;
         dump_stage(
             "loaded",
             loaded
+                .views
                 .iter()
                 .map(|hit| {
                     serde_json::json!({
-                        "entity_id": hit.entity.id().as_str(),
-                        "path": hit.file.relative_path().as_ref(),
-                        "range": format!("{:?}", hit.entity.source_range()),
+                        "entity_id": hit.entity_id.as_str(),
+                        "path": hit.relative_path.as_path(),
+                        "range": format!("{:?}", hit.source_range),
                         "rank": hit.rank,
                         "score": hit.score,
                         "trace": hit.trace,
@@ -299,18 +314,45 @@ pub(crate) async fn search_workspace_index(
                 })
                 .collect(),
         );
-        (loaded, fusion_duration, load_started.elapsed())
+        (
+            PendingSearchResults::Entities(loaded),
+            fusion_duration,
+            load_started.elapsed(),
+        )
     };
-    let ranking_started = Instant::now();
     let maximum_rrf = build_recall_routes(&routes, filter.as_ref(), plan.prefer_symbol)
         .iter()
         .map(|_| 1.0 / (RRF_K + 1.0))
         .sum();
-    let hits = if fragment_flow {
-        super::ranking::rank_fragments(hits, &routes, maximum_rrf)
-    } else {
-        super::ranking::rank(hits, &routes, &plan.filter, maximum_rrf, rank_limit)
+    let (hits, rank_core_duration, hydration_duration) = match pending {
+        PendingSearchResults::Fragments(hits) => {
+            let ranking_started = Instant::now();
+            let hits = super::ranking::rank_fragments(hits, &routes, maximum_rrf);
+            (hits, ranking_started.elapsed(), Duration::ZERO)
+        }
+        PendingSearchResults::Entities(loaded) => {
+            let ranking_started = Instant::now();
+            let ranked = super::ranking::rank_candidates(
+                loaded.views,
+                &routes,
+                &plan.filter,
+                maximum_rrf,
+                rank_limit,
+            );
+            let ranking_duration = ranking_started.elapsed();
+            let hydration_started = Instant::now();
+            let hits = hydrate_ranked_candidates(
+                ranked,
+                loaded.candidates,
+                rank_limit,
+                plan.trace,
+                storage,
+            )?;
+            (hits, ranking_duration, hydration_started.elapsed())
+        }
     };
+    load_duration += hydration_duration;
+    let ranked_dump_started = Instant::now();
     dump_stage(
         "ranked",
         hits.iter()
@@ -329,7 +371,7 @@ pub(crate) async fn search_workspace_index(
             })
             .collect(),
     );
-    let ranking_duration = ranking_started.elapsed();
+    let ranking_duration = rank_core_duration + ranked_dump_started.elapsed();
 
     let timings = vec![
         timing("search_plan", plan_duration),

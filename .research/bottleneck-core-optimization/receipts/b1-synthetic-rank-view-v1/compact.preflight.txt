@@ -1,0 +1,40 @@
+timestamp=2026-12-23T19:05:56+07:00
+
+branch=research/bottleneck-core-optimization-20261223
+head=a892f0f8fa242de62b16f2ae20c0d6fd9e749660
+
+plan_sha256=9fe1380f1a28c99f949b92d8b9ec3c8ffce8637214fca3e45f3d00fde9550cc4  .research/bottleneck-core-optimization/plans/b1-synthetic-rank-view-v1.md
+
+manifest_sha256=e4b7cdd3af59a316b6725d87b130f3d288ab721a0758ea092be0c141d5646628  .research/bottleneck-core-optimization/receipts/b1-synthetic-rank-view-v1/manifest.json
+test_binary_sha256=1512649297eb3df3c4bdc60fd5fe628e18ffc7096ac99ec711bdc14cb7e1cd7a  .tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+
+SDK_SHA256=ca6bbb043a9212400369e782344895772c3beb19641da517af42ed3c50ff0463  .tmp/build/round21-sdk/libzvec_c_api.so
+
+MemAvailable_kB=5704392
+
+Disk:
+Filesystem                1-blocks         Used   Available Capacity Mounted on
+/dev/mapper/cryptroot 493838401536 437919666176 54051745792      90% /
+
+PSI cpu/memory/io:
+some avg10=0.00 avg60=0.00 avg300=0.00 total=1437765986
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.00 total=101826479
+full avg10=0.00 avg60=0.00 avg300=0.00 total=96279363
+some avg10=0.04 avg60=0.07 avg300=0.16 total=1430516660
+full avg10=0.04 avg60=0.04 avg300=0.08 total=1266302732
+
+Load and top processes:
+2.27 2.34 2.41 1/1541 3512906
+    PID    PPID STAT %CPU %MEM   RSS COMMAND
+ 422518    2004 Sl+  20.5  7.1 1144940 zen-bin
+1255670  422754 Sl+   6.5  5.2 834704 Web Content
+1186204  422754 Sl+   5.3  5.7 920632 Web Content
+2688074  422754 Sl+   4.9  4.9 791720 Web Content
+ 422935  422754 Sl+   4.8  6.8 1098568 Web Content
+2412260   70842 Sl+   4.6  2.1 337800 pi
+3030629   70851 Sl+   3.9  1.7 280844 pi
+1497394  422754 Sl+   3.9  4.5 733244 Web Content
+   2004    1936 Sl+   2.8  0.3 60316 Hyprland
+
+index unchanged after full: yes

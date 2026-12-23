@@ -1,0 +1,4 @@
+
+thread 'pipelines::indexed_search::pipeline::tests::rank_view_probe::rank_view_memory_probe' (3458716) panicked at crates/zg-engine/src/pipelines/indexed_search/pipeline/tests/rank_view_probe.rs:117:10:
+source file record: EngineError { report: ErrorReport { code: "ZG.ENGINE.INVALID_ARGUMENT", message: "indexed files must have a content hash: src/synthetic/module-1.rs", help: None, workspace_root: None, origin: ErrorSite { file: "crates/zg-engine/src/domain/source/file.rs", line: 69, column: 24 }, reported_at: None } }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

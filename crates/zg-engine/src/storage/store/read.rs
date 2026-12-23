@@ -75,6 +75,13 @@ impl IndexStore {
         self.read(|state| load_search_hits(state, hits))
     }
 
+    pub(crate) fn load_search_rank_data(
+        &self,
+        hits: &[StorageSearchHit],
+    ) -> EngineResult<StoredSearchRankData> {
+        self.read(|state| load_search_rank_data(state, hits))
+    }
+
     pub(crate) fn search_fts(
         &self,
         query: &str,
