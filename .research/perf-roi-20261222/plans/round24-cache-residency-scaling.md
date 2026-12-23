@@ -6,7 +6,7 @@
 
 How do allocator-retained heap, file-backed residency, PSS, FDs, and read-session open latency scale with recently-used synthetic workspaces? `IndexStore::open` samples are cache-miss session opens inside an already running process, over fixtures whose file pages may already be in the OS page cache; do not call them cold-process or cold-storage latency. Round22 found a 430,536-KiB active-to-closed PSS difference for eight one-document text/vector storage workspaces, but it is a single cardinality and cannot justify a global cap.
 
-Source inspection clarifies that empty/expired `SessionSlot`s are removed from the per-cache map after the reaper verifies there are no concurrent users (`crates/zg-engine/src/workspace/read_session.rs:232-265`). This is not a stale-key leak. There is no global count/byte limit, so an active or continually refreshed working set can retain an arbitrary number of native sessions within the current policy.
+Source inspection clarifies that empty/expired `SessionSlot`s are removed from the per-cache map after the reaper verifies there are no concurrent users (`crates/zg-engine/src/workspace/read_session.rs:232-265`). This is not a stale-key leak. Production `Service` clones share one per-service cache initialized with a 60-second idle timeout; the static registry contains only weak references. There is no global count/byte limit, so an active or continually refreshed working set can retain an arbitrary number of native sessions within the current policy. The test uses a 600-second synthetic timeout only to prevent reaping during the ladder.
 
 ## Frozen fixture v1
 
