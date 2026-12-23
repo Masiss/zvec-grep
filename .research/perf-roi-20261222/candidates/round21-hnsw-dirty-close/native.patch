@@ -1,0 +1,10 @@
+diff --git a/src/core/algorithm/hnsw/hnsw_chunk.cc b/src/core/algorithm/hnsw/hnsw_chunk.cc
+index e283bdd..59d9e9f 100644
+--- a/src/core/algorithm/hnsw/hnsw_chunk.cc
++++ b/src/core/algorithm/hnsw/hnsw_chunk.cc
+@@ -132 +132,4 @@
+-  flush(0UL);
++  // Query-only opens do not dirty the broker and must not rewrite metadata.
++  if (dirty_) {
++    flush(0UL);
++  }
