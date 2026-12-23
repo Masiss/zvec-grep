@@ -1,10 +1,10 @@
 # Bottleneck-Driven Core Optimization — persistent state
 
-**Status:** ACTIVE continuation (2026-12-23 evening). Previous bounded campaign stopped PARTIAL at `9ff5f951` for headroom; its receipts remain under `receipts/`.
+**Status:** ACTIVE Stage 1 continuation (2026-12-24). The research worktree is at `1b271dde`; code checkpoint is `8401c69d` (the later commit only records evidence). No stage 2–4 work is authorized.
 
 ## Mission objective and scope
 
-Stage 1 only: detect and eliminate significant performance bottlenecks in the ZVEC-GREP core query/indexing execution pipeline. No public contract, persisted format, extraction granularity, ranking semantics, default model, production index, merge, push, or release change. Research branch/worktree: `/home/masis/src/zvec-grep-perf-open-20261220` (`research/bottleneck-core-optimization-20261223` at `9ff5f951`, based on main `da31f436`). Preserve main's newer guidance and uncommitted work.
+Stage 1 only: detect and eliminate significant performance bottlenecks in the ZVEC-GREP core query/indexing execution pipeline. No public contract, persisted format, extraction granularity, ranking semantics, default model, production index, merge, push, or release change. Research branch/worktree: `/home/masis/src/zvec-grep-perf-open-20261220` (`research/bottleneck-core-optimization-20261223`, HEAD `1b271dde`, based on main `da31f436`). Preserve main's pre-existing staged/modified/untracked work.
 
 ## Canonical representative qualification (2026-12-24 00:30)
 
@@ -18,6 +18,35 @@ Stage 1 only: detect and eliminate significant performance bottlenecks in the ZV
   read-only open-lifecycle optimization requires verified SDK work and remains
   the next open bottleneck. Evidence under
   `receipts/canonical-freshness-rank-20261223/`.
+
+## Native cold-session diagnosis (2026-12-24 01:05)
+
+- Current bottleneck is still cold native open/paging/materialization, not the
+  already-optimized warm Rust search. Ricons read-only qualification at code
+  checkpoint `8401c69d`: 1,151 files / 4.622 GB; 3 cache-off queries report
+  4.546 GB process reads, max RSS 2.223 GB, first query 2.293 s (`load_results`
+  1.592 s, recall 387 ms). Cache-on first query 2.878 s, warm p50 47.9 ms.
+- Native root cause candidate: `MmapForwardStore::open_ipc()` uses
+  `RecordBatchFileReader::ToTable()` for full IPC files; `IPCRecordBatchReader`
+  reads all batch fields before selecting requested fields. User-facing query
+  work asks 200 hits per route, fuses 307, loads all for structural ranking,
+  returns 10; ranking semantics currently require this fanout.
+- Prior Round4 doc-ID lazy-table candidate is a verified NO-GO (+5.1% cache-off
+  p50; sampled PSS +93–99%) because it retained a narrow table and later also
+  loaded the full table. Do not retry it. Next native experiment must use
+  projected Arrow 21 batch reads for all routine scan/fetch paths, retain no
+  full table on open/fetch, and reserve full materialization for explicit
+  maintenance callers. Full details:
+  `findings/native-forward-store-materialization-20261224.md`.
+- Round21 SDK SHA-256 `ca6bbb04…50ff0463`, native pin `8f6d600d…3b7ae5bf`;
+  symbol verification and runtime resolution pass. Its custom `.stamp` makes
+  normal `native/build.sh --check` fail. Round21 includes a one-off HNSW
+  close-guard patch (`7ff2eb46…b87048f`) saved in its receipt, not
+  `native/patches`; do not silently fold it into the baseline. The current
+  checked-in stack has 100 patches ending at 0104 (README still says 86).
+  Build matched baseline/candidate from the normal stack and preserve the
+  Round21 SDK/indexes. Full identity details:
+  `findings/native-forward-store-materialization-20261224.md`.
 
 ## Latest work package (2026-12-24 early): rank content summary
 
@@ -83,21 +112,17 @@ Stage 1 only: detect and eliminate significant performance bottlenecks in the ZV
 
 ## Active work and remaining
 
-1. Commit candidate D and findings on the research branch; preserve main's
-   newer guidance and uncommitted files. Verification is complete (see the
-   receipts directory; two pre-existing `index_corruption_recovery` cases are
-   excluded and reproduce at baseline `52ad1232`).
-2. Remaining measured bottlenecks: rank candidate load (~10.6 ms warm; one
-   projected entity fetch across ~18 segments + files fetch), native FTS/vector
-   search interior (~12.5/7.6 ms, now overlapped), and resident memory of
-   cache-on native read sessions (~778 MiB heap + ~1 GiB mapped files).
-   Cache-off queries retain ~764 MiB free in glibc arenas after close (now
-   trimmed when an idle cached session retires, not after every cache-off query
-   to avoid re-faulting on repeated standalone queries). B2 incremental native
-   file-seal plan remains unmeasured. Native changes require a host-local SDK
-   candidate only (release verify gate remains GLIBC<=2.31).
-3. Keep only necessary artifacts; remove disposable builds/fixtures only after
-   recording evidence and never remove canonical indexes or active SDKs.
+1. Implement/test a truly projected IPC read path that avoids both full-table
+   retention and the failed Round4 dual-table lifecycle. Use synthetic fixtures
+   first; preserve format, query results, error semantics, and read-only safety.
+2. Reprofile cold native open/paging/materialization, then decide whether
+   remaining Flat/HNSW/FTS/RocksDB work is necessary or justified. Do not infer
+   byte attribution from aggregate `read_bytes` alone.
+3. Investigate the pending B2 per-file seal/incremental-maintenance hypothesis
+   after the query-storage lane or if new evidence makes it the higher ROI.
+4. Keep the existing Round21 SDK, canonical indexes, prior receipts, and main
+   worktree changes intact. Clean only classified obsolete research outputs.
+
 
 ## Completion conditions
 
