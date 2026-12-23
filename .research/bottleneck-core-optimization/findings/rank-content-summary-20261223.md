@@ -34,3 +34,14 @@ gate remains below the 3 GiB MemAvailable floor; no speedup percentage is
 claimed. The image content branch remains on the existing decoder. Content
 actual byte values are not needed for rank validation, but full hydration
 continues to use the original decoder unchanged.
+
+
+## Representative E2E qualification (2026-12-24 00:30)
+
+On current HEAD (`8401c69d`) with canonical Ricons index and pinned Round21 SDK:
+cache-on 12 queries returned 10 hits each, first 2.878 s then warm p50 47.9 ms
+(load_results 1.732 s cold, recall 850 ms), max RSS 1,840 MB; cache-off 3
+queries took 2.293/1.407/1.058 s and read 4.55 GB. Full index content
+comparison and first-result validity PASS. Host load ~7 so this is
+qualification evidence, not a speedup percentage; see
+`canonical-storage-amplification-20261223.md`.

@@ -6,6 +6,19 @@
 
 Stage 1 only: detect and eliminate significant performance bottlenecks in the ZVEC-GREP core query/indexing execution pipeline. No public contract, persisted format, extraction granularity, ranking semantics, default model, production index, merge, push, or release change. Research branch/worktree: `/home/masis/src/zvec-grep-perf-open-20261220` (`research/bottleneck-core-optimization-20261223` at `9ff5f951`, based on main `da31f436`). Preserve main's newer guidance and uncommitted work.
 
+## Canonical representative qualification (2026-12-24 00:30)
+
+- Current HEAD `8401c69d`, Ricons index manifest unchanged, Round21 SDK ca6,
+  refresh off, stage trace off. Cache-on 12 queries: 10 hits each, first 2.878 s,
+  warm p50 47.9 ms, max RSS 1,840 MB. Cache-off 3 queries: 2.293/1.407/1.058 s,
+  max RSS 2,223 MB, read_bytes 4.548 GB (~index size). Both index content
+  comparison + first-result validity PASS. Host load ~7; qualification only.
+- Finding: remaining dominant cold-session cost is native storage open/paging
+  (4.55 GB read for 3 queries); cache-on warm path amortizes it. Native
+  read-only open-lifecycle optimization requires verified SDK work and remains
+  the next open bottleneck. Evidence under
+  `receipts/canonical-freshness-rank-20261223/`.
+
 ## Latest work package (2026-12-24 early): rank content summary
 
 - `RankText` escaped-string fallback no longer retains a content-sized `String`;
