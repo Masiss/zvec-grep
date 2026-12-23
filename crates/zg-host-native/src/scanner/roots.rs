@@ -65,6 +65,7 @@ pub(super) fn scan_root_file(
     files: &mut Vec<DiscoveredFile>,
     diagnostics: &mut ScanDiagnostics,
     control: &TaskControl,
+    include_source_fingerprint: bool,
 ) -> Result<(), HostError> {
     if !scope.includes_file(&root.path) {
         return Ok(());
@@ -76,7 +77,14 @@ pub(super) fn scan_root_file(
     if !root.policy.includes_file(&root.path)? {
         return Ok(());
     }
-    if let Some(file) = read_file_info(root, &root.path, &relative_path, diagnostics, control)? {
+    if let Some(file) = read_file_info(
+        root,
+        &root.path,
+        &relative_path,
+        diagnostics,
+        control,
+        include_source_fingerprint,
+    )? {
         files.push(file);
     }
     Ok(())
@@ -88,6 +96,7 @@ pub(super) fn scan_root_directory(
     files: &mut Vec<DiscoveredFile>,
     diagnostics: &mut ScanDiagnostics,
     control: &TaskControl,
+    include_source_fingerprint: bool,
 ) -> Result<(), HostError> {
     if !scope.intersects_directory(&domain.root.path) {
         return Ok(());
@@ -114,6 +123,7 @@ pub(super) fn scan_root_directory(
         files,
         diagnostics,
         control,
+        include_source_fingerprint,
     )
 }
 
@@ -127,6 +137,7 @@ pub(super) fn walk(
     files: &mut Vec<DiscoveredFile>,
     diagnostics: &mut ScanDiagnostics,
     control: &TaskControl,
+    include_source_fingerprint: bool,
 ) -> Result<(), HostError> {
     control_check(control)?;
     let read_directory = fs::read_dir(current_path)
@@ -216,6 +227,7 @@ pub(super) fn walk(
                 files,
                 diagnostics,
                 control,
+                include_source_fingerprint,
             )?;
             continue;
         }
@@ -243,6 +255,7 @@ pub(super) fn walk(
             &metadata,
             diagnostics,
             control,
+            include_source_fingerprint,
         )? {
             files.push(file);
         }
@@ -256,6 +269,7 @@ pub(super) fn read_file_info(
     relative_path: &Path,
     diagnostics: &mut ScanDiagnostics,
     control: &TaskControl,
+    include_source_fingerprint: bool,
 ) -> Result<Option<DiscoveredFile>, HostError> {
     control_check(control)?;
     let metadata = match fs::metadata(absolute_path) {
@@ -270,6 +284,7 @@ pub(super) fn read_file_info(
         &metadata,
         diagnostics,
         control,
+        include_source_fingerprint,
     )
 }
 
@@ -280,6 +295,7 @@ fn read_file_info_with_metadata(
     metadata: &fs::Metadata,
     diagnostics: &mut ScanDiagnostics,
     control: &TaskControl,
+    include_source_fingerprint: bool,
 ) -> Result<Option<DiscoveredFile>, HostError> {
     control_check(control)?;
     if !metadata.is_file() {
@@ -308,7 +324,11 @@ fn read_file_info_with_metadata(
         return Ok(None);
     }
     let modified_epoch_ms = modified_epoch_ms(metadata);
-    let source_fingerprint = source_fingerprint(metadata.len(), modified_epoch_ms);
+    let source_fingerprint = if include_source_fingerprint {
+        source_fingerprint(metadata.len(), modified_epoch_ms)
+    } else {
+        String::new()
+    };
     Ok(Some(DiscoveredFile {
         root: root.path.clone(),
         relative_path: relative_path.to_path_buf(),

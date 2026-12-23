@@ -25,7 +25,7 @@ use crate::{
     },
 };
 
-use super::super::entry::get_workspace_index_status;
+use super::super::entry::{get_workspace_index_status, get_workspace_index_status_from_snapshot};
 use super::super::freshness_probe;
 use super::WorkspaceIndexService;
 use super::options::{unindexed_info, workspace_suggestion};
@@ -47,19 +47,27 @@ impl WorkspaceIndexService {
         if !workspace.index_enabled() {
             return Ok(false);
         }
-        // Metadata proof first: a sidecar from the publishing pass can answer
-        // without opening storage or loading every stored file record. Any
-        // doubt falls through to the full status check below.
-        if freshness_probe::proves_unchanged(&self.scanner, &workspace, layout, signal.clone())
-            .await
-        {
-            return Ok(false);
-        }
+        // A matching sidecar can answer unchanged without opening storage. If
+        // the same stat-only walk finds a changed tree, reuse its snapshot for
+        // status classification; uncertain probes retain the full fallback.
+        let snapshot =
+            match freshness_probe::probe(&self.scanner, &workspace, layout, signal.clone()).await {
+                freshness_probe::ProbeResult::Unchanged => return Ok(false),
+                freshness_probe::ProbeResult::Changed(snapshot) => Some(snapshot),
+                freshness_probe::ProbeResult::Unavailable => None,
+            };
         let storage = IndexStore::open(WorkspaceIndexStorageOptions::ReadOnly {
             storage_path: workspace.layout().index_dir().to_path_buf(),
         })?;
-        let status =
-            get_workspace_index_status(&workspace, &storage, &self.scanner, signal, false).await;
+        let status = match snapshot {
+            Some(snapshot) => {
+                get_workspace_index_status_from_snapshot(&workspace, &storage, snapshot, signal)
+                    .await
+            }
+            None => {
+                get_workspace_index_status(&workspace, &storage, &self.scanner, signal, false).await
+            }
+        };
         let close = storage.close();
         let status = status?;
         close?;

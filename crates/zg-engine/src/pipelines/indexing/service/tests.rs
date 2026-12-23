@@ -1134,6 +1134,72 @@ async fn cancelled_refresh_scan_releases_its_read_lock() {
     models.close();
 }
 
+#[tokio::test]
+async fn changed_sidecar_tree_is_classified_from_the_probe_snapshot() {
+    let directory = tempdir().expect("workspace");
+    let service = WorkspaceIndexService::new();
+    let models = ModelRuntimeManager::new();
+    service
+        .index(&models, empty_index_options(directory.path()))
+        .await
+        .expect("initial index");
+    let layout = WorkspaceLayout::new(directory.path().join(".zvec-grep")).expect("layout");
+    assert!(layout.storage_dir().join("freshness.json").is_file());
+    std::fs::write(directory.path().join("new-file.md"), "new source").expect("source file");
+    let workspace = super::read_workspace_manifest(directory.path(), &layout)
+        .expect("manifest")
+        .expect("active workspace");
+    let snapshot =
+        match super::super::freshness_probe::probe(&service.scanner, &workspace, &layout, None)
+            .await
+        {
+            super::super::freshness_probe::ProbeResult::Changed(snapshot) => snapshot,
+            super::super::freshness_probe::ProbeResult::Unchanged => {
+                panic!("new source file must change the sidecar digest")
+            }
+            super::super::freshness_probe::ProbeResult::Unavailable => {
+                panic!("valid sidecar should produce a probe snapshot")
+            }
+        };
+
+    let storage = crate::storage::IndexStore::open(
+        crate::storage::types::WorkspaceIndexStorageOptions::ReadOnly {
+            storage_path: workspace.layout().index_dir().to_path_buf(),
+        },
+    )
+    .expect("read-only storage");
+    let reused = super::super::entry::get_workspace_index_status_from_snapshot(
+        &workspace, &storage, snapshot, None,
+    )
+    .await
+    .expect("status from probe snapshot");
+    let rescanned = super::super::entry::get_workspace_index_status(
+        &workspace,
+        &storage,
+        &service.scanner,
+        None,
+        false,
+    )
+    .await
+    .expect("reference status scan");
+    assert_eq!(reused.files_added, rescanned.files_added);
+    assert_eq!(reused.files_modified, rescanned.files_modified);
+    assert_eq!(reused.files_deleted, rescanned.files_deleted);
+    assert_eq!(reused.files_pending, rescanned.files_pending);
+    assert_eq!(reused.files_failed, rescanned.files_failed);
+    assert!(reused.files_added > 0);
+    storage.close().expect("close storage");
+
+    let wait = super::LockWait::new(None, None).expect("wait");
+    assert!(
+        service
+            .workspace_needs_refresh(directory.path(), &layout, &wait, None)
+            .await
+            .expect("changed sidecar tree requires refresh")
+    );
+    models.close();
+}
+
 fn empty_index_options(root: &Path) -> IndexOptions {
     IndexOptions {
         root: Some(root.to_path_buf()),

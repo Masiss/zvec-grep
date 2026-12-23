@@ -10,7 +10,7 @@ use std::{
 
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
-use zg_host_native::{ScanRequest, WorkspaceScannerPort};
+use zg_host_native::{ScanRequest, ScanSnapshot, TaskControl, WorkspaceScannerPort};
 
 use crate::{
     EngineError,
@@ -24,13 +24,13 @@ use crate::{
         },
         info::result::IndexStats,
     },
-    domain::Workspace,
+    domain::{FileRecord, Workspace},
 };
 
 use super::embedding_control::resolve_index_batch_policy;
 use super::execution::{IndexingContext, Metrics, ProgressBase, report};
 use super::pipeline::{IndexPassResult, PlannedPass, run_index_pass};
-use super::planning::{compute_diff, resolve_status_modifications};
+use super::planning::{DiffPlan, compute_diff, resolve_status_modifications};
 use super::resource_profile;
 use super::scan::{
     classify_files_shared, host_root, map_host_error, task_control, throw_if_cancelled,
@@ -197,18 +197,40 @@ pub(crate) async fn get_workspace_index_status(
         )
         .await
         .map_err(map_host_error)?;
-    let (discovered_files, _) = classify_files_shared(
-        workspace,
-        snapshot.files,
-        Arc::clone(&stored_files),
-        &control,
-    )
-    .await?;
-    let mut diff = compute_diff(discovered_files, &stored_files);
+    let mut diff = status_diff(workspace, &stored_files, snapshot, &control).await?;
     if detailed {
         resolve_status_modifications(scanner, &control, &mut diff).await?;
     }
+    Ok(index_stats(&diff, &stored_files))
+}
 
+/// Classifies an already-discovered tree against the current read-only index.
+/// Used only for the non-detailed query refresh check, where the sidecar probe
+/// has already walked the tree and retained its snapshot.
+pub(crate) async fn get_workspace_index_status_from_snapshot(
+    workspace: &Workspace,
+    storage: &dyn IndexStorage,
+    snapshot: ScanSnapshot,
+    signal: Option<CancellationToken>,
+) -> Result<IndexStats, EngineError> {
+    let stored_files = Arc::new(storage.plan_read(PlanScope::Full)?.files);
+    let control = task_control(signal);
+    let diff = status_diff(workspace, &stored_files, snapshot, &control).await?;
+    Ok(index_stats(&diff, &stored_files))
+}
+
+async fn status_diff(
+    workspace: &Workspace,
+    stored_files: &Arc<Vec<FileRecord>>,
+    snapshot: ScanSnapshot,
+    control: &TaskControl,
+) -> Result<DiffPlan, EngineError> {
+    let (discovered_files, _) =
+        classify_files_shared(workspace, snapshot.files, Arc::clone(stored_files), control).await?;
+    Ok(compute_diff(discovered_files, stored_files))
+}
+
+fn index_stats(diff: &DiffPlan, stored_files: &[FileRecord]) -> IndexStats {
     let pending_files = stored_files
         .iter()
         .filter(|file| !file.index_status().is_indexed() && !file.index_status().is_skipped())
@@ -218,7 +240,7 @@ pub(crate) async fn get_workspace_index_status(
         .filter(|file| file.index_status().is_indexed())
         .collect::<Vec<_>>();
 
-    Ok(IndexStats {
+    IndexStats {
         files_scanned: diff.files_scanned,
         files_stored: stored_files.len(),
         files_indexed: indexed_files.len(),
@@ -250,7 +272,7 @@ pub(crate) async fn get_workspace_index_status(
         files_modified: diff.modified,
         files_deleted: diff.deleted.len(),
         files_unchanged: diff.unchanged,
-    })
+    }
 }
 
 fn validate_context(context: &IndexingContext<'_>) -> Result<(), EngineError> {

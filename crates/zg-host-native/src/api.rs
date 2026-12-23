@@ -322,6 +322,18 @@ pub trait WorkspaceScannerPort: Send + Sync {
         control: &TaskControl,
     ) -> Result<ScanSnapshot, HostError>;
 
+    /// Discover the same paths, sizes, modification times and diagnostics while
+    /// allowing implementations to skip per-file source fingerprints. When skipped,
+    /// `DiscoveredFile::source_fingerprint` is empty and callers must not use it.
+    /// The compatibility default keeps existing implementations unchanged.
+    async fn discover_without_fingerprints(
+        &self,
+        request: &ScanRequest,
+        control: &TaskControl,
+    ) -> Result<ScanSnapshot, HostError> {
+        self.discover(request, control).await
+    }
+
     async fn read_batch(
         &self,
         request: &ReadBatchRequest,

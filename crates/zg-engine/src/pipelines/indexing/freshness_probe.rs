@@ -9,18 +9,17 @@
 //! facts for the whole discovered tree, and a query recomputes the digest from a
 //! stat-only walk. Equal digest, same conclusion as the full check.
 //!
-//! Anything short of an exact match — no sidecar, a different generation,
-//! changed scan rules, a walk that fails — falls back to the original full
-//! check, so the probe can only skip work, never change an answer. The
-//! guarantee is deliberately the metadata-level one the query path already
-//! had; the content-hash proof remains where it belongs, in the indexing
-//! pass's clean-scan fast path.
+//! Missing/foreign sidecars, changed scan rules, and failed walks fall back to
+//! the original status scan. When a matching sidecar proves the tree changed,
+//! retain that metadata-only snapshot for status classification instead of
+//! immediately walking the same tree again. The later writer-side index
+//! preflight still rechecks under its own lock.
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
-use zg_host_native::{DiscoveredFile, ScanRequest, WorkspaceScannerPort};
+use zg_host_native::{DiscoveredFile, ScanRequest, ScanSnapshot, WorkspaceScannerPort};
 
 use super::scan::{host_root, task_control};
 use crate::{
@@ -49,17 +48,34 @@ pub(crate) struct TreeDigest {
     pub(super) digest: String,
 }
 
-/// A stat-only walk of the workspace tree, reduced to the same three facts per
-/// file the diff compares. Discovery applies the workspace scan rules, so the
-/// set is the one classification would see.
+/// Outcome of a sidecar-backed stat-only walk. A changed snapshot can be
+/// classified against stored rows without repeating discovery; unproven cases
+/// retain the original full status scan.
+pub(super) enum ProbeResult {
+    Unavailable,
+    Unchanged,
+    Changed(ScanSnapshot),
+}
+
+/// Whole-tree digest used by the indexing pipeline before and after a pass
+/// when deciding whether a settled sidecar may be published.
 pub(super) async fn capture(
     scanner: &NativeScannerPort,
     workspace: &Workspace,
     signal: Option<CancellationToken>,
 ) -> Option<TreeDigest> {
+    let snapshot = capture_snapshot(scanner, workspace, signal).await?;
+    Some(digest_of_slice(&snapshot.files))
+}
+
+async fn capture_snapshot(
+    scanner: &NativeScannerPort,
+    workspace: &Workspace,
+    signal: Option<CancellationToken>,
+) -> Option<ScanSnapshot> {
     let root = host_root(workspace).ok()?;
-    let snapshot = scanner
-        .discover(
+    scanner
+        .discover_without_fingerprints(
             &ScanRequest {
                 roots: vec![root],
                 scope_paths: Vec::new(),
@@ -67,8 +83,7 @@ pub(super) async fn capture(
             &task_control(signal),
         )
         .await
-        .ok()?;
-    Some(digest_of_slice(&snapshot.files))
+        .ok()
 }
 
 /// The scanner surface this module needs, matching `NativeScanner`'s port.
@@ -160,23 +175,29 @@ fn identity_matches(sidecar: &FreshnessSidecar, workspace: &Workspace) -> bool {
         && sidecar.scan_fingerprint == scan_fingerprint(workspace)
 }
 
-/// The query-path question, answered without opening storage: `true` only when
-/// a sidecar for this generation proves the discovered tree is unchanged.
-pub(super) async fn proves_unchanged(
+/// Probe the current tree when the sidecar is tied to this exact published
+/// generation and scan configuration. Keep a changed snapshot for the status
+/// check; only uncertain cases need a separate full discovery.
+pub(super) async fn probe(
     scanner: &NativeScannerPort,
     workspace: &Workspace,
     layout: &WorkspaceLayout,
     signal: Option<CancellationToken>,
-) -> bool {
+) -> ProbeResult {
     let Some(sidecar) = read(layout) else {
-        return false;
+        return ProbeResult::Unavailable;
     };
     if !identity_matches(&sidecar, workspace) {
-        return false;
+        return ProbeResult::Unavailable;
     }
-    match capture(scanner, workspace, signal).await {
-        Some(digest) => digest.file_count == sidecar.file_count && digest.digest == sidecar.digest,
-        None => false,
+    let Some(snapshot) = capture_snapshot(scanner, workspace, signal).await else {
+        return ProbeResult::Unavailable;
+    };
+    let digest = digest_of_slice(&snapshot.files);
+    if digest.file_count == sidecar.file_count && digest.digest == sidecar.digest {
+        ProbeResult::Unchanged
+    } else {
+        ProbeResult::Changed(snapshot)
     }
 }
 

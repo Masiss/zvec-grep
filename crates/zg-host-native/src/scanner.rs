@@ -31,6 +31,20 @@ impl NativeScanner {
             scan_slots: Arc::new(Semaphore::new(1)),
         }
     }
+
+    async fn discover_mode(
+        &self,
+        request: &ScanRequest,
+        control: &TaskControl,
+        include_source_fingerprint: bool,
+    ) -> Result<ScanSnapshot, HostError> {
+        let _permit = acquire_slot(&self.scan_slots, control).await?;
+        let request = request.clone();
+        run_blocking(control, move |blocking_control| {
+            discover_sync(&request, &blocking_control, include_source_fingerprint)
+        })
+        .await
+    }
 }
 
 impl Default for NativeScanner {
@@ -46,12 +60,15 @@ impl WorkspaceScannerPort for NativeScanner {
         request: &ScanRequest,
         control: &TaskControl,
     ) -> Result<ScanSnapshot, HostError> {
-        let _permit = acquire_slot(&self.scan_slots, control).await?;
-        let request = request.clone();
-        run_blocking(control, move |blocking_control| {
-            discover_sync(&request, &blocking_control)
-        })
-        .await
+        self.discover_mode(request, control, true).await
+    }
+
+    async fn discover_without_fingerprints(
+        &self,
+        request: &ScanRequest,
+        control: &TaskControl,
+    ) -> Result<ScanSnapshot, HostError> {
+        self.discover_mode(request, control, false).await
     }
 
     async fn read_batch(
@@ -212,7 +229,11 @@ struct ScanDomain {
     identity: Handle,
 }
 
-fn discover_sync(request: &ScanRequest, control: &TaskControl) -> Result<ScanSnapshot, HostError> {
+fn discover_sync(
+    request: &ScanRequest,
+    control: &TaskControl,
+    include_source_fingerprint: bool,
+) -> Result<ScanSnapshot, HostError> {
     control_check(control)?;
     let domains = validate_domains(&request.roots)?;
     let scope = ScanScope::new(&request.scope_paths)?;
@@ -222,9 +243,23 @@ fn discover_sync(request: &ScanRequest, control: &TaskControl) -> Result<ScanSna
     for domain in domains {
         control_check(control)?;
         if domain.metadata.is_file() {
-            scan_root_file(&domain.root, &scope, &mut files, &mut diagnostics, control)?;
+            scan_root_file(
+                &domain.root,
+                &scope,
+                &mut files,
+                &mut diagnostics,
+                control,
+                include_source_fingerprint,
+            )?;
         } else if domain.metadata.is_dir() {
-            scan_root_directory(&domain, &scope, &mut files, &mut diagnostics, control)?;
+            scan_root_directory(
+                &domain,
+                &scope,
+                &mut files,
+                &mut diagnostics,
+                control,
+                include_source_fingerprint,
+            )?;
         }
         let current = Handle::from_path(&domain.root.path)
             .map_err(|error| scan_error("verify workspace root", &domain.root.path, error))?;
@@ -381,60 +416,5 @@ mod roots;
 use roots::{read_batch_sync, scan_error, scan_root_directory, scan_root_file};
 
 #[cfg(test)]
-mod tests {
-    use std::{fs::File, fs::FileTimes, time::Duration};
-
-    use super::roots::{read_source_snapshot, validate_source_snapshot};
-    use super::*;
-
-    #[test]
-    fn source_snapshot_rejects_a_replaced_path_even_with_matching_size_and_time() {
-        let directory = tempfile::tempdir().expect("temporary directory");
-        let path = directory.path().join("source.txt");
-        let replacement = directory.path().join("replacement.txt");
-        fs::write(&path, b"source").expect("write source");
-        fs::write(&replacement, b"change").expect("write replacement");
-        let file = File::open(&path).expect("open source");
-        let modified = file
-            .metadata()
-            .expect("source metadata")
-            .modified()
-            .expect("mtime");
-        File::options()
-            .write(true)
-            .open(&replacement)
-            .expect("open replacement")
-            .set_times(FileTimes::new().set_modified(modified))
-            .expect("set replacement mtime");
-        fs::rename(&path, directory.path().join("previous.txt")).expect("move source");
-        fs::rename(&replacement, &path).expect("replace source");
-
-        let error = read_source_snapshot(&path, file).expect_err("replacement must fail");
-        assert!(error.to_string().contains("source was replaced"));
-    }
-
-    #[test]
-    fn source_snapshot_rejects_changed_metadata_and_incorrect_byte_lengths() {
-        let directory = tempfile::tempdir().expect("temporary directory");
-        let path = directory.path().join("source.txt");
-        fs::write(&path, b"source").expect("write source");
-        let file = File::options()
-            .write(true)
-            .open(&path)
-            .expect("open source");
-        let before = file.metadata().expect("source metadata");
-
-        for actual_size in [5, 7] {
-            assert!(validate_source_snapshot(&path, &before, &before, actual_size).is_err());
-        }
-        file.set_len(7).expect("grow source");
-        let longer = file.metadata().expect("larger source metadata");
-        assert!(validate_source_snapshot(&path, &before, &longer, 7).is_err());
-
-        let modified = longer.modified().expect("mtime") + Duration::from_secs(2);
-        file.set_times(FileTimes::new().set_modified(modified))
-            .expect("change source mtime");
-        let later = file.metadata().expect("modified source metadata");
-        assert!(validate_source_snapshot(&path, &longer, &later, 7).is_err());
-    }
-}
+#[path = "scanner/tests.rs"]
+mod tests;
