@@ -14,12 +14,21 @@ use crate::{
 
 use super::zvec::{
     WRITE_BATCH, collect_entity_ids, corrupt, delete_keys, doc_key, fetch_map, native,
-    open_collection_with_staging, open_collection_with_wal, scalar, string_field, u32_field,
+    open_collection_with_staging, open_collection_with_wal, scalar, string_field_ref, u32_field,
     write_docs,
 };
 use crate::utils::directory_exists;
 
 mod codec;
+
+/// Minimal entity fields needed to rank candidates and later hydrate top-K hits.
+#[derive(Debug)]
+pub(in crate::storage) struct RankEntityRow {
+    pub(in crate::storage) file_id: FileId,
+    pub(in crate::storage) source_range: crate::domain::Range,
+    pub(in crate::storage) metadata: Option<EntityMetadata>,
+    pub(in crate::storage) fragment_ids: Vec<String>,
+}
 
 pub(super) struct Entities {
     path: PathBuf,
@@ -196,6 +205,46 @@ impl Entities {
             .collect()
     }
 
+    /// Fetch candidate-ranking fields and fragment ownership without retaining
+    /// canonical content bytes. Content/fragment invariants are still validated.
+    pub(in crate::storage) fn fetch_rank_rows(
+        &self,
+        ids: &[EntityId],
+    ) -> EngineResult<HashMap<EntityId, RankEntityRow>> {
+        let mut rows = HashMap::with_capacity(ids.len());
+        for batch in ids.chunks(WRITE_BATCH) {
+            let keys: Vec<_> = batch.iter().map(EntityId::as_str).collect();
+            for doc in native(
+                self.ensure_collection()?.fetch_with_options(
+                    &keys,
+                    Some(&["entity_id", "file_id", "payload", "metadata"]),
+                    false,
+                ),
+                "fetch entity rank rows",
+            )? {
+                let metadata = decode_metadata(&doc)?;
+                let payload = string_field_ref(&doc, "payload")?;
+                let row = codec::decode_rank_entity(payload)?;
+                if doc_key(&doc)? != row.id.as_str()
+                    || u32_field(&doc, "file_id")? != row.file_id.get()
+                    || string_field_ref(&doc, "entity_id")? != row.id.as_str()
+                {
+                    return Err(corrupt("entity identity differs from its index fields"));
+                }
+                rows.insert(
+                    row.id.clone(),
+                    RankEntityRow {
+                        file_id: row.file_id,
+                        source_range: row.source_range,
+                        metadata,
+                        fragment_ids: row.fragment_ids,
+                    },
+                );
+            }
+        }
+        Ok(rows)
+    }
+
     /// Fetch endpoint identity and ownership without loading content or metadata.
     #[cfg_attr(not(feature = "graph"), allow(dead_code))]
     pub(super) fn fetch_file_ids(
@@ -213,12 +262,12 @@ impl Entities {
                 ),
                 "fetch entity ownership",
             )? {
-                let id = string_field(&doc, "entity_id")?;
+                let id = string_field_ref(&doc, "entity_id")?;
                 if doc_key(&doc)? != id {
                     return Err(corrupt("entity identity differs from its index fields"));
                 }
                 owners.insert(
-                    EntityId::from_string(id),
+                    EntityId::from_string(id.to_owned()),
                     FileId::new(u32_field(&doc, "file_id")?),
                 );
             }
@@ -242,13 +291,13 @@ impl Entities {
                 ),
                 "fetch symbol metadata",
             )? {
-                let id = string_field(&doc, "entity_id")?;
+                let id = string_field_ref(&doc, "entity_id")?;
                 if doc_key(&doc)? != id {
                     return Err(corrupt("entity identity differs from its index fields"));
                 }
                 if let Some(EntityMetadata::Code(metadata)) = decode_metadata(&doc)? {
                     owners.insert(
-                        EntityId::from_string(id),
+                        EntityId::from_string(id.to_owned()),
                         (FileId::new(u32_field(&doc, "file_id")?), metadata),
                     );
                 }
@@ -274,12 +323,12 @@ impl Entities {
                 ),
                 "fetch entity source ranges",
             )? {
-                let id = string_field(&doc, "entity_id")?;
+                let id = string_field_ref(&doc, "entity_id")?;
                 if doc_key(&doc)? != id {
                     return Err(corrupt("entity identity differs from its index fields"));
                 }
-                let range = codec::decode_source_range(&string_field(&doc, "payload")?)?;
-                ranges.insert(EntityId::from_string(id), range);
+                let range = codec::decode_source_range(string_field_ref(&doc, "payload")?)?;
+                ranges.insert(EntityId::from_string(id.to_owned()), range);
             }
         }
         Ok(ranges)
@@ -297,7 +346,7 @@ impl Entities {
                 if u32_field(doc, "file_id")? != file_id.get() {
                     return Err(corrupt("entity query returned another file's record"));
                 }
-                if doc_key(doc)? != string_field(doc, "entity_id")? {
+                if doc_key(doc)? != string_field_ref(doc, "entity_id")? {
                     return Err(corrupt("entity identity differs from its index fields"));
                 }
                 Ok(())
@@ -422,10 +471,10 @@ fn encode_doc_with_names(entity: &Entity, names: &EntityFieldNames) -> EngineRes
 
 fn decode_doc(doc: &Doc) -> EngineResult<Entity> {
     let metadata = decode_metadata(doc)?;
-    let entity = codec::decode_entity(&string_field(doc, "payload")?, metadata.as_ref())?;
+    let entity = codec::decode_entity(string_field_ref(doc, "payload")?, metadata.as_ref())?;
     if doc_key(doc)? != entity.id().as_str()
         || u32_field(doc, "file_id")? != entity.file_id().get()
-        || string_field(doc, "entity_id")? != entity.id().as_str()
+        || string_field_ref(doc, "entity_id")? != entity.id().as_str()
     {
         return Err(corrupt("entity identity differs from its index fields"));
     }
@@ -436,8 +485,8 @@ fn decode_metadata(doc: &Doc) -> EngineResult<Option<EntityMetadata>> {
     if !doc.has_field("metadata") || doc.is_field_null("metadata") {
         return Ok(None);
     }
-    let json = string_field(doc, "metadata")?;
-    serde_json::from_str(&json)
+    let json = string_field_ref(doc, "metadata")?;
+    serde_json::from_str(json)
         .map(Some)
         .map_err(|error| corrupt(format!("invalid entity metadata: {error}")))
 }

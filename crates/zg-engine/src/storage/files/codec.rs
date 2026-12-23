@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
-use super::super::record::{decode, encode, invalid_record};
+use super::super::record::{decode_borrowed, encode, invalid_record};
 use crate::{
     EngineResult,
     domain::{FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath},
@@ -13,7 +13,7 @@ pub(super) fn encode_file(file: &FileRecord) -> EngineResult<String> {
 }
 
 pub(super) fn decode_file(json: &str) -> EngineResult<FileRecord> {
-    let record: FilePayload<'static> = decode(json, "source file")?;
+    let record: FilePayload<'_> = decode_borrowed(json, "source file")?;
     record
         .into_file()
         .map_err(|error| invalid_record("source file", &error))

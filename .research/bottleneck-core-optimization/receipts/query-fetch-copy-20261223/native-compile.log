@@ -1,0 +1,4 @@
+In file included from [01m[K/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round11-native-source/src/binding/c/c_api.cc:36[m[K:
+[01m[K/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round11-native-source/src/include/zvec/db/collection.h:94:32:[m[K [01;35m[Kwarning: [m[Kmissing initializer for member ‘[01m[Kzvec::OptimizeOptions::forced_segments_[m[K’ [[01;35m[K-Wmissing-field-initializers[m[K]
+   94 |                               0[01;35m[K}[m[K) = 0;
+      |                                [01;35m[K^[m[K

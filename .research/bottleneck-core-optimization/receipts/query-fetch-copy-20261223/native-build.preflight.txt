@@ -1,0 +1,8 @@
+timestamp=2026-12-23T21:16:32+07:00
+MemAvailable:    6674328 kB
+some avg10=0.00 avg60=0.00 avg300=0.06 total=108782151
+full avg10=0.00 avg60=0.00 avg300=0.06 total=103196369
+some avg10=0.00 avg60=0.00 avg300=0.03 total=1500623960
+full avg10=0.00 avg60=0.00 avg300=0.02 total=1327731035
+3.94 3.61 3.04 6/1764 4183444
+/dev/mapper/cryptroot  460G  409G   50G  90% /

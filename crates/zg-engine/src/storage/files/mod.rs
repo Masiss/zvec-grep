@@ -14,7 +14,7 @@ use super::{
     types::StoredFileAttributes,
     zvec::{
         corrupt, doc_key, fetch_map, native, open_collection_with_staging,
-        open_collection_with_wal, scalar, segment_cap_docs, string_field, u32_field,
+        open_collection_with_wal, scalar, segment_cap_docs, string_field_ref, u32_field,
         wildcard_string, write_docs,
     },
 };
@@ -148,11 +148,12 @@ impl Files {
         let mut paths = Vec::new();
         for doc in iterator {
             let doc = native(doc, "read unfinished source file")?;
-            let payload: serde_json::Value = serde_json::from_str(&string_field(&doc, "payload")?)
-                .map_err(|_| corrupt("source file payload"))?;
+            let payload: serde_json::Value =
+                serde_json::from_str(string_field_ref(&doc, "payload")?)
+                    .map_err(|_| corrupt("source file payload"))?;
             let kind = payload["index_status"]["kind"].as_str().unwrap_or_default();
             if matches!(kind, "not_indexed" | "deleting") {
-                paths.push(decode_path(&string_field(&doc, "path")?)?.into_path_buf());
+                paths.push(decode_path(string_field_ref(&doc, "path")?)?.into_path_buf());
             }
         }
         Ok(paths)
@@ -168,8 +169,9 @@ impl Files {
         let mut latest: Option<u64> = None;
         for doc in iterator {
             let doc = native(doc, "read source file epoch")?;
-            let payload: serde_json::Value = serde_json::from_str(&string_field(&doc, "payload")?)
-                .map_err(|_| corrupt("source file payload"))?;
+            let payload: serde_json::Value =
+                serde_json::from_str(string_field_ref(&doc, "payload")?)
+                    .map_err(|_| corrupt("source file payload"))?;
             if let Some(epoch) = payload["index_status"]["indexed_epoch_ms"].as_u64() {
                 latest = Some(latest.map_or(epoch, |current| current.max(epoch)));
             }
@@ -390,12 +392,12 @@ fn encode_file_doc(file: &FileRecord, directories: &[DirectoryId]) -> EngineResu
 }
 
 fn decode_file_doc(doc: &Doc) -> EngineResult<FileRecord> {
-    let file = codec::decode_file(&string_field(doc, "payload")?)?;
+    let file = codec::decode_file(string_field_ref(doc, "payload")?)?;
     let attributes = decode_file_attributes_doc(doc)?;
     if attributes.id != file.id()
         || attributes.relative_path != file.relative_path().as_path()
         || attributes.modified_epoch_ms != file.snapshot().modified_epoch_ms
-        || string_field(doc, "path_key")? != path_key(file.relative_path())?
+        || string_field_ref(doc, "path_key")? != path_key(file.relative_path())?
     {
         return Err(corrupt("file attributes differ from their stored payload"));
     }
@@ -421,7 +423,7 @@ fn decode_file_path_doc(doc: &Doc) -> EngineResult<(FileId, PathBuf)> {
     }
     Ok((
         id,
-        decode_path(&string_field(doc, "path")?)?.into_path_buf(),
+        decode_path(string_field_ref(doc, "path")?)?.into_path_buf(),
     ))
 }
 

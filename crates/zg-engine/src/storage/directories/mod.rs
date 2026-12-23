@@ -10,7 +10,7 @@ use super::{
     path::{decode_path, encode_path},
     zvec::{
         corrupt, doc_key, native, open_collection_with_staging, open_collection_with_wal, scalar,
-        segment_cap_docs, string_field, u32_field, write_docs,
+        segment_cap_docs, string_field_ref, u32_field, write_docs,
     },
 };
 use crate::{
@@ -155,7 +155,7 @@ impl Directories {
                 if doc_key(&doc)? != format!("d{}", id.get()) {
                     return Err(corrupt("directory identity differs from primary key"));
                 }
-                let relative_path = decode_path(&string_field(&doc, "path")?)?;
+                let relative_path = decode_path(string_field_ref(&doc, "path")?)?;
                 parents.push((
                     relative_path.clone(),
                     native(doc.get_u32("parent_directory_id"), "read parent directory")?,

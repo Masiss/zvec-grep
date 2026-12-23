@@ -1,0 +1,24 @@
+timestamp=2026-12-23T21:15:28+07:00
+head=9ff5f951dd9df50005cf50270a9bccf6e299969d
+branch=research/bottleneck-core-optimization-20261223
+test_binary_sha256=1512649297eb3df3c4bdc60fd5fe628e18ffc7096ac99ec711bdc14cb7e1cd7a
+sdk_sha256=ca6bbb043a9212400369e782344895772c3beb19641da517af42ed3c50ff0463
+MemAvailable=MemAvailable:    6718060 kB
+Disk:
+/dev/mapper/cryptroot  460G  409G   50G  90% /
+PSI:
+some avg10=0.00 avg60=0.00 avg300=0.09 total=108774684
+full avg10=0.00 avg60=0.00 avg300=0.09 total=103188986
+some avg10=0.00 avg60=0.00 avg300=0.05 total=1500561036
+full avg10=0.00 avg60=0.00 avg300=0.03 total=1327670338
+Load: 4.12 3.52 2.97 3/1764 4171723
+Top:
+    PID %CPU %MEM   RSS COMMAND
+3992100  126  5.5 896344 zg-2c93560
+4141689 99.7  0.2 37244 core_grammar_qu
+ 422518 20.6  3.1 501300 zen-bin
+1255670  8.4  6.6 1071632 Web Content
+1186204  7.3  6.1 991192 Web Content
+1497394  5.1  3.6 590248 Web Content
+ 422935  4.5  2.1 348216 Web Content
+Fixture exists=no

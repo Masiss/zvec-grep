@@ -37,6 +37,18 @@ fn round_trip(entity: &Entity) {
         decode_entity(&encoded, entity.metadata()).expect("decode entity"),
         *entity
     );
+    let rank = decode_rank_entity(&encoded).expect("decode rank projection");
+    assert_eq!(rank.id, *entity.id());
+    assert_eq!(rank.file_id, entity.file_id());
+    assert_eq!(rank.source_range, entity.source_range());
+    assert_eq!(
+        rank.fragment_ids,
+        entity
+            .fragments()
+            .iter()
+            .map(|fragment| fragment.id.as_str().to_owned())
+            .collect::<Vec<_>>()
+    );
 }
 
 #[test]
@@ -59,8 +71,37 @@ fn code_records_preserve_content_and_validate_utf8_fragment_ranges() {
 }
 
 fn assert_corrupt_entity(record: &Value) {
-    let error = decode_entity(&record.to_string(), None).expect_err("invalid stored entity");
+    let encoded = record.to_string();
+    let error = decode_entity(&encoded, None).expect_err("invalid stored entity");
     assert_eq!(error.code(), EngineError::STORAGE_FAILURE, "{error}");
+    let rank_error = decode_rank_entity(&encoded).expect_err("invalid rank projection");
+    assert_eq!(
+        rank_error.code(),
+        EngineError::STORAGE_FAILURE,
+        "{rank_error}"
+    );
+}
+
+#[test]
+fn rank_projection_handles_escaped_text_and_validates_like_full_decode() {
+    let entity = make_entity(
+        FileId::new(7),
+        Content::Text("line1\n\"quoted\"\t中文".into()),
+        Range::Full,
+        None,
+        &[Range::Full],
+    );
+    round_trip(&entity);
+    let mut record: Value =
+        serde_json::from_str(&encode_entity(&entity).expect("encode text")).expect("JSON");
+    record["content"]["value"] = json!(" \n\t ");
+    assert_corrupt_entity(&record);
+    record["content"] = json!({"kind":"unknown", "value":"x"});
+    assert_corrupt_entity(&record);
+    let mut record: Value =
+        serde_json::from_str(&encode_entity(&entity).expect("encode text")).expect("JSON");
+    record["fragments"] = json!([]);
+    assert_corrupt_entity(&record);
 }
 
 #[test]

@@ -1,0 +1,24 @@
+    Checking zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+warning: field `0` is never read
+  --> crates/zg-engine/src/storage/entities/codec/mod.rs:58:11
+   |
+58 |     Image(ImageContent),
+   |     ----- ^^^^^^^^^^^^
+   |     |
+   |     field in this variant
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+58 -     Image(ImageContent),
+58 +     Image(()),
+   |
+
+warning: function `decode` is never used
+  --> crates/zg-engine/src/storage/record.rs:11:15
+   |
+11 | pub(super) fn decode<T: DeserializeOwned>(json: &str, kind: &str) -> EngineResult<T> {
+   |               ^^^^^^
+
+warning: `zg-engine` (lib) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.95s

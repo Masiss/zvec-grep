@@ -70,6 +70,22 @@ fn table_preserves_entities_metadata_and_ownership_across_reopen() {
     for entity in &entities {
         assert_eq!(&loaded[entity.id()], entity);
     }
+    let ranked = table.fetch_rank_rows(&ids).expect("load rank rows");
+    assert_eq!(ranked.len(), 2);
+    for entity in &entities {
+        let row = &ranked[entity.id()];
+        assert_eq!(row.file_id, entity.file_id());
+        assert_eq!(row.source_range, entity.source_range());
+        assert_eq!(row.metadata.as_ref(), entity.metadata());
+        assert_eq!(
+            row.fragment_ids,
+            entity
+                .fragments()
+                .iter()
+                .map(|fragment| fragment.id.as_str().to_owned())
+                .collect::<Vec<_>>()
+        );
+    }
     table
         .delete_file(entities[0].file_id())
         .expect("delete one file");
@@ -108,6 +124,26 @@ fn canonical_columns_reject_mismatched_identity_and_corrupt_metadata() {
     let error = decode_doc(&doc).expect_err("metadata corruption is not skipped");
     assert_eq!(error.code(), EngineError::STORAGE_FAILURE);
     assert!(error.message().contains("invalid entity metadata"));
+}
+
+#[test]
+fn rank_rows_reject_mismatched_entity_identity_fields() {
+    super::super::zvec::initialize().expect("native runtime");
+    let root = tempfile::tempdir().expect("storage");
+    let table = Entities::open(root.path(), false).expect("entities");
+    let entity = entity(1, false);
+    let id = entity.id().clone();
+    let mut doc = encode_doc(&entity).expect("entity doc");
+    doc.add_string("entity_id", "different")
+        .expect("foreign identity");
+    table.write(vec![doc]).expect("write mismatched doc");
+    let error = table
+        .fetch_rank_rows(&[id])
+        .expect_err("rank rows verify indexed identity");
+    assert_eq!(
+        error.message(),
+        "entity identity differs from its index fields"
+    );
 }
 
 fn indexed_entity(id: &str, file_id: u32) -> Doc {

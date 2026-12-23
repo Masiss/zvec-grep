@@ -1,0 +1,41 @@
+Diff in /home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine/src/domain/entity.rs:176:
+         )),
+     }
+ }
+[31m-
+(B[m 
+Diff in /home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine/src/storage/entities/codec/mod.rs:7:
+ use crate::{
+     EngineError, EngineResult,
+     domain::{
+[31m-        ByteRange, Content, Entity, EntityContentRef, EntityFragment, EntityId, EntityMetadata, FileFormat, FileId,
+(B[m[31m-        FragmentId, ImageContent, Range, TextRange,
+(B[m[32m+        ByteRange, Content, Entity, EntityContentRef, EntityFragment, EntityId, EntityMetadata,
+(B[m[32m+        FileFormat, FileId, FragmentId, ImageContent, Range, TextRange,
+(B[m     },
+ };
+ 
+Diff in /home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine/src/storage/entities/codec/mod.rs:159:
+ }
+ 
+ pub(super) fn decode_source_range(json: &str) -> EngineResult<Range> {
+[31m-    let record: SourceRangeRecord = decode_borrowed(json, "entity")
+(B[m[31m-        .map_err(|error| invalid_record("entity", &error))?;
+(B[m[32m+    let record: SourceRangeRecord =
+(B[m[32m+        decode_borrowed(json, "entity").map_err(|error| invalid_record("entity", &error))?;
+(B[m     record.source_range.try_into()
+ }
+ 
+Diff in /home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine/src/storage/entities/codec/tests.rs:75:
+     let error = decode_entity(&encoded, None).expect_err("invalid stored entity");
+     assert_eq!(error.code(), EngineError::STORAGE_FAILURE, "{error}");
+     let rank_error = decode_rank_entity(&encoded).expect_err("invalid rank projection");
+[31m-    assert_eq!(rank_error.code(), EngineError::STORAGE_FAILURE, "{rank_error}");
+(B[m[32m+    assert_eq!(
+(B[m[32m+        rank_error.code(),
+(B[m[32m+        EngineError::STORAGE_FAILURE,
+(B[m[32m+        "{rank_error}"
+(B[m[32m+    );
+(B[m }
+ 
+ #[test]

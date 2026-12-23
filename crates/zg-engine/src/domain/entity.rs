@@ -14,6 +14,33 @@ pub(crate) struct Entity {
     fragments: Vec<EntityFragment>,
 }
 
+/// Borrowed view of content used to validate persisted entity records without
+/// materializing their content bytes during query candidate loading.
+pub(crate) enum EntityContentRef<'a> {
+    Text(&'a str),
+    Code(&'a str),
+    Image,
+}
+
+impl EntityContentRef<'_> {
+    fn has_value(&self) -> bool {
+        match self {
+            Self::Text(text) | Self::Code(text) => !text.trim().is_empty(),
+            Self::Image => true,
+        }
+    }
+}
+
+impl<'a> From<&'a Content> for EntityContentRef<'a> {
+    fn from(content: &'a Content) -> Self {
+        match content {
+            Content::Text(text) => Self::Text(text),
+            Content::Code(text) => Self::Code(text),
+            Content::Image(_) => Self::Image,
+        }
+    }
+}
+
 impl Entity {
     pub(crate) fn new(
         id: EntityId,
@@ -23,14 +50,7 @@ impl Entity {
         metadata: Option<EntityMetadata>,
         fragments: Vec<EntityFragment>,
     ) -> EngineResult<Self> {
-        if !content_has_value(&content) || fragments.is_empty() {
-            return Err(EngineError::invalid_argument(
-                "entity requires content and at least one fragment",
-            ));
-        }
-        for fragment in &fragments {
-            validate_fragment_range(&content, fragment.range)?;
-        }
+        Self::validate_content_and_fragments(EntityContentRef::from(&content), &fragments)?;
         Ok(Self {
             id,
             file_id,
@@ -39,6 +59,21 @@ impl Entity {
             metadata,
             fragments,
         })
+    }
+
+    pub(crate) fn validate_content_and_fragments(
+        content: EntityContentRef<'_>,
+        fragments: &[EntityFragment],
+    ) -> EngineResult<()> {
+        if !content.has_value() || fragments.is_empty() {
+            return Err(EngineError::invalid_argument(
+                "entity requires content and at least one fragment",
+            ));
+        }
+        for fragment in fragments {
+            validate_fragment_range(&content, fragment.range)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn id(&self) -> &EntityId {
@@ -119,10 +154,10 @@ impl FragmentId {
     }
 }
 
-fn validate_fragment_range(content: &Content, range: Range) -> EngineResult<()> {
+fn validate_fragment_range(content: &EntityContentRef<'_>, range: Range) -> EngineResult<()> {
     match (range, content) {
         (Range::Full, _) => Ok(()),
-        (Range::Byte(range), Content::Text(text) | Content::Code(text)) => {
+        (Range::Byte(range), EntityContentRef::Text(text) | EntityContentRef::Code(text)) => {
             let start = usize::try_from(range.start_offset()).map_err(|_| {
                 EngineError::invalid_argument("fragment start offset exceeds platform limits")
             })?;
@@ -139,12 +174,5 @@ fn validate_fragment_range(content: &Content, range: Range) -> EngineResult<()> 
         _ => Err(EngineError::invalid_argument(
             "fragments use Full or entity-relative byte ranges for text and code; images require Full",
         )),
-    }
-}
-
-fn content_has_value(content: &Content) -> bool {
-    match content {
-        Content::Text(text) | Content::Code(text) => !text.trim().is_empty(),
-        Content::Image(image) => !image.data().is_empty(),
     }
 }

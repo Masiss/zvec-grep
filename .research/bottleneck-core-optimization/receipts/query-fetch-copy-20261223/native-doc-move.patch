@@ -1,0 +1,75 @@
+--- .tmp/build/c_api.cc.before-fetch-move	2026-12-23 21:16:26.187202050 +0700
++++ .tmp/build/round11-native-source/src/binding/c/c_api.cc	2026-12-23 21:16:26.220644188 +0700
+@@ -7605,7 +7605,7 @@
+ 
+ // Helper function to convert document results to C API format
+ zvec_error_code_t convert_document_results(
+-    const std::vector<std::shared_ptr<zvec::Doc>> &query_results,
++    std::vector<std::shared_ptr<zvec::Doc>> &query_results,
+     zvec_doc_t ***results, size_t *result_count) {
+   *result_count = query_results.size();
+   *results =
+@@ -7632,9 +7632,16 @@
+       return ZVEC_ERROR_INTERNAL_ERROR;
+     }
+ 
+-    // Copy the C++ document to our wrapper
++    // Move the document when this result owns it outright; fake/query
++    // results are local to the C API call and otherwise would deep-copy
++    // every payload string here. Shared documents keep their original
++    // bytes via copy fallback.
+     auto *doc_ptr = reinterpret_cast<zvec::Doc *>(c_doc);
+-    *doc_ptr = *internal_doc;  // Copy assignment
++    if (internal_doc.use_count() == 1) {
++      *doc_ptr = std::move(*internal_doc);
++    } else {
++      *doc_ptr = *internal_doc;
++    }
+     (*results)[i] = c_doc;     // Store the pointer, not dereference
+   }
+ 
+@@ -7670,7 +7677,7 @@
+   }
+ }
+ 
+-zvec_error_code_t convert_fetched_document_results(const zvec::DocPtrMap &doc_map,
++zvec_error_code_t convert_fetched_document_results(zvec::DocPtrMap &doc_map,
+                                                 zvec_doc_t ***results,
+                                                 size_t *doc_count) {
+   // Calculate actual document count (some PKs might not exist)
+@@ -7712,9 +7719,15 @@
+         return ZVEC_ERROR_INTERNAL_ERROR;
+       }
+ 
+-      // Copy the C++ document to our wrapper using copy assignment
++      // The fetch result map is local to this C API call. Move each
++      // exclusively-owned document into the wrapper instead of deep-copying
++      // its payload strings; keep a copy fallback if any other owner exists.
+       auto *cpp_doc_ptr = reinterpret_cast<zvec::Doc *>(c_doc);
+-      *cpp_doc_ptr = *doc_ptr;  // Copy assignment from shared_ptr
++      if (doc_ptr.use_count() == 1) {
++        *cpp_doc_ptr = std::move(*doc_ptr);
++      } else {
++        *cpp_doc_ptr = *doc_ptr;
++      }
+ 
+       // Set the primary key explicitly
+       zvec_doc_set_pk(c_doc, pk.c_str());
+@@ -7753,7 +7766,7 @@
+       zvec_error_code_t error_code = handle_expected_result(result);
+ 
+       if (error_code == ZVEC_OK) {
+-        const auto &query_results = result.value();
++        auto query_results = std::move(result.value());
+         error_code =
+             convert_document_results(query_results, results, result_count);
+       } else {
+@@ -7788,7 +7801,7 @@
+       zvec_error_code_t error_code = handle_expected_result(result);
+ 
+       if (error_code == ZVEC_OK) {
+-        const auto &query_results = result.value();
++        auto query_results = std::move(result.value());
+         error_code =
+             convert_document_results(query_results, results, result_count);
+       } else {

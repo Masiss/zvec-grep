@@ -280,6 +280,40 @@ pub fn embedding_query(field: &str, vector: &[f32], topk: i32) -> Result<SearchQ
     Ok(query)
 }
 
+/// Borrows a string field as raw bytes without copying it.
+///
+/// Returns `Ok(None)` when the field is absent, null, or empty, matching
+/// [`zvec_rust::Doc::get_string`]'s treatment of an empty pointer result.
+/// The returned slice is valid only while `doc` is alive and unmodified.
+///
+/// # Errors
+///
+/// Returns an error when `name` contains a null byte or zvec rejects the read.
+pub fn string_field_bytes<'a>(doc: &'a Doc, name: &str) -> Result<Option<&'a [u8]>> {
+    let c_name = to_cstring(name)?;
+    let mut value_ptr: *const c_void = std::ptr::null();
+    let mut value_size = 0usize;
+    check_error(unsafe {
+        // SAFETY: `doc` owns a live document, `c_name` outlives the call, and
+        // the returned pointer is borrowed from the document.
+        sys::zvec_doc_get_field_value_pointer(
+            doc.as_raw(),
+            c_name.as_ptr(),
+            sys::ZVEC_DATA_TYPE_STRING,
+            &raw mut value_ptr,
+            &raw mut value_size,
+        )
+    })?;
+    if value_ptr.is_null() || value_size == 0 {
+        return Ok(None);
+    }
+    // SAFETY: zvec reported `value_size` live bytes at `value_ptr`; the bound
+    // lifetime keeps them valid for the borrow of `doc`.
+    Ok(Some(unsafe {
+        std::slice::from_raw_parts(value_ptr.cast::<u8>(), value_size)
+    }))
+}
+
 /// Reads an FP16 embedding and widens each element to `f32`.
 ///
 /// Returns `Ok(None)` when the field is absent or null.

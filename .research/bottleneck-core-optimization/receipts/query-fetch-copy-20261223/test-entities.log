@@ -1,0 +1,13 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 6 tests
+test storage::entities::tests::canonical_columns_reject_mismatched_identity_and_corrupt_metadata ... ok
+test storage::entities::tests::file_id_listing_rejects_inconsistent_indexed_identity ... ok
+test storage::entities::tests::file_ids_are_complete_isolated_and_preserved_across_reopen ... ok
+test storage::entities::tests::full_file_id_batch_handles_escaped_range_bounds ... ok
+test storage::entities::tests::rank_rows_reject_mismatched_entity_identity_fields ... ok
+test storage::entities::tests::table_preserves_entities_metadata_and_ownership_across_reopen ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 932 filtered out; finished in 0.47s
+

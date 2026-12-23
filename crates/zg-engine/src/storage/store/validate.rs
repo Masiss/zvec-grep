@@ -228,17 +228,13 @@ pub(super) fn load_search_rank_data(
     }
     let mut pending = Vec::with_capacity(entity_ids.len());
     for batch in entity_ids.chunks(SEARCH_RANK_BATCH_SIZE) {
-        for entity in state.entities.fetch(batch)?.into_values() {
+        for (entity_id, row) in state.entities.fetch_rank_rows(batch)? {
             pending.push((
-                entity.id().clone(),
-                entity.file_id(),
-                entity.source_range(),
-                entity.metadata().cloned(),
-                entity
-                    .fragments()
-                    .iter()
-                    .map(|fragment| fragment.id.as_str().to_owned())
-                    .collect::<Vec<_>>(),
+                entity_id,
+                row.file_id,
+                row.source_range,
+                row.metadata,
+                row.fragment_ids,
             ));
         }
     }

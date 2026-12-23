@@ -1,0 +1,15 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+
+running 8 tests
+test storage::entities::codec::tests::code_records_preserve_content_and_validate_utf8_fragment_ranges ... ok
+test storage::entities::codec::tests::code_records_preserve_kind_without_metadata_and_validate_text_ranges ... ok
+test storage::entities::codec::tests::entity_records_preserve_image_content_ranges_and_external_metadata ... ok
+test storage::entities::codec::tests::fragment_selectors_preserve_utf8_slices_without_repeating_content_or_ownership ... ok
+test storage::entities::codec::tests::rank_projection_handles_escaped_text_and_validates_like_full_decode ... ok
+test storage::entities::codec::tests::rejects_corrupt_identities_images_and_ranges ... ok
+test storage::entities::codec::tests::source_identities_round_trip_the_full_u32_range ... ok
+test storage::entities::codec::tests::stored_file_identities_reject_values_outside_u32 ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 930 filtered out; finished in 0.01s
+

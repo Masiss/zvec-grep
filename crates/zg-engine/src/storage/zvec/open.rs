@@ -418,8 +418,18 @@ pub(in crate::storage) fn doc_key(doc: &Doc) -> EngineResult<&str> {
 }
 
 pub(in crate::storage) fn string_field(doc: &Doc, field: &str) -> EngineResult<String> {
-    native(doc.get_string(field), "read stored field")?
-        .ok_or_else(|| corrupt(format!("stored field {field} is missing")))
+    string_field_ref(doc, field).map(str::to_owned)
+}
+
+/// Borrows a stored UTF-8 string field for the lifetime of the document.
+pub(in crate::storage) fn string_field_ref<'a>(doc: &'a Doc, field: &str) -> EngineResult<&'a str> {
+    let bytes = native(
+        zg_zvec_fp16::string_field_bytes(doc, field),
+        "read stored field",
+    )?
+    .ok_or_else(|| corrupt(format!("stored field {field} is missing")))?;
+    std::str::from_utf8(bytes)
+        .map_err(|error| corrupt(format!("stored field {field} is not UTF-8: {error}")))
 }
 
 pub(in crate::storage) fn corrupt(message: impl std::fmt::Display) -> EngineError {
