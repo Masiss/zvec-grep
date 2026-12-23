@@ -22,7 +22,7 @@ One run is sufficient to screen scaling; no repeated runs unless an unexpected r
 
 Require at least 6 GiB `MemAvailable`, no concurrent Cargo/native build or `qmd embed`, and quiescent shared I/O pressure. At 2026-12-23 15:26 +07, another worktree's grammar qualification Cargo test was active and I/O PSI avg60/full avg60 was 0.37/0.28; no build was started. At the 15:41 +07 re-check, the competing build had ended and `MemAvailable` was 7.2 GiB, but I/O PSI avg60/full avg60 remained 0.32/0.23; the gate stayed closed. No busy-wait or repeated polling.
 
-After a later safe preflight, create task-specific scratch/receipt directories, record host state before and after, and run exactly one focused test-target build/run. Reuse the verified Round22 target and SDK paths. `TMPDIR` and `ZG_RESEARCH_TMP_ROOT` must both be absolute paths under this worktree's `.tmp` (the test rejects `/tmp` and `~/.cache`).
+After a later safe preflight, create task-specific scratch/receipt directories, record host state before and after, and run exactly one focused test-target build/run. Reuse the verified Round22 target and SDK paths. `TMPDIR`, `TMP`, `TEMP` and `ZG_RESEARCH_TMP_ROOT` must resolve under this worktree's `.tmp`; the harness rejects escapes, a symlinked `.tmp`, `/tmp`, and `~/.cache`.
 
 ```bash
 set -euo pipefail
@@ -35,7 +35,8 @@ CARGO_TARGET_DIR="$R/.tmp/build/cargo-target" \
 CARGO_BUILD_JOBS=2 CARGO_PROFILE_RELEASE_DEBUG=false \
 ZVEC_LIB_DIR="$R/.tmp/build/round11-sdk" \
 LD_LIBRARY_PATH="$R/.tmp/build/round11-sdk" \
-TMPDIR="$TMPDIR" ZG_RESEARCH_TMP_ROOT="$ZG_RESEARCH_TMP_ROOT" \
+TMPDIR="$TMPDIR" TMP="$TMPDIR" TEMP="$TMPDIR" \
+ZG_RESEARCH_TMP_ROOT="$ZG_RESEARCH_TMP_ROOT" \
 timeout --signal=TERM --kill-after=5s 300s \
 cargo test --offline --locked -p zg-engine --release --lib \
   workspace::read_session::tests::round24_cache_residency::round24_read_session_cache_residency_scaling \
