@@ -1,0 +1,9 @@
+
+running 1 test
+first query 4.87s timings fusion=25ms load_results=1782ms query_embedding=185ms ranking=4ms recall=2695ms search_filter=0ms search_plan=0ms search_total=4735ms
+timings 
+workers=20 pass=4s files=0 entities=0 queries=1 p50=4874679us p99=4874679us max=4874679us empty=0 wake=Wake { samples: 1246, p50_us: 1093, p99_us: 3718, max_us: 5986 }
+test real_workspaces_co_resident ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 4.95s
+

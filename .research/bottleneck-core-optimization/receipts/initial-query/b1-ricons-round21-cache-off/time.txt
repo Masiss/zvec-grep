@@ -1,0 +1,23 @@
+	Command being timed: "timeout --foreground --signal=TERM --kill-after=5s 22s env -u ZG_MEASURE_SKIP_QUERY -u ZG_MEASURE_READ_CACHE ZG_MEASURE_INDEX_ROOT=/home/masis/itc/HIS_EMR ZG_MEASURE_QUERY_ROOT=/home/masis/itc/Ricons ZG_MEASURE_QUERY=pdf export controller ZG_MEASURE_SKIP_INDEX=1 ZG_MEASURE_NO_REFRESH=1 ZG_MEASURE_SECONDS=4 ZG_MEASURE_MODEL_CACHE=/home/masis/.zvec-grep/models ZG_MEASURE_OUT=/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/initial-query/b1-ricons-round21-cache-off/queries.jsonl ZG_MEASURE_FIRST_RESULT_OUT=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/bottleneck-core-optimization/b1-ricons-round21/first-result.json ZVEC_DISCOVERY_TRACE_FILE=/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/initial-query/b1-ricons-round21-cache-off/stage-trace.jsonl ZVEC_LIB_DIR=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round21-sdk LD_LIBRARY_PATH=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round21-sdk /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/deps/runtime_starvation-991014f9fba93d46 real_workspaces_co_resident --ignored --nocapture --exact"
+	User time (seconds): 0.90
+	System time (seconds): 23.56
+	Percent of CPU this job got: 486%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:05.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1619276
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2283
+	Minor (reclaiming a frame) page faults: 236308
+	Voluntary context switches: 22238
+	Involuntary context switches: 8137
+	Swaps: 0
+	File system inputs: 8670216
+	File system outputs: 600
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
