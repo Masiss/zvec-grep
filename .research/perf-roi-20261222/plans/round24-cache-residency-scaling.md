@@ -20,7 +20,7 @@ One run is sufficient to screen scaling; no repeated runs unless an unexpected r
 
 ## Resource gate
 
-Require at least 6 GiB `MemAvailable`, no concurrent Cargo/native build or `qmd embed`, and quiescent shared I/O pressure. At 2026-12-23 15:26 +07, another worktree's grammar qualification Cargo test was active and I/O PSI avg60/full avg60 was 0.37/0.28; no build was started. At the 15:41 +07 re-check, the competing build had ended and `MemAvailable` was 7.2 GiB, but I/O PSI avg60/full avg60 remained 0.32/0.23; the gate stayed closed. No busy-wait or repeated polling.
+Require at least 6 GiB `MemAvailable`, no concurrent Cargo/native build or `qmd embed`, and quiescent shared I/O pressure. At 2026-12-23 15:26 +07, another worktree's grammar qualification Cargo test was active and I/O PSI avg60/full avg60 was 0.37/0.28; no build was started. At the 15:41 +07 re-check, the competing build had ended and `MemAvailable` was 7.2 GiB, but I/O PSI avg60/full avg60 remained 0.32/0.23; the gate stayed closed. No busy-wait or repeated polling. At the next natural checkpoint (16:01:21 +07), `MemAvailable` was 6.69 GiB, free disk was 56 GiB, no competing build/embed process was visible, and I/O PSI avg60/full avg60 was still 0.19/0.05; no measurement was started.
 
 After a later safe preflight, create task-specific scratch/receipt directories, record host state before and after, and run exactly one focused test-target build/run. Reuse the verified Round22 target and SDK paths. `TMPDIR`, `TMP`, `TEMP` and `ZG_RESEARCH_TMP_ROOT` must resolve under this worktree's `.tmp`; the harness rejects escapes, a symlinked `.tmp`, `/tmp`, and `~/.cache`.
 

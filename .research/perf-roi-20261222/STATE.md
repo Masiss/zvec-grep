@@ -458,3 +458,6 @@ Round24 source-only prep: added a Linux-only ignored test module that creates 16
 
 
 Round24 resource re-check at 2026-12-23 15:41 +07: no Cargo/native/qmd build process was present and MemAvailable was 7.2 GiB, but I/O PSI avg60/full avg60 remained 0.32/0.23. The resource gate is therefore still closed; no compile or measurement was started. Continue source/architecture work rather than polling or competing with shared I/O.
+
+
+Round24 resource checkpoint 2026-12-23 16:01:21 +07: `MemAvailable` 6.69 GiB, free disk 56 GiB, no visible Cargo/native/qmd competitor, but I/O PSI avg60/full avg60 0.19/0.05. Still not quiescent; no compile or measurement. The source harness hash remains `1dfdf62c3603a6e3c9594be3c94e78ff138d70f3d4607799191af3399cba09d1`.
