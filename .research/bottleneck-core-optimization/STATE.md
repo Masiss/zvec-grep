@@ -1,6 +1,6 @@
 # Bottleneck-Driven Core Optimization — persistent state
 
-**Status:** ACTIVE — B1 rank-view candidate passes the predeclared synthetic gate (one pair); production/end-to-end qualification remains open. No production benefit is claimed.
+**Status:** STOPPED — PARTIAL due runtime/resource limitation. B1 passes only the predeclared synthetic gate; production/end-to-end qualification and B2 measurement remain incomplete. No production benefit is claimed.
 
 ## Campaign identity and budget
 
@@ -48,11 +48,8 @@ B1's implementation choice is frozen in the B1 finding: bounded fully validated 
 - Before each performance measurement, record host/process state (load, available memory/swap, PSI, CPU affinity and active heavy processes); record process CPU/RSS/PSS/swap/I/O where available and after-state. A diagnostic run is not a performance claim.
 - Final scope will include the affected engine/storage/read-only/incremental tests, output parity, exact native identity, formatting, `git diff --check`, targeted architecture checks, and a representative matched end-to-end run if safe. No core qualification or production-readiness claim.
 
-## Current next action
+## Campaign stop
 
-B1 was atomically checkpointed at `3fd595140d7277491affa441534845d61196b9ca`; qualification is synthetic-only. A representative current-candidate Ricons E2E was blocked before query launch at `MemAvailable=2.3 GiB`, below the 4-GiB low-headroom floor; the only release `runtime_starvation` binary matches the frozen old hash and predates B1. No canonical query/index-content scan or copy was performed. Full blocker receipt: `receipts/canonical-e2e-attempt-20261223/`.
+The campaign stopped at 2026-12-23T19:46:10+07:00 because the current resource/identity gates did not permit another safe measurement; it did not consume the original 4-hour hard-stop budget. Exact elapsed/remaining budget and stop evidence are in `receipts/campaign-stop-20261223/closeout.md`. B1's synthetic-only commit and the B2 source-profile/blocker commit remain on the research branch. No production behavior, merge, or push occurred.
 
-Per the fallback, B2 incremental maintenance was source-reprofiled. Current bulk writes coalesce across files at 1,024 rows/32 MiB; explicit native `seal` exists. Historical 512-physical/111-live mixed segment had garbage 0.783 and was eligible for evacuation; prior Rust-window flush did not isolate native segments and was NO-GO. The bounded native per-file-seal hypothesis is recorded in `plans/b2-native-file-seal-v1.md`; it is not implemented or measured because headroom was below the 4-GiB gate and the final-30-minute verification window has begun. No B2 fixture/index was created.
-
-Current disposition is PARTIAL. Remaining budget at 19:42:28 was 24 min 26 s to the original hard stop 20:06:54; no reset. Continue only integrated verification, evidence/receipt checks, scoped cleanup and handoff during the remaining window. Do not claim production benefit, and do not start an unsafe build or measurement.
 - Continuation checkpoint at 2026-12-23T19:42:28+07:00: elapsed 3 h 35 min 34 s; remaining 0 h 24 min 26 s to the original hard stop. The final-30-minute verification/handoff window has begun; no budget reset.

@@ -36,3 +36,8 @@ See [`findings/b1-rank-view-candidate-status-20261223.md`](findings/b1-rank-view
 ## B2 current-source reprofile (2026-12-23)
 
 See [`findings/b2-incremental-maintenance-source-profile-20261223.md`](findings/b2-incremental-maintenance-source-profile-20261223.md). Fresh-build bulk ingestion coalesces across file inputs at 1,024 rows/32 MiB, while existing-file replacement retains equal entities and reuses vectors by fingerprint; the old 401-row mutation count therefore must be remeasured against current identity behavior. Native maintenance defaults to 40% garbage and 0.50 efficiency; the historical mixed 512/111 segment is clearly eligible for evacuation, which must rewrite its 111 live rows. Rust-only file-boundary flush already failed to split native segments and was slower. The distinct candidate is an opt-in native `seal` at fresh-build file boundaries; expected benefits and build/query segment-count costs remain unmeasured. No B2 code or fixture was created under the current 2.3-GiB headroom.
+
+
+## Campaign stop disposition (2026-12-23T19:46:10+07:00)
+
+B1 synthetic gate PASS is intermediate only. A current-candidate canonical E2E was not launched (pre-candidate release test-binary identity; latest I/O PSI full avg10 0.61 >0.5 gate; earlier available memory 2.3 GiB <4 GiB). B2 incremental-maintenance source reprofile identified a native per-file seal hypothesis but no safe build/fixture/run remained. Campaign stopped PARTIAL for runtime/resource limitation with budget remaining; exact accounting is in [`receipts/campaign-stop-20261223/closeout.md`](receipts/campaign-stop-20261223/closeout.md).
