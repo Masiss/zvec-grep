@@ -424,3 +424,9 @@ Round21's HNSW dirty-close guard, which passed only the exact synthetic legacy H
 5. **Incremental maintenance/optimize amplification — open medium lane.** Round9's 4-file/512-entity case did compact a mixed segment (512 physical/111 live, garbage 0.783) in 498.8 ms. The *threshold effect* was not isolated against a matched default 401-entity baseline; no threshold benefit claim.
 
 Canonical queries remain stopped due to unresolved read-only HNSW native close behavior on canonical data, despite the separate synthetic dirty-close candidate. Continue the incremental-maintenance lane or another safe synthetic lane; do not wait on a canonical query window and do not replay completed experiments without a new question.
+
+### Round23 candidate — reaper path-open avoidance (not implemented)
+
+A plausible alternative to the rejected 100-ms poll interval is retaining an **unlocked** `locks/home` descriptor per cached session and reusing it at the existing 50-ms cadence. Round22 counted 456 `openat` + 456 `flock` across eight tiny synthetic workspaces in ~3 s; the candidate may eliminate the repeated path open while preserving writer detection, at the cost of an extra persistent FD and explicit unlock. This is only a hypothesis; expected savings are bounded and descriptor/path identity must be proven. Plan and frozen fixture definition: `plans/round23-persistent-home-lock-handle.md`. No source change is retained.
+
+At the last preflight, MemAvailable was 3.4 GiB with `qmd embed` active and elevated I/O PSI; do not compile below the 6-GiB floor. Continue this lane only after fresh resources meet the gate; otherwise pursue safe read-only analysis, not another build retry. Round9 interpretation is now explicit: the 512/111 (`g=.783`) segment did compact; only the effect versus a matched default 401-entity baseline is unmeasured.
