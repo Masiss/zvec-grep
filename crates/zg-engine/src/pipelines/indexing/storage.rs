@@ -117,10 +117,76 @@ pub(crate) trait IndexStorage: Send + Sync {
     }
 }
 
+fn max_indexed_epoch_ms_in_records(files: &[FileRecord]) -> Option<u64> {
+    files
+        .iter()
+        .filter_map(|file| file.index_status().indexed_epoch_ms())
+        .max()
+}
+
+#[cfg(test)]
+mod plan_read_tests {
+    use super::max_indexed_epoch_ms_in_records;
+    use crate::domain::{FileId, FileIndexStatus, FileRecord, FileSnapshot, SourcePath};
+
+    fn file(id: u32, status: FileIndexStatus) -> FileRecord {
+        FileRecord::new(
+            FileId::new(id),
+            SourcePath::new(format!("file-{id}.rs")).expect("valid source path"),
+            FileSnapshot {
+                size_bytes: 0,
+                modified_epoch_ms: None,
+                content_hash: Some([0; 32]),
+            },
+            status,
+        )
+        .expect("valid stored file")
+    }
+
+    #[test]
+    fn full_plan_epoch_reduction_matches_indexed_statuses_only() {
+        let files = vec![
+            file(
+                1,
+                FileIndexStatus::Indexed {
+                    indexed_epoch_ms: 50,
+                    entity_count: 1,
+                },
+            ),
+            file(2, FileIndexStatus::NotIndexed),
+            file(3, FileIndexStatus::Deleting),
+            file(4, FileIndexStatus::Failed { error: "x".into() }),
+            file(
+                5,
+                FileIndexStatus::Skipped {
+                    reason: "binary".into(),
+                },
+            ),
+            file(
+                6,
+                FileIndexStatus::Indexed {
+                    indexed_epoch_ms: 41,
+                    entity_count: 2,
+                },
+            ),
+        ];
+        assert_eq!(max_indexed_epoch_ms_in_records(&files), Some(50));
+        assert_eq!(
+            max_indexed_epoch_ms_in_records(&files[1..5]),
+            None,
+            "non-indexed statuses must not contribute an epoch"
+        );
+    }
+}
+
 impl IndexStorage for IndexStore {
     fn plan_read(&self, scope: PlanScope<'_>) -> EngineResult<PlanRead> {
-        let (files, unfinished_paths) = match &scope {
-            PlanScope::Full => (self.list_files()?, Vec::new()),
+        let (files, unfinished_paths, max_indexed_epoch_ms) = match &scope {
+            PlanScope::Full => {
+                let files = self.list_files()?;
+                let max_indexed_epoch_ms = max_indexed_epoch_ms_in_records(&files);
+                (files, Vec::new(), max_indexed_epoch_ms)
+            }
             PlanScope::Scoped { root, paths } => {
                 let unfinished_paths = self.unfinished_file_paths()?;
                 let mut effective: Vec<PathBuf> = paths.to_vec();
@@ -132,13 +198,14 @@ impl IndexStorage for IndexStore {
                     .map(|(id, _)| id)
                     .collect();
                 let files = self.fetch_files(&ids)?.into_values().collect();
-                (files, unfinished_paths)
+                let max_indexed_epoch_ms = self.max_indexed_epoch_ms()?;
+                (files, unfinished_paths, max_indexed_epoch_ms)
             }
         };
         Ok(PlanRead {
             files,
             unfinished_paths,
-            max_indexed_epoch_ms: self.max_indexed_epoch_ms()?,
+            max_indexed_epoch_ms,
             read_only: self.is_read_only(),
             fresh_build: self.is_bulk_ingestion(),
         })
