@@ -1,0 +1,36 @@
+2026-12-23T22:11:11+07:00
+root=/home/masis/src/zvec-grep-perf-open-20261220 branch=research/bottleneck-core-optimization-20261223 head=52ad1232c47a3352701ed69c9d5d9700f7192644 run_id=candidate-par-on mode=on
+index_root=/home/masis/itc/HIS_EMR query_root=/home/masis/itc/Ricons query=pdf export controller
+Filesystem             Size  Used Avail Use% Mounted on
+/dev/mapper/cryptroot  460G  410G   49G  90% /
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       8.8Gi       1.3Gi       1.5Gi       7.0Gi       6.5Gi
+Swap:           23Gi       7.2Gi        16Gi
+ 22:11:11 up 3 days,  9:38,  1 user,  load average: 4.72, 4.86, 4.97
+some avg10=0.18 avg60=0.05 avg300=0.08 total=1484002987
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.02 total=116028571
+full avg10=0.00 avg60=0.00 avg300=0.01 total=109816987
+some avg10=0.00 avg60=0.00 avg300=0.12 total=1530011816
+full avg10=0.00 avg60=0.00 avg300=0.05 total=1352029979
+--- affinity ---
+pid 674767's current affinity list: 0-19
+--- top processes ---
+    PID    PPID ELAPSED %CPU %MEM   RSS STAT COMMAND
+3992100 3991981    4326  116  0.6 107332 Sl  /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+ 674793  674767       0  100  0.0  4112 R    ps -eo pid,ppid,etimes,%cpu,%mem,rss,stat,args --sort=-%cpu
+ 653335  500163     114 99.6  0.2 37608 Sl   /home/masis/src/code-outline/target/debug/deps/core_grammar_qualification-976ea62210ed2bad --test-threads=1
+ 422518    2004   53396 20.6  6.3 1011940 Sl+ /opt/zen-browser-bin/zen-bin
+1255670  422754   42156  9.3  7.3 1179140 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56029 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6a88b65c-f344-41a7-b2bb-dcccbce4d97f} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 25 tab
+1186204  422754   43149  7.4  5.2 835552 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56029 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {f802d21c-fb74-4106-a26d-ed2a4111096d} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 20 tab
+ 422935  422754   53394  4.6  4.1 670304 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37837 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {39050a49-aa2e-43ca-b1ad-2fc7ab6c72e8} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 5 tab
+2412260   70842   83892  4.5  2.1 346080 Sl+ pi
+3528612 3528475   10891  4.0  0.9 156028 Sl+ pi
+   2004    1936  293900  2.9  0.3 62968 Sl+  Hyprland --watchdog-fd 5
+ 423036  422754   53394  2.3  1.3 217580 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:47014 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {db220e79-9cf7-4319-9159-f0118bfddbc6} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+   2237       1  293897  1.8  0.1 27056 Sl   /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+3029882  422754   17567  1.7  3.5 570292 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56065 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d2f07493-c094-420e-afac-2c8ef2d3c519} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 39 tab
+ 422851  422754   53394  1.2  0.2 37428 Sl+  /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323612 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {4d54934d-4138-4d36-8051-a4d332802033} -parentPid 422518 -appDir /opt/zen-browser-bin/browser 3 rdd
+   4801    1916  293878  1.0  0.1 22316 SLsl /usr/bin/pipewire-pulse
+--- build target ---
+5.8G	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target

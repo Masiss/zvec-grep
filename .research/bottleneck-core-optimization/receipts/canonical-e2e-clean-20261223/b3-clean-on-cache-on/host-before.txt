@@ -1,0 +1,36 @@
+2026-12-23T21:56:29+07:00
+root=/home/masis/src/zvec-grep-perf-open-20261220 branch=research/bottleneck-core-optimization-20261223 head=52ad1232c47a3352701ed69c9d5d9700f7192644 run_id=b3-clean-on mode=on
+index_root=/home/masis/itc/HIS_EMR query_root=/home/masis/itc/Ricons query=pdf export controller
+Filesystem             Size  Used Avail Use% Mounted on
+/dev/mapper/cryptroot  460G  410G   49G  90% /
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi        11Gi       606Mi       4.5Gi       7.8Gi       3.6Gi
+Swap:           23Gi       7.6Gi        16Gi
+ 21:56:29 up 3 days,  9:23,  1 user,  load average: 16.75, 7.40, 5.06
+some avg10=10.91 avg60=6.37 avg300=1.67 total=1481238763
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=4.70 avg60=2.70 avg300=0.74 total=114652214
+full avg10=3.41 avg60=1.98 avg300=0.56 total=108487781
+some avg10=2.07 avg60=1.47 avg300=0.81 total=1522729134
+full avg10=0.65 avg60=0.51 avg300=0.34 total=1346175980
+--- affinity ---
+pid 510946's current affinity list: 0-19
+--- top processes ---
+    PID    PPID ELAPSED %CPU %MEM   RSS STAT COMMAND
+3992100 3991981    3443  117  0.5 89436 Sl   /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+ 510771  500163       2 99.5  0.0 12828 Sl   /home/masis/src/code-outline/target/debug/deps/core_grammar_compact-f52ab771b98f6480 --test-threads=1
+ 436324  436317     372 26.3  1.5 250692 Sl+ /home/masis/.local/share/fnm/node-versions/v26.15.0/installation/bin/node /home/masis/.local/share/fnm/node-versions/v26.8.2/installation/lib/node_modules/@tobilu/qmd/dist/cli/qmd.js embed
+ 422518    2004   52513 20.5  2.4 392432 Sl+ /opt/zen-browser-bin/zen-bin
+ 297306  422754    1082 15.9  3.5 569120 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56170 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {b7d084e9-ddf6-4a8c-87c4-81aae949bf2d} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 42 tab
+1255670  422754   41274  9.1  6.2 1010948 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56029 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6a88b65c-f344-41a7-b2bb-dcccbce4d97f} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 25 tab
+1186204  422754   42266  7.4  3.3 535408 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56029 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {f802d21c-fb74-4106-a26d-ed2a4111096d} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 20 tab
+ 422935  422754   52511  4.6  3.3 543276 Sl+ /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37837 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {39050a49-aa2e-43ca-b1ad-2fc7ab6c72e8} -parentPid 422518 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 5 tab
+2412260   70842   83009  4.5  1.8 294812 Sl+ pi
+3528612 3528475   10008  4.0  1.0 170932 Sl+ pi
+ 510946  510944       0  3.7  0.0  4228 S    bash .research/bottleneck-core-optimization/tools/run-current-query-diagnostic.sh on /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/deps/runtime_starvation-991014f9fba93d46 b3-clean-on
+ 500277       2      21  2.9  0.0     0 I    [kworker/u81:3-kcryptd-253:0-1]
+   2004    1936  293017  2.9  0.3 62744 Sl+  Hyprland --watchdog-fd 5
+ 501165       2      20  2.5  0.0     0 I    [kworker/u81:17-kcryptd-253:0-1]
+ 501166       2      20  2.4  0.0     0 I    [kworker/u81:18-btrfs-endio-meta]
+--- build target ---
+5.8G	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target

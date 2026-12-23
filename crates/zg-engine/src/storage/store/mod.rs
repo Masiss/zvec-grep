@@ -7,7 +7,7 @@ use std::{
     fs::{self, File, OpenOptions},
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, OnceLock, RwLock, Weak,
+        Arc, Mutex, MutexGuard, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -194,7 +194,7 @@ static STORES: OnceLock<StoreRegistry> = OnceLock::new();
 
 struct SharedStore {
     path: PathBuf,
-    state: Mutex<StoreState>,
+    state: RwLock<StoreState>,
     /// Serializes native iterator lifetimes against native maintenance.
     ///
     /// The native collection refuses (and in 0.8.x can abort on) a concurrent

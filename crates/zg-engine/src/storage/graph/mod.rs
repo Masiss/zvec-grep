@@ -15,6 +15,7 @@ mod types;
 mod writer;
 
 use rusqlite::{Connection, OpenFlags};
+use std::sync::{Mutex, MutexGuard};
 use std::{path::Path, time::Duration};
 pub(crate) use types::*;
 
@@ -52,13 +53,19 @@ pub(crate) enum OpenMode {
 /// in separate connections use SQLite transactions and a five-second busy timeout.
 /// Drop closes the connection; `close` additionally reports close errors.
 pub(crate) struct SqliteGraphStorage {
-    connection: Connection,
+    connection: Mutex<Connection>,
 }
 
 impl SqliteGraphStorage {
+    pub(super) fn connection(&self) -> MutexGuard<'_, Connection> {
+        self.connection
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     pub(crate) fn is_empty(&self) -> Result<bool> {
         Ok(self
-            .connection
+            .connection()
             .query_row("SELECT NOT EXISTS (SELECT 1 FROM edges)", [], |row| {
                 row.get(0)
             })?)
@@ -113,7 +120,9 @@ impl SqliteGraphStorage {
                 connection.pragma_update(None, "synchronous", "FULL")?;
             }
         }
-        Ok(Self { connection })
+        Ok(Self {
+            connection: Mutex::new(connection),
+        })
     }
 
     /// Closes the connection. The value cannot be used after closing.
@@ -121,7 +130,11 @@ impl SqliteGraphStorage {
     /// # Errors
     /// Reports SQLite close failures.
     pub(crate) fn close(self) -> Result<()> {
-        self.connection.close().map_err(|(_, error)| error.into())
+        self.connection
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .close()
+            .map_err(|(_, error)| error.into())
     }
 }
 

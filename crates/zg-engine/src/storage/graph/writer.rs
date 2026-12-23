@@ -27,9 +27,8 @@ impl SqliteGraphStorage {
     ) -> Result<()> {
         let file_node_id = format!("f{file_id}");
         validate(&file_node_id, graph, old_entity_ids)?;
-        let tx = self
-            .connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut connection = self.connection();
+        let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut targets: Vec<&str> = old_entity_ids.iter().map(String::as_str).collect();
         targets.push(&file_node_id);
         targets.sort_unstable();

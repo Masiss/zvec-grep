@@ -1,0 +1,2 @@
+wrapper_pid=596022
+exit=0

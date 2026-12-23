@@ -39,7 +39,8 @@ impl SqliteGraphStorage {
             values.extend(names);
         }
         sql.push_str(" ORDER BY id");
-        let mut statement = self.connection.prepare(&sql)?;
+        let connection = self.connection();
+        let mut statement = connection.prepare(&sql)?;
         Ok(statement
             .query_map(params_from_iter(values), edge_from_row)?
             .collect::<rusqlite::Result<_>>()?)

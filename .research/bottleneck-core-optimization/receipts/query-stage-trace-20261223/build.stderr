@@ -1,0 +1,3 @@
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+    Finished `release` profile [optimized] target(s) in 1m 26s
+  Executable tests/runtime_starvation.rs (.tmp/build/cargo-target/release/deps/runtime_starvation-991014f9fba93d46)

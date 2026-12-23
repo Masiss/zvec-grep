@@ -234,6 +234,7 @@ impl CacheInner {
             .iter()
             .map(|(home, slot)| (home.clone(), Arc::clone(slot)))
             .collect::<Vec<_>>();
+        let mut retired = false;
         for (home, slot) in entries {
             // A cold open or another retirement must not stall maintenance of
             // other workspaces. It will be considered on the next pass.
@@ -252,6 +253,7 @@ impl CacheInner {
                     continue;
                 }
                 entry.take();
+                retired = true;
             }
             drop(entry);
             let mut state = lock(&self.state);
@@ -263,6 +265,11 @@ impl CacheInner {
             {
                 state.entries.remove(&home);
             }
+        }
+        if retired {
+            // Dropping an idle native session frees its heap into glibc's
+            // secondary arenas, which `free` does not return to the kernel.
+            let _ = zg_zvec_fp16::trim_heap();
         }
         true
     }

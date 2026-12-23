@@ -1,0 +1,17 @@
+
+running 1 test
+ZG_QUERY_ALLOC phase=before_trim in_use=21926160 free_retained=764354288 arena=786280448 mmap=75513856
+ZG_QUERY_ALLOC phase=after_trim in_use=21926160 free_retained=764354288 arena=786280448 mmap=75513856
+first query 1.03s timings fusion=0ms load_results=528ms query_embedding=189ms ranking=2ms recall=211ms search_filter=0ms search_plan=0ms search_total=931ms
+ZG_QUERY_ALLOC phase=before_trim in_use=22662944 free_retained=816091360 arena=838754304 mmap=75513856
+ZG_QUERY_ALLOC phase=after_trim in_use=22662944 free_retained=816091360 arena=838754304 mmap=75513856
+ZG_QUERY_ALLOC phase=before_trim in_use=22782992 free_retained=826465264 arena=849248256 mmap=75513856
+ZG_QUERY_ALLOC phase=after_trim in_use=22782992 free_retained=826465264 arena=849248256 mmap=75513856
+ZG_QUERY_ALLOC phase=before_trim in_use=22869824 free_retained=835496128 arena=858365952 mmap=75513856
+ZG_QUERY_ALLOC phase=after_trim in_use=22869824 free_retained=835496128 arena=858365952 mmap=75513856
+timings 
+workers=20 pass=2s files=0 entities=0 queries=4 p50=263382us p99=1033325us max=1033325us empty=0 wake=Wake { samples: 639, p50_us: 1084, p99_us: 2554, max_us: 4059 }
+test real_workspaces_co_resident ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 2.03s
+

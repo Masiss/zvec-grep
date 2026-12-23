@@ -1,0 +1,304 @@
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: CPU runtime installed; CUDA can be added with ZG_INSTALL_ACCELERATOR=cuda npm rebuild
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: optional CUDA installation failed: ENOENT: no such file or directory, lstat '/tmp/zvec-grep-npm-install-IvNBcN/archives/zvec-zvec-grep-linux-x64-gnu-ort-cuda-part2-0.0.1.tgz'; CPU remains usable. Retry with ZG_INSTALL_ACCELERATOR=cuda npm rebuild.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: optional CUDA installation failed: plugin archive integrity mismatch: @zvec/zvec-grep-linux-x64-gnu-ort-cuda-part2; CPU remains usable. Retry with ZG_INSTALL_ACCELERATOR=cuda npm rebuild.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ materializes a verified native package and replaces the placeholder last (5.613135ms)
+✔ rejects version and checksum mismatches without replacing the placeholder (1.039463ms)
+✔ rejects native files that are not covered by the checksum manifest (0.678626ms)
+✔ selects one published platform and rejects unsupported libc or old glibc (0.339118ms)
+✔ selects the ARM64 Windows optional dependency from the release manifest (0.198474ms)
+✔ assembles linux-x64-gnu CUDA components into the unchanged bin/lib layout (227.133392ms)
+✔ assembles win32-x64-msvc CUDA components into the unchanged bin/lib layout (246.703567ms)
+✔ rejects missing linux-x64-gnu optional components without replacing the CPU installation (280.083132ms)
+✔ rejects version linux-x64-gnu optional components without replacing the CPU installation (232.719814ms)
+✔ rejects corrupt linux-x64-gnu optional components without replacing the CPU installation (267.629088ms)
+✔ rejects swapped linux-x64-gnu optional components without replacing the CPU installation (261.127018ms)
+✔ rejects unexpected-manifest-file linux-x64-gnu optional components without replacing the CPU installation (213.130545ms)
+✔ rejects traversal linux-x64-gnu optional components without replacing the CPU installation (205.759545ms)
+✔ rejects missing win32-x64-msvc optional components without replacing the CPU installation (240.263518ms)
+✔ rejects version win32-x64-msvc optional components without replacing the CPU installation (220.092172ms)
+✔ rejects corrupt win32-x64-msvc optional components without replacing the CPU installation (224.209509ms)
+✔ rejects swapped win32-x64-msvc optional components without replacing the CPU installation (295.906523ms)
+✔ rejects unexpected-manifest-file win32-x64-msvc optional components without replacing the CPU installation (222.430703ms)
+✔ rejects traversal win32-x64-msvc optional components without replacing the CPU installation (220.223639ms)
+✔ plugin manifests enforce the publication size budget before downloading (113.348213ms)
+✔ rejects the unpublished schema 2 without changing the existing installation (2.894995ms)
+✔ CPU installation needs no GPU detection or component requests (117.703393ms)
+✔ automatic CPU-host install makes zero component requests (119.207254ms)
+✔ CPU then offline CUDA installation preserves the same binary and layout: linux-x64-gnu (356.482485ms)
+✔ CPU then offline CUDA installation preserves the same binary and layout: win32-x64-msvc (371.028971ms)
+✔ auto missing plugin attempt leaves a complete CPU installation (533.967223ms)
+✔ auto corrupt plugin attempt leaves a complete CPU installation (574.291496ms)
+✔ cuda missing plugin attempt leaves a complete CPU installation (637.201974ms)
+✔ cuda corrupt plugin attempt leaves a complete CPU installation (665.697883ms)
+✔ killed CUDA download preserves the CPU payload and permits retry: linux-x64-gnu (547.032449ms)
+✔ killed CUDA activation preserves the CPU payload and permits retry: linux-x64-gnu (732.00578ms)
+✔ killed CUDA receipt preserves the CPU payload and permits retry: linux-x64-gnu (725.666304ms)
+✔ killed CUDA download preserves the CPU payload and permits retry: win32-x64-msvc (513.094617ms)
+✔ killed CUDA activation preserves the CPU payload and permits retry: win32-x64-msvc (637.455704ms)
+✔ killed CUDA receipt preserves the CPU payload and permits retry: win32-x64-msvc (649.726803ms)
+✔ auto CUDA activation error rolls back plugins without replacing CPU files (670.660466ms)
+✔ auto CUDA receipt error rolls back plugins without replacing CPU files (669.973593ms)
+✔ cuda CUDA activation error rolls back plugins without replacing CPU files (729.011732ms)
+✔ cuda CUDA receipt error rolls back plugins without replacing CPU files (787.185096ms)
+✔ corrupt base is fatal even in automatic mode (163.067577ms)
+✔ plugin core/ABI and manifest changes are rejected before installation (156.640945ms)
+✔ content-addressed archives support offline reuse but never another core (154.132401ms)
+✔ concurrent installation is rejected without touching the CPU runtime (163.554104ms)
+✔ two retries observing one stale lock cannot both activate plugins: linux-x64-gnu (456.813172ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ two retries observing one stale lock cannot both activate plugins: win32-x64-msvc (445.577003ms)
+✔ release never deletes a replacement owner's lock (460.144444ms)
+✔ an interrupted recovery guard fails closed without changing the CPU installation (185.554822ms)
+✔ relocating the completed install does not depend on its cache (404.924125ms)
+✔ installation settings reject unknown modes and honor npm offline (0.465112ms)
+✔ real npm install/rebuild supports CPU bootstrap, offline plugins and pinned registry downloads (4228.343976ms)
+✔ postinstall upgrades existing integrations using the verified absolute executable (7.758262ms)
+✔ postinstall never attempts migration before a successful native installation (0.632977ms)
+✔ postinstall skips local, temporary, CI, opted out and ambiguous user installations (0.635723ms)
+✔ migration errors, process failures and timeouts leave native installation usable (3.906206ms)
+✔ an explicitly false CI flag permits normal global rebuild migration (0.484641ms)
+✔ executes npm's real global entry, preserving spaced arguments and retaining native failures (605.402505ms)
+✔ command timeout terminates the npm shim and native descendants, retaining output (5356.484005ms)
+✔ excessive output fails with bounded evidence and cleans up the command (612.451197ms)
+✔ MCP EOF cleanup terminates a stuck npm process tree before rejecting (645.543233ms)
+✔ MCP waits for EOF shutdown and rejects nonzero exit after a successful response (546.688121ms)
+▶ MCP preserves Chinese workspace paths and UTF-8 responses through npm's installed entry
+  ﹣ overrides CP437 before forwarding MCP stdin to the npm shim (0.291285ms) # SKIP
+✔ MCP preserves Chinese workspace paths and UTF-8 responses through npm's installed entry (506.430118ms)
+✔ Windows executes the npm PowerShell shim, not the package executable (0.612677ms)
+npm entry model smoke passed: potion, gguf, onnx
+✔ all three models must index, query through both transports, and complete MCP (14.166137ms)
+✔ a successful exit with wrong vector results fails the model gate (4.926059ms)
+✔ the model gate rejects missing or reordered finalization stages (8.969745ms)
+✔ MCP failures fail the gate and still stop each daemon (9.011828ms)
+✔ latest requires successful completion of the full six-platform registry matrix (13.236994ms)
+✔ packages the SDK library under lib on every platform (8.942514ms)
+✔ ships the jieba dictionary that zvec 0.8 needs for FTS indexes (8.324206ms)
+✔ includes model runtime libraries but excludes build files and other platform libraries (2.994215ms)
+✔ CPU packages retain ORT and DirectML licenses without copying unrelated build files (5.384378ms)
+✔ materializes cached model runtime symlinks and rejects broken runtime links (5.993948ms)
+✔ stages a complete native bundle with one binary and sibling libraries (15.004294ms)
+✔ keeps only CUDA plugins in the secondary backend directory (4.263752ms)
+✔ rejects symbolic links in a native bundle (2.255708ms)
+✔ maps supported native npm targets (0.570259ms)
+✔ splits the linux-x64-gnu ORT provider into ordered bounded-memory component payloads (25.179812ms)
+✔ splits the win32-x64-msvc ORT provider into ordered bounded-memory component payloads (16.230513ms)
+✔ enforces the compressed npm tarball budget at the exact boundary (1.657215ms)
+✔ defaults Linux and Windows x64 releases to CUDA-capable bundles (0.227018ms)
+✔ prefers CUDA, permits absent toolkits, and never hides broken CUDA builds (0.742455ms)
+✔ explicit prebuilt mode selects CUDA without probing nvcc and still honors CPU-only (0.138653ms)
+✔ Windows ARM64 publishing requires its CPU SDK without source compiler overrides (1.327431ms)
+✔ CUDA fallback uses the primary Cargo source record, including cached builds and overrides (783.74336ms)
+✔ GPU test bundle packaging selects current files and verifies relocated payloads (104.69716ms)
+﹣ Windows CUDA Cargo capture works with Legacy arguments, UTF-8 paths and build failures (3.026013ms) # PowerShell is unavailable; Windows runs this with powershell.exe
+✔ no-build uses the last successful variant rather than stale CUDA artifacts (2.567042ms)
+✔ manual no-record CPU staging rejects CUDA leftovers before copying any runtime (20.558476ms)
+✔ a failed CUDA rebuild invalidates reuse until a complete build succeeds (3.447716ms)
+✔ rejects platforms without a local release target (0.326697ms)
+✔ packaging accepts a missing supplemental compliance directory (4.462962ms)
+✔ packaging preserves optional inputs: none (1.580105ms)
+✔ packaging preserves optional inputs: LICENSES (3.897243ms)
+✔ packaging preserves optional inputs: SBOM.spdx.json (2.22335ms)
+✔ packaging preserves optional inputs: LICENSES, SBOM.spdx.json (2.524403ms)
+✔ release fixtures do not write to an inherited Actions summary (821.255601ms)
+✔ allows an unpublished version and an identical partial-release retry (0.693286ms)
+✔ rejects a version collision before npm publishing (0.750597ms)
+✔ does not treat a registry outage as an unpublished version (0.275099ms)
+✔ registry metadata polling fails immediately on integrity or HTTP errors (1.096663ms)
+✔ registry metadata polling aborts an in-flight request at the shared deadline (20.860472ms)
+collected 11 verified packages for 0.0.1
+✔ collects selected platforms in manifest order as a validation-only candidate (347.486758ms)
+collected 2 verified packages for 0.0.1
+✔ CPU-only collection accepts a candidate without CUDA component tarballs (44.474552ms)
+collected 15 verified packages for 0.0.1
+collected 15 verified packages for 0.0.1
+✔ default collection still requires every platform and treats all targets as a full release (699.662862ms)
+collected 15 verified packages for 0.0.1
+registry install/update/rollback passed: 0.2.2 -> 0.0.1 -> 0.2.2 (linux-x64-gnu)
+✔ verification metadata preserves collected bytes and supports registry smoke without native tarballs (428.806318ms)
+✔ collection rejects empty, duplicate, and unknown target selections (123.31277ms)
+✔ partial collection rejects missing and extra tarballs, including a missing meta package (239.924065ms)
+✔ partial collection validates native and meta identities and platform metadata (689.819208ms)
+collected 6 verified packages for 0.0.1
+collected 15 verified packages for 0.0.1
+✔ partial candidates are rejected before registry access or npm commands (633.338756ms)
+✔ the targets CLI option is only accepted for collect (126.73567ms)
+✔ publishes packages without supplemental compliance only to rust-canary, meta last (237.484091ms)
+✔ identical candidate retries can only change rust-canary, never latest (239.133862ms)
+✔ publishRelease also accepts packages with optional compliance metadata (248.354437ms)
+✔ promoteRelease also accepts packages with optional compliance metadata (259.11997ms)
+✔ promotion without supplemental compliance only retags identical packages, meta last (276.963991ms)
+✔ an incomplete registry release cannot be promoted or published by the promotion command (276.815685ms)
+✔ oversized candidates fail collection and publication before any npm mutation (415.456393ms)
+✔ linux-x64-gnu collection requires every referenced component and rejects mandatory CUDA dependencies (261.39397ms)
+✔ win32-x64-msvc collection requires every referenced component and rejects mandatory CUDA dependencies (256.464839ms)
+✔ components publish before the base package that depends on them (295.802271ms)
+✔ manual linux-x64-gnu packaging rejects mixed Cargo output through every CPU entry point (2710.978673ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ actual npm packing pins plugin bytes and collects an installable linux-x64-gnu candidate (3423.681521ms)
+✔ manual win32-x64-msvc packaging rejects mixed Cargo output through every CPU entry point (2539.17227ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ actual npm packing pins plugin bytes and collects an installable win32-x64-msvc candidate (2767.797316ms)
+✔ artifact smoke installs the exact local tarballs offline and probes the installed package (27.21966ms)
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+
+added 2 packages in 488ms
+✔ the shared installer uses real offline npm postinstall without running the native executable (603.776906ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: CPU runtime installed; CUDA can be added with ZG_INSTALL_ACCELERATOR=cuda npm rebuild
+
+added 2 packages in 429ms
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: CPU runtime installed; CUDA can be added with ZG_INSTALL_ACCELERATOR=cuda npm rebuild
+
+added 2 packages in 395ms
+✔ default auto artifact smoke accepts real CPU postinstall, but GPU expectations reject it: linux-x64-gnu (1195.807612ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: CPU runtime installed; CUDA can be added with ZG_INSTALL_ACCELERATOR=cuda npm rebuild
+
+added 2 packages in 436ms
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @zvec/zvec-grep@0.0.1 (postinstall: node install.cjs)
+npm warn install-scripts
+npm warn install-scripts Run `npm install -g --allow-scripts=@zvec/zvec-grep` to allow these scripts once, or `npm config set allow-scripts=@zvec/zvec-grep --location=user` to allow them for all global installs.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+rebuilt dependencies successfully
+✔ real npm default CPU install makes zero CUDA requests, then rebuild preserves the installation: linux-x64-gnu (3446.838394ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: CPU runtime installed; CUDA can be added with ZG_INSTALL_ACCELERATOR=cuda npm rebuild
+
+added 2 packages in 492ms
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: CPU runtime installed; CUDA can be added with ZG_INSTALL_ACCELERATOR=cuda npm rebuild
+
+added 2 packages in 592ms
+✔ default auto artifact smoke accepts real CPU postinstall, but GPU expectations reject it: win32-x64-msvc (1490.48201ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: CPU runtime installed; CUDA can be added with ZG_INSTALL_ACCELERATOR=cuda npm rebuild
+
+added 2 packages in 559ms
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @zvec/zvec-grep@0.0.1 (postinstall: node install.cjs)
+npm warn install-scripts
+npm warn install-scripts Run `npm install -g --allow-scripts=@zvec/zvec-grep` to allow these scripts once, or `npm config set allow-scripts=@zvec/zvec-grep --location=user` to allow them for all global installs.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+rebuilt dependencies successfully
+✔ real npm default CPU install makes zero CUDA requests, then rebuild preserves the installation: win32-x64-msvc (3912.712411ms)
+✔ CUDA expectations reject contradictory policies before npm runs (16.355746ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ auto artifact smoke with GPU expectations accepts a verified complete CUDA installation (157.650416ms)
+✔ CUDA expectations also reject a schema-1 CPU-only installation (22.15596ms)
+✔ CPU auto verification rejects CUDA requests even if optional installation silently falls back (69.909533ms)
+✔ CPU auto verification rejects any populated plugin cache even without a successful install (16.203249ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+
+added 2 packages in 456ms
+✔ rebuild rejects a CPU installation from another run before invoking npm (736.662016ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+
+added 2 packages in 459ms
+✔ successful npm rebuild exit without fetching the real components is not accepted (758.293598ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+
+> @zvec/zvec-grep@0.0.1 postinstall
+> node install.cjs
+
+
+added 2 packages in 520ms
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ rebuild still verifies the installed core after every archive has been fetched (987.417312ms)
+✔ artifact smoke rejects a target that does not match the verification host (11.666603ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ registry verification resolves native dependencies nested under the meta package (175.956433ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ missing installed GPU components fail before a CPU CLI probe can mask them (160.113461ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ corrupt assembled libraries fail even when the executable is intact (164.297339ms)
+✔ artifact checksum failures block installation before executing any candidate (11.68699ms)
+zvec-grep: verified CUDA plugins installed; restart any running zg daemon. Host CUDA libraries/drivers are still required.
+✔ CUDA artifact smoke verifies every component but only passes meta/base to npm (174.020338ms)
+✔ artifact identity failures reject substituted tarball paths before installation (11.592541ms)
+✔ artifact smoke rejects the wrong native variant instead of validating a substitute package (18.848442ms)
+registry install/update/rollback passed: 0.2.2 -> 0.0.1 -> 0.2.2 (linux-x64-gnu)
+✔ registry smoke installs only the meta package and exercises a distinct update and rollback (15.620606ms)
+✔ CPU upgrade rejects unexpected CUDA receipt before model probes or promotion (10.999359ms)
+✔ CPU upgrade rejects unexpected CUDA library before model probes or promotion (11.049025ms)
+✔ CPU upgrade rejects unexpected CUDA cache before model probes or promotion (9.926947ms)
+✔ CPU upgrade rejects unexpected CUDA download before model probes or promotion (10.672373ms)
+Waiting for npm registry metadata (1 packages): @zvec/zvec-grep-win32-x64-msvc-ort-cuda-part1@0.0.1; retrying in 0 ms
+Waiting for npm registry metadata (1 packages): @zvec/zvec-grep-win32-x64-msvc-ort-cuda-part1@0.0.1; retrying in 0 ms
+Waiting for npm registry metadata (1 packages): @zvec/zvec-grep@0.0.1; retrying in 10000 ms
+✔ registry smoke waits for delayed metadata for every package before installing (7.703982ms)
+✔ a missing registry candidate times out before any npm installation (22.829273ms)
+✔ registry model failure prevents update, rollback and a success report (7.228638ms)
+✔ CPU registry validation rejects even a failed CUDA download attempt (3.992002ms)
+✔ the candidate cannot serve as its own rollback baseline (0.479257ms)
+✔ rollback uses current latest, or a distinct previously published version on a promotion retry (20.287186ms)
+ℹ tests 158
+ℹ suites 0
+ℹ pass 156
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 20453.344571

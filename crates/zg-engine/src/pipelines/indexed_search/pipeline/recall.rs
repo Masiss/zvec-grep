@@ -82,25 +82,31 @@ pub(super) fn collect_adaptive_recall(
     let mut depth = RECALL_INITIAL_DEPTH;
     loop {
         let mut saturated = false;
-        for route in &recall_routes {
-            let hits = match route.route.mode {
-                SearchRouteMode::Fts => {
-                    storage.search_fts(&route.route.query, depth, route.filter.as_ref())?
-                }
-                SearchRouteMode::Vector => vectors
-                    .get(route.vector_route_id.as_deref().unwrap_or(&route.route.id))
-                    .map_or_else(
-                        || Ok(Vec::new()),
-                        |vector| {
-                            storage.search_vector(
-                                &vector.model,
-                                &vector.values,
-                                depth,
-                                route.filter.as_ref(),
-                            )
-                        },
-                    )?,
-            };
+        let results: Vec<Result<Vec<StorageSearchHit>, EngineError>> = if recall_routes.len() > 1 {
+            std::thread::scope(|scope| {
+                let handles = recall_routes
+                    .iter()
+                    .map(|route| {
+                        scope.spawn(move || search_recall_route(storage, route, vectors, depth))
+                    })
+                    .collect::<Vec<_>>();
+                handles
+                    .into_iter()
+                    .map(|handle| {
+                        handle
+                            .join()
+                            .unwrap_or_else(|payload| std::panic::resume_unwind(payload))
+                    })
+                    .collect()
+            })
+        } else {
+            recall_routes
+                .iter()
+                .map(|route| search_recall_route(storage, route, vectors, depth))
+                .collect()
+        };
+        for (route, result) in recall_routes.iter().zip(results) {
+            let hits = result?;
             saturated |= hits.len() >= depth;
             add_recall_hits(candidates, &hits, &route.route)?;
         }
@@ -108,6 +114,32 @@ pub(super) fn collect_adaptive_recall(
             return Ok(());
         }
         depth = (depth * RECALL_GROWTH_FACTOR).min(RECALL_MAX_DEPTH);
+    }
+}
+
+fn search_recall_route(
+    storage: &dyn SearchStorage,
+    route: &RecallRoute,
+    vectors: &HashMap<String, ModelQueryVector>,
+    depth: usize,
+) -> Result<Vec<StorageSearchHit>, EngineError> {
+    match route.route.mode {
+        SearchRouteMode::Fts => {
+            storage.search_fts(&route.route.query, depth, route.filter.as_ref())
+        }
+        SearchRouteMode::Vector => vectors
+            .get(route.vector_route_id.as_deref().unwrap_or(&route.route.id))
+            .map_or_else(
+                || Ok(Vec::new()),
+                |vector| {
+                    storage.search_vector(
+                        &vector.model,
+                        &vector.values,
+                        depth,
+                        route.filter.as_ref(),
+                    )
+                },
+            ),
     }
 }
 

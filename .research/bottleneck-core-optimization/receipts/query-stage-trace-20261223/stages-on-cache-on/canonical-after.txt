@@ -1,0 +1,6 @@
+canonical_index=/home/masis/itc/Ricons/.zvec-grep
+/home/masis/itc/Ricons/.zvec-grep/manifest.json size=1357 mtime=2026-12-13 13:43:40.760998862 +0700 mode=600
+/home/masis/itc/Ricons/.zvec-grep/index size=170 mtime=2026-12-13 13:43:34.730998678 +0700 mode=755
+/home/masis/itc/Ricons/.zvec-grep/locks/home size=0 mtime=2026-12-09 19:41:06.736339500 +0700 mode=600
+/home/masis/itc/Ricons/.zvec-grep/locks/read-cache size=0 mtime=2026-12-09 19:41:06.736892591 +0700 mode=600
+/home/masis/itc/Ricons/.zvec-grep/locks/write-intent size=0 mtime=2026-12-09 19:41:06.736339500 +0700 mode=600

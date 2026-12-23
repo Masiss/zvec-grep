@@ -1,0 +1,5 @@
+
+running 2 tests
+test damaged_files_table_is_detected_before_it_is_used ... [ERROR 2026-12-23 22:44:21 140103940830912 mmap_forward_store.cc:52] Failed to open ipc file: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/tmp/.tmpu45z5w/.zvec-grep/index/files/0/scalar.0.ipc : Invalid: File is too small: 0
+[ WARN 2026-12-23 22:44:21 140103940830912 segment.cc:5498] lazy forward store open failed for segment 0: Invalid: File is too small: 0
+timeout: the monitored command dumped core

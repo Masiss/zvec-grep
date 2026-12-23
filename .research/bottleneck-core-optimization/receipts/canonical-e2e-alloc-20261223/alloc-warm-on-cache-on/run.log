@@ -1,0 +1,65 @@
+
+running 1 test
+ZG_QUERY_ALLOC phase=before_trim in_use=776371792 free_retained=10187184 arena=786558976 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=776371792 free_retained=10187184 arena=786558976 mmap=77205504
+first query 0.49s timings fusion=0ms load_results=120ms query_embedding=195ms ranking=2ms recall=148ms search_filter=1ms search_plan=0ms search_total=467ms
+ZG_QUERY_ALLOC phase=before_trim in_use=776820512 free_retained=11712736 arena=788533248 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=776820512 free_retained=11712736 arena=788533248 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=776995248 free_retained=12447312 arena=789442560 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=776995248 free_retained=12447312 arena=789442560 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=777113040 free_retained=12534320 arena=789647360 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=777113040 free_retained=12534320 arena=789647360 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=777245520 free_retained=13257904 arena=790503424 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=777245520 free_retained=13257904 arena=790503424 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=777437040 free_retained=13889680 arena=791326720 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=777437040 free_retained=13889680 arena=791326720 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=777599568 free_retained=14693808 arena=792293376 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=777599568 free_retained=14693808 arena=792293376 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=777750704 free_retained=16045904 arena=793796608 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=777750704 free_retained=16045904 arena=793796608 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=777910368 free_retained=16856992 arena=794767360 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=777910368 free_retained=16856992 arena=794767360 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778030672 free_retained=17465776 arena=795496448 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778030672 free_retained=17465776 arena=795496448 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778129968 free_retained=18148816 arena=796278784 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778129968 free_retained=18148816 arena=796278784 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778180016 free_retained=18238032 arena=796418048 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778180016 free_retained=18238032 arena=796418048 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778246368 free_retained=18229024 arena=796475392 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778246368 free_retained=18229024 arena=796475392 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778276528 free_retained=19689808 arena=797966336 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778276528 free_retained=19689808 arena=797966336 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778336784 free_retained=19682800 arena=798019584 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778336784 free_retained=19682800 arena=798019584 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778412256 free_retained=19615520 arena=798027776 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778412256 free_retained=19615520 arena=798027776 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778461856 free_retained=20270432 arena=798732288 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778461856 free_retained=20270432 arena=798732288 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778519392 free_retained=20544672 arena=799064064 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778519392 free_retained=20544672 arena=799064064 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778589552 free_retained=21490320 arena=800079872 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778589552 free_retained=21490320 arena=800079872 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778628416 free_retained=21459648 arena=800088064 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778628416 free_retained=21459648 arena=800088064 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778654432 free_retained=21839136 arena=800493568 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778654432 free_retained=21839136 arena=800493568 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778656496 free_retained=21923088 arena=800579584 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778656496 free_retained=21923088 arena=800579584 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778671088 free_retained=21945360 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778671088 free_retained=21945360 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778702720 free_retained=21913728 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778702720 free_retained=21913728 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778717952 free_retained=21898496 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778717952 free_retained=21898496 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778784592 free_retained=21831856 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778784592 free_retained=21831856 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778790928 free_retained=21825520 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778790928 free_retained=21825520 arena=800616448 mmap=77205504
+ZG_QUERY_ALLOC phase=before_trim in_use=778801536 free_retained=21929600 arena=800731136 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=778801536 free_retained=21929600 arena=800731136 mmap=77205504
+timings 
+workers=20 pass=3s files=0 entities=0 queries=28 p50=40229us p99=490469us max=490469us empty=0 wake=Wake { samples: 959, p50_us: 1084, p99_us: 2756, max_us: 3853 }
+test real_workspaces_co_resident ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 3.12s
+

@@ -120,6 +120,83 @@ fn file_at(storage: &IndexStore, path: &str) -> (FileRecord, FixtureEntity) {
 }
 
 #[test]
+fn concurrent_store_reads_share_state_and_query_native_collections() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let storage = Arc::new(open(directory.path(), false));
+    let (file, entry) = fixture(
+        Some(&storage),
+        "concurrent-read",
+        "concurrent orchard",
+        vec![1.0, 0.0, 0.0],
+    );
+    storage
+        .replace_fixture_file(&file, std::slice::from_ref(&entry))
+        .expect("write fixture file");
+    storage.finalize_writes().expect("finalize writes");
+
+    // Two read guards must coexist. Under a Mutex the first closure would wait
+    // until the deadline because the second thread could not enter `read`.
+    let arrived = Arc::new(AtomicUsize::new(0));
+    let readers = (0..2)
+        .map(|_| {
+            let storage = Arc::clone(&storage);
+            let arrived = Arc::clone(&arrived);
+            std::thread::spawn(move || {
+                storage
+                    .read(|_| {
+                        let previous = arrived.fetch_add(1, Ordering::SeqCst);
+                        if previous == 0 {
+                            let deadline = Instant::now() + Duration::from_secs(2);
+                            while arrived.load(Ordering::SeqCst) < 2 {
+                                assert!(
+                                    Instant::now() < deadline,
+                                    "store read lock serialized concurrent readers"
+                                );
+                                std::thread::yield_now();
+                            }
+                        }
+                        Ok(())
+                    })
+                    .expect("concurrent store read");
+            })
+        })
+        .collect::<Vec<_>>();
+    for reader in readers {
+        reader.join().expect("read guard thread");
+    }
+
+    let queriers = (0..6)
+        .map(|index| {
+            let storage = Arc::clone(&storage);
+            std::thread::spawn(move || {
+                if index < 2 {
+                    let files = storage.list_files().expect("concurrent file scan");
+                    assert_eq!(files.len(), 1);
+                    return;
+                }
+                let hits = if index % 2 == 0 {
+                    storage
+                        .search_fts("orchard", 10, None)
+                        .expect("concurrent FTS query")
+                } else {
+                    storage
+                        .search_vector("fixture/fixture-model", &[1.0, 0.0, 0.0], 10, None)
+                        .expect("concurrent vector query")
+                };
+                assert_eq!(hits.len(), 1);
+            })
+        })
+        .collect::<Vec<_>>();
+    for querier in queriers {
+        querier.join().expect("native query thread");
+    }
+    storage.close().expect("close storage");
+}
+
+#[test]
 fn store_state_lock_wait_telemetry_is_recorded_and_resettable() {
     let temporary = tempfile::tempdir().expect("workspace");
     let storage = open(temporary.path(), false);

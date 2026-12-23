@@ -1,0 +1,15 @@
+{
+  "added": [],
+  "after": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/query-parallel-recall-20261223/final-par-on-cache-on/index-content-after.json",
+  "after_bytes_read": 4621687217,
+  "after_unstable_during_hash": [],
+  "atime_changed_only": [],
+  "before": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/query-parallel-recall-20261223/final-par-on-cache-on/index-content-before.json",
+  "before_bytes_read": 4621687217,
+  "before_unstable_during_hash": [],
+  "content_changed": [],
+  "file_set_equal": true,
+  "metadata_changed_excluding_atime": [],
+  "pass": true,
+  "removed": []
+}

@@ -76,3 +76,29 @@ Native IPC forward-store open eager paging (`ToTable` + Arrow
 fixture payload). Test an opt-in/read-only lazy mapped RandomAccessFile that
 returns zero-copy slices without `MADV_WILLNEED`, measure on a subset query so
 only touched rows are paged, and verify result/immutability parity.
+
+## Candidate C — lazy native forward-store mmap (NO-GO, archived)
+
+Patch `native-lazy-mmap.patch` replaced `MmapForwardStore`'s Arrow
+`MemoryMappedFile` with a lazy mmap `RandomAccessFile` whose `ReadAt` returns
+mapped slices and whose `WillNeed` is a no-op. Rebuilt host-local SDK from the
+same tree; reverted and removed candidate SDK after measurement.
+
+- Synthetic subset (24 fused candidates, compact): baseline max RSS
+  158,672-162,468 KiB, stage 194-260 ms; lazy candidate 161,012-161,212 KiB,
+  stage 182-228 ms. No RSS win; latency differences are host noise.
+- Root cause: `MADV_WILLNEED` populates the page cache, not process RSS;
+  baseline smaps showed only touched forward pages resident, and the subset
+  already read only touched rows. Removing `WillNeed` therefore removes
+  syscalls, not resident copies.
+- Native source tree restored to pinned state; `libzvec.a` restored from
+  `.tmp/build/libzvec.a.before-lazy`; candidate SDK removed.
+
+## Diagnostic caveat (query timing traces)
+
+`run-current-query-diagnostic.sh` writes `ZVEC_DISCOVERY_TRACE_FILE` stage
+traces by default. `dump_stage` builds and serializes full candidate rows
+inside the fusion/load/ranking timing spans, so trace-enabled receipts contain
+large diagnostic overhead (4.5 MiB / 18,792 rows for 18 queries) and must not
+be treated as production query cost. Runner now accepts
+`ZG_MEASURE_STAGE_TRACE=0` (default remains 1 for existing receipts).

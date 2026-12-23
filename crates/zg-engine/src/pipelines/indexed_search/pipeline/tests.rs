@@ -23,8 +23,10 @@ use crate::{
 };
 
 use super::{
-    Candidate, GlobMatcher, InternalEvidence, QueryFilter, RecallEntry, SearchEmbeddingRuntime,
-    SearchPlan, SearchRoute, SearchRouteMode, SearchStorage, compile_path_filter,
+    Candidate, GlobMatcher, InternalEvidence, QueryFilter, RecallEntry, ResolvedSearchRoute,
+    SearchEmbeddingRuntime, SearchPlan, SearchRoute, SearchRouteMode, SearchStorage,
+    compile_path_filter,
+    recall::{ModelQueryVector, collect_adaptive_recall},
     search_workspace_index,
 };
 
@@ -1508,6 +1510,113 @@ fn entity(file: &FileRecord, content: &str) -> StoredEntity {
             .expect("entity"),
         file: Arc::new(file.clone()),
     }
+}
+
+#[test]
+fn fts_and_vector_recall_routes_overlap() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+
+    struct RendezvousStorage {
+        arrived: AtomicUsize,
+    }
+
+    impl RendezvousStorage {
+        fn rendezvous(&self) {
+            let previous = self.arrived.fetch_add(1, Ordering::SeqCst);
+            if previous == 0 {
+                let deadline = Instant::now() + Duration::from_secs(2);
+                while self.arrived.load(Ordering::SeqCst) < 2 {
+                    assert!(
+                        Instant::now() < deadline,
+                        "recall routes did not enter native search concurrently"
+                    );
+                    std::thread::yield_now();
+                }
+            }
+        }
+    }
+
+    impl SearchStorage for RendezvousStorage {
+        fn list_file_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
+            unreachable!("recall overlap test does not list files")
+        }
+
+        fn list_file_attributes(&self) -> EngineResult<Vec<StoredFileAttributes>> {
+            unreachable!("recall overlap test does not list attributes")
+        }
+
+        fn has_non_unicode_file_names(&self) -> EngineResult<bool> {
+            unreachable!("recall overlap test does not inspect paths")
+        }
+
+        fn load_search_hits(&self, _hits: &[StorageSearchHit]) -> EngineResult<StoredSearchData> {
+            unreachable!("recall overlap test does not hydrate results")
+        }
+
+        fn load_search_rank_data(
+            &self,
+            _hits: &[StorageSearchHit],
+        ) -> EngineResult<StoredSearchRankData> {
+            unreachable!("recall overlap test does not rank results")
+        }
+
+        fn search_fts(
+            &self,
+            _query: &str,
+            _limit: usize,
+            _filter: Option<&StorageSearchFilter>,
+        ) -> EngineResult<Vec<StorageSearchHit>> {
+            self.rendezvous();
+            Ok(Vec::new())
+        }
+
+        fn search_vector(
+            &self,
+            _model: &str,
+            _vector: &[f32],
+            _limit: usize,
+            _filter: Option<&StorageSearchFilter>,
+        ) -> EngineResult<Vec<StorageSearchHit>> {
+            self.rendezvous();
+            Ok(Vec::new())
+        }
+    }
+
+    let routes = vec![
+        ResolvedSearchRoute {
+            id: "fts".to_owned(),
+            mode: SearchRouteMode::Fts,
+            query: "needle".to_owned(),
+        },
+        ResolvedSearchRoute {
+            id: "vector".to_owned(),
+            mode: SearchRouteMode::Vector,
+            query: "needle".to_owned(),
+        },
+    ];
+    let vectors = HashMap::from([(
+        "vector".to_owned(),
+        ModelQueryVector {
+            model: "fixture/fixture-model".to_owned(),
+            values: vec![1.0, 0.0],
+        },
+    )]);
+    let storage = RendezvousStorage {
+        arrived: AtomicUsize::new(0),
+    };
+    let mut candidates = HashMap::new();
+    collect_adaptive_recall(
+        &routes,
+        None,
+        false,
+        &vectors,
+        10,
+        &storage,
+        &mut candidates,
+    )
+    .expect("parallel recall completes");
+    assert!(candidates.is_empty());
 }
 
 fn hit(stored: &StoredEntity, ordinal: u32, path: StorageSearchPath, score: f64) -> FixtureHit {

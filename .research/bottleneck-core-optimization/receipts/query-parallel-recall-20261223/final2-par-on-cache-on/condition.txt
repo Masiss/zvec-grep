@@ -1,0 +1,13 @@
+run_id=final2-par-on
+mode=on
+stage_trace=0
+query_root=/home/masis/itc/Ricons
+index_root=/home/masis/itc/HIS_EMR
+receipt_root=/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/query-parallel-recall-20261223
+refresh=off
+indexing=skipped
+model_cache=/home/masis/.zvec-grep/models
+seconds=6
+query=pdf export controller
+sdk=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round21-sdk
+close_guard=static dirty-only Round21 patch; runtime ZG_NATIVE_HNSW_NO_DIRTY_CLOSE is unsupported

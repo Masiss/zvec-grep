@@ -758,7 +758,7 @@ fn graph_queries_skip_unrelated_resolved_edges() {
         .expect("write one relevant edge");
     let steps = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&steps);
-    db.connection.progress_handler(
+    db.connection().progress_handler(
         100,
         Some(move || {
             counter.fetch_add(100, Ordering::Relaxed);
@@ -767,7 +767,7 @@ fn graph_queries_skip_unrelated_resolved_edges() {
     );
     let mut previous = 0;
     for unrelated in [10_000, 100_000] {
-        db.connection
+        db.connection()
             .execute(
                 "WITH RECURSIVE n(x) AS (
                     VALUES(?1) UNION ALL SELECT x + 1 FROM n WHERE x < ?2

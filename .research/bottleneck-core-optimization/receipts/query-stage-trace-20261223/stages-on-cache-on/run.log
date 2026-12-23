@@ -1,0 +1,65 @@
+
+running 1 test
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=243481
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=11626
+ZG_RANK_LOAD elapsed_us=361375 views=307
+ZG_RANK_HYDRATE elapsed_us=1227 hits=10
+first query 0.83s timings fusion=1ms load_results=363ms query_embedding=157ms ranking=26ms recall=256ms search_filter=0ms search_plan=0ms search_total=804ms
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=14766
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=8012
+ZG_RANK_LOAD elapsed_us=11327 views=307
+ZG_RANK_HYDRATE elapsed_us=742 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=10385
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=7375
+ZG_RANK_LOAD elapsed_us=10175 views=307
+ZG_RANK_HYDRATE elapsed_us=858 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=19213
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=7776
+ZG_RANK_LOAD elapsed_us=10847 views=307
+ZG_RANK_HYDRATE elapsed_us=763 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=12755
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=8466
+ZG_RANK_LOAD elapsed_us=13382 views=307
+ZG_RANK_HYDRATE elapsed_us=870 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=11258
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=7177
+ZG_RANK_LOAD elapsed_us=9376 views=307
+ZG_RANK_HYDRATE elapsed_us=685 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=10737
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=7274
+ZG_RANK_LOAD elapsed_us=11722 views=307
+ZG_RANK_HYDRATE elapsed_us=921 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=11082
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=7549
+ZG_RANK_LOAD elapsed_us=9958 views=307
+ZG_RANK_HYDRATE elapsed_us=761 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=12246
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=7565
+ZG_RANK_LOAD elapsed_us=10743 views=307
+ZG_RANK_HYDRATE elapsed_us=776 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=13434
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=8007
+ZG_RANK_LOAD elapsed_us=10119 views=307
+ZG_RANK_HYDRATE elapsed_us=723 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=11701
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=7649
+ZG_RANK_LOAD elapsed_us=10409 views=307
+ZG_RANK_HYDRATE elapsed_us=691 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=12722
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=6700
+ZG_RANK_LOAD elapsed_us=8956 views=307
+ZG_RANK_HYDRATE elapsed_us=671 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=12271
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=6454
+ZG_RANK_LOAD elapsed_us=10133 views=307
+ZG_RANK_HYDRATE elapsed_us=1091 hits=10
+ZG_RECALL_STAGE mode=Fts depth=200 hits=200 elapsed_us=13577
+ZG_RECALL_STAGE mode=Vector depth=200 hits=200 elapsed_us=8210
+ZG_RANK_LOAD elapsed_us=12253 views=307
+ZG_RANK_HYDRATE elapsed_us=1194 hits=10
+timings 
+workers=20 pass=2s files=0 entities=0 queries=14 p50=36981us p99=831696us max=831696us empty=0 wake=Wake { samples: 641, p50_us: 1081, p99_us: 2793, max_us: 4418 }
+test real_workspaces_co_resident ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 2.10s
+

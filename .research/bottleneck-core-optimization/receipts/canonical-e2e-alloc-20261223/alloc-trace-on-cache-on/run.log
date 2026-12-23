@@ -1,0 +1,11 @@
+
+running 1 test
+ZG_QUERY_ALLOC phase=before_trim in_use=776188656 free_retained=9874704 arena=786063360 mmap=77205504
+ZG_QUERY_ALLOC phase=after_trim in_use=776188656 free_retained=9874704 arena=786063360 mmap=77205504
+first query 2.30s timings fusion=1ms load_results=1407ms query_embedding=210ms ranking=2ms recall=650ms search_filter=1ms search_plan=0ms search_total=2271ms
+timings 
+workers=20 pass=2s files=0 entities=0 queries=1 p50=2303801us p99=2303801us max=2303801us empty=0 wake=Wake { samples: 632, p50_us: 1087, p99_us: 4029, max_us: 8426 }
+test real_workspaces_co_resident ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 2.43s
+

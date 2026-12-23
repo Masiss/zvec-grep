@@ -1,0 +1,1 @@
+7ff2eb46cfbe6ab27bf9eb445fb4794cd720dbce94b7be612ecad65b4b87048f  /home/masis/src/zvec-grep-perf-open-20261220/.research/perf-roi-20261222/receipts/round21-hnsw-clean-close/round21-hnsw-dirty-close-guard.patch

@@ -4,7 +4,7 @@ use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::{Arc, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -103,6 +103,7 @@ pub(super) struct Fragments {
     /// not pay the vector/FTS index initialization cost (measured at ~330 ms
     /// cold on a 54 MB index, size-independent).
     indexes: OnceLock<BTreeMap<String, Arc<Collection>>>,
+    indexes_init: Mutex<()>,
 }
 
 impl Fragments {
@@ -157,6 +158,7 @@ impl Fragments {
             staging_root: staging_root.map(Path::to_path_buf),
             optimize_hook,
             indexes: OnceLock::new(),
+            indexes_init: Mutex::new(()),
         };
         // New storage must publish a complete layout immediately; existing
         // collections are opened only when a pass actually needs them.
@@ -201,6 +203,10 @@ impl Fragments {
     }
 
     fn ensure_indexes(&self) -> EngineResult<&BTreeMap<String, Arc<Collection>>> {
+        if let Some(indexes) = self.indexes.get() {
+            return Ok(indexes);
+        }
+        let _init = crate::utils::lock_mutex(&self.indexes_init);
         if let Some(indexes) = self.indexes.get() {
             return Ok(indexes);
         }

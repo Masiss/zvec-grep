@@ -1,0 +1,3 @@
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.39s
+  Executable tests/index_corruption_recovery.rs (.tmp/build/cargo-target/debug/deps/index_corruption_recovery-d3ec1bc723eb2390)

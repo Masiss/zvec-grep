@@ -3,7 +3,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 use zvec_rust::{Collection, CollectionSchema, DataType, Doc, SearchQuery};
 
@@ -30,6 +30,9 @@ use ids::FileIds;
 pub(super) struct Files {
     collection: Arc<Collection>,
     ids: Option<FileIds>,
+    /// Native `create_iterator` fails fast when another iterator construction
+    /// overlaps its maintenance guard, so concurrent file scans serialize here.
+    iterator: Mutex<()>,
 }
 
 impl Files {
@@ -85,6 +88,7 @@ impl Files {
                 )?
             }),
             ids,
+            iterator: Mutex::new(()),
         };
         if !read_only {
             let paths = files.list_paths()?;
@@ -98,6 +102,7 @@ impl Files {
     }
 
     pub(super) fn list(&self) -> EngineResult<Vec<FileRecord>> {
+        let _iterator = crate::utils::lock_mutex(&self.iterator);
         let iterator = native(
             self.collection.iter_with_options(None, false),
             "iterate source files",
@@ -115,6 +120,7 @@ impl Files {
 
     /// Enumerate complete native paths without loading file snapshots or status.
     pub(super) fn list_paths(&self) -> EngineResult<Vec<(FileId, PathBuf)>> {
+        let _iterator = crate::utils::lock_mutex(&self.iterator);
         let iterator = native(
             self.collection
                 .iter_with_options(Some(&["file_id", "path"]), false),
@@ -126,6 +132,7 @@ impl Files {
     }
 
     pub(super) fn list_attributes(&self) -> EngineResult<Vec<StoredFileAttributes>> {
+        let _iterator = crate::utils::lock_mutex(&self.iterator);
         let iterator = native(
             self.collection
                 .iter_with_options(Some(&["file_id", "path", "modified_epoch_ms"]), false),
@@ -140,6 +147,7 @@ impl Files {
     /// Deleting, read from the payload projection only (no full record
     /// construction or sorting), for scoped-pass planning.
     pub(super) fn unfinished_paths(&self) -> EngineResult<Vec<PathBuf>> {
+        let _iterator = crate::utils::lock_mutex(&self.iterator);
         let iterator = native(
             self.collection
                 .iter_with_options(Some(&["path", "payload"]), false),
@@ -162,6 +170,7 @@ impl Files {
     /// Greatest `indexed_epoch_ms` across stored files, from the payload
     /// projection only. `None` when no file carries an indexed epoch.
     pub(super) fn max_indexed_epoch_ms(&self) -> EngineResult<Option<u64>> {
+        let _iterator = crate::utils::lock_mutex(&self.iterator);
         let iterator = native(
             self.collection.iter_with_options(Some(&["payload"]), false),
             "iterate source file epochs",

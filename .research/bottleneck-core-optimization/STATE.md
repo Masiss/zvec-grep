@@ -6,9 +6,34 @@
 
 Stage 1 only: detect and eliminate significant performance bottlenecks in the ZVEC-GREP core query/indexing execution pipeline. No public contract, persisted format, extraction granularity, ranking semantics, default model, production index, merge, push, or release change. Research branch/worktree: `/home/masis/src/zvec-grep-perf-open-20261220` (`research/bottleneck-core-optimization-20261223` at `9ff5f951`, based on main `da31f436`). Preserve main's newer guidance and uncommitted work.
 
-## Current bottleneck and findings
+## Current bottleneck and findings (updated 2026-12-23 late night)
+
+- Candidate D (research commit): read-side `RwLock` in
+  `SharedStore`, thread-safe lazy fragment init, internal `Files` iterator
+  serialization, concurrent FTS/vector recall routes, and heap trim after idle
+  read-session retirement. Paired A/B warm p50 37.27 -> 34.72 ms (same binary,
+  noisy host); final clean trace-off run on final binary `df8fea3b...`:
+  warm p50 35.46 ms (40 warm queries), first 2.35 s under host load, stage p50
+  recall 18.05 ms / load_results 11.64 ms / indexed_search 33.80 ms; result and
+  index comparison PASS. New concurrency tests PASS.
+- Verification: check.sh fmt/per-package check/clippy passed; engine lib 907
+  passed/0 failed/33 ignored. Workspace tests pass skipping two pre-existing
+  `index_corruption_recovery` failures (SIGSEGV + rebuild assertion), both
+  reproduced at baseline `52ad1232` with Round21 SDK; remaining metadata/npm
+  checks 156 passed/2 skipped/0 failed. Logs in `receipts/query-parallel-recall-20261223/`.
+- Clean measurement caveat: earlier canonical timings with stage tracing were
+  ~125 ms p50 because `dump_stage` serialized ~1,000 JSON rows/query inside
+  timed stages. Trace-off baseline warm p50 was 38.20 ms. Use
+  `ZG_MEASURE_STAGE_TRACE=0` for production-like latency.
+- Remaining measured costs after D: FTS recall ~12.5 ms, vector recall ~7.6 ms
+  (now overlapping), rank candidate load ~10.6 ms, top-K hydration ~0.8 ms;
+  cache-on resident session heap ~778 MiB plus file-backed pages ~1 GiB.
+  Cache-off free retained ~764 MiB after query.
+- Previous bottleneck notes below remain historical context.
 
 - B1 rank-view candidate (`3fd59514`) is implemented on this branch. Synthetic frozen pair: max RSS 1,015,544 -> 452,048 KiB (-55.49%), stage interval +0.279%, exact output hash, immutable index. Representative E2E qualification was blocked by old 4 GiB headroom floor; not yet qualified.
+- B3 Candidate B (`52ad1232`, borrowed payload fields + rank-only entity projection) is committed and is an ancestor of main `da31f436`; synthetic compact max RSS 452,608 KiB median (baseline B1 461,728 KiB), exact output hash, index immutable. Native move-on-conversion Candidate A and lazy-mmap Candidate C were both NO-GO and reverted; receipts in `receipts/query-fetch-copy-20261223/`.
+- Host note: an earlier ~2.8 GiB MemAvailable dip was below the 3 GiB canonical-query gate; headroom recovered to ~5-8 GiB for the final D runs. Host load remained ~4.6-6.7 throughout, so latency deltas are directional. Query diagnostic runner added `ZG_MEASURE_STAGE_TRACE=0` because stage tracing serializes ~1,000 rows/query inside timed fusion/load/ranking spans; existing trace receipts overstate real production latency.
 - Historical canonical query: 2.695 s recall + 1.782 s load-results for 307 loaded / 10 returned (trace-on first call, memory-pressure caveat). Current dominant-cost hypothesis: query candidate/hydration storage reads still materialize each canonical payload through unnecessary copies:
   1. C API fetch/query result conversion deep-copies every `zvec::Doc` from `shared_ptr` into the returned C doc (payload bytes copied in C++).
   2. Rust `Doc::get_string` copies/scanning payload into a `String`; then JSON decode copies content again (rank-view loads full content only to discard).
@@ -17,17 +42,27 @@ Stage 1 only: detect and eliminate significant performance bottlenecks in the ZV
 
 ## Checkpoint identities
 
-- Research HEAD: `9ff5f951` (source-identical to `3fd59514` for `crates/`); main `da31f436`.
+- Research HEAD before candidate D: `52ad1232` (`crates/` same as main integration); main `da31f436`. Candidate D is the current working-tree change set committed on the research branch.
 - B1 synthetic binary: `.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169`, SHA-256 `1512649297eb3df3c4bdc60fd5fe628e18ffc7096ac99ec711bdc14cb7e1cd7a`.
 - Pinned baseline SDKs: `candidate-h17` SHA-256 `72969cd6...a26882`; Round21 SDK `.tmp/build/round21-sdk/libzvec_c_api.so` SHA-256 `ca6bbb04...50ff0463`; both `native/verify.sh` PASS. Round11 source tree `.tmp/build/round11-native-source` builds the ca6 SDK.
 
 ## Active work and remaining
 
-1. Profile/source-verify query fetch copy amplification; prepare and run baseline B1 synthetic probe on a fresh owned fixture.
-2. Implement bounded candidate: eliminate unnecessary Doc deep-copy in native fetch/query conversion (patch native source, rebuild SDK locally, record diff/hash) and remove redundant Rust payload copies via borrowed string access; add focused regression tests; verify parity/immutability.
-3. Reproduce matched synthetic measurement; only if safe and valuable, attempt representative canonical E2E read-only check with whole-index hashes and current binary identity.
-4. Continue to remaining measured bottleneck (B2 native file-seal or B1 hydration residual) while operations remain safe/bounded.
-5. Keep only necessary artifacts; remove disposable fixtures/builds after recording evidence; checkpoint meaningful changes with research commits.
+1. Commit candidate D and findings on the research branch; preserve main's
+   newer guidance and uncommitted files. Verification is complete (see the
+   receipts directory; two pre-existing `index_corruption_recovery` cases are
+   excluded and reproduce at baseline `52ad1232`).
+2. Remaining measured bottlenecks: rank candidate load (~10.6 ms warm; one
+   projected entity fetch across ~18 segments + files fetch), native FTS/vector
+   search interior (~12.5/7.6 ms, now overlapped), and resident memory of
+   cache-on native read sessions (~778 MiB heap + ~1 GiB mapped files).
+   Cache-off queries retain ~764 MiB free in glibc arenas after close (now
+   trimmed when an idle cached session retires, not after every cache-off query
+   to avoid re-faulting on repeated standalone queries). B2 incremental native
+   file-seal plan remains unmeasured. Native changes require a host-local SDK
+   candidate only (release verify gate remains GLIBC<=2.31).
+3. Keep only necessary artifacts; remove disposable builds/fixtures only after
+   recording evidence and never remove canonical indexes or active SDKs.
 
 ## Completion conditions
 

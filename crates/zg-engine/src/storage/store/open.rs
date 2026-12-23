@@ -185,7 +185,7 @@ impl IndexStore {
         let shared = Arc::new(SharedStore {
             path: path.clone(),
             maintenance: RwLock::new(()),
-            state: Mutex::new(StoreState {
+            state: RwLock::new(StoreState {
                 files,
                 directories,
                 entities,
@@ -256,7 +256,7 @@ impl IndexStore {
     ) -> EngineResult<T> {
         let shared = self.shared()?;
         let lock_started = Instant::now();
-        let state = lock_state(&shared)?;
+        let state = lock_state_read(&shared)?;
         shared
             .hooks
             .state_lock_wait
@@ -297,7 +297,7 @@ impl IndexStore {
         }
         let shared = self.shared()?;
         let lock_started = Instant::now();
-        let mut state = lock_state(&shared)?;
+        let mut state = lock_state_write(&shared)?;
         shared
             .hooks
             .state_lock_wait
@@ -344,7 +344,7 @@ impl IndexStore {
         &self,
     ) -> EngineResult<(Arc<Collection>, Arc<Collection>, Arc<Collection>)> {
         let shared = self.shared()?;
-        let state = lock_state(&shared)?;
+        let state = lock_state_read(&shared)?;
         Ok((
             state.directories.handle(),
             state.entities.handle(),
@@ -356,7 +356,7 @@ impl IndexStore {
     /// open so their checksums are validated. Diagnostics only; no mutation.
     pub(crate) fn verify_storage(&self) -> EngineResult<()> {
         let shared = self.shared()?;
-        let state = lock_state(&shared)?;
+        let state = lock_state_read(&shared)?;
         // Tables are opened eagerly, but opening a collection reads only native
         // metadata. Read one row set per table so a damaged table surfaces here
         // instead of on first use; entity payloads are only checked when fetched.
@@ -398,13 +398,13 @@ impl IndexStore {
             let Some(shared) = shared else {
                 return Ok(());
             };
-            let mut state = lock_state(&shared)?;
+            let mut state = lock_state_read(&shared)?;
             // Native fragment maintenance may be outside the state lock. Wait for it
             // before flushing or releasing the storage lease.
             while state.maintenance.running {
                 drop(state);
                 std::thread::yield_now();
-                state = lock_state(&shared)?;
+                state = lock_state_read(&shared)?;
             }
         }
         // Serialize the final flush through the lease. A concurrent close may
@@ -416,7 +416,7 @@ impl IndexStore {
         let Some(shared) = lease.take() else {
             return Ok(());
         };
-        let mut state = lock_state(&shared)?;
+        let mut state = lock_state_write(&shared)?;
         // Reject a write that acquired its Arc before close but is still waiting
         // for this lock. A successful close commits every accepted write.
         state.closed = true;

@@ -16,7 +16,8 @@ impl SqliteGraphStorage {
         let mut refs = Vec::new();
         for batch in ids.chunks(500) {
             let placeholders = vec!["?"; batch.len()].join(",");
-            let mut statement = self.connection.prepare(&format!(
+            let connection = self.connection();
+            let mut statement = connection.prepare(&format!(
                 "{SELECT_REF} WHERE status = 'pending' AND id IN ({placeholders})"
             ))?;
             refs.extend(
@@ -39,7 +40,8 @@ impl SqliteGraphStorage {
                 "pending query requires limit 1..1024 and nonnegative cursor",
             ));
         }
-        let mut statement = self.connection.prepare(&format!(
+        let connection = self.connection();
+        let mut statement = connection.prepare(&format!(
             "{SELECT_REF} WHERE status = 'pending' AND id > ? ORDER BY id LIMIT ?"
         ))?;
         let mut refs: Vec<_> = statement
@@ -74,9 +76,8 @@ impl SqliteGraphStorage {
                 ));
             }
         }
-        let tx = self
-            .connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut connection = self.connection();
+        let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut stats = ResolutionStats::default();
         {
             let mut update = tx.prepare(

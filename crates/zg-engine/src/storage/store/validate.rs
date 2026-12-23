@@ -501,10 +501,21 @@ pub(super) fn registry() -> EngineResult<MutexGuard<'static, HashMap<PathBuf, We
     Ok(stores)
 }
 
-pub(super) fn lock_state(shared: &SharedStore) -> EngineResult<MutexGuard<'_, StoreState>> {
+pub(super) fn lock_state_read(
+    shared: &SharedStore,
+) -> EngineResult<RwLockReadGuard<'_, StoreState>> {
     shared
         .state
-        .lock()
+        .read()
+        .map_err(|_| EngineError::internal("workspace storage lock was poisoned"))
+}
+
+pub(super) fn lock_state_write(
+    shared: &SharedStore,
+) -> EngineResult<RwLockWriteGuard<'_, StoreState>> {
+    shared
+        .state
+        .write()
         .map_err(|_| EngineError::internal("workspace storage lock was poisoned"))
 }
 
