@@ -1,0 +1,53 @@
+diff --git a/src/binding/c/c_api.cc b/src/binding/c/c_api.cc
+--- a/src/binding/c/c_api.cc
++++ b/src/binding/c/c_api.cc
+@@ -7603,6 +7603,19 @@
+ // Data query interface implementation
+ // =============================================================================
+ 
++// Move unique native result values into their C API wrappers. `Doc` owns
++// strings and vectors by value, so copying a fetched payload here duplicates
++// its full contents. Preserve the old copy behavior whenever another shared
++// owner exists.
++static void assign_result_doc(zvec::Doc *destination,
++                              const zvec::Doc::Ptr &source) {
++  if (source.use_count() == 1) {
++    *destination = std::move(*source);
++  } else {
++    *destination = *source;
++  }
++}
++
+ // Helper function to convert document results to C API format
+ zvec_error_code_t convert_document_results(
+     const std::vector<std::shared_ptr<zvec::Doc>> &query_results,
+@@ -7634,7 +7647,7 @@
+ 
+     // Copy the C++ document to our wrapper
+     auto *doc_ptr = reinterpret_cast<zvec::Doc *>(c_doc);
+-    *doc_ptr = *internal_doc;  // Copy assignment
++    assign_result_doc(doc_ptr, internal_doc);
+     (*results)[i] = c_doc;     // Store the pointer, not dereference
+   }
+ 
+@@ -7712,9 +7725,9 @@
+         return ZVEC_ERROR_INTERNAL_ERROR;
+       }
+ 
+-      // Copy the C++ document to our wrapper using copy assignment
++      // Move unique result values; retain copy semantics for shared docs.
+       auto *cpp_doc_ptr = reinterpret_cast<zvec::Doc *>(c_doc);
+-      *cpp_doc_ptr = *doc_ptr;  // Copy assignment from shared_ptr
++      assign_result_doc(cpp_doc_ptr, doc_ptr);
+ 
+       // Set the primary key explicitly
+       zvec_doc_set_pk(c_doc, pk.c_str());
+@@ -7981,7 +7994,7 @@
+         return ZVEC_ERROR_INTERNAL_ERROR;
+       }
+ 
+-      auto doc_map = result.value();
++      auto doc_map = std::move(result.value());
+       auto schema_result = (*coll_ptr)->schema();
+       if (schema_result.has_value()) {
+         normalize_nullable_fields_for_fetch(schema_result.value(), doc_map);

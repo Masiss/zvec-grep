@@ -787,3 +787,11 @@ Next: inspect Proxima search internals for structural, semantics-preserving
 work elimination and resume investigation of the unisolated cold IPC/read path.
 Do not lower recall depth, broaden cache policy, or claim cold physical-I/O
 benefit without evidence. No comprehensive audit/qualification/RAG work.
+
+## 2026-12-25 05:40 — 0118 moves unique C API result payloads
+
+Packaged `native/patches/0118-c-api-move-unique-doc-results.patch`: move uniquely owned `Doc` values through the C query/fetch wrappers, retain copy fallback for shared pointers, and move the fetched result map into conversion. Docker SDK build and native ABI/symbol verification passed (SDK SHA `32e9a1cb…8fdda98`). Round40 against the unchanged canonical index returned 35/35 positive queries and preserved the full serialized first-result items hash (`f45455b3…50b9`). This proves output parity and deterministic deep-copy elimination on the unique-owner path, not an end-to-end speedup; there is no matched timing control.
+
+Round40 vector trace: 20 distinct vector-index opens total across 35 warm-cache calls, but 700 searches (20/query), 385 segment-recall events, and 350 post-top-k fetch events. Engine source uses Flat indexes; exact search scores the feature vectors before local top-k, so reducing the search depth or replacing Flat with approximate search is outside contract. The thread-local Flat context rebinds across index owners and clones a segment wrapper (mmap clone shares its mapping); measure rebind separately before considering ownership changes.
+
+Next: quantify Flat context rebind versus full scan, then return to the unisolated cold IPC/read path using synthetic files only. Preserve canonical index and current recall depth. Details: `findings/0118-c-api-move-unique-doc-results-20261225.md`.
